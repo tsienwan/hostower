@@ -4,6 +4,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.6.1
+
+### Improved
+
+- The app catalog shows the official icons of Gemini CLI, Ollama, n8n, New API, OpenClaw and Hermes Agent.
+
 ## v0.6.0
 
 ### Added

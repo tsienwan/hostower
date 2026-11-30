@@ -4,6 +4,12 @@
 
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。每个版本按“用户能感知到的变化”分组记录，最新的在最上面。
 
+## v0.6.1
+
+### 改进
+
+- 应用目录里 Gemini CLI、Ollama、n8n、New API、OpenClaw、Hermes Agent 显示各自的官方图标。
+
 ## v0.6.0
 
 ### 新增
