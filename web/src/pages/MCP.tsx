@@ -1,4 +1,4 @@
-// MCP 接入：给 Claude Code、Codex 这类 AI 助手签发令牌，让它们通过 MCP 查看主机、提交请求。
+// MCP 接入：给 Claude Code、Codex、OpenClaw、Hermes Agent 这类 AI 助手签发令牌，让它们通过 MCP 查看主机、提交请求。
 // AI 提交的请求照常判级，L1、L2 仍然要人在网页上批准；令牌只在签发时显示一次。
 import { useCallback, useEffect, useState } from "react";
 import { Bot, Check, Copy, Plus, Trash2, TriangleAlert, X } from "lucide-react";
@@ -67,6 +67,9 @@ export function MCPSettings({ owner }: { owner: boolean }) {
   const shown = issued?.token ?? "<token>";
   const claude = `claude mcp add --transport http hostower ${endpoint} --header "Authorization: Bearer ${shown}"`;
   const codex = `# ~/.codex/config.toml\n[mcp_servers.hostower]\nurl = "${endpoint}"\nbearer_token_env_var = "HOSTOWER_MCP_TOKEN"\n\n# ${t("启动 Codex 之前：")}\nexport HOSTOWER_MCP_TOKEN=${shown}`;
+  // OpenClaw 和 Hermes Agent 的配置里只写变量名，令牌放进它们各自只有本人可读的 .env。
+  const openclaw = `openclaw mcp set hostower '{"url":"${endpoint}","transport":"streamable-http","headers":{"Authorization":"Bearer \${HOSTOWER_MCP_TOKEN}"}}'\n\n# ~/.openclaw/.env\nHOSTOWER_MCP_TOKEN=${shown}`;
+  const hermes = `# ~/.hermes/config.yaml\nmcp_servers:\n  hostower:\n    url: "${endpoint}"\n    headers:\n      Authorization: "Bearer \${HOSTOWER_MCP_TOKEN}"\n\n# ~/.hermes/.env\nHOSTOWER_MCP_TOKEN=${shown}`;
   const now = Date.now();
 
   return (
@@ -134,6 +137,8 @@ export function MCPSettings({ owner }: { owner: boolean }) {
         <div className="col" style={{ gap: 14, marginTop: 18 }}>
           <CopyBlock label="Claude Code" text={claude} />
           <CopyBlock label="Codex" text={codex} />
+          <CopyBlock label="OpenClaw" text={openclaw} />
+          <CopyBlock label="Hermes Agent" text={hermes} />
         </div>
 
         <div className="cb-scope">

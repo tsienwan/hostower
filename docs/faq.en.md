@@ -232,14 +232,20 @@ The host gets this information by looking up its own egress address in a public 
 
 ### What is “Agent collaboration”? Will the assistants mess with my hosts?
 
-The “Agent collaboration” page lets you dispatch the same task (for example “check the nginx configuration and recent error logs”) to Claude Code, Codex CLI or Gemini CLI on several hosts; the assistant on each host only works on its own host. When they finish, you can view each host's conclusions side by side, then click “Summarize” to have the assistant on one of the hosts compare and sum them up.
+The “Agent collaboration” page lets you dispatch the same task (for example “check the nginx configuration and recent error logs”) to Claude Code, Codex CLI, Gemini CLI, OpenClaw or Hermes Agent on several hosts; the assistant on each host only works on its own host. When they finish, you can view each host's conclusions side by side, then click “Summarize” to have the assistant on one of the hosts compare and sum them up.
 
 - Dispatching a task and summarizing are both requests: you first see the command that will run on each host and its risk level, nothing runs until it is approved, and the audit log records it as usual.
-- Read-only by default: the assistant can look but not change anything, and asking it to run commands is refused. Ticking “Allow changes to files in the working directory” only opens up changes inside the working directory (acceptEdits for Claude Code, the workspace-write sandbox for Codex, auto_edit for Gemini CLI).
+- Read-only by default: the assistant can look but not change anything, and asking it to run commands is refused. Ticking “Allow changes to files in the working directory” only opens up changes inside the working directory (acceptEdits for Claude Code, the workspace-write sandbox for Codex, auto_edit for Gemini CLI). OpenClaw has no permission prompts of its own, so it is restricted by settings that apply to that run only: command execution is disabled as a whole, file tools are confined to the working directory, and by default the file-writing tools are disabled too. Hermes Agent has no read-only mode (its file tools both read and write and cannot be confined to the working directory): it gets tools to read and write files and to look things up online, no terminal, and these tasks always require L2 approval.
 - The page has no switch for skipping permission prompts or the sandbox; such commands typed by hand (for example `--dangerously-skip-permissions` or `--yolo`) are rated high-risk (L2).
 - The assistant must first be installed and configured (API key or subscription sign-in) from the app catalog. You'll be told which hosts don't have it.
 
 The collaboration map at the top of the page shows live what the tower is sending to which host (colors distinguish Agent tasks, file distribution, app installs and other commands), which assistant is thinking, and which LiteLLM / New API instance each assistant calls models through. When the system's “reduce motion” setting is on, the map's animations stop.
+
+### Installing Hermes Agent fails and says libatomic is missing?
+
+The Node.js bundled with Hermes Agent needs the system `libatomic` runtime library, which minimal system images often lack. The installer tries to install it with sudo; if the login account has no passwordless sudo that fails and so does the installation, with a hint from Hostower at the top of the output. Install the library as root (`apt-get install -y libatomic1` on Debian and Ubuntu), then install again from the app catalog.
+
+It is installed with the upstream installer script (pinned to the catalog version and checked before it runs), brings its own Python and Node.js, takes about 2.6 GB, and the first installation takes a few minutes. Uninstalling keeps the configuration and data in `~/.hermes`.
 
 ### How do I connect Claude Code or Codex to Hostower over MCP? Can the AI approve its own requests?
 
@@ -254,6 +260,17 @@ The collaboration map at the top of the page shows live what the tower is sendin
      ```
 
      and put the token in the `HOSTOWER_MCP_TOKEN` environment variable before starting Codex.
+   - OpenClaw: `openclaw mcp set hostower '{"url":"https://hostower.example.com/mcp","transport":"streamable-http","headers":{"Authorization":"Bearer ${HOSTOWER_MCP_TOKEN}"}}'`, then put `HOSTOWER_MCP_TOKEN=<token>` in `~/.openclaw/.env`.
+   - Hermes Agent: add this to `~/.hermes/config.yaml`
+     ```yaml
+     mcp_servers:
+       hostower:
+         url: "https://hostower.example.com/mcp"
+         headers:
+           Authorization: "Bearer ${HOSTOWER_MCP_TOKEN}"
+     ```
+
+     and put `HOSTOWER_MCP_TOKEN=<token>` in `~/.hermes/.env`.
 3. Then just ask the assistant things like “check the disk on web-1” or “restart nginx on web-1”.
 
 Commands the assistant submits are classified as usual: read-only ones (L0) run right away and the result goes back to the assistant; everything else becomes a request that waits for your approval under “Approvals”, while the assistant waits for the result with `get_request`; L3 is always refused. The assistant has no tools to approve, open terminals, read or write files or change settings, and cannot see requests submitted by others. In request details and the audit log, the initiator is the token name and the entry is `mcp`.

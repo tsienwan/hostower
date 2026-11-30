@@ -12,11 +12,14 @@ import { cached, remember } from "../cache";
 import { ts, useT } from "../i18n";
 import { HostPicker } from "./FileSync";
 
-type AgentID = "claude" | "codex" | "gemini" | "dsh";
-const agents: { id: AgentID; title: string; app: string; letter: string; color: string; summary: boolean; task: boolean }[] = [
+type AgentID = "claude" | "codex" | "gemini" | "dsh" | "openclaw" | "hermes";
+// unconfined：没有只读模式的助手（文件工具读写不分、限制不到工作目录里），派给它的任务固定按高危审批。
+const agents: { id: AgentID; title: string; app: string; letter: string; color: string; summary: boolean; task: boolean; unconfined?: boolean }[] = [
   { id: "claude", title: "Claude Code", app: "claude-code", letter: "C", color: "#D97757", summary: true, task: true },
   { id: "codex", title: "Codex CLI", app: "codex", letter: "X", color: "#10A37F", summary: false, task: true },
   { id: "gemini", title: "Gemini CLI", app: "gemini-cli", letter: "G", color: "#4E87F6", summary: true, task: true },
+  { id: "openclaw", title: "OpenClaw", app: "openclaw", letter: "O", color: "#E5484D", summary: false, task: true },
+  { id: "hermes", title: "Hermes Agent", app: "hermes-agent", letter: "H", color: "#8E6FD8", summary: false, task: true, unconfined: true },
   { id: "dsh", title: "DeepSeek Harness", app: "deepseek-harness", letter: "D", color: "#5786FE", summary: false, task: false },
 ];
 const gateways: Record<string, { short: string; title: string }> = {
@@ -277,7 +280,8 @@ function TaskForm({ crews }: { crews: Record<string, HostCrew> }) {
   const [busy, setBusy] = useState(false);
   const missing = hosts.filter((h) => crews[h] && !crews[h].agents.some((a) => a.id === agent));
   const ready = hosts.length > 0 && dir.trim().startsWith("/") && prompt.trim() !== "" && !busy;
-  const body = { agent, hosts, dir: dir.trim(), prompt: prompt.trim(), write };
+  const unconfined = !!agents.find((x) => x.id === agent)?.unconfined;
+  const body = { agent, hosts, dir: dir.trim(), prompt: prompt.trim(), write: write && !unconfined };
   useEffect(() => { setPreview(null); }, [agent, hosts.join(","), dir, prompt, write]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const check = () => { setBusy(true); api.agentTask({ ...body, preview: true }).then((r) => setPreview(r as unknown as Preview)).catch(fail).finally(() => setBusy(false)); };
@@ -312,8 +316,14 @@ function TaskForm({ crews }: { crews: Record<string, HostCrew> }) {
           </div>
           <div className="field">
             <label>{t("权限")}</label>
-            <label className="row" style={{ gap: 8, fontWeight: 400 }}><input type="checkbox" checked={write} onChange={(e) => setWrite(e.target.checked)} />{t("允许修改工作目录里的文件")}</label>
-            <span className="hint">{write ? t("只放开工作目录里的修改；执行别的命令、改别处的文件仍会被拒绝。") : t("只读：助手只能看、不能改，要它执行命令时会被拒绝。")}</span>
+            {unconfined ? (
+              <span className="hint warn-text">{t("{name} 没有只读模式：它拿到的是读写文件和联网查询的工具（不给终端），能改登录账号够得着的任何文件。这类任务固定按 L2 审批。", { name: agents.find((x) => x.id === agent)?.title ?? "" })}</span>
+            ) : (
+              <>
+                <label className="row" style={{ gap: 8, fontWeight: 400 }}><input type="checkbox" checked={write} onChange={(e) => setWrite(e.target.checked)} />{t("允许修改工作目录里的文件")}</label>
+                <span className="hint">{write ? t("只放开工作目录里的修改；执行别的命令、改别处的文件仍会被拒绝。") : t("只读：助手只能看、不能改，要它执行命令时会被拒绝。")}</span>
+              </>
+            )}
           </div>
         </div>
         <HostPicker picked={hosts} onChange={setHosts} />

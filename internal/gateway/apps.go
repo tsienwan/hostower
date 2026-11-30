@@ -241,7 +241,7 @@ func (s *Server) appInstall(w http.ResponseWriter, r *http.Request) {
 		}
 		seen[t.Host] = true
 		inst := t.Instance
-		if a.Type == apps.TypeNpm || inst == "" {
+		if apps.IsCLI(a.Type) || inst == "" {
 			inst = a.Name
 		}
 		values, err := a.Values(t.Params)
@@ -262,7 +262,7 @@ func (s *Server) appInstall(w http.ResponseWriter, r *http.Request) {
 		}
 		if t.AI != nil && a.Configure != nil {
 			// 装完接着配置：安装脚本失败会直接退出，配置不会执行。
-			rec := apps.Record{App: a.Name, Type: a.Type, Instance: inst, Version: p.Version, Bins: a.Npm.Bins}
+			rec := apps.Record{App: a.Name, Type: a.Type, Instance: inst, Version: p.Version, Bins: a.Bins()}
 			ap, err := a.PlanAIConfig(rec, *t.AI)
 			if err != nil {
 				writeErr(w, 400, t.Host+"："+err.Error())
@@ -448,7 +448,12 @@ func (s *Server) planAppAction(ctx context.Context, a kernel.Actor, action, vers
 					pkg = app.Npm.Package
 				}
 				var err error
-				if c, err = apps.PlanAction(*rec, pkg, action); err != nil {
+				if known && app.Type == apps.TypeScript && action == apps.ActUninstall {
+					c, err = app.PlanUninstall(*rec)
+				} else {
+					c, err = apps.PlanAction(*rec, pkg, action)
+				}
+				if err != nil {
 					return nil, errors.New(inst + "：" + err.Error())
 				}
 				names[inst] = true
@@ -561,7 +566,7 @@ func (s *Server) appConfigure(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var pt plannedTarget
-	if rec.Type == apps.TypeNpm {
+	if apps.IsCLI(rec.Type) {
 		if in.AI == nil {
 			writeErr(w, 400, "缺少配置")
 			return

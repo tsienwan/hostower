@@ -1,0 +1,11 @@
+// fr 词典：OpenClaw 和 Hermes Agent（应用页、协作页上的说明）。
+const dict: Record<string, string> = {
+  "{name} 没有只读模式：它拿到的是读写文件和联网查询的工具（不给终端），能改登录账号够得着的任何文件。这类任务固定按 L2 审批。":
+    "{name} n'a pas de mode lecture seule : il reçoit des outils pour lire et écrire des fichiers et faire des recherches en ligne (pas de terminal), et peut modifier tout fichier accessible au compte de connexion. Ces tâches exigent toujours une approbation L2.",
+  "作为默认模型，合并进它自己的配置里，别的设置不动。":
+    "Utilisé comme modèle par défaut et fusionné dans la configuration propre à l'outil ; les autres réglages ne sont pas touchés.",
+  "用上游自己的安装脚本（固定在这个版本上，核对内容后才运行）装进登录账号的目录：":
+    "Installé avec le script d'installation de l'amont (figé sur cette version et vérifié avant exécution) dans le répertoire du compte de connexion : ",
+};
+
+export default dict;

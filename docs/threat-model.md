@@ -212,7 +212,7 @@
 
 ## MCP 入口
 
-Claude Code、Codex 这类 AI 助手可以通过 MCP（Model Context Protocol）连到 `/mcp`，查看主机、提交命令。它是网关的一个入口（`Entry: "mcp"`），不是旁路：
+Claude Code、Codex、OpenClaw、Hermes Agent 这类 AI 助手可以通过 MCP（Model Context Protocol）连到 `/mcp`，查看主机、提交命令。它是网关的一个入口（`Entry: "mcp"`），不是旁路：
 令牌核对通过之后，网关构造 `Kind: "ai"`、不能批准的 Actor，之后照常走 `Submit*` → 判级 → 审批。
 
 | 威胁 | 对策 |
@@ -262,4 +262,6 @@ Claude Code、Codex 这类 AI 助手可以通过 MCP（Model Context Protocol）
 - 判级是静态的：它看不到脚本文件的内容（`bash deploy.sh` 是 L1，由批准人负责看）。
 - 读内容的命令带运行时才确定的参数时按 L1，而不是 L0，因为无法保证它不读敏感文件。
 - 数据库客户端的语句只做关键字匹配；复杂的破坏性语句可能只被判为 L1。
+- AI 编程助手照常运行时是 L1：能做什么由它自己的权限设置决定，判级只看命令里有没有跳过确认或沙箱的开关。两种没有这类权限模式的助手单独处理：OpenClaw 只有带着唯一一份禁掉命令执行的覆盖配置才是 L1，这份限制由 OpenClaw 自己执行；Hermes Agent 的文件工具读写不分、也限制不到工作目录里，带着文件或终端工具运行一律是 L2。
+- 用上游安装脚本装的应用（Hermes Agent）：脚本本身固定到一个提交并核对 SHA-256，但它运行时还会下载自己的依赖和运行环境，那些内容不在 Hostower 的校验范围内；缺少系统运行库时它会用 sudo 安装。安装命令是 L1，装之前应用页上写明了它会装什么、装到哪里。
 - 发现被低估的命令请按 [SECURITY.md](../SECURITY.md) 报告，我们会把它加进测试表。

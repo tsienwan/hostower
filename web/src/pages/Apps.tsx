@@ -6,7 +6,7 @@ import {
   Activity, ArrowUpCircle, Bot, Box, Check, Database, Dices, Download, Eye, Network, Package, Play, Plus, RefreshCw, RotateCw, Search,
   ExternalLink, Globe, KeyRound, Link2, Rocket, Settings2, Shield, ShieldAlert, Sparkles, Square, SquareTerminal, Trash2, TriangleAlert,
 } from "lucide-react";
-import { api, type AIConfig, type AppAutoStatus, type AppActionName, type AppInstallTarget, type AppInstalled, type AppItem, type AppParam, type AppPlanResult, type HostApps, type Preview } from "../api";
+import { api, isCliApp, type AIConfig, type AppAutoStatus, type AppActionName, type AppInstallTarget, type AppInstalled, type AppItem, type AppParam, type AppPlanResult, type HostApps, type Preview } from "../api";
 import { backAfterApproval, fail, toast, useRequestFinished, useStore } from "../store";
 import { Empty, LevelBadge, Modal, ago } from "../ui";
 import { Select } from "../controls";
@@ -35,7 +35,7 @@ function fill(text: string, values: Record<string, string>) {
   return text.replace(/\{\{\s*\.([a-z0-9_]+)\s*\}\}/g, (m, k) => values[k] ?? m);
 }
 
-const typeLabel = { compose: "容器应用", npm: "命令行工具" } as const;
+const typeLabel = { compose: "容器应用", npm: "命令行工具", script: "命令行工具" } as const;
 
 export function AppsPage() {
   const t = useT();
@@ -183,7 +183,7 @@ function InstallDialog({ app, initialHost, onClose }: { app: AppItem; initialHos
   const rowOf = (h: string): Row => (each && rows[h]) || { ...common, host: h };
   const targets: AppInstallTarget[] = picked.map((h) => {
     const r = rowOf(h);
-    return { host: h, instance: app.type === "npm" ? app.name : r.instance.trim(), params: r.params, secrets: r.secrets, version: app.type === "npm" ? version.trim() : undefined, ai: withAI ? ai : undefined };
+    return { host: h, instance: isCliApp(app.type) ? app.name : r.instance.trim(), params: r.params, secrets: r.secrets, version: app.type === "npm" ? version.trim() : undefined, ai: withAI ? ai : undefined };
   });
   const body = { app: app.name, targets };
   const key = JSON.stringify(body);
@@ -284,7 +284,12 @@ function InstallDialog({ app, initialHost, onClose }: { app: AppItem; initialHos
           </div>
         </div>
       ) : null}
-      {app.type === "npm" ? (app.ai && (
+      {app.type === "script" && (
+        <div className="field"><label>{t("装到哪里")}</label>
+          <div className="dim" style={{ fontSize: 13 }}>{t("用上游自己的安装脚本（固定在这个版本上，核对内容后才运行）装进登录账号的目录：")}<span className="mono">~/{app.script?.home}</span>{t("，命令放在 ")}<span className="mono">~/.local/bin/{app.script?.bins.join(", ")}</span></div>
+        </div>
+      )}
+      {isCliApp(app.type) ? (app.ai && (
         <>
           <label className="check"><input type="checkbox" checked={withAI} onChange={(e) => setWithAI(e.target.checked)} />{t("装好后直接配置（API Key、模型供应商），开箱即用")}</label>
           {withAI && <AIConfigForm ai={app.ai} value={ai} onChange={setAI} known={known} onKnown={setKnown} />}
@@ -507,7 +512,7 @@ function Installed({ byName }: { byName: Map<string, AppItem> }) {
                           {r.blocked && <span className="badge warn" style={{ marginLeft: 6 }} title={app?.upgrade?.note ? ts(app.upgrade.note) : undefined}><TriangleAlert />{t("新大版本 {v} 要手动迁移", { v: r.blocked })}</span>}
                         </td>
                         <td>
-                          {r.type === "npm" ? <span className="badge neutral">{t("命令行工具")}</span>
+                          {isCliApp(r.type) ? <span className="badge neutral">{t("命令行工具")}</span>
                             : r.containers.length === 0 ? <span className="badge warn">{t("没有容器")}</span>
                             : <span className={"badge " + (running === r.containers.length ? "ok" : running === 0 ? "neutral" : "warn")}>
                                 {running === r.containers.length ? t("运行中") : running === 0 ? t("已停止") : t("{a}/{b} 运行中", { a: running, b: r.containers.length })}</span>}
@@ -535,8 +540,8 @@ function Installed({ byName }: { byName: Map<string, AppItem> }) {
                               ? <button className="btn ghost icon sm" title={t("停止")} aria-label={t("停止")} onClick={() => run("stop", [r.key])}><Square /></button>
                               : <button className="btn ghost icon sm" title={t("启动")} aria-label={t("启动")} onClick={() => run("start", [r.key])}><Play /></button>)}
                             {r.type === "compose" && <button className="btn ghost icon sm" title={t("重启")} aria-label={t("重启")} onClick={() => run("restart", [r.key])}><RotateCw /></button>}
-                            {r.known && (r.type === "compose" || app?.ai) && <button className="btn ghost icon sm" title={r.type === "npm" ? t("配置 API Key 和模型") : t("修改设置")} aria-label={t("修改设置")} onClick={() => setConfiguring({ host: r.host, instance: r.instance })}><Settings2 /></button>}
-                            {r.type === "npm" && app?.ai?.login && <Link className="btn ghost icon sm" title={t("订阅登录")} aria-label={t("订阅登录")} to={`/hosts/${encodeURIComponent(r.host)}/terminal?login=${encodeURIComponent(r.app)}`}><KeyRound /></Link>}
+                            {r.known && (r.type === "compose" || app?.ai) && <button className="btn ghost icon sm" title={isCliApp(r.type) ? t("配置 API Key 和模型") : t("修改设置")} aria-label={t("修改设置")} onClick={() => setConfiguring({ host: r.host, instance: r.instance })}><Settings2 /></button>}
+                            {isCliApp(r.type) && app?.ai?.login && <Link className="btn ghost icon sm" title={t("订阅登录")} aria-label={t("订阅登录")} to={`/hosts/${encodeURIComponent(r.host)}/terminal?login=${encodeURIComponent(r.app)}`}><KeyRound /></Link>}
                             {r.type === "compose" && r.params?.port && <Link className="btn ghost icon sm" title={t("用域名访问（反向代理）")} aria-label={t("用域名访问（反向代理）")} to={`/hosts/${encodeURIComponent(r.host)}?tab=network&port=${r.params.port}`}><Globe /></Link>}
                             {r.type === "compose" && <Link className="btn ghost icon sm" title={t("在容器页查看")} aria-label={t("在容器页查看")} to={`/containers?host=${encodeURIComponent(r.host)}`}><Box /></Link>}
                             <button className="btn ghost icon sm" title={t("卸载")} aria-label={t("卸载")} onClick={() => ask("uninstall", [r.key])}><Trash2 /></button>
@@ -676,7 +681,7 @@ export function AppConfigureDialog({ host, instance, onClose }: { host: string; 
     }).catch((e) => setError(e instanceof Error ? e.message : String(e)));
   }, [host, instance, t]);
 
-  const isAI = app?.type === "npm" && !!app.ai;
+  const isAI = !!app && isCliApp(app.type) && !!app.ai;
   const body = isAI ? { host, instance, ai } : { host, instance, params: values, secrets: changeSecrets ? secrets : undefined };
   const key = JSON.stringify(body);
   useEffect(() => { setPreview(null); setPerr(""); }, [key]);
@@ -806,7 +811,9 @@ function AIConfigForm({ ai, value, onChange, known, onKnown, current, login }: {
   };
   if (!prov) return null;
   // 必须填模型：Codex 的自定义供应商；DeepSeek Harness 的第三方提供商（模型就是默认模型）。
-  const modelRequired = (prov.custom && ai.kind === "codex") || (ai.kind === "dsh" && prov.id !== "deepseek");
+  // OpenClaw 和 Hermes Agent 的模型就是默认模型，也必须填。
+  const agentKind = ai.kind === "openclaw" || ai.kind === "hermes";
+  const modelRequired = (prov.custom && ai.kind === "codex") || (ai.kind === "dsh" && prov.id !== "deepseek") || agentKind;
   return (
     <div className="col" style={{ gap: 12 }}>
       <div className="form-grid">
@@ -834,6 +841,7 @@ function AIConfigForm({ ai, value, onChange, known, onKnown, current, login }: {
             placeholder={modelRequired ? t("必填") : t("留空用工具的默认模型")} />
           <datalist id={listId}>{(prov.models ?? []).map((m) => <option key={m} value={m} />)}</datalist>
           {ai.kind === "dsh" && prov.id !== "deepseek" && <span className="hint">{t("作为默认模型；运行时还可以在 dsh 里切换。")}</span>}
+          {agentKind && <span className="hint">{t("作为默认模型，合并进它自己的配置里，别的设置不动。")}</span>}
         </div>
         {ai.kind === "claude" && prov.id !== "anthropic" && (
           <div className="field"><label htmlFor="ai-small">{t("轻量模型（后台任务用）")}</label>

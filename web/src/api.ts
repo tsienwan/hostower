@@ -557,7 +557,7 @@ export interface AuditArchiveView {
 export interface AppParam { name: string; title: string; type: "port" | "string" | "enum" | "secret"; default?: string; options?: string[]; hint?: string; env?: string }
 export interface AppItem {
   name: string; version: string; title: string; category: string; icon: string; logo?: string; summary: string; description: string; preview?: boolean;
-  type: "compose" | "npm"; params: AppParam[] | null; npm?: { package: string; version: string; bins: string[]; node: number }; notes?: string; permissions: Finding[];
+  type: AppType; params: AppParam[] | null; npm?: { package: string; version: string; bins: string[]; node: number }; script?: { bins: string[]; home: string }; notes?: string; permissions: Finding[];
   /** AI 命令行工具的配置方式：供应商预置、订阅登录命令。 */
   ai?: { kind: string; login?: string; loginHint?: string; providers: AIProvider[] };
   /** 升级说明；blockFrom 里的旧版本不能原地升级。 */
@@ -587,7 +587,10 @@ export interface EnvRisk { id: string; state: "ok" | "warn" | "unknown"; code?: 
 export interface HostEnv { tools: EnvTool[]; services: EnvService[]; sites: EnvSite[]; egress: EnvEgress; ai?: EnvAIRegion[]; risks?: EnvRisk[]; restricted?: string[]; checkedAt: number }
 export interface AIProvider { id: string; title: string; baseUrl?: string; models?: string[]; key: "required" | "optional"; note?: string; custom?: boolean; apis?: string[] }
 export interface AIConfig { provider: string; baseUrl?: string; model?: string; smallModel?: string; secret?: string; api?: string }
-export interface AppRecord { app: string; version: string; type: "compose" | "npm"; instance: string; params?: Record<string, string>; bins?: string[]; envs?: string[]; config?: Record<string, string> }
+/** 应用怎么装：compose 是容器应用；npm 和 script（上游自己的安装脚本）都是装进登录账号目录的命令行工具。 */
+export type AppType = "compose" | "npm" | "script";
+export const isCliApp = (t: AppType) => t !== "compose";
+export interface AppRecord { app: string; version: string; type: AppType; instance: string; params?: Record<string, string>; bins?: string[]; envs?: string[]; config?: Record<string, string> }
 export interface AppInstalled extends AppRecord { containers: { name: string; state: string; status: string; ports: string }[]; update?: string; blocked?: string; rebuilt?: boolean; upstream?: string; known: boolean; guide?: AppGuide; panel?: AppPanel }
 /** 所有者给实例设的面板地址（和服务端的 apps.PanelSetting 对应）：直接访问时覆盖端口、路径；完整地址；经由 SSH 隧道。 */
 export interface AppPanel { mode: "direct" | "url" | "ssh"; url?: string; port?: string; path?: string; localPort?: string }

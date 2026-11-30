@@ -232,14 +232,20 @@ Diese Angaben ermittelt der Host selbst, indem er seine eigene Ausgangsadresse b
 
 ### Was ist „Agent-Kollaboration“? Können die Assistenten meine Hosts unkontrolliert verändern?
 
-Auf der Seite „Agent-Kollaboration“ können Sie dieselbe Aufgabe (zum Beispiel „nginx-Konfiguration und die letzten Fehlerlogs prüfen“) an Claude Code, Codex CLI oder Gemini CLI auf mehreren Hosts vergeben; der Assistent auf jedem Host arbeitet nur auf seinem eigenen Host. Danach können Sie die Ergebnisse der Hosts nebeneinander ansehen und mit „Zusammenfassen“ den Assistenten auf einem der Hosts vergleichen und zusammenfassen lassen.
+Auf der Seite „Agent-Kollaboration“ können Sie dieselbe Aufgabe (zum Beispiel „nginx-Konfiguration und die letzten Fehlerlogs prüfen“) an Claude Code, Codex CLI, Gemini CLI, OpenClaw oder Hermes Agent auf mehreren Hosts vergeben; der Assistent auf jedem Host arbeitet nur auf seinem eigenen Host. Danach können Sie die Ergebnisse der Hosts nebeneinander ansehen und mit „Zusammenfassen“ den Assistenten auf einem der Hosts vergleichen und zusammenfassen lassen.
 
 - Aufgabe vergeben und Zusammenfassen sind beides Anfragen: Sie sehen zuerst den Befehl, der auf jedem Host laufen wird, und seine Risikostufe; ausgeführt wird erst nach der Genehmigung, und das Audit zeichnet wie gewohnt auf.
-- Standardmäßig nur lesend: Der Assistent kann nur schauen, nichts ändern, und Aufforderungen, Befehle auszuführen, werden abgelehnt. Auch mit „Änderungen an Dateien im Arbeitsverzeichnis erlauben“ werden nur Änderungen innerhalb des Arbeitsverzeichnisses freigegeben (acceptEdits bei Claude Code, die Sandbox workspace-write bei Codex, auto_edit bei Gemini CLI).
+- Standardmäßig nur lesend: Der Assistent kann nur schauen, nichts ändern, und Aufforderungen, Befehle auszuführen, werden abgelehnt. Auch mit „Änderungen an Dateien im Arbeitsverzeichnis erlauben“ werden nur Änderungen innerhalb des Arbeitsverzeichnisses freigegeben (acceptEdits bei Claude Code, die Sandbox workspace-write bei Codex, auto_edit bei Gemini CLI). OpenClaw hat keine eigene Berechtigungsabfrage und wird deshalb über Einstellungen eingeschränkt, die nur für diesen Lauf gelten: Die Befehlsausführung wird als Ganzes abgeschaltet, die Datei-Werkzeuge werden auf das Arbeitsverzeichnis beschränkt, und standardmäßig sind auch die schreibenden Datei-Werkzeuge abgeschaltet. Hermes Agent hat keinen Nur-Lese-Modus (seine Datei-Werkzeuge lesen und schreiben ohne Unterschied und lassen sich nicht auf das Arbeitsverzeichnis beschränken): Es bekommt Werkzeuge zum Lesen und Schreiben von Dateien und für Online-Abfragen, kein Terminal, und solche Aufgaben erfordern immer eine L2-Genehmigung.
 - Die Seite bietet keinen Schalter, um Berechtigungsabfragen oder die Sandbox zu überspringen; solche Befehle, von Hand eingegeben (zum Beispiel `--dangerously-skip-permissions` oder `--yolo`), werden als Hochrisiko (L2) eingestuft.
 - Der Assistent muss vorher im App-Katalog installiert und eingerichtet sein (API-Schlüssel oder Abo-Anmeldung). Hosts, auf denen er fehlt, werden angezeigt.
 
 Die Kollaborationskarte oben auf der Seite zeigt live, was der Tower an welchen Host sendet (Farben unterscheiden Agent-Aufgaben, Dateiverteilung, App-Installation und andere Befehle), welcher Assistent gerade nachdenkt und über welche LiteLLM- bzw. New-API-Instanz die Assistenten Modelle aufrufen. Ist in den Systemeinstellungen „Bewegung reduzieren“ aktiviert, halten die Animationen der Karte an.
+
+### Die Installation von Hermes Agent schlägt fehl und meldet, dass libatomic fehlt?
+
+Das mit Hermes Agent mitgelieferte Node.js braucht die Laufzeitbibliothek `libatomic` des Systems, die in minimalen Systemabbildern oft fehlt. Das Installationsskript versucht, sie mit sudo zu installieren; hat das Anmeldekonto kein passwortloses sudo, schlägt das fehl und damit auch die Installation – am Anfang der Ausgabe steht ein Hinweis von Hostower. Installieren Sie die Bibliothek als root (`apt-get install -y libatomic1` unter Debian und Ubuntu) und starten Sie die Installation im App-Katalog erneut.
+
+Installiert wird mit dem Installationsskript des Upstream-Projekts (auf die Katalogversion festgelegt und vor der Ausführung geprüft); es bringt eigenes Python und Node.js mit, belegt etwa 2,6 GB, und die erste Installation dauert einige Minuten. Beim Deinstallieren bleiben Konfiguration und Daten in `~/.hermes` erhalten.
 
 ### Wie verbinde ich Claude Code oder Codex per MCP mit Hostower? Kann die KI ihre eigenen Anfragen genehmigen?
 
@@ -254,6 +260,17 @@ Die Kollaborationskarte oben auf der Seite zeigt live, was der Tower an welchen 
      ```
 
      und vor dem Start von Codex das Token in die Umgebungsvariable `HOSTOWER_MCP_TOKEN` legen.
+   - OpenClaw: `openclaw mcp set hostower '{"url":"https://hostower.example.com/mcp","transport":"streamable-http","headers":{"Authorization":"Bearer ${HOSTOWER_MCP_TOKEN}"}}'` ausführen und `HOSTOWER_MCP_TOKEN=<Token>` in `~/.openclaw/.env` eintragen.
+   - Hermes Agent: in `~/.hermes/config.yaml` ergänzen
+     ```yaml
+     mcp_servers:
+       hostower:
+         url: "https://hostower.example.com/mcp"
+         headers:
+           Authorization: "Bearer ${HOSTOWER_MCP_TOKEN}"
+     ```
+
+     und `HOSTOWER_MCP_TOKEN=<Token>` in `~/.hermes/.env` eintragen.
 3. Danach können Sie den Assistenten einfach bitten: „Sieh dir die Festplatte von web-1 an“ oder „Starte nginx auf web-1 neu“.
 
 Befehle des Assistenten werden wie gewohnt eingestuft: reine Lesebefehle (L0) laufen sofort, das Ergebnis geht an den Assistenten zurück; alles andere wird zu einer Anfrage, die unter „Genehmigungen“ auf Sie wartet, während der Assistent mit `get_request` auf das Ergebnis wartet; L3 wird immer abgelehnt. Der Assistent hat keine Werkzeuge zum Genehmigen, Öffnen von Terminals, Lesen oder Schreiben von Dateien oder Ändern von Einstellungen und sieht keine Anfragen anderer. In den Anfragedetails und im Audit ist der Auslöser der Token-Name und der Zugang `mcp`.

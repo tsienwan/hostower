@@ -232,14 +232,20 @@ visudo -c
 
 ### “Agent 协作”是什么？助手会不会乱改我的主机？
 
-“Agent 协作”页可以把同一个任务（比如“检查 nginx 配置和最近的错误日志”）派给多台主机上的 Claude Code、Codex CLI 或 Gemini CLI，各台主机上的助手只在自己那台主机上干活；执行完可以并排看各台的结论，再点“汇总”让其中一台上的助手对比、总结。
+“Agent 协作”页可以把同一个任务（比如“检查 nginx 配置和最近的错误日志”）派给多台主机上的 Claude Code、Codex CLI、Gemini CLI、OpenClaw 或 Hermes Agent，各台主机上的助手只在自己那台主机上干活；执行完可以并排看各台的结论，再点“汇总”让其中一台上的助手对比、总结。
 
 - 派任务和汇总都是请求，先看到每台主机上要运行的命令和风险等级，批准后才运行，审计照常记录。
-- 默认只读：助手只能看、不能改，要它执行命令时会被拒绝。勾选“允许修改工作目录里的文件”时也只放开工作目录里的修改（Claude Code 的 acceptEdits、Codex 的 workspace-write 沙箱、Gemini CLI 的 auto_edit）。
+- 默认只读：助手只能看、不能改，要它执行命令时会被拒绝。勾选“允许修改工作目录里的文件”时也只放开工作目录里的修改（Claude Code 的 acceptEdits、Codex 的 workspace-write 沙箱、Gemini CLI 的 auto_edit）。 OpenClaw 没有自己的权限确认，靠一份只对这次运行生效的设置来限制：命令执行整组禁掉，文件工具限制在工作目录里，默认连写文件的工具也禁掉。Hermes Agent 没有只读模式（文件工具读写不分，也限制不到工作目录里）：给它的是读写文件和联网查询的工具、不给终端，这类任务固定按 L2 审批。
 - 页面上不提供跳过权限确认或沙箱的开关；手敲这类命令（比如 `--dangerously-skip-permissions`、`--yolo`）会被判成高危（L2）。
 - 助手要先在应用目录里装好并配置好（API Key 或订阅登录）。没装的主机会提示。
 
 上面的协作图实时显示塔台在给哪台主机下发什么（颜色区分 Agent 任务、分发文件、安装应用和其他命令）、哪个助手正在思考、助手经由哪台 LiteLLM / New API 调用模型。系统设置了“减少动态效果”时，图上的动画会停下。
+
+### 安装 Hermes Agent 失败，提示缺少 libatomic？
+
+Hermes Agent 自带的 Node.js 需要系统里的 `libatomic` 运行库，精简的系统镜像里常常没有。安装脚本会试着用 sudo 装它；登录账号没有免密 sudo 时装不上，安装就会失败，输出开头有一行 Hostower 的提示。用 root 装上这个库（Debian、Ubuntu 上是 `apt-get install -y libatomic1`），再在应用目录里重新安装一次就行。
+
+它是用上游自己的安装脚本装的（固定在目录里的那个版本上，核对内容后才运行），自带 Python 和 Node.js，约占 2.6 GB，第一次安装要几分钟。卸载保留 `~/.hermes` 里的配置和数据。
 
 ### 怎么让 Claude Code、Codex 通过 MCP 连上 Hostower？AI 会不会自己批准？
 
@@ -254,6 +260,17 @@ visudo -c
      ```
 
      启动 Codex 之前把令牌放进环境变量 `HOSTOWER_MCP_TOKEN`。
+   - OpenClaw：`openclaw mcp set hostower '{"url":"https://hostower.example.com/mcp","transport":"streamable-http","headers":{"Authorization":"Bearer ${HOSTOWER_MCP_TOKEN}"}}'`，再把 `HOSTOWER_MCP_TOKEN=<令牌>` 写进 `~/.openclaw/.env`。
+   - Hermes Agent：在 `~/.hermes/config.yaml` 里加上
+     ```yaml
+     mcp_servers:
+       hostower:
+         url: "https://hostower.example.com/mcp"
+         headers:
+           Authorization: "Bearer ${HOSTOWER_MCP_TOKEN}"
+     ```
+
+     再把 `HOSTOWER_MCP_TOKEN=<令牌>` 写进 `~/.hermes/.env`。
 3. 之后就可以对助手说“看看 web-1 的磁盘”“重启 web-1 上的 nginx”。
 
 助手提交的命令照常判级：只读的（L0）直接执行，结果回给助手；其他的生成请求，在“审批”里等你批准，助手用 `get_request` 等结果；L3 一律拒绝。助手没有批准、开终端、读写文件、改设置的工具，也看不到别人提交的请求。在请求详情和审计里，发起人是令牌名称，入口是 `mcp`。

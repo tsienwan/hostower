@@ -365,7 +365,7 @@ func (s *Sim) canned(h inventory.Host, sh *simHost, command string) ([]string, i
 		}
 		sort.Strings(out)
 		return out, 0
-	case strings.Contains(cmd, `PATH="$HOME/.local/bin:$PATH" `) && (strings.Contains(cmd, " claude -p ") || strings.Contains(cmd, " codex exec ") || strings.Contains(cmd, " gemini -p ")):
+	case strings.Contains(cmd, `PATH="$HOME/.local/bin:$PATH" `) && simAgentRun(cmd):
 		// Agent 任务（gateway 的 agentTask / agentSummary）：模拟助手一边思考一边输出，每台主机的结论不太一样。
 		if strings.Contains(cmd, "cd ") && sh.seed > 0.9 {
 			return []string{"bash: line 1: claude: command not found"}, 127
@@ -842,9 +842,19 @@ func (s *Sim) ListDir(ctx context.Context, h inventory.Host, dir string) ([]File
 // SimAgentDelay 是模拟的 AI 编程助手每输出一行前“想”多久；测试里设成 0。
 var SimAgentDelay = 1100 * time.Millisecond
 
+// simAgentRun 报告一条命令是不是在非交互地运行某个 AI 编程助手（gateway 的 agentSpecs 渲染的那几种写法）。
+func simAgentRun(cmd string) bool {
+	for _, m := range []string{" claude -p ", " codex exec ", " gemini -p ", " openclaw agent exec ", " hermes chat "} {
+		if strings.Contains(cmd, m) {
+			return true
+		}
+	}
+	return false
+}
+
 // simLineDelay 是模拟输出两行之间的停顿。AI 编程助手“想”得慢一些（每行一秒多），页面上才看得到它在思考。
 func simLineDelay(command, line string) time.Duration {
-	if SimAgentDelay > 0 && (strings.Contains(command, " claude -p ") || strings.Contains(command, " codex exec ") || strings.Contains(command, " gemini -p ")) {
+	if SimAgentDelay > 0 && simAgentRun(command) {
 		return SimAgentDelay + time.Duration(len(line)%700)*time.Millisecond
 	}
 	return time.Duration(40+len(line)%120) * time.Millisecond

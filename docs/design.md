@@ -81,7 +81,7 @@
 | `internal/metrics` | 流式采样、解析、内存历史和分级落盘 |
 | `internal/gateway`（filesync） | 文件同步：分发是每个文件一个多主机的命令请求（`mkdir -p 目录 && cat > 目标`，内容从标准输入送）；收集是只读的 find 加逐个“下载文件”，打成 zip |
 | `internal/hostenv` | 主机的环境检测：装了哪些 AI 命令行工具和运行环境、IPv4 和 IPv6 出口的归属和类型、AI 服务看到的地区和风控信号、各家模型接口和常用网站能不能用（全部是只读查询） |
-| `internal/gateway`（agents） | Agent 协作：把一个任务派给多台主机上的 AI 编程助手（一个多主机的命令请求，非交互运行，默认只读），以及让一台主机上的助手汇总（各台输出暂存成文件，从标准输入送进去）。判级规则把跳过权限确认或沙箱的调用判成 L2 |
+| `internal/gateway`（agents） | Agent 协作：把一个任务派给多台主机上的 AI 编程助手（一个多主机的命令请求，非交互运行，默认只读），以及让一台主机上的助手汇总（各台输出暂存成文件，从标准输入送进去）。判级规则把跳过权限确认或沙箱的调用判成 L2。OpenClaw 没有自己的权限确认，靠一份只对这次运行生效的覆盖配置限制（命令执行整组禁掉，文件工具限制在工作目录里），不带这份限制的调用是 L2；Hermes Agent 没有只读模式，只给它文件和联网查询的工具，这类调用固定是 L2 |
 | `internal/selfmon` | 本机监测 |
 | `internal/update` | 自我更新：检查、下载、验签、切换 |
 | `internal/app` | 配置、面板设置、启动自检、组装各部件 |
@@ -151,12 +151,13 @@ Snippet 是参数化的操作模板：
 
 ### 4.5 应用市场
 
-应用是带生命周期的声明式清单（`internal/apps/catalog/*.yaml`，编进可执行文件，随发布签名一起被信任）。分两类：用 docker compose 跑的容器应用，以及装进登录账号目录（`~/.hostower/npm`、`~/.local/bin`，不用 sudo）的 npm 命令行工具；系统里的 Node.js 不够新时，下载固定版本的官方发布包并校验 SHA-256。
+应用是带生命周期的声明式清单（`internal/apps/catalog/*.yaml`，编进可执行文件，随发布签名一起被信任）。分三类：用 docker compose 跑的容器应用；装进登录账号目录（`~/.hostower/npm`、`~/.local/bin`，不用 sudo）的 npm 命令行工具，系统里的 Node.js 不够新时，下载固定版本的官方发布包并校验 SHA-256；以及上游只支持用自己的安装脚本安装的命令行工具（`type: script`，目前是 Hermes Agent）：清单里的脚本地址必须固定到一个提交，下载后核对 SHA-256 才运行，运行时不读标准输入，所以只能装目录里的那个版本，卸载调用上游自己的卸载命令。主机上已经有一份、而 Hostower 从没在这台主机上装过时不动它。
 
 - 没有自己的执行通道：安装、更新、启停、卸载都渲染成每台主机上的一条命令，走 `SubmitCommand`。批量操作是一个请求，每台主机的命令（参数）可以不同，摘要覆盖每一条；只有标准输入（密钥）不同的主机才拆成几个请求。
 - compose 文件的内容写在命令的 heredoc 里，所以被摘要覆盖；判级引擎检查写进 compose 文件的内容（`risk.ComposeFindings`）：特权、宿主机命名空间、内核能力、设备、敏感目录和 Docker 套接字的挂载、看不全或看不懂的内容，一律 L2。清单不能自报权限。
 - 密钥只以 `ref:app/<名称>` 出现，执行时由执行器写进主机上只有登录账号可读的 `.env`（值加单引号，防止 compose 展开 `$`）。
 - 已安装的状态不存数据库，以主机上的 `~/.hostower/apps/<实例>/app.json` 和带应用标签（`apps.LabelKey`）的容器为准（只读查询）。更新沿用主机上记下的参数；命令行工具的新版本面板自己去 npm 查（只带包名），查不到就只和目录里的版本比。
+- OpenClaw 和 Hermes Agent 是通用的 Agent 框架，配置和数据在它们自己的目录里（`~/.openclaw`、`~/.hermes`），网关进程和消息通道也读那里，所以不另起目录、不包启动脚本：设置用它们自己的配置命令合并进去（`openclaw config patch`、`hermes config set`，别的设置不动），API Key 从标准输入合并进它们自己的 `.env`（只有登录账号可读，只换同名的那一行）。OpenClaw 的每个供应商都写成它配置里的一个自定义供应商（地址、协议、模型），Key 只写变量名。
 - AI 命令行工具的配置（Codex、Claude Code、DeepSeek Harness）：启动脚本每次运行时读实例目录里的 `config.env`（接口地址、模型，命令里可见）和 `secret.env`（API Key，只有登录账号可读，内容从标准输入写入）；Codex 和 DeepSeek Harness 的配置目录用 `CODEX_HOME`、`DSH_HOME` 指到实例目录，不碰用户自己的。供应商预置在 `internal/apps/ai.go`。DeepSeek Harness 的第三方提供商（它内置的 pi-ai 目录，或自定义的 OpenAI / Anthropic 兼容接口）写在 `$DSH_HOME/cordis.patch.yml`：只写路由、协议、地址和默认模型，Key 用 `apiKeyEnv` 指向 `secret.env` 里的变量。订阅登录走交互终端（开终端按 L2 审批、全程录制），登录命令按应用名从目录里查出来预先填好，回车由人来按。
 - 检测更新：版本号以清单为准（审批绑定的是确切的镜像标签，大版本要人先确认能不能原地升级）。清单版本没变时，再拿主机上镜像的摘要和镜像仓库里同一标签的摘要比对（标准的仓库接口，匿名令牌，HEAD 请求），不一样就提示“镜像有新构建”，更新就是重新拉取；还会探测下一个大版本的标签（2 → 3、8-alpine → 9-alpine），有的话只提示“上游有新大版本”，不提供一键更新。查询结果缓存 6 小时，只带镜像名。
 - 上手指南：清单的 `guide` 写明装好以后从哪里打开（协议、端口、路径）、初始账号是什么、接下来做哪几步；“已安装”列表按每个实例的参数渲染好（主机上记的参数重新校验，不合法就不显示），安装请求执行成功后也给出入口。初始账号是第一次启动时随机生成、只在日志里出现一次的应用（3x-ui），清单里给一条只读命令（`guide.reveal`），页面上点一下由内核的只读查询去读，读到的内容只显示、不保存；这条命令和别的查询一样过判级，不是 L0 就拒绝（测试里锁住每个内置应用的都是 L0）。能在安装时定下来的初始密码一律做成应用密钥（OpenList 的 admin 密码、LiteLLM 的主密钥）。
@@ -379,7 +380,7 @@ Snippet 是参数化的操作模板：
 
 ### 7.6 MCP 入口（外部 AI 助手）
 
-Claude Code、Codex 这类支持 MCP 的 AI 助手可以连到 `POST /mcp`，用工具查看主机、提交命令。批准仍然只在网页上。
+Claude Code、Codex、OpenClaw、Hermes Agent 这类支持 MCP 的 AI 助手可以连到 `POST /mcp`，用工具查看主机、提交命令。批准仍然只在网页上。
 
 | 工具 | 作用 |
 | --- | --- |
@@ -397,7 +398,7 @@ Claude Code、Codex 这类支持 MCP 的 AI 助手可以连到 `POST /mcp`，用
 - **认证**：经过网关的同一个包装（`gateway.guard`）：请求体上限 1 MB；只认 `Authorization: Bearer`，不认 Cookie；带 Origin 头时必须是本站。每次都重新检查令牌没过期、签发人仍然是所有者。认证失败按来源限速，每个令牌每分钟最多 60 次调用。
 - **发起人**：`Kind: "ai"`、`Entry: "mcp"`、`CanApprove: false`，编号是签发人的编号（双人批准时 L2 仍要另一个人批），名称是令牌名称。
 - **留痕**：每次工具调用先写一条 `mcp.call`（工具名和遮蔽后的参数），写不进去就不执行；请求本身由内核照常记录；签发、吊销写 `mcp.token.created`、`mcp.token.revoked`。
-- **接入示例**：Claude Code 用 `claude mcp add --transport http hostower <访问地址>/mcp --header "Authorization: Bearer <令牌>"`；Codex 在 `~/.codex/config.toml` 里写 `[mcp_servers.hostower]`、`url` 和 `bearer_token_env_var`。设置页里有现成的、填好地址的示例。
+- **接入示例**：Claude Code 用 `claude mcp add --transport http hostower <访问地址>/mcp --header "Authorization: Bearer <令牌>"`；Codex 在 `~/.codex/config.toml` 里写 `[mcp_servers.hostower]`、`url` 和 `bearer_token_env_var`。OpenClaw 用 `openclaw mcp set hostower '{"url":…,"transport":"streamable-http","headers":{…}}'`，Hermes Agent 在 `~/.hermes/config.yaml` 的 `mcp_servers` 里写 `url` 和 `headers`；这两个的配置里只写变量名，令牌放进它们各自的 `.env`。设置页里有现成的、填好地址的示例。
 
 ## 八、公网访问安全
 

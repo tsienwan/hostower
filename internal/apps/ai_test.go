@@ -1,6 +1,7 @@
 package apps
 
 import (
+	"os"
 	"strings"
 	"testing"
 
@@ -9,7 +10,153 @@ import (
 
 func aiRec(c *Catalog, name string, cfg map[string]string) (*App, Record) {
 	a, _ := c.Get(name)
-	return a, Record{App: name, Type: TypeNpm, Instance: name, Version: a.Npm.Version, Bins: a.Npm.Bins, Config: cfg}
+	return a, Record{App: name, Type: a.Type, Instance: name, Version: a.Version, Bins: a.Bins(), Config: cfg}
+}
+
+// OpenClaw：供应商写成它配置里的一个自定义供应商，用它自己的 config patch 合并；Key 合并进 ~/.openclaw/.env。
+func TestAIConfigOpenClaw(t *testing.T) {
+	c := catalog(t)
+	e := risk.New()
+	a, rec := aiRec(c, "openclaw", nil)
+	if a.AI == nil || len(a.AI.Providers) < 5 {
+		t.Fatalf("OpenClaw 应有供应商预置：%+v", a.AI)
+	}
+	p, err := a.PlanAIConfig(rec, AIConfig{Provider: "deepseek", Model: "deepseek-v4-pro", Secret: "deepseek-key"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.KeyEnv != "HOSTOWER_PROVIDER_API_KEY" || p.KeyRef != "app/deepseek-key" || !p.Dotenv {
+		t.Errorf("密钥送法不对：%+v", p)
+	}
+	for _, s := range []string{`e="$HOME/.openclaw/.env"`, `grep -v '^HOSTOWER_PROVIDER_API_KEY=' "$e"; cat; }`, `"primary": "hostower/deepseek-v4-pro"`, `"api": "anthropic-messages"`,
+		`"baseUrl": "https://api.deepseek.com/anthropic"`, `"apiKey": "${HOSTOWER_PROVIDER_API_KEY}"`, `"$HOME/.local/bin/openclaw" config patch --file "$a/patch.json" --replace-path models.providers.hostower.models </dev/null`, `> "$a/config.json"`} { // hygiene:allow 供应商公开的接口地址
+		if !strings.Contains(p.Command, s) {
+			t.Errorf("命令里缺少 %q：\n%s", s, p.Command)
+		}
+	}
+	for _, s := range []string{"config.env", "secret.env", "hostower-app"} {
+		if strings.Contains(p.Command, s) {
+			t.Errorf("OpenClaw 的配置不该写 %s：\n%s", s, p.Command)
+		}
+	}
+	if got := e.Classify(p.Command); got.Level != risk.L1 {
+		t.Errorf("配置命令应是 L1，得到 %s：%+v", got.Level, got.Findings)
+	}
+	// 自定义接口：要选协议、填地址。
+	p, err = a.PlanAIConfig(rec, AIConfig{Provider: "custom", BaseURL: "https://llm.example.com/v1", API: "openai-completions", Model: "my-model", Secret: "k"})
+	if err != nil || !strings.Contains(p.Command, `"api": "openai-completions"`) || !strings.Contains(p.Command, `"baseUrl": "https://llm.example.com/v1"`) {
+		t.Errorf("自定义接口不对：%v\n%s", err, p.Command)
+	}
+	if _, err := a.PlanAIConfig(rec, AIConfig{Provider: "custom", BaseURL: "https://llm.example.com/v1", Model: "m", Secret: "k"}); err == nil {
+		t.Error("自定义接口没选协议应被拒绝")
+	}
+	if _, err := a.PlanAIConfig(rec, AIConfig{Provider: "deepseek", Secret: "k"}); err == nil {
+		t.Error("没填模型应被拒绝")
+	}
+	// 不换 Key：不动 .env。
+	_, rec2 := aiRec(c, "openclaw", map[string]string{"provider": "deepseek", "key_env": "HOSTOWER_PROVIDER_API_KEY", "secret": "deepseek-key"})
+	p, err = a.PlanAIConfig(rec2, AIConfig{Provider: "deepseek", Model: "deepseek-flash"})
+	if err != nil || p.KeyRef != "" || strings.Contains(p.Command, "grep -v") {
+		t.Errorf("不换 Key 时不应动 .env：%v\n%s", err, p.Command)
+	}
+}
+
+// Hermes Agent：用它自己的 config set 改 model 一节；内置供应商各认各的变量，Key 合并进 ~/.hermes/.env。
+func TestAIConfigHermes(t *testing.T) {
+	c := catalog(t)
+	e := risk.New()
+	a, rec := aiRec(c, "hermes-agent", nil)
+	if a.Type != TypeScript || a.AI == nil || a.AI.Login == "" {
+		t.Fatalf("Hermes Agent 应是脚本安装、有订阅登录：%+v", a.AI)
+	}
+	p, err := a.PlanAIConfig(rec, AIConfig{Provider: "deepseek", Model: "deepseek-v4-pro", Secret: "deepseek-key"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.KeyEnv != "DEEPSEEK_API_KEY" || p.KeyRef != "app/deepseek-key" || !p.Dotenv {
+		t.Errorf("密钥送法不对：%+v", p)
+	}
+	for _, s := range []string{`e="$HOME/.hermes/.env"`, `grep -v '^DEEPSEEK_API_KEY=' "$e"; cat; }`, `"$HOME/.local/bin/hermes" config set model.provider deepseek >/dev/null </dev/null`,
+		`config set model.default deepseek-v4-pro`, `config set model.base_url ''`, `config set model.key_env ''`} {
+		if !strings.Contains(p.Command, s) {
+			t.Errorf("命令里缺少 %q：\n%s", s, p.Command)
+		}
+	}
+	if got := e.Classify(p.Command); got.Level != risk.L1 {
+		t.Errorf("配置命令应是 L1，得到 %s：%+v", got.Level, got.Findings)
+	}
+	p, err = a.PlanAIConfig(rec, AIConfig{Provider: "custom", BaseURL: "https://llm.example.com/v1", Model: "my-model", Secret: "k"})
+	if err != nil || p.KeyEnv != "HOSTOWER_PROVIDER_API_KEY" || !strings.Contains(p.Command, `config set model.base_url https://llm.example.com/v1`) ||
+		!strings.Contains(p.Command, `config set model.key_env HOSTOWER_PROVIDER_API_KEY`) || !strings.Contains(p.Command, `config set model.provider custom`) {
+		t.Errorf("自定义接口不对：%v\n%s", err, p.Command)
+	}
+	// 换了供应商（Key 的变量也换了）但没给新 Key：拒绝。
+	_, rec2 := aiRec(c, "hermes-agent", map[string]string{"provider": "deepseek", "key_env": "DEEPSEEK_API_KEY", "secret": "deepseek-key"})
+	if _, err := a.PlanAIConfig(rec2, AIConfig{Provider: "anthropic", Model: "claude-sonnet-5-5"}); err == nil {
+		t.Error("换了供应商应要求重新选择 Key")
+	}
+}
+
+// 脚本安装：脚本固定到提交、核对摘要后才运行，不读标准输入；只能装目录里的版本；卸载用上游自己的命令。
+func TestScriptInstall(t *testing.T) {
+	c := catalog(t)
+	e := risk.New()
+	a, rec := aiRec(c, "hermes-agent", nil)
+	in, err := a.PlanInstall("hermes-agent", nil, nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range []string{`curl -fsSL -m 120 -o "$f" https://raw.githubusercontent.com/`, `sha256sum "$f"`, a.Script.SHA256, `bash "$f" --non-interactive --skip-browser --skip-computer-use --commit `, ` </dev/null || exit 1`,
+		`[ -e "$HOME/.hermes/hermes-agent" ] && [ ! -d "$a" ]`, `for l in libatomic.so.1; do`, `"$HOME/.local/bin/hermes" --version`, `> "$a/app.json"`} { // hygiene:allow 上游固定提交的安装脚本
+		if !strings.Contains(in.Command, s) {
+			t.Errorf("安装命令里缺少 %q：\n%s", s, in.Command)
+		}
+	}
+	if strings.Index(in.Command, "sha256sum") > strings.Index(in.Command, `bash "$f"`) {
+		t.Error("必须先核对摘要再运行脚本")
+	}
+	if in.Version != a.Version {
+		t.Errorf("版本应是目录里的 %s，得到 %s", a.Version, in.Version)
+	}
+	if _, err := a.PlanInstall("hermes-agent", nil, nil, "0.1.0"); err == nil {
+		t.Error("脚本安装的工具不能换版本")
+	}
+	if _, err := a.PlanInstall("other", nil, nil, ""); err == nil {
+		t.Error("实例名必须是应用名")
+	}
+	if up, err := a.PlanUpdate(rec, "9.9.9"); err != nil || up.Version != a.Version {
+		t.Errorf("更新应装目录里的版本：%v %+v", err, up)
+	}
+	un, err := a.PlanUninstall(rec)
+	if err != nil || !strings.Contains(un, `"$HOME/.local/bin/hermes" uninstall --yes </dev/null`) || !strings.Contains(un, "removed.json") {
+		t.Errorf("卸载命令不对：%v\n%s", err, un)
+	}
+	if got := e.Classify(un).Level; got != risk.L1 {
+		t.Errorf("卸载命令应是 L1，得到 %s", got)
+	}
+	// 清单校验：地址必须固定到提交，摘要、参数都要合法。
+	src, err := os.ReadFile("catalog/hermes-agent.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Parse(src); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range [][2]string{
+		{"/" + a.Script.Args[len(a.Script.Args)-1] + "/scripts/install.sh", "/main/scripts/install.sh"},
+		{"sha256: " + a.Script.SHA256, "sha256: abc"},
+		{"--skip-browser", "'--x; reboot'"},
+		{"home: .hermes/hermes-agent", "home: ../etc"},
+		{"  uninstall: [uninstall, --yes]\n", ""},
+		{"version: 0.23.5", "version: latest"},
+	} {
+		if !strings.Contains(string(src), bad[0]) {
+			t.Fatalf("清单里找不到 %q", bad[0])
+		}
+		if _, err := Parse([]byte(strings.Replace(string(src), bad[0], bad[1], 1))); err == nil {
+			t.Errorf("把 %q 换成 %q 的清单应被拒绝", bad[0], bad[1])
+		}
+	}
 }
 
 func TestAIConfigClaude(t *testing.T) {

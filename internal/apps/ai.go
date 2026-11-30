@@ -26,7 +26,7 @@ import (
 
 // Configure 是清单里的 configure 一节。
 type Configure struct {
-	Kind      string `yaml:"kind" json:"kind"`                     // codex | claude | dsh
+	Kind      string `yaml:"kind" json:"kind"`                     // codex | claude | dsh | openclaw | hermes
 	Login     string `yaml:"login" json:"login,omitempty"`         // 订阅登录的命令（在终端里运行）
 	LoginHint string `yaml:"loginHint" json:"loginHint,omitempty"` // 登录时会看到什么
 }
@@ -42,8 +42,12 @@ type Provider struct {
 	Note string `json:"note,omitempty"`
 	// Custom 表示接口地址由用户填。
 	Custom bool `json:"custom,omitempty"`
-	// APIs 是自定义接口可选的协议（只有 DeepSeek Harness 的自定义模型 API 用）。
+	// APIs 是自定义接口可选的协议（DeepSeek Harness 和 OpenClaw 的自定义模型 API 用）。
 	APIs []string `json:"apis,omitempty"`
+	// API 是预置供应商的接口协议（OpenClaw 用：它的每个供应商都按“地址 + 协议 + 模型”写进配置）。
+	API string `json:"-"`
+	// KeyEnv 是这个供应商的 API Key 在工具里的变量名（Hermes Agent 用：它内置的供应商各认各的变量）。
+	KeyEnv string `json:"-"`
 }
 
 // dshAPIs 是 DeepSeek Harness 自定义模型 API 支持的协议。
@@ -100,6 +104,45 @@ var aiProviders = map[string][]Provider{
 		{ID: "custom", Title: "自定义模型 API", Key: "required", Custom: true, APIs: dshAPIs, Note: "接 OpenAI 兼容网关或自己部署的模型服务：选协议、填地址和模型名"},
 	},
 }
+
+// OpenClaw 和 Hermes Agent 是通用的 Agent 框架，配置写在它们自己的目录里（~/.openclaw、~/.hermes），
+// 网关进程、消息通道也都读那里，所以不另起目录、不包启动脚本：设置用它们自己的配置命令合并进去（别的设置不动），
+// API Key 合并进它们自己的 .env（只有登录账号可读），同样从标准输入来。
+func init() {
+	// OpenClaw：每个供应商都写成它配置里的一个自定义供应商（地址 + 协议 + 模型），Key 的变量名固定。
+	// 各家的 Anthropic 兼容接口和 Claude Code 用的是同一批。
+	oc := []Provider{
+		{ID: "anthropic", Title: "Anthropic 官方", BaseURL: "https://api.anthropic.com", API: "anthropic-messages", Models: []string{"claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"}, Key: "required"}, // hygiene:allow 供应商公开的接口地址
+		{ID: "openai", Title: "OpenAI 官方", BaseURL: "https://api.openai.com/v1", API: "openai-responses", Models: []string{"gpt-6.1-sol", "gpt-6.1-terra", "gpt-5.5"}, Key: "required"},                          // hygiene:allow 供应商公开的接口地址
+	}
+	for _, p := range aiProviders["claude"] {
+		if p.BaseURL != "" {
+			p.API, p.Note = "anthropic-messages", ""
+			oc = append(oc, p)
+		}
+	}
+	aiProviders["openclaw"] = append(oc, Provider{ID: "custom", Title: "自定义模型 API", Key: "required", Custom: true, APIs: dshAPIs, Note: "接 OpenAI 兼容网关或自己部署的模型服务：选协议、填地址和模型名"})
+
+	// Hermes Agent：用它内置的供应商（ID 和变量名以它的文档为准）；自定义的是 OpenAI 兼容接口。
+	aiProviders["hermes"] = []Provider{
+		{ID: "openrouter", Title: "OpenRouter", KeyEnv: "OPENROUTER_API_KEY", Key: "required", Note: "模型写 OpenRouter 上的完整名字"},
+		{ID: "anthropic", Title: "Anthropic", KeyEnv: "ANTHROPIC_API_KEY", Models: []string{"claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"}, Key: "required"},
+		{ID: "openai-api", Title: "OpenAI", KeyEnv: "OPENAI_API_KEY", Models: []string{"gpt-6.1-sol", "gpt-6.1-terra", "gpt-5.5"}, Key: "required"},
+		{ID: "deepseek", Title: "DeepSeek", KeyEnv: "DEEPSEEK_API_KEY", Models: []string{"deepseek-v4-pro", "deepseek-flash"}, Key: "required"},
+		{ID: "gemini", Title: "Google Gemini", KeyEnv: "GEMINI_API_KEY", Models: []string{"gemini-pro-latest", "gemini-flash-latest"}, Key: "required"},
+		{ID: "xai", Title: "xAI Grok", KeyEnv: "XAI_API_KEY", Models: []string{"grok-4.7", "grok-4.6"}, Key: "required"},
+		{ID: "zai", Title: "Z.ai（智谱国际）", KeyEnv: "GLM_API_KEY", Models: []string{"glm-5.3", "glm-5.3-flash"}, Key: "required"},
+		{ID: "kimi-coding", Title: "Kimi Coding 订阅", KeyEnv: "KIMI_API_KEY", Models: []string{"kimi-for-coding", "kimi-for-coding-highspeed"}, Key: "required"},
+		{ID: "minimax", Title: "MiniMax", KeyEnv: "MINIMAX_API_KEY", Models: []string{"MiniMax-M3", "MiniMax-M3.1-Flash"}, Key: "required"},
+		{ID: "custom", Title: "自定义（OpenAI 兼容接口）", KeyEnv: agentKeyEnv, Key: "required", Custom: true},
+	}
+}
+
+// agentKeyEnv 是 Hostower 给自定义供应商的 API Key 起的变量名。
+const agentKeyEnv = "HOSTOWER_PROVIDER_API_KEY"
+
+// agentHome 是这两种工具自己的配置目录（相对家目录）。
+var agentHome = map[string]string{"openclaw": ".openclaw", "hermes": ".hermes"}
 
 // AIView 是给页面看的配置能力：有哪些供应商、怎么登录订阅。
 type AIView struct {
@@ -164,7 +207,7 @@ func envFileLine(k, v string) string { return k + "=" + snippet.Quote(v) }
 // PlanAIConfig 渲染配置命令。rec 是主机上记的现状（rec.Config 来自 config.json：用来知道 API Key 的变量名变没变）。
 // 配置记在 config.json 里，不动 app.json（那里记的是装了哪个版本）。
 func (a *App) PlanAIConfig(rec Record, c AIConfig) (*AIPlan, error) {
-	if a.Configure == nil || a.Type != TypeNpm {
+	if a.Configure == nil || !IsCLI(a.Type) {
 		return nil, errors.New("这个应用没有可以配置的模型和 API Key")
 	}
 	if rec.App != a.Name || !InstanceRe.MatchString(rec.Instance) {
@@ -192,6 +235,9 @@ func (a *App) PlanAIConfig(rec Record, c AIConfig) (*AIPlan, error) {
 	}
 	if kind == "codex" && p.Custom && c.Model == "" {
 		return nil, errors.New("自定义供应商要填模型名")
+	}
+	if agentHome[kind] != "" && c.Model == "" {
+		return nil, errors.New("要填模型名（作为默认模型）")
 	}
 	// DeepSeek Harness 走第三方提供商时，模型就是默认模型，必须填；自定义接口还要选协议。
 	dshRoute := kind == "dsh" && p.ID != "deepseek"
@@ -222,6 +268,10 @@ func (a *App) PlanAIConfig(rec Record, c AIConfig) (*AIPlan, error) {
 		if dshRoute {
 			keyEnv = "HOSTOWER_PROVIDER_API_KEY" // cordis.patch.yml 里的 apiKeyEnv 指向它
 		}
+	case "openclaw":
+		keyEnv = agentKeyEnv
+	case "hermes":
+		keyEnv = p.KeyEnv
 	}
 	keepKey := false
 	// 沿用主机上已有的 Key：必须是同一个供应商（同一种 Key）。换了供应商，旧 Key 用不了。
@@ -275,6 +325,42 @@ func (a *App) PlanAIConfig(rec Record, c AIConfig) (*AIPlan, error) {
 	w := func(s string) { b.WriteString(s) }
 	w(`umask 077; a="$HOME/.hostower/apps/` + inst + `"; `)
 	w(`[ -r "$a/app.json" ] || { echo 'hostower: 这台主机上还没有装这个工具'; exit 3; }; `)
+	if home := agentHome[kind]; home != "" {
+		// 这两种工具的设置合并进它们自己的目录，不写 config.env、不包启动脚本。
+		w(`e="$HOME/` + home + `/.env"; mkdir -p "$HOME/` + home + `" || exit 1; touch "$e" || exit 1; `)
+		if plan.KeyRef != "" {
+			// 标准输入是一行 变量='值'：换掉 .env 里同名的那一行，别的行不动。
+			w(`{ grep -v '^` + keyEnv + `=' "$e"; cat; } > "$e.hostower" && mv -f "$e.hostower" "$e" || exit 1; `)
+		}
+		bin := `"$HOME/.local/bin/` + rec.Bins[0] + `"`
+		switch kind {
+		case "openclaw":
+			api := p.API
+			if p.Custom {
+				api = c.API
+			}
+			w(`cat > "$a/patch.json" <<'` + heredocTag + `' || exit 1` + "\n")
+			w(openclawPatch(base, api, c.Model))
+			w(heredocTag + "\n")
+			w(bin + ` config patch --file "$a/patch.json" --replace-path models.providers.hostower.models </dev/null || { echo 'hostower: 写入 OpenClaw 的配置失败'; exit 1; }; `)
+		case "hermes":
+			keyRef := ""
+			if p.Custom {
+				keyRef = keyEnv // 自定义接口的 Key 用哪个变量要写进配置；内置供应商各认各的变量
+			}
+			for _, kv := range [][2]string{{"model.provider", p.ID}, {"model.default", c.Model}, {"model.base_url", base}, {"model.key_env", keyRef}} {
+				w(bin + ` config set ` + kv[0] + ` ` + snippet.Quote(kv[1]) + ` >/dev/null </dev/null || { echo 'hostower: 写入 Hermes Agent 的配置失败'; exit 1; }; `)
+			}
+		}
+		cfg, _ := json.Marshal(struct {
+			Instance string            `json:"instance"`
+			Config   map[string]string `json:"config"`
+		}{inst, plan.Params})
+		w(`printf '%s\n' ` + snippet.Quote(string(cfg)) + ` > "$a/config.json"; `)
+		w(`echo 'hostower: 配置已写入，下次运行 ` + rec.Bins[0] + ` 时生效'`)
+		plan.Command = b.String()
+		return plan, nil
+	}
 	w(`mkdir -p "$a/home" || exit 1; `)
 	// API Key：写进 secret.env（从标准输入），或者交给 codex login；不需要 Key 时清掉旧的。
 	switch {
@@ -315,6 +401,20 @@ func (a *App) PlanAIConfig(rec Record, c AIConfig) (*AIPlan, error) {
 	w(`echo 'hostower: 配置已写入，下次运行 ` + strings.Join(rec.Bins, "、") + ` 时生效'`)
 	plan.Command = b.String()
 	return plan, nil
+}
+
+// openclawPatch 渲染交给 openclaw config patch 的 JSON：把供应商写成 models.providers.hostower，默认模型指到它。
+// 对象按层合并、数组整个替换，所以配置里别的设置（通道、MCP、别的供应商）不动。Key 只写变量名，由 OpenClaw 从它的 .env 里取。
+func openclawPatch(base, api, model string) string {
+	type m = map[string]any
+	b, _ := json.MarshalIndent(m{
+		"agents": m{"defaults": m{"model": m{"primary": "hostower/" + model}}},
+		"models": m{"mode": "merge", "providers": m{"hostower": m{
+			"baseUrl": base, "apiKey": "${" + agentKeyEnv + "}", "api": api,
+			"models": []m{{"id": model, "name": model}},
+		}}},
+	}, "", "  ")
+	return string(b) + "\n"
 }
 
 func codexTOML(p Provider, base, model string) string {

@@ -18,12 +18,15 @@ import (
 	"github.com/tsienwan/hostower/internal/snippet"
 )
 
-// Agent 任务：把同一个任务交给若干台主机上的 AI 编程助手（Claude Code、Codex、Gemini CLI）各自去做，
+// Agent 任务：把同一个任务交给若干台主机上的 AI 编程助手（Claude Code、Codex、Gemini CLI、OpenClaw、Hermes Agent）各自去做，
 // 再让其中一台上的助手把各台的结果汇总。都没有自己的执行通道：
 //   - 派发是一个多主机的命令请求（每台主机上运行一次非交互的助手），判级、审批、审计照常；
 //   - 汇总是一个单主机的命令请求，各台的输出先暂存成一个文件，从标准输入送给助手（和上传文件同一条路）。
 // 助手按自己的权限设置做事：默认只读；勾选“允许改文件”时也只放开工作目录里的修改，
 // 跳过权限确认或沙箱的开关这里不提供（判级规则把它们判成高危）。
+// OpenClaw 没有自己的权限确认，靠一份只对这次运行生效的覆盖配置来限制：命令执行整组禁掉，文件工具限制在工作目录里，
+// 默认连写文件的工具也禁掉。Hermes Agent 没有只读模式（文件工具读写不分，也限制不到工作目录里），
+// 这里只给它文件和联网查询的工具、不给终端；判级规则照实把它判成高危，要在网页上按 L2 批准。
 
 // agentSpec 是一种助手的非交互调用方式。
 type agentSpec struct {
@@ -58,6 +61,17 @@ var agentSpecs = map[string]agentSpec{
 			c += " --approval-mode auto_edit"
 		}
 		return c
+	}},
+	"openclaw": {title: "OpenClaw", run: func(p string, write bool) string {
+		deny := `["group:runtime","write","edit","apply_patch"]`
+		if write {
+			deny = `["group:runtime"]`
+		}
+		override := `{"tools":{"deny":` + deny + `,"fs":{"workspaceOnly":true},"exec":{"applyPatch":{"workspaceOnly":true}}}}`
+		return agentPath + "openclaw agent exec " + snippet.Quote(p) + " --timeout 600 --config-override " + snippet.Quote(override)
+	}},
+	"hermes": {title: "Hermes Agent", run: func(p string, _ bool) string {
+		return agentPath + "hermes chat -Q -q " + snippet.Quote(p) + " --toolsets file,web"
 	}},
 }
 

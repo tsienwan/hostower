@@ -232,14 +232,20 @@ Ces informations sont obtenues par l'hôte lui-même, qui interroge une base pub
 
 ### Qu'est-ce que « Collaboration Agent » ? Les assistants risquent-ils de modifier mes hôtes n'importe comment ?
 
-La page « Collaboration Agent » permet de confier la même tâche (par exemple « vérifier la configuration de nginx et les journaux d'erreurs récents ») à Claude Code, Codex CLI ou Gemini CLI sur plusieurs hôtes ; l'assistant de chaque hôte ne travaille que sur son propre hôte. Une fois l'exécution terminée, vous pouvez comparer côte à côte les conclusions de chaque hôte, puis cliquer sur « Synthèse » pour que l'assistant de l'un des hôtes les compare et les résume.
+La page « Collaboration Agent » permet de confier la même tâche (par exemple « vérifier la configuration de nginx et les journaux d'erreurs récents ») à Claude Code, Codex CLI, Gemini CLI, OpenClaw ou Hermes Agent sur plusieurs hôtes ; l'assistant de chaque hôte ne travaille que sur son propre hôte. Une fois l'exécution terminée, vous pouvez comparer côte à côte les conclusions de chaque hôte, puis cliquer sur « Synthèse » pour que l'assistant de l'un des hôtes les compare et les résume.
 
 - Confier une tâche et en faire la synthèse sont deux requêtes : vous voyez d'abord la commande qui sera exécutée sur chaque hôte et son niveau de risque, rien ne s'exécute avant l'approbation, et l'audit enregistre tout comme d'habitude.
-- Lecture seule par défaut : l'assistant peut consulter mais ne rien modifier, et toute demande d'exécuter une commande est refusée. Cocher « Autoriser la modification des fichiers du répertoire de travail » n'autorise que les modifications dans le répertoire de travail (acceptEdits pour Claude Code, le bac à sable workspace-write pour Codex, auto_edit pour Gemini CLI).
+- Lecture seule par défaut : l'assistant peut consulter mais ne rien modifier, et toute demande d'exécuter une commande est refusée. Cocher « Autoriser la modification des fichiers du répertoire de travail » n'autorise que les modifications dans le répertoire de travail (acceptEdits pour Claude Code, le bac à sable workspace-write pour Codex, auto_edit pour Gemini CLI). OpenClaw n'a pas de confirmation de permissions qui lui soit propre ; il est donc limité par des réglages qui ne valent que pour cette exécution : l'exécution de commandes est désactivée en bloc, les outils de fichiers sont confinés au répertoire de travail et, par défaut, les outils d'écriture de fichiers sont désactivés eux aussi. Hermes Agent n'a pas de mode lecture seule (ses outils de fichiers lisent et écrivent sans distinction et ne peuvent pas être confinés au répertoire de travail) : il reçoit des outils pour lire et écrire des fichiers et faire des recherches en ligne, pas de terminal, et ces tâches exigent toujours une approbation L2.
 - La page ne propose aucun interrupteur pour contourner les demandes d'autorisation ou le bac à sable ; ce type de commande saisi à la main (par exemple `--dangerously-skip-permissions` ou `--yolo`) est classé à haut risque (L2).
 - L'assistant doit d'abord être installé et configuré (clé d'API ou connexion par abonnement) depuis le catalogue d'applications. Les hôtes où il manque sont signalés.
 
 La carte de collaboration, en haut de la page, montre en direct ce que la tour envoie à chaque hôte (les couleurs distinguent les tâches Agent, la distribution de fichiers, l'installation d'applications et les autres commandes), quel assistant est en train de réfléchir et par quelle instance LiteLLM / New API chaque assistant appelle les modèles. Lorsque l'option système « Réduire les animations » est activée, les animations de la carte s'arrêtent.
+
+### L'installation de Hermes Agent échoue en signalant que libatomic est absent ?
+
+Le Node.js fourni avec Hermes Agent a besoin de la bibliothèque d'exécution `libatomic` du système, souvent absente des images système minimales. Le script d'installation tente de l'installer avec sudo ; si le compte de connexion n'a pas de sudo sans mot de passe, cela échoue et l'installation aussi, avec une indication de Hostower en tête de la sortie. Installez la bibliothèque en tant que root (`apt-get install -y libatomic1` sur Debian et Ubuntu), puis relancez l'installation depuis le catalogue d'applications.
+
+L'outil est installé avec le script d'installation de l'amont (figé sur la version du catalogue et vérifié avant exécution), apporte son propre Python et Node.js, occupe environ 2,6 Go, et la première installation prend quelques minutes. La désinstallation conserve la configuration et les données de `~/.hermes`.
 
 ### Comment connecter Claude Code ou Codex à Hostower via MCP ? L'IA peut-elle approuver ses propres demandes ?
 
@@ -254,6 +260,17 @@ La carte de collaboration, en haut de la page, montre en direct ce que la tour e
      ```
 
      puis placez le jeton dans la variable d'environnement `HOSTOWER_MCP_TOKEN` avant de lancer Codex.
+   - OpenClaw : `openclaw mcp set hostower '{"url":"https://hostower.example.com/mcp","transport":"streamable-http","headers":{"Authorization":"Bearer ${HOSTOWER_MCP_TOKEN}"}}'`, puis placez `HOSTOWER_MCP_TOKEN=<jeton>` dans `~/.openclaw/.env`.
+   - Hermes Agent : ajoutez à `~/.hermes/config.yaml`
+     ```yaml
+     mcp_servers:
+       hostower:
+         url: "https://hostower.example.com/mcp"
+         headers:
+           Authorization: "Bearer ${HOSTOWER_MCP_TOKEN}"
+     ```
+
+     puis placez `HOSTOWER_MCP_TOKEN=<jeton>` dans `~/.hermes/.env`.
 3. Demandez ensuite simplement à l'assistant « regarde le disque de web-1 » ou « redémarre nginx sur web-1 ».
 
 Les commandes soumises par l'assistant sont classées comme d'habitude : celles en lecture seule (L0) s'exécutent aussitôt et le résultat revient à l'assistant ; les autres deviennent des demandes qui attendent votre approbation dans « Approbations », pendant que l'assistant attend le résultat avec `get_request` ; L3 est toujours refusé. L'assistant n'a aucun outil pour approuver, ouvrir un terminal, lire ou écrire des fichiers ou modifier les paramètres, et ne voit pas les demandes soumises par d'autres. Dans le détail des demandes et dans l'audit, l'initiateur est le nom du jeton et l'entrée est `mcp`.

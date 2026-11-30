@@ -26,6 +26,7 @@ var (
 	simNpmRecRe   = regexp.MustCompile(`printf '(\{[^']*\})\\n' "\$iv"`)
 	simNpmPkgRe   = regexp.MustCompile(`--no-audit '?(@?[^@'\s]+)@([^'\s]+)'? (?:</dev/null )?\|\|`)
 	simAppDirRe   = regexp.MustCompile(`^cd ~/\.hostower/apps/([a-z0-9-]+) && docker compose -p [a-z0-9-]+ (start|stop|restart|down)`)
+	simScriptRe   = regexp.MustCompile(`\[ -n "\$iv" \] \|\| iv='?([0-9][^;' ]*)'?; .*echo "hostower: 已安装 (.+) \$iv"`)
 	simNpmUninsRe = regexp.MustCompile(`/apps/([a-z0-9-]+)/app\.json" "`)
 	simConfigRe   = regexp.MustCompile(`printf '%s\\n' '(\{"instance":"([a-z0-9-]+)"[^']*\})' > "\$a/config\.json"`)
 )
@@ -151,6 +152,16 @@ func (s *Sim) appCommand(h inventory.Host, sh *simHost, cmd string) (lines []str
 
 	case strings.HasPrefix(cmd, `umask 022; d="$HOME/.hostower"`):
 		rm := simNpmRecRe.FindStringSubmatch(cmd)
+		if sm := simScriptRe.FindStringSubmatch(cmd); rm != nil && sm != nil && strings.Contains(cmd, `bash "$f"`) {
+			// 用上游安装脚本装的工具：装的就是目录里的那个版本。
+			var rec struct{ Instance string }
+			record := strings.Replace(strings.ReplaceAll(rm[1], "%%", "%"), "%s", sm[1], 1)
+			json.Unmarshal([]byte(record), &rec)
+			lines = append(lines, "→ Cloning repository…", "→ Installing dependencies…", "✓ Install complete!", "hostower: 已安装 "+sm[2]+" "+sm[1])
+			sh.appMap()[rec.Instance] = &simApp{record: record}
+			lines = append(lines, sh.applyConfig(cmd)...)
+			return lines, 0, true
+		}
 		pm := simNpmPkgRe.FindStringSubmatch(cmd)
 		if rm == nil || pm == nil {
 			return []string{"模拟主机：看不懂这条应用命令"}, 1, true
@@ -179,6 +190,13 @@ func (s *Sim) appCommand(h inventory.Host, sh *simHost, cmd string) (lines []str
 			return out, 3, true
 		}
 		return out, 0, true
+
+	case strings.HasPrefix(cmd, `d="$HOME/.hostower"; "$HOME/.local/bin/`) && strings.Contains(cmd, `/app.json" "`):
+		// 脚本安装的工具：调用上游自己的卸载命令。
+		if m := simNpmUninsRe.FindStringSubmatch(cmd); m != nil {
+			delete(sh.appMap(), m[1])
+		}
+		return []string{"✓ Uninstalled (config and data kept)"}, 0, true
 
 	case strings.HasPrefix(cmd, `d="$HOME/.hostower"; `) && strings.Contains(cmd, "npm uninstall"):
 		if m := simNpmUninsRe.FindStringSubmatch(cmd); m != nil {

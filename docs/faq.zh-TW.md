@@ -232,14 +232,20 @@ visudo -c
 
 ### 「Agent 協作」是什麼？助手會不會亂改我的主機？
 
-「Agent 協作」頁可以把同一個任務（比如「檢查 nginx 設定和最近的錯誤日誌」）派給多台主機上的 Claude Code、Codex CLI 或 Gemini CLI，各台主機上的助手只在自己那台主機上做事；執行完可以並排看各台的結論，再點「彙整」讓其中一台上的助手比較、總結。
+「Agent 協作」頁可以把同一個任務（比如「檢查 nginx 設定和最近的錯誤日誌」）派給多台主機上的 Claude Code、Codex CLI、Gemini CLI、OpenClaw 或 Hermes Agent，各台主機上的助手只在自己那台主機上做事；執行完可以並排看各台的結論，再點「彙整」讓其中一台上的助手比較、總結。
 
 - 派任務和彙整都是請求，先看到每台主機上要執行的命令和風險等級，核准後才執行，稽核照常記錄。
-- 預設唯讀：助手只能看、不能改，要它執行命令時會被拒絕。勾選「允許修改工作目錄裡的檔案」時也只開放工作目錄裡的修改（Claude Code 的 acceptEdits、Codex 的 workspace-write 沙箱、Gemini CLI 的 auto_edit）。
+- 預設唯讀：助手只能看、不能改，要它執行命令時會被拒絕。勾選「允許修改工作目錄裡的檔案」時也只開放工作目錄裡的修改（Claude Code 的 acceptEdits、Codex 的 workspace-write 沙箱、Gemini CLI 的 auto_edit）。 OpenClaw 沒有自己的權限確認，靠一份只對這次執行生效的設定來限制：命令執行整組停用，檔案工具限制在工作目錄裡，預設連寫檔案的工具也停用。Hermes Agent 沒有唯讀模式（檔案工具讀寫不分，也限制不到工作目錄裡）：給它的是讀寫檔案和連網查詢的工具、不給終端機，這類任務固定按 L2 審批。
 - 頁面上不提供跳過權限確認或沙箱的開關；手動輸入這類命令（比如 `--dangerously-skip-permissions`、`--yolo`）會被判成高危（L2）。
 - 助手要先在應用目錄裡安裝並設定好（API Key 或訂閱登入）。沒安裝的主機會有提示。
 
 頁面上方的協作圖即時顯示塔台在給哪台主機下發什麼（顏色區分 Agent 任務、分發檔案、安裝應用和其他命令）、哪個助手正在思考、助手經由哪台 LiteLLM / New API 呼叫模型。系統設定了「減少動態效果」時，圖上的動畫會停下。
+
+### 安裝 Hermes Agent 失敗，提示缺少 libatomic？
+
+Hermes Agent 自帶的 Node.js 需要系統裡的 `libatomic` 執行庫，精簡的系統映像裡常常沒有。安裝指令碼會試著用 sudo 安裝它；登入帳號沒有免密碼 sudo 時裝不上，安裝就會失敗，輸出開頭有一行 Hostower 的提示。用 root 裝上這個庫（Debian、Ubuntu 上是 `apt-get install -y libatomic1`），再在應用目錄裡重新安裝一次就行。
+
+它是用上游自己的安裝指令碼安裝的（固定在目錄裡的那個版本上，核對內容後才執行），自帶 Python 和 Node.js，約佔 2.6 GB，第一次安裝要幾分鐘。解除安裝會保留 `~/.hermes` 裡的設定和資料。
 
 ### 怎麼讓 Claude Code、Codex 透過 MCP 連上 Hostower？AI 會不會自己核准？
 
@@ -254,6 +260,17 @@ visudo -c
      ```
 
      啟動 Codex 之前把權杖放進環境變數 `HOSTOWER_MCP_TOKEN`。
+   - OpenClaw：`openclaw mcp set hostower '{"url":"https://hostower.example.com/mcp","transport":"streamable-http","headers":{"Authorization":"Bearer ${HOSTOWER_MCP_TOKEN}"}}'`，再把 `HOSTOWER_MCP_TOKEN=<權杖>` 寫進 `~/.openclaw/.env`。
+   - Hermes Agent：在 `~/.hermes/config.yaml` 裡加上
+     ```yaml
+     mcp_servers:
+       hostower:
+         url: "https://hostower.example.com/mcp"
+         headers:
+           Authorization: "Bearer ${HOSTOWER_MCP_TOKEN}"
+     ```
+
+     再把 `HOSTOWER_MCP_TOKEN=<權杖>` 寫進 `~/.hermes/.env`。
 3. 之後就可以對助手說「看看 web-1 的磁碟」「重新啟動 web-1 上的 nginx」。
 
 助手提交的指令照常判級：唯讀的（L0）直接執行，結果回給助手；其他的產生請求，在「審核」裡等你核准，助手用 `get_request` 等結果；L3 一律拒絕。助手沒有核准、開啟終端機、讀寫檔案、變更設定的工具，也看不到別人提交的請求。在請求詳情和稽核裡，發起人是權杖名稱，入口是 `mcp`。

@@ -49,15 +49,15 @@ func TestBuiltinLevels(t *testing.T) {
 		if (len(a.Permissions()) > 0) != (lvl == risk.L2) {
 			t.Errorf("%s：目录页展示的权限和判级不一致：%+v", a.Name, a.Permissions())
 		}
-		rec := Record{App: a.Name, Type: a.Type, Instance: a.Name}
-		if a.Npm != nil {
-			rec.Bins = a.Npm.Bins
-		}
+		rec := Record{App: a.Name, Type: a.Type, Instance: a.Name, Bins: a.Bins()}
 		pkg := ""
 		if a.Npm != nil {
 			pkg = a.Npm.Package
 		}
 		un, err := PlanAction(rec, pkg, ActUninstall)
+		if a.Type == TypeScript {
+			un, err = a.PlanUninstall(rec)
+		}
 		if err != nil {
 			t.Fatalf("%s：%v", a.Name, err)
 		}

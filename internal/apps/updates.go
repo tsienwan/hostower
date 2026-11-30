@@ -179,7 +179,7 @@ func (r *Registry) fetchLatest(ctx context.Context, pkg string) (string, error) 
 	return body.Version, nil
 }
 
-// Target 是一个应用应该更新到的版本：容器应用是目录里的版本；命令行工具取目录版本和 npm 最新版本里较新的那个。
+// Target 是一个应用应该更新到的版本：容器应用和脚本安装的工具是目录里的版本；npm 命令行工具取目录版本和 npm 最新版本里较新的那个。
 func (r *Registry) Target(ctx context.Context, a *App) string {
 	if a.Type != TypeNpm {
 		return a.Version

@@ -39,6 +39,7 @@ var catalogFS embed.FS
 const (
 	TypeCompose = "compose" // 用 docker compose 跑的容器应用
 	TypeNpm     = "npm"     // 装进当前账号目录的 npm 命令行工具
+	TypeScript  = "script"  // 用上游自己的安装脚本装进当前账号目录的命令行工具（脚本固定到一个提交，内容校验过才运行）
 )
 
 // Categories 是应用分类，按显示顺序排列。
@@ -65,6 +66,7 @@ type App struct {
 	Params      []Param `yaml:"params" json:"params"`
 	Compose     string  `yaml:"compose" json:"-"`
 	Npm         *Npm    `yaml:"npm" json:"npm,omitempty"`
+	Script      *Script `yaml:"script" json:"script,omitempty"`
 	// Upgrade 是升级说明：可以原地升级的给出提示，不能原地升级的（数据格式不兼容）列在 BlockFrom 里。
 	Upgrade *Upgrade `yaml:"upgrade" json:"upgrade,omitempty"`
 	// Configure 是 AI 命令行工具的配置方式（API Key、模型供应商、订阅登录），见 ai.go。
@@ -113,6 +115,35 @@ type Npm struct {
 	Node    int      `yaml:"node" json:"node"` // 需要的 Node.js 主版本下限
 }
 
+// Script 描述一个用上游安装脚本装的命令行工具：不是 npm 包、上游只支持自己的安装脚本时用。
+// 脚本地址要固定到一个提交，下载后核对 SHA-256 才运行；装哪个版本由 args 里固定的提交决定，所以只能装目录里的版本。
+type Script struct {
+	URL    string   `yaml:"url" json:"-"`
+	SHA256 string   `yaml:"sha256" json:"-"`
+	Args   []string `yaml:"args" json:"-"`
+	Bins   []string `yaml:"bins" json:"bins"`
+	// Home 是装好以后程序所在的目录（相对家目录）：它已经在、而 Hostower 从没在这台主机上装过，就不动它。
+	Home string `yaml:"home" json:"home"`
+	// Libs 是安装脚本需要的系统运行库（libatomic.so.1 这样的文件名）：缺的时候先提示一句，脚本自己会试着用 sudo 装。
+	Libs []string `yaml:"libs" json:"-"`
+	// Uninstall 是卸载时交给第一个命令的参数（上游自己的卸载命令）。
+	Uninstall []string `yaml:"uninstall" json:"-"`
+}
+
+// IsCLI 报告一种应用类型是不是装进当前账号目录的命令行工具（实例名就是应用名，没有容器）。
+func IsCLI(typ string) bool { return typ == TypeNpm || typ == TypeScript }
+
+// Bins 是命令行工具装出来的命令。
+func (a *App) Bins() []string {
+	switch {
+	case a.Npm != nil:
+		return a.Npm.Bins
+	case a.Script != nil:
+		return a.Script.Bins
+	}
+	return nil
+}
+
 // Param 是安装时要填的一项。
 type Param struct {
 	Name    string   `yaml:"name" json:"name"`
@@ -137,6 +168,12 @@ var (
 	SecretNameRe = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,62}$`)
 	npmPkgRe     = regexp.MustCompile(`^(@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*$`)
 	binRe        = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,31}$`)
+	// 安装脚本的地址：固定到一个提交的 GitHub 原始文件。参数和目录只能是不需要引号的写法。
+	scriptURLRe  = regexp.MustCompile(`^https://raw\.githubusercontent\.com/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/[0-9a-f]{40}/[A-Za-z0-9._/-]+$`)
+	scriptArgRe  = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._=-]*$|^--[a-z][a-z0-9-]*$`)
+	scriptHomeRe = regexp.MustCompile(`^\.?[A-Za-z0-9_-]+(/[A-Za-z0-9._-]+)*$`)
+	sha256Re     = regexp.MustCompile(`^[0-9a-f]{64}$`)
+	scriptLibRe  = regexp.MustCompile(`^lib[a-z0-9_+-]+\.so(\.[0-9]+)*$`)
 	// VersionRe 是 npm 工具能换成的版本：具体版本号或 latest。
 	VersionRe  = regexp.MustCompile(`^(latest|[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?)$`)
 	homepageRe = regexp.MustCompile(`^https://[A-Za-z0-9.-]+(/[A-Za-z0-9._~/#-]*)?$`)
@@ -300,6 +337,36 @@ func Parse(data []byte) (*App, error) {
 		for _, b := range n.Bins {
 			if !binRe.MatchString(b) {
 				return nil, fmt.Errorf("命令名 %q 不合法", b)
+			}
+		}
+		if len(a.Params) > 0 {
+			return nil, errors.New("命令行工具不接受参数")
+		}
+		if a.Configure != nil && aiProviders[a.Configure.Kind] == nil {
+			return nil, fmt.Errorf("不认识的配置方式 %q", a.Configure.Kind)
+		}
+	case TypeScript:
+		sc := a.Script
+		if sc == nil || a.Compose != "" || a.Npm != nil || !scriptURLRe.MatchString(sc.URL) || !sha256Re.MatchString(sc.SHA256) ||
+			!scriptHomeRe.MatchString(sc.Home) || strings.Contains(sc.Home, "..") || len(sc.Bins) == 0 || len(sc.Uninstall) == 0 {
+			return nil, errors.New("脚本安装的工具需要 script.url（固定到提交的 GitHub 原始文件）、script.sha256、script.home、script.bins 和 script.uninstall")
+		}
+		if !VersionRe.MatchString(a.Version) || a.Version == "latest" {
+			return nil, errors.New("脚本安装的工具要有固定的版本号")
+		}
+		for _, b := range sc.Bins {
+			if !binRe.MatchString(b) {
+				return nil, fmt.Errorf("命令名 %q 不合法", b)
+			}
+		}
+		for _, l := range sc.Libs {
+			if !scriptLibRe.MatchString(l) {
+				return nil, fmt.Errorf("运行库名 %q 不合法", l)
+			}
+		}
+		for _, x := range append(append([]string{}, sc.Args...), sc.Uninstall...) {
+			if !scriptArgRe.MatchString(x) {
+				return nil, fmt.Errorf("脚本参数 %q 不合法", x)
 			}
 		}
 		if len(a.Params) > 0 {
@@ -572,6 +639,16 @@ func (a *App) PlanInstall(instance string, values, secrets map[string]string, ve
 		in.Version = v
 		rec.Version, rec.Bins = v, a.Npm.Bins
 		in.Command = npmInstall(a, instance, v, rec)
+	case TypeScript:
+		if instance != a.Name {
+			return nil, errors.New("命令行工具的实例名就是应用名")
+		}
+		if version != "" && version != a.Version {
+			return nil, errors.New("这个工具只能装目录里的版本（安装脚本固定在那个版本上）")
+		}
+		in.Version = a.Version
+		rec.Version, rec.Bins = a.Version, a.Script.Bins
+		in.Command = scriptInstall(a, instance, rec)
 	}
 	return in, nil
 }
@@ -584,6 +661,9 @@ func (a *App) PlanUpdate(rec Record, version string) (*Install, error) {
 	}
 	if a.Type == TypeNpm {
 		return a.PlanInstall(rec.Instance, nil, nil, version)
+	}
+	if a.Type == TypeScript {
+		return a.PlanInstall(rec.Instance, nil, nil, "")
 	}
 	if a.UpgradeBlocked(rec.Version) {
 		return nil, a.blockedErr(rec.Version)
@@ -710,6 +790,50 @@ func npmInstall(a *App, inst, version string, rec Record) string {
 	w(`echo "hostower: 已安装 ` + a.Npm.Package + ` $iv"; `)
 	w(`case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) echo 'hostower: ~/.local/bin 不在 PATH 里：重新登录，或执行 export PATH="$HOME/.local/bin:$PATH"';; esac`)
 	return b.String()
+}
+
+// scriptInstall 渲染用上游安装脚本安装的命令：下载固定提交的脚本、核对 SHA-256、运行（不读标准输入），再记下装上的版本。
+// 上游的脚本自己把命令放进 ~/.local/bin，这里不包启动脚本：它的更新和网关进程都直接调用那个命令。
+func scriptInstall(a *App, inst string, rec Record) string {
+	sc := a.Script
+	var b strings.Builder
+	w := func(s string) { b.WriteString(s) }
+	w(`umask 022; d="$HOME/.hostower"; a="$d/apps/` + inst + `"; `)
+	w(`for c in bash curl git tar sha256sum; do command -v "$c" >/dev/null 2>&1 || { echo "hostower: 需要 $c 才能安装"; exit 3; }; done; `)
+	// 程序目录已经在、而 Hostower 从没在这台主机上装过它（实例目录不存在）：那是别人装的，不动。
+	// 装到一半失败时实例目录已经建好，所以重试不会被挡住。
+	w(`if [ -e "$HOME/` + sc.Home + `" ] && [ ! -d "$a" ]; then echo 'hostower: 这台主机上已经有一份不是 Hostower 装的 ` + a.Title + `（~/` + sc.Home + `），没有动它'; exit 3; fi; `)
+	if len(sc.Libs) > 0 {
+		w(`for l in ` + strings.Join(sc.Libs, " ") + `; do [ ! -x /sbin/ldconfig ] || /sbin/ldconfig -p 2>/dev/null | grep -q "$l" || echo "hostower: 系统里缺少运行库 $l：安装脚本会试着用 sudo 装它，装不上时请先用 root 装好（Debian、Ubuntu 上是 libatomic1 这样的包）再重试"; done; `)
+	}
+	w(`mkdir -p "$d/cache" "$a" || exit 1; f="$d/cache/` + inst + `-install.sh"; `)
+	w(`curl -fsSL -m 120 -o "$f" ` + snippet.Quote(sc.URL) + ` || { echo 'hostower: 下载安装脚本失败'; exit 3; }; `)
+	w(`[ "$(sha256sum "$f" | cut -d ' ' -f 1)" = ` + sc.SHA256 + ` ] || { echo 'hostower: 安装脚本校验失败'; exit 3; }; `)
+	// 标准输入可能带着 API Key（安装时顺带配置）：安装脚本一律不读标准输入。
+	w(`bash "$f"`)
+	for _, x := range sc.Args {
+		w(" " + x)
+	}
+	w(` </dev/null || exit 1; : > "$f"; `)
+	rec.Version = "@@VERSION@@"
+	format := strings.ReplaceAll(strings.ReplaceAll(recordJSON(rec), "%", "%%"), "@@VERSION@@", "%s") + `\n`
+	w(`iv="$("$HOME/.local/bin/` + sc.Bins[0] + `" --version 2>/dev/null </dev/null | grep -o '[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*' | head -n 1)"; `)
+	w(`[ -n "$iv" ] || iv=` + snippet.Quote(a.Version) + `; `)
+	w(`printf ` + snippet.Quote(format) + ` "$iv" > "$a/app.json"; `)
+	w(`echo "hostower: 已安装 ` + a.Title + ` $iv"; `)
+	w(`case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) echo 'hostower: ~/.local/bin 不在 PATH 里：重新登录，或执行 export PATH="$HOME/.local/bin:$PATH"';; esac`)
+	return b.String()
+}
+
+// PlanUninstall 渲染卸载一个脚本安装的工具的命令：调用上游自己的卸载命令（不读标准输入），再把记录改名。
+func (a *App) PlanUninstall(rec Record) (string, error) {
+	if a.Type != TypeScript || rec.App != a.Name || rec.Type != a.Type || !InstanceRe.MatchString(rec.Instance) {
+		return "", errors.New("这个应用不支持这个操作")
+	}
+	bin := `"$HOME/.local/bin/` + a.Script.Bins[0] + `"`
+	c := `d="$HOME/.hostower"; ` + bin + ` ` + strings.Join(a.Script.Uninstall, " ") + ` </dev/null || echo 'hostower: 上游的卸载命令失败，程序文件可能还留在 ~/` + a.Script.Home + `'; `
+	c += `mv -f "$d/apps/` + rec.Instance + `/app.json" "$d/apps/` + rec.Instance + `/removed.json"`
+	return c, nil
 }
 
 // Action 是对已安装实例的操作。

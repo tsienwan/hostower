@@ -1,0 +1,24 @@
+apiVersion: hostower/v1
+kind: App
+name: openclaw
+version: 2026.11.11
+title: OpenClaw
+category: AI 工具
+icon: bot
+summary: 开源的个人 AI Agent：命令行里干活，也能接消息通道常驻运行。
+description: 装进登录账号自己的目录（~/.hostower/npm），不用 sudo；需要 Node.js 24.16 以上，系统里没有时自动装一份校验过的 Node.js。它自己的配置和数据在 ~/.openclaw。
+homepage: https://docs.openclaw.ai # hygiene:allow 项目的官方文档地址
+type: npm
+npm:
+  package: openclaw
+  version: 2026.11.11
+  bins: [openclaw]
+  node: 24
+configure:
+  kind: openclaw
+guide:
+  steps:
+    - 在“已安装”里点“配置”选模型供应商、填模型名和 API Key：设置合并进 ~/.openclaw/openclaw.json，别的设置不动。
+    - 配好后在主机的终端里进入项目目录，运行 openclaw agent exec "要做的事"；也可以在“Agent 协作”里给它派任务。
+    - 要让它常驻、接消息通道，在终端里运行 openclaw onboard 按提示设置。
+notes: 在“已安装”里点“配置”选模型供应商、填模型名和 API Key，然后在主机的终端里运行 openclaw agent exec "要做的事"。

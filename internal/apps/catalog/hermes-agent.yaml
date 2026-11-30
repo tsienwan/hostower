@@ -1,0 +1,29 @@
+apiVersion: hostower/v1
+kind: App
+name: hermes-agent
+version: 0.23.5
+title: Hermes Agent
+category: AI 工具
+icon: bot
+summary: Nous Research 的开源 AI Agent：会积累技能和记忆，也能接消息通道常驻运行。
+description: 上游只支持用它自己的安装脚本安装：这里下载固定在这个版本上的那一份，核对内容后运行。装在 ~/.hermes（自带 Python 和 Node.js，约占 2.6 GB），命令放进 ~/.local/bin，并把这个目录写进 ~/.bashrc 和 ~/.profile 的 PATH；不装浏览器和桌面控制组件。需要 git、curl、tar；个别系统缺 libatomic 时安装脚本会用 sudo 装它。
+homepage: https://hermes-agent.nousresearch.com/docs # hygiene:allow 项目的官方文档地址
+type: script
+script:
+  url: https://raw.githubusercontent.com/NousResearch/hermes-agent/a428f5344f777ccafe389c79d5b09384abef1437/scripts/install.sh # hygiene:allow 上游固定提交的安装脚本
+  sha256: c73dad4dcf7c9ecadb98578e28cc763d23d7be3fa1b513545319038795493214
+  args: [--non-interactive, --skip-browser, --skip-computer-use, --commit, a428f5344f777ccafe389c79d5b09384abef1437]
+  bins: [hermes]
+  home: .hermes/hermes-agent
+  libs: [libatomic.so.1]
+  uninstall: [uninstall, --yes]
+configure:
+  kind: hermes
+  login: ~/.local/bin/hermes model
+  loginHint: 终端里会列出模型供应商：用方向键选一个，按提示登录或填 API Key。用设备码登录的供应商会打印一个链接和代码，在你自己的浏览器里打开链接、输入代码。
+guide:
+  steps:
+    - 在“已安装”里点“配置”选模型供应商、填模型名和 API Key：设置写进 ~/.hermes/config.yaml，Key 写进 ~/.hermes/.env，别的设置不动。
+    - 配好后在主机的终端里运行 hermes；也可以在“Agent 协作”里给它派任务。
+    - 它没有只读模式：能读写登录账号够得着的文件。第一次运行会在后台留一个它自己的网关进程。
+notes: 在“已安装”里点“配置”选模型供应商、填模型名和 API Key，然后在主机的终端里运行 hermes。卸载保留 ~/.hermes 里的配置和数据。

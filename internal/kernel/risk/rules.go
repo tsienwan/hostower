@@ -1,6 +1,7 @@
 package risk
 
 import (
+	"encoding/json"
 	"regexp"
 	"strings"
 )
@@ -266,7 +267,7 @@ func builtin(e *Engine, v *Verdict, c *command, depth int) (Level, string, strin
 			return L2, "service.critical", "影响远程连接或防火墙的服务"
 		}
 		return L1, "builtin.change", "变更服务状态"
-	case "claude", "codex", "gemini", "dsh", "aider", "opencode", "qwen":
+	case "claude", "codex", "gemini", "dsh", "aider", "opencode", "qwen", "openclaw", "hermes":
 		return ruleAIAgent(c)
 	case "npx", "bunx", "pnpx":
 		// 临时下载运行一个包：要是带着让 AI 助手跳过权限确认的开关，按高危处理；别的照旧（往下走）。
@@ -572,7 +573,88 @@ func ruleAIAgent(c *command) (Level, string, string) {
 	if lvl, rule, reason := agentUnrestricted(c); lvl == L2 {
 		return lvl, rule, reason
 	}
+	if lvl, rule, reason := agentUnconfined(c); lvl == L2 {
+		return lvl, rule, reason
+	}
 	return L1, "agent.run", "运行 AI 编程助手：它会按自己的权限设置读写文件、访问网络"
+}
+
+// agentUnconfined 管那些没有“要确认就拒绝”的权限模式的助手：照常运行就能在主机上执行命令或改任意文件，
+// 只有命令里明明白白写着限制的才不算高危。找到没受限的运行返回 L2，否则返回 L0。
+//   - openclaw agent exec：默认能执行命令。只带一份 --config-override、里面的 tools.deny 含 group:runtime（整组禁掉命令执行）才算受限；
+//     不带 exec 的 openclaw agent 走网关，用的是网关的配置，看不出限制。
+//   - hermes chat / hermes -z：文件工具读写不分，也限制不到工作目录里。--toolsets 里只有联网查询这类工具集的才算受限。
+//
+// 其他子命令（看版本、改配置、管 MCP）不运行助手，不归这里管。
+func agentUnconfined(c *command) (Level, string, string) {
+	pos := c.pos()
+	switch c.name {
+	case "openclaw":
+		if len(pos) == 0 || pos[0] != "agent" {
+			return L0, "", ""
+		}
+		if len(pos) >= 2 && pos[1] == "exec" {
+			var overrides []string
+			for i, a := range c.args {
+				if a.text == "--config-override" && i+1 < len(c.args) {
+					overrides = append(overrides, c.args[i+1].text)
+				} else if strings.HasPrefix(a.text, "--config-override") && a.text != "--config-override" {
+					overrides = append(overrides, "") // 别的写法（--config-override=…）一律当作看不懂
+				}
+			}
+			if len(overrides) == 1 && deniesRuntime(overrides[0]) {
+				return L0, "", ""
+			}
+		}
+		return L2, "agent.unconfined", "OpenClaw 没有禁用命令执行就运行，等于让它在主机上随意执行命令"
+	case "hermes":
+		if c.has("V", "version") || c.has("h", "help") {
+			return L0, "", ""
+		}
+		if !(len(pos) == 0 || pos[0] == "chat" || c.has("z", "oneshot")) {
+			return L0, "", ""
+		}
+		sets, found := "", false
+		for i, a := range c.args {
+			switch {
+			case (a.text == "-t" || a.text == "--toolsets") && i+1 < len(c.args):
+				sets, found = c.args[i+1].text, true
+			case strings.HasPrefix(a.text, "--toolsets="):
+				sets, found = strings.TrimPrefix(a.text, "--toolsets="), true
+			}
+		}
+		if found && sets != "" {
+			ok := true
+			for _, t := range strings.Split(sets, ",") {
+				if !set("safe web search vision todo")[t] {
+					ok = false
+				}
+			}
+			if ok {
+				return L0, "", ""
+			}
+		}
+		return L2, "agent.unconfined", "Hermes Agent 带着文件或终端工具运行：它没有只读模式，能改这个账号够得着的任何文件"
+	}
+	return L0, "", ""
+}
+
+// deniesRuntime 看一份 OpenClaw 的覆盖配置是不是把命令执行整组禁掉了（tools.deny 里有 group:runtime）。
+func deniesRuntime(override string) bool {
+	var cfg struct {
+		Tools struct {
+			Deny []string `json:"deny"`
+		} `json:"tools"`
+	}
+	if json.Unmarshal([]byte(override), &cfg) != nil {
+		return false
+	}
+	for _, d := range cfg.Tools.Deny {
+		if d == "group:runtime" {
+			return true
+		}
+	}
+	return false
 }
 
 // agentUnrestricted 找让 AI 编程助手跳过权限确认或沙箱的开关：直接的开关、配置项（codex -c sandbox_mode=…）、

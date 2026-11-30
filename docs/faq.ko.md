@@ -232,14 +232,20 @@ Docker Compose의 기본 명명 방식(프로젝트 이름-서비스 이름-번�
 
 ### 'Agent 협업'은 무엇인가요? 어시스턴트가 호스트를 마음대로 바꾸지는 않나요?
 
-'Agent 협업' 페이지에서는 같은 작업(예: "nginx 설정과 최근 오류 로그 확인")을 여러 호스트의 Claude Code, Codex CLI, Gemini CLI에 맡길 수 있으며, 각 호스트의 어시스턴트는 자기 호스트에서만 작업합니다. 실행이 끝나면 각 호스트의 결론을 나란히 보고, '요약'을 눌러 그중 한 호스트의 어시스턴트에게 비교와 정리를 맡길 수 있습니다.
+'Agent 협업' 페이지에서는 같은 작업(예: "nginx 설정과 최근 오류 로그 확인")을 여러 호스트의 Claude Code, Codex CLI, Gemini CLI, OpenClaw, Hermes Agent에 맡길 수 있으며, 각 호스트의 어시스턴트는 자기 호스트에서만 작업합니다. 실행이 끝나면 각 호스트의 결론을 나란히 보고, '요약'을 눌러 그중 한 호스트의 어시스턴트에게 비교와 정리를 맡길 수 있습니다.
 
 - 작업 맡기기와 요약은 모두 요청입니다. 먼저 각 호스트에서 실행될 명령과 위험 등급을 보여 주고, 승인된 뒤에야 실행되며, 감사에도 평소처럼 기록됩니다.
-- 기본은 읽기 전용입니다. 어시스턴트는 볼 수만 있고 바꿀 수 없으며, 명령을 실행하게 하면 거부됩니다. '작업 디렉터리 안의 파일 수정 허용'을 선택해도 작업 디렉터리 안의 수정만 허용됩니다(Claude Code의 acceptEdits, Codex의 workspace-write 샌드박스, Gemini CLI의 auto_edit).
+- 기본은 읽기 전용입니다. 어시스턴트는 볼 수만 있고 바꿀 수 없으며, 명령을 실행하게 하면 거부됩니다. '작업 디렉터리 안의 파일 수정 허용'을 선택해도 작업 디렉터리 안의 수정만 허용됩니다(Claude Code의 acceptEdits, Codex의 workspace-write 샌드박스, Gemini CLI의 auto_edit). OpenClaw에는 자체 권한 확인이 없어서, 그 실행에만 적용되는 설정으로 제한합니다. 명령 실행은 통째로 끄고, 파일 도구는 작업 디렉터리 안으로 제한하며, 기본으로는 파일을 쓰는 도구도 끕니다. Hermes Agent에는 읽기 전용 모드가 없습니다(파일 도구가 읽기와 쓰기를 구분하지 않고, 작업 디렉터리 안으로 제한할 수도 없습니다). 파일 읽기·쓰기와 인터넷 조회 도구만 주고 터미널은 주지 않으며, 이런 작업은 항상 L2 승인이 필요합니다.
 - 페이지에는 권한 확인이나 샌드박스를 건너뛰는 스위치가 없습니다. 이런 명령을 직접 입력하면(예: `--dangerously-skip-permissions`, `--yolo`) 고위험(L2)으로 판정됩니다.
 - 어시스턴트는 먼저 앱 카탈로그에서 설치하고 설정(API 키 또는 구독 로그인)해 두어야 합니다. 설치되지 않은 호스트가 있으면 알려 줍니다.
 
 페이지 위쪽의 협업 지도에는 타워가 어느 호스트에 무엇을 내려보내는지(색으로 Agent 작업, 파일 배포, 앱 설치, 기타 명령을 구분), 어느 어시스턴트가 생각 중인지, 어시스턴트가 어느 LiteLLM / New API를 거쳐 모델을 호출하는지가 실시간으로 표시됩니다. 시스템에서 '동작 줄이기'를 켜 두면 지도의 애니메이션이 멈춥니다.
+
+### Hermes Agent 설치가 실패하고 libatomic이 없다고 나옵니다
+
+Hermes Agent에 포함된 Node.js는 시스템의 `libatomic` 런타임 라이브러리가 필요한데, 최소 구성의 시스템 이미지에는 없는 경우가 많습니다. 설치 스크립트가 sudo로 설치를 시도하지만, 로그인 계정에 비밀번호 없는 sudo가 없으면 실패하고 설치도 실패합니다. 출력 맨 앞에 Hostower의 안내가 한 줄 나옵니다. root로 이 라이브러리를 설치한 다음(Debian, Ubuntu에서는 `apt-get install -y libatomic1`), 앱 카탈로그에서 다시 설치하세요.
+
+업스트림의 설치 스크립트(카탈로그의 버전에 고정되어 있고, 내용을 확인한 뒤 실행)로 설치되며 Python과 Node.js를 함께 가져옵니다. 약 2.6 GB를 차지하고 첫 설치에는 몇 분이 걸립니다. 제거해도 `~/.hermes`의 설정과 데이터는 남습니다.
 
 ### Claude Code나 Codex를 MCP로 Hostower에 연결하려면 어떻게 하나요? AI가 스스로 승인할 수 있나요?
 
@@ -254,6 +260,17 @@ Docker Compose의 기본 명명 방식(프로젝트 이름-서비스 이름-번�
      ```
 
      Codex를 시작하기 전에 토큰을 환경 변수 `HOSTOWER_MCP_TOKEN`에 넣습니다.
+   - OpenClaw: `openclaw mcp set hostower '{"url":"https://hostower.example.com/mcp","transport":"streamable-http","headers":{"Authorization":"Bearer ${HOSTOWER_MCP_TOKEN}"}}'`를 실행하고, `HOSTOWER_MCP_TOKEN=<토큰>`을 `~/.openclaw/.env`에 적습니다.
+   - Hermes Agent: `~/.hermes/config.yaml`에 다음을 추가하고
+     ```yaml
+     mcp_servers:
+       hostower:
+         url: "https://hostower.example.com/mcp"
+         headers:
+           Authorization: "Bearer ${HOSTOWER_MCP_TOKEN}"
+     ```
+
+     `HOSTOWER_MCP_TOKEN=<토큰>`을 `~/.hermes/.env`에 적습니다.
 3. 그다음 어시스턴트에게 "web-1 디스크 좀 봐 줘", "web-1의 nginx 재시작해 줘"처럼 말하면 됩니다.
 
 어시스턴트가 제출한 명령은 평소처럼 등급이 매겨집니다. 읽기 전용(L0)은 바로 실행되어 결과가 어시스턴트에게 돌아가고, 나머지는 요청이 되어 '승인'에서 승인을 기다리며 어시스턴트는 `get_request`로 결과를 기다립니다. L3은 항상 거부됩니다. 어시스턴트에게는 승인, 터미널 열기, 파일 읽기·쓰기, 설정 변경 도구가 없고 다른 사람이 제출한 요청도 볼 수 없습니다. 요청 상세와 감사 기록에서 요청자는 토큰 이름, 입구는 `mcp`로 표시됩니다.
