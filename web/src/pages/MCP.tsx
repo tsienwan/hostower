@@ -153,7 +153,7 @@ export function MCPSettings({ owner }: { owner: boolean }) {
           <div>
             <div className="cb-scope-title crit"><X />{t("AI 助手不能做")}</div>
             <ul>
-              <li>{t("批准任何请求（L1、L2 都要回网页批准，L3 一律拒绝）")}</li>
+              <li>{t("批准任何请求（L1、L2 回网页批准，主机的档位允许时直接执行；L3 只有所有者能批）")}</li>
               <li>{t("开终端、读写文件、改凭据、暂停或恢复执行、改设置")}</li>
               <li>{t("看到别人提交的请求")}</li>
             </ul>

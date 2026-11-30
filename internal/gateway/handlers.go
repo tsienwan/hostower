@@ -462,8 +462,8 @@ func (s *Server) approve(w http.ResponseWriter, r *http.Request) {
 	sess := sessionOf(r)
 	id := r.PathValue("id")
 	proof := kernel.Proof{Digest: in.Digest, Typed: strings.TrimSpace(in.Typed)}
-	// 只有 L2 才消耗二次验证；验证是一次性的。
-	if cur, err := s.Kernel.Get(id); err == nil && cur.Level == risk.L2 && cur.State == kernel.StatePending {
+	// 只有 L2、L3 才消耗二次验证；验证是一次性的。
+	if cur, err := s.Kernel.Get(id); err == nil && cur.Level >= risk.L2 && cur.State == kernel.StatePending {
 		proof.Reauthed = s.Auth.ConsumeReauth(sess)
 		proof.DevBypass = proof.Reauthed && sess.Dev
 	}

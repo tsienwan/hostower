@@ -147,7 +147,7 @@ function SnippetForm({ s, actions }: { s: Snippet; actions: React.ReactNode }) {
           <TargetPicker value={selector} onChange={setSelector} onMatched={setMatched} />
           {multi && <StrategyFields value={strategy} onChange={setStrategy} forcedRolling={forcedRolling} />}
           <div className="row" style={{ justifyContent: "flex-end" }}>
-            <button className="btn primary lg" disabled={busy || paused || !preview || stale || preview.level === "L3"} onClick={submit}>
+            <button className="btn primary lg" disabled={busy || paused || !preview || stale} onClick={submit}>
               <Play />{paused ? t("执行已暂停") : !preview ? t("提交") : preview.level === "L0" ? t("在 {n} 台主机上执行", { n: preview.targets.length }) : t("提交审批")}
             </button>
           </div>

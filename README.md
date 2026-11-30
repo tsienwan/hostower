@@ -25,7 +25,9 @@ entry → gateway (authentication, origin check, rate limit) → security kernel
 | L0 | Read-only | `df -h`, `docker ps` | Runs automatically |
 | L1 | Change | Install packages, edit config, restart services | One approval |
 | L2 | High risk | Delete data, change the firewall or sshd, reboot | Approve in the web UI with an on-the-spot Passkey or authenticator code, and type the host name |
-| L3 | Forbidden | `rm -rf /`, writing block devices, reading private keys, `curl … \| sh` | Refused outright; nobody can allow it |
+| L3 | Most dangerous | `rm -rf /`, writing block devices, reading private keys, `curl … \| sh` | Only the owner can approve, after verifying on the web page and typing the confirmation; reading such files is still refused outright |
+
+The owner can give hosts an approval mode so that requests submitted by AI assistants (the MCP entry) wait less for a person: in “Auto” the AI's L1 runs directly, in “Full access” both L1 and L2 run directly; L3 and requests made by people are not affected, and requests run this way are recorded in the audit log as “policy approval”. New hosts default to “Ask”.
 
 A rule engine assigns the level: a shell parser splits pipes, `&&`, command substitution and `sh -c` into single commands, checks each one, and takes the highest level. Commands it cannot parse or does not recognize are L1. The engine's behavior is pinned by a [test table](internal/kernel/risk/testdata/table.txt).
 

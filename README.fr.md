@@ -25,7 +25,9 @@ entrée → passerelle (authentification, vérification de l'origine, limitation
 | L0 | Lecture seule | `df -h`, `docker ps` | Exécuté automatiquement |
 | L1 | Modification | Installer des paquets, modifier la configuration, redémarrer des services | Une approbation |
 | L2 | Risque élevé | Supprimer des données, modifier le pare-feu ou sshd, redémarrer l'hôte | Approbation dans l'interface web avec une Passkey ou un code d'authentification saisi sur le moment, et saisie du nom de l'hôte |
-| L3 | Interdit | `rm -rf /`, écriture sur des périphériques bloc, lecture de clés privées, `curl … \| sh` | Refusé d'emblée ; personne ne peut l'autoriser |
+| L3 | Le plus dangereux | `rm -rf /`, écriture sur des périphériques bloc, lecture de clés privées, `curl … \| sh` | Seul le propriétaire peut l'approuver, après vérification sur la page web et saisie de la confirmation ; la lecture de ces fichiers reste refusée d'emblée |
+
+Le propriétaire peut donner aux hôtes un mode d'approbation pour que les requêtes soumises par les assistants IA (l'entrée MCP) attendent moins souvent une personne : en « Auto », le L1 de l'IA s'exécute directement ; en « Accès complet », le L1 et le L2 s'exécutent directement. Le L3 et les requêtes faites par des personnes ne sont pas concernés, et les requêtes exécutées ainsi sont consignées dans l'audit comme « approbation par politique ». Les nouveaux hôtes sont par défaut en « Approbation ».
 
 Le niveau est attribué par un moteur de règles : un analyseur shell découpe les pipes, `&&`, les substitutions de commande et `sh -c` en commandes simples, vérifie chacune d'elles et retient le niveau le plus élevé. Les commandes qu'il ne sait pas analyser ou qu'il ne reconnaît pas sont classées L1. Le comportement du moteur est figé par une [table de tests](internal/kernel/risk/testdata/table.txt).
 

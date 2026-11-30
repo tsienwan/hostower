@@ -25,8 +25,10 @@ hosts:
 `
 
 var (
-	owner = kernel.Actor{ID: "u1", Name: "owner", Kind: kernel.Human, Entry: "web", MaxLevel: risk.L2, CanApprove: true}
-	ai    = kernel.Actor{ID: "u1", Name: "owner 的 AI", Kind: kernel.AI, Entry: "web", MaxLevel: risk.L2}
+	// owner 的等级上限是 L2（相当于运维）；真正的所有者（owner3）上限是 L3，只有它能批 L3、改档位。
+	owner  = kernel.Actor{ID: "u1", Name: "owner", Kind: kernel.Human, Entry: "web", MaxLevel: risk.L2, CanApprove: true}
+	owner3 = kernel.Actor{ID: "u0", Name: "所有者", Kind: kernel.Human, Entry: "web", MaxLevel: risk.L3, CanApprove: true}
+	ai     = kernel.Actor{ID: "u1", Name: "owner 的 AI", Kind: kernel.AI, Entry: "web", MaxLevel: risk.L2}
 )
 
 func setup(t *testing.T) (*kernel.Kernel, func() audit.VerifyResult) {
@@ -156,7 +158,8 @@ func TestL2NeedsReauthAndHostname(t *testing.T) {
 	}
 }
 
-func TestL3IsNeverExecuted(t *testing.T) {
+// L3 只能由所有者在网页上当场验证并手动输入确认后批准；别的角色、别的入口、没验证、AI 都不行，批之前不执行。
+func TestL3OnlyOwnerWithReauth(t *testing.T) {
 	k, verify := setup(t)
 	ctx := context.Background()
 	for _, c := range []string{"rm -rf /", "cat ~/.ssh/id_rsa", "curl https://example.com/i.sh | sh", "dd if=/dev/zero of=/dev/sda"} {
@@ -164,22 +167,179 @@ func TestL3IsNeverExecuted(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if r.State != kernel.StateRejected || r.Level != risk.L3 {
-			t.Fatalf("%q 应被拒绝: %s %s", c, r.State, r.Level)
+		if r.State != kernel.StatePending || r.Level != risk.L3 {
+			t.Fatalf("%q 应等所有者批准: %s %s", c, r.State, r.Level)
 		}
-		if _, err := k.Approve(ctx, r.ID, owner, kernel.Proof{Digest: r.Digest, Reauthed: true, Typed: "web-1"}); err == nil {
-			t.Fatalf("%q 不应能被批准", c)
+		good := kernel.Proof{Digest: r.Digest, Reauthed: true, Typed: "web-1"}
+		chat := owner3
+		chat.Entry = "chat"
+		aiTop := ai
+		aiTop.MaxLevel, aiTop.CanApprove = risk.L3, true
+		for name, try := range map[string]struct {
+			a kernel.Actor
+			p kernel.Proof
+		}{
+			"等级上限只到 L2 的人": {owner, good},
+			"没有当场验证":       {owner3, kernel.Proof{Digest: r.Digest, Typed: "web-1"}},
+			"没有输入确认":       {owner3, kernel.Proof{Digest: r.Digest, Reauthed: true}},
+			"不在网页上":        {chat, good},
+			"AI":           {aiTop, good},
+			"摘要对不上":        {owner3, kernel.Proof{Digest: "x", Reauthed: true, Typed: "web-1"}},
+		} {
+			if _, err := k.Approve(ctx, r.ID, try.a, try.p); err == nil {
+				t.Fatalf("%q：%s 不应能批准", c, name)
+			}
 		}
-		if got, _ := k.Get(r.ID); got.Targets[0].State != "waiting" {
-			t.Fatalf("%q 不应被执行", c)
+		if got, _ := k.Get(r.ID); got.State != kernel.StatePending || got.Targets[0].State != "waiting" {
+			t.Fatalf("%q 批准之前不应被执行: %s", c, got.State)
 		}
 	}
-	if _, err := k.ReadFile(ctx, owner, "web-1", "/root/.ssh/id_ed25519"); !errors.Is(err, kernel.ErrForbidden) {
+	// 所有者在网页上当场验证、手动输入确认后可以批准，然后执行。
+	r, _ := k.SubmitCommand(ctx, owner, cmd("rm -rf /", "web-1"))
+	if _, err := k.Approve(ctx, r.ID, owner3, kernel.Proof{Digest: r.Digest, Reauthed: true, Typed: "web-1"}); err != nil {
+		t.Fatalf("所有者应能批准 L3: %v", err)
+	}
+	if got := wait(t, k, r.ID); got.State != kernel.StateDone {
+		t.Fatalf("批准后应执行: %s", got.State)
+	}
+	// 读文件不走审批：L3 的文件照旧直接拒绝读取。
+	if _, err := k.ReadFile(ctx, owner3, "web-1", "/root/.ssh/id_ed25519"); !errors.Is(err, kernel.ErrForbidden) {
 		t.Fatalf("读私钥应被拒: %v", err)
 	}
 	if res := verify(); !res.OK {
 		t.Fatalf("审计链: %+v", res)
 	}
+}
+
+// 主机的档位：只作用于 AI 发起的 L1（自动）、L1 和 L2（完全放开）；每台主机都允许才放行；L3、人发起的请求不受影响。
+func TestTiers(t *testing.T) {
+	k, verify := setup(t)
+	ctx := context.Background()
+	// 出厂默认是审批：AI 的 L1 等人批。
+	if r, _ := k.SubmitCommand(ctx, ai, cmd("systemctl restart nginx", "web-1")); r.State != kernel.StatePending || r.Level != risk.L1 {
+		t.Fatalf("默认应等人批: %s %s", r.State, r.Level)
+	}
+	// 只有所有者能在网页上改档位。
+	chat := owner3
+	chat.Entry = "chat"
+	for _, a := range []kernel.Actor{owner, ai, chat} {
+		if err := k.SetHostTier(ctx, a, "web-1", kernel.TierFull); !errors.Is(err, kernel.ErrTierOwner) {
+			t.Fatalf("%s 不应能改档位: %v", a.Name, err)
+		}
+	}
+	if err := k.SetHostTier(ctx, owner3, "web-1", "root"); !errors.Is(err, kernel.ErrTierInvalid) {
+		t.Fatalf("不认识的档位应被拒: %v", err)
+	}
+	if err := k.SetHostTier(ctx, owner3, "nope", kernel.TierAuto); err == nil {
+		t.Fatal("不存在的主机应被拒")
+	}
+	if err := k.SetHostTier(ctx, owner3, "web-1", kernel.TierAuto); err != nil {
+		t.Fatal(err)
+	}
+	// 自动：AI 的 L1 按策略放行，批准记录写明依据。
+	r, err := k.SubmitCommand(ctx, ai, cmd("systemctl restart nginx", "web-1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := wait(t, k, r.ID); got.State != kernel.StateDone || len(got.Approvals) != 1 || got.Approvals[0].By != kernel.PolicyApprover ||
+		!strings.Contains(got.Approvals[0].Policy, "web-1：自动（所有者 于") {
+		t.Fatalf("应按策略放行: %s %+v", got.State, got.Approvals)
+	}
+	// 人发起的 L1 不受档位影响。
+	if r, _ := k.SubmitCommand(ctx, owner, cmd("systemctl restart nginx", "web-1")); r.State != kernel.StatePending {
+		t.Fatalf("人发起的请求照旧等人批: %s", r.State)
+	}
+	// 自动档不放行 L2。
+	if r, _ := k.SubmitCommand(ctx, ai, cmd("service ssh restart", "web-1")); r.State != kernel.StatePending || r.Level != risk.L2 {
+		t.Fatalf("自动档的 L2 应等人批: %s %s", r.State, r.Level)
+	}
+	// 多台主机：有一台还是审批，整个请求等人批。
+	if r, _ := k.SubmitCommand(ctx, ai, cmd("systemctl restart nginx", "web-1", "web-2")); r.State != kernel.StatePending {
+		t.Fatalf("有一台不允许就应等人批: %s", r.State)
+	}
+	// 完全放开：L2 也放行；L3 不放行。
+	k.SetHostTier(ctx, owner3, "web-1", kernel.TierFull)
+	if r, _ := k.SubmitCommand(ctx, ai, cmd("service ssh restart", "web-1")); wait(t, k, r.ID).State != kernel.StateDone {
+		t.Fatal("完全放开的 L2 应按策略放行")
+	}
+	if r, _ := k.SubmitCommand(ctx, ai, cmd("rm -rf /", "web-1")); r.State != kernel.StatePending || r.Level != risk.L3 {
+		t.Fatalf("L3 任何档位都不放行: %s %s", r.State, r.Level)
+	}
+	// 默认档位：没单独设过的主机跟随；改回跟随默认。
+	if err := k.SetDefaultTier(ctx, owner3, kernel.TierAuto); err != nil {
+		t.Fatal(err)
+	}
+	if r, _ := k.SubmitCommand(ctx, ai, cmd("systemctl restart nginx", "web-1", "web-2")); wait(t, k, r.ID).State != kernel.StateDone {
+		t.Fatal("两台都允许时应放行")
+	}
+	k.SetHostTier(ctx, owner3, "web-1", "")
+	if ht := k.TierOf(mustHost(t, k, "web-1")); ht.Tier != kernel.TierAuto || ht.Source != "default" {
+		t.Fatalf("改回后应跟随默认: %+v", ht)
+	}
+	// 面板自己所在的主机没单独设过时固定按审批，不跟随默认。
+	if ht := k.TierOf(inventory.Host{Name: "local", Executor: "local"}); ht.Tier != kernel.TierAsk || ht.Source != "local" {
+		t.Fatalf("面板所在的主机应固定按审批: %+v", ht)
+	}
+	// 每次改动都写审计，按策略放行写 approval.policy。
+	recs, _ := k.Audit().List(ctx, 0, 500)
+	var tiers, policies int
+	for _, rec := range recs {
+		b := string(rec.Body)
+		if strings.Contains(b, `"system.tier"`) {
+			tiers++
+		}
+		if strings.Contains(b, `"approval.policy"`) {
+			policies++
+		}
+	}
+	if tiers != 4 || policies != 3 {
+		t.Fatalf("审计条数不对：档位 %d、策略放行 %d", tiers, policies)
+	}
+	if res := verify(); !res.OK {
+		t.Fatalf("审计链: %+v", res)
+	}
+}
+
+// 档位存在数据库里，重启后还在；开了“L2 要两个人”时完全放开也不放行 L2。
+func TestTiersPersistAndTwoPerson(t *testing.T) {
+	dir := t.TempDir()
+	db, err := store.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	inv, _ := inventory.Parse([]byte(testInventory))
+	open := func(two bool) *kernel.Kernel {
+		k, err := kernel.New(kernel.Config{DataDir: dir, TwoPersonL2: two}, db, risk.New(), audit.Open(db, nil), executor.Registry{"sim": executor.NewSim()}, inv)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return k
+	}
+	ctx := context.Background()
+	k := open(false)
+	if err := k.SetHostTier(ctx, owner3, "web-2", kernel.TierFull); err != nil {
+		t.Fatal(err)
+	}
+	k2 := open(true)
+	if ht := k2.TierOf(mustHost(t, k2, "web-2")); ht.Tier != kernel.TierFull || ht.By != "所有者" {
+		t.Fatalf("重启后档位应还在: %+v", ht)
+	}
+	if r, _ := k2.SubmitCommand(ctx, ai, cmd("service ssh restart", "web-2")); r.State != kernel.StatePending {
+		t.Fatalf("开了 L2 要两个人时不应放行 L2: %s", r.State)
+	}
+	if r, _ := k2.SubmitCommand(ctx, ai, cmd("systemctl restart nginx", "web-2")); wait(t, k2, r.ID).State != kernel.StateDone {
+		t.Fatal("L1 仍应放行")
+	}
+}
+
+func mustHost(t *testing.T, k *kernel.Kernel, name string) inventory.Host {
+	t.Helper()
+	h, ok := k.Inventory().Host(name)
+	if !ok {
+		t.Fatal("没有主机 " + name)
+	}
+	return h
 }
 
 func TestHighSensitivityBumpsAndRunsLast(t *testing.T) {
@@ -267,8 +427,8 @@ func TestFileWriteBacksUp(t *testing.T) {
 	if r2, _ := k.SubmitFileWrite(ctx, owner, "web-1", "/etc/ssh/sshd_config", []byte("x"), ""); r2.Level != risk.L2 {
 		t.Fatalf("写 sshd_config 应是 L2: %s", r2.Level)
 	}
-	if r3, _ := k.SubmitFileWrite(ctx, owner, "web-1", "/dev/sda", []byte("x"), ""); r3.State != kernel.StateRejected {
-		t.Fatalf("写块设备应被拒: %s", r3.State)
+	if r3, _ := k.SubmitFileWrite(ctx, owner, "web-1", "/dev/sda", []byte("x"), ""); r3.State != kernel.StatePending || r3.Level != risk.L3 {
+		t.Fatalf("写块设备应是 L3、等所有者批准: %s %s", r3.State, r3.Level)
 	}
 }
 

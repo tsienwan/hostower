@@ -197,10 +197,10 @@ func TestMCPSubmitApprove(t *testing.T) {
 		t.Fatal("不该能取消别人的请求")
 	}
 
-	// L3 被内核拒绝。
+	// L3 等所有者在网页上当场验证后批准；AI 那边看到的是等待，并被告知只有所有者能批。
 	rej, e := call(t, s, tok, "submit_command", map[string]any{"hosts": []string{"web-1"}, "command": "rm -rf /", "intent": "测试"})
-	if e != "" || rej["state"] != "rejected" {
-		t.Fatalf("L3 应该被拒绝：%v %s", rej, e)
+	if e != "" || rej["state"] != "pending" || rej["level"] != "L3" || !strings.Contains(rej["next"].(string), "所有者") {
+		t.Fatalf("L3 应该等所有者批准：%v %s", rej, e)
 	}
 
 	// 审计：请求记的是 entry=mcp、actorKind=ai；每次工具调用都有一条 mcp.call。

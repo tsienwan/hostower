@@ -83,7 +83,7 @@ export function Run() {
                   <span className="muted" style={{ fontSize: 12 }}>{hintBefore}<span className="kbd">Ctrl</span> + <span className="kbd">Enter</span>{hintAfter}</span>
                   <button className={"btn lg " + (blocked ? "danger" : "primary")} disabled={busy || paused || !preview || stale} onClick={submit}>
                     <Play />
-                    {paused ? t("执行已暂停") : !preview ? t("提交") : blocked ? t("提交（将被拒绝）") : preview.level === "L0" ? t("在 {n} 台主机上执行", { n: preview.targets.length }) : t("提交审批")}
+                    {paused ? t("执行已暂停") : !preview ? t("提交") : blocked ? t("提交给所有者审批") : preview.level === "L0" ? t("在 {n} 台主机上执行", { n: preview.targets.length }) : t("提交审批")}
                   </button>
                 </div>
               </div>

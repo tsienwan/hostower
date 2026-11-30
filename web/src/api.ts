@@ -50,6 +50,13 @@ export interface Actor { id: string; name: string; kind: string; entry: string }
 /** 一台主机上 Docker 的情况（只读检查的结果）。 */
 export interface DockerStatus { docker: boolean; compose: boolean; root: boolean; sudo: boolean; distro?: string; os?: string }
 
+/** 主机的档位：AI 发起的请求按它放行。 */
+export type Tier = "ask" | "auto" | "full";
+export interface TierSetting { tier: Tier; by?: string; at?: string }
+/** source：host 单独设的 | default 跟随默认 | local 面板所在的主机，没单独设过时固定按审批。 */
+export interface HostTier extends TierSetting { source: "host" | "default" | "local" }
+export interface TierInfo { default: TierSetting; hosts: (HostTier & { name: string })[] }
+
 export interface Req {
   id: string; kind: "command" | "file.write" | "terminal"; intent: string; actor: Actor; snippet?: string;
   level: Level; digest: string; confirm?: string;
@@ -59,7 +66,8 @@ export interface Req {
   input?: { kind: "secret" | "upload" | "envfile"; label: string; size?: number; sha256?: string; env?: { env: string; ref: string }[] };
   terminal?: { attachedAt: string; closedAt?: string; bytes: number; recording: string; truncated?: boolean };
   state: ReqState; createdAt: string; expiresAt?: string; decidedAt?: string; finishedAt?: string;
-  approvals?: { by: string; at: string; reauth: boolean; devBypass?: boolean }[];
+  /** policy/tiers 非空表示按主机的档位放行（by 是“策略批准”）。 */
+  approvals?: { by: string; at: string; reauth: boolean; devBypass?: boolean; policy?: string; tiers?: Record<string, HostTier> }[];
   deniedBy?: string; denyReason?: string; auditSeq?: number;
 }
 
@@ -258,6 +266,9 @@ export const api = {
   requests: () => call<{ requests: Req[] }>("GET", "/requests" + q({ limit: 200 })),
   request: (id: string) => call<Req>("GET", "/requests/" + id),
   approve: (id: string, digest: string, typed: string) => call<Req>("POST", `/requests/${id}/approve`, { digest, typed }),
+  tiers: () => call<TierInfo>("GET", "/tiers"),
+  setDefaultTier: (tier: Tier) => call<TierInfo>("PUT", "/tiers/default", { tier }),
+  setHostTier: (name: string, tier: Tier | "") => call<TierInfo>("PUT", `/hosts/${encodeURIComponent(name)}/tier`, { tier }),
   deny: (id: string, reason: string) => call<Req>("POST", `/requests/${id}/deny`, { reason }),
   cancel: (id: string) => call<Req>("POST", `/requests/${id}/cancel`),
   snippets: () => call<{ snippets: Snippet[] }>("GET", "/snippets"),

@@ -41,7 +41,7 @@ const (
 	StateDone        State = "done"        // 全部成功
 	StateFailed      State = "failed"      // 有主机失败
 	StateDenied      State = "denied"      // 被人拒绝
-	StateRejected    State = "rejected"    // L3，被内核拒绝
+	StateRejected    State = "rejected"    // 被内核拒绝（老版本里的 L3；现在 L3 等所有者批准，不再进这个状态）
 	StateExpired     State = "expired"     // 超时无人批准
 	StateCancelled   State = "cancelled"   // 被取消
 	StateInterrupted State = "interrupted" // 塔台重启时中断
@@ -94,6 +94,10 @@ type Approval struct {
 	Reauth bool      `json:"reauth"`
 	// DevBypass 表示这次批准发生在开发模式的令牌会话里，没有经过 Passkey 二次验证。
 	DevBypass bool `json:"devBypass,omitempty"`
+	// Policy 非空表示这次是按主机的档位放行的（By 是 PolicyApprover）：写明每台主机的档位是谁在什么时候设的。
+	Policy string `json:"policy,omitempty"`
+	// Tiers 是按档位放行时每台主机的依据（页面用它按语言显示；Policy 是同样内容的中文一句话，写进审计）。
+	Tiers map[string]HostTier `json:"tiers,omitempty"`
 }
 
 // Request 是一次操作请求，从提交到结束的完整状态。

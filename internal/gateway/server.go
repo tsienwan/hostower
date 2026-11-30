@@ -127,7 +127,9 @@ func sessionOf(r *http.Request) *auth.Session {
 func actor(s *auth.Session) kernel.Actor {
 	a := kernel.Actor{ID: s.User.ID, Name: s.User.Name, Kind: kernel.Human, Entry: "web"}
 	switch s.User.Role {
-	case "owner", "ops":
+	case "owner":
+		a.MaxLevel, a.CanApprove = risk.L3, true // 只有所有者能批准 L3（还要在网页上当场验证）
+	case "ops":
 		a.MaxLevel, a.CanApprove = risk.L2, true
 	case "operator":
 		a.MaxLevel = risk.L0
@@ -176,6 +178,9 @@ func (s *Server) Handler() http.Handler {
 	priv("GET /api/v1/hosts/{name}/metrics", s.hostMetrics)
 	priv("GET /api/v1/hosts/{name}/traffic", s.hostTraffic)
 	priv("PUT /api/v1/hosts/{name}/traffic", s.setHostTraffic)
+	priv("GET /api/v1/tiers", s.tiers)
+	priv("PUT /api/v1/tiers/default", s.setDefaultTier)
+	priv("PUT /api/v1/hosts/{name}/tier", s.setHostTier)
 	priv("DELETE /api/v1/hosts/{name}/traffic", s.deleteHostTraffic)
 	priv("GET /api/v1/traffic", s.trafficRanking)
 	priv("POST /api/v1/hosts", s.createHost)
@@ -548,7 +553,7 @@ func fail(w http.ResponseWriter, err error) {
 	case errors.Is(err, kernel.ErrNotFound):
 		status = http.StatusNotFound
 	case errors.Is(err, kernel.ErrForbidden), errors.Is(err, kernel.ErrNotAllowed), errors.Is(err, kernel.ErrHumanOnly),
-		errors.Is(err, kernel.ErrL2WebOnly), errors.Is(err, kernel.ErrSelfApproval), errors.Is(err, auth.ErrBadToken), errors.Is(err, auth.ErrNotDev), errors.Is(err, auth.ErrMethodDisabled):
+		errors.Is(err, kernel.ErrL2WebOnly), errors.Is(err, kernel.ErrSelfApproval), errors.Is(err, kernel.ErrTierOwner), errors.Is(err, auth.ErrBadToken), errors.Is(err, auth.ErrNotDev), errors.Is(err, auth.ErrMethodDisabled):
 		status = http.StatusForbidden
 	case errors.Is(err, kernel.ErrPaused):
 		status = http.StatusServiceUnavailable

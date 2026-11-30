@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Activity, ArrowLeft, Ban, Check, ChevronRight, Fingerprint, KeyRound, Rocket, ShieldAlert, ShieldCheck, ShieldX, Square, TriangleAlert } from "lucide-react";
-import { api, ApiError, type Finding, type Req, type Target } from "../api";
+import { api, ApiError, type Finding, type HostTier, type Req, type Target } from "../api";
+import { tierNames } from "./Tiers";
 import { backAfterApproval, fail, seedOutput, toast, upsertRequest, useOutput, useStore } from "../store";
 import { verify } from "../verify";
 import { Empty, LevelBadge, Modal, StateBadge, TargetIcon, ago, b64text, bytes, duration, levelMeta, stamp as clock, targetText } from "../ui";
@@ -320,7 +321,7 @@ export function RequestDetail() {
                     <dt>{t("目标")}</dt><dd>{t("{n} 台主机", { n: r.targets.length })}</dd>
                     {r.targets.length > 1 && <><dt>{t("策略")}</dt><dd>{[r.strategy.canary && t("先预演一台"), r.strategy.stopOnError && t("遇错停止"), r.targets.some((tg) => tg.sensitivity === "high") ? t("逐台滚动（含高敏感主机，排最后）") : t("并发 {n}", { n: r.strategy.concurrency || 10 })].filter(Boolean).join(" · ")}</dd></>}
                     <dt>{t("提交@@时间")}</dt><dd>{clock(r.createdAt)}</dd>
-                    {r.approvals?.map((a, i) => <FragmentRow key={i} k={t("批准")} v={`${a.by} · ${clock(a.at)}${a.reauth ? " · " + t("已二次验证") : a.devBypass ? " · " + t("开发模式，未经二次验证") : ""}`} />)}
+                    {r.approvals?.map((a, i) => <FragmentRow key={i} k={t("批准")} v={a.tiers ? policyLine(t, a.tiers, clock(a.at)) : `${a.by} · ${clock(a.at)}${a.reauth ? " · " + t("已二次验证") : a.devBypass ? " · " + t("开发模式，未经二次验证") : ""}`} />)}
                     {r.finishedAt && <><dt>{t("结束")}</dt><dd>{clock(r.finishedAt)}</dd></>}
                     <dt>{t("内容摘要")}</dt><dd className="mono muted" title={r.digest}>{r.digest.slice(0, 16)}…</dd>
                   </dl>
@@ -420,6 +421,16 @@ function Output({ id, target }: { id: string; target: Target }) {
   );
 }
 
+/** 按档位放行的批准记录：“策略 · 时间 · web-1：自动（谁 于 何时 设定）”。 */
+function policyLine(t: ReturnType<typeof useT>, tiers: Record<string, HostTier>, at: string) {
+  const parts = Object.keys(tiers).sort().map((h) => {
+    const x = tiers[h];
+    const who = x.source === "default" ? t("默认档位") : x.by ? t("{by} 于 {at} 设定", { by: x.by, at: clock(x.at!) }) : "";
+    return `${h}：${t(tierNames[x.tier])}${who ? `（${who}）` : ""}`;
+  });
+  return `${t("按主机的档位（策略批准）")} · ${at} · ${parts.join("；")}`;
+}
+
 export function ApprovalCard({ r, title, lead }: { r: Req; title?: string; lead?: React.ReactNode }) {
   const t = useT();
   const boot = useStore((s) => s.boot)!;
@@ -428,7 +439,8 @@ export function ApprovalCard({ r, title, lead }: { r: Req; title?: string; lead?
   const [busy, setBusy] = useState(false);
   const [denying, setDenying] = useState(false);
   const [reason, setReason] = useState("");
-  const l2 = r.level === "L2";
+  const l2 = r.level === "L2" || r.level === "L3"; // L3 和 L2 一样要当场验证、手动输入确认（只有所有者能批）
+  const l3 = r.level === "L3";
   const confirmOK = !l2 || typed.trim() === r.confirm;
   const [, tick] = useState(0);
   useEffect(() => { const timer = setInterval(() => tick((n) => n + 1), 15000); return () => clearInterval(timer); }, []);
@@ -462,7 +474,7 @@ export function ApprovalCard({ r, title, lead }: { r: Req; title?: string; lead?
       <div className="card-head">
         <ShieldCheck size={16} style={{ color: l2 ? "var(--serious)" : "var(--warn)" }} />
         <h2>{title ?? t("等待批准")}</h2>
-        {!title && <span className="dim">{l2 ? t("{name} 请求在 {n} 台主机上执行高危操作", { name: ts(r.actor.name), n: r.targets.length }) : t("{name} 请求在 {n} 台主机上执行变更操作", { name: ts(r.actor.name), n: r.targets.length })}</span>}
+        {!title && <span className="dim">{l3 ? t("{name} 请求在 {n} 台主机上执行最危险的操作（L3），只有所有者能批准", { name: ts(r.actor.name), n: r.targets.length }) : l2 ? t("{name} 请求在 {n} 台主机上执行高危操作", { name: ts(r.actor.name), n: r.targets.length }) : t("{name} 请求在 {n} 台主机上执行变更操作", { name: ts(r.actor.name), n: r.targets.length })}</span>}
         <span className="grow" />
         {minsLeft !== null && <span className="muted">{t("{n} 分钟后过期", { n: minsLeft })}</span>}
       </div>

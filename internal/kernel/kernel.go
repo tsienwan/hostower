@@ -61,6 +61,10 @@ type Kernel struct {
 	paused atomic.Bool
 	// auditRoutine：日常查看（翻目录、页面上的只读查询）要不要写审计。所有者的设置，默认不写。
 	auditRoutine atomic.Bool
+	// 主机的档位（见 tier.go）：所有者的设置，决定 AI 发起的哪些请求能按策略放行。
+	tierMu      sync.RWMutex
+	tierDefault TierSetting
+	tierHosts   map[string]TierSetting
 
 	mu      sync.Mutex
 	reqs    map[string]*Request
@@ -92,6 +96,9 @@ func New(cfg Config, db *sql.DB, engine *risk.Engine, log *audit.Log, execs exec
 	var routine string
 	if err := db.QueryRow("SELECT value FROM settings WHERE key = 'audit.routine'").Scan(&routine); err == nil && routine == "1" {
 		k.auditRoutine.Store(true)
+	}
+	if err := k.loadTiers(); err != nil {
+		return nil, err
 	}
 	if err := k.load(); err != nil {
 		return nil, err
@@ -318,7 +325,7 @@ func (k *Kernel) refusePaused(ctx context.Context, actor Actor, what string) err
 }
 
 // SubmitCommand 是命令进入内核的唯一入口。
-// L0 自动执行；L1/L2 进入等待批准；L3 直接拒绝并留痕。
+// L0 自动执行；L1/L2 进入等待批准（AI 发起的、主机的档位允许时按策略放行）；L3 等所有者在网页上当场验证后批准。
 func (k *Kernel) SubmitCommand(ctx context.Context, actor Actor, spec CommandSpec) (*Request, error) {
 	if err := k.refusePaused(ctx, actor, "提交命令"); err != nil {
 		return nil, err
@@ -401,7 +408,7 @@ func (k *Kernel) SubmitFileWrite(ctx context.Context, actor Actor, host, path st
 	return k.admit(ctx, r)
 }
 
-// admit 完成提交：留痕，然后拒绝、自动执行或进入等待批准。
+// admit 完成提交：留痕，然后自动执行、按档位放行或进入等待批准。
 func (k *Kernel) admit(ctx context.Context, r *Request) (*Request, error) {
 	var all []risk.Finding
 	hosts := make([]string, len(r.Targets))
@@ -420,28 +427,33 @@ func (k *Kernel) admit(ctx context.Context, r *Request) (*Request, error) {
 		Reasons: reasons(all), Snippet: r.Snippet,
 		Detail: map[string]any{"hosts": hosts, "digest": r.Digest, "kind": r.Kind},
 	}
-	if r.Level >= risk.L3 {
-		entry.Type = "request.rejected"
-		r.State = StateRejected
-		now := time.Now()
-		r.FinishedAt = &now
-	} else {
-		entry.Type = "request.submitted"
-	}
+	entry.Type = "request.submitted"
 	seq, err := k.audit.Append(ctx, entry)
 	if err != nil {
 		return nil, fmt.Errorf("写审计失败，操作中止：%w", err)
 	}
 	r.AuditSeq = seq
 
+	// 按档位放行：先写 approval.policy，写不进审计就照常等人批。
+	basis, byPolicy := k.policyFor(r)
+	if byPolicy {
+		text := policyText(basis)
+		if _, err := k.audit.Append(ctx, audit.Entry{Type: "approval.policy", Actor: r.Actor.Name, Approver: PolicyApprover, Entry: r.Actor.Entry,
+			RequestID: r.ID, Level: r.Level.String(), Message: "按主机的档位放行", Detail: map[string]any{"digest": r.Digest, "tiers": basis, "policy": text}}); err != nil {
+			byPolicy = false
+		} else {
+			now := time.Now()
+			r.DecidedAt = &now
+			r.Approvals = append(r.Approvals, Approval{By: PolicyApprover, At: now, Policy: text, Tiers: basis})
+		}
+	}
+
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	k.reqs[r.ID] = r
 	k.order = append(k.order, r.ID)
 	switch {
-	case r.State == StateRejected:
-		k.changed(r)
-	case r.Level == risk.L0:
+	case r.Level == risk.L0, byPolicy:
 		k.start(r)
 	default:
 		r.State = StatePending
@@ -478,8 +490,6 @@ func (k *Kernel) Approve(ctx context.Context, id string, approver Actor, proof P
 		return nil, e
 	}
 	switch {
-	case r.Level >= risk.L3:
-		return deny(ErrForbidden)
 	case approver.Kind != Human:
 		return deny(ErrHumanOnly)
 	case !approver.CanApprove || approver.MaxLevel < r.Level:
@@ -487,7 +497,8 @@ func (k *Kernel) Approve(ctx context.Context, id string, approver Actor, proof P
 	case subtle.ConstantTimeCompare([]byte(proof.Digest), []byte(r.Digest)) != 1:
 		return deny(ErrDigest)
 	}
-	if r.Level == risk.L2 {
+	// L2、L3：只能在网页上、当场验证身份、手动输入确认后批准。L3 还要等级上限到 L3（只有所有者），上面已经核对过。
+	if r.Level >= risk.L2 {
 		switch {
 		case approver.Entry != "web":
 			return deny(ErrL2WebOnly)

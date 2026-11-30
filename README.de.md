@@ -25,7 +25,9 @@ entry → gateway (authentication, origin check, rate limit) → security kernel
 | L0 | Nur lesen | `df -h`, `docker ps` | Wird automatisch ausgeführt |
 | L1 | Änderung | Pakete installieren, Konfiguration bearbeiten, Dienste neu starten | Eine Genehmigung |
 | L2 | Hohes Risiko | Daten löschen, Firewall oder sshd ändern, neu starten | Genehmigung in der Weboberfläche mit einem an Ort und Stelle bestätigten Passkey oder Authenticator-Code, dazu Eingabe des Hostnamens |
-| L3 | Verboten | `rm -rf /`, Schreiben auf Blockgeräte, Lesen privater Schlüssel, `curl … \| sh` | Wird sofort abgelehnt; niemand kann es erlauben |
+| L3 | Am gefährlichsten | `rm -rf /`, Schreiben auf Blockgeräte, Lesen privater Schlüssel, `curl … \| sh` | Nur der Eigentümer kann freigeben, nach Bestätigung auf der Webseite und Eintippen der Bestätigung; das Lesen solcher Dateien wird weiterhin sofort abgelehnt |
+
+Der Eigentümer kann Hosts einen Freigabemodus geben, damit von KI-Assistenten (über den MCP-Zugang) eingereichte Anfragen seltener auf einen Menschen warten: Bei „Automatisch“ läuft das L1 der KI direkt, bei „Vollzugriff“ laufen L1 und L2 direkt. L3 und Anfragen von Menschen sind nicht betroffen, und so ausgeführte Anfragen werden im Audit-Log als „Freigabe per Richtlinie“ vermerkt. Neue Hosts stehen standardmäßig auf „Freigabe“.
 
 Die Stufe vergibt eine Regel-Engine: Ein Shell-Parser zerlegt Pipes, `&&`, Befehlsersetzungen und `sh -c` in einzelne Befehle, prüft jeden davon und nimmt die höchste Stufe. Befehle, die sich nicht parsen lassen oder unbekannt sind, gelten als L1. Das Verhalten der Engine ist durch eine [Testtabelle](internal/kernel/risk/testdata/table.txt) festgelegt.
 

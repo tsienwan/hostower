@@ -9,7 +9,7 @@ export const levelMeta: Record<Level, { cls: string; name: string; desc: string 
   L0: { cls: "ok", name: "只读", desc: "自动执行" },
   L1: { cls: "warn", name: "变更", desc: "需要一人批准" },
   L2: { cls: "serious", name: "高危", desc: "需要二次验证身份并输入确认内容" },
-  L3: { cls: "crit", name: "禁止", desc: "任何角色、任何入口都不能放行" },
+  L3: { cls: "crit", name: "最危险", desc: "只有所有者能在网页上当场验证后批准" },
 };
 
 export function LevelBadge({ level, label }: { level: Level; label?: boolean }) {
