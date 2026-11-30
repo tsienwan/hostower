@@ -4,6 +4,25 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.6.0
+
+### Added
+
+- Host approval modes: under “Settings → Security → Host approval modes”, set hosts to “Ask”, “Auto” or “Full access” so that requests submitted by AI assistants (the MCP entry) wait less for a person. In “Auto” the AI's L1 runs directly; in “Full access” both L1 and L2 run directly (only L1 when “L2 needs two people” is on); a request runs directly only if every host it touches allows it. There is a default mode and each host can be set individually; the host the panel runs on is always “Ask” unless set individually. Only the owner can change modes, after verifying on the spot, and every change is audited; requests run this way are shown in their details and in the audit log as “policy approval”, naming each host's mode and who set it when.
+- OpenClaw and Hermes Agent in the app catalog: install them on hosts and configure the model provider, model and API key (merged into their own configuration; other settings are left alone). Hermes Agent is installed with the upstream installer script (pinned to this version and checked before it runs) and takes about 2.6 GB; on the few systems that lack libatomic, install it as root first.
+- Agent collaboration can dispatch tasks to OpenClaw and Hermes Agent. OpenClaw is read-only by default and, when ticked, only allows changes inside the working directory; Hermes Agent has no read-only mode, so tasks sent to it always require L2 approval.
+- The MCP access page has examples for OpenClaw and Hermes Agent; `list_hosts` now includes each host's mode.
+
+### Changed
+
+- L3 (the most dangerous operations) is no longer refused outright; it waits for approval instead: only the owner can approve it on the web page, after verifying their identity on the spot and typing the confirmation. The chat and MCP entries cannot approve it, and no mode ever runs it automatically. Reading files such as private keys is still refused outright.
+- The ops role can still approve only up to L2, so it cannot approve L3.
+
+### Upgrade notes
+
+- After upgrading every host is in “Ask” mode and behaves as before; requests submitted by AI run directly only after you raise a host's mode.
+- Think before setting a host to “Full access”: if malicious text in a web page or log leads the AI astray, it can do anything that host's login account can do (except L3), with nobody looking before it runs. Only use it for test machines and machines you can rebuild at any time.
+
 ## v0.5.9
 
 ### Added
