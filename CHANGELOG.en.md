@@ -4,6 +4,23 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.7.0
+
+### Added
+
+- Unified sign-in: Authelia joins the app catalog. One account (password plus one-time code, or a passkey) signs you in to the panel and your apps. Under “Installed” → “Unified sign-in” you set the sign-in requirement (two steps by default, or one), whether a passkey alone may sign in, and register connected apps (OIDC); the panel itself can be connected in one click. These settings are approved as high-risk operations and are validated inside the container before they take effect. Client secrets come from app secrets and are hashed inside the container before they are stored; no plaintext stays on the host.
+- “Require sign-in” for sites: sites on the Network tab (Caddy and Nginx) can require signing in through Authelia first, which suits apps such as 3x-ui that lack a strong sign-in of their own; paths used by clients, such as subscription links and WebDAV, can be left open. User-info headers sent by the client are removed. HTTPS domains only.
+
+### Changed
+
+- In the app catalog, Gemini CLI is replaced by Google's Antigravity CLI (`agy`): the single program Google publishes is downloaded at a pinned version and placed in `~/.local/bin` only after its SHA-512 checks out, with no sudo and no Node.js. The Environment tab now detects `agy` too; Gemini CLI is still detected, and Agent collaboration can still dispatch to it.
+- The approval reason for a declared level now reads “Level declared at submission” (it used to say “Level declared by the snippet”).
+
+### Upgrade notes
+
+- Gemini CLI installs made from the app catalog earlier keep working; the catalog just no longer offers it or its updates.
+- Sites with “Require sign-in” depend on Authelia: if it stops or breaks, those sites stop opening (nothing is let through). Don't leave single sign-on as the panel's only sign-in method.
+
 ## v0.6.1
 
 ### Improved
