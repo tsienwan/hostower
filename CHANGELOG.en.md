@@ -4,6 +4,21 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.7.1
+
+### Improved
+
+- 3x-ui in the app catalog is updated to v3.12.0.
+- “Installed” now points out versions that upstream has released within the same major version but the catalog doesn't include yet (for example “Upstream has v3.12.0”); previously only new major versions were shown. This is only a hint: one-click updates wait for the catalog.
+
+### Fixed
+
+- The inputs for “Paths without sign-in” on sites and for callback addresses in unified sign-in were squeezed into one line, hiding multi-line content.
+
+### Upgrade notes
+
+- Before moving 3x-ui to 3.12, check its Xray template: the new core refuses unencrypted VLESS or Trojan outbounds to addresses such as `100.64.0.0/10` (including Tailscale addresses) or `198.18.0.0/15`, and does not start if one exists. Add encryption to it or point it at a private address first. After the upgrade every admin must sign in again once. <!-- hygiene:allow 上游说明里的网段 -->
+
 ## v0.7.0
 
 ### Added
