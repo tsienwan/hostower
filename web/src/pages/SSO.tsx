@@ -143,7 +143,7 @@ export function SSODialog({ host, instance, onClose }: { host: string; instance:
                   <span className="hint">{known.length === 0 && owner ? <>{t("还没有应用密钥，先到 ")}<Link to="/credentials" style={{ color: "var(--accent)" }}>{t("凭据")}</Link>{t(" 页添加。")}</> : t("在应用里填同一个值。它在容器里算成摘要再存，主机上不留明文。")}</span></div>}
               </div>
               <div className="field"><label htmlFor={`sso-r-${i}`}>{t("回调地址（一行一个）")}</label>
-                <textarea id={`sso-r-${i}`} className="input mono" rows={2} value={x.redirects.join("\n")} onChange={(e) => setClient(i, { redirects: e.target.value.split("\n") })}
+                <textarea id={`sso-r-${i}`} className="textarea lines mono" rows={2} value={x.redirects.join("\n")} onChange={(e) => setClient(i, { redirects: e.target.value.split("\n") })}
                   placeholder="https://files.example.com/api/auth/sso_callback" spellCheck={false} />
                 <span className="hint">{t("应用的设置页或文档里会给出，要是 https:// 开头的完整地址。")}</span></div>
               <div className="row" style={{ gap: 8 }}>

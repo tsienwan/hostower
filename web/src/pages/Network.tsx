@@ -617,7 +617,7 @@ function SiteDialog({ host, data, port: preset, edit, onClose }: { host: string;
         <div className="field"><label htmlFor="site-authport">{t("Authelia 的端口")}</label>
           <input id="site-authport" className="input mono" inputMode="numeric" value={f.authPort || ""} onChange={(e) => set({ authPort: numIn(e.target.value) })} placeholder="9091" /></div>
         <div className="field"><label htmlFor="site-bypass">{t("不用登录的路径（一行一个，可不填）")}</label>
-          <textarea id="site-bypass" className="input mono" rows={3} value={bypassText} onChange={(e) => setBypassText(e.target.value)} placeholder={"/sub/\n/dav/"} spellCheck={false} />
+          <textarea id="site-bypass" className="textarea lines mono" rows={3} value={bypassText} onChange={(e) => setBypassText(e.target.value)} placeholder={"/sub/\n/dav/"} spellCheck={false} />
           <span className="hint">{t("给客户端或别人用的地址：3x-ui 的订阅链接、OpenList 的 WebDAV 和分享链接等。以 / 结尾的放行它下面的全部；不以 / 结尾的放行它自己和它下面的全部。")}</span></div>
       </div>}
       {auth && <div className="note"><TriangleAlert /><span>{t("这个站点的域名要和 Authelia 登录页的域名在同一个上一级域名下（比如都在 example.com 下），登录状态才能通用。用户信息（Remote-User 等）会转给后面的应用；客户端自己带的同名请求头会被去掉。")}</span></div>}
