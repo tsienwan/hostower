@@ -4,6 +4,8 @@ const dict: Record<string, string> = {
     "{name} hat keinen Nur-Lese-Modus: Es bekommt Werkzeuge zum Lesen und Schreiben von Dateien und für Online-Abfragen (kein Terminal) und kann jede Datei ändern, die das Anmeldekonto erreicht. Solche Aufgaben erfordern immer eine L2-Genehmigung.",
   "作为默认模型，合并进它自己的配置里，别的设置不动。":
     "Wird als Standardmodell verwendet und in die eigene Konfiguration des Tools eingefügt; andere Einstellungen bleiben unberührt.",
+  "下载上游发布的程序（固定在这个版本上，核对 SHA-512 后才放进去），不用 sudo：":
+    "Lädt das vom Upstream-Projekt veröffentlichte Programm herunter (auf diese Version festgelegt und erst nach geprüfter SHA-512 abgelegt), ohne sudo: ",
   "用上游自己的安装脚本（固定在这个版本上，核对内容后才运行）装进登录账号的目录：":
     "Wird mit dem Installationsskript des Upstream-Projekts (auf diese Version festgelegt und vor der Ausführung geprüft) in das Verzeichnis des Anmeldekontos installiert: ",
 };

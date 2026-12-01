@@ -35,7 +35,7 @@ function fill(text: string, values: Record<string, string>) {
   return text.replace(/\{\{\s*\.([a-z0-9_]+)\s*\}\}/g, (m, k) => values[k] ?? m);
 }
 
-const typeLabel = { compose: "容器应用", npm: "命令行工具", script: "命令行工具" } as const;
+const typeLabel = { compose: "容器应用", npm: "命令行工具", script: "命令行工具", binary: "命令行工具" } as const;
 
 export function AppsPage() {
   const t = useT();
@@ -284,6 +284,11 @@ function InstallDialog({ app, initialHost, onClose }: { app: AppItem; initialHos
           </div>
         </div>
       ) : null}
+      {app.type === "binary" && (
+        <div className="field"><label>{t("装到哪里")}</label>
+          <div className="dim" style={{ fontSize: 13 }}>{t("下载上游发布的程序（固定在这个版本上，核对 SHA-512 后才放进去），不用 sudo：")}<span className="mono">~/.local/bin/{app.binary?.bins.join(", ")}</span></div>
+        </div>
+      )}
       {app.type === "script" && (
         <div className="field"><label>{t("装到哪里")}</label>
           <div className="dim" style={{ fontSize: 13 }}>{t("用上游自己的安装脚本（固定在这个版本上，核对内容后才运行）装进登录账号的目录：")}<span className="mono">~/{app.script?.home}</span>{t("，命令放在 ")}<span className="mono">~/.local/bin/{app.script?.bins.join(", ")}</span></div>

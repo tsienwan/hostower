@@ -1,0 +1,33 @@
+apiVersion: hostower/v1
+kind: App
+name: antigravity-cli
+version: 1.5.20
+title: Antigravity CLI
+category: AI 工具
+icon: sparkles
+summary: Google 的命令行编程助手（agy），接替 Gemini CLI。
+description: 下载 Google 发布的单个程序（固定在这个版本上，核对 SHA-512 后才放进 ~/.local/bin/agy），不用 sudo，也不需要 Node.js。程序运行时会在后台自己更新到新版本。
+homepage: https://antigravity.google # hygiene:allow 项目的官方主页
+type: binary
+binary:
+  bins: [agy]
+  member: antigravity
+  builds:
+    - platform: linux-amd64
+      url: https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.20-6722198040346624/linux-x64/cli_linux_x64.tar.gz # hygiene:allow 上游固定版本的发布包
+      sha512: 18f3e9fde2aa605762b1b0950915fa6675ec19c2fbc207119ef20b1e8ff02ff6a85e5c7b90e3db44004127dc32bd0b5da717284624d339b7c559a143a30f2f4c
+    - platform: linux-arm64
+      url: https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.20-6722198040346624/linux-arm/cli_linux_arm64.tar.gz # hygiene:allow 上游固定版本的发布包
+      sha512: 03b1ead36217ab57eb10ab7ddeb2957133da12011b8b579786419a35c51a94757a66240af2cbd0e6de20a29020f9c8447d46baf8e812330f3f351e247f3755df
+    - platform: linux-amd64-musl
+      url: https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.20-6722198040346624/linux-x64-musl/cli_linux_x64_musl.tar.gz # hygiene:allow 上游固定版本的发布包
+      sha512: 0d25dec7e1dc0cb27ad18bafcf9ed49a8989f6c5d2449e39f41ea68ec174aaeb841ca8d1164c7615a1fd390bd629f35963d27ff1f9008c31aef85052d4b69b33
+    - platform: linux-arm64-musl
+      url: https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.20-6722198040346624/linux-arm-musl/cli_linux_arm64_musl.tar.gz # hygiene:allow 上游固定版本的发布包
+      sha512: f474818339e97175d43f31a543bd700f5614ca1b6dfae7794677ecbcd2ab355a2ac1baef9e4294e11f1af33dc219d0d83cd88738d36201c3b5e8ee25c520c645
+guide:
+  steps:
+    - 在主机的终端里运行 agy，第一次会让你登录：用 Google 账号登录时终端会打印一个链接，在你自己的浏览器里打开并授权。
+    - 没有浏览器的服务器上也可以用 Gemini API Key：先设置环境变量 GEMINI_API_KEY（写进 ~/.profile 以后每次登录都生效），再运行 agy。
+    - 设置在 ~/.gemini/antigravity-cli 里；卸载只移走 agy 这个命令，不动这些设置。
+notes: 在主机的终端里运行 agy；用 API Key 时先设置环境变量 GEMINI_API_KEY。

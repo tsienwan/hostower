@@ -40,6 +40,7 @@ const (
 	TypeCompose = "compose" // 用 docker compose 跑的容器应用
 	TypeNpm     = "npm"     // 装进当前账号目录的 npm 命令行工具
 	TypeScript  = "script"  // 用上游自己的安装脚本装进当前账号目录的命令行工具（脚本固定到一个提交，内容校验过才运行）
+	TypeBinary  = "binary"  // 上游发布的单个程序：按平台固定下载地址和 SHA-512，核对后放进 ~/.local/bin
 )
 
 // Categories 是应用分类，按显示顺序排列。
@@ -67,6 +68,7 @@ type App struct {
 	Compose     string  `yaml:"compose" json:"-"`
 	Npm         *Npm    `yaml:"npm" json:"npm,omitempty"`
 	Script      *Script `yaml:"script" json:"script,omitempty"`
+	Binary      *Binary `yaml:"binary" json:"binary,omitempty"`
 	// Upgrade 是升级说明：可以原地升级的给出提示，不能原地升级的（数据格式不兼容）列在 BlockFrom 里。
 	Upgrade *Upgrade `yaml:"upgrade" json:"upgrade,omitempty"`
 	// Configure 是 AI 命令行工具的配置方式（API Key、模型供应商、订阅登录），见 ai.go。
@@ -130,8 +132,31 @@ type Script struct {
 	Uninstall []string `yaml:"uninstall" json:"-"`
 }
 
+// Binary 描述一个上游直接发布单个程序的命令行工具：每个平台一个固定版本的压缩包，地址和 SHA-512 都写在目录里，
+// 所以只能装目录里的版本。程序放进 ~/.local/bin/<bins[0]>；上游的程序自己会在后台更新时，那是它自己的行为。
+type Binary struct {
+	Bins []string `yaml:"bins" json:"bins"`
+	// Member 是压缩包里那个程序的文件名。
+	Member string        `yaml:"member" json:"-"`
+	Builds []BinaryBuild `yaml:"builds" json:"-"`
+}
+
+// BinaryBuild 是一个平台的发布包。
+type BinaryBuild struct {
+	// Platform 是 linux-amd64、linux-arm64、linux-amd64-musl、linux-arm64-musl 之一。
+	Platform string `yaml:"platform"`
+	URL      string `yaml:"url"`
+	SHA512   string `yaml:"sha512"`
+}
+
+// binaryPlatforms 是 Binary 能写的平台。
+var binaryPlatforms = map[string]bool{"linux-amd64": true, "linux-arm64": true, "linux-amd64-musl": true, "linux-arm64-musl": true}
+
 // IsCLI 报告一种应用类型是不是装进当前账号目录的命令行工具（实例名就是应用名，没有容器）。
-func IsCLI(typ string) bool { return typ == TypeNpm || typ == TypeScript }
+func IsCLI(typ string) bool { return typ == TypeNpm || typ == TypeScript || typ == TypeBinary }
+
+// OwnUninstall 报告卸载这个应用要不要用它自己的卸载命令（PlanUninstall），而不是通用的 PlanAction。
+func (a *App) OwnUninstall() bool { return a.Type == TypeScript || a.Type == TypeBinary }
 
 // Bins 是命令行工具装出来的命令。
 func (a *App) Bins() []string {
@@ -140,6 +165,8 @@ func (a *App) Bins() []string {
 		return a.Npm.Bins
 	case a.Script != nil:
 		return a.Script.Bins
+	case a.Binary != nil:
+		return a.Binary.Bins
 	}
 	return nil
 }
@@ -173,7 +200,11 @@ var (
 	scriptArgRe  = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._=-]*$|^--[a-z][a-z0-9-]*$`)
 	scriptHomeRe = regexp.MustCompile(`^\.?[A-Za-z0-9_-]+(/[A-Za-z0-9._-]+)*$`)
 	sha256Re     = regexp.MustCompile(`^[0-9a-f]{64}$`)
-	scriptLibRe  = regexp.MustCompile(`^lib[a-z0-9_+-]+\.so(\.[0-9]+)*$`)
+	sha512Re     = regexp.MustCompile(`^[0-9a-f]{128}$`)
+	// 单个程序的发布包：https 地址、tar.gz，只能是不需要引号的写法。
+	binaryURLRe    = regexp.MustCompile(`^https://[A-Za-z0-9.-]+/[A-Za-z0-9._/-]+\.tar\.gz$`)
+	binaryMemberRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
+	scriptLibRe    = regexp.MustCompile(`^lib[a-z0-9_+-]+\.so(\.[0-9]+)*$`)
 	// VersionRe 是 npm 工具能换成的版本：具体版本号或 latest。
 	VersionRe  = regexp.MustCompile(`^(latest|[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?)$`)
 	homepageRe = regexp.MustCompile(`^https://[A-Za-z0-9.-]+(/[A-Za-z0-9._~/#-]*)?$`)
@@ -368,6 +399,28 @@ func Parse(data []byte) (*App, error) {
 			if !scriptArgRe.MatchString(x) {
 				return nil, fmt.Errorf("脚本参数 %q 不合法", x)
 			}
+		}
+		if len(a.Params) > 0 {
+			return nil, errors.New("命令行工具不接受参数")
+		}
+		if a.Configure != nil && aiProviders[a.Configure.Kind] == nil {
+			return nil, fmt.Errorf("不认识的配置方式 %q", a.Configure.Kind)
+		}
+	case TypeBinary:
+		bn := a.Binary
+		if bn == nil || a.Compose != "" || a.Npm != nil || a.Script != nil || len(bn.Bins) != 1 || !binRe.MatchString(bn.Bins[0]) ||
+			!binaryMemberRe.MatchString(bn.Member) || len(bn.Builds) == 0 {
+			return nil, errors.New("单个程序的工具需要 binary.bins（一个命令）、binary.member 和 binary.builds")
+		}
+		if !VersionRe.MatchString(a.Version) || a.Version == "latest" {
+			return nil, errors.New("单个程序的工具要有固定的版本号")
+		}
+		seen := map[string]bool{}
+		for _, b := range bn.Builds {
+			if !binaryPlatforms[b.Platform] || seen[b.Platform] || !binaryURLRe.MatchString(b.URL) || !sha512Re.MatchString(b.SHA512) {
+				return nil, fmt.Errorf("平台 %q 的发布包要有不重复的平台名、https 的 tar.gz 地址和 SHA-512", b.Platform)
+			}
+			seen[b.Platform] = true
 		}
 		if len(a.Params) > 0 {
 			return nil, errors.New("命令行工具不接受参数")
@@ -649,6 +702,16 @@ func (a *App) PlanInstall(instance string, values, secrets map[string]string, ve
 		in.Version = a.Version
 		rec.Version, rec.Bins = a.Version, a.Script.Bins
 		in.Command = scriptInstall(a, instance, rec)
+	case TypeBinary:
+		if instance != a.Name {
+			return nil, errors.New("命令行工具的实例名就是应用名")
+		}
+		if version != "" && version != a.Version {
+			return nil, errors.New("这个工具只能装目录里的版本（下载地址和校验值固定在那个版本上）")
+		}
+		in.Version = a.Version
+		rec.Version, rec.Bins = a.Version, a.Binary.Bins
+		in.Command = binaryInstall(a, instance, rec)
 	}
 	return in, nil
 }
@@ -662,7 +725,7 @@ func (a *App) PlanUpdate(rec Record, version string) (*Install, error) {
 	if a.Type == TypeNpm {
 		return a.PlanInstall(rec.Instance, nil, nil, version)
 	}
-	if a.Type == TypeScript {
+	if a.Type == TypeScript || a.Type == TypeBinary {
 		return a.PlanInstall(rec.Instance, nil, nil, "")
 	}
 	if a.UpgradeBlocked(rec.Version) {
@@ -825,10 +888,48 @@ func scriptInstall(a *App, inst string, rec Record) string {
 	return b.String()
 }
 
-// PlanUninstall 渲染卸载一个脚本安装的工具的命令：调用上游自己的卸载命令（不读标准输入），再把记录改名。
+// binaryInstall 渲染安装单个程序的命令：按 CPU 架构和 C 库选出目录里固定的发布包，下载、核对 SHA-512、解出程序，
+// 再换进 ~/.local/bin。命令已经在、而 Hostower 从没在这台主机上装过它时不动它。
+func binaryInstall(a *App, inst string, rec Record) string {
+	bn := a.Binary
+	var b strings.Builder
+	w := func(s string) { b.WriteString(s) }
+	w(`umask 022; d="$HOME/.hostower"; a="$d/apps/` + inst + `"; b="$HOME/.local/bin/` + bn.Bins[0] + `"; `)
+	w(`for c in curl tar sha512sum; do command -v "$c" >/dev/null 2>&1 || { echo "hostower: 需要 $c 才能安装"; exit 3; }; done; `)
+	w(`if [ -e "$b" ] && [ ! -d "$a" ]; then echo 'hostower: 这台主机上已经有一份不是 Hostower 装的 ` + a.Title + `（~/.local/bin/` + bn.Bins[0] + `），没有动它'; exit 3; fi; `)
+	w(`case "$(uname -m)" in x86_64|amd64) m=linux-amd64;; aarch64|arm64) m=linux-arm64;; *) echo 'hostower: 不支持这种 CPU 架构'; exit 3;; esac; `)
+	w(`if [ -e /lib/ld-musl-x86_64.so.1 ] || [ -e /lib/ld-musl-aarch64.so.1 ]; then m="$m-musl"; fi; `)
+	w(`case "$m" in `)
+	for _, x := range bn.Builds {
+		w(x.Platform + `) u=` + x.URL + `; h=` + x.SHA512 + `;; `)
+	}
+	w(`*) echo "hostower: ` + a.Title + ` 没有 $m 平台的版本"; exit 3;; esac; `)
+	w(`mkdir -p "$d/cache" "$a" "$HOME/.local/bin" || exit 1; f="$d/cache/` + inst + `.tar.gz"; `)
+	w(`curl -fsSL -m 600 -o "$f" "$u" || { echo 'hostower: 下载失败'; exit 3; }; `)
+	w(`[ "$(sha512sum "$f" | cut -d ' ' -f 1)" = "$h" ] || { echo 'hostower: 发布包校验失败'; exit 3; }; `)
+	w(`tar -xzf "$f" -C "$a" ` + bn.Member + ` || exit 3; : > "$f"; `)
+	w(`chmod 755 "$a/` + bn.Member + `" && mv -f "$a/` + bn.Member + `" "$b" || exit 1; `)
+	rec.Version = "@@VERSION@@"
+	format := strings.ReplaceAll(strings.ReplaceAll(recordJSON(rec), "%", "%%"), "@@VERSION@@", "%s") + `\n`
+	w(`iv="$("$b" --version 2>/dev/null </dev/null | grep -o '[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*' | head -n 1)"; `)
+	w(`[ -n "$iv" ] || iv=` + snippet.Quote(a.Version) + `; `)
+	w(`printf ` + snippet.Quote(format) + ` "$iv" > "$a/app.json"; `)
+	w(`echo "hostower: 已安装 ` + a.Title + ` $iv"; `)
+	w(`case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) echo 'hostower: ~/.local/bin 不在 PATH 里：重新登录，或执行 export PATH="$HOME/.local/bin:$PATH"';; esac`)
+	return b.String()
+}
+
+// PlanUninstall 渲染卸载一个用自己的方式装的工具的命令，再把记录改名：
+// 脚本安装的调用上游自己的卸载命令（不读标准输入）；单个程序把那个命令清空后挪进实例目录（程序有几百 MB，清空才省得下空间；它自己的设置不动）。
 func (a *App) PlanUninstall(rec Record) (string, error) {
-	if a.Type != TypeScript || rec.App != a.Name || rec.Type != a.Type || !InstanceRe.MatchString(rec.Instance) {
+	if !a.OwnUninstall() || rec.App != a.Name || rec.Type != a.Type || !InstanceRe.MatchString(rec.Instance) {
 		return "", errors.New("这个应用不支持这个操作")
+	}
+	if a.Type == TypeBinary {
+		bin := a.Binary.Bins[0]
+		c := `d="$HOME/.hostower"; f="$HOME/.local/bin/` + bin + `"; [ ! -e "$f" ] || { : > "$f"; mv -f "$f" "$d/apps/` + rec.Instance + `/` + bin + `.removed"; }; `
+		c += `mv -f "$d/apps/` + rec.Instance + `/app.json" "$d/apps/` + rec.Instance + `/removed.json"`
+		return c, nil
 	}
 	bin := `"$HOME/.local/bin/` + a.Script.Bins[0] + `"`
 	c := `d="$HOME/.hostower"; ` + bin + ` ` + strings.Join(a.Script.Uninstall, " ") + ` </dev/null || echo 'hostower: 上游的卸载命令失败，程序文件可能还留在 ~/` + a.Script.Home + `'; `

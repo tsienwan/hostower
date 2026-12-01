@@ -14,10 +14,10 @@ import { HostPicker } from "./FileSync";
 
 type AgentID = "claude" | "codex" | "gemini" | "dsh" | "openclaw" | "hermes";
 // unconfined：没有只读模式的助手（文件工具读写不分、限制不到工作目录里），派给它的任务固定按高危审批。
-const agents: { id: AgentID; title: string; app: string; letter: string; color: string; summary: boolean; task: boolean; unconfined?: boolean }[] = [
+const agents: { id: AgentID; title: string; app?: string; letter: string; color: string; summary: boolean; task: boolean; unconfined?: boolean }[] = [
   { id: "claude", title: "Claude Code", app: "claude-code", letter: "C", color: "#D97757", summary: true, task: true },
   { id: "codex", title: "Codex CLI", app: "codex", letter: "X", color: "#10A37F", summary: false, task: true },
-  { id: "gemini", title: "Gemini CLI", app: "gemini-cli", letter: "G", color: "#4E87F6", summary: true, task: true },
+  { id: "gemini", title: "Gemini CLI", letter: "G", color: "#4E87F6", summary: true, task: true },
   { id: "openclaw", title: "OpenClaw", app: "openclaw", letter: "O", color: "#E5484D", summary: false, task: true },
   { id: "hermes", title: "Hermes Agent", app: "hermes-agent", letter: "H", color: "#8E6FD8", summary: false, task: true, unconfined: true },
   { id: "dsh", title: "DeepSeek Harness", app: "deepseek-harness", letter: "D", color: "#5786FE", summary: false, task: false },
@@ -330,7 +330,7 @@ function TaskForm({ crews }: { crews: Record<string, HostCrew> }) {
         {missing.length > 0 && (
           <div className="note warn"><TriangleAlert /><span>
             {t("这几台主机上没看到 {agent}：{hosts}。可以先在应用目录里装上并配置好，否则那几台会执行失败。", { agent: agents.find((a) => a.id === agent)!.title, hosts: missing.join("、") })}
-            {" "}<Link to={`/apps?install=${agents.find((a) => a.id === agent)!.app}`}>{t("去安装")}</Link>
+            {agents.find((a) => a.id === agent)!.app && <>{" "}<Link to={`/apps?install=${agents.find((a) => a.id === agent)!.app}`}>{t("去安装")}</Link></>}
           </span></div>
         )}
         {preview && <PreviewPanel preview={preview} />}

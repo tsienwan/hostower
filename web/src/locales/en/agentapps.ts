@@ -4,6 +4,8 @@ const dict: Record<string, string> = {
     "{name} has no read-only mode: it gets tools to read and write files and to look things up online (no terminal), and can change any file the login account can reach. These tasks always require L2 approval.",
   "作为默认模型，合并进它自己的配置里，别的设置不动。":
     "Used as the default model and merged into the tool's own configuration; other settings are left alone.",
+  "下载上游发布的程序（固定在这个版本上，核对 SHA-512 后才放进去），不用 sudo：":
+    "Downloads the program the upstream project publishes (pinned to this version and put in place only after its SHA-512 checks out), no sudo: ",
   "用上游自己的安装脚本（固定在这个版本上，核对内容后才运行）装进登录账号的目录：":
     "Installed with the upstream installer script (pinned to this version and checked before it runs) into the login account's directory: ",
 };

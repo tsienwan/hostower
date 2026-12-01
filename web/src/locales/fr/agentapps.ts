@@ -4,6 +4,8 @@ const dict: Record<string, string> = {
     "{name} n'a pas de mode lecture seule : il reçoit des outils pour lire et écrire des fichiers et faire des recherches en ligne (pas de terminal), et peut modifier tout fichier accessible au compte de connexion. Ces tâches exigent toujours une approbation L2.",
   "作为默认模型，合并进它自己的配置里，别的设置不动。":
     "Utilisé comme modèle par défaut et fusionné dans la configuration propre à l'outil ; les autres réglages ne sont pas touchés.",
+  "下载上游发布的程序（固定在这个版本上，核对 SHA-512 后才放进去），不用 sudo：":
+    "Télécharge le programme publié par l’amont (figé sur cette version et mis en place seulement après vérification de son SHA-512), sans sudo : ",
   "用上游自己的安装脚本（固定在这个版本上，核对内容后才运行）装进登录账号的目录：":
     "Installé avec le script d'installation de l'amont (figé sur cette version et vérifié avant exécution) dans le répertoire du compte de connexion : ",
 };

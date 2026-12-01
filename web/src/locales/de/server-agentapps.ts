@@ -30,6 +30,8 @@ const dict: Record<string, string> = {
     "Benutzerdefiniert (OpenAI-kompatible API)",
   "要填模型名（作为默认模型）":
     "Ein Modellname ist erforderlich (wird als Standardmodell verwendet)",
+  "这个工具只能装目录里的版本（下载地址和校验值固定在那个版本上）":
+    "Dieses Tool kann nur in der Katalogversion installiert werden (Downloadadresse und Prüfsumme sind darauf festgelegt)",
   "这个工具只能装目录里的版本（安装脚本固定在那个版本上）":
     "Dieses Tool kann nur in der Katalogversion installiert werden (das Installationsskript ist darauf festgelegt)",
   "OpenClaw 没有禁用命令执行就运行，等于让它在主机上随意执行命令":

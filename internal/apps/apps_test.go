@@ -55,7 +55,7 @@ func TestBuiltinLevels(t *testing.T) {
 			pkg = a.Npm.Package
 		}
 		un, err := PlanAction(rec, pkg, ActUninstall)
-		if a.Type == TypeScript {
+		if a.OwnUninstall() {
 			un, err = a.PlanUninstall(rec)
 		}
 		if err != nil {

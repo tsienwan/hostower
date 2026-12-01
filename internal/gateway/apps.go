@@ -448,7 +448,7 @@ func (s *Server) planAppAction(ctx context.Context, a kernel.Actor, action, vers
 					pkg = app.Npm.Package
 				}
 				var err error
-				if known && app.Type == apps.TypeScript && action == apps.ActUninstall {
+				if known && app.OwnUninstall() && action == apps.ActUninstall {
 					c, err = app.PlanUninstall(*rec)
 				} else {
 					c, err = apps.PlanAction(*rec, pkg, action)
