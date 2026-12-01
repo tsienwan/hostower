@@ -216,7 +216,7 @@ export function NetworkPanel({ host }: { host: string }) {
                         {st.caddy.installed && st.nginx.installed && <span className="muted" style={{ marginLeft: 6, fontSize: 12 }}>{s.server === "nginx" ? "Nginx" : "Caddy"}</span>}</td>
                       <td>{kindLabel(t, s.kind)}</td>
                       <td className="mono">{s.target}</td>
-                      <td><TLSBadge site={s} /></td>
+                      <td><TLSBadge site={s} />{s.auth && <span className="badge ok" style={{ marginLeft: 6 }} title={t("先经统一登录（Authelia {addr}）", { addr: s.auth })}><ShieldCheck />{t("需要登录")}</span>}</td>
                       <td className="act">
                         <button className="btn ghost icon sm" title={t("修改站点")} aria-label={t("修改站点")} disabled={!canRoot} onClick={() => setDialog({ editSite: s })}><Pencil /></button>
                         <button className="btn ghost icon sm" title={t("看日志")} aria-label={t("看日志")} onClick={() => setDialog({ log: s.address })}><FileText /></button>
@@ -468,14 +468,17 @@ function SiteDialog({ host, data, port: preset, edit, onClose }: { host: string;
   // 修改时把原来的目标拆回表单：反向代理是“地址:端口”，静态目录和跳转整个就是目标。
   const oldUp = edit?.kind === "proxy" ? /^(.*):(\d+)$/.exec(edit.target) : null;
   const oldRemote = oldUp && oldUp[1] !== "127.0.0.1" ? oldUp[1] : "";
+  const oldAuth = edit?.auth ? /^(.*):(\d+)$/.exec(edit.auth) : null;
   const [f, setF] = useState<SiteForm>(edit ? {
     server: edit.server, address: edit.address, kind: edit.kind, port: oldUp ? Number(oldUp[2]) : 0, upstream: oldRemote,
     dir: edit.kind === "static" ? edit.target : "", url: edit.kind === "redirect" ? edit.target : "", tls: edit.tls,
     // 原来就是 Let's Encrypt 的站点，协议当初已经同意过。
     email: "", agree: edit.tls === "le", cert: "", key: "", maxBody: edit.maxBody ?? 0, hsts: !!edit.hsts, keepHttp: !!edit.keepHttp, perm: !!edit.perm,
+    auth: !!edit.auth, authUpstream: oldAuth && oldAuth[1] !== "127.0.0.1" ? oldAuth[1] : "", authPort: oldAuth ? Number(oldAuth[2]) : 9091, bypass: edit.bypass ?? [],
   } : {
     server: servers[0] ?? "caddy", address: "", kind: "proxy", port: preset || 0, upstream: "", dir: "", url: "", tls: servers[0] === "nginx" ? "le" : "auto",
     email: "", agree: false, cert: "", key: "", maxBody: 100, hsts: false, keepHttp: false, perm: false,
+    auth: false, authUpstream: "", authPort: 9091, bypass: [],
   });
   const set = (p: Partial<SiteForm>) => setF((o) => ({ ...o, ...p }));
   // 反向代理也可以转发到另一台主机：用这台当入口（线路好），去访问那台上的服务。清单里别的主机直接列出来选。
@@ -486,6 +489,8 @@ function SiteDialog({ host, data, port: preset, edit, onClose }: { host: string;
     return [...(ip ? [{ name: `${h.name} · Tailscale`, addr: ip }] : []), ...(a ? [{ name: h.name, addr: a }] : [])];
   });
   const [where, setWhere] = useState<"local" | "host" | "custom">(() => !oldRemote ? "local" : others.some((o) => o.addr === oldRemote) ? "host" : "custom");
+  const [authWhere, setAuthWhere] = useState<"local" | "host" | "custom">(() => !f.authUpstream ? "local" : others.some((o) => o.addr === f.authUpstream) ? "host" : "custom");
+  const [bypassText, setBypassText] = useState(() => f.bypass.join("\n"));
   const remote = f.kind === "proxy" && where !== "local" ? f.upstream.trim() : "";
   const viaTS = inTailnet(remote);
   // 给一个现成的端口：常见的备用 HTTPS 端口里第一个没人在监听的。
@@ -509,7 +514,11 @@ function SiteDialog({ host, data, port: preset, edit, onClose }: { host: string;
   // 发给服务端的地址：端口不是这种站点的默认端口（HTTPS 443、只用 HTTP 80）时才写进去；IP 必须带端口。
   const addr = typedPort || !typed || !pub || (!ipOnly && pub === (tls === "http" ? 80 : 443)) ? typed : `${typed}:${pub}`;
   const target = f.kind === "proxy" ? f.port > 0 && (where === "local" || !!f.upstream.trim()) : f.kind === "static" ? !!f.dir.trim() : !!f.url.trim();
-  const ready = !!addr && target && (tls !== "le" || f.agree) && (tls !== "custom" || (!!f.cert.trim() && !!f.key.trim()));
+  // 需要登录：只用在 HTTPS 的域名上（登录状态只在 HTTPS 下、按域名通用），跳转站点用不着。
+  const authAllowed = f.kind !== "redirect" && tls !== "http" && !ip;
+  const auth = f.auth && authAllowed;
+  const authReady = !auth || (f.authPort > 0 && (authWhere === "local" || !!f.authUpstream.trim()));
+  const ready = !!addr && target && authReady && (tls !== "le" || f.agree) && (tls !== "custom" || (!!f.cert.trim() && !!f.key.trim()));
   // 站点要监听的端口：地址里写了就是它，否则 HTTPS 是 443、只用 HTTP 是 80。看得到是别的程序占着它时直接说明白。
   const sitePort = pub || (tls === "http" ? 80 : 443);
   const holder = st.listen.find((l) => l.port === sitePort && l.proc && l.proc !== f.server);
@@ -518,7 +527,8 @@ function SiteDialog({ host, data, port: preset, edit, onClose }: { host: string;
   const busy443 = !holder && tls !== "http" && !hasPort && st.listen.some((l) => l.port === 443) && !st.sites.some((x) => x.server === f.server && x.tls !== "http") && !(f.server === "caddy" && st.caddy.active);
   // 修改时只能选不换对外端口的 HTTPS 方式（地址里没写端口时，只用 HTTP 是 80、HTTPS 是 443）。
   const samePort = (v: SiteTLS) => !edit || !!typedPort || (v === "http") === (edit.tls === "http");
-  const send = (preview: boolean) => api.hostSites(host, { action: edit ? "update" : "add", ...f, address: edit ? edit.address : addr, tls, dir: f.dir.trim(), url: f.url.trim(), cert: f.cert.trim(), key: f.key.trim(), email: f.email.trim(), preview });
+  const send = (preview: boolean) => api.hostSites(host, { action: edit ? "update" : "add", ...f, address: edit ? edit.address : addr, tls, dir: f.dir.trim(), url: f.url.trim(), cert: f.cert.trim(), key: f.key.trim(), email: f.email.trim(),
+    auth, authUpstream: authWhere === "local" ? "" : f.authUpstream.trim(), bypass: auth ? bypassText.split("\n").map((x) => x.trim()).filter(Boolean) : [], keepHttp: f.keepHttp && !auth, preview });
   return (
     <PlanDialog title={edit ? t("修改站点 {addr}", { addr: edit.address }) : t("在 {host} 上添加站点", { host })} onClose={onClose} ready={ready} send={send}>
       <div className="form-grid">
@@ -584,11 +594,33 @@ function SiteDialog({ host, data, port: preset, edit, onClose }: { host: string;
           {f.kind !== "redirect" && <div className="row" style={{ gap: 8 }}><span className="dim">{t("请求体上限")}</span>
             <input className="input mono" style={{ width: 90 }} inputMode="numeric" aria-label={t("请求体上限")} value={f.maxBody || ""} onChange={(e) => set({ maxBody: numIn(e.target.value) })} placeholder="0" /><span className="dim">MB</span>
             <span className="hint">{t("上传大文件时调大；留空用服务器的默认值。")}</span></div>}
-          {tls !== "http" && <Check checked={f.keepHttp} onChange={(v) => set({ keepHttp: v })}>{t("同时允许 HTTP 访问（不自动跳到 HTTPS）")}</Check>}
+          {tls !== "http" && !auth && <Check checked={f.keepHttp} onChange={(v) => set({ keepHttp: v })}>{t("同时允许 HTTP 访问（不自动跳到 HTTPS）")}</Check>}
           {tls !== "http" && <Check checked={f.hsts} onChange={(v) => set({ hsts: v })}>{t("开启 HSTS（浏览器之后只用 HTTPS 访问，开了不容易撤回）")}</Check>}
           {f.kind === "redirect" && <Check checked={f.perm} onChange={(v) => set({ perm: v })}>{t("永久跳转（301，浏览器会记住）")}</Check>}
         </div>
       </div>
+      {f.kind !== "redirect" && <div className="field"><label>{t("需要登录")}</label>
+        <div className="col" style={{ gap: 6 }}>
+          <Check checked={auth} onChange={(v) => authAllowed && set({ auth: v })}>{t("先经统一登录（Authelia）：没登录的访问会跳到登录页")}</Check>
+          {!authAllowed && <span className="hint">{t("要用域名和 HTTPS 才能打开：登录状态只在 HTTPS 下、按域名通用。")}</span>}
+          {authAllowed && !auth && <span className="hint">{t("适合自己没有登录、或登录不够安全的应用（比如 3x-ui 的面板）。要先在应用目录装好 Authelia。")}</span>}
+        </div></div>}
+      {auth && <div className="form-grid">
+        <div className="field"><label>{t("Authelia 在哪里")}</label>
+          <Select value={authWhere === "host" ? f.authUpstream : authWhere} onChange={(v) => {
+            if (v === "local") { setAuthWhere("local"); set({ authUpstream: "" }); } else if (v === "custom") { setAuthWhere("custom"); set({ authUpstream: "" }); } else { setAuthWhere("host"); set({ authUpstream: v }); }
+          }} options={[{ value: "local", label: t("这台主机"), hint: "127.0.0.1" }, ...others.map((o) => ({ value: o.addr, label: o.name, hint: o.addr })), { value: "custom", label: t("其他地址…") }]} />
+          <span className="hint">{t("每个请求都要先问它一次，放在同一台主机或经 Tailscale 最好。它在别的主机上时，那边的监听地址要是 0.0.0.0。")}</span></div>
+        {authWhere === "custom" && <div className="field"><label htmlFor="site-authup">{t("Authelia 的地址")}</label>
+          <input id="site-authup" className="input mono" value={f.authUpstream} onChange={(e) => set({ authUpstream: e.target.value })} placeholder="192.0.2.20" spellCheck={false} />
+          <span className="hint">{t("IPv4 地址或主机名，不带协议和端口。")}</span></div>}
+        <div className="field"><label htmlFor="site-authport">{t("Authelia 的端口")}</label>
+          <input id="site-authport" className="input mono" inputMode="numeric" value={f.authPort || ""} onChange={(e) => set({ authPort: numIn(e.target.value) })} placeholder="9091" /></div>
+        <div className="field"><label htmlFor="site-bypass">{t("不用登录的路径（一行一个，可不填）")}</label>
+          <textarea id="site-bypass" className="input mono" rows={3} value={bypassText} onChange={(e) => setBypassText(e.target.value)} placeholder={"/sub/\n/dav/"} spellCheck={false} />
+          <span className="hint">{t("给客户端或别人用的地址：3x-ui 的订阅链接、OpenList 的 WebDAV 和分享链接等。以 / 结尾的放行它下面的全部；不以 / 结尾的放行它自己和它下面的全部。")}</span></div>
+      </div>}
+      {auth && <div className="note"><TriangleAlert /><span>{t("这个站点的域名要和 Authelia 登录页的域名在同一个上一级域名下（比如都在 example.com 下），登录状态才能通用。用户信息（Remote-User 等）会转给后面的应用；客户端自己带的同名请求头会被去掉。")}</span></div>}
       {remote && viaTS && st.tailscale.state !== "Running" && <div className="note crit"><TriangleAlert /><span>{t("{addr} 是 Tailscale 的内网地址，而这台主机还没有连上 Tailscale 网络，转发不过去：先在这一页的 Tailscale 卡片里加入网络。", { addr: remote })}</span></div>}
       {remote && viaTS && <div className="note"><TriangleAlert /><span>{t("流量会先到这台主机，再经 Tailscale 转到 {addr}：上传和下载都算这台主机的流量。两台主机之间这一段是加密的，那台主机的端口不用对公网开放；它上面的服务不能只监听 127.0.0.1。", { addr: remote })}</span></div>}
       {remote && !viaTS && <div className="note warn"><TriangleAlert /><span>{t("流量会先到这台主机，再转到 {addr}：上传和下载都算这台主机的流量。两台主机之间这一段是明文 HTTP；那台主机上的服务不能只监听 127.0.0.1，端口要让这台主机连得上，建议在那台主机的防火墙里只对这台主机的 IP 放行。", { addr: remote })}</span></div>}

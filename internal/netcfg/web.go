@@ -42,6 +42,10 @@ type Site struct {
 	HSTS     bool   `json:"hsts,omitempty"`
 	KeepHTTP bool   `json:"keepHttp,omitempty"` // 有 HTTPS 时仍然允许 HTTP 访问（不跳转）
 	Perm     bool   `json:"perm,omitempty"`     // 跳转用 301（永久），否则 302
+	// Auth 是统一登录服务（Authelia）的地址（主机:端口）：不为空时每个请求先问它，没登录就跳到它的登录页。
+	Auth string `json:"auth,omitempty"`
+	// Bypass 是不用登录的路径前缀：订阅链接、WebDAV、分享链接这类给客户端或别人用的地址。
+	Bypass []string `json:"bypass,omitempty"`
 }
 
 // SiteRequest 是“添加站点”的表单。
@@ -64,7 +68,18 @@ type SiteRequest struct {
 	HSTS     bool   `json:"hsts"`
 	KeepHTTP bool   `json:"keepHttp"`
 	Perm     bool   `json:"perm"`
+	// Auth 为真时要先经统一登录（Authelia）：AuthUpstream 是它所在的地址（空表示本机），AuthPort 是它的端口。
+	Auth         bool     `json:"auth"`
+	AuthUpstream string   `json:"authUpstream"`
+	AuthPort     int      `json:"authPort"`
+	Bypass       []string `json:"bypass"`
 }
+
+// bypassRe 是不用登录的路径前缀：以 / 开头，只有不需要转义的字符。它会原样写进站点配置。
+var bypassRe = regexp.MustCompile(`^/[A-Za-z0-9._~-][A-Za-z0-9._~/-]{0,126}$`)
+
+// maxBypass 是一个站点最多能写几个不用登录的路径。
+const maxBypass = 20
 
 var (
 	domainRe = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}(:[0-9]{1,5})?$`)
@@ -132,6 +147,12 @@ func (s Site) marker() string {
 			b += " " + f.name + "=1"
 		}
 	}
+	if s.Auth != "" {
+		b += " auth=" + s.Auth
+		if len(s.Bypass) > 0 {
+			b += " bypass=" + strings.Join(s.Bypass, ",")
+		}
+	}
 	return b
 }
 
@@ -163,6 +184,10 @@ func parseSite(server, line string) (Site, bool) {
 			s.KeepHTTP = v == "1"
 		case "perm":
 			s.Perm = v == "1"
+		case "auth":
+			s.Auth = v
+		case "bypass":
+			s.Bypass = strings.Split(v, ",")
 		}
 	}
 	if s.TLS == "" {
@@ -306,7 +331,51 @@ func (st Status) normalize(req SiteRequest, replace bool) (Site, error) {
 	if s.Kind != "redirect" {
 		s.Perm = false
 	}
+	if req.Auth {
+		if err := s.withAuth(req, ip); err != nil {
+			return Site{}, err
+		}
+	}
 	return s, nil
+}
+
+// withAuth 校验“需要登录”的设置并写进站点：只能用在 HTTPS 的域名上（登录状态的 Cookie 只走 HTTPS，并且按域名通用），
+// 跳转站点不需要。打开它以后不再同时允许 HTTP 访问。
+func (s *Site) withAuth(req SiteRequest, ip bool) error {
+	if s.Kind == "redirect" {
+		return errors.New("跳转站点不需要登录")
+	}
+	if ip || s.TLS == "http" {
+		return errors.New("需要登录的站点要用域名和 HTTPS：登录状态只在 HTTPS 下、按域名通用")
+	}
+	if req.AuthPort < 1 || req.AuthPort > 65535 {
+		return errors.New("统一登录服务的端口要在 1 到 65535 之间")
+	}
+	up := strings.ToLower(strings.TrimSpace(req.AuthUpstream))
+	if up == "" || up == "localhost" {
+		up = "127.0.0.1"
+	}
+	if !upstreamRe.MatchString(up) || strings.Contains(up, "..") {
+		return errors.New("统一登录服务的地址只能是 IPv4 地址或主机名（不带协议、端口和路径）")
+	}
+	if len(req.Bypass) > maxBypass {
+		return fmt.Errorf("不用登录的路径最多 %d 个", maxBypass)
+	}
+	seen := map[string]bool{}
+	var paths []string
+	for _, p := range req.Bypass {
+		p = strings.TrimSpace(p)
+		if p == "" || seen[p] {
+			continue
+		}
+		if !bypassRe.MatchString(p) || strings.Contains(p, "..") || strings.Contains(p, "//") {
+			return fmt.Errorf("不用登录的路径 %q 不合法：要以 / 开头，只能用字母、数字和 . _ ~ - /", p)
+		}
+		seen[p] = true
+		paths = append(paths, p)
+	}
+	s.Auth, s.Bypass, s.KeepHTTP = up+":"+strconv.Itoa(req.AuthPort), paths, false
+	return nil
 }
 
 // ---------- Caddy ----------
@@ -336,11 +405,29 @@ func (s Site) caddyConfig(cert, key string) string {
 	if s.HSTS {
 		b.WriteString("\theader Strict-Transport-Security \"max-age=31536000\"\n")
 	}
+	in := "\t"
+	if s.Auth != "" {
+		// 写在 route 里，按写的顺序执行（Caddy 默认的指令顺序会把删请求头排到认证之后）：
+		// 先去掉客户端自己带的用户信息头（不用登录的路径上没人覆盖它们，应用可能会信）；
+		// 再问统一登录服务：没登录时它回一个跳到登录页的 302，Caddy 原样交给浏览器；登录了就把用户信息带给后面的应用。
+		m := ""
+		if len(s.Bypass) > 0 {
+			b.WriteString("\t@hostower_auth not path " + strings.Join(caddyPaths(s.Bypass), " ") + "\n")
+			m = "@hostower_auth "
+		}
+		b.WriteString("\troute {\n")
+		in = "\t\t"
+		for _, h := range authHeaders {
+			b.WriteString(in + "request_header -" + h + "\n")
+		}
+		b.WriteString(in + "forward_auth " + m + s.Auth + " {\n" + in + "\turi /api/authz/forward-auth\n" +
+			in + "\tcopy_headers " + strings.Join(authHeaders, " ") + "\n" + in + "}\n")
+	}
 	switch s.Kind {
 	case "proxy":
-		b.WriteString("\treverse_proxy " + s.Target + "\n")
+		b.WriteString(in + "reverse_proxy " + s.Target + "\n")
 	case "static":
-		b.WriteString("\troot * " + s.Target + "\n\tfile_server\n")
+		b.WriteString(in + "root * " + s.Target + "\n" + in + "file_server\n")
 	case "redirect":
 		code := "temporary"
 		if s.Perm {
@@ -348,8 +435,24 @@ func (s Site) caddyConfig(cert, key string) string {
 		}
 		b.WriteString("\tredir " + s.Target + " " + code + "\n")
 	}
+	if s.Auth != "" {
+		b.WriteString("\t}\n")
+	}
 	b.WriteString("}\n")
 	return b.String()
+}
+
+// caddyPaths 把路径前缀写成 Caddy 的路径匹配：以 / 结尾的匹配它下面的全部；否则它自己和它下面的全部。
+func caddyPaths(ps []string) []string {
+	var out []string
+	for _, p := range ps {
+		if strings.HasSuffix(p, "/") {
+			out = append(out, p+"*")
+		} else {
+			out = append(out, p, p+"/*")
+		}
+	}
+	return out
 }
 
 func caddySiteAdd(s Site, req SiteRequest, update bool) string {
@@ -398,22 +501,42 @@ func undone(update bool) string {
 
 // ---------- Nginx ----------
 
+// authHeaders 是统一登录服务回给反向代理的用户信息头。
+var authHeaders = []string{"Remote-User", "Remote-Groups", "Remote-Email", "Remote-Name"}
+
+// nginxAuthz 是 Nginx 问统一登录服务的内部地址（auth_request 用，外面访问不到）。
+const nginxAuthz = "/__hostower_authz"
+
 func (s Site) nginxBody(b *strings.Builder) {
-	switch s.Kind {
-	case "proxy":
-		b.WriteString("    location / {\n" +
-			"        proxy_pass http://" + s.Target + ";\n" +
-			"        proxy_http_version 1.1;\n" +
-			"        proxy_set_header Host $host;\n" +
-			"        proxy_set_header X-Real-IP $remote_addr;\n" +
-			"        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n" +
-			"        proxy_set_header X-Forwarded-Proto $scheme;\n" +
-			"        proxy_set_header Upgrade $http_upgrade;\n" +
-			"        proxy_set_header Connection $http_connection;\n" +
-			"        proxy_read_timeout 3600s;\n" +
+	if s.Kind == "static" {
+		b.WriteString("    root " + s.Target + ";\n    index index.html index.htm;\n")
+	}
+	if s.Auth != "" && s.Kind != "redirect" {
+		b.WriteString("    location = " + nginxAuthz + " {\n" +
+			"        internal;\n" +
+			"        proxy_pass http://" + s.Auth + "/api/authz/auth-request;\n" +
+			"        proxy_set_header X-Original-Method $request_method;\n" +
+			"        proxy_set_header X-Original-URL $scheme://$http_host$request_uri;\n" +
+			"        proxy_set_header X-Forwarded-For $remote_addr;\n" +
+			"        proxy_set_header Content-Length \"\";\n" +
+			"        proxy_set_header Connection \"\";\n" +
+			"        proxy_pass_request_body off;\n" +
 			"    }\n")
-	case "static":
-		b.WriteString("    root " + s.Target + ";\n    index index.html index.htm;\n    location / {\n        try_files $uri $uri/ =404;\n    }\n")
+		// 不用登录的路径单独一个 location，不问统一登录服务。
+		for _, p := range s.Bypass {
+			if strings.HasSuffix(p, "/") {
+				s.nginxLocation(b, "^~ "+p, false)
+			} else {
+				s.nginxLocation(b, "= "+p, false)
+				s.nginxLocation(b, "^~ "+p+"/", false)
+			}
+		}
+		s.nginxLocation(b, "/", true)
+		return
+	}
+	switch s.Kind {
+	case "proxy", "static":
+		s.nginxLocation(b, "/", false)
 	case "redirect":
 		code := "302"
 		if s.Perm {
@@ -421,6 +544,47 @@ func (s Site) nginxBody(b *strings.Builder) {
 		}
 		b.WriteString("    location / {\n        return " + code + " " + s.Target + ";\n    }\n")
 	}
+}
+
+// nginxLocation 写一个反向代理或静态目录的 location。auth 为真时先问统一登录服务：
+// 没登录时它回 401 和登录页的地址，这里换成 302 让浏览器跳过去；登录了就把用户信息带给后面的应用。
+func (s Site) nginxLocation(b *strings.Builder, loc string, auth bool) {
+	b.WriteString("    location " + loc + " {\n")
+	if auth {
+		b.WriteString("        auth_request " + nginxAuthz + ";\n" +
+			"        auth_request_set $hostower_user $upstream_http_remote_user;\n" +
+			"        auth_request_set $hostower_groups $upstream_http_remote_groups;\n" +
+			"        auth_request_set $hostower_name $upstream_http_remote_name;\n" +
+			"        auth_request_set $hostower_email $upstream_http_remote_email;\n" +
+			"        auth_request_set $hostower_login $upstream_http_location;\n" +
+			"        error_page 401 =302 $hostower_login;\n")
+	}
+	switch s.Kind {
+	case "proxy":
+		b.WriteString("        proxy_pass http://" + s.Target + ";\n" +
+			"        proxy_http_version 1.1;\n" +
+			"        proxy_set_header Host $host;\n" +
+			"        proxy_set_header X-Real-IP $remote_addr;\n" +
+			"        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n" +
+			"        proxy_set_header X-Forwarded-Proto $scheme;\n" +
+			"        proxy_set_header Upgrade $http_upgrade;\n" +
+			"        proxy_set_header Connection $http_connection;\n")
+		if auth {
+			b.WriteString("        proxy_set_header Remote-User $hostower_user;\n" +
+				"        proxy_set_header Remote-Groups $hostower_groups;\n" +
+				"        proxy_set_header Remote-Name $hostower_name;\n" +
+				"        proxy_set_header Remote-Email $hostower_email;\n")
+		} else if s.Auth != "" {
+			// 不用登录的路径：客户端自己带的用户信息头去掉（值为空的头 Nginx 不转发），应用可能会信。
+			for _, h := range authHeaders {
+				b.WriteString("        proxy_set_header " + h + " \"\";\n")
+			}
+		}
+		b.WriteString("        proxy_read_timeout 3600s;\n")
+	case "static":
+		b.WriteString("        try_files $uri $uri/ =404;\n")
+	}
+	b.WriteString("    }\n")
 }
 
 // nginxConfig 渲染站点文件。tls 是这一次实际要写的方式：申请 Let's Encrypt 证书之前先写一份 http 的。

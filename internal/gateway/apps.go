@@ -215,6 +215,8 @@ type plannedTarget struct {
 	host, command, compose string
 	input                  *kernel.Input
 	group                  string // 同一组的主机用同一份标准输入，可以并成一个请求
+	// declared 是提交时声明的最低等级（判级只升不降：实际等级取它和判级结果里高的那个）。
+	declared risk.Level
 }
 
 func (s *Server) appInstall(w http.ResponseWriter, r *http.Request) {
@@ -304,7 +306,7 @@ func (s *Server) submitPlan(w http.ResponseWriter, r *http.Request, plan []plann
 				writeErr(w, 400, "主机 "+p.host+" 不存在")
 				return
 			}
-			l, fs := s.Kernel.Assess(h, p.command, risk.L0)
+			l, fs := s.Kernel.Assess(h, p.command, p.declared)
 			lvl = risk.Max(lvl, l)
 			out = append(out, target{Host: p.host, Command: p.command, Compose: p.compose, Level: l, Findings: fs})
 		}
@@ -335,6 +337,7 @@ func (s *Server) submitPlanned(ctx context.Context, a kernel.Actor, plan []plann
 			spec.Hosts = append(spec.Hosts, p.host)
 			spec.Commands[p.host] = p.command
 			spec.Input = p.input
+			spec.Declared = risk.Max(spec.Declared, p.declared)
 		}
 		req, err := s.Kernel.SubmitCommand(ctx, a, spec)
 		if err != nil {
@@ -594,6 +597,74 @@ func (s *Server) appConfigure(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	intent := func(int) string { return "修改应用实例 " + in.Instance + " 的设置" }
+	s.submitPlan(w, r, []plannedTarget{pt}, in.Preview, kernel.Strategy{}, intent, "app:"+a.Name+"@"+a.Version)
+}
+
+// ---------- 统一登录（Authelia）的设置 ----------
+
+type appSSOBody struct {
+	Host     string         `json:"host"`
+	Instance string         `json:"instance"`
+	Config   apps.SSOConfig `json:"config"`
+	Preview  bool           `json:"preview"`
+}
+
+// appSSO 改统一登录的设置：登录要求、Passkey、接入的应用。它决定谁能登录哪些站点和应用，
+// 所以固定按高危（L2）提交：批准时要当场验证身份。客户端密钥只以应用密钥的引用送进标准输入。
+func (s *Server) appSSO(w http.ResponseWriter, r *http.Request) {
+	var in appSSOBody
+	if !readJSON(w, r, &in) {
+		return
+	}
+	if !apps.InstanceRe.MatchString(in.Instance) {
+		writeErr(w, 400, "实例名不合法")
+		return
+	}
+	ha := s.installedRecords(r.Context(), actor(sessionOf(r)), []string{in.Host})[0]
+	if ha.Error != "" {
+		writeErr(w, 400, ha.Host+"："+ha.Error)
+		return
+	}
+	var rec *apps.Record
+	for i := range ha.Installed {
+		if ha.Installed[i].Instance == in.Instance {
+			rec = &ha.Installed[i].Record
+		}
+	}
+	if rec == nil {
+		writeErr(w, 400, fmt.Sprintf("%s 上没有实例 %s", in.Host, in.Instance))
+		return
+	}
+	a, ok := s.apps.Get(rec.App)
+	if !ok || !a.SSO {
+		writeErr(w, 400, in.Instance+"：不是统一登录服务")
+		return
+	}
+	p, err := a.PlanSSO(*rec, in.Config)
+	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	pt := plannedTarget{host: in.Host, command: p.Command, declared: risk.L2}
+	if len(p.Secrets) > 0 {
+		input := &kernel.Input{Kind: "envfile", Label: in.Instance + " 接入应用的客户端密钥"}
+		envs := make([]string, 0, len(p.Secrets))
+		for env := range p.Secrets {
+			envs = append(envs, env)
+		}
+		sort.Strings(envs)
+		for _, env := range envs {
+			name := p.Secrets[env]
+			if _, err := s.Secrets.Get("app/" + name); err != nil {
+				writeErr(w, 400, "应用密钥 "+name+" 不存在或读不出来")
+				return
+			}
+			input.Env = append(input.Env, kernel.EnvRef{Env: env, Ref: "app/" + name})
+			pt.group += env + "=" + name + ";"
+		}
+		pt.input = input
+	}
+	intent := func(int) string { return "修改统一登录 " + in.Instance + " 的设置" }
 	s.submitPlan(w, r, []plannedTarget{pt}, in.Preview, kernel.Strategy{}, intent, "app:"+a.Name+"@"+a.Version)
 }
 

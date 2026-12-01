@@ -346,6 +346,22 @@ Le tronçon de A vers B passe alors par un tunnel chiffré et le port de B n'a p
 
 Sans Tailscale, vous pouvez saisir directement l'adresse publique de B, mais ce tronçon est en HTTP non chiffré et le port de B ne devrait être autorisé que pour l'IP de A.
 
+### Je veux un seul compte pour me connecter au panneau, à 3x-ui, à OpenList et aux autres applications
+
+Installez **Authelia** (connexion unifiée) depuis le catalogue d’applications, puis :
+
+1. À l’installation, saisissez le domaine de la page de connexion (par exemple `auth.example.com`), un nom d’utilisateur et une adresse e-mail, et choisissez un secret d’application comme mot de passe. Les sites qui l’utilisent doivent être sous son domaine parent (`example.com`) pour partager l’état de connexion.
+2. Dans l’onglet Réseau, ajoutez un site en proxy inverse (HTTPS) pour le domaine de connexion, vers le port d’Authelia. Si l’entrée et Authelia sont sur des hôtes différents, visez l’adresse Tailscale de cet hôte et réglez l’adresse d’écoute d’Authelia sur `0.0.0.0`.
+3. Ouvrez la page de connexion, connectez-vous avec nom d’utilisateur et mot de passe, puis ajoutez des codes à usage unique et une passkey dans ses « Paramètres ». Le code de vérification demandé alors n’est pas envoyé par e-mail : il est écrit dans `config/notification.txt` du dossier de l’instance, que vous pouvez ouvrir depuis l’onglet Fichiers de l’hôte.
+4. Dans « Installées », cliquez sur « Connexion unifiée » sur la ligne d’Authelia : choisissez l’exigence de connexion (deux étapes par défaut : mot de passe et code à usage unique, ou mot de passe et passkey ; une étape est aussi possible), si une passkey seule suffit, et enregistrez les applications connectées.
+
+Il y a deux façons de connecter une application :
+
+- **L’application prend en charge OIDC** (OpenList, Open WebUI, Portainer, New API, etc.) : ajoutez-la dans « Connexion unifiée » avec son adresse de rappel et un secret d’application comme secret client, puis saisissez l’émetteur (l’adresse de la page de connexion), l’identifiant client et le même secret dans les réglages de l’application. Le panneau lui-même peut aussi être connecté : cliquez sur « Connecter ce panneau », puis, une fois la modification appliquée, sur « Pointer l’authentification unique du panneau vers lui ».
+- **L’application ne prend pas en charge OIDC** (comme 3x-ui) : dans l’onglet Réseau, activez « Connexion requise » sur son site et indiquez l’adresse et le port d’Authelia. Les visiteurs non connectés sont renvoyés vers la page de connexion ; listez les chemins utilisés par des clients, comme les liens d’abonnement, WebDAV et les liens de partage, dans « Chemins sans connexion ». Le mot de passe propre à l’application reste en place, donc vous vous connectez deux fois, mais un inconnu ne voit même pas la page de connexion de l’application.
+
+Les modifications de la connexion unifiée sont approuvées comme des opérations à haut risque (vous vous vérifiez à nouveau en approuvant), car elles décident qui peut se connecter à quels sites et applications. Les nouveaux réglages sont d’abord validés dans le conteneur et ne s’appliquent que s’ils passent ; sinon rien ne change. Si Authelia s’arrête ou dysfonctionne, les sites à connexion requise ne s’ouvrent plus (rien n’est laissé passer), tandis que les modes de connexion propres au panneau restent utilisables : ne laissez donc pas l’authentification unique comme seul mode de connexion du panneau.
+
 ### Fail2ban peut-il me bannir, moi ou Hostower ?
 
 La liste blanche contient toujours les adresses de bouclage et l'adresse depuis laquelle Hostower se connecte ; Hostower se connecte par clé et ne laisse donc aucun échec. Si votre IP publique change, ajoutez à la liste blanche les réseaux que vous utilisez habituellement.

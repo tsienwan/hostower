@@ -356,6 +356,7 @@ export const api = {
   hostTailscale: (host: string, b: { action: "install" | "up" | "set" | "down" | "logout"; options?: TSOptions; secret?: string; preview?: boolean }) => call<AppPlanResult>("POST", `/hosts/${encodeURIComponent(host)}/tailscale`, b),
   hostNetLog: (host: string, q: { kind: "access" | "error" | "fail2ban"; server?: string; address?: string }) => call<{ text: string }>("GET", `/hosts/${encodeURIComponent(host)}/netlog?${new URLSearchParams(Object.entries(q).filter((e): e is [string, string] => !!e[1]))}`),
   appConfigure: (b: { host: string; instance: string; params?: Record<string, string>; secrets?: Record<string, string>; ai?: AIConfig; preview?: boolean }) => call<AppPlanResult>("POST", "/apps/configure", b),
+  appSSO: (b: { host: string; instance: string; config: SSOConfig; preview?: boolean }) => call<AppPlanResult>("POST", "/apps/sso", b),
   appAuto: () => call<AppAutoStatus>("GET", "/apps/autoupdate"),
   setAppAuto: (enabled: boolean) => call<AppAutoStatus>("PUT", "/apps/autoupdate", { enabled }),
   checkAppAuto: () => call<AppAutoStatus>("POST", "/apps/autoupdate/check"),
@@ -569,6 +570,8 @@ export interface AppParam { name: string; title: string; type: "port" | "string"
 export interface AppItem {
   name: string; version: string; title: string; category: string; icon: string; logo?: string; summary: string; description: string; preview?: boolean;
   type: AppType; params: AppParam[] | null; npm?: { package: string; version: string; bins: string[]; node: number }; script?: { bins: string[]; home: string }; binary?: { bins: string[] }; notes?: string; permissions: Finding[];
+  /** 统一登录服务（Authelia）：“已安装”里多一个“统一登录”的设置。 */
+  sso?: boolean;
   /** AI 命令行工具的配置方式：供应商预置、订阅登录命令。 */
   ai?: { kind: string; login?: string; loginHint?: string; providers: AIProvider[] };
   /** 升级说明；blockFrom 里的旧版本不能原地升级。 */
@@ -621,12 +624,17 @@ export interface NetPort { port: number; proto: "tcp" | "udp" }
 export type SiteServer = "caddy" | "nginx";
 export type SiteKind = "proxy" | "static" | "redirect";
 export type SiteTLS = "auto" | "internal" | "le" | "custom" | "http";
-export interface NetSite { server: SiteServer; address: string; kind: SiteKind; target: string; tls: SiteTLS; maxBody?: number; hsts?: boolean; keepHttp?: boolean; perm?: boolean }
+export interface NetSite { server: SiteServer; address: string; kind: SiteKind; target: string; tls: SiteTLS; maxBody?: number; hsts?: boolean; keepHttp?: boolean; perm?: boolean; auth?: string; bypass?: string[] }
 /** “添加站点”的表单，和服务端的 netcfg.SiteRequest 对应。 */
 export interface SiteForm {
   server: SiteServer; address: string; kind: SiteKind; port: number; upstream: string; dir: string; url: string; tls: SiteTLS;
   email: string; agree: boolean; cert: string; key: string; maxBody: number; hsts: boolean; keepHttp: boolean; perm: boolean;
+  /** 需要先经统一登录（Authelia）：它所在的地址（空表示本机）和端口，以及不用登录的路径前缀。 */
+  auth: boolean; authUpstream: string; authPort: number; bypass: string[];
 }
+/** 统一登录（Authelia）的设置，和服务端的 apps.SSOConfig 对应。 */
+export interface SSOClient { id: string; name: string; redirects: string[]; auth: "none" | "client_secret_basic" | "client_secret_post"; secret?: string }
+export interface SSOConfig { policy: "two_factor" | "one_factor"; passkey: boolean; clients: SSOClient[] }
 export interface NetCert { name: string; domains: string[]; expiry: string; days: number; valid: boolean }
 export interface F2BJail { name: string; failed: number; totalFailed: number; banned: number; totalBanned: number; ips: string[] }
 export interface F2BConfig { bantime: number; findtime: number; maxretry: number; ignore: string[]; jails: string[] }

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   Activity, ArrowUpCircle, Bot, Box, Check, Database, Dices, Download, Eye, Network, Package, Play, Plus, RefreshCw, RotateCw, Search,
-  ExternalLink, Globe, KeyRound, Link2, Rocket, Settings2, Shield, ShieldAlert, Sparkles, Square, SquareTerminal, Trash2, TriangleAlert,
+  ExternalLink, Globe, KeyRound, Link2, Rocket, Settings2, Shield, ShieldAlert, ShieldCheck, Sparkles, Square, SquareTerminal, Trash2, TriangleAlert,
 } from "lucide-react";
 import { api, isCliApp, type AIConfig, type AppAutoStatus, type AppActionName, type AppInstallTarget, type AppInstalled, type AppItem, type AppParam, type AppPlanResult, type HostApps, type Preview } from "../api";
 import { backAfterApproval, fail, toast, useRequestFinished, useStore } from "../store";
@@ -17,6 +17,7 @@ import { ts, useT } from "../i18n";
 import { AppGuideDialog, guideUrl } from "./AppGuide";
 import { AppPanelDialog, panelEntry, panelLink, siteUrls, usePanelSites } from "./AppPanel";
 import { EnvMatrix } from "./HostEnv";
+import { SSODialog } from "./SSO";
 
 const icons: Record<string, typeof Bot> = { bot: Bot, sparkles: Sparkles, activity: Activity, database: Database, network: Network, box: Box, shield: Shield, terminal: SquareTerminal };
 
@@ -408,6 +409,7 @@ function Installed({ byName }: { byName: Map<string, AppItem> }) {
   const [sel, setSel] = useState<string[]>([]);
   const [confirm, setConfirm] = useState<{ action: AppActionName; keys: string[] } | null>(null);
   const [configuring, setConfiguring] = useState<{ host: string; instance: string } | null>(null);
+  const [sso, setSSO] = useState<{ host: string; instance: string } | null>(null);
   const [guiding, setGuiding] = useState<string | null>(null);
   const [paneling, setPaneling] = useState<string | null>(null);
   const [sp, setSp] = useSearchParams();
@@ -546,6 +548,7 @@ function Installed({ byName }: { byName: Map<string, AppItem> }) {
                               : <button className="btn ghost icon sm" title={t("启动")} aria-label={t("启动")} onClick={() => run("start", [r.key])}><Play /></button>)}
                             {r.type === "compose" && <button className="btn ghost icon sm" title={t("重启")} aria-label={t("重启")} onClick={() => run("restart", [r.key])}><RotateCw /></button>}
                             {r.known && (r.type === "compose" || app?.ai) && <button className="btn ghost icon sm" title={isCliApp(r.type) ? t("配置 API Key 和模型") : t("修改设置")} aria-label={t("修改设置")} onClick={() => setConfiguring({ host: r.host, instance: r.instance })}><Settings2 /></button>}
+                            {r.known && app?.sso && <button className="btn ghost icon sm" title={t("统一登录：登录要求、Passkey、接入的应用")} aria-label={t("统一登录")} onClick={() => setSSO({ host: r.host, instance: r.instance })}><ShieldCheck /></button>}
                             {isCliApp(r.type) && app?.ai?.login && <Link className="btn ghost icon sm" title={t("订阅登录")} aria-label={t("订阅登录")} to={`/hosts/${encodeURIComponent(r.host)}/terminal?login=${encodeURIComponent(r.app)}`}><KeyRound /></Link>}
                             {r.type === "compose" && r.params?.port && <Link className="btn ghost icon sm" title={t("用域名访问（反向代理）")} aria-label={t("用域名访问（反向代理）")} to={`/hosts/${encodeURIComponent(r.host)}?tab=network&port=${r.params.port}`}><Globe /></Link>}
                             {r.type === "compose" && <Link className="btn ghost icon sm" title={t("在容器页查看")} aria-label={t("在容器页查看")} to={`/containers?host=${encodeURIComponent(r.host)}`}><Box /></Link>}
@@ -561,6 +564,7 @@ function Installed({ byName }: { byName: Map<string, AppItem> }) {
           )}
       </div>
       {configuring && <AppConfigureDialog host={configuring.host} instance={configuring.instance} onClose={() => setConfiguring(null)} />}
+      {sso && <SSODialog host={sso.host} instance={sso.instance} onClose={() => setSSO(null)} />}
       {paneled && <AppPanelDialog row={paneled} title={byName.get(paneled.app)?.title ?? paneled.app} onClose={() => setPaneling(null)} onSaved={load} />}
       {guided?.guide && <AppGuideDialog host={guided.host} instance={guided.instance} app={byName.get(guided.app)} guide={guided.guide} onClose={() => setGuiding(null)} />}
       {confirm && (

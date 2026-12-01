@@ -288,6 +288,7 @@ func (s *Server) Handler() http.Handler {
 	priv("POST /api/v1/apps/install", s.appInstall)
 	priv("POST /api/v1/apps/action", s.appAction)
 	priv("POST /api/v1/apps/configure", s.appConfigure)
+	priv("POST /api/v1/apps/sso", s.appSSO)
 	priv("GET /api/v1/apps/autoupdate", s.appAutoStatus)
 	priv("PUT /api/v1/apps/autoupdate", s.appAutoSet)
 	priv("POST /api/v1/apps/autoupdate/check", s.appAutoCheck)

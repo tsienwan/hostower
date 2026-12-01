@@ -43,7 +43,7 @@ A rule engine assigns the level: a shell parser splits pipes, `&&`, command subs
 | MCP access | AI assistants such as Claude Code, Codex, OpenClaw and Hermes Agent connect over MCP with an owner-issued token to list hosts, read metrics, estimate risk levels, submit commands and fetch results; requests are classified as usual, L1 and L2 are approved by a person on the web page, and the AI can never approve |
 | Credentials | SSH credentials, registry logins and app secrets stored centrally with envelope encryption; everywhere else only `ref:<name>` appears |
 | Audit | Hash chain, database triggers against tampering, a JSONL file copy, offline verification; optional archive-then-prune |
-| Sign-in | Passkeys, passwords (with optional authenticator codes), OIDC single sign-on; L2 approvals require re-verification on the spot |
+| Sign-in | Passkeys, passwords (with optional authenticator codes), OIDC single sign-on; L2 approvals require re-verification on the spot; Unified sign-in for your apps with Authelia from the app catalog: apps that support OIDC sign in through it, and any HTTPS site can require signing in first, with paths such as subscription links left open |
 | Notifications and chat | Telegram, Feishu/Lark, Discord, email; offline, traffic, disk, memory and CPU alerts with recovery notices; Telegram direct-message commands (status, submit, emergency pause — never approve) |
 | Speed test | Latency, download and upload, with optional traceroutes that guess the carrier route (China Telecom CN2 GIA/GT, China Unicom 9929/4837, China Mobile CMIN2/CMI) |
 | Deployment | A single static binary; a default image and a host-mode image; signed self-update |

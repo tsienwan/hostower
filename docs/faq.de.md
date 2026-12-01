@@ -346,6 +346,22 @@ Die Strecke von A nach B läuft dann durch einen verschlüsselten Tunnel, und de
 
 Ohne Tailscale können Sie direkt die öffentliche Adresse von B eintragen, aber diese Strecke ist unverschlüsseltes HTTP, und der Port von B sollte nur für die IP von A freigegeben sein.
 
+### Ich möchte mich mit einem Konto am Panel, an 3x-ui, OpenList und anderen Apps anmelden
+
+Installieren Sie **Authelia** (einheitliche Anmeldung) aus dem App-Katalog, dann:
+
+1. Geben Sie bei der Installation die Domain der Anmeldeseite (zum Beispiel `auth.example.com`), einen Benutzernamen und eine E-Mail an und wählen Sie ein App-Secret als Passwort. Seiten, die es nutzen, müssen unter der übergeordneten Domain (`example.com`) liegen, damit der Anmeldestatus gilt.
+2. Legen Sie im Tab Netzwerk eine Reverse-Proxy-Seite (HTTPS) für die Anmeldedomain an, die auf den Port von Authelia weiterleitet. Liegen Einstieg und Authelia auf verschiedenen Hosts, leiten Sie auf die Tailscale-Adresse dieses Hosts weiter und setzen die Listen-Adresse von Authelia auf `0.0.0.0`.
+3. Öffnen Sie die Anmeldeseite, melden Sie sich mit Benutzername und Passwort an und richten Sie unter deren „Einstellungen“ Einmalcodes und eine Passkey ein. Der dabei verlangte Bestätigungscode kommt nicht per Mail, sondern steht in `config/notification.txt` im Instanzverzeichnis; Sie können die Datei im Tab Dateien des Hosts öffnen.
+4. Klicken Sie unter „Installiert“ in der Zeile von Authelia auf „Einheitliche Anmeldung“: Wählen Sie die Anmeldeanforderung (standardmäßig zwei Schritte: Passwort plus Einmalcode oder Passwort plus Passkey; ein Schritt ist auch möglich), ob eine Passkey allein genügt, und tragen Sie die angebundenen Apps ein.
+
+Es gibt zwei Wege, eine App anzubinden:
+
+- **Die App unterstützt OIDC** (OpenList, Open WebUI, Portainer, New API u. a.): Fügen Sie sie unter „Einheitliche Anmeldung“ mit ihrer Callback-Adresse und einem App-Secret als Client-Secret hinzu und tragen Sie dann in den Einstellungen der App den Aussteller (die Adresse der Anmeldeseite), die Client-ID und dasselbe Secret ein. Auch das Panel selbst lässt sich anbinden: Klicken Sie auf „Dieses Panel anbinden“ und, sobald das gilt, auf „Single Sign-on des Panels darauf richten“.
+- **Die App unterstützt kein OIDC** (etwa 3x-ui): Schalten Sie im Tab Netzwerk an ihrer Seite „Anmeldung erforderlich“ ein und tragen Sie Adresse und Port von Authelia ein. Nicht angemeldete Besucher landen auf der Anmeldeseite; Pfade, die Clients nutzen, etwa Abo-Links, WebDAV und Freigabelinks, tragen Sie unter „Pfade ohne Anmeldung“ ein. Das eigene Passwort der App bleibt bestehen, Sie melden sich also zweimal an, aber Fremde sehen nicht einmal die Anmeldeseite der App.
+
+Änderungen an der einheitlichen Anmeldung werden wie Hochrisiko-Operationen freigegeben (Sie bestätigen sich bei der Freigabe erneut), denn sie legen fest, wer sich bei welchen Seiten und Apps anmelden kann. Neue Einstellungen werden zuerst im Container geprüft und gelten nur, wenn sie bestehen; sonst bleibt alles, wie es ist. Fällt Authelia aus oder hat Probleme, öffnen sich Seiten mit Anmeldepflicht nicht mehr (es wird nichts durchgelassen), während die eigenen Anmeldewege des Panels weiter funktionieren – lassen Sie Single Sign-on deshalb nicht als einzigen Anmeldeweg des Panels übrig.
+
 ### Kann Fail2ban mich oder Hostower aussperren?
 
 Auf der Positivliste stehen immer die Loopback-Adressen und die Adresse, von der Hostower verbindet; Hostower meldet sich per Schlüssel an und hinterlässt keine Fehlversuche. Wenn sich Ihre eigene öffentliche IP ändert, tragen Sie die Netze ein, aus denen Sie üblicherweise kommen.

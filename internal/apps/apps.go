@@ -69,6 +69,8 @@ type App struct {
 	Npm         *Npm    `yaml:"npm" json:"npm,omitempty"`
 	Script      *Script `yaml:"script" json:"script,omitempty"`
 	Binary      *Binary `yaml:"binary" json:"binary,omitempty"`
+	// SSO 标出统一登录服务（Authelia）：它的“配置”管登录要求、Passkey 和接入的应用，见 sso.go。
+	SSO bool `yaml:"sso" json:"sso,omitempty"`
 	// Upgrade 是升级说明：可以原地升级的给出提示，不能原地升级的（数据格式不兼容）列在 BlockFrom 里。
 	Upgrade *Upgrade `yaml:"upgrade" json:"upgrade,omitempty"`
 	// Configure 是 AI 命令行工具的配置方式（API Key、模型供应商、订阅登录），见 ai.go。
@@ -502,7 +504,7 @@ func (a *App) Values(in map[string]string) (map[string]string, error) {
 // 容器名不用 compose 默认的“项目名-服务名-序号”（实例名和服务名常常一样，会变成 3x-ui-3x-ui-1）：
 // 只有一个服务时就叫实例名，多个服务时叫“实例名-服务名”。
 func (a *App) render(values map[string]string, instance string) (string, error) {
-	tpl, err := template.New(a.Name).Option("missingkey=error").Parse(a.Compose)
+	tpl, err := template.New(a.Name).Option("missingkey=error").Funcs(template.FuncMap{"parent": ParentDomain}).Parse(a.Compose)
 	if err != nil {
 		return "", fmt.Errorf("compose 模板：%w", err)
 	}
@@ -566,6 +568,14 @@ func (a *App) render(values map[string]string, instance string) (string, error) 
 		return "", errors.New("compose 文件里不能出现结束标记")
 	}
 	return s, nil
+}
+
+// ParentDomain 是一个域名的上一级（auth.example.com → example.com）；没有上一级时原样返回。
+func ParentDomain(d string) string {
+	if _, rest, ok := strings.Cut(d, "."); ok && strings.Contains(rest, ".") {
+		return rest
+	}
+	return d
 }
 
 func mapGet(n *yaml.Node, key string) *yaml.Node {

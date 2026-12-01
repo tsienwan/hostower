@@ -1,0 +1,117 @@
+apiVersion: hostower/v1
+kind: App
+name: authelia
+version: 4.39.28
+title: Authelia
+category: 运维
+icon: shield
+summary: 统一登录：用一个账号（密码加动态码，或 Passkey）登录面板和各个应用。
+description: 支持 OIDC 的应用直接用它登录；不支持的（比如 3x-ui），在“网络”页的站点上打开“需要登录”，由反向代理先问它。登录要求、Passkey 和接入的应用都在“已安装”里点“配置”管理。会话、存储、签名用的密钥在第一次启动时自动生成，存在实例目录的 config 里；主人的密码来自应用密钥。
+homepage: https://www.authelia.com # hygiene:allow 项目的官方文档地址
+type: compose
+sso: true
+params:
+  - name: domain
+    title: 登录页的域名
+    type: string
+    default: auth.example.com
+    pattern: "([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.){2,}[a-z]{2,63}"
+    hint: 例如 auth.example.com。要接入的站点都要在它的上一级域名（example.com）下面，登录状态才能通用。这个域名要在“网络”页加一个反向代理站点指过来。
+  - name: bind
+    title: 监听地址
+    type: enum
+    options: ["127.0.0.1", "0.0.0.0"]
+    default: 127.0.0.1
+    hint: 反向代理和它在同一台主机上时用 127.0.0.1；入口在别的主机上（经 Tailscale 转过来）时用 0.0.0.0，并且只对内网放行这个端口。
+  - name: port
+    title: 端口
+    type: port
+    default: "9091"
+  - name: user
+    title: 用户名
+    type: string
+    default: owner
+    pattern: "[a-z][a-z0-9_-]{1,31}"
+  - name: email
+    title: 邮箱
+    type: string
+    default: owner@example.com
+    pattern: "[A-Za-z0-9._+-]{1,64}@([A-Za-z0-9-]{1,63}\\.)+[A-Za-z]{2,63}"
+    hint: 用来识别你；面板用 Authelia 登录时，“允许的账号”填这个邮箱。不会往这里发邮件。
+  - name: password
+    title: 登录密码
+    type: secret
+    env: OWNER_PASSWORD
+    hint: 每次启动都按它重新生成密码的摘要：要改密码，在“修改设置”里换一个应用密钥。动态码和 Passkey 不受影响。
+compose: |
+  services:
+    authelia:
+      image: authelia/authelia:4.39.28
+      restart: unless-stopped
+      ports: ["{{ .bind }}:{{ .port }}:9091"]
+      environment:
+        OWNER_PASSWORD: ${OWNER_PASSWORD}
+        X_AUTHELIA_CONFIG_FILTERS: template
+        AUTHELIA_SESSION_SECRET_FILE: /config/keys/session
+        AUTHELIA_STORAGE_ENCRYPTION_KEY_FILE: /config/keys/storage
+        AUTHELIA_IDENTITY_VALIDATION_RESET_PASSWORD_JWT_SECRET_FILE: /config/keys/jwt
+      volumes: ["./config:/config"]
+      configs:
+        - source: base
+          target: /etc/hostower/authelia.yml
+      entrypoint: ["/bin/sh", "-c"]
+      command:
+        - |
+          set -e
+          umask 077
+          mkdir -p /config/keys /config/secrets
+          for f in session storage jwt hmac; do [ -s /config/keys/$$f ] || head -c 64 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 64 > /config/keys/$$f; done
+          [ -s /config/keys/private.pem ] || authelia crypto pair rsa generate --bits 4096 --directory /config/keys > /dev/null
+          h="$$(authelia crypto hash generate argon2 --password "$$OWNER_PASSWORD" | sed -n 's/^Digest: //p')"
+          [ -n "$$h" ] || { echo '生成密码摘要失败' >&2; exit 1; }
+          printf 'users:\n  {{ .user }}:\n    disabled: false\n    displayname: "{{ .user }}"\n    password: "%s"\n    email: "{{ .email }}"\n    groups: [admins]\n' "$$h" > /config/users_database.yml
+          unset OWNER_PASSWORD h
+          [ -s /config/sso.yml ] || printf 'access_control:\n  default_policy: deny\n  rules:\n    - domain: ["{{ parent .domain }}", "*.{{ parent .domain }}"]\n      policy: two_factor\n' > /config/sso.yml
+          exec authelia --config /etc/hostower/authelia.yml --config /config/sso.yml
+  configs:
+    base:
+      content: |
+        theme: auto
+        server:
+          address: tcp://:9091/
+        log:
+          level: info
+        ntp:
+          disable_failure: true
+        totp:
+          issuer: {{ .domain }}
+        webauthn:
+          display_name: {{ .domain }}
+        authentication_backend:
+          password_reset:
+            disable: true
+          file:
+            path: /config/users_database.yml
+        session:
+          cookies:
+            - domain: {{ parent .domain }}
+              authelia_url: https://{{ .domain }}
+        storage:
+          local:
+            path: /config/db.sqlite3
+        notifier:
+          filesystem:
+            filename: /config/notification.txt
+guide:
+  open:
+    - title: 登录页
+      panel: true
+      port: "{{ .port }}"
+      bind: "{{ .bind }}"
+  account: 用户名和邮箱是安装时填的，密码是选的应用密钥。
+  steps:
+    - 在“网络”页给登录页的域名加一个反向代理站点（HTTPS），转到这个实例的端口；入口在别的主机上时转到这台主机的 Tailscale 地址。
+    - 用浏览器打开登录页的域名，用户名加密码登录，再在“设置”里绑定动态码和 Passkey。绑定时要输的验证码不发邮件，写在实例目录的 config/notification.txt 里，在主机的“文件”页打开它就能看到。
+    - 在“已安装”里点“配置”：选登录要求、要不要用 Passkey 直接登录、登记接入的应用（OIDC）。
+    - 不支持 OIDC 的应用：在“网络”页它的站点上打开“需要登录”，填这个实例的地址和端口。
+notes: 用浏览器打开登录页的域名登录。绑定动态码、Passkey 时要输的验证码写在实例目录的 config/notification.txt 里。

@@ -346,6 +346,22 @@ The hop from A to B then runs through an encrypted tunnel and B's port does not 
 
 Without Tailscale you can enter B's public address directly, but that hop is plain HTTP and B's port should be allowed only from A's IP.
 
+### I want one account to sign in to the panel, 3x-ui, OpenList and other apps
+
+Install **Authelia** (unified sign-in) from the app catalog, then:
+
+1. At install time, enter the sign-in page's domain (for example `auth.example.com`), a username and an email, and choose an app secret as the password. Sites that use it must be under its parent domain (`example.com`) for the sign-in state to carry over.
+2. On the Network tab, add a reverse-proxy site (HTTPS) for the sign-in domain that forwards to Authelia's port. If the entry point and Authelia are on different hosts, forward to that host's Tailscale address and set Authelia's listen address to `0.0.0.0`.
+3. Open the sign-in page, sign in with username and password, and add a one-time code app and a passkey under its “Settings”. The verification code asked for while adding them is not emailed; it is written to `config/notification.txt` in the instance directory, which you can open from the host's Files tab.
+4. In “Installed”, click “Unified sign-in” on the Authelia row: choose the sign-in requirement (two steps by default: password plus one-time code, or password plus passkey; one step is also possible), whether a passkey alone may sign in, and register the connected apps.
+
+There are two ways to connect an app:
+
+- **The app supports OIDC** (OpenList, Open WebUI, Portainer, New API and others): add the app under “Unified sign-in” with its callback address and an app secret as the client secret, then enter the issuer (the sign-in page's address), the client ID and the same secret in the app's own settings. The panel itself can be connected too: click “Connect this panel”, and once that is in effect, “Point the panel's single sign-on to it”.
+- **The app does not support OIDC** (such as 3x-ui): on the Network tab, turn on “Require sign-in” for its site and enter Authelia's address and port. Visitors who are not signed in are sent to the sign-in page; list paths used by clients, such as subscription links, WebDAV and share links, under “Paths without sign-in”. The app's own password still applies, so you sign in twice, but strangers never even see the app's login page.
+
+Changes to the unified sign-in settings are approved as high-risk operations (you re-verify when approving), because they decide who can sign in to which sites and apps. New settings are validated inside the container first and only take effect if they pass; otherwise nothing changes. If Authelia stops or breaks, sites that require sign-in stop opening (nothing is let through), while the panel's own sign-in methods keep working, so don't leave single sign-on as the panel's only sign-in method.
+
 ### Can Fail2ban ban me or Hostower?
 
 The allowlist always contains the loopback addresses and the address Hostower connects from, and Hostower logs in with a key, so it leaves no failed attempts. If your own public IP changes, add the networks you usually come from to the allowlist.

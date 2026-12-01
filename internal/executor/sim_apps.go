@@ -150,6 +150,41 @@ func (s *Sim) appCommand(h inventory.Host, sh *simHost, cmd string) (lines []str
 		}
 		return lines, 0, true
 
+	case strings.HasPrefix(cmd, `umask 022; d="$HOME/.hostower"`) && strings.Contains(cmd, "sha512sum"):
+		// 单个程序：下载、校验、换进 ~/.local/bin。装的就是目录里的那个版本。
+		rm, sm := simNpmRecRe.FindStringSubmatch(cmd), simScriptRe.FindStringSubmatch(cmd)
+		if rm == nil || sm == nil {
+			return []string{"模拟主机：看不懂这条应用命令"}, 1, true
+		}
+		var rec struct{ Instance string }
+		record := strings.Replace(strings.ReplaceAll(rm[1], "%%", "%"), "%s", sm[1], 1)
+		json.Unmarshal([]byte(record), &rec)
+		sh.appMap()[rec.Instance] = &simApp{record: record}
+		return []string{"hostower: 已安装 " + sm[2] + " " + sm[1]}, 0, true
+
+	case strings.HasPrefix(cmd, `d="$HOME/.hostower"; f="$HOME/.local/bin/`) && strings.Contains(cmd, `/app.json" "`):
+		// 单个程序的卸载：把命令挪走、记录改名。
+		if m := simNpmUninsRe.FindStringSubmatch(cmd); m != nil {
+			delete(sh.appMap(), m[1])
+		}
+		return []string{}, 0, true
+
+	case strings.HasPrefix(cmd, `a="$HOME/.hostower/apps/`) && strings.Contains(cmd, "authelia config validate"):
+		// 统一登录（Authelia）的设置：校验、换上、重启，再记下设置。
+		m := simConfigRe.FindStringSubmatch(cmd)
+		if m == nil {
+			return []string{"模拟主机：看不懂这条配置命令"}, 1, true
+		}
+		a := sh.appMap()[m[2]]
+		if a == nil {
+			return []string{"hostower: 主机上没有这个实例"}, 3, true
+		}
+		if a.stopped {
+			return []string{"hostower: Authelia 没在运行：先启动它"}, 3, true
+		}
+		a.config = m[1]
+		return []string{"Configuration parsed and loaded successfully without errors.", "hostower: 统一登录的设置已生效"}, 0, true
+
 	case strings.HasPrefix(cmd, `umask 022; d="$HOME/.hostower"`):
 		rm := simNpmRecRe.FindStringSubmatch(cmd)
 		if sm := simScriptRe.FindStringSubmatch(cmd); rm != nil && sm != nil && strings.Contains(cmd, `bash "$f"`) {
