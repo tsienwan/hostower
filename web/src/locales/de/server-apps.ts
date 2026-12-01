@@ -1,5 +1,7 @@
 // de 词典：应用市场的服务端文字（internal/apps、gateway/apps.go、判级理由、内置应用清单）。
 const dict: Record<string, string> = {
+  "3.12 带的新 Xray 内核拒绝走向 100.64.0.0/10（包括 Tailscale 的地址）、198.18.0.0/15 这类地址又没加密的 VLESS 或 Trojan 出站：Xray 模板里有这种出站时内核起不来，升级前先给它加上加密，或者改指到私有地址。升级后所有管理员要重新登录一次。": // hygiene:allow 上游说明里的网段
+    "Der neue Xray-Kern in 3.12 verweigert unverschlüsselte VLESS- oder Trojan-Outbounds zu Adressen wie 100.64.0.0/10 (auch Tailscale-Adressen) oder 198.18.0.0/15: Enthält die Xray-Vorlage einen solchen Outbound, startet der Kern nicht. Fügen Sie vor dem Upgrade Verschlüsselung hinzu oder richten Sie ihn auf eine private Adresse. Nach dem Upgrade muss sich jeder Admin einmal neu anmelden.", // hygiene:allow 上游说明里的网段
   "应用自动更新": "App-Auto-Update",
   "自动发起更新没有打开": "Automatische Update-Anfragen sind nicht eingeschaltet",
   "所有主机都查不到已安装的应用": "Auf keinem Host ließen sich die installierten Apps abfragen",
