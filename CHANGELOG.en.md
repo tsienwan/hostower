@@ -4,6 +4,21 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.8.0
+
+### Added
+
+- Unified sign-in page: Authelia's sign-in page is replaced by a Hostower design (split layout, the panel's fonts, seven languages) covering sign-in (passkey or password), two-step verification, the signed-in page, setting up and managing one-time codes and passkeys, sign-out and OIDC authorization. Only the look changes: Authelia still handles sign-in, two-step verification and sessions. Before sign-in the page doesn't reveal what's behind it or which apps are connected. You can switch back to Authelia's built-in page in the unified sign-in settings.
+
+### Improved
+
+- The FAQ gains an entry on Authelia's verification code not arriving by email, and the setup guide now gives the correct command to read it.
+
+### Upgrade notes
+
+- After upgrading the panel, update Authelia to 4.39.28-1 under “Installed” to get the new sign-in page: the instance gains a sign-in page container (Hostower's own image) that now listens on the published port, so your site's address and port stay the same. Changing the unified sign-in settings before updating asks you to update first.
+- After the update, Authelia's container is named “<instance>-authelia”: read the verification code with `sudo docker exec authelia-authelia cat /config/notification.txt` (use your instance name if it isn't authelia).
+
 ## v0.7.1
 
 ### Improved
