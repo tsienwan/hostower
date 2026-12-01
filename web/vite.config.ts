@@ -8,6 +8,8 @@ export default defineConfig({
   build: {
     outDir: "dist", emptyOutDir: false, sourcemap: false, assetsInlineLimit: 0,
     rollupOptions: {
+      // 两个页面：面板（index.html）和统一登录的登录界面（portal.html，由 hostower portal 提供，和面板共用字体和多语言）。
+      input: { main: "index.html", portal: "portal.html" },
       output: {
         // 每种语言的词典合成一个文件，按需下载（见 src/i18n.ts）。
         manualChunks(id) {

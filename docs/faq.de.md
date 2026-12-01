@@ -367,10 +367,10 @@ Es gibt zwei Wege, eine App anzubinden:
 Das Authelia aus dem App-Katalog verschickt keine Mails: Benachrichtigungen, die sonst per Mail kämen, auch dieser Code, werden in `/config/notification.txt` im Container geschrieben.
 
 1. Klicken Sie in den „Einstellungen“ von Authelia auf „Hinzufügen“ und warten Sie, bis die Seite meldet, dass ein Code gesendet wurde. Erst dann wird er geschrieben; vorher ist die Datei leer.
-2. Führen Sie in einem Terminal auf dem Host aus (`authelia` durch Ihren Instanznamen ersetzen):
+2. Führen Sie in einem Terminal auf dem Host aus (der Container heißt „<Instanz>-authelia“; heißt Ihre Instanz nicht `authelia`, setzen Sie deren Namen ein):
 
    ```bash
-   sudo docker exec authelia cat /config/notification.txt
+   sudo docker exec authelia-authelia cat /config/notification.txt
    ```
 
 3. Die Zeichenfolge zwischen den beiden gestrichelten Linien ist der Code; geben Sie ihn auf der Seite ein. Er gilt einmal und läuft nach wenigen Minuten ab; wenn Sie einen neuen anfordern, lesen Sie den neuesten Block am Ende der Datei.

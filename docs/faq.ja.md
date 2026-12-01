@@ -367,10 +367,10 @@ Tailscale を使わずに B のグローバルアドレスを直接入力する�
 アプリカタログからインストールした Authelia はメールを送りません。本来メールで届く通知（この確認コードを含む）は、コンテナー内の `/config/notification.txt` に書かれます。
 
 1. Authelia の「設定」で「追加」を押し、確認コードを送信したと表示されるまで待ちます。書き込まれるのはこのときだけで、それまでファイルは空です。
-2. ホストのターミナルで次を実行します（`authelia` はインスタンス名に置き換えてください）。
+2. ホストのターミナルで次を実行します（コンテナー名は「インスタンス名-authelia」です。インスタンス名が `authelia` でなければ置き換えてください）。
 
    ```bash
-   sudo docker exec authelia cat /config/notification.txt
+   sudo docker exec authelia-authelia cat /config/notification.txt
    ```
 
 3. 2 本の破線の間にある文字列が確認コードです。ページに入力してください。1 回しか使えず、数分で期限が切れます。送り直した場合は、ファイル末尾の一番新しいブロックを見てください。

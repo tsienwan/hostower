@@ -40,7 +40,7 @@ export function SSODialog({ host, instance, onClose }: { host: string; instance:
       setRec(r); setKnown(sec.secrets.map((x) => x.name)); setCallback(o?.redirectUrl ?? "");
       try {
         const c = r.config?.sso ? JSON.parse(r.config.sso) as SSOConfig : null;
-        if (c) setCfg({ policy: c.policy || "two_factor", passkey: !!c.passkey, clients: c.clients ?? [] });
+        if (c) setCfg({ policy: c.policy || "two_factor", passkey: !!c.passkey, clients: c.clients ?? [], autheliaUI: !!c.autheliaUI });
       } catch { /* 读不出来就用默认值 */ }
     }).catch((e) => setError(e instanceof Error ? e.message : String(e)));
   }, [host, instance, t]);
@@ -106,6 +106,11 @@ export function SSODialog({ host, instance, onClose }: { host: string; instance:
               <span className="hint">{cfg.policy === "two_factor"
                 ? t("Authelia 把只用 Passkey 算作一步：登录要求是两步时，用 Passkey 登录后还要再输一次密码。")
                 : t("登录要求是一步时，按一下 Passkey 就能登录。")}</span></div>
+            <div className="field"><label>{t("登录界面")}</label>
+              <Select value={cfg.autheliaUI ? "authelia" : "hostower"} onChange={(v) => setCfg({ ...cfg, autheliaUI: v === "authelia" })} options={[
+                { value: "hostower", label: t("Hostower 设计的（分栏）"), hint: t("推荐") },
+                { value: "authelia", label: t("Authelia 自带的") }]} />
+              <span className="hint">{t("只换外观，登录、两步验证和会话都还是 Authelia 在处理。登录页上不显示背后是什么服务、接了哪些应用。")}</span></div>
           </div>
 
           <div className="section-title">{t("登录要求覆盖的域名")}</div>

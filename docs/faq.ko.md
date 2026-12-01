@@ -367,10 +367,10 @@ Tailscale 없이 B의 공인 주소를 직접 입력할 수도 있지만 그 구
 앱 카탈로그로 설치한 Authelia는 메일을 보내지 않습니다. 원래 메일로 가야 할 알림(이 확인 코드 포함)은 컨테이너 안의 `/config/notification.txt`에 적힙니다.
 
 1. Authelia의 “설정”에서 “추가”를 누르고, 확인 코드를 보냈다는 안내가 나올 때까지 기다립니다. 이때만 기록되며, 그 전에는 파일이 비어 있습니다.
-2. 호스트의 터미널에서 다음을 실행합니다(`authelia`는 인스턴스 이름으로 바꾸세요).
+2. 호스트의 터미널에서 다음을 실행합니다(컨테이너 이름은 “인스턴스 이름-authelia”입니다. 인스턴스 이름이 `authelia`가 아니면 바꾸세요).
 
    ```bash
-   sudo docker exec authelia cat /config/notification.txt
+   sudo docker exec authelia-authelia cat /config/notification.txt
    ```
 
 3. 두 줄의 점선 사이에 있는 문자열이 확인 코드입니다. 페이지에 입력하세요. 한 번만 쓸 수 있고 몇 분 뒤 만료됩니다. 다시 보냈다면 파일 맨 끝의 가장 최근 블록을 보세요.

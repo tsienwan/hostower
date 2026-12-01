@@ -26,6 +26,8 @@ type SSOConfig struct {
 	// Passkey 为真时可以只用 Passkey 登录（不输用户名和密码）。按 Authelia 的算法这只算“一步”。
 	Passkey bool        `json:"passkey"`
 	Clients []SSOClient `json:"clients"`
+	// AutheliaUI 为真时用 Authelia 自带的登录界面；默认用 Hostower 设计的那套（hostower portal）。
+	AutheliaUI bool `json:"autheliaUI,omitempty"`
 }
 
 // SSOClient 是一个接入的应用（OIDC 客户端）。
@@ -172,6 +174,17 @@ func (c SSOConfig) ssoYAML(cookieDomain string) string {
 	return b.String()
 }
 
+// portalJSON 是登录界面的设置（见 internal/portal）：品牌名是登录状态通用的那个域名。
+// 没登录的人也看得到这份设置，所以不带接入了哪些应用。
+func (c SSOConfig) portalJSON(cookieDomain string) string {
+	b, _ := json.Marshal(struct {
+		Enabled bool   `json:"enabled"`
+		Brand   string `json:"brand"`
+		Passkey bool   `json:"passkey"`
+	}{!c.AutheliaUI, cookieDomain, c.Passkey})
+	return string(b)
+}
+
 // ssoApplyScript 在容器里运行：从标准输入读客户端密钥、算成摘要，换上新的 sso.yml 和密钥目录，
 // 再用 Authelia 自己的校验把关；不通过就把原来的放回去。
 const ssoApplyScript = `set -e; umask 077; cd /config
@@ -201,6 +214,9 @@ func (a *App) PlanSSO(rec Record, c SSOConfig) (*SSOPlan, error) {
 	if !a.SSO || rec.App != a.Name || rec.Type != TypeCompose || !InstanceRe.MatchString(rec.Instance) {
 		return nil, errors.New("这个应用没有统一登录的设置")
 	}
+	if rec.Version != a.Version {
+		return nil, fmt.Errorf("先把 %s 更新到目录里的版本（%s）再改设置：新版本带了 Hostower 的登录界面", a.Title, a.Version)
+	}
 	if err := c.Check(); err != nil {
 		return nil, err
 	}
@@ -215,22 +231,27 @@ func (a *App) PlanSSO(rec Record, c SSOConfig) (*SSOPlan, error) {
 		}
 	}
 	inst := rec.Instance
+	ctr := inst + "-authelia" // compose 里有两个服务（authelia、portal），容器名是“实例名-服务名”
 	var b strings.Builder
 	w := func(s string) { b.WriteString(s) }
 	w(`a="$HOME/.hostower/apps/` + inst + `"; `)
 	w(`[ -f "$a/app.json" ] || { echo 'hostower: 主机上没有这个实例'; exit 3; }; `)
-	w(`[ "$(docker inspect -f '{{.State.Running}}' ` + inst + ` 2>/dev/null)" = true ] || { echo 'hostower: Authelia 没在运行：先启动它'; exit 3; }; `)
-	w(`docker exec -i ` + inst + ` sh -c 'umask 077; cat > /config/sso.yml.new' <<'` + heredocTag + `' || exit 1` + "\n")
+	w(`[ "$(docker inspect -f '{{.State.Running}}' ` + ctr + ` 2>/dev/null)" = true ] || { echo 'hostower: Authelia 没在运行：先启动它'; exit 3; }; `)
+	w(`docker exec -i ` + ctr + ` sh -c 'umask 077; cat > /config/sso.yml.new' <<'` + heredocTag + `' || exit 1` + "\n")
 	w(c.ssoYAML(ParentDomain(domain)))
 	w(heredocTag + "\n")
-	w(`docker exec -i ` + inst + ` sh -c ` + snippet.Quote(ssoApplyScript))
+	w(`docker exec -i ` + ctr + ` sh -c ` + snippet.Quote(ssoApplyScript))
 	if len(plan.Secrets) == 0 {
 		w(` </dev/null`)
 	}
 	w(` || { echo 'hostower: 新设置没通过 Authelia 的校验，已退回原来的设置'; exit 1; }; `)
-	w(`docker restart ` + inst + ` >/dev/null || exit 1; `)
-	w(`i=0; until docker exec ` + inst + ` /app/healthcheck.sh >/dev/null 2>&1; do i=$((i+1)); `)
-	w(`if [ "$i" -ge 60 ]; then echo 'hostower: Authelia 一分钟内没有起来，最近的日志：'; docker logs --tail 30 ` + inst + ` 2>&1; exit 1; fi; sleep 1; done; `)
+	w(`docker restart ` + ctr + ` >/dev/null || exit 1; `)
+	w(`i=0; until docker exec ` + ctr + ` /app/healthcheck.sh >/dev/null 2>&1; do i=$((i+1)); `)
+	w(`if [ "$i" -ge 60 ]; then echo 'hostower: Authelia 一分钟内没有起来，最近的日志：'; docker logs --tail 30 ` + ctr + ` 2>&1; exit 1; fi; sleep 1; done; `)
+	// 登录界面的设置：hostower portal 每秒读一次，不用重启。这份文件不含密钥，所以给别的账号读（portal 容器不是 root）。
+	w(`docker exec -i ` + ctr + ` sh -c 'mkdir -p /config/portal && chmod 755 /config/portal && cat > /config/portal/portal.json.new && chmod 644 /config/portal/portal.json.new && mv -f /config/portal/portal.json.new /config/portal/portal.json' <<'` + heredocTag + `' || exit 1` + "\n")
+	w(c.portalJSON(ParentDomain(domain)) + "\n")
+	w(heredocTag + "\n")
 	cj, _ := json.Marshal(c)
 	cfg, _ := json.Marshal(struct {
 		Instance string            `json:"instance"`

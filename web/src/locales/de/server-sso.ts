@@ -1,5 +1,7 @@
 // de 词典：统一登录（Authelia）：应用目录的说明、服务端的提示。
 const dict: Record<string, string> = {
+  "先把 {a} 更新到目录里的版本（{b}）再改设置：新版本带了 Hostower 的登录界面":
+    "Aktualisieren Sie {a} auf die Katalogversion ({b}), bevor Sie die Einstellungen ändern: Die neue Version enthält die Hostower-Anmeldeseite",
   "统一登录：用一个账号（密码加动态码，或 Passkey）登录面板和各个应用。":
     "Einheitliche Anmeldung: ein Konto (Passwort plus Einmalcode oder Passkey) für das Panel und Ihre Apps.",
   "支持 OIDC 的应用直接用它登录；不支持的（比如 3x-ui），在“网络”页的站点上打开“需要登录”，由反向代理先问它。登录要求、Passkey 和接入的应用都在“已安装”里点“配置”管理。会话、存储、签名用的密钥在第一次启动时自动生成，存在实例目录的 config 里；主人的密码来自应用密钥。":

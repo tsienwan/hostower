@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/tsienwan/hostower/internal/app"
+	"github.com/tsienwan/hostower/internal/apps"
 	"github.com/tsienwan/hostower/internal/auth"
 	"github.com/tsienwan/hostower/internal/executor"
 	"github.com/tsienwan/hostower/internal/gateway"
@@ -29,6 +30,7 @@ import (
 	"github.com/tsienwan/hostower/internal/kernel/risk"
 	"github.com/tsienwan/hostower/internal/metrics"
 	"github.com/tsienwan/hostower/internal/oidc"
+	"github.com/tsienwan/hostower/internal/portal"
 	"github.com/tsienwan/hostower/internal/secrets"
 	"github.com/tsienwan/hostower/internal/selfmon"
 	"github.com/tsienwan/hostower/internal/speedtest"
@@ -59,6 +61,8 @@ const usage = `Hostower —— 自托管的多主机运维灯塔
   hostower hostkey forget <主机>        清除固定的主机公钥
   hostower auth reset-password          重新生成所有者的密码（写进数据目录的 initial-password，并打开密码登录、吊销所有会话）
   hostower healthcheck                  容器健康检查
+  hostower portal [--listen :9091] [--upstream http://authelia:9091] [--config /portal/portal.json]
+                                        统一登录（Authelia）的 Hostower 登录界面：界面由它提供，其余请求转给 Authelia
   hostower version                      版本、构建封签和发布公钥指纹
   hostower verify <公钥> [文件]          用给定的发布公钥校验可执行文件的构建封签（默认校验自己）
 
@@ -80,6 +84,7 @@ func main() {
 		os.Exit(2)
 	}
 	var err error
+	apps.SetPanelVersion(version)
 	switch cmd, args := os.Args[1], os.Args[2:]; cmd {
 	case "serve":
 		err = serve(args)
@@ -99,6 +104,8 @@ func main() {
 		err = authCmd(args)
 	case "healthcheck":
 		err = healthcheck()
+	case "portal":
+		err = portalCmd(args)
 	case "version":
 		fmt.Println("hostower", version, "schema", store.SchemaVersion())
 		b := buildInfo()
@@ -557,6 +564,22 @@ func authCmd(args []string) error {
 	fmt.Println("已重置所有者的密码，新密码在", path)
 	fmt.Println("所有会话已失效；用新密码登录后请修改密码。")
 	return nil
+}
+
+// portalCmd 运行统一登录的登录界面（见 internal/portal）。它不读数据目录、不碰任何密钥。
+func portalCmd(args []string) error {
+	fs := flag.NewFlagSet("portal", flag.ExitOnError)
+	listen := fs.String("listen", ":9091", "监听地址")
+	upstream := fs.String("upstream", "http://authelia:9091", "Authelia 的地址")
+	cfg := fs.String("config", "/portal/portal.json", "界面的设置文件（由“统一登录”的设置写入）")
+	fs.Parse(args)
+	h, err := portal.New(*upstream, web.FS(), *cfg)
+	if err != nil {
+		return err
+	}
+	srv := &http.Server{Addr: *listen, Handler: h, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
+	fmt.Fprintln(os.Stderr, "hostower portal", version, "监听", *listen, "转发到", *upstream)
+	return srv.ListenAndServe()
 }
 
 func healthcheck() error {

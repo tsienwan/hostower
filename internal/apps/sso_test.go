@@ -13,7 +13,13 @@ func TestSSO(t *testing.T) {
 	if !ok || !a.SSO {
 		t.Fatal("目录里应该有统一登录服务 authelia")
 	}
-	rec := Record{App: "authelia", Type: TypeCompose, Instance: "authelia", Params: map[string]string{"domain": "auth.example.com"}}
+	rec := Record{App: "authelia", Type: TypeCompose, Instance: "authelia", Version: a.Version, Params: map[string]string{"domain": "auth.example.com"}}
+	// 旧版本（还没有登录界面那个容器）要先更新。
+	old := rec
+	old.Version = "4.39.28"
+	if _, err := a.PlanSSO(old, SSOConfig{Policy: SSOTwoFactor}); err == nil || !strings.Contains(err.Error(), "更新") {
+		t.Errorf("旧版本应该先更新：%v", err)
+	}
 
 	// 没设过时是默认值。
 	if d := ParseSSO(rec); d.Policy != SSOTwoFactor || d.Passkey || len(d.Clients) != 0 {
@@ -38,7 +44,8 @@ func TestSSO(t *testing.T) {
 		`client_id: "hostower"`, "public: true", "require_pkce: true", `token_endpoint_auth_method: "none"`,
 		`client_secret: "{{ secret "/config/secrets/open-list" }}"`, `token_endpoint_auth_method: "client_secret_post"`,
 		`redirect_uris: ["https://files.example.com/api/auth/sso_callback"]`,
-		"authelia config validate", "docker restart authelia", "/app/healthcheck.sh",
+		"authelia config validate", "docker restart authelia-authelia", "/app/healthcheck.sh",
+		`{"enabled":true,"brand":"example.com","passkey":true}`, "chmod 644 /config/portal/portal.json.new",
 		`\"open-list\"`, // 设置记进 config.json
 	} {
 		if !strings.Contains(p.Command, want) {
@@ -53,7 +60,10 @@ func TestSSO(t *testing.T) {
 		t.Errorf("命令判成了 %s", lvl)
 	}
 	// 没有带密钥的客户端时，容器里的脚本不读标准输入。
-	p2, _ := a.PlanSSO(rec, SSOConfig{Policy: SSOOneFactor})
+	p2, _ := a.PlanSSO(rec, SSOConfig{Policy: SSOOneFactor, AutheliaUI: true})
+	if !strings.Contains(p2.Command, `{"enabled":false,`) {
+		t.Errorf("选了 Authelia 自带的界面时应该关掉 Hostower 的登录界面：\n%s", p2.Command)
+	}
 	if !strings.Contains(p2.Command, "' </dev/null ||") || strings.Contains(p2.Command, "identity_providers") || !strings.Contains(p2.Command, "policy: one_factor") {
 		t.Errorf("没有接入的应用时不对：\n%s", p2.Command)
 	}
@@ -82,7 +92,7 @@ func TestSSO(t *testing.T) {
 	bad("没有回调", func(c *SSOConfig) { c.Clients[0].Redirects = nil })
 	bad("缺密钥", func(c *SSOConfig) { c.Clients[0].Secret = "" })
 	bad("换令牌的方式", func(c *SSOConfig) { c.Clients[0].Auth = "private_key_jwt" })
-	if _, err := a.PlanSSO(Record{App: "authelia", Type: TypeCompose, Instance: "authelia", Params: map[string]string{"domain": "x"}}, SSOConfig{Policy: SSOTwoFactor}); err == nil {
+	if _, err := a.PlanSSO(Record{App: "authelia", Type: TypeCompose, Instance: "authelia", Version: a.Version, Params: map[string]string{"domain": "x"}}, SSOConfig{Policy: SSOTwoFactor}); err == nil {
 		t.Error("登录页域名不对时应该拒绝")
 	}
 	other, _ := c.Get("openlist")

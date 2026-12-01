@@ -1,7 +1,7 @@
 apiVersion: hostower/v1
 kind: App
 name: authelia
-version: 4.39.28
+version: 4.39.28-1
 title: Authelia
 category: 运维
 icon: shield
@@ -48,7 +48,6 @@ compose: |
     authelia:
       image: authelia/authelia:4.39.28
       restart: unless-stopped
-      ports: ["{{ .bind }}:{{ .port }}:9091"]
       environment:
         OWNER_PASSWORD: ${OWNER_PASSWORD}
         X_AUTHELIA_CONFIG_FILTERS: template
@@ -71,8 +70,19 @@ compose: |
           [ -n "$$h" ] || { echo '生成密码摘要失败' >&2; exit 1; }
           printf 'users:\n  {{ .user }}:\n    disabled: false\n    displayname: "{{ .user }}"\n    password: "%s"\n    email: "{{ .email }}"\n    groups: [admins]\n' "$$h" > /config/users_database.yml
           unset OWNER_PASSWORD h
+          mkdir -p /config/portal && chmod 755 /config/portal
+          [ -s /config/portal/portal.json ] || { printf '{"enabled":true,"brand":"{{ parent .domain }}","passkey":false}' > /config/portal/portal.json && chmod 644 /config/portal/portal.json; }
           [ -s /config/sso.yml ] || printf 'access_control:\n  default_policy: deny\n  rules:\n    - domain: ["{{ parent .domain }}", "*.{{ parent .domain }}"]\n      policy: two_factor\n' > /config/sso.yml
           exec authelia --config /etc/hostower/authelia.yml --config /config/sso.yml
+    portal:
+      image: {{ .hostower_image }}
+      restart: unless-stopped
+      command: ["portal", "--listen", ":9091", "--upstream", "http://authelia:9091", "--config", "/portal/portal.json"]
+      ports: ["{{ .bind }}:{{ .port }}:9091"]
+      volumes: ["./config/portal:/portal:ro"]
+      depends_on: [authelia]
+      healthcheck:
+        disable: true
   configs:
     base:
       content: |
@@ -111,7 +121,7 @@ guide:
   account: 用户名和邮箱是安装时填的，密码是选的应用密钥。
   steps:
     - 在“网络”页给登录页的域名加一个反向代理站点（HTTPS），转到这个实例的端口；入口在别的主机上时转到这台主机的 Tailscale 地址。
-    - 用浏览器打开登录页的域名，用户名加密码登录，再在“设置”里绑定动态码和 Passkey。绑定时要输的验证码不发邮件，写在容器里的 /config/notification.txt：这个文件只有 root 能读，在主机的终端里运行 sudo docker exec {{ .instance }} cat /config/notification.txt 查看。
+    - 用浏览器打开登录页的域名，用户名加密码登录，再在“设置”里绑定动态码和 Passkey。绑定时要输的验证码不发邮件，写在容器里的 /config/notification.txt：这个文件只有 root 能读，在主机的终端里运行 sudo docker exec {{ .instance }}-authelia cat /config/notification.txt 查看。
     - 在“已安装”里点“配置”：选登录要求、要不要用 Passkey 直接登录、登记接入的应用（OIDC）。
     - 不支持 OIDC 的应用：在“网络”页它的站点上打开“需要登录”，填这个实例的地址和端口。
-notes: 用浏览器打开登录页的域名登录。绑定动态码、Passkey 时要输的验证码不发邮件，在主机的终端里运行 sudo docker exec {{ .instance }} cat /config/notification.txt 查看。
+notes: 用浏览器打开登录页的域名登录。绑定动态码、Passkey 时要输的验证码不发邮件，在主机的终端里运行 sudo docker exec {{ .instance }}-authelia cat /config/notification.txt 查看。

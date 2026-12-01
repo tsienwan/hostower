@@ -367,10 +367,10 @@ Les modifications de la connexion unifiée sont approuvées comme des opération
 L’Authelia du catalogue n’envoie pas d’e-mail : les notifications qui partiraient normalement par e-mail, dont ce code, sont écrites dans `/config/notification.txt` à l’intérieur du conteneur.
 
 1. Dans les « Paramètres » d’Authelia, cliquez sur « Ajouter » et attendez que la page indique qu’un code a été envoyé. C’est seulement à ce moment qu’il est écrit ; avant, le fichier est vide.
-2. Exécutez dans un terminal de l’hôte (remplacez `authelia` par le nom de votre instance) :
+2. Exécutez dans un terminal de l’hôte (le conteneur s’appelle « <instance>-authelia » ; si votre instance ne s’appelle pas `authelia`, mettez son nom) :
 
    ```bash
-   sudo docker exec authelia cat /config/notification.txt
+   sudo docker exec authelia-authelia cat /config/notification.txt
    ```
 
 3. La chaîne entre les deux lignes de tirets est le code ; saisissez-la sur la page. Il ne sert qu’une fois et expire au bout de quelques minutes ; si vous en renvoyez un, lisez le bloc le plus récent en fin de fichier.

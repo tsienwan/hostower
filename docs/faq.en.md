@@ -367,10 +367,10 @@ Changes to the unified sign-in settings are approved as high-risk operations (yo
 The Authelia from the app catalog sends no email: notifications that would normally be emailed, including this code, are written to `/config/notification.txt` inside the container.
 
 1. In Authelia's “Settings”, click “Add” and wait until the page says a code has been sent. Only then is it written; before that the file is empty.
-2. Run this in a terminal on the host (replace `authelia` with your instance name):
+2. Run this in a terminal on the host (the container is named “<instance>-authelia”; if your instance isn’t called `authelia`, use its name):
 
    ```bash
-   sudo docker exec authelia cat /config/notification.txt
+   sudo docker exec authelia-authelia cat /config/notification.txt
    ```
 
 3. The string between the two dashed lines is the code; enter it on the page. It works once and expires after a few minutes; if you send a new one, read the newest block at the end of the file.

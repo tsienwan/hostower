@@ -634,7 +634,7 @@ export interface SiteForm {
 }
 /** 统一登录（Authelia）的设置，和服务端的 apps.SSOConfig 对应。 */
 export interface SSOClient { id: string; name: string; redirects: string[]; auth: "none" | "client_secret_basic" | "client_secret_post"; secret?: string }
-export interface SSOConfig { policy: "two_factor" | "one_factor"; passkey: boolean; clients: SSOClient[] }
+export interface SSOConfig { policy: "two_factor" | "one_factor"; passkey: boolean; clients: SSOClient[]; autheliaUI?: boolean }
 export interface NetCert { name: string; domains: string[]; expiry: string; days: number; valid: boolean }
 export interface F2BJail { name: string; failed: number; totalFailed: number; banned: number; totalBanned: number; ips: string[] }
 export interface F2BConfig { bantime: number; findtime: number; maxretry: number; ignore: string[]; jails: string[] }

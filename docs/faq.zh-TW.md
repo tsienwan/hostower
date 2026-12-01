@@ -367,10 +367,10 @@ Hermes Agent 自帶的 Node.js 需要系統裡的 `libatomic` 執行庫，精簡
 應用目錄裝的 Authelia 不寄信：本來該寄到信箱的通知（包括這個驗證碼）都寫進容器裡的 `/config/notification.txt`。
 
 1. 在 Authelia 的「設定」裡點「新增」，等頁面提示已經發送了驗證碼。只有這時才會寫入，之前這個檔案是空的。
-2. 在主機的終端機裡執行（`authelia` 換成你的實例名稱）：
+2. 在主機的終端機裡執行（容器名稱是「實例名稱-authelia」；實例名稱不是 `authelia` 時換成你的）：
 
    ```bash
-   sudo docker exec authelia cat /config/notification.txt
+   sudo docker exec authelia-authelia cat /config/notification.txt
    ```
 
 3. 兩行橫線中間那串字元就是驗證碼，填回頁面。它只能用一次，幾分鐘後過期；重新發送時看檔案最後面最新的那一段。

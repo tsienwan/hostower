@@ -508,7 +508,7 @@ func (a *App) render(values map[string]string, instance string) (string, error) 
 	if err != nil {
 		return "", fmt.Errorf("compose 模板：%w", err)
 	}
-	vals := map[string]string{"instance": instance}
+	vals := map[string]string{"instance": instance, "hostower_image": PanelImage}
 	for k, v := range values {
 		vals[k] = v
 	}
@@ -568,6 +568,17 @@ func (a *App) render(values map[string]string, instance string) (string, error) 
 		return "", errors.New("compose 文件里不能出现结束标记")
 	}
 	return s, nil
+}
+
+// PanelImage 是统一登录界面（hostower portal）用的 Hostower 镜像：启动时按自己的版本设好（开发版用大版本标签）。
+var PanelImage = "ghcr.io/tsienwan/hostower:0"
+
+// SetPanelVersion 按 Hostower 自己的版本设定 PanelImage：正式版本用同一个版本的镜像，界面和面板一起发布。
+func SetPanelVersion(v string) {
+	v = strings.TrimPrefix(v, "v")
+	if VersionRe.MatchString(v) && v != "latest" {
+		PanelImage = "ghcr.io/tsienwan/hostower:" + v
+	}
 }
 
 // ParentDomain 是一个域名的上一级（auth.example.com → example.com）；没有上一级时原样返回。
