@@ -58,6 +58,8 @@ type installedView struct {
 	Remote string `json:"-"`
 	// Upstream 是上游出现、但目录还没收录的大版本标签，只提示，不提供一键更新。
 	Upstream string `json:"upstream,omitempty"`
+	// Newer 是同一大版本里上游已经发布、但目录还没收录的版本（固定版本标签，比如 v3.11.0 → v3.12.0），只提示。
+	Newer string `json:"newer,omitempty"`
 	// Guide 是按这个实例的参数渲染好的上手指南（访问入口、初始账号、接下来几步）。
 	Guide *apps.GuideView `json:"guide,omitempty"`
 	// Panel 是所有者给这个实例设的面板地址（没设时为空，按钮按清单和参数拼）。
@@ -112,9 +114,9 @@ func (s *Server) installedOnOpts(ctx context.Context, a kernel.Actor, hosts []st
 							v.Update = t
 						}
 					} else if x.Version == app.Version && app.Type == apps.TypeCompose {
-						// 版本和目录一样：看镜像仓库里同一个标签有没有新构建、上游有没有新大版本。
+						// 版本和目录一样：看镜像仓库里同一个标签有没有新构建、上游有没有新版本（同一大版本里的或新的大版本）。
 						n := s.appRegistry.CheckImages(ctx, app.Images(), digests)
-						v.Rebuilt, v.Remote, v.Upstream = n.Rebuilt, n.Remote, n.Major
+						v.Rebuilt, v.Remote, v.Upstream, v.Newer = n.Rebuilt, n.Remote, n.Major, n.Newer
 					}
 				}
 				out[i].Installed = append(out[i].Installed, v)

@@ -515,6 +515,7 @@ function Installed({ byName }: { byName: Map<string, AppItem> }) {
                           <span className="mono">{r.version}</span>
                           {r.update && <span className="badge accent" style={{ marginLeft: 6 }} title={app?.upgrade?.note ? ts(app.upgrade.note) : undefined}><ArrowUpCircle />{t("可更新到 {v}", { v: r.update })}</span>}
                           {r.rebuilt && <span className="badge accent" style={{ marginLeft: 6 }} title={t("同一个镜像标签在仓库里有了新的构建（通常是小版本或安全修复），更新会重新拉取并重建容器。")}><ArrowUpCircle />{t("镜像有新构建")}</span>}
+                          {r.newer && <span className="badge neutral" style={{ marginLeft: 6 }} title={t("镜像仓库里已经有这个版本，但目录还没收录：等 Hostower 的下一个版本收录后，这里就能一键更新。急用的话可以在容器页按镜像更新。")}>{t("上游有新版本 {v}", { v: r.newer })}</span>}
                           {r.upstream && <span className="badge neutral" style={{ marginLeft: 6 }} title={t("镜像仓库里已经有这个大版本，但目录还没收录：要先确认能不能原地升级，Hostower 不会自动换过去。")}>{t("上游有新大版本 {v}", { v: r.upstream })}</span>}
                           {r.blocked && <span className="badge warn" style={{ marginLeft: 6 }} title={app?.upgrade?.note ? ts(app.upgrade.note) : undefined}><TriangleAlert />{t("新大版本 {v} 要手动迁移", { v: r.blocked })}</span>}
                         </td>

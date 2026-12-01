@@ -605,7 +605,7 @@ export interface AIConfig { provider: string; baseUrl?: string; model?: string; 
 export type AppType = "compose" | "npm" | "script" | "binary";
 export const isCliApp = (t: AppType) => t !== "compose";
 export interface AppRecord { app: string; version: string; type: AppType; instance: string; params?: Record<string, string>; bins?: string[]; envs?: string[]; config?: Record<string, string> }
-export interface AppInstalled extends AppRecord { containers: { name: string; state: string; status: string; ports: string }[]; update?: string; blocked?: string; rebuilt?: boolean; upstream?: string; known: boolean; guide?: AppGuide; panel?: AppPanel }
+export interface AppInstalled extends AppRecord { containers: { name: string; state: string; status: string; ports: string }[]; update?: string; blocked?: string; rebuilt?: boolean; upstream?: string; newer?: string; known: boolean; guide?: AppGuide; panel?: AppPanel }
 /** 所有者给实例设的面板地址（和服务端的 apps.PanelSetting 对应）：直接访问时覆盖端口、路径；完整地址；经由 SSH 隧道。 */
 export interface AppPanel { mode: "direct" | "url" | "ssh"; url?: string; port?: string; path?: string; localPort?: string }
 export interface HostApps { host: string; installed: AppInstalled[]; error?: string }
