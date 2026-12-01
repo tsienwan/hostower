@@ -22,14 +22,14 @@ const dict: Record<string, string> = {
     "Benutzername und E-Mail sind die bei der Installation angegebenen; das Passwort ist das gewählte App-Secret.",
   "在“网络”页给登录页的域名加一个反向代理站点（HTTPS），转到这个实例的端口；入口在别的主机上时转到这台主机的 Tailscale 地址。":
     "Legen Sie im Tab Netzwerk eine Reverse-Proxy-Seite (HTTPS) für die Anmeldedomain an, die auf den Port dieser Instanz weiterleitet; ist der Einstieg ein anderer Host, leiten Sie auf die Tailscale-Adresse dieses Hosts.",
-  "用浏览器打开登录页的域名，用户名加密码登录，再在“设置”里绑定动态码和 Passkey。绑定时要输的验证码不发邮件，写在实例目录的 config/notification.txt 里，在主机的“文件”页打开它就能看到。":
-    "Öffnen Sie die Anmeldedomain im Browser, melden Sie sich mit Benutzername und Passwort an und richten Sie dann unter „Einstellungen“ Einmalcodes und eine Passkey ein. Der dabei verlangte Bestätigungscode kommt nicht per Mail, sondern steht in config/notification.txt im Instanzverzeichnis; öffnen Sie ihn im Tab Dateien des Hosts.",
+  "用浏览器打开登录页的域名，用户名加密码登录，再在“设置”里绑定动态码和 Passkey。绑定时要输的验证码不发邮件，写在容器里的 /config/notification.txt：这个文件只有 root 能读，在主机的终端里运行 sudo docker exec {a} cat /config/notification.txt 查看。":
+    "Öffnen Sie die Anmeldedomain im Browser, melden Sie sich mit Benutzername und Passwort an und richten Sie dann unter „Einstellungen“ Einmalcodes und eine Passkey ein. Der dabei verlangte Bestätigungscode kommt nicht per Mail, sondern steht in /config/notification.txt im Container, die nur root lesen kann; zeigen Sie ihn mit sudo docker exec {a} cat /config/notification.txt in einem Terminal auf dem Host an.",
   "在“已安装”里点“配置”：选登录要求、要不要用 Passkey 直接登录、登记接入的应用（OIDC）。":
     "Klicken Sie unter „Installiert“ auf „Konfigurieren“: Anmeldeanforderung wählen, festlegen, ob eine Passkey allein genügt, und angebundene Apps (OIDC) eintragen.",
   "不支持 OIDC 的应用：在“网络”页它的站点上打开“需要登录”，填这个实例的地址和端口。":
     "Apps ohne OIDC: Schalten Sie an ihrer Seite im Tab Netzwerk „Anmeldung erforderlich“ ein und tragen Sie Adresse und Port dieser Instanz ein.",
-  "用浏览器打开登录页的域名登录。绑定动态码、Passkey 时要输的验证码写在实例目录的 config/notification.txt 里。":
-    "Öffnen Sie die Anmeldedomain im Browser, um sich anzumelden. Der Bestätigungscode beim Einrichten von Einmalcodes oder Passkeys steht in config/notification.txt im Instanzverzeichnis.",
+  "用浏览器打开登录页的域名登录。绑定动态码、Passkey 时要输的验证码不发邮件，在主机的终端里运行 sudo docker exec {a} cat /config/notification.txt 查看。":
+    "Öffnen Sie die Anmeldedomain im Browser, um sich anzumelden. Der Bestätigungscode beim Einrichten von Einmalcodes oder Passkeys kommt nicht per Mail; zeigen Sie ihn mit sudo docker exec {a} cat /config/notification.txt in einem Terminal auf dem Host an.",
   "登录要求只能是两步或一步":
     "Die Anmeldeanforderung kann nur zwei Schritte oder ein Schritt sein",
   "接入的应用最多 {a} 个":

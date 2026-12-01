@@ -352,7 +352,7 @@ Installez **Authelia** (connexion unifiée) depuis le catalogue d’applications
 
 1. À l’installation, saisissez le domaine de la page de connexion (par exemple `auth.example.com`), un nom d’utilisateur et une adresse e-mail, et choisissez un secret d’application comme mot de passe. Les sites qui l’utilisent doivent être sous son domaine parent (`example.com`) pour partager l’état de connexion.
 2. Dans l’onglet Réseau, ajoutez un site en proxy inverse (HTTPS) pour le domaine de connexion, vers le port d’Authelia. Si l’entrée et Authelia sont sur des hôtes différents, visez l’adresse Tailscale de cet hôte et réglez l’adresse d’écoute d’Authelia sur `0.0.0.0`.
-3. Ouvrez la page de connexion, connectez-vous avec nom d’utilisateur et mot de passe, puis ajoutez des codes à usage unique et une passkey dans ses « Paramètres ». Le code de vérification demandé alors n’est pas envoyé par e-mail : il est écrit dans `config/notification.txt` du dossier de l’instance, que vous pouvez ouvrir depuis l’onglet Fichiers de l’hôte.
+3. Ouvrez la page de connexion, connectez-vous avec nom d’utilisateur et mot de passe, puis ajoutez des codes à usage unique et une passkey dans ses « Paramètres ». Le code de vérification demandé alors n’est pas envoyé par e-mail : voir la question suivante pour le lire.
 4. Dans « Installées », cliquez sur « Connexion unifiée » sur la ligne d’Authelia : choisissez l’exigence de connexion (deux étapes par défaut : mot de passe et code à usage unique, ou mot de passe et passkey ; une étape est aussi possible), si une passkey seule suffit, et enregistrez les applications connectées.
 
 Il y a deux façons de connecter une application :
@@ -361,6 +361,21 @@ Il y a deux façons de connecter une application :
 - **L’application ne prend pas en charge OIDC** (comme 3x-ui) : dans l’onglet Réseau, activez « Connexion requise » sur son site et indiquez l’adresse et le port d’Authelia. Les visiteurs non connectés sont renvoyés vers la page de connexion ; listez les chemins utilisés par des clients, comme les liens d’abonnement, WebDAV et les liens de partage, dans « Chemins sans connexion ». Le mot de passe propre à l’application reste en place, donc vous vous connectez deux fois, mais un inconnu ne voit même pas la page de connexion de l’application.
 
 Les modifications de la connexion unifiée sont approuvées comme des opérations à haut risque (vous vous vérifiez à nouveau en approuvant), car elles décident qui peut se connecter à quels sites et applications. Les nouveaux réglages sont d’abord validés dans le conteneur et ne s’appliquent que s’ils passent ; sinon rien ne change. Si Authelia s’arrête ou dysfonctionne, les sites à connexion requise ne s’ouvrent plus (rien n’est laissé passer), tandis que les modes de connexion propres au panneau restent utilisables : ne laissez donc pas l’authentification unique comme seul mode de connexion du panneau.
+
+### Authelia demande un code de vérification pour ajouter des codes à usage unique ou une passkey, mais aucun e-mail n’arrive
+
+L’Authelia du catalogue n’envoie pas d’e-mail : les notifications qui partiraient normalement par e-mail, dont ce code, sont écrites dans `/config/notification.txt` à l’intérieur du conteneur.
+
+1. Dans les « Paramètres » d’Authelia, cliquez sur « Ajouter » et attendez que la page indique qu’un code a été envoyé. C’est seulement à ce moment qu’il est écrit ; avant, le fichier est vide.
+2. Exécutez dans un terminal de l’hôte (remplacez `authelia` par le nom de votre instance) :
+
+   ```bash
+   sudo docker exec authelia cat /config/notification.txt
+   ```
+
+3. La chaîne entre les deux lignes de tirets est le code ; saisissez-la sur la page. Il ne sert qu’une fois et expire au bout de quelques minutes ; si vous en renvoyez un, lisez le bloc le plus récent en fin de fichier.
+
+Le conteneur écrit ce fichier en tant que root et seul root peut le lire : l’onglet Fichiers de l’hôte ne peut donc pas l’ouvrir, utilisez la commande ci-dessus. En cas de doute, le lien de révocation de la notification annule le code, et vous pouvez en demander un nouveau.
 
 ### Fail2ban peut-il me bannir, moi ou Hostower ?
 

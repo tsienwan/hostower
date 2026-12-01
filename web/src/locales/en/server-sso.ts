@@ -22,14 +22,14 @@ const dict: Record<string, string> = {
     "The username and email are the ones entered at install time; the password is the chosen app secret.",
   "在“网络”页给登录页的域名加一个反向代理站点（HTTPS），转到这个实例的端口；入口在别的主机上时转到这台主机的 Tailscale 地址。":
     "On the Network tab, add a reverse-proxy site (HTTPS) for the sign-in domain that forwards to this instance's port; if the entry point is another host, forward to this host's Tailscale address.",
-  "用浏览器打开登录页的域名，用户名加密码登录，再在“设置”里绑定动态码和 Passkey。绑定时要输的验证码不发邮件，写在实例目录的 config/notification.txt 里，在主机的“文件”页打开它就能看到。":
-    "Open the sign-in domain in a browser, sign in with username and password, then add a one-time code app and a passkey under “Settings”. The verification code asked for while adding them is not emailed: it is written to config/notification.txt in the instance directory; open it from the host's Files tab.",
+  "用浏览器打开登录页的域名，用户名加密码登录，再在“设置”里绑定动态码和 Passkey。绑定时要输的验证码不发邮件，写在容器里的 /config/notification.txt：这个文件只有 root 能读，在主机的终端里运行 sudo docker exec {a} cat /config/notification.txt 查看。":
+    "Open the sign-in domain in a browser, sign in with username and password, then add a one-time code app and a passkey under “Settings”. The verification code asked for while adding them is not emailed: it is written to /config/notification.txt inside the container, which only root can read; view it by running sudo docker exec {a} cat /config/notification.txt in a terminal on the host.",
   "在“已安装”里点“配置”：选登录要求、要不要用 Passkey 直接登录、登记接入的应用（OIDC）。":
     "In “Installed”, click “Configure”: choose the sign-in requirement, whether a passkey alone can sign in, and register connected apps (OIDC).",
   "不支持 OIDC 的应用：在“网络”页它的站点上打开“需要登录”，填这个实例的地址和端口。":
     "Apps without OIDC: turn on “Require sign-in” on their site in the Network tab and enter this instance's address and port.",
-  "用浏览器打开登录页的域名登录。绑定动态码、Passkey 时要输的验证码写在实例目录的 config/notification.txt 里。":
-    "Open the sign-in domain in a browser to sign in. The verification code asked for when adding a one-time code app or passkey is written to config/notification.txt in the instance directory.",
+  "用浏览器打开登录页的域名登录。绑定动态码、Passkey 时要输的验证码不发邮件，在主机的终端里运行 sudo docker exec {a} cat /config/notification.txt 查看。":
+    "Open the sign-in domain in a browser to sign in. The verification code asked for when adding a one-time code app or passkey is not emailed; view it by running sudo docker exec {a} cat /config/notification.txt in a terminal on the host.",
   "登录要求只能是两步或一步":
     "The sign-in requirement can only be two steps or one step",
   "接入的应用最多 {a} 个":

@@ -352,7 +352,7 @@ Installieren Sie **Authelia** (einheitliche Anmeldung) aus dem App-Katalog, dann
 
 1. Geben Sie bei der Installation die Domain der Anmeldeseite (zum Beispiel `auth.example.com`), einen Benutzernamen und eine E-Mail an und wählen Sie ein App-Secret als Passwort. Seiten, die es nutzen, müssen unter der übergeordneten Domain (`example.com`) liegen, damit der Anmeldestatus gilt.
 2. Legen Sie im Tab Netzwerk eine Reverse-Proxy-Seite (HTTPS) für die Anmeldedomain an, die auf den Port von Authelia weiterleitet. Liegen Einstieg und Authelia auf verschiedenen Hosts, leiten Sie auf die Tailscale-Adresse dieses Hosts weiter und setzen die Listen-Adresse von Authelia auf `0.0.0.0`.
-3. Öffnen Sie die Anmeldeseite, melden Sie sich mit Benutzername und Passwort an und richten Sie unter deren „Einstellungen“ Einmalcodes und eine Passkey ein. Der dabei verlangte Bestätigungscode kommt nicht per Mail, sondern steht in `config/notification.txt` im Instanzverzeichnis; Sie können die Datei im Tab Dateien des Hosts öffnen.
+3. Öffnen Sie die Anmeldeseite, melden Sie sich mit Benutzername und Passwort an und richten Sie unter deren „Einstellungen“ Einmalcodes und eine Passkey ein. Der dabei verlangte Bestätigungscode kommt nicht per Mail, sondern wird in eine Datei geschrieben; wie Sie ihn lesen, steht in der nächsten Frage.
 4. Klicken Sie unter „Installiert“ in der Zeile von Authelia auf „Einheitliche Anmeldung“: Wählen Sie die Anmeldeanforderung (standardmäßig zwei Schritte: Passwort plus Einmalcode oder Passwort plus Passkey; ein Schritt ist auch möglich), ob eine Passkey allein genügt, und tragen Sie die angebundenen Apps ein.
 
 Es gibt zwei Wege, eine App anzubinden:
@@ -361,6 +361,21 @@ Es gibt zwei Wege, eine App anzubinden:
 - **Die App unterstützt kein OIDC** (etwa 3x-ui): Schalten Sie im Tab Netzwerk an ihrer Seite „Anmeldung erforderlich“ ein und tragen Sie Adresse und Port von Authelia ein. Nicht angemeldete Besucher landen auf der Anmeldeseite; Pfade, die Clients nutzen, etwa Abo-Links, WebDAV und Freigabelinks, tragen Sie unter „Pfade ohne Anmeldung“ ein. Das eigene Passwort der App bleibt bestehen, Sie melden sich also zweimal an, aber Fremde sehen nicht einmal die Anmeldeseite der App.
 
 Änderungen an der einheitlichen Anmeldung werden wie Hochrisiko-Operationen freigegeben (Sie bestätigen sich bei der Freigabe erneut), denn sie legen fest, wer sich bei welchen Seiten und Apps anmelden kann. Neue Einstellungen werden zuerst im Container geprüft und gelten nur, wenn sie bestehen; sonst bleibt alles, wie es ist. Fällt Authelia aus oder hat Probleme, öffnen sich Seiten mit Anmeldepflicht nicht mehr (es wird nichts durchgelassen), während die eigenen Anmeldewege des Panels weiter funktionieren – lassen Sie Single Sign-on deshalb nicht als einzigen Anmeldeweg des Panels übrig.
+
+### Authelia verlangt beim Einrichten von Einmalcodes oder Passkeys einen Bestätigungscode, aber es kommt keine Mail
+
+Das Authelia aus dem App-Katalog verschickt keine Mails: Benachrichtigungen, die sonst per Mail kämen, auch dieser Code, werden in `/config/notification.txt` im Container geschrieben.
+
+1. Klicken Sie in den „Einstellungen“ von Authelia auf „Hinzufügen“ und warten Sie, bis die Seite meldet, dass ein Code gesendet wurde. Erst dann wird er geschrieben; vorher ist die Datei leer.
+2. Führen Sie in einem Terminal auf dem Host aus (`authelia` durch Ihren Instanznamen ersetzen):
+
+   ```bash
+   sudo docker exec authelia cat /config/notification.txt
+   ```
+
+3. Die Zeichenfolge zwischen den beiden gestrichelten Linien ist der Code; geben Sie ihn auf der Seite ein. Er gilt einmal und läuft nach wenigen Minuten ab; wenn Sie einen neuen anfordern, lesen Sie den neuesten Block am Ende der Datei.
+
+Der Container schreibt die Datei als root, und nur root kann sie lesen; im Tab Dateien des Hosts lässt sie sich daher nicht öffnen, nutzen Sie den Befehl oben. Wenn Sie unsicher sind, macht der Widerrufslink in der Benachrichtigung den Code ungültig, und Sie können einen neuen anfordern.
 
 ### Kann Fail2ban mich oder Hostower aussperren?
 

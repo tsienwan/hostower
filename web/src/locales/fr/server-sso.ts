@@ -22,14 +22,14 @@ const dict: Record<string, string> = {
     "Le nom d’utilisateur et l’e-mail sont ceux saisis à l’installation ; le mot de passe est le secret d’application choisi.",
   "在“网络”页给登录页的域名加一个反向代理站点（HTTPS），转到这个实例的端口；入口在别的主机上时转到这台主机的 Tailscale 地址。":
     "Dans l’onglet Réseau, ajoutez un site en proxy inverse (HTTPS) pour le domaine de connexion vers le port de cette instance ; si l’entrée est un autre hôte, visez l’adresse Tailscale de cet hôte.",
-  "用浏览器打开登录页的域名，用户名加密码登录，再在“设置”里绑定动态码和 Passkey。绑定时要输的验证码不发邮件，写在实例目录的 config/notification.txt 里，在主机的“文件”页打开它就能看到。":
-    "Ouvrez le domaine de connexion dans un navigateur, connectez-vous avec nom d’utilisateur et mot de passe, puis ajoutez des codes à usage unique et une passkey dans « Paramètres ». Le code de vérification demandé alors n’est pas envoyé par e-mail : il est écrit dans config/notification.txt du dossier de l’instance ; ouvrez-le depuis l’onglet Fichiers de l’hôte.",
+  "用浏览器打开登录页的域名，用户名加密码登录，再在“设置”里绑定动态码和 Passkey。绑定时要输的验证码不发邮件，写在容器里的 /config/notification.txt：这个文件只有 root 能读，在主机的终端里运行 sudo docker exec {a} cat /config/notification.txt 查看。":
+    "Ouvrez le domaine de connexion dans un navigateur, connectez-vous avec nom d’utilisateur et mot de passe, puis ajoutez des codes à usage unique et une passkey dans « Paramètres ». Le code de vérification demandé alors n’est pas envoyé par e-mail : il est écrit dans /config/notification.txt à l’intérieur du conteneur, lisible seulement par root ; affichez-le en exécutant sudo docker exec {a} cat /config/notification.txt dans un terminal de l’hôte.",
   "在“已安装”里点“配置”：选登录要求、要不要用 Passkey 直接登录、登记接入的应用（OIDC）。":
     "Dans « Installées », cliquez sur « Configurer » : choisissez l’exigence de connexion, si une passkey seule suffit, et enregistrez les applications connectées (OIDC).",
   "不支持 OIDC 的应用：在“网络”页它的站点上打开“需要登录”，填这个实例的地址和端口。":
     "Applications sans OIDC : activez « Connexion requise » sur leur site dans l’onglet Réseau et indiquez l’adresse et le port de cette instance.",
-  "用浏览器打开登录页的域名登录。绑定动态码、Passkey 时要输的验证码写在实例目录的 config/notification.txt 里。":
-    "Ouvrez le domaine de connexion dans un navigateur pour vous connecter. Le code de vérification demandé lors de l’ajout d’un code à usage unique ou d’une passkey est écrit dans config/notification.txt du dossier de l’instance.",
+  "用浏览器打开登录页的域名登录。绑定动态码、Passkey 时要输的验证码不发邮件，在主机的终端里运行 sudo docker exec {a} cat /config/notification.txt 查看。":
+    "Ouvrez le domaine de connexion dans un navigateur pour vous connecter. Le code de vérification demandé lors de l’ajout d’un code à usage unique ou d’une passkey n’est pas envoyé par e-mail ; affichez-le en exécutant sudo docker exec {a} cat /config/notification.txt dans un terminal de l’hôte.",
   "登录要求只能是两步或一步":
     "L’exigence de connexion ne peut être que deux étapes ou une étape",
   "接入的应用最多 {a} 个":
