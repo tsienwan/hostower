@@ -1764,9 +1764,9 @@ button.tag:hover { background: color-mix(in srgb, var(--text) 10%, transparent);
 .auth.auth-split { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); place-items: stretch; padding: 0; overflow: hidden; }
 .auth-art { position: relative; overflow: hidden; background: #0a0e1a; color: #fff; padding: 48px 52px; display: flex; flex-direction: column; justify-content: space-between; min-height: 100%; }
 .auth-orb { position: absolute; border-radius: 50%; pointer-events: none; }
-.auth-o1 { width: 520px; height: 520px; right: -170px; top: -150px; background: radial-gradient(circle at 35% 35%, #9d7dff, #3b2d8a 55%, transparent 70%); opacity: 0.85; }
-.auth-o2 { width: 440px; height: 440px; left: -150px; bottom: -180px; background: radial-gradient(circle at 60% 40%, #3fe3d0, #0d5a62 55%, transparent 70%); opacity: 0.55; }
-.auth-o3 { width: 220px; height: 220px; left: 46%; top: 44%; background: radial-gradient(circle, #74b4ff, transparent 70%); opacity: 0.35; }
+.auth-o1 { width: max(520px, 44vw); height: max(520px, 44vw); right: max(-170px, -13vw); top: max(-150px, -12vw); background: radial-gradient(circle at 35% 35%, #9d7dff, #3b2d8a 55%, transparent 70%); opacity: 0.85; }
+.auth-o2 { width: max(440px, 36vw); height: max(440px, 36vw); left: max(-150px, -11vw); bottom: max(-180px, -14vw); background: radial-gradient(circle at 60% 40%, #3fe3d0, #0d5a62 55%, transparent 70%); opacity: 0.55; }
+.auth-o3 { width: max(220px, 17vw); height: max(220px, 17vw); left: 46%; top: 44%; background: radial-gradient(circle, #74b4ff, transparent 70%); opacity: 0.35; }
 .auth-art-brand, .auth-mobile-brand { position: relative; display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; letter-spacing: 0.02em; }
 .auth-art-brand i, .auth-mobile-brand i { width: 26px; height: 26px; border-radius: 8px; background: currentColor; position: relative; display: inline-block; flex: none; }
 .auth-art-brand i::after { content: ""; position: absolute; inset: 7px; border-radius: 3px; background: #0a0e1a; }
