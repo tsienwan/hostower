@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Fingerprint, KeyRound, Languages, LogIn, Smartphone, TriangleAlert } from "lucide-react";
 import { api, type Bootstrap, type LoginMethod } from "../api";
 import { loadBoot } from "../store";
-import { Logo, ThemeSwitch } from "../fx";
+import { ThemeSwitch } from "../fx";
 import { Select } from "../controls";
 import { languages, langSetting, setLang, useT, type LangMode } from "../i18n";
 
@@ -84,16 +84,28 @@ export function Login({ boot }: { boot: Bootstrap }) {
     return <button key={m} className={cls} disabled={busy} onClick={() => { setShown("password"); setError(""); }}><KeyRound />{t("使用密码登录")}</button>;
   };
 
+  // 分栏布局，和统一登录（Authelia）的登录界面是同一套样式。没登录的人也看得到这一页，
+  // 所以左边只显示域名和中性的欢迎语，不介绍这是什么系统、管着什么。
   return (
-    <div className="auth">
+    <div className="auth auth-split">
+      <aside className="auth-art" aria-hidden="true">
+        <div className="auth-orb auth-o1" /><div className="auth-orb auth-o2" /><div className="auth-orb auth-o3" />
+        <div className="auth-art-brand"><i />{window.location.hostname}</div>
+        <div className="auth-art-big">
+          <h2>{t("欢迎回来")}<br /><span>{t("请先验证身份")}</span></h2>
+          <p>{t("继续之前，需要确认是你本人。")}</p>
+        </div>
+        <div />
+      </aside>
+      <main className="auth-pane">
       {themeCorner}
-      <div className="card auth-card">
-        <Logo size={44} />
+      <div className="auth-card">
+        <div className="auth-mobile-brand"><i />{window.location.hostname}</div>
         <div className="col">
-          <h1>{t("登录 Hostower")}</h1>
+          <h1>{t("登录")}</h1>
           {ticket
             ? <p className="dim">{t("这个账号绑定了动态码。打开验证器 App，输入现在显示的 6 位数字。")}</p>
-            : <p className="dim">{t("每一步变更都经过风险判定和人的批准")}</p>}
+            : <p className="dim">{t("用你的账号继续")}</p>}
         </div>
 
         {ticket ? (
@@ -158,6 +170,7 @@ export function Login({ boot }: { boot: Bootstrap }) {
           <LoginLang />
         </div>
       </div>
+      </main>
     </div>
   );
 }

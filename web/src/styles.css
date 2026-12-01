@@ -1756,3 +1756,32 @@ button.tag:hover { background: color-mix(in srgb, var(--text) 10%, transparent);
 .quota-mini { min-width: 96px; margin-top: 4px; }
 .traffic-chart { display: flex; flex-direction: column; gap: 6px; }
 .traffic-chart svg { display: block; }
+
+/* =====================================================================
+   登录页：分栏布局（和统一登录的登录界面 src/portal 是同一套样式）。
+   左边品牌区始终是深色；右边表单跟随面板的浅色、深色主题。窄屏收起品牌区。
+   ===================================================================== */
+.auth.auth-split { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); place-items: stretch; padding: 0; overflow: hidden; }
+.auth-art { position: relative; overflow: hidden; background: #0a0e1a; color: #fff; padding: 48px 52px; display: flex; flex-direction: column; justify-content: space-between; min-height: 100%; }
+.auth-orb { position: absolute; border-radius: 50%; pointer-events: none; }
+.auth-o1 { width: 520px; height: 520px; right: -170px; top: -150px; background: radial-gradient(circle at 35% 35%, #9d7dff, #3b2d8a 55%, transparent 70%); opacity: 0.85; }
+.auth-o2 { width: 440px; height: 440px; left: -150px; bottom: -180px; background: radial-gradient(circle at 60% 40%, #3fe3d0, #0d5a62 55%, transparent 70%); opacity: 0.55; }
+.auth-o3 { width: 220px; height: 220px; left: 46%; top: 44%; background: radial-gradient(circle, #74b4ff, transparent 70%); opacity: 0.35; }
+.auth-art-brand, .auth-mobile-brand { position: relative; display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; letter-spacing: 0.02em; }
+.auth-art-brand i, .auth-mobile-brand i { width: 26px; height: 26px; border-radius: 8px; background: currentColor; position: relative; display: inline-block; flex: none; }
+.auth-art-brand i::after { content: ""; position: absolute; inset: 7px; border-radius: 3px; background: #0a0e1a; }
+.auth-mobile-brand i::after { content: ""; position: absolute; inset: 7px; border-radius: 3px; background: var(--surface-solid); }
+.auth-mobile-brand { display: none; color: var(--text); }
+.auth-art-big { position: relative; }
+.auth-art-big h2 { margin: 0; font-size: clamp(30px, 3.4vw, 44px); line-height: 1.22; font-weight: 600; letter-spacing: 0.01em; color: #fff; }
+.auth-art-big h2 span { background: linear-gradient(90deg, #9fc9ff, #c3b2ff 50%, #7ff0e2); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.auth-art-big p { margin: 18px 0 0; color: #98a3bd; font-size: 14.5px; line-height: 1.8; max-width: 380px; }
+.auth-pane { position: relative; display: flex; align-items: center; justify-content: center; padding: 48px 24px; overflow: auto; background: var(--surface-solid); }
+.auth-split .auth-card { width: min(380px, 100%); padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; backdrop-filter: none; animation: none; }
+.auth-split .auth-card h1 { font-size: 26px; }
+@media (max-width: 860px) {
+  .auth.auth-split { grid-template-columns: 1fr; overflow: auto; }
+  .auth-art { display: none; }
+  .auth-mobile-brand { display: flex; margin-bottom: 8px; }
+  .auth-pane { padding: 64px 20px 24px; align-items: flex-start; }
+}
