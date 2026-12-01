@@ -64,11 +64,6 @@ button, input { font: inherit; color: inherit; }
 .pt-o1 { width: max(520px, 44vw); height: max(520px, 44vw); right: max(-170px, -13vw); top: max(-150px, -12vw); background: radial-gradient(circle at 35% 35%, #9d7dff, #3b2d8a 55%, transparent 70%); opacity: 0.85; }
 .pt-o2 { width: max(440px, 36vw); height: max(440px, 36vw); left: max(-150px, -11vw); bottom: max(-180px, -14vw); background: radial-gradient(circle at 60% 40%, #3fe3d0, #0d5a62 55%, transparent 70%); opacity: 0.55; }
 .pt-o3 { width: max(220px, 17vw); height: max(220px, 17vw); left: 46%; top: 44%; background: radial-gradient(circle, #74b4ff, transparent 70%); opacity: 0.35; }
-.pt-brand, .pt-mobile-brand { position: relative; display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; letter-spacing: 0.02em; }
-.pt-brand i, .pt-mobile-brand i { width: 26px; height: 26px; border-radius: 8px; background: currentColor; position: relative; display: inline-block; }
-.pt-brand i::after { content: ""; position: absolute; inset: 7px; border-radius: 3px; background: #0a0e1a; }
-.pt-mobile-brand i::after { content: ""; position: absolute; inset: 7px; border-radius: 3px; background: var(--panel); }
-.pt-mobile-brand { display: none; margin-bottom: 28px; color: var(--text); }
 .pt-big { position: relative; }
 .pt-big h1 { margin: 0; font-size: clamp(30px, 3.4vw, 44px); line-height: 1.22; font-weight: 600; letter-spacing: 0.01em; }
 .pt-big h1 span { background: linear-gradient(90deg, #9fc9ff, #c3b2ff 50%, #7ff0e2); -webkit-background-clip: text; background-clip: text; color: transparent; }
@@ -153,6 +148,25 @@ button, input { font: inherit; color: inherit; }
 @media (max-width: 860px) {
   .pt-shell { grid-template-columns: 1fr; }
   .pt-art { display: none; }
-  .pt-mobile-brand { display: flex; }
   .pt-main { padding: 36px 20px 20px; }
 }
+
+/* 品牌区的光晕：光斑模糊成色团、各自缓慢漂移；上面一层毛玻璃，再加极淡的颗粒，像磨砂玻璃后面透出的光。
+   动画只动 transform；系统设置了“减少动态效果”时不动。 */
+.pt-art { justify-content: center; isolation: isolate; }
+.pt-orb { z-index: 0; filter: blur(30px); will-change: transform; }
+.pt-o1 { animation: pt-drift-1 26s ease-in-out infinite alternate; }
+.pt-o2 { animation: pt-drift-2 32s ease-in-out infinite alternate; }
+.pt-o3 { animation: pt-drift-3 22s ease-in-out infinite alternate; opacity: 0.5; }
+@keyframes pt-drift-1 { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(-7%, 9%, 0) scale(1.08); } }
+@keyframes pt-drift-2 { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(10%, -8%, 0) scale(1.12); } }
+@keyframes pt-drift-3 { 0% { transform: translate3d(0, 0, 0) scale(1); } 50% { transform: translate3d(45%, -35%, 0) scale(1.35); } 100% { transform: translate3d(-35%, 25%, 0) scale(0.9); } }
+.pt-art::after {
+  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  -webkit-backdrop-filter: blur(40px) saturate(150%); backdrop-filter: blur(40px) saturate(150%);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.06), rgba(10, 14, 26, 0.18) 45%, rgba(10, 14, 26, 0.5));
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.06);
+}
+.pt-art::before { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0.08; mix-blend-mode: overlay; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>"); }
+.pt-big { z-index: 3; }
+@media (prefers-reduced-motion: reduce) { .pt-orb { animation: none; } }

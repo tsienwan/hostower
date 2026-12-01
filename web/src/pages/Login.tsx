@@ -85,22 +85,19 @@ export function Login({ boot }: { boot: Bootstrap }) {
   };
 
   // 分栏布局，和统一登录（Authelia）的登录界面是同一套样式。没登录的人也看得到这一页，
-  // 所以只有一个中性的标识和欢迎语，不显示域名，也不介绍这是什么系统、管着什么。
+  // 所以只有中性的欢迎语：不显示标识和域名，也不介绍这是什么系统、管着什么。
   return (
     <div className="auth auth-split">
       <aside className="auth-art" aria-hidden="true">
         <div className="auth-orb auth-o1" /><div className="auth-orb auth-o2" /><div className="auth-orb auth-o3" />
-        <div className="auth-art-brand"><i /></div>
         <div className="auth-art-big">
           <h2>{t("欢迎回来")}<br /><span>{t("请先验证身份")}</span></h2>
           <p>{t("继续之前，需要确认是你本人。")}</p>
         </div>
-        <div />
       </aside>
       <main className="auth-pane">
       {themeCorner}
       <div className="auth-card">
-        <div className="auth-mobile-brand" aria-hidden="true"><i /></div>
         <div className="col">
           <h1>{t("登录")}</h1>
           {ticket

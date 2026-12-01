@@ -41,16 +41,13 @@ function Shell({ children, wide }: { cfg?: PortalConfig | null; children: ReactN
     <div className="pt-shell">
       <aside className="pt-art" aria-hidden="true">
         <div className="pt-orb pt-o1" /><div className="pt-orb pt-o2" /><div className="pt-orb pt-o3" />
-        <div className="pt-brand"><i /></div>
         <div className="pt-big">
           <h1>{t("欢迎回来")}<br /><span>{t("请先验证身份")}</span></h1>
           <p>{t("继续之前，需要确认是你本人。")}</p>
         </div>
-        <div />
       </aside>
       <main className="pt-main">
         <div className={"pt-form" + (wide ? " wide" : "")}>
-          <div className="pt-mobile-brand" aria-hidden="true"><i /></div>
           {children}
         </div>
       </main>
