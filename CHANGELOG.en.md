@@ -4,6 +4,13 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.8.2
+
+### Improved
+
+- The panel and unified sign-in pages show only a neutral mark in the top-left corner, no longer the domain or IP address.
+- The light spots on the left of the sign-in pages scale with the window, so on large screens they no longer sit only in the corners.
+
 ## v0.8.1
 
 ### Improved
