@@ -4,6 +4,13 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.8.3
+
+### Improved
+
+- The light spots on the left of the sign-in pages become a flowing glow: soft colour blobs that drift slowly behind a frosted-glass layer with a faint grain. They stay still when the system asks for reduced motion. The panel and unified sign-in pages match.
+- The sign-in pages no longer show any mark in the top-left corner.
+
 ## v0.8.2
 
 ### Improved
