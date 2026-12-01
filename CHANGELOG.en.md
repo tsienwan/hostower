@@ -4,6 +4,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.8.1
+
+### Improved
+
+- The panel's sign-in page uses the same split layout as the unified sign-in page: a dark brand area on the left and the form on the right, with only the form on narrow screens. Its wording is now neutral and shows only the domain, no longer “Sign in to Hostower” or a description of the panel.
+
 ## v0.8.0
 
 ### Added
