@@ -297,7 +297,7 @@ type CommandSpec struct {
 	Commands map[string]string
 	Intent   string
 	Snippet  string     // 来源 Snippet 及其版本，仅用于留痕
-	Declared risk.Level // Snippet 声明的等级
+	Declared risk.Level // 提交时声明的等级（Snippet 的声明，或面板功能固定的等级）；只参与取最高
 	Strategy Strategy
 	Input    *Input // 送进标准输入的凭据或上传文件
 }
@@ -308,7 +308,7 @@ func (k *Kernel) Assess(h inventory.Host, command string, declared risk.Level) (
 	lvl, bump := risk.Final(v.Level, declared, h.Sensitivity)
 	fs := v.Findings
 	if declared > v.Level {
-		fs = append(fs, risk.Finding{Level: declared, Rule: "snippet.declared", Reason: "Snippet 声明的等级"})
+		fs = append(fs, risk.Finding{Level: declared, Rule: "snippet.declared", Reason: "提交时声明的等级"})
 	}
 	if bump != nil {
 		fs = append(fs, *bump)

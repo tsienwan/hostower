@@ -66,6 +66,7 @@ const dict: Record<string, string> = {
   // ---------- 判级理由 ----------
   "交互终端里的命令无法逐条判级": "Les commandes d'un terminal interactif ne peuvent pas être classées une à une",
   "Snippet 声明的等级": "Niveau déclaré par le Snippet",
+  "提交时声明的等级": "Niveau déclaré à la soumission",
   "高敏感主机上的写操作升一级": "Les écritures sur un hôte à sensibilité élevée montent d'un niveau",
   "空命令": "Commande vide",
   "没有可执行的命令": "Aucune commande à exécuter",

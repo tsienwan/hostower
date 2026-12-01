@@ -66,6 +66,7 @@ const dict: Record<string, string> = {
   // ---------- Begründungen der Einstufung ----------
   "交互终端里的命令无法逐条判级": "Befehle in einem interaktiven Terminal lassen sich nicht einzeln einstufen",
   "Snippet 声明的等级": "Vom Snippet deklarierte Stufe",
+  "提交时声明的等级": "Beim Einreichen deklarierte Stufe",
   "高敏感主机上的写操作升一级": "Schreibvorgänge auf einem hochsensiblen Host steigen eine Stufe auf",
   "空命令": "Leerer Befehl",
   "没有可执行的命令": "Kein ausführbarer Befehl",
