@@ -1,6 +1,6 @@
 // 主机的档位：让 AI（MCP 入口）提交的请求少等人批。所有人能看，只有所有者能在当场验证后改。
 import { useCallback, useEffect, useState } from "react";
-import { Gauge, TriangleAlert } from "lucide-react";
+import { Gauge, TriangleAlert, Zap } from "lucide-react";
 import { api, type HostTier, type Tier, type TierInfo } from "../api";
 import { askConfirm } from "../dialogs";
 import { fail, toast } from "../store";
@@ -8,6 +8,7 @@ import { Select } from "../controls";
 import { VerifyCancelled, withVerify } from "../verify";
 import { stamp } from "../ui";
 import { useT } from "../i18n";
+import { autoL1, setAutoL1 } from "../quick";
 
 // 键带“@@档位”：“审批”“自动”在别处另有译法（导航里的“审批”、开关里的“自动”）。
 export const tierNames: Record<Tier, string> = { ask: "审批@@档位", auto: "自动@@档位", full: "完全放开" };
@@ -23,6 +24,28 @@ export function TierSource({ h }: { h: HostTier }) {
   if (h.source === "local") return <span className="muted">{t("面板所在的主机：没单独设过时固定按审批")}</span>;
   if (h.source === "default") return <span className="muted">{t("跟随默认")}</span>;
   return <span className="muted">{h.by ? t("{by} 于 {at} 设定", { by: h.by, at: stamp(h.at!) }) : ""}</span>;
+}
+
+/** 自己发起的操作：提交以后怎么批。只存在这台设备上。 */
+export function OwnActionSettings() {
+  const t = useT();
+  const [on, setOn] = useState(autoL1);
+  const toggle = () => { setAutoL1(!on); setOn(!on); toast(!on ? t("L1 操作提交后会直接执行") : t("L1 操作提交后会先请你确认")); };
+  return (
+    <div className="card">
+      <div className="card-head"><Zap size={16} /><h2>{t("自己发起的操作")}</h2><span className="muted hide-sm">{t("只影响这台设备")}</span></div>
+      <div className="card-body col" style={{ gap: 12 }}>
+        <span className="dim">{t("在页面上提交操作以后不用再去请求页批准：L1（变更）可以提交后直接执行；L2（高危）就地弹出确认框，输入主机名、用 Passkey 或动态码验证身份后执行；L3 仍要到请求页逐项核对。审计里照常记下是谁批准的。AI 提交的请求不受影响，它们看下面主机的档位。")}</span>
+        <div className="row" style={{ alignItems: "flex-start", gap: 20 }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div className="setting-name">{t("L1 操作提交后直接执行")}</div>
+            <div className="setting-desc">{t("关掉时，L1 操作也会先弹出确认框。")}</div>
+          </div>
+          <button role="switch" aria-checked={on} aria-label={t("L1 操作提交后直接执行")} className={"switch" + (on ? " on" : "")} onClick={toggle}><span /></button>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export function TierSettings({ owner }: { owner: boolean }) {

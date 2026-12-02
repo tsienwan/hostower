@@ -4,6 +4,7 @@ import { Download, RefreshCw, ShieldAlert, TriangleAlert } from "lucide-react";
 import { api, type DockerStatus, type Req } from "./api";
 import { backAfterApproval, fail, useStore } from "./store";
 import { ts, useT } from "./i18n";
+import { afterSubmit } from "./quick";
 
 /** 服务端“安装 Docker”请求的意图（固定写法），用来在请求列表里认出它。 */
 const intents = ["安装 Docker 和 Docker Compose", "安装 Docker Compose"];
@@ -43,7 +44,7 @@ export function DockerSetup({ host, onReady }: { host: string; onReady?: (ready:
   const what = info.status.docker ? t("{host} 上有 Docker，但没有 Docker Compose v2（docker compose 命令）。", { host }) : t("{host} 上没有安装 Docker。", { host });
   const install = async () => {
     setBusy(true);
-    try { nav(`/requests/${(await api.installDocker(host)).id}`, { state: backAfterApproval }); } catch (e) { fail(e); } finally { setBusy(false); }
+    try { await afterSubmit(nav, [await api.installDocker(host)]); } catch (e) { fail(e); } finally { setBusy(false); }
   };
   return (
     <div className="note warn docker-setup">

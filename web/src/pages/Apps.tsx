@@ -7,7 +7,7 @@ import {
   ExternalLink, Globe, KeyRound, Link2, Rocket, Settings2, Shield, ShieldAlert, ShieldCheck, Sparkles, Square, SquareTerminal, Trash2, TriangleAlert,
 } from "lucide-react";
 import { api, isCliApp, type AIConfig, type AppAutoStatus, type AppActionName, type AppInstallTarget, type AppInstalled, type AppItem, type AppParam, type AppPlanResult, type HostApps, type Preview, type Req } from "../api";
-import { backAfterApproval, fail, toast, useRequestFinished, useStore } from "../store";
+import { fail, toast, useRequestFinished, useStore } from "../store";
 import { Empty, LevelBadge, Modal, ago } from "../ui";
 import { Select } from "../controls";
 import { PreviewPanel } from "../shared";
@@ -20,6 +20,7 @@ import { AppPanelDialog, panelEntry, panelLink, siteUrls, usePanelSites } from "
 import { EnvMatrix } from "./HostEnv";
 import { SSODialog } from "./SSO";
 import { AppSiteDialog } from "./Network";
+import { afterSubmit } from "../quick";
 
 const icons: Record<string, typeof Bot> = { bot: Bot, sparkles: Sparkles, activity: Activity, database: Database, network: Network, box: Box, shield: Shield, terminal: SquareTerminal };
 
@@ -228,8 +229,7 @@ function InstallDialog({ app, initialHost, onClose }: { app: AppItem; initialHos
       const r = await api.appInstall(body);
       const reqs = Array.isArray(r.requests) ? r.requests : [];
       if (r.error) toast(ts(r.error), "err");
-      if (reqs.length === 1) nav(`/requests/${reqs[0].id}`, { state: backAfterApproval });
-      else { toast(t("已提交 {n} 个请求", { n: reqs.length })); nav("/approvals", { state: backAfterApproval }); }
+      await afterSubmit(nav, reqs);
     } catch (e) { fail(e); } finally { setBusy(false); }
   };
   const saveSecret = async () => {
@@ -476,8 +476,7 @@ function Installed({ byName }: { byName: Map<string, AppItem> }) {
       const r = await api.appAction({ action, targets, removeOld: action === "update" && removeOld && hasCompose(keys) });
       const reqs = Array.isArray(r.requests) ? r.requests : [];
       setSel([]);
-      if (reqs.length === 1) nav(`/requests/${reqs[0].id}`, { state: backAfterApproval });
-      else { toast(t("已提交 {n} 个请求", { n: reqs.length })); nav("/approvals", { state: backAfterApproval }); }
+      await afterSubmit(nav, reqs);
     } catch (e) { fail(e); }
   };
   const ask = (action: AppActionName, keys: string[]) => (action === "uninstall" || action === "purge" ? setConfirm({ action, keys }) : run(action, keys));
@@ -686,7 +685,7 @@ export function AppUninstallDialog({ host, instance, onClose }: { host: string; 
         const r = await api.appAction({ action: purge ? "purge" : "uninstall", targets: [{ host, instance }] });
         onClose();
         const reqs = Array.isArray(r.requests) ? r.requests : [];
-        if (reqs[0]) nav(`/requests/${reqs[0].id}`, { state: backAfterApproval });
+        await afterSubmit(nav, reqs);
       } catch (e) { fail(e); }
     }} />
   );
@@ -745,7 +744,7 @@ export function AppConfigureDialog({ host, instance, onClose }: { host: string; 
       const r = await api.appConfigure(body);
       const reqs = Array.isArray(r.requests) ? r.requests : [];
       onClose();
-      if (reqs[0]) nav(`/requests/${reqs[0].id}`, { state: backAfterApproval });
+      await afterSubmit(nav, reqs);
     } catch (e) { fail(e); } finally { setBusy(false); }
   };
   const pv: Preview | null = preview?.targets ? { level: preview.level!, targets: preview.targets } : null;

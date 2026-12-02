@@ -6,13 +6,14 @@ import { askConfirm } from "../dialogs";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowUpCircle, Box, Copy, Download, FileText, Info, Pencil, Search, KeyRound, Layers, LogIn, Play, Plus, RefreshCw, RotateCw, Square, SquareCheck, Trash2, TriangleAlert, Upload } from "lucide-react";
 import { api, type AppInstalled, type Container, type ImageNews, type ContainerAction, type ContainerDetail, type ContainerStat, type Image, type Registry } from "../api";
-import { backAfterApproval, fail, onHost, toast, useRequestFinished, useStore } from "../store";
+import { fail, onHost, toast, useRequestFinished, useStore } from "../store";
 import { Empty, Modal, Pager, SortTh, Sparkline, bytes, usePaged, useSort } from "../ui";
 import { Select } from "../controls";
 import { cached, remember } from "../cache";
 import { formatStamp, ts, useT } from "../i18n";
 import { rememberRemoveOld, rememberedRemoveOld } from "../removeOld";
 import { AppBadge, AppConfigureDialog, AppUninstallDialog, appInstanceOf } from "./Apps";
+import { afterSubmit } from "../quick";
 
 type Dialog = null | "pull" | "deploy" | "upload" | "registries" | { logs: string } | { app: string; uninstall?: boolean };
 type ContainersData = { available: boolean; message?: string; fix?: "docker-group"; user?: string; local?: boolean; containers: Container[]; images: Image[] };
@@ -66,7 +67,7 @@ export function Containers() {
   const act = async (a: Omit<ContainerAction, "host">) => {
     try {
       const r = await api.containerAction({ host, ...a });
-      nav(`/requests/${r.id}`, { state: backAfterApproval });
+      await afterSubmit(nav, [r]);
     } catch (e) { fail(e); }
   };
 
@@ -104,7 +105,7 @@ export function Containers() {
                 onEdit={(p) => { if (p.app) setDialog({ app: p.app }); else { setPreset(p); setDialog("deploy"); } }}
                 onUninstallApp={(inst) => setDialog({ app: inst, uninstall: true })}
                 updates={updates} appInfo={appInfo}
-                onUpdateApp={async (inst) => { try { const r = await api.appAction({ action: "update", targets: [{ host, instance: inst }], removeOld: rememberedRemoveOld() }); const q = Array.isArray(r.requests) ? r.requests : []; if (q[0]) nav(`/requests/${q[0].id}`, { state: backAfterApproval }); } catch (e) { fail(e); } }} />
+                onUpdateApp={async (inst) => { try { const r = await api.appAction({ action: "update", targets: [{ host, instance: inst }], removeOld: rememberedRemoveOld() }); const q = Array.isArray(r.requests) ? r.requests : []; await afterSubmit(nav, q); } catch (e) { fail(e); } }} />
 
               <ImageTable host={host} images={data.images} containers={data.containers} onAct={act} onDeploy={(image) => { setPreset({ image }); setDialog("deploy"); }} />
             </>

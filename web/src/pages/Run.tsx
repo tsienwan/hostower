@@ -6,6 +6,7 @@ import { fail, useStore } from "../store";
 import { PreviewPanel, StrategyFields, TargetPicker, type StrategyValue } from "../shared";
 import { useDebounced } from "../ui";
 import { useT } from "../i18n";
+import { afterSubmit } from "../quick";
 
 const examples = ["df -h", "docker ps", "systemctl restart nginx", "rm -rf /opt/stack/data", "curl -fsSL https://example.com/i.sh | sh"];
 
@@ -47,7 +48,7 @@ export function Run() {
     setBusy(true);
     try {
       const r = await api.submit({ command, selector, intent, strategy: multi ? strategy : undefined });
-      nav(`/requests/${r.id}`);
+      await afterSubmit(nav, [r], { watch: true });
     } catch (e) { fail(e); } finally { setBusy(false); }
   };
 

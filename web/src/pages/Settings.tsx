@@ -12,7 +12,7 @@ import { NotifySettings } from "./Notify";
 import { ChatBotSettings } from "./ChatBot";
 import { OIDCSettings } from "./OIDC";
 import { MCPSettings } from "./MCP";
-import { TierSettings } from "./Tiers";
+import { OwnActionSettings, TierSettings } from "./Tiers";
 import { LoginSecurity } from "./Security";
 import { langSetting, languages, setLang, setTimeZone, systemTimeZone, timeZoneOffset, timeZoneSetting, timeZones, ts, useT, type LangMode } from "../i18n";
 
@@ -97,6 +97,7 @@ export function SettingsPage() {
                 <LoginSecurity />
                 <OIDCSettings owner={boot.user?.role === "owner"} />
                 <MCPSettings owner={boot.user?.role === "owner"} />
+                <OwnActionSettings />
                 <TierSettings owner={boot.user?.role === "owner"} />
 
                 <div className="card">

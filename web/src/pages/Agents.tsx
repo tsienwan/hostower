@@ -11,6 +11,7 @@ import { PreviewPanel } from "../shared";
 import { cached, remember } from "../cache";
 import { ts, useT } from "../i18n";
 import { HostPicker } from "./FileSync";
+import { afterSubmit } from "../quick";
 
 type AgentID = "claude" | "codex" | "gemini" | "dsh" | "openclaw" | "hermes";
 // unconfined：没有只读模式的助手（文件工具读写不分、限制不到工作目录里），派给它的任务固定按高危审批。
@@ -290,7 +291,7 @@ function TaskForm({ crews }: { crews: Record<string, HostCrew> }) {
     try {
       const r = await api.agentTask(body);
       const reqs = (r as { requests?: Req[] }).requests ?? [];
-      if (reqs[0]) nav(`/requests/${reqs[0].id}`, { state: backAfterApproval });
+      await afterSubmit(nav, reqs.slice(0, 1), { watch: true });
     } catch (e) { fail(e); } finally { setBusy(false); }
   };
   return (
@@ -411,7 +412,7 @@ function SummaryDialog({ r, onClose }: { r: Req; onClose: () => void }) {
     try {
       const res = await api.agentSummary({ from: r.id, host, agent, prompt: prompt.trim() });
       const reqs = (res as { requests?: Req[] }).requests ?? [];
-      if (reqs[0]) nav(`/requests/${reqs[0].id}`, { state: backAfterApproval });
+      await afterSubmit(nav, reqs.slice(0, 1), { watch: true });
     } catch (e) { fail(e); } finally { setBusy(false); }
   };
   return (

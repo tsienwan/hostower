@@ -7,6 +7,7 @@ import {
 import { api } from "./api";
 import { connect, disconnect, fail, loadBoot, refreshHosts, refreshRequests, useStore } from "./store";
 import { VerifyHost } from "./verify";
+import { QuickApproveHost } from "./quick";
 import { DialogHost } from "./dialogs";
 import { Login } from "./pages/Login";
 import { Overview } from "./pages/Overview";
@@ -238,6 +239,7 @@ function Shell() {
       </div>
       <Toasts />
       <DialogHost />
+      <QuickApproveHost />
       <VerifyHost />
     </div>
   );

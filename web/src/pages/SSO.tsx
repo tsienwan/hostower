@@ -4,12 +4,13 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Copy, Eye, Globe, LogIn, Plus, ShieldCheck, Trash2, TriangleAlert } from "lucide-react";
 import { api, type AppInstalled, type AppPlanResult, type NetSite, type Preview, type SSOClient, type SSOConfig } from "../api";
-import { backAfterApproval, fail, toast, useStore } from "../store";
+import { fail, toast, useStore } from "../store";
 import { Modal } from "../ui";
 import { Select } from "../controls";
 import { PreviewPanel } from "../shared";
 import { VerifyCancelled, withVerify } from "../verify";
 import { ts, useT } from "../i18n";
+import { afterSubmit } from "../quick";
 
 const idRe = /^[a-z0-9][a-z0-9-]{1,31}$/;
 
@@ -67,7 +68,7 @@ export function SSODialog({ host, instance, onClose }: { host: string; instance:
       const r = await api.appSSO(body);
       const reqs = Array.isArray(r.requests) ? r.requests : [];
       onClose();
-      if (reqs[0]) nav(`/requests/${reqs[0].id}`, { state: backAfterApproval });
+      await afterSubmit(nav, reqs);
     } catch (e) { fail(e); } finally { setBusy(false); }
   };
   // 把面板自己的单点登录指向这个 Authelia：签发方、客户端编号、允许的账号（安装时填的邮箱）。改登录方式要先验证身份。

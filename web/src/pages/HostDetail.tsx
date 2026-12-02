@@ -14,6 +14,7 @@ import { EnvPanel } from "./HostEnv";
 import { BinaryPreview, TextPreview, previewKind, textKinds, type PreviewKind } from "../preview";
 import { Empty, LevelBadge, Pager, lastOnly, poll, SortTh, Sparkline, StateBadge, TrendChart, Usage, ago, bytes, stamp, rate, uptime, usePaged, useSort, useSteadyOrder, type Series } from "../ui";
 import { lang, ts, useT } from "../i18n";
+import { afterSubmit } from "../quick";
 
 // days 是这个范围覆盖多少天：超过 15 分钟级数据的保留时长的范围不显示。
 const ranges = [
@@ -280,17 +281,16 @@ function Files({ host }: { host: string }) {
   const upload = async (list: FileList | File[]) => {
     const files = [...list].filter((f) => f.size > 0);
     if (!files.length || sending) return;
-    const made: string[] = [];
+    const made: Req[] = [];
     try {
       for (let i = 0; i < files.length; i++) {
         const f = files[i];
         setSending({ name: f.name, fraction: 0, index: i + 1, total: files.length });
         const info = await api.upload(f, (fraction) => setSending({ name: f.name, fraction, index: i + 1, total: files.length }));
-        made.push((await api.uploadFile(host, path, f.name, info.id)).id);
+        made.push(await api.uploadFile(host, path, f.name, info.id));
       }
     } catch (e) { fail(e); } finally { setSending(null); }
-    if (made.length === 1) nav(`/requests/${made[0]}`, { state: backAfterApproval });
-    else if (made.length > 1) { toast(t("已生成 {n} 个上传请求，批准后写入主机", { n: made.length })); nav("/approvals", { state: backAfterApproval }); }
+    await afterSubmit(nav, made);
   };
   const onDrop = (e: React.DragEvent) => {
     e.preventDefault();
@@ -340,7 +340,7 @@ function Files({ host }: { host: string }) {
     setBusy(true);
     try {
       const r = await api.writeFile(host, file.path, draft, intent);
-      nav(`/requests/${r.id}`, { state: backAfterApproval });
+      await afterSubmit(nav, [r]);
     } catch (e) { fail(e); } finally { setBusy(false); }
   };
 
@@ -589,7 +589,7 @@ function ProcessCard({ host, executor, agent, procs, online }: { host: string; e
   const steady = useSteadyOrder(sorter.sorted, (p) => p.pid, sorter.sort ? sorter.sort.key + sorter.sort.dir : "");
   const act = async (action: "install" | "remove") => {
     setBusy(true);
-    try { nav(`/requests/${(await api.hostAgent(host, action)).id}`, { state: backAfterApproval }); } catch (e) { fail(e); } finally { setBusy(false); }
+    try { await afterSubmit(nav, [await api.hostAgent(host, action)]); } catch (e) { fail(e); } finally { setBusy(false); }
   };
   const bundled = !!archs?.length;
   const outdated = !!agent && !!version && agent !== version;

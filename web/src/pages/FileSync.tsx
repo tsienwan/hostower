@@ -5,9 +5,10 @@ import { useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Download, FileUp, FolderSearch, Search, TriangleAlert, Upload, X } from "lucide-react";
 import { api, type CollectHost, type Host } from "../api";
-import { backAfterApproval, fail, toast, useStore } from "../store";
+import { fail, toast, useStore } from "../store";
 import { Empty, bytes } from "../ui";
 import { ts, useT } from "../i18n";
+import { afterSubmit } from "../quick";
 
 /** 选主机：全部、按标签筛、逐台勾。 */
 export function HostPicker({ picked, onChange }: { picked: string[]; onChange: (v: string[]) => void }) {
@@ -79,8 +80,7 @@ function Distribute() {
       const r = await api.fileDistribute({ hosts, dir: dir.trim(), files: staged });
       if (r.error) toast(ts(r.error), "err");
       const reqs = r.requests ?? [];
-      if (reqs.length === 1) nav(`/requests/${reqs[0].id}`, { state: backAfterApproval });
-      else if (reqs.length > 1) { toast(t("已提交 {n} 个请求", { n: reqs.length })); nav("/approvals", { state: backAfterApproval }); }
+      await afterSubmit(nav, reqs);
     } catch (e) { fail(e); } finally { setBusy(false); }
   };
 
