@@ -428,3 +428,30 @@ func TestSiteUpstream(t *testing.T) {
 		}
 	}
 }
+
+// 安装脚本给面板配的站点：和页面上添加的同一种写法，检测脚本能认出来；IP、带端口的地址和坏端口都不接受。
+func TestCaddyProxySite(t *testing.T) {
+	file, content, err := CaddyProxySite("Hostower.Example.com", 8693)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if file != SitesDir+"/hostower.example.com.caddy" {
+		t.Fatalf("文件路径不对：%s", file)
+	}
+	first, _, _ := strings.Cut(content, "\n")
+	s, ok := parseSite("caddy", first)
+	if !ok || s.Address != "hostower.example.com" || s.Target != "127.0.0.1:8693" || s.Kind != "proxy" || s.TLS != "auto" {
+		t.Fatalf("标记行认不出来：%q %+v", first, s)
+	}
+	if !strings.Contains(content, "hostower.example.com {\n") || !strings.Contains(content, "reverse_proxy 127.0.0.1:8693\n") {
+		t.Fatalf("配置不对：\n%s", content)
+	}
+	for _, bad := range []struct {
+		addr string
+		port int
+	}{{"192.0.2.1:443", 8693}, {"hostower.example.com:8443", 8693}, {"bad domain", 8693}, {"hostower.example.com", 0}} {
+		if _, _, err := CaddyProxySite(bad.addr, bad.port); err == nil {
+			t.Fatalf("应该拒绝：%v", bad)
+		}
+	}
+}

@@ -85,7 +85,7 @@ Pour installer l’image mode hôte (elle gère aussi la machine qui l’exécut
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) --host
 ```
 
-Si elle sera derrière un proxy inverse HTTPS, indiquez l’adresse publique avec `--url` :
+Pour y accéder en HTTPS avec un domaine, indiquez l’adresse publique avec `--url`. S’il s’agit de `https://` suivi d’un domaine, le script installe aussi Caddy sur la machine, met le domaine en proxy inverse vers le panneau et obtient un certificat : l’adresse s’ouvre dès la fin de l’installation (le domaine doit déjà pointer vers la machine et les ports 80 et 443 doivent être joignables). Si un autre programme, comme Nginx, utilise déjà le port 80 ou 443, le script n’y touche pas et indique comment le raccorder ; ajoutez `--no-proxy` pour ne pas installer Caddy. Le site Caddy est écrit comme ceux ajoutés dans **Sites** de l’onglet **Réseau** de l’hôte, vous pourrez donc le modifier là ensuite :
 
 ```bash
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) --url https://hostower.example.com

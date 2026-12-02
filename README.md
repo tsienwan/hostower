@@ -85,7 +85,7 @@ To install the host-mode image (it also manages the machine it runs on, and runs
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) --host
 ```
 
-If it will sit behind an HTTPS reverse proxy, pass the public address with `--url`:
+To reach it over HTTPS with a domain, pass the public address with `--url`. When it is `https://` plus a domain, the script also installs Caddy on the machine, reverse-proxies the domain to the panel and obtains a certificate, so you can open that address as soon as it finishes (the domain must already resolve to the machine, and ports 80 and 443 must be reachable). If another program such as Nginx already uses port 80 or 443, the script leaves it alone and tells you how to connect it; add `--no-proxy` to skip Caddy. The Caddy site is written the same way as sites added under **Sites** on the host’s **Network** tab, so you can change it there later:
 
 ```bash
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) --url https://hostower.example.com

@@ -85,7 +85,7 @@ Für das Host-Modus-Image (verwaltet auch die eigene Maschine, läuft privilegie
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) --host
 ```
 
-Wenn Hostower hinter einem HTTPS-Reverse-Proxy läuft, geben Sie die öffentliche Adresse mit `--url` an:
+Für den Zugriff per HTTPS über eine Domain geben Sie die öffentliche Adresse mit `--url` an. Ist es `https://` plus Domain, installiert das Skript zusätzlich Caddy auf dem Rechner, leitet die Domain per Reverse Proxy an das Panel weiter und besorgt ein Zertifikat – danach öffnen Sie direkt diese Adresse (die Domain muss bereits auf den Rechner zeigen, und die Ports 80 und 443 müssen erreichbar sein). Belegt schon ein anderes Programm wie Nginx Port 80 oder 443, lässt das Skript es unangetastet und zeigt, wie Sie es anbinden; mit `--no-proxy` wird Caddy nicht installiert. Die Caddy-Site ist genauso geschrieben wie unter **Sites** im Tab **Netzwerk** des Hosts hinzugefügte Sites und lässt sich dort später ändern:
 
 ```bash
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) --url https://hostower.example.com

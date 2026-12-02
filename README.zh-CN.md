@@ -85,7 +85,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/insta
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) --host
 ```
 
-放在 HTTPS 反向代理之后时，用 `--url` 指定对外地址：
+要用域名通过 HTTPS 访问，用 `--url` 指定对外地址。是 `https://` 加域名时，脚本还会在这台机器上装好 Caddy，把域名反向代理到面板并自动申请证书，装完直接用这个地址打开（域名要先解析到这台机器，80 和 443 端口要对外开放）。80 或 443 已经被别的程序（比如 Nginx）占用时，脚本不动它，只提示怎么接；不想让脚本装 Caddy 时加 `--no-proxy`。Caddy 的站点和主机“网络”页的“站点”里添加的是同一种写法，以后可以在页面上修改：
 
 ```bash
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) --url https://hostower.example.com

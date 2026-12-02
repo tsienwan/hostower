@@ -455,6 +455,24 @@ func caddyPaths(ps []string) []string {
 	return out
 }
 
+// CaddyProxySite 是安装脚本给面板自己配的站点：域名反向代理到本机的端口，Caddy 自动申请证书。
+// 和页面上添加的站点同一种写法（带标记行），装好以后它也出现在“站点”列表里，可以在页面上修改或撤下。
+func CaddyProxySite(domain string, port int) (file, content string, err error) {
+	addr := strings.ToLower(strings.TrimSpace(domain))
+	ip, err := ValidAddress(addr)
+	if err != nil {
+		return "", "", err
+	}
+	if ip || strings.Contains(addr, ":") {
+		return "", "", errors.New("要自动申请证书，地址只能是不带端口的域名")
+	}
+	if port < 1 || port > 65535 {
+		return "", "", errors.New("转发到的端口要在 1 到 65535 之间")
+	}
+	s := Site{Server: "caddy", Address: addr, Kind: "proxy", Target: "127.0.0.1:" + strconv.Itoa(port), TLS: "auto"}
+	return SiteFile("caddy", addr), s.caddyConfig("", ""), nil
+}
+
 func caddySiteAdd(s Site, req SiteRequest, update bool) string {
 	file := SiteFile("caddy", s.Address)
 	var b strings.Builder

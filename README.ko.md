@@ -85,7 +85,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/insta
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) --host
 ```
 
-HTTPS 리버스 프록시 뒤에 둘 경우 `--url`로 공개 주소를 지정합니다.
+도메인으로 HTTPS 접속하려면 `--url`로 공개 주소를 지정합니다. `https://`와 도메인이면 스크립트가 이 머신에 Caddy도 설치하고 도메인을 패널로 리버스 프록시하며 인증서를 자동으로 발급받으므로, 끝나면 바로 그 주소로 열 수 있습니다(도메인이 먼저 이 머신을 가리키고 80, 443 포트가 외부에서 열려 있어야 합니다). 80이나 443 포트를 다른 프로그램(예: Nginx)이 쓰고 있으면 건드리지 않고 연결 방법만 알려 줍니다. Caddy를 설치하지 않으려면 `--no-proxy`를 붙입니다. Caddy 사이트는 호스트의 **네트워크** 탭 **사이트**에서 추가한 것과 같은 형식이라 나중에 화면에서 바꿀 수 있습니다.
 
 ```bash
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) --url https://hostower.example.com

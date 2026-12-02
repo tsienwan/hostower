@@ -16,6 +16,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -29,6 +30,7 @@ import (
 	"github.com/tsienwan/hostower/internal/kernel/audit"
 	"github.com/tsienwan/hostower/internal/kernel/risk"
 	"github.com/tsienwan/hostower/internal/metrics"
+	"github.com/tsienwan/hostower/internal/netcfg"
 	"github.com/tsienwan/hostower/internal/oidc"
 	"github.com/tsienwan/hostower/internal/portal"
 	"github.com/tsienwan/hostower/internal/secrets"
@@ -65,6 +67,7 @@ const usage = `Hostower —— 自托管的多主机运维灯塔
                                         统一登录（Authelia）的 Hostower 登录界面：界面由它提供，其余请求转给 Authelia
   hostower version                      版本、构建封签和发布公钥指纹
   hostower verify <公钥> [文件]          用给定的发布公钥校验可执行文件的构建封签（默认校验自己）
+  hostower caddy-site <域名> [端口]      打印面板自己的 Caddy 站点配置（安装脚本用；第一行是文件路径，端口默认 8693）
 
 环境变量（监听、访问地址、TLS、会话时长也可以在“设置”页里改；环境变量优先）：
   HOSTOWER_DATA             数据目录（默认 ./data）
@@ -116,6 +119,8 @@ func main() {
 		fmt.Println("许可证：AGPL-3.0-only")
 	case "verify":
 		err = verifyCmd(args)
+	case "caddy-site":
+		err = caddySiteCmd(args)
 	case "help", "-h", "--help":
 		fmt.Print(usage)
 	default:
@@ -649,5 +654,28 @@ func verifyCmd(args []string) error {
 		return err
 	}
 	fmt.Println("封签正确：这个文件由这把公钥对应的私钥签出，没有被改过。公钥指纹：", info.Fingerprint)
+	return nil
+}
+
+// caddySiteCmd 打印安装脚本要写的 Caddy 站点：第一行是文件路径，后面是文件内容。
+// 只打印，不碰主机；写文件、校验、重载由安装脚本在宿主机上做。
+func caddySiteCmd(args []string) error {
+	if len(args) < 1 || len(args) > 2 {
+		return errors.New("用法：hostower caddy-site <域名> [端口]")
+	}
+	port := 8693
+	if len(args) == 2 {
+		n, err := strconv.Atoi(args[1])
+		if err != nil {
+			return errors.New("端口要是数字")
+		}
+		port = n
+	}
+	file, content, err := netcfg.CaddyProxySite(args[0], port)
+	if err != nil {
+		return err
+	}
+	fmt.Println(file)
+	fmt.Print(content)
 	return nil
 }

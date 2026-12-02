@@ -85,7 +85,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/insta
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) --host
 ```
 
-HTTPS のリバースプロキシの背後に置く場合は、`--url` で公開アドレスを指定します。
+ドメインで HTTPS アクセスするには、`--url` で公開アドレスを指定します。`https://` とドメインの場合、スクリプトはこのマシンに Caddy もインストールし、ドメインをパネルへリバースプロキシして証明書を自動取得するので、終わったらそのアドレスですぐ開けます（ドメインが先にこのマシンを指していて、80 番と 443 番ポートが外部から届く必要があります）。80 番か 443 番を別のプログラム（Nginx など）が使っている場合は手を付けず、つなぎ方だけを表示します。Caddy を入れたくない場合は `--no-proxy` を付けます。Caddy のサイトは ホストの **ネットワーク** タブの **サイト** で追加したものと同じ書き方なので、後から画面で変更できます。
 
 ```bash
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) --url https://hostower.example.com

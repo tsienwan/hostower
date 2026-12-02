@@ -85,7 +85,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/insta
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) --host
 ```
 
-放在 HTTPS 反向代理後面時，用 `--url` 指定對外位址：
+要用網域透過 HTTPS 存取，用 `--url` 指定對外位址。是 `https://` 加網域時，腳本還會在這台機器上裝好 Caddy，把網域反向代理到面板並自動申請憑證，裝完直接用這個位址開啟（網域要先解析到這台機器，80 和 443 連接埠要對外開放）。80 或 443 已經被別的程式（例如 Nginx）占用時，腳本不動它，只提示怎麼接；不想讓腳本裝 Caddy 時加 `--no-proxy`。Caddy 的網站和主機「網路」頁的「站點」裡新增的是同一種寫法，之後可以在頁面上修改：
 
 ```bash
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) --url https://hostower.example.com
