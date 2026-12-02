@@ -4,6 +4,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.8.6
+
+### Improved
+
+- Lumibox in the app catalog is updated to 0.1.3: setup now uses a token instead of a link with an address. Opening Lumibox's getting-started guide reads and shows the setup token right away, with a copy button; enter it on Lumibox's create-administrator page.
+
 ## v0.8.5
 
 ### Improved
