@@ -43,6 +43,8 @@ type GuideReveal struct {
 	Title   string `yaml:"title"`
 	Command string `yaml:"command"`
 	Hint    string `yaml:"hint"`
+	// Auto 表示打开指南时就去读一次（读到的是一次性的初始化令牌这类东西，不用让人再点一下）；按钮仍然在，用来重读。
+	Auto bool `yaml:"auto"`
 }
 
 // GuideView 是按一个实例的参数渲染好的指南，给页面用。
@@ -70,6 +72,7 @@ type OpenView struct {
 type RevealView struct {
 	Title string `json:"title"`
 	Hint  string `json:"hint,omitempty"`
+	Auto  bool   `json:"auto,omitempty"`
 }
 
 var guidePathRe = regexp.MustCompile(`^/[A-Za-z0-9._~/-]{0,127}$`)
@@ -147,7 +150,7 @@ func (a *App) GuideFor(rec Record) (*GuideView, error) {
 		v.Steps = append(v.Steps, t)
 	}
 	if g.Reveal != nil {
-		v.Reveal = &RevealView{Title: g.Reveal.Title, Hint: g.Reveal.Hint}
+		v.Reveal = &RevealView{Title: g.Reveal.Title, Hint: g.Reveal.Hint, Auto: g.Reveal.Auto}
 	}
 	return v, nil
 }

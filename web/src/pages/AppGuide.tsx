@@ -1,6 +1,6 @@
 // 应用的上手指南：装好以后从哪里打开、初始账号是什么、接下来做哪几步。
 // 内容来自应用清单（服务端按这个实例的参数渲染好），远端读回来的东西一律按纯文本显示。
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { BookOpen, Copy, ExternalLink, Eye, Globe, Info, KeyRound, TriangleAlert } from "lucide-react";
 import { api, type AppGuide, type AppItem, type Host } from "../api";
@@ -37,6 +37,10 @@ export function AppGuideDialog({ host, instance, app, guide, onClose }: { host: 
     setBusy(true);
     api.appReveal(host, instance).then((r) => setRevealed(r.output)).catch(fail).finally(() => setBusy(false));
   };
+  // 清单标了 auto 的（比如一次性的初始化令牌）：打开指南就读一次，不用再点。
+  useEffect(() => {
+    if (guide.reveal?.auto) reveal();
+  }, []);
 
   return (
     <Modal wide title={t("{app} 上手指南", { app: app?.title ?? instance })} onClose={onClose}
@@ -82,7 +86,10 @@ export function AppGuideDialog({ host, instance, app, guide, onClose }: { host: 
               <>
                 <div><button className="btn" disabled={busy} onClick={reveal}><Eye />{busy ? t("读取中…") : ts(guide.reveal.title)}</button></div>
                 {revealed !== null && (revealed
-                  ? <pre className="guide-out mono">{revealed}</pre>
+                  ? <div className="row" style={{ gap: 8, alignItems: "center" }}>
+                      <pre className="guide-out mono" style={{ flex: 1, minWidth: 0 }}>{revealed}</pre>
+                      <button className="btn ghost icon sm" title={t("复制")} aria-label={t("复制")} onClick={() => copy(revealed.trim(), t("已复制"))}><Copy /></button>
+                    </div>
                   : <div className="note warn"><TriangleAlert /><span>{t("主机上没有读到。")}{guide.reveal.hint ? ts(guide.reveal.hint) : ""}</span></div>)}
                 {revealed === null && <div className="hint">{t("这是一次只读查询：从主机上读出来直接显示在这里，不会保存到塔台。")}</div>}
               </>

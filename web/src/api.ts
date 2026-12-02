@@ -582,7 +582,7 @@ export interface AppItem {
 /** 按一个实例的参数渲染好的上手指南。local 表示只在主机本机监听。 */
 export interface AppGuide {
   open: { title: string; scheme: "http" | "https"; port: string; path: string; local?: boolean; panel?: boolean; inApp?: string }[];
-  account?: string; steps: string[]; reveal?: { title: string; hint?: string };
+  account?: string; steps: string[]; reveal?: { title: string; hint?: string; auto?: boolean };
 }
 /** 文件收集：一台主机上匹配规则的文件；size 是 -1 表示主机给不出大小。 */
 export interface CollectHost { host: string; files: { path: string; size: number }[]; truncated?: boolean; error?: string }
