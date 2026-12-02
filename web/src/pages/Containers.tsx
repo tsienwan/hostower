@@ -11,6 +11,7 @@ import { Empty, Modal, Pager, SortTh, Sparkline, bytes, usePaged, useSort } from
 import { Select } from "../controls";
 import { cached, remember } from "../cache";
 import { formatStamp, ts, useT } from "../i18n";
+import { rememberRemoveOld, rememberedRemoveOld } from "../removeOld";
 import { AppBadge, AppConfigureDialog, AppUninstallDialog, appInstanceOf } from "./Apps";
 
 type Dialog = null | "pull" | "deploy" | "upload" | "registries" | { logs: string } | { app: string; uninstall?: boolean };
@@ -103,7 +104,7 @@ export function Containers() {
                 onEdit={(p) => { if (p.app) setDialog({ app: p.app }); else { setPreset(p); setDialog("deploy"); } }}
                 onUninstallApp={(inst) => setDialog({ app: inst, uninstall: true })}
                 updates={updates} appInfo={appInfo}
-                onUpdateApp={async (inst) => { try { const r = await api.appAction({ action: "update", targets: [{ host, instance: inst }] }); const q = Array.isArray(r.requests) ? r.requests : []; if (q[0]) nav(`/requests/${q[0].id}`, { state: backAfterApproval }); } catch (e) { fail(e); } }} />
+                onUpdateApp={async (inst) => { try { const r = await api.appAction({ action: "update", targets: [{ host, instance: inst }], removeOld: rememberedRemoveOld() }); const q = Array.isArray(r.requests) ? r.requests : []; if (q[0]) nav(`/requests/${q[0].id}`, { state: backAfterApproval }); } catch (e) { fail(e); } }} />
 
               <ImageTable host={host} images={data.images} containers={data.containers} onAct={act} onDeploy={(image) => { setPreset({ image }); setDialog("deploy"); }} />
             </>
@@ -553,11 +554,6 @@ interface DeployPreset {
   oldImage?: string; oldImageId?: string;
 }
 
-const REMOVE_OLD_KEY = "hostower.containers.removeOldImage";
-function rememberedRemoveOld(): boolean {
-  try { return localStorage.getItem(REMOVE_OLD_KEY) === "1"; } catch { return false; }
-}
-
 /** 更新后要删的旧镜像：换了标签就删旧标签；同一个标签重新拉取的，旧镜像已经没有标签了，按编号删。 */
 function oldImageToRemove(p: DeployPreset, image: string): string | undefined {
   if (!p.oldImage) return undefined;
@@ -606,7 +602,7 @@ function DeployDialog({ preset, onClose, onSubmit }: { preset: DeployPreset; onC
   const [restart, setRestart] = useState(preset.restart ?? "unless-stopped");
   const [replace, setReplace] = useState(!!presetName);
   const [removeOld, setRemoveOldState] = useState(rememberedRemoveOld);
-  const setRemoveOld = (v: boolean) => { setRemoveOldState(v); try { localStorage.setItem(REMOVE_OLD_KEY, v ? "1" : "0"); } catch { /* 存不下就只管这一次 */ } };
+  const setRemoveOld = (v: boolean) => { setRemoveOldState(v); rememberRemoveOld(v); };
   // 只在“更新”或者换了镜像时提供：只改端口、挂载时，旧镜像就是新容器要用的那个。
   const oldImage = preset.editing && replace && (preset.updating || normRef(image || "-") !== normRef(preset.oldImage ?? "-")) ? oldImageToRemove(preset, image.trim()) : undefined;
   const [secrets, setSecrets] = useState<{ env: string; secret: string }[]>([]);

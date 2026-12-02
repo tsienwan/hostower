@@ -380,6 +380,8 @@ type appActionBody struct {
 	Targets  []appTarget     `json:"targets"`
 	Preview  bool            `json:"preview"`
 	Strategy kernel.Strategy `json:"strategy"`
+	// RemoveOld 只对更新容器应用有效：新容器起来之后删掉不再用的旧镜像（删不掉不算失败）。
+	RemoveOld bool `json:"removeOld"`
 }
 
 const actUpdate = "update"
@@ -396,7 +398,8 @@ type actionPlan struct {
 }
 
 // planAppAction 渲染对若干实例的操作。实例是什么应用、什么类型，以主机上的 app.json 为准（只读查询），不信调用方传来的。
-func (s *Server) planAppAction(ctx context.Context, a kernel.Actor, action, version string, targets []appTarget) (*actionPlan, error) {
+// removeOld 只对更新容器应用有效：先用只读查询读出各容器现在用的镜像，把要删的旧镜像明文拼进更新命令的最后。
+func (s *Server) planAppAction(ctx context.Context, a kernel.Actor, action, version string, targets []appTarget, removeOld bool) (*actionPlan, error) {
 	verb, ok := appActionNames[action]
 	if !ok {
 		return nil, errors.New("未知的操作")
@@ -415,8 +418,12 @@ func (s *Server) planAppAction(ctx context.Context, a kernel.Actor, action, vers
 		}
 		want[t.Host] = append(want[t.Host], t.Instance)
 	}
+	if removeOld && action != actUpdate {
+		return nil, errors.New("只有更新时才能删除旧镜像")
+	}
 	var plan []plannedTarget
 	names := map[string]bool{}
+	removing := false
 	for _, ha := range s.installedRecords(ctx, a, hosts) {
 		if ha.Error != "" {
 			return nil, errors.New(ha.Host + "：" + ha.Error)
@@ -424,9 +431,10 @@ func (s *Server) planAppAction(ctx context.Context, a kernel.Actor, action, vers
 		var cmds []string
 		for _, inst := range want[ha.Host] {
 			var rec *apps.Record
+			var containers []apps.Container
 			for i := range ha.Installed {
 				if ha.Installed[i].Instance == inst {
-					rec = &ha.Installed[i].Record
+					rec, containers = &ha.Installed[i].Record, ha.Installed[i].Containers
 				}
 			}
 			if rec == nil {
@@ -442,10 +450,18 @@ func (s *Server) planAppAction(ctx context.Context, a kernel.Actor, action, vers
 				if v == "" {
 					v = s.appRegistry.Target(ctx, app)
 				}
-				p, err := app.PlanUpdate(*rec, v)
+				var old []apps.ImageInUse
+				if removeOld && rec.Type == apps.TypeCompose && len(containers) > 0 {
+					var err error
+					if old, err = s.imagesInUse(ctx, a, ha.Host, containers); err != nil {
+						return nil, errors.New(inst + "：" + err.Error())
+					}
+				}
+				p, err := app.PlanUpdateRemoveOld(*rec, v, old)
 				if err != nil {
 					return nil, errors.New(inst + "：" + err.Error())
 				}
+				removing = removing || len(apps.OldImages(old, p.Compose)) > 0
 				c = p.Command
 				names[inst+" → "+p.Version] = true
 			} else {
@@ -488,6 +504,9 @@ func (s *Server) planAppAction(ctx context.Context, a kernel.Actor, action, vers
 		if n > 1 {
 			s += "（" + strconv.Itoa(n) + " 台主机）"
 		}
+		if removing {
+			s += "，成功后删除旧镜像"
+		}
 		return s
 	}}, nil
 }
@@ -497,12 +516,29 @@ func (s *Server) appAction(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) {
 		return
 	}
-	p, err := s.planAppAction(r.Context(), actor(sessionOf(r)), in.Action, in.Version, in.Targets)
+	p, err := s.planAppAction(r.Context(), actor(sessionOf(r)), in.Action, in.Version, in.Targets, in.RemoveOld)
 	if err != nil {
 		writeErr(w, 400, err.Error())
 		return
 	}
 	s.submitPlan(w, r, p.plan, in.Preview, in.Strategy, p.intent, "")
+}
+
+// imagesInUse 用只读查询读出这些容器现在用的镜像（compose 里写的名称:标签和镜像编号）。
+func (s *Server) imagesInUse(ctx context.Context, a kernel.Actor, host string, containers []apps.Container) ([]apps.ImageInUse, error) {
+	names := make([]string, len(containers))
+	for i, c := range containers {
+		names[i] = c.Name
+	}
+	cmd, err := apps.ImagesInUseCommand(names)
+	if err != nil {
+		return nil, err
+	}
+	out, _, err := s.Kernel.Query(ctx, a, host, cmd)
+	if err != nil {
+		return nil, errors.New("读不出现在用的镜像：" + err.Error())
+	}
+	return apps.ParseImagesInUse(out), nil
 }
 
 // attachSecrets 把“变量名 → 应用密钥名”变成送进标准输入的 .env（只有引用，没有值），并按密钥分组。

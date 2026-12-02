@@ -14,6 +14,7 @@ import { PreviewPanel } from "../shared";
 import { DockerSetup } from "../DockerSetup";
 import { cached, remember } from "../cache";
 import { ts, useT } from "../i18n";
+import { rememberRemoveOld, rememberedRemoveOld } from "../removeOld";
 import { AppGuideDialog, guideUrl } from "./AppGuide";
 import { AppPanelDialog, panelEntry, panelLink, siteUrls, usePanelSites } from "./AppPanel";
 import { EnvMatrix } from "./HostEnv";
@@ -466,11 +467,13 @@ function Installed({ byName }: { byName: Map<string, AppItem> }) {
   const guided = rows.find((r) => r.key === guiding);
   const paneled = rows.find((r) => r.key === paneling && panelEntry(r));
   const toggle = (k: string) => setSel((s) => (s.includes(k) ? s.filter((x) => x !== k) : [...s, k]));
+  const [removeOld, setRemoveOldState] = useState(rememberedRemoveOld);
+  const setRemoveOld = (v: boolean) => { setRemoveOldState(v); rememberRemoveOld(v); };
 
   const run = async (action: AppActionName, keys: string[]) => {
     const targets = keys.map((k) => { const [host, ...rest] = k.split("/"); return { host, instance: rest.join("/") }; });
     try {
-      const r = await api.appAction({ action, targets });
+      const r = await api.appAction({ action, targets, removeOld: action === "update" && removeOld && hasCompose(keys) });
       const reqs = Array.isArray(r.requests) ? r.requests : [];
       setSel([]);
       if (reqs.length === 1) nav(`/requests/${reqs[0].id}`, { state: backAfterApproval });
@@ -479,6 +482,7 @@ function Installed({ byName }: { byName: Map<string, AppItem> }) {
   };
   const ask = (action: AppActionName, keys: string[]) => (action === "uninstall" || action === "purge" ? setConfirm({ action, keys }) : run(action, keys));
   const selRows = rows.filter((r) => sel.includes(r.key));
+  const hasCompose = (keys: string[]) => rows.some((r) => keys.includes(r.key) && r.type === "compose");
   const selCompose = selRows.every((r) => r.type === "compose");
 
   return (
@@ -501,6 +505,11 @@ function Installed({ byName }: { byName: Map<string, AppItem> }) {
           <span className="muted num">{rows.length}</span>
           <button className="btn ghost icon sm" onClick={load} disabled={loading} title={t("刷新")} aria-label={t("刷新")}><RefreshCw className={loading ? "spin" : ""} /></button>
           <span className="grow" />
+          {rows.some((r) => r.type === "compose") && (
+            <label className="check" title={t("新容器启动后才删除。旧镜像还被别的容器使用时 Docker 会拒绝删除，不影响这次更新；删除后要回退到旧版本得重新拉取。")}>
+              <input type="checkbox" checked={removeOld} onChange={(e) => setRemoveOld(e.target.checked)} />{t("更新成功后删除旧镜像")}
+            </label>
+          )}
           {sel.length > 0 && (
             <div className="row wrap" style={{ gap: 6 }}>
               <span className="muted">{t("已选 {n} 个", { n: sel.length })}</span>

@@ -748,6 +748,10 @@ func (a *App) PlanInstall(instance string, values, secrets map[string]string, ve
 // PlanUpdate 把一个已安装的实例更新到目录里的版本（命令行工具可以指定版本）。
 // 容器应用沿用主机上记下的参数重新生成 compose 文件，拉取新镜像后重建容器；.env 里的密钥不动。
 func (a *App) PlanUpdate(rec Record, version string) (*Install, error) {
+	return a.planUpdate(rec, version, nil)
+}
+
+func (a *App) planUpdate(rec Record, version string, removeOld []ImageInUse) (*Install, error) {
 	if rec.App != a.Name || rec.Type != a.Type {
 		return nil, errors.New("实例和应用对不上")
 	}
@@ -764,7 +768,7 @@ func (a *App) PlanUpdate(rec Record, version string) (*Install, error) {
 	if err != nil {
 		return nil, fmt.Errorf("主机上记下的参数在新版本里不合法（%w），请重新安装", err)
 	}
-	return a.planCompose(rec, values, nil, true)
+	return a.planCompose(rec, values, nil, true, removeOld)
 }
 
 // PlanConfigure 修改一个容器应用实例的设置：按新的参数重新生成 compose 文件，再 docker compose up -d
@@ -793,11 +797,12 @@ func (a *App) PlanConfigure(rec Record, params, secrets map[string]string) (*Ins
 	if err != nil {
 		return nil, err
 	}
-	return a.planCompose(rec, values, secrets, a.Version != rec.Version)
+	return a.planCompose(rec, values, secrets, a.Version != rec.Version, nil)
 }
 
 // planCompose 重新生成一个容器应用实例的 compose 文件并让它生效。
-func (a *App) planCompose(rec Record, values, secrets map[string]string, pull bool) (*Install, error) {
+// removeOld 不为空时，新容器起来之后按新的 compose 删掉不再用的旧镜像（见 OldImages）。
+func (a *App) planCompose(rec Record, values, secrets map[string]string, pull bool, removeOld []ImageInUse) (*Install, error) {
 	if !InstanceRe.MatchString(rec.Instance) {
 		return nil, errors.New("实例名不合法")
 	}
@@ -835,7 +840,11 @@ func (a *App) planCompose(rec Record, values, secrets map[string]string, pull bo
 	if pull {
 		b.WriteString("docker compose" + p + " pull && ")
 	}
-	b.WriteString("docker compose" + p + " up -d\n")
+	b.WriteString("docker compose" + p + " up -d")
+	if len(removeOld) > 0 {
+		b.WriteString(removeImagesSuffix(OldImages(removeOld, compose)))
+	}
+	b.WriteString("\n")
 	b.WriteString(compose)
 	b.WriteString(heredocTag)
 	in.Command = b.String()

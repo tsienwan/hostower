@@ -304,6 +304,8 @@ The Containers page reads the tag list from the registry:
 
 The update dialog has a “Delete the old image after a successful update” checkbox: the old image is deleted only after the new container starts, and if another container still uses it Docker refuses the deletion without affecting the update. This browser remembers the choice. To roll back after deleting it, pull the old version again.
 
+Container apps from the app store work the same way: the same “Delete the old image after a successful update” checkbox sits above the “Installed” list, and app updates from the Apps page or the Containers page follow it. Before submitting, the panel reads the images each container of the instance currently uses: a changed tag has its old tag deleted, and a re-pulled tag has the old image deleted by ID. The images to delete are written at the end of the update command, so you see them when approving.
+
 ### Old image versions keep piling up. How do I clean them up?
 
 In the “Images” list on the Containers page, every image is marked “In use” (followed by the containers using it, running or stopped) or “Unused”. Click “Select all unused”, or filter by “Unused” and tick images one by one, then click “Delete”: the selected images become one `docker rmi` command submitted as a single request, which runs only after approval. Images in use can't be ticked and their delete button is disabled; delete the containers using them first. Even if something is misjudged, Docker itself refuses to delete an image a container still references.

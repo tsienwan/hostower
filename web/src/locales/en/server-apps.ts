@@ -104,6 +104,10 @@ const dict: Record<string, string> = {
   "卸载应用实例 {a}（{b} 台主机）": "Uninstall app instance {a} ({b} hosts)",
   "卸载并删除数据：应用实例 {a}": "Uninstall and delete data: app instance {a}",
   "卸载并删除数据：应用实例 {a}（{b} 台主机）": "Uninstall and delete data: app instance {a} ({b} hosts)",
+  "更新应用实例 {a}，成功后删除旧镜像": "Update app instance {a}, then remove old images",
+  "更新应用实例 {a}（{b} 台主机），成功后删除旧镜像": "Update app instance {a} ({b} hosts), then remove old images",
+  "只有更新时才能删除旧镜像": "Old images can only be removed when updating",
+  "读不出现在用的镜像：{a!}": "Cannot read the images currently in use: {a!}",
 };
 
 export default dict;

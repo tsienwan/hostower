@@ -304,6 +304,8 @@ Die Seite **Container** liest die Tag-Liste aus der Registry:
 
 Im Update-Dialog lässt sich „Altes Image nach erfolgreichem Update löschen“ ankreuzen: Das alte Image wird erst gelöscht, nachdem der neue Container läuft; verwendet es noch ein anderer Container, lehnt Docker das Löschen ab, ohne das Update zu beeinträchtigen. Dieser Browser merkt sich die Wahl. Für ein Zurücksetzen nach dem Löschen muss die alte Version erneut gezogen werden.
 
+Container-Apps aus dem App-Store funktionieren genauso: Über der Liste „Installiert“ lässt sich dasselbe „Altes Image nach erfolgreichem Update löschen“ ankreuzen, und App-Updates von der Apps- oder der Container-Seite folgen dieser Wahl. Vor dem Absenden liest das Panel die Images, die jeder Container der Instanz gerade verwendet: Bei geändertem Tag wird der alte Tag gelöscht, bei erneut gezogenem gleichem Tag das alte Image über seine ID. Die zu löschenden Images stehen am Ende des Update-Befehls und sind bei der Freigabe sichtbar.
+
 ### Alte Image-Versionen sammeln sich an. Wie räume ich auf?
 
 In der Liste „Images“ auf der Containerseite ist jedes Image als „In Verwendung“ (gefolgt von den Containern, die es nutzen, laufend oder gestoppt) oder „Unbenutzt“ markiert. Auf „Alle unbenutzten auswählen“ klicken oder nach „Unbenutzt“ filtern und einzeln ankreuzen, dann „Löschen“: Die gewählten Images werden zu einem einzigen `docker rmi`-Befehl, als eine Anfrage eingereicht und erst nach Freigabe ausgeführt. Verwendete Images lassen sich nicht ankreuzen, ihr Löschknopf ist deaktiviert; zuerst die Container löschen, die sie nutzen. Selbst bei einer Fehleinschätzung lehnt Docker das Löschen eines noch referenzierten Images selbst ab.

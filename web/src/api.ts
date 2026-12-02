@@ -612,7 +612,7 @@ export interface HostApps { host: string; installed: AppInstalled[]; error?: str
 export interface AppInstallTarget { host: string; instance: string; params: Record<string, string>; secrets: Record<string, string>; version?: string; ai?: AIConfig }
 export interface AppInstallBody { app: string; targets: AppInstallTarget[]; preview?: boolean }
 export type AppActionName = "start" | "stop" | "restart" | "update" | "uninstall" | "purge";
-export interface AppActionBody { action: AppActionName; targets: { host: string; instance: string }[]; version?: string; preview?: boolean }
+export interface AppActionBody { action: AppActionName; targets: { host: string; instance: string }[]; version?: string; preview?: boolean; removeOld?: boolean }
 export interface AppAutoStatus { enabled: boolean; running: boolean; intervalHours: number; submitted: number; lastRun?: number; error?: string }
 export interface AppPlanResult {
   level?: Level; targets?: { host: string; command: string; compose?: string; level: Level; findings: Finding[] }[];

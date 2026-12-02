@@ -204,7 +204,7 @@ func (s *Server) autoUpdateCheck(ctx context.Context) (int, error) {
 		g := groups[gk]
 		for start := 0; start < len(g.targets); start += maxAppTargets {
 			end := min(start+maxAppTargets, len(g.targets))
-			p, err := s.planAppAction(ctx, appAutoActor, actUpdate, g.version, g.targets[start:end])
+			p, err := s.planAppAction(ctx, appAutoActor, actUpdate, g.version, g.targets[start:end], false)
 			if err != nil {
 				errs = append(errs, gk+"："+err.Error())
 				continue

@@ -104,6 +104,10 @@ const dict: Record<string, string> = {
   "卸载应用实例 {a}（{b} 台主机）": "Désinstaller l’instance {a} ({b} hôtes)",
   "卸载并删除数据：应用实例 {a}": "Désinstaller et supprimer les données : l’instance {a}",
   "卸载并删除数据：应用实例 {a}（{b} 台主机）": "Désinstaller et supprimer les données : l’instance {a} ({b} hôtes)",
+  "更新应用实例 {a}，成功后删除旧镜像": "Mettre à jour l’instance {a}, puis supprimer les anciennes images",
+  "更新应用实例 {a}（{b} 台主机），成功后删除旧镜像": "Mettre à jour l’instance {a} ({b} hôtes), puis supprimer les anciennes images",
+  "只有更新时才能删除旧镜像": "Les anciennes images ne peuvent être supprimées que lors d’une mise à jour",
+  "读不出现在用的镜像：{a!}": "Impossible de lire les images utilisées actuellement : {a!}",
 };
 
 export default dict;
