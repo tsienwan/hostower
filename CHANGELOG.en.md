@@ -4,6 +4,14 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.8.7
+
+### Improvements
+
+- If you are on the Apps page when an install finishes, it switches to **Installed** and opens that app's getting-started guide, so the initial account or setup token is right there. The guide entry on each **Installed** row is now a labeled **Getting started** button instead of a small rocket icon.
+- **Access by domain** on an **Installed** row no longer jumps to the host's Network page; the add-site dialog opens right on the Apps page. If the host has neither Caddy nor Nginx yet, or its login account lacks root, the dialog says so and offers a button to the Network page.
+- Lumibox in the app catalog is updated to 0.1.4: pages before sign-in, including the create-administrator page, show Lumibox's name and icon in the browser tab.
+
 ## v0.8.6
 
 ### Improved
