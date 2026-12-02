@@ -10,7 +10,7 @@
 
 名字是 host + tower：燈塔照得見海面上的每一艘船，並為它們指引方向。
 
-目前版本：**v0.8.9**（變更紀錄見 [CHANGELOG.md](CHANGELOG.md)）。在通過外部安全審查之前，建議只在內網或放在會驗證身分的反向代理之後使用。
+目前版本：**v0.9.0**（變更紀錄見 [CHANGELOG.md](CHANGELOG.md)）。在通過外部安全審查之前，建議只在內網或放在會驗證身分的反向代理之後使用。
 
 ## 它怎麼運作
 
@@ -29,6 +29,8 @@
 
 擁有者可以給主機設定檔位，讓 AI 助手（MCP 入口）提交的請求少等人核准：「自動」檔下 AI 的 L1 直接執行，「完全放開」檔下 L1、L2 都直接執行；L3、人發起的請求不受影響，按檔位執行的請求在稽核裡記為「策略核准」。新主機預設「審核」。
 
+自己在頁面上提交的操作不用再去請求頁：L1 提交後直接執行（可在設定裡關掉），L2 就地彈出確認框，輸入主機名稱並驗證身分後執行；核准人照常記進稽核。
+
 判級由規則引擎完成：用 shell 語法剖析器把管線、`&&`、命令替換、`sh -c` 拆成單條命令逐條比對，取最高等級；剖析失敗或不認得的命令按 L1 處理。規則的行為由一張[測試表](internal/kernel/risk/testdata/table.txt)鎖定。
 
 ## 功能
@@ -39,6 +41,7 @@
 | 監控 | 每台主機一條 SSH 長連線、每 5 秒一輪的串流取樣：CPU、記憶體、負載、磁碟讀寫、網路、分割區使用量、溫度、每個容器的資源使用量；歷史資料寫入磁碟，保留時長可調；可選的增強採集程式提供處理程序排行 |
 | 操作 | 執行命令並串流輸出；批次、輪流、預演、遇錯停止；參數化 Snippet；互動終端機（按高風險核准、全程錄製）；檔案瀏覽、搜尋、預覽、編輯、上傳、下載；把檔案分發到多台主機，按檔名規則從多台主機收集檔案 |
 | 容器與應用 | 容器和映像檔管理、按映像檔部署或更新、映像檔倉庫登入；應用目錄（Docker Compose 應用和 npm 命令列工具，含 OpenList、LiteLLM、Open WebUI、Ollama 等），安裝好後給出存取位址、初始帳號和上手步驟；偵測每台主機的出口 IP（IPv4 和 IPv6 分開）類型和風險分數、AI 服務把它當成哪個區和風險控管訊號、能不能用 OpenAI、Claude、Gemini 等模型介面、Google、YouTube、Netflix 等網站能不能開啟和在哪個區、安裝了哪些 AI 命令列工具；沒有 Docker 時可以從頁面上發起安裝 |
+| 網路 | 防火牆（ufw / firewalld，不把自己鎖在外面）；Caddy 或 Nginx 站台（反向代理、靜態目錄、跳轉，自動 HTTPS），安裝、解除安裝和使用指南；憑證續期；Fail2ban；Tailscale 和 WireGuard 的安裝、組網和解除安裝，一鍵連接兩台主機，測 IPv4、IPv6 哪條線路更好，連好後把主機改為經隧道連線 |
 | Agent 協作 | 把同一個任務派給多台主機上的 Claude Code、Codex CLI、Gemini CLI、OpenClaw、Hermes Agent，並排比較結果，再讓其中一個彙整；協作圖即時顯示下發的操作、正在思考的助手和經由閘道的模型呼叫 |
 | MCP 入口 | Claude Code、Codex、OpenClaw、Hermes Agent 這類 AI 助手用所有者簽發的權杖透過 MCP 連進來：列主機、看指標、預估等級、提交指令、查結果；請求照常判級，L1、L2 由人在網頁上核准，AI 不能核准 |
 | 憑據 | SSH 憑據、映像檔倉庫、應用密鑰集中保存，以信封加密；任何地方都只出現 `ref:<名稱>` |
@@ -73,10 +76,10 @@
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh)
 ```
 
-要安裝指定版本，在後面加上版本標籤（例如 `v0.8.9`）：
+要安裝指定版本，在後面加上版本標籤（例如 `v0.9.0`）：
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.8.9
+bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.9.0
 ```
 
 要安裝宿主機版（還會管理所在的這台機器，以特權容器執行），加上 `--host`：
@@ -107,10 +110,10 @@ bash install.sh
 
 | 映像檔 | 用途 |
 | --- | --- |
-| `ghcr.io/tsienwan/hostower:0.8.9` | 預設映像檔：非 root、根檔案系統唯讀、沒有 shell，透過 SSH 管理主機（要管理所在的這台機器，就把它當作一般 SSH 主機加進來）。建議使用。 |
-| `ghcr.io/tsienwan/hostower:0.8.9-host` | 宿主機版：還會把所在的機器當作內建的 `local` 主機來管理。以特權容器執行，在這台機器上執行的指令是 root 身分。 |
+| `ghcr.io/tsienwan/hostower:0.9.0` | 預設映像檔：非 root、根檔案系統唯讀、沒有 shell，透過 SSH 管理主機（要管理所在的這台機器，就把它當作一般 SSH 主機加進來）。建議使用。 |
+| `ghcr.io/tsienwan/hostower:0.9.0-host` | 宿主機版：還會把所在的機器當作內建的 `local` 主機來管理。以特權容器執行，在這台機器上執行的指令是 root 身分。 |
 
-`0` 和 `latest`（宿主機版是 `0-host` 和 `latest-host`）一律指向最新版本；正式環境請固定具體版本，例如 `0.8.9`。
+`0` 和 `latest`（宿主機版是 `0-host` 和 `latest-host`）一律指向最新版本；正式環境請固定具體版本，例如 `0.9.0`。
 
 ### 1. 啟動
 

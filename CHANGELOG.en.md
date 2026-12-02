@@ -4,6 +4,21 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.9.0
+
+### New
+
+- The host's **Network** tab now manages Tailscale: install it, join the network (browser sign-in or a saved auth key, which never appears in commands or the audit log), change settings, disconnect, log out and uninstall. When Hostower itself reaches the host over Tailscale, operations that would cut it off are not offered.
+- The host's **Network** tab now manages WireGuard: install and create an interface, connect two hosts in one step (one request changes both sides, one approval), add manual peers (phones and computers, with a client config template), start, stop, delete and uninstall. Private keys are generated on the host and never leave it; the page shows each peer's last handshake and traffic, with a step-by-step guide.
+- WireGuard line test: when connecting two hosts, ping the other host 20 times over each of its IPv4 and IPv6 addresses (plus the tunnel once connected), compare loss, latency and jitter, mark the better line and fill it in with one click. Read-only, no approval needed. The connect dialog pre-fills both sides with the detected public addresses.
+- Switch to the tunnel: once the panel's own host and another host are connected over WireGuard, the peer's row offers to change that host's connection address to its tunnel address in one click, and switches back automatically if it can't connect. You can then close its public SSH.
+- Caddy and Nginx can be uninstalled from the page: the configuration is kept by default, and is deleted (along with Caddy's certificates) only if you tick **Also delete the configuration**. Uninstall is not offered while you have the panel open through a site on that host, so the panel can't cut itself off. The Sites card has a new usage guide, including how to share port 443 with a proxy tool by SNI.
+
+### Improvements
+
+- One less step for your own operations: after you submit on the page, you are no longer sent to the request page. L1 runs right after you submit (turn this off under **Settings → Security → Your own operations**; saved per device); L2 opens a confirmation dialog in place and runs after you type the host name and verify your identity, leaving you on the same page. L3 still goes to the request page for item-by-item review. The approver and audit records are exactly as before, and requests submitted by AI still follow the host's approval mode.
+- The FAQ has a new "Approvals and tiers" section, plus answers on uninstalling Caddy / Nginx, sharing port 443 between Caddy and Reality, whether WireGuard should use IPv4 or IPv6, and whether to switch a host to its tunnel address after connecting.
+
 ## v0.8.9
 
 ### Improvements

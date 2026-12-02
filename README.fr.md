@@ -10,7 +10,7 @@ Les assistants de code IA installés sur vos hôtes suivent les mêmes règles :
 
 Le nom vient de host + tower : un phare voit chaque navire sur l'eau et le guide.
 
-Version actuelle : **v0.8.9** (voir [CHANGELOG.en.md](CHANGELOG.en.md)). Tant que le projet n'a pas passé d'audit de sécurité externe, faites-le tourner sur un réseau privé ou derrière un proxy inverse qui authentifie les utilisateurs.
+Version actuelle : **v0.9.0** (voir [CHANGELOG.en.md](CHANGELOG.en.md)). Tant que le projet n'a pas passé d'audit de sécurité externe, faites-le tourner sur un réseau privé ou derrière un proxy inverse qui authentifie les utilisateurs.
 
 ## Fonctionnement
 
@@ -29,6 +29,8 @@ entrée → passerelle (authentification, vérification de l'origine, limitation
 
 Le propriétaire peut donner aux hôtes un mode d'approbation pour que les requêtes soumises par les assistants IA (l'entrée MCP) attendent moins souvent une personne : en « Auto », le L1 de l'IA s'exécute directement ; en « Accès complet », le L1 et le L2 s'exécutent directement. Le L3 et les requêtes faites par des personnes ne sont pas concernés, et les requêtes exécutées ainsi sont consignées dans l'audit comme « approbation par politique ». Les nouveaux hôtes sont par défaut en « Approbation ».
 
+Les opérations que vous soumettez vous-même sur la page ne vous renvoient plus vers la page de la requête : une L1 s'exécute dès la soumission (désactivable dans les paramètres), une L2 ouvre une fenêtre de confirmation sur place et s'exécute après la saisie du nom d'hôte et la vérification de votre identité. L'approbateur reste inscrit dans l'audit.
+
 Le niveau est attribué par un moteur de règles : un analyseur shell découpe les pipes, `&&`, les substitutions de commande et `sh -c` en commandes simples, vérifie chacune d'elles et retient le niveau le plus élevé. Les commandes qu'il ne sait pas analyser ou qu'il ne reconnaît pas sont classées L1. Le comportement du moteur est figé par une [table de tests](internal/kernel/risk/testdata/table.txt).
 
 ## Fonctionnalités
@@ -39,6 +41,7 @@ Le niveau est attribué par un moteur de règles : un analyseur shell découpe l
 | Supervision | Une connexion SSH persistante par hôte qui transmet un échantillon toutes les 5 secondes : CPU, mémoire, charge, E/S disque, réseau, occupation des systèmes de fichiers, température, consommation par conteneur ; historique conservé sur disque avec une durée de rétention réglable ; un collecteur avancé optionnel ajoute un classement des processus |
 | Opérations | Exécution de commandes avec sortie en continu ; lots, exécutions progressives, simulations, arrêt à la première erreur ; Snippets paramétrés ; un terminal interactif (approuvé en L2, entièrement enregistré) ; parcourir, rechercher, prévisualiser, modifier, téléverser et télécharger des fichiers ; distribuer des fichiers vers plusieurs hôtes et collecter des fichiers depuis plusieurs hôtes selon un motif de nom |
 | Conteneurs et applications | Gestion des conteneurs et des images, déploiement ou mise à jour à partir d'une image, connexion aux registres ; un catalogue d'applications (applications Docker Compose et outils en ligne de commande npm, dont OpenList, LiteLLM, Open WebUI et Ollama) qui indique, une fois l'application installée, l'adresse d'accès, le compte initial et les premières étapes ; vérification, pour chaque hôte, du type et du score de risque de l'IP de sortie (IPv4 et IPv6 séparément), de la région que lui attribuent les services d'IA et de leurs signaux de contrôle des risques, de l'accès aux API de modèles telles qu'OpenAI, Claude et Gemini, de l'accessibilité de sites comme Google, YouTube et Netflix et de la région attribuée, ainsi que des outils IA en ligne de commande installés ; installation de Docker depuis l'interface sur les hôtes qui ne l'ont pas |
+| Réseau | Pare-feu (ufw / firewalld, sans vous enfermer dehors) ; sites Caddy ou Nginx (proxy inverse, répertoire statique, redirection, HTTPS automatique) avec installation, désinstallation et guide ; renouvellement des certificats ; Fail2ban ; installation, mise en réseau et désinstallation de Tailscale et WireGuard, connexion de deux hôtes en une étape, test de la meilleure ligne entre IPv4 et IPv6, puis passage d'un hôte à une connexion par le tunnel |
 | Collaboration Agent | Confier la même tâche à Claude Code, Codex CLI, Gemini CLI, OpenClaw ou Hermes Agent sur plusieurs hôtes, comparer les résultats côte à côte, puis charger l'un d'eux de la synthèse ; la carte de collaboration montre en direct les opérations envoyées, les assistants en train de réfléchir et les appels de modèles passant par une passerelle |
 | Accès MCP | Des assistants IA comme Claude Code, Codex, OpenClaw ou Hermes Agent se connectent via MCP avec un jeton émis par le propriétaire pour lister les hôtes, lire les métriques, estimer le niveau de risque, soumettre des commandes et récupérer les résultats ; les demandes sont classées comme d'habitude, L1 et L2 sont approuvées par une personne sur la page web, et l'IA ne peut jamais approuver |
 | Identifiants | Identifiants SSH, connexions aux registres et secrets des applications stockés de façon centralisée avec chiffrement par enveloppe ; partout ailleurs, seul `ref:<name>` apparaît |
@@ -73,10 +76,10 @@ Sur un serveur Linux avec Docker et Docker Compose v2, lancez en root (ou avec u
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh)
 ```
 
-Pour installer une version précise, ajoutez son étiquette (par exemple `v0.8.9`) :
+Pour installer une version précise, ajoutez son étiquette (par exemple `v0.9.0`) :
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.8.9
+bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.9.0
 ```
 
 Pour installer l’image mode hôte (elle gère aussi la machine qui l’exécute, en mode privilégié), ajoutez `--host` :
@@ -107,10 +110,10 @@ Les images officielles sont publiées sur GitHub Container Registry pour linux/a
 
 | Image | Usage |
 | --- | --- |
-| `ghcr.io/tsienwan/hostower:0.8.9` | Image par défaut : sans root, système de fichiers racine en lecture seule, sans shell. Gère les hôtes par SSH (y compris la machine qui l’exécute, ajoutée comme un hôte SSH ordinaire). Recommandée. |
-| `ghcr.io/tsienwan/hostower:0.8.9-host` | Image mode hôte : gère aussi la machine qui l’exécute comme hôte `local` intégré. S’exécute en mode privilégié — les commandes sur cette machine s’exécutent en root. |
+| `ghcr.io/tsienwan/hostower:0.9.0` | Image par défaut : sans root, système de fichiers racine en lecture seule, sans shell. Gère les hôtes par SSH (y compris la machine qui l’exécute, ajoutée comme un hôte SSH ordinaire). Recommandée. |
+| `ghcr.io/tsienwan/hostower:0.9.0-host` | Image mode hôte : gère aussi la machine qui l’exécute comme hôte `local` intégré. S’exécute en mode privilégié — les commandes sur cette machine s’exécutent en root. |
 
-`0` et `latest` (ou `0-host` et `latest-host`) pointent toujours vers la dernière version ; en production, fixez une version précise comme `0.8.9`.
+`0` et `latest` (ou `0-host` et `latest-host`) pointent toujours vers la dernière version ; en production, fixez une version précise comme `0.9.0`.
 
 ### 1. Démarrer
 

@@ -10,7 +10,7 @@
 
 名字是 host + tower：灯塔照得见海面上的每一条船，并为它们指引方向。
 
-当前版本：**v0.8.9**（变更记录见 [CHANGELOG.md](CHANGELOG.md)）。在通过外部安全评审之前，建议只在内网或放在会验证身份的反向代理之后使用。
+当前版本：**v0.9.0**（变更记录见 [CHANGELOG.md](CHANGELOG.md)）。在通过外部安全评审之前，建议只在内网或放在会验证身份的反向代理之后使用。
 
 ## 它怎么工作
 
@@ -29,6 +29,8 @@
 
 所有者可以给主机设档位，让 AI 助手（MCP 入口）提交的请求少等人批：“自动”档下 AI 的 L1 直接执行，“完全放开”档下 L1、L2 都直接执行；L3、人发起的请求不受影响，按档位执行的请求在审计里记为“策略批准”。新主机默认“审批”。
 
+自己在页面上提交的操作不用再去请求页：L1 提交后直接执行（可在设置里关掉），L2 就地弹出确认框，输入主机名并验证身份后执行；批准人照常记进审计。
+
 判级由规则引擎完成：用 shell 语法解析器把管道、`&&`、命令替换、`sh -c` 拆成单条命令逐条匹配，取最高等级；解析失败或不认识的命令按 L1 处理。规则的行为由一张[测试表](internal/kernel/risk/testdata/table.txt)锁定。
 
 ## 功能
@@ -39,6 +41,7 @@
 | 监控 | 每台主机一条 SSH 长连接、5 秒一轮的流式采样：CPU、内存、负载、磁盘读写、网络、分区占用、温度、每个容器的占用；历史落盘，保留时长可调；可选的增强采集程序提供进程排行 |
 | 操作 | 执行命令与流式输出；批量、滚动、预演、遇错停止；参数化 Snippet；交互终端（按高危审批、整段录制）；文件浏览、搜索、预览、编辑、上传、下载；把文件分发到多台主机，按文件名规则从多台主机收集文件 |
 | 容器与应用 | 容器和镜像管理、按镜像部署或更新、镜像仓库登录；应用目录（Docker Compose 应用和 npm 命令行工具，含 OpenList、LiteLLM、Open WebUI、Ollama 等），装好后给出访问地址、初始账号和上手步骤；检测每台主机的出口 IP（IPv4 和 IPv6 分开）类型和风险分、AI 服务把它当成哪个区和风控信号、能不能用 OpenAI、Claude、Gemini 等模型接口、Google、YouTube、Netflix 等网站能不能打开和在哪个区、装了哪些 AI 命令行工具；没有 Docker 时可以从页面上发起安装 |
+| 网络 | 防火墙（ufw / firewalld，不把自己锁在外面）；Caddy 或 Nginx 站点（反向代理、静态目录、跳转，自动 HTTPS），安装、卸载和使用指南；证书续期；Fail2ban；Tailscale 和 WireGuard 的安装、组网和卸载，一键连接两台主机，测 IPv4、IPv6 哪条线路更好，连好后把主机改为经隧道连接 |
 | Agent 协作 | 把同一个任务派给多台主机上的 Claude Code、Codex CLI、Gemini CLI、OpenClaw、Hermes Agent，并排比较结果，再让其中一个汇总；协作图实时显示下发的操作、正在思考的助手和经由网关的模型调用 |
 | MCP 入口 | Claude Code、Codex、OpenClaw、Hermes Agent 这类 AI 助手用所有者签发的令牌通过 MCP 连进来：列主机、看指标、预估等级、提交命令、查结果；请求照常判级，L1、L2 由人在网页上批准，AI 不能批准 |
 | 凭据 | SSH 凭据、镜像仓库、应用密钥集中保存，信封加密；任何地方都只出现 `ref:<名称>` |
@@ -73,10 +76,10 @@
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh)
 ```
 
-要安装指定版本，在后面加上版本标签（比如 `v0.8.9`）：
+要安装指定版本，在后面加上版本标签（比如 `v0.9.0`）：
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.8.9
+bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.9.0
 ```
 
 要安装宿主机版（还会管理所在的这台机器，以特权容器运行），加上 `--host`：
@@ -107,10 +110,10 @@ bash install.sh
 
 | 镜像 | 用途 |
 | --- | --- |
-| `ghcr.io/tsienwan/hostower:0.8.9` | 默认镜像：非 root、根文件系统只读、没有 shell，通过 SSH 管理主机（要管所在的这台机器，就把它当作普通 SSH 主机加进来）。推荐。 |
-| `ghcr.io/tsienwan/hostower:0.8.9-host` | 宿主机版：还会把所在的机器作为内置的 `local` 主机来管理。以特权容器运行，在这台机器上执行的命令是 root 身份。 |
+| `ghcr.io/tsienwan/hostower:0.9.0` | 默认镜像：非 root、根文件系统只读、没有 shell，通过 SSH 管理主机（要管所在的这台机器，就把它当作普通 SSH 主机加进来）。推荐。 |
+| `ghcr.io/tsienwan/hostower:0.9.0-host` | 宿主机版：还会把所在的机器作为内置的 `local` 主机来管理。以特权容器运行，在这台机器上执行的命令是 root 身份。 |
 
-`0` 和 `latest`（宿主机版是 `0-host` 和 `latest-host`）始终指向最新版本；生产环境请固定具体版本，比如 `0.8.9`。
+`0` 和 `latest`（宿主机版是 `0-host` 和 `latest-host`）始终指向最新版本；生产环境请固定具体版本，比如 `0.9.0`。
 
 ### 1. 启动
 
