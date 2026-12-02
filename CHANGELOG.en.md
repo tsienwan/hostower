@@ -4,6 +4,20 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.8.8
+
+### New
+
+- The image list on the Containers page shows whether each image is in use (and by which containers). You can tick several and delete them together, or select every unused image in one click; images in use can't be ticked. A batch delete is still a single request that goes through approval.
+- Updating a container or an app can now **delete the old image after a successful update**: once the new container is up, the image it replaced is removed, so there's nothing left to clean up by hand.
+
+### Improvements
+
+- Initial accounts read by the getting-started guide are shown field by field: 3x-ui's user name and password and Lumibox's setup token each get their own line with a copy button, and the raw log line is tucked under **Raw output**.
+- Commands, user names and connection addresses in getting-started guides are shown as code with a copy button. When 3x-ui's initial account can't be found, the guide gives a reset command you can copy and run as is (the instance name in the old hint was not filled in).
+- Lumibox in the app catalog is updated to 0.1.5 and marked as managed by Hostower: Lumibox's own settings page only announces new versions and no longer updates itself, so updates happen under **Installed** and the versions shown on both sides always match.
+- **Back to the previous page** in the request detail header is now a small icon button next to the breadcrumb.
+
 ## v0.8.7
 
 ### Improvements
