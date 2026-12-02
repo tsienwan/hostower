@@ -1,7 +1,7 @@
 apiVersion: hostower/v1
 kind: App
 name: lumibox
-version: 0.1.1-1
+version: 0.1.2-1
 title: Lumibox
 category: 存储
 icon: box
@@ -35,7 +35,7 @@ params:
 compose: |
   services:
     lumibox:
-      image: ghcr.io/tsienwan/lumibox:0.1.1
+      image: ghcr.io/tsienwan/lumibox:0.1.2
       restart: unless-stopped
       ports: ["{{ .bind }}:{{ .port }}:8650"]
       environment:
