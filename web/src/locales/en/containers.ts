@@ -182,6 +182,16 @@ const dict: Record<string, string> = {
   "已重新连接 {host}": "Reconnected to {host}",
   "加进组之后，点下面的“重新连接”让 Hostower 重新登录这台主机，新的组就生效了。": "After adding the account to the group, click “Reconnect” below so Hostower logs in to this host again and the new group takes effect.",
   "重新连接": "Reconnect",
+  "使用中": "In use",
+  "未使用": "Unused",
+  "使用情况": "Usage",
+  "按使用情况筛选": "Filter by usage",
+  "全选未使用的镜像": "Select all unused images",
+  "取消选择": "Clear selection",
+  "这里的镜像都有容器在用，不能删除": "Every image here is used by a container and can't be deleted",
+  "正在被容器 {names} 使用：先删除这些容器（运行中、已停止的都算），才能删除这个镜像": "Used by container {names}: delete those containers first (running or stopped) before deleting this image",
+  "选中所有没有容器在用的镜像，再一次提交删除": "Select every image no container uses, then delete them in one request",
+  "选中全部未使用的（{n}）": "Select all unused ({n})",
 };
 
 export default dict;

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DockerSetup } from "../DockerSetup";
 import { askConfirm } from "../dialogs";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowUpCircle, Box, Copy, Download, FileText, Info, Pencil, Search, KeyRound, Layers, LogIn, Play, Plus, RefreshCw, RotateCw, Square, Trash2, TriangleAlert, Upload } from "lucide-react";
+import { ArrowUpCircle, Box, Copy, Download, FileText, Info, Pencil, Search, KeyRound, Layers, LogIn, Play, Plus, RefreshCw, RotateCw, Square, SquareCheck, Trash2, TriangleAlert, Upload } from "lucide-react";
 import { api, type AppInstalled, type Container, type ImageNews, type ContainerAction, type ContainerDetail, type ContainerStat, type Image, type Registry } from "../api";
 import { backAfterApproval, fail, onHost, toast, useRequestFinished, useStore } from "../store";
 import { Empty, Modal, Pager, SortTh, Sparkline, bytes, usePaged, useSort } from "../ui";
@@ -69,17 +69,6 @@ export function Containers() {
     } catch (e) { fail(e); }
   };
 
-  const [imgQuery, setImgQuery] = useState("");
-  const shownImages = useMemo(() => {
-    const q = imgQuery.trim().toLowerCase();
-    return (data?.images ?? []).filter((im) => !q || `${im.Repository}:${im.Tag}`.toLowerCase().includes(q) || im.ID.replace("sha256:", "").startsWith(q));
-  }, [data, imgQuery]);
-  const imageSort = useSort(shownImages, {
-    name: (im) => (im.Repository + ":" + im.Tag).toLowerCase(),
-    size: (im) => sizeOf(im.Size),
-  });
-  const images = usePaged(imageSort.sorted, 10);
-
   const hostOptions = hosts.map((h) => ({ value: h.name, label: h.name, hint: !h.status.online && h.status.known ? t("离线") : h.tags.includes("docker") ? "docker" : undefined }));
 
   return (
@@ -116,45 +105,7 @@ export function Containers() {
                 updates={updates} appInfo={appInfo}
                 onUpdateApp={async (inst) => { try { const r = await api.appAction({ action: "update", targets: [{ host, instance: inst }] }); const q = Array.isArray(r.requests) ? r.requests : []; if (q[0]) nav(`/requests/${q[0].id}`, { state: backAfterApproval }); } catch (e) { fail(e); } }} />
 
-              <div className="card">
-                <div className="card-head wrap">
-                  <h2>{t("镜像")}</h2>
-                  <span className="muted num">{imgQuery.trim() ? `${shownImages.length} / ${data.images.length}` : data.images.length}</span>
-                  <span className="grow" />
-                  <div className="search" style={{ width: 240, maxWidth: "100%" }}>
-                    <Search />
-                    <input className="input" placeholder={t("搜索镜像名、标签或编号")} value={imgQuery} onChange={(e) => { setImgQuery(e.target.value); images.setPage(0); }} aria-label={t("搜索镜像")} />
-                  </div>
-                </div>
-                {data.images.length === 0 ? <Empty icon={<Layers />} title={t("还没有镜像")} /> : shownImages.length === 0 ? <Empty icon={<Search />} title={t("没有匹配的镜像")} /> : (
-                  <div className="table-wrap">
-                    <table className="table img-table">
-                      <thead><tr><SortTh s={imageSort} k="name">{t("镜像")}</SortTh><th className="hide-sm">{t("编号")}</th><SortTh s={imageSort} k="size" desc>{t("大小")}</SortTh><th className="hide-sm">{t("创建@@时间")}</th><th className="act">{t("操作")}</th></tr></thead>
-                      <tbody>
-                        {images.rows.map((im, i) => {
-                          const ref = im.Tag && im.Tag !== "<none>" ? `${im.Repository}:${im.Tag}` : im.Repository;
-                          return (
-                            <tr key={im.ID + i}>
-                              <td className="mono"><span style={{ fontWeight: 600 }}>{im.Repository}</span><span className="muted">:{im.Tag}</span></td>
-                              <td className="hide-sm mono dim">{im.ID.replace("sha256:", "").slice(0, 12)}</td>
-                              <td className="num">{im.Size}</td>
-                              <td className="hide-sm dim">{im.CreatedSince}</td>
-                              <td className="act">
-                                <div className="row act-row">
-                                  <button className="btn ghost icon sm" title={t("用这个镜像部署容器")} aria-label={t("部署")} onClick={() => { setPreset({ image: ref }); setDialog("deploy"); }}><Play /></button>
-                                  <button className="btn ghost icon sm" title={t("重新拉取（更新）")} aria-label={t("重新拉取")} onClick={() => act({ action: "pull", image: ref })}><Download /></button>
-                                  <button className="btn ghost icon sm" title={t("删除镜像")} aria-label={t("删除镜像")} onClick={() => act({ action: "rmi", image: ref })}><Trash2 /></button>
-                                </div>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                    <Pager p={images} />
-                  </div>
-                )}
-              </div>
+              <ImageTable host={host} images={data.images} containers={data.containers} onAct={act} onDeploy={(image) => { setPreset({ image }); setDialog("deploy"); }} />
             </>
           )}
         </div>
@@ -169,6 +120,137 @@ export function Containers() {
       {dialog === "registries" && <RegistriesDialog host={host} canLogin={!!data?.available} onClose={() => setDialog(null)} onLogin={(registry) => act({ action: "login", registry })} />}
       {dialog && typeof dialog === "object" && "logs" in dialog && <LogsDialog host={host} name={dialog.logs} onClose={() => setDialog(null)} />}
     </>
+  );
+}
+
+/** 镜像写法统一一下：去掉 docker.io/library/ 前缀，没写标签的补上 latest。 */
+function normRef(s: string): string {
+  let r = s.trim().replace(/^docker\.io\/(library\/)?/, "");
+  if (r.includes("@")) return r;
+  if (r.indexOf(":", r.lastIndexOf("/") + 1) < 0) r += ":latest";
+  return r;
+}
+const hexId = (s: string) => s.replace(/^sha256:/, "").toLowerCase();
+const looksLikeId = (s: string) => /^(sha256:)?[0-9a-f]{12,64}$/i.test(s);
+const untagged = (im: Image) => !im.Tag || im.Tag === "<none>" || im.Repository === "<none>";
+/** 删除时用的名字：有标签用“名称:标签”，没有标签的（更新后留下的旧镜像）用镜像编号。 */
+const deleteRef = (im: Image) => (untagged(im) ? hexId(im.ID).slice(0, 12) : `${im.Repository}:${im.Tag}`);
+
+/** 每个镜像被哪些容器用着（运行中、已停止的都算）。按“名称:标签”对；容器的镜像标签被挪走时 docker 显示镜像编号，就按编号对。 */
+function imageUsers(images: Image[], containers: Container[]): Map<Image, string[]> {
+  const out = new Map<Image, string[]>(images.map((im) => [im, []]));
+  for (const c of containers) {
+    const id = looksLikeId(c.Image) ? hexId(c.Image) : "";
+    const ref = id ? "" : normRef(c.Image);
+    for (const im of images) {
+      const iid = hexId(im.ID);
+      const hit = id ? id.startsWith(iid) || iid.startsWith(id) : !untagged(im) && normRef(`${im.Repository}:${im.Tag}`) === ref;
+      if (hit) out.get(im)!.push(c.Names);
+    }
+  }
+  return out;
+}
+
+type ImageFilter = "all" | "used" | "unused";
+
+/** 镜像列表：标出每个镜像有没有容器在用；没人用的可以多选，一次提交成一个删除请求。 */
+function ImageTable({ host, images: all, containers, onAct, onDeploy }: {
+  host: string; images: Image[]; containers: Container[];
+  onAct: (a: Omit<ContainerAction, "host">) => void; onDeploy: (image: string) => void;
+}) {
+  const t = useT();
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<ImageFilter>("all");
+  const [sel, setSel] = useState<string[]>([]);
+  useEffect(() => setSel([]), [host]);
+  const users = useMemo(() => imageUsers(all, containers), [all, containers]);
+  const usedBy = (im: Image) => users.get(im) ?? [];
+  const unusedRefs = useMemo(() => [...new Set(all.filter((im) => (users.get(im) ?? []).length === 0).map(deleteRef))], [all, users]);
+  // 列表刷新后，已经不存在或变成使用中的镜像自动从选择里去掉。
+  const picked = sel.filter((r) => unusedRefs.includes(r));
+  const nUsed = all.filter((im) => usedBy(im).length > 0).length;
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return all
+      .filter((im) => filter === "all" || (filter === "used") === ((users.get(im) ?? []).length > 0))
+      .filter((im) => !q || `${im.Repository}:${im.Tag}`.toLowerCase().includes(q) || hexId(im.ID).startsWith(q));
+  }, [all, users, filter, query]);
+  const sorter = useSort(shown, {
+    name: (im) => (im.Repository + ":" + im.Tag).toLowerCase(),
+    usage: (im) => usedBy(im).length,
+    size: (im) => sizeOf(im.Size),
+  });
+  const paged = usePaged(sorter.sorted, 10);
+  const selectable = [...new Set(shown.filter((im) => usedBy(im).length === 0).map(deleteRef))];
+  const allPicked = selectable.length > 0 && selectable.every((r) => picked.includes(r));
+  const toggle = (r: string) => setSel(picked.includes(r) ? picked.filter((x) => x !== r) : [...picked, r]);
+  const tabs: { key: ImageFilter; label: string; n: number }[] = [
+    { key: "all", label: t("全部"), n: all.length },
+    { key: "used", label: t("使用中"), n: nUsed },
+    { key: "unused", label: t("未使用"), n: all.length - nUsed },
+  ];
+  return (
+    <div className="card">
+      <div className="card-head wrap">
+        <h2>{t("镜像")}</h2>
+        <div className="row wrap" role="group" aria-label={t("按使用情况筛选")} style={{ gap: 4 }}>
+          {tabs.map((x) => <button key={x.key} className={"tag" + (filter === x.key ? " on" : "")} aria-pressed={filter === x.key} onClick={() => { setFilter(x.key); paged.setPage(0); }}>{x.label}<span className="num" style={{ marginLeft: 6, opacity: 0.7 }}>{x.n}</span></button>)}
+        </div>
+        <span className="grow" />
+        {picked.length > 0 ? (
+          <div className="row wrap" style={{ gap: 6 }}>
+            <span className="muted">{t("已选 {n} 个", { n: picked.length })}</span>
+            <button className="btn sm" onClick={() => { onAct(picked.length === 1 ? { action: "rmi", image: picked[0] } : { action: "rmi", images: picked }); setSel([]); }}><Trash2 />{t("删除")}</button>
+            <button className="btn sm ghost" onClick={() => setSel([])}>{t("取消选择")}</button>
+          </div>
+        ) : unusedRefs.length > 0 && (
+          <button className="btn sm" title={t("选中所有没有容器在用的镜像，再一次提交删除")} onClick={() => { setSel(unusedRefs); setFilter("unused"); paged.setPage(0); }}><SquareCheck />{t("选中全部未使用的（{n}）", { n: unusedRefs.length })}</button>
+        )}
+        <div className="search" style={{ width: 240, maxWidth: "100%" }}>
+          <Search />
+          <input className="input" placeholder={t("搜索镜像名、标签或编号")} value={query} onChange={(e) => { setQuery(e.target.value); paged.setPage(0); }} aria-label={t("搜索镜像")} />
+        </div>
+      </div>
+      {all.length === 0 ? <Empty icon={<Layers />} title={t("还没有镜像")} /> : shown.length === 0 ? <Empty icon={<Search />} title={t("没有匹配的镜像")} /> : (
+        <div className="table-wrap">
+          <table className="table img-table">
+            <thead><tr>
+              <th style={{ width: 32 }}><input type="checkbox" aria-label={t("全选未使用的镜像")} title={selectable.length ? t("全选未使用的镜像") : t("这里的镜像都有容器在用，不能删除")} disabled={selectable.length === 0} checked={allPicked}
+                onChange={(e) => setSel(e.target.checked ? [...new Set([...picked, ...selectable])] : picked.filter((r) => !selectable.includes(r)))} /></th>
+              <SortTh s={sorter} k="name">{t("镜像")}</SortTh><SortTh s={sorter} k="usage" desc>{t("使用情况")}</SortTh><th className="hide-sm">{t("编号")}</th><SortTh s={sorter} k="size" desc>{t("大小")}</SortTh><th className="hide-sm">{t("创建@@时间")}</th><th className="act">{t("操作")}</th>
+            </tr></thead>
+            <tbody>
+              {paged.rows.map((im, i) => {
+                const ref = im.Tag && im.Tag !== "<none>" ? `${im.Repository}:${im.Tag}` : im.Repository;
+                const del = deleteRef(im);
+                const used = usedBy(im);
+                const why = used.length ? t("正在被容器 {names} 使用：先删除这些容器（运行中、已停止的都算），才能删除这个镜像", { names: used.join(", ") }) : "";
+                return (
+                  <tr key={im.ID + i}>
+                    <td><input type="checkbox" aria-label={t("选择 {name}", { name: del })} disabled={used.length > 0} title={why || undefined} checked={picked.includes(del)} onChange={() => toggle(del)} /></td>
+                    <td className="mono"><span style={{ fontWeight: 600 }}>{im.Repository}</span><span className="muted">:{im.Tag}</span></td>
+                    <td>{used.length > 0
+                      ? <div className="cell-2"><span><span className="badge ok" title={why}>{t("使用中")}</span></span><small className="mono ellipsis" title={used.join(", ")}>{used.slice(0, 2).join(", ")}{used.length > 2 ? ` +${used.length - 2}` : ""}</small></div>
+                      : <span className="badge neutral">{t("未使用")}</span>}</td>
+                    <td className="hide-sm mono dim">{hexId(im.ID).slice(0, 12)}</td>
+                    <td className="num">{im.Size}</td>
+                    <td className="hide-sm dim">{im.CreatedSince}</td>
+                    <td className="act">
+                      <div className="row act-row">
+                        <button className="btn ghost icon sm" title={t("用这个镜像部署容器")} aria-label={t("部署")} onClick={() => onDeploy(ref)}><Play /></button>
+                        <button className="btn ghost icon sm" title={t("重新拉取（更新）")} aria-label={t("重新拉取")} onClick={() => onAct({ action: "pull", image: ref })}><Download /></button>
+                        <button className="btn ghost icon sm" title={why || t("删除镜像")} aria-label={t("删除镜像")} disabled={used.length > 0} onClick={() => onAct({ action: "rmi", image: del })}><Trash2 /></button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          <Pager p={paged} />
+        </div>
+      )}
+    </div>
   );
 }
 

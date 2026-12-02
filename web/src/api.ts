@@ -229,7 +229,7 @@ export interface ContainerDetail {
   env: { key: string; value: string; masked: boolean; fromImage: boolean }[];
   networks: { name: string; ip?: string; aliases?: string[] }[];
 }
-export interface ContainerAction { host: string; action: string; name?: string; image?: string; registry?: string; upload?: string; deploy?: DeployBody }
+export interface ContainerAction { host: string; action: string; name?: string; image?: string; images?: string[]; registry?: string; upload?: string; deploy?: DeployBody }
 export interface UploadInfo { id: string; name: string; size: number; sha256: string }
 export interface PanelField { key: string; env: string; stored: string; effective: string; fromEnv: boolean }
 export interface PanelView {

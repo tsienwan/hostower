@@ -302,6 +302,10 @@ La page Conteneurs lit la liste des étiquettes depuis le registre :
 - S'il existe une version plus récente dans la même version majeure, elle affiche **Nouvelle version vX** ; la mise à jour passe à la nouvelle étiquette et recrée le conteneur avec les mêmes paramètres.
 - Une version majeure plus récente est seulement signalée, jamais appliquée automatiquement : les mises à niveau majeures peuvent contenir des changements incompatibles, lisez donc d'abord les notes de version.
 
+### Les anciennes versions d'images s'accumulent. Comment faire le ménage ?
+
+Dans la liste « Images » de la page Conteneurs, chaque image est marquée « Utilisée » (suivie des conteneurs qui l'utilisent, en cours ou arrêtés) ou « Inutilisée ». Cliquez sur « Sélectionner les inutilisées », ou filtrez sur « Inutilisée » et cochez une à une, puis cliquez sur « Supprimer » : les images choisies forment une seule commande `docker rmi`, soumise comme une seule demande et exécutée seulement après approbation. Les images utilisées ne peuvent pas être cochées et leur bouton de suppression est désactivé ; supprimez d'abord les conteneurs qui les utilisent. Même en cas d'erreur d'appréciation, Docker refuse lui-même de supprimer une image encore référencée par un conteneur.
+
 ---
 
 ## Sites, certificats et Fail2ban

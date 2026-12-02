@@ -454,6 +454,8 @@ const dict: Record<string, string> = {
   "令牌太多了，先吊销不用的": "Zu viele Tokens; widerrufen Sie zuerst die nicht mehr benötigten",
   "写审计失败，没有签发": "Das Audit konnte nicht geschrieben werden; es wurde nichts ausgestellt",
   "令牌不存在": "Token nicht gefunden",
+  "删除 {a} 个镜像：{b}": "{a} Images entfernen: {b}",
+  "一次最多删除 100 个镜像": "Höchstens 100 Images auf einmal löschen",
 };
 
 export default dict;

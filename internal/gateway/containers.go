@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"github.com/tsienwan/hostower/internal/inventory"
 	"io"
 	"net/http"
@@ -109,6 +110,7 @@ type containerAction struct {
 	Action   string      `json:"action"` // start | stop | restart | remove | pull | rmi | login | load | deploy
 	Name     string      `json:"name"`
 	Image    string      `json:"image"`
+	Images   []string    `json:"images"` // rmi 一次删多个镜像：合成一条命令、一个请求
 	Registry string      `json:"registry"`
 	Upload   string      `json:"upload"`
 	Deploy   *deployBody `json:"deploy"`
@@ -289,11 +291,35 @@ func (s *Server) containerAct(w http.ResponseWriter, r *http.Request) {
 		cmd = "docker pull " + snippet.Quote(in.Image)
 		spec.Intent = "拉取镜像 " + in.Image
 	case "rmi":
-		if !needImage() {
+		// 多选删除合成一条 docker rmi：一个请求、一次审批，命令里列出每一个要删的镜像。
+		// 正在被容器使用的镜像，Docker 自己会拒绝删除（不加 -f）。
+		list := in.Images
+		if len(list) == 0 {
+			list = []string{in.Image}
+		}
+		if len(list) > 100 {
+			writeErr(w, 400, "一次最多删除 100 个镜像")
 			return
 		}
-		cmd = "docker rmi " + snippet.Quote(in.Image)
-		spec.Intent = "删除镜像 " + in.Image
+		seen := map[string]bool{}
+		var refs, quoted []string
+		for _, im := range list {
+			if !imageRe.MatchString(im) {
+				writeErr(w, 400, "镜像地址不合法")
+				return
+			}
+			if !seen[im] {
+				seen[im] = true
+				refs = append(refs, im)
+				quoted = append(quoted, snippet.Quote(im))
+			}
+		}
+		cmd = "docker rmi " + strings.Join(quoted, " ")
+		if len(refs) == 1 {
+			spec.Intent = "删除镜像 " + refs[0]
+		} else {
+			spec.Intent = fmt.Sprintf("删除 %d 个镜像：%s", len(refs), strings.Join(refs, " "))
+		}
 	case "deploy":
 		if in.Deploy == nil {
 			writeErr(w, 400, "缺少部署参数")
