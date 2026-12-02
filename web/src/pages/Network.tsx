@@ -1,9 +1,9 @@
-// 主机的网络入口：防火墙放行端口；Caddy / Nginx 站点和证书；Fail2ban；Tailscale；对外监听的端口。
+// 主机的网络入口：防火墙放行端口；Caddy / Nginx 站点和证书；Fail2ban；Tailscale；WireGuard；对外监听的端口。
 // 这一页没有自己的执行通道：现状是只读检测，改动都变成请求，走判级和审批
-// （改防火墙、Fail2ban 和 Tailscale 是 L2，改站点、申请和续期证书是 L1）。远端的内容（日志、证书信息）一律按纯文本显示。
+// （改防火墙、Fail2ban、Tailscale 和 WireGuard 是 L2，改站点、申请和续期证书是 L1）。远端的内容（日志、证书信息）一律按纯文本显示。
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Ban, ExternalLink, FileText, Globe, KeyRound, Lock, Pencil, Play, Plus, RefreshCw, Settings2, Shield, ShieldAlert, ShieldCheck, ShieldOff, Trash2, TriangleAlert } from "lucide-react";
+import { Ban, BookOpen, ExternalLink, FileText, Globe, KeyRound, Lock, Pencil, Play, Plus, RefreshCw, Settings2, Shield, ShieldAlert, ShieldCheck, ShieldOff, Trash2, TriangleAlert } from "lucide-react";
 import { api, type F2BConfig, type NetPort, type NetSite, type NetworkView, type Preview, type Req, type AppPlanResult, type SiteForm, type SiteKind, type SiteServer, type SiteTLS } from "../api";
 import { backAfterApproval, fail, onHost, useRequestFinished, useStore } from "../store";
 import { Empty, Modal } from "../ui";
@@ -12,8 +12,37 @@ import { PreviewPanel } from "../shared";
 import { cached, remember } from "../cache";
 import { ts, useT } from "../i18n";
 import { TailscaleCard } from "./Tailscale";
+import { WireGuardCard } from "./WireGuard";
+import { afterSubmit } from "../quick";
 
 const portText = (p: NetPort) => `${p.port}/${p.proto}`;
+
+/** 站点卡片里的使用指南：选哪个、怎么加站点、证书、怎么卸载。 */
+function SiteGuide({ nginx }: { nginx: boolean }) {
+  const t = useT();
+  return (
+    <details className="app-details net-guide" style={{ marginTop: 12 }}>
+      <summary><BookOpen size={14} style={{ verticalAlign: -2, marginRight: 6 }} />{t("使用指南")}</summary>
+      <div className="col" style={{ gap: 10, marginTop: 10 }}>
+        <h3 className="guide-h">{t("用域名访问这台主机上的服务")}</h3>
+        <ol className="guide-steps">
+          <li>{t("先到域名服务商那里加一条 A 记录（有 IPv6 再加 AAAA），指向这台主机的公网地址。")}</li>
+          <li>{t("装 Caddy 或 Nginx（每台主机只装一个）。拿不定主意就选 Caddy：证书自动申请、自动续期，不用管。")}</li>
+          <li>{t("在防火墙和云服务商的安全组里放行 80 和 443 端口：申请证书和对外提供 HTTPS 都要用到。")}</li>
+          <li>{t("点“添加站点”，填域名，选“转发到哪里”：本机端口、静态目录，或者跳转。服务本身只监听 127.0.0.1 就行，不用对外开放。")}</li>
+          <li>{t("打开域名看一下。证书第一次申请要几秒到一分钟；打不开时点站点后面的“看日志”。")}</li>
+        </ol>
+        <h3 className="guide-h">{t("常见用法")}</h3>
+        <ul className="guide-steps">
+          <li>{t("转发到别的主机：两台主机用 WireGuard 或 Tailscale 连起来以后，“转发到哪里”可以选对方的隧道地址，对方的服务不用对公网开放。")}</li>
+          <li>{t("和别的程序共用 443：比如代理工具要按 SNI 分流时，让它占 443，把不认识的域名转给 Caddy 或 Nginx 监听的另一个端口（例如 8443）。这需要在主机上手动改配置。")}</li>
+          {nginx && <li>{t("Nginx 的证书由 certbot 管：下面的“证书”卡片可以演练续期和手动续期，它每天自动检查两次。")}</li>}
+        </ul>
+        <div className="hint">{t("卸载：点“卸载”会停止服务、删掉软件包，站点随之停止。默认把配置留在主机上，以后重装还能接着用；勾上“连配置一起删”才会删掉配置目录。")}</div>
+      </div>
+    </details>
+  );
+}
 
 /** 预览 + 提交的通用弹窗：先看判级和实际命令，再提交，提交后跳到请求页。 */
 function PlanDialog({ title, send, onClose, children, ready = true }: {
@@ -35,7 +64,7 @@ function PlanDialog({ title, send, onClose, children, ready = true }: {
       const r = await send(false);
       const reqs = Array.isArray(r.requests) ? r.requests : [];
       onClose();
-      if (reqs[0]) nav(`/requests/${reqs[0].id}`, { state: backAfterApproval });
+      await afterSubmit(nav, reqs);
     } catch (e) { fail(e); } finally { setBusy(false); }
   };
   return (
@@ -96,7 +125,8 @@ export function NetworkPanel({ host }: { host: string }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [dialog, setDialog] = useState<null | "setup" | "allow" | "site" | "caddy" | "nginx" | "start-caddy" | "start-nginx" | "f2b" | { remove: NetPort } | { unsite: string } | { editSite: NetSite }
-    | { log: string } | { cert: "dry-run" | "renew" } | { force: string } | { unban: { jail: string; ip: string } }>(null);
+    | { log: string } | { cert: "dry-run" | "renew" } | { force: string } | { unban: { jail: string; ip: string } } | { uninstall: "caddy" | "nginx" }>(null);
+  const [purge, setPurge] = useState(false);
   // 从应用页跳过来时带着端口：直接打开“添加站点”。
   const presetPort = Number(sp.get("port")) || 0;
 
@@ -124,6 +154,9 @@ export function NetworkPanel({ host }: { host: string }) {
   const caddyReq = activeReq(reqs, host, (i) => i === `在 ${host} 上安装 Caddy`);
   const nginxReq = activeReq(reqs, host, (i) => i === `在 ${host} 上安装 Nginx`);
   const startReq = activeReq(reqs, host, (i) => i === `在 ${host} 上启动 Caddy` || i === `在 ${host} 上启动 Nginx`);
+  const unReq = activeReq(reqs, host, (i) => i === `在 ${host} 上卸载 Caddy` || i === `在 ${host} 上卸载 Nginx`);
+  // 浏览器正经这台主机上的某个站点访问面板：卸载它会让面板打不开（服务端也会拒绝）。
+  const panelSite = (server: string) => st.sites.find((x) => x.server === server && x.address.toLowerCase() === location.hostname.toLowerCase());
   // 装好了但没在运行的那个（两个都装了时先看 Caddy）。
   const stopped = st.caddy.installed && !st.caddy.active ? "caddy" as const : st.nginx.installed && !st.nginx.active ? "nginx" as const : null;
   const f2bReq = activeReq(reqs, host, (i) => i === `在 ${host} 上安装 Fail2ban`);
@@ -191,7 +224,14 @@ export function NetworkPanel({ host }: { host: string }) {
           {startReq ? <ReqLink req={startReq} running={t("执行中")} />
             : stopped && <button className="btn sm" onClick={() => setDialog(`start-${stopped}`)} disabled={!canRoot || loading}><Play />{t("启动 {name}", { name: stopped === "caddy" ? "Caddy" : "Nginx" })}</button>}
           {(st.caddy.installed || st.nginx.installed)
-            ? <button className="btn primary sm" onClick={() => setDialog("site")} disabled={!canRoot}><Plus />{t("添加站点")}</button>
+            ? <>
+                <button className="btn primary sm" onClick={() => setDialog("site")} disabled={!canRoot}><Plus />{t("添加站点")}</button>
+                {unReq ? <ReqLink req={unReq} running={t("正在卸载…")} />
+                  : (["caddy", "nginx"] as const).filter((x) => st[x].installed).map((x) => (
+                    <button key={x} className="btn sm" onClick={() => { setPurge(false); setDialog({ uninstall: x }); }} disabled={!canRoot || loading}
+                      title={panelSite(x) ? t("你正经这台主机上的站点 {addr} 访问面板，卸载后面板会打不开", { addr: panelSite(x)!.address }) : undefined}>
+                      <Trash2 />{t("卸载 {name}", { name: x === "caddy" ? "Caddy" : "Nginx" })}</button>))}
+              </>
             : caddyReq ? <ReqLink req={caddyReq} running={t("正在安装…")} name="Caddy" />
             : nginxReq ? <ReqLink req={nginxReq} running={t("正在安装…")} name="Nginx" />
             : <>
@@ -229,6 +269,7 @@ export function NetworkPanel({ host }: { host: string }) {
             </div>
           )}
           <p className="hint" style={{ marginBottom: 0 }}>{t("这里只列出 Hostower 添加的站点（/etc/caddy/sites.d、/etc/nginx/conf.d/hostower-*.conf）；主机上原有的站点不受影响。")}</p>
+          {(st.caddy.installed || st.nginx.installed || st.caddy.installable) && <SiteGuide nginx={st.nginx.installed} />}
         </div>
       </div>
 
@@ -326,6 +367,8 @@ export function NetworkPanel({ host }: { host: string }) {
 
       <TailscaleCard host={host} data={data} canRoot={canRoot} loading={loading} reqs={reqs} activeReq={activeReq} Plan={PlanDialog} ReqLink={ReqLink} />
 
+      <WireGuardCard host={host} data={data} canRoot={canRoot} loading={loading} reqs={reqs} activeReq={activeReq} Plan={PlanDialog} ReqLink={ReqLink} />
+
       <ListenCard data={data} />
 
       {dialog === "setup" && <SetupDialog host={host} data={data} onClose={() => setDialog(null)} />}
@@ -346,6 +389,20 @@ export function NetworkPanel({ host }: { host: string }) {
       {dialog === "nginx" && <PlanDialog title={t("在 {host} 上安装 Nginx", { host })} onClose={() => setDialog(null)} send={(preview) => api.hostSites(host, { action: "install-nginx", preview })}>
         <p className="dim">{t("从系统软件源安装 Nginx 并开机自启。RHEL 系还会打开 SELinux 的 httpd_can_network_connect，否则反向代理会被挡住。")}</p>
         {st.listen.some((l) => l.port === 80) && <div className="note warn"><TriangleAlert /><span>{t("80 端口已经有程序在监听：Nginx 可能启动不了。")}</span></div>}</PlanDialog>}
+      {dialog && typeof dialog === "object" && "uninstall" in dialog && (() => {
+        const server = dialog.uninstall, name = server === "caddy" ? "Caddy" : "Nginx";
+        const sites = st.sites.filter((x) => x.server === server);
+        const via = panelSite(server);
+        return <PlanDialog title={t("在 {host} 上卸载 {name}", { host, name })} onClose={() => setDialog(null)} ready={!via}
+          send={(preview) => api.hostSites(host, { action: server === "caddy" ? "uninstall-caddy" : "uninstall-nginx", purge, preview })}>
+          <p className="dim">{t("停止 {name} 并卸载它的软件包。", { name })}</p>
+          {via && <div className="note crit"><TriangleAlert /><span>{t("你正经站点 {addr} 访问面板：卸载 {name} 后面板会打不开。先改用别的地址访问面板，再来操作。", { addr: via.address, name })}</span></div>}
+          {sites.length > 0 && <div className="note warn"><TriangleAlert /><span>{t("这台主机上 Hostower 添加的 {n} 个站点会一起停止服务：{list}", { n: sites.length, list: sites.map((x) => x.address).join("、") })}</span></div>}
+          <label className="check"><input type="checkbox" checked={purge} onChange={(e) => setPurge(e.target.checked)} />
+            {server === "caddy" ? t("连配置一起删（/etc/caddy 和 Caddy 申请的证书）") : t("连配置一起删（/etc/nginx；certbot 申请的证书留着）")}</label>
+          <p className="hint" style={{ margin: 0 }}>{t("不勾时配置留在主机上，以后重新安装还能接着用。")}</p>
+        </PlanDialog>;
+      })()}
       {dialog === "f2b" && <F2BDialog host={host} data={data} onClose={() => setDialog(null)} />}
       {dialog && typeof dialog === "object" && "unsite" in dialog && (
         <PlanDialog title={t("撤下站点 {addr}", { addr: dialog.unsite })} onClose={() => setDialog(null)} send={(preview) => api.hostSites(host, { action: "remove", address: dialog.unsite, preview })}>
@@ -482,11 +539,14 @@ function SiteDialog({ host, data, port: preset, edit, onClose }: { host: string;
   });
   const set = (p: Partial<SiteForm>) => setF((o) => ({ ...o, ...p }));
   // 反向代理也可以转发到另一台主机：用这台当入口（线路好），去访问那台上的服务。清单里别的主机直接列出来选。
-  // 那台主机加入了 Tailscale（这次打开页面后看过它的网络页，内存里有它的状态）时，把它的内网地址排在前面：那一段是加密的。
+  // 那台主机加入了 Tailscale，或者和这台用 WireGuard 连着（这次打开页面后看过它的网络页，内存里有它的状态）时，
+  // 把它的内网地址排在前面：那一段是加密的。WireGuard 只列这台主机的网卡上已经有它当对端的那块。
+  const myWG = st.wireguard.ifaces.filter((i) => i.up).flatMap((i) => i.peers.map((p) => p.publicKey));
   const others = useStore((s) => s.hosts).filter((h) => h.name !== host).flatMap((h) => {
-    const a = hostOnly(h.addr), tn = cached<NetworkView>("net:" + h.name)?.status.tailscale;
+    const a = hostOnly(h.addr), ns = cached<NetworkView>("net:" + h.name)?.status, tn = ns?.tailscale;
     const ip = tn?.state === "Running" ? tn.ips.find((x) => x.startsWith("100.")) : undefined;
-    return [...(ip ? [{ name: `${h.name} · Tailscale`, addr: ip }] : []), ...(a ? [{ name: h.name, addr: a }] : [])];
+    const wg = ns?.wireguard?.ifaces.find((i) => i.up && myWG.includes(i.publicKey))?.address.replace(/\/\d+$/, "");
+    return [...(ip ? [{ name: `${h.name} · Tailscale`, addr: ip }] : []), ...(wg ? [{ name: `${h.name} · WireGuard`, addr: wg }] : []), ...(a ? [{ name: h.name, addr: a }] : [])];
   });
   const [where, setWhere] = useState<"local" | "host" | "custom">(() => !oldRemote ? "local" : others.some((o) => o.addr === oldRemote) ? "host" : "custom");
   const [authWhere, setAuthWhere] = useState<"local" | "host" | "custom">(() => !f.authUpstream ? "local" : others.some((o) => o.addr === f.authUpstream) ? "host" : "custom");

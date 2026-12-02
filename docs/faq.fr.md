@@ -4,16 +4,40 @@
 
 Les problèmes les plus courants et quelques conseils pour connecter des hôtes, installer Docker et installer des applications. Les noms d'hôtes et les adresses des exemples sont fictifs ; remplacez-les par les vôtres.
 
+- [Approbations et modes d'approbation](#approbations-et-modes-dapprobation)
 - [Connexion des hôtes](#connexion-des-hôtes)
 - [sudo](#sudo)
 - [Docker et applications conteneurisées](#docker-et-applications-conteneurisées)
 - [Sites, certificats et Fail2ban](#sites-certificats-et-fail2ban)
+- [Mise en réseau : Tailscale et WireGuard](#mise-en-réseau--tailscale-et-wireguard)
 - [Collecteur avancé](#collecteur-avancé)
 - [Quotas de trafic](#quotas-de-trafic)
 - [Alertes de ressources](#alertes-de-ressources)
 - [Mettre à jour Hostower](#mettre-à-jour-hostower)
 
 ---
+
+## Approbations et modes d'approbation
+
+### Dois-je encore approuver chaque opération que je soumets moi-même sur une page ?
+
+Vous n'avez plus à passer par la page des demandes. Après avoir soumis une opération sur une page :
+
+- **L1 (modifications)** : exécution immédiate. Vous pouvez désactiver cela sur cet appareil dans **Paramètres → Sécurité → Vos propres opérations** ; une confirmation s'affiche alors d'abord.
+- **L2 (haut risque)** : une confirmation s'ouvre sur place ; saisissez le nom de l'hôte, vérifiez votre identité avec une Passkey ou un code d'authentification, et l'opération s'exécute sans que vous quittiez la page.
+- **L3 (le plus dangereux)** : doit toujours être vérifié point par point et approuvé dans la page des demandes.
+
+L'audit enregistre toujours qui a approuvé. Les opérations en lecture seule (L0) s'exécutent déjà directement. Si l'option **L2 à deux personnes** est activée, un L2 que vous avez soumis attend l'approbation de quelqu'un d'autre.
+
+### Les opérations soumises par l'IA peuvent-elles s'exécuter sans mon approbation ?
+
+Oui, en définissant un **mode d'approbation** par hôte (**Paramètres → Sécurité → Modes d'approbation des hôtes**) :
+
+- **Approbation** (par défaut) : toute modification soumise par l'IA attend votre approbation.
+- **Auto** : les L1 soumis par l'IA s'exécutent directement ; les L2 attendent toujours votre approbation.
+- **Accès complet** : les L1 et les L2 soumis par l'IA s'exécutent directement.
+
+Les demandes exécutées selon le mode sont enregistrées dans l'audit comme **Approbation par politique**, avec qui a défini le mode de chaque hôte et quand. Les L3 ne s'exécutent jamais automatiquement, quel que soit le mode, et l'IA ne peut pas approuver à votre place : les entrées MCP et chat n'ont aucun outil d'approbation. N'utilisez **Accès complet** que sur des machines de test que vous pouvez reconstruire à tout moment.
 
 ## Connexion des hôtes
 
@@ -321,7 +345,13 @@ Sur la page « Réseau » de l'hôte, les deux s'installent en un clic (depuis l
 - **Caddy** obtient et renouvelle automatiquement les certificats HTTPS : c'est le moins de travail. Choisissez-le sauf raison contraire.
 - **Nginx** convient si vous connaissez Nginx ou si l'hôte a déjà une configuration Nginx. Les certificats peuvent venir de Let's Encrypt automatiquement (Hostower installe certbot au passage, et certbot renouvelle selon son propre calendrier), ou de certificats déjà présents sur l'hôte.
 
-Les deux utilisent les ports 80 et 443 : Hostower n'en installe qu'un par hôte. Il ne gère que les fichiers qu'il écrit (`/etc/caddy/sites.d/`, `/etc/nginx/conf.d/hostower-*.conf`) ; la configuration existante de l'hôte reste intacte.
+Les deux utilisent les ports 80 et 443 : Hostower n'en installe qu'un par hôte. Il ne gère que les fichiers qu'il écrit (`/etc/caddy/sites.d/`, `/etc/nginx/conf.d/hostower-*.conf`) ; la configuration existante de l'hôte reste intacte. La carte Sites propose un **Guide** qui vous accompagne de l'enregistrement DNS jusqu'à l'ouverture du site.
+
+### Comment désinstaller Caddy ou Nginx ?
+
+Cliquez sur **Désinstaller Caddy** (ou **Désinstaller Nginx**) dans la carte Sites : le service s'arrête, le paquet est désinstallé et les sites de cet hôte s'arrêtent avec lui. Par défaut, la configuration reste sur l'hôte pour qu'une réinstallation la reprenne. Si **Supprimer aussi la configuration** est coché, Caddy supprime `/etc/caddy` et les certificats qu'il a obtenus, et Nginx supprime `/etc/nginx` (les certificats obtenus par certbot sont conservés).
+
+Si vous ouvrez le panneau par un site de cet hôte (par exemple parce que le panneau lui-même est publié par ce proxy inverse), la page ne permet pas la désinstallation, pour éviter que le panneau ne s'ouvre plus ensuite. Ouvrez d'abord le panneau par une autre adresse, puis recommencez.
 
 ### L'obtention d'un certificat Let's Encrypt a échoué
 
@@ -344,16 +374,18 @@ Si le démarrage échoue, la sortie de la demande contient le journal récent du
 
 Deux programmes ne peuvent pas écouter sur le même port. Déplacez l'entrée Xray sur un autre port, ou donnez au site une adresse avec port (par ex. `app.example.com:8443`) ; dans ce cas Nginx ne peut utiliser qu'un certificat existant, tandis que Caddy peut toujours en obtenir un automatiquement.
 
+Les deux peuvent aussi partager le 443 : Xray occupe le 443, aiguille selon le nom de domaine présent dans la poignée de main TLS (SNI) et transmet à Caddy les connexions qui ne lui sont pas destinées. Une configuration courante fait pointer le `dest` ou le repli (fallback) de VLESS + Reality vers `127.0.0.1:8443` et donne au site l'adresse `app.example.com:8443`. L'aiguillage ne regarde que le nom dans la poignée de main et ne déchiffre rien, donc les deux ne se gênent pas. Mais si Xray tombe, le site tombe aussi, et Caddy ne peut plus utiliser le 443 pour obtenir des certificats (une adresse avec port peut toujours en obtenir un via le port 80). Tout cela se règle dans la configuration de Xray ; Hostower ne la modifie pas à votre place.
+
 ### Je veux qu'un hôte bien connecté serve d'entrée vers un service hébergé sur un autre hôte
 
 Par exemple, l'hôte A a la meilleure route et l'hôte B le stockage : les navigateurs se connectent à A, qui transmet à une application sur B.
 
-1. Dans l'onglet **Réseau** des deux hôtes, installez **Tailscale** puis **rejoignez le réseau** (même compte Tailscale). Vous pouvez vous connecter depuis le navigateur, ou enregistrer d'abord une clé d'authentification comme secret d'application et la choisir : la clé n'apparaît ni dans les commandes ni dans l'audit. Une fois le réseau rejoint, chaque hôte a une adresse interne en `100.x`.
-2. Dans l'onglet **Réseau** de A, ajoutez un site de type proxy inverse, choisissez l'adresse Tailscale de B dans **Rediriger vers** (elle est proposée dès que vous avez ouvert l'onglet Réseau de B ; sinon choisissez **Autre adresse** et saisissez-la), et indiquez le port de l'application sur B.
+1. Reliez d'abord les deux hôtes par un tunnel chiffré, de l'une de ces deux façons : dans l'onglet **Réseau** des deux hôtes, installez **Tailscale** puis **rejoignez le réseau** (même compte Tailscale ; vous pouvez vous connecter depuis le navigateur, ou enregistrer d'abord une clé d'authentification comme secret d'application et la choisir, la clé n'apparaissant ni dans les commandes ni dans l'audit), après quoi chaque hôte a une adresse interne en `100.x` ; ou reliez-les avec **WireGuard** (voir « Comment relier deux hôtes avec WireGuard ? » plus bas), après quoi chaque hôte a une adresse de tunnel.
+2. Dans l'onglet **Réseau** de A, ajoutez un site de type proxy inverse, choisissez dans **Rediriger vers** l'adresse Tailscale ou l'adresse de tunnel WireGuard de B (elle est proposée dès que vous avez ouvert l'onglet Réseau de B ; sinon choisissez **Autre adresse** et saisissez-la), et indiquez le port de l'application sur B.
 
-Le tronçon de A vers B passe alors par un tunnel chiffré et le port de B n'a pas à être ouvert sur Internet. Trois points à retenir : l'application sur B ne doit pas écouter uniquement sur `127.0.0.1` ; envois et téléchargements comptent dans le trafic de A ; installer Tailscale, rejoindre le réseau, modifier ses réglages et se déconnecter sont des opérations à haut risque qui demandent une nouvelle vérification lors de l'approbation.
+Le tronçon de A vers B passe alors par un tunnel chiffré et le port de B n'a pas à être ouvert sur Internet. Trois points à retenir : l'application sur B ne doit pas écouter uniquement sur `127.0.0.1` ; envois et téléchargements comptent dans le trafic de A ; installer un tunnel, rejoindre le réseau, modifier ses réglages et se déconnecter sont des opérations à haut risque qui demandent une nouvelle vérification lors de l'approbation.
 
-Sans Tailscale, vous pouvez saisir directement l'adresse publique de B, mais ce tronçon est en HTTP non chiffré et le port de B ne devrait être autorisé que pour l'IP de A.
+Sans tunnel, vous pouvez saisir directement l'adresse publique de B, mais ce tronçon est en HTTP non chiffré et le port de B ne devrait être autorisé que pour l'IP de A.
 
 ### Je veux un seul compte pour me connecter au panneau, à 3x-ui, à OpenList et aux autres applications
 
@@ -397,6 +429,64 @@ sudo fail2ban-client set sshd unbanip 203.0.113.7
 ```
 
 Fail2ban modifie les règles du pare-feu : l'installer, changer ses réglages et débannir sont des opérations à haut risque (L2), approuvables uniquement sur le web avec une nouvelle vérification d'identité.
+
+---
+
+## Mise en réseau : Tailscale et WireGuard
+
+### Tailscale ou WireGuard ?
+
+Les deux créent des tunnels chiffrés entre hôtes, pour que des services ne soient ouverts qu'au tunnel et non à Internet. Les deux s'installent, se configurent et se désinstallent en un clic dans l'onglet **Réseau** d'un hôte ; toute modification est une opération à haut risque (L2) qui exige de revérifier votre identité lors de l'approbation.
+
+- **WireGuard** ne dépend d'aucun tiers et ne consomme presque aucune ressource. Il convient à quelques hôtes qui ont tous une adresse publique. Hostower peut relier deux de vos hôtes en une étape, et des téléphones ou des ordinateurs peuvent s'y joindre comme pairs.
+- **Tailscale** exige un compte Tailscale et ses serveurs de coordination. En échange, il traverse le NAT automatiquement, évite d'appairer les appareils un par un et permet de les joindre par leur nom. Il convient aux machines derrière un NAT ou aux parcs de nombreux appareils.
+
+Les deux cartes proposent un **Guide** qui détaille les étapes.
+
+### Comment relier deux hôtes avec WireGuard ?
+
+1. Dans l'onglet **Réseau** de A, cliquez sur **Créer une interface** dans la carte WireGuard (WireGuard est installé au passage si nécessaire). Le nom d'interface par défaut est `wg0` ; utilisez un réseau privé pour l'adresse de tunnel (le panneau en suggère une) ; le port d'écoute par défaut est `51820/udp`. Si ufw ou firewalld est actif, vous pouvez ouvrir le port en même temps ; ouvrez-le vous-même dans le groupe de sécurité du fournisseur cloud.
+2. Dans l'onglet **Réseau** de B, créez une interface de la même façon, avec une autre adresse du même réseau (si vous avez consulté l'onglet Réseau de A, le panneau évite automatiquement l'adresse de A).
+3. Sur l'interface de A, cliquez sur **Connecter un autre hôte**, choisissez B et son interface, puis renseignez les deux adresses publiques. Si un côté est derrière un NAT, ne renseignez que l'autre. Cela soumet une seule demande, avec une commande par hôte, approuvée une seule fois.
+4. Quand la **Dernière poignée de main** du pair affiche une heure, la connexion fonctionne. A joint alors B à l'adresse de tunnel de B, et inversement.
+
+La clé privée est générée sur l'hôte lui-même et conservée dans `/etc/wireguard/<interface>.key`, lisible par root seulement ; la configuration la lit depuis ce fichier avec `PostUp`. Les commandes, les demandes, l'audit et la page n'affichent jamais que des clés publiques. La classification des risques traite tout `/etc/wireguard` comme un répertoire d'identifiants et refuse de lire les configurations et les clés qu'il contient ; seuls les fichiers de description `.hostower` écrits par Hostower sont lisibles, et ils ne contiennent que des adresses, des ports et les clés publiques des pairs.
+
+### Comment connecter un téléphone ou un ordinateur à WireGuard ?
+
+1. Installez le client WireGuard sur l'appareil, créez un tunnel vide et copiez sa clé publique. Le client génère la clé privée, qui ne quitte jamais l'appareil.
+2. Sur l'interface de l'hôte, cliquez sur **Ajouter un pair** et saisissez cette clé publique ; indiquez comme adresse autorisée l'adresse de tunnel de l'appareil (`/32` pour un appareil) ; laissez l'adresse publique vide, car c'est l'appareil qui se connecte.
+3. Complétez le reste sur l'appareil d'après le modèle du **Guide** de la carte (il contient déjà la clé publique et l'adresse de l'hôte).
+
+Dans le modèle, `AllowedIPs` ne fait passer que le réseau du tunnel. Ne le remplacez pas par `0.0.0.0/0` pour en faire un proxy Internet : le trafic WireGuard est facile à reconnaître et souvent identifié et bridé aux frontières.
+
+### J'ai déjà configuré WireGuard moi-même sur l'hôte. Sera-t-il modifié ?
+
+Non. Les configurations que vous avez écrites dans `/etc/wireguard` sont listées sur la carte avec la mention **Configurée à la main** : vous pouvez voir leur état, les activer et les désactiver, mais Hostower ne modifie ni leur configuration ni leurs pairs, et ne lit pas les clés privées qu'elles contiennent. Pour en gérer une depuis la page, créez une interface distincte (avec un autre nom et un autre port). Désinstaller WireGuard désactive toutes les interfaces, y compris celles configurées à la main.
+
+### WireGuard doit-il se connecter en IPv4 ou en IPv6 ?
+
+Les deux fonctionnent dès que les deux hôtes ont une adresse publique de ce type. Leurs débits peuvent différer : entre les deux mêmes centres de données, IPv4 et IPv6 passent souvent par des opérateurs et des routes différents, avec une latence et une perte différentes.
+
+La boîte de dialogue **Connecter un autre hôte** propose **Tester si IPv4 ou IPv6 est meilleur** : elle envoie 20 pings à l'autre hôte par chaque type d'adresse, compare la perte, la latence moyenne et la gigue, et en recommande un ; **Remplir avec les adresses …** passe les deux adresses publiques à ce type. Pour des hôtes déjà connectés, **Tester la ligne** dans la rangée du pair teste aussi le tunnel lui-même. C'est une opération en lecture seule, sans approbation, qui prend une dizaine de secondes.
+
+La latence et la perte reflètent la qualité de la route, et le débit suit généralement : le chemin avec le moins de perte et de gigue transfère aussi plus régulièrement. Le léger surcroît de latence du tunnel par rapport à la connexion directe vient du chiffrement ; c'est normal.
+
+### Une fois deux hôtes reliés par WireGuard, Hostower doit-il joindre l'hôte par son adresse de tunnel ?
+
+Ce n'est pas obligatoire, mais c'est recommandé. Le panneau joint alors cet hôte par le tunnel, et son port SSH n'a plus besoin d'être ouvert sur Internet (n'autorisez que le réseau du tunnel dans le pare-feu), ce qui supprime une cible de scan et de force brute.
+
+Une fois l'hôte du panneau relié à un autre hôte, la rangée du pair sur l'interface WireGuard de l'hôte du panneau propose **Joindre … par le tunnel**. Ce bouton remplace l'adresse de cet hôte par son adresse de tunnel (le port est conservé) et se reconnecte aussitôt pour vérifier ; si l'hôte est injoignable, l'adresse précédente est rétablie automatiquement. La clé SSH de l'hôte est mémorisée par nom d'hôte, donc changer l'adresse ne demande pas de nouvelle confirmation.
+
+Ensuite, Hostower joint l'hôte par cette interface : pour éviter de se couper lui-même l'accès, la page ne propose plus de désactiver ni de supprimer l'interface, de retirer ce pair ni de désinstaller WireGuard. Pour revenir à l'adresse publique, modifiez l'adresse de l'hôte dans la liste des hôtes.
+
+### Hostower peut-il se couper lui-même l'accès ?
+
+Quand Hostower joint un hôte par une interface WireGuard (son adresse source est dans le réseau de cette interface ou dans les adresses autorisées d'un pair), la page ne propose ni de désactiver ou supprimer cette interface, ni de retirer ou modifier ce pair, ni de désinstaller WireGuard. Il en va de même pour Tailscale : quand Hostower passe par Tailscale, la déconnexion, la fermeture de session et la désinstallation ne sont pas proposées. Pour faire l'une de ces opérations, remplacez d'abord l'adresse de l'hôte dans Hostower par une adresse qui ne passe pas par le tunnel.
+
+### Que fait la désinstallation de Tailscale ?
+
+Elle ferme d'abord la session, ce qui retire l'appareil du réseau Tailscale ; si les serveurs de Tailscale sont injoignables, cette étape est sautée et vous retirez l'appareil vous-même dans la console d'administration Tailscale. Elle arrête ensuite le service, désinstalle le paquet et supprime le dépôt ajouté à l'installation ainsi que l'état de cet appareil dans `/var/lib/tailscale`.
 
 ---
 

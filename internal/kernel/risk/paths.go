@@ -34,6 +34,7 @@ var criticalConfigRes = compileAll(
 	`^/etc/hosts\.(allow|deny)$`,
 	`^/etc/(nftables|iptables|ufw|firewalld)(\.conf)?(/|$)`,
 	`^/etc/fail2ban(/|$)`,
+	`^/etc/wireguard(/|$)`,
 	`^/etc/security(/|$)`,
 	`^/boot(/|$)`,
 	`(^|/)\.ssh/authorized_keys2?$`,
@@ -83,7 +84,23 @@ func isSecretPath(p string) bool {
 	if strings.HasSuffix(p, ".pub") {
 		return false
 	}
-	return matchAny(secretRes, p) || matchAny(secretRes, normPath(p))
+	return matchAny(secretRes, p) || matchAny(secretRes, normPath(p)) || wireguardSecret(p)
+}
+
+// wireguardSecret：/etc/wireguard 整个目录按凭据算（手写的配置里常有明文私钥，Hostower 管的网卡私钥也放在这里）。
+// 唯一的例外是 Hostower 自己写的 *.hostower 说明文件：里面只有地址、端口和对端的公钥。
+// 例外按规整后的路径判断，wg0.hostower/../wg0.key 这类写法照样算凭据。
+func wireguardSecret(p string) bool {
+	for _, c := range []string{p, normPath(p)} {
+		if c != "/etc/wireguard" && !strings.HasPrefix(c, "/etc/wireguard/") {
+			continue
+		}
+		if n := normPath(p); strings.HasPrefix(n, "/etc/wireguard/") && strings.HasSuffix(n, ".hostower") && !strings.Contains(p, "..") {
+			return false
+		}
+		return true
+	}
+	return false
 }
 
 // isSSHDirWhole 报告参数是否指向整个 .ssh 目录，或用通配符扫它里面的文件。

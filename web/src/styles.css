@@ -1708,6 +1708,10 @@ button.tag:hover { background: color-mix(in srgb, var(--text) 10%, transparent);
 .guide-code .btn.icon.sm { flex: none; }
 .guide-value { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 13px; user-select: all; }
 .guide-raw summary { cursor: pointer; font-size: 12.5px; }
+/* 网络页的 WireGuard 网卡和组网指南 */
+.wg-iface { padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--r-sm); }
+.wg-iface .table-wrap { margin: 0 -14px -12px; border-top: 1px solid var(--border); }
+.net-guide .guide-steps li.done::marker { color: var(--ok); }
 .guide-raw .guide-out { margin-top: 6px; }
 
 /* 各主机的 AI 环境 */

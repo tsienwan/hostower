@@ -347,6 +347,48 @@ func TestServerStart(t *testing.T) {
 	}
 }
 
+// 卸载 Caddy / Nginx：停服务、删包，勾了“连配置一起删”才删配置目录；正经站点访问面板时不让卸载。
+func TestServerUninstall(t *testing.T) {
+	e := risk.New()
+	st := Parse(ubuntuOut, 22)
+	st.Caddy.Installed, st.Caddy.Active = true, true
+	st.Sites = []Site{{Server: "caddy", Address: "panel.example.com"}}
+	cmd, err := ServerUninstallCommand(st, "caddy", false, "other.example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range []string{"systemctl disable --now caddy", "apt-get remove -y -q caddy"} {
+		if !strings.Contains(cmd, s) {
+			t.Errorf("卸载命令里缺少 %q：\n%s", s, cmd)
+		}
+	}
+	if strings.Contains(cmd, "rm -rf") {
+		t.Errorf("没勾删除配置时不应删目录：\n%s", cmd)
+	}
+	if got := e.Classify(cmd).Level; got != risk.L1 {
+		t.Errorf("卸载 Caddy 应和安装一样是 L1，得到 %s", got)
+	}
+	cmd, err = ServerUninstallCommand(st, "caddy", true, "")
+	if err != nil || !strings.Contains(cmd, "apt-get purge -y -q caddy") || !strings.Contains(cmd, "rm -rf /etc/caddy /var/lib/caddy") {
+		t.Errorf("连配置一起删时应 purge 并删目录：%v\n%s", err, cmd)
+	}
+	if _, err := ServerUninstallCommand(st, "caddy", false, "PANEL.example.com"); err == nil {
+		t.Error("正经这个站点访问面板时不应给出卸载命令")
+	}
+	st.Nginx.Installed = true
+	cmd, err = ServerUninstallCommand(st, "nginx", true, "panel.example.com")
+	if err != nil || !strings.Contains(cmd, "apt-get purge -y -q nginx nginx-common") || !strings.Contains(cmd, "rm -rf /etc/nginx") {
+		t.Errorf("Nginx 的站点不影响 Caddy 的面板站点，应能卸载：%v\n%s", err, cmd)
+	}
+	if got := e.Classify(cmd).Level; got < risk.L1 || got > risk.L2 {
+		t.Errorf("卸载 Nginx 应是 L1 或 L2，得到 %s", got)
+	}
+	st.Nginx.Installed = false
+	if _, err := ServerUninstallCommand(st, "nginx", false, ""); err == nil {
+		t.Error("没装时不应给出卸载命令")
+	}
+}
+
 // 站点要用的端口被别的程序占着：检测时看得到程序名就直接拒绝；看不到的，命令开头再查一次。
 // 重载失败要撤下刚写的站点并重启服务（Caddy 重载失败后会卡在“重载中”）。
 func TestSitePortBusy(t *testing.T) {

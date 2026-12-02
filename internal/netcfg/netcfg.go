@@ -32,7 +32,7 @@ const Caddyfile = "/etc/caddy/Caddyfile"
 const DetectCommand = `echo '== os'; cat /etc/os-release 2>/dev/null; ` +
 	`echo '== uid'; id -u; ` +
 	`echo '== nnp'; grep -s '^NoNewPrivs:' /proc/self/status; ` +
-	`echo '== has'; for c in ufw firewall-cmd firewall-offline-cmd nft iptables caddy nginx certbot fail2ban-client tailscale docker apt-get dnf yum sudo; do command -v "$c" >/dev/null 2>&1 && echo "$c"; done; ` +
+	`echo '== has'; for c in ufw firewall-cmd firewall-offline-cmd nft iptables caddy nginx certbot fail2ban-client tailscale wg docker apt-get dnf yum sudo; do command -v "$c" >/dev/null 2>&1 && echo "$c"; done; ` +
 	`echo '== ufw'; ufw status 2>/dev/null || sudo -n ufw status 2>/dev/null; ` +
 	`echo '== firewalld'; systemctl is-active firewalld 2>/dev/null; ` +
 	`echo '== firewalld-ports'; firewall-cmd --list-ports 2>/dev/null || sudo -n firewall-cmd --list-ports 2>/dev/null; ` +
@@ -51,7 +51,9 @@ const DetectCommand = `echo '== os'; cat /etc/os-release 2>/dev/null; ` +
 	`echo '== ts'; systemctl is-active tailscaled 2>/dev/null; ` +
 	`echo '== ts-status'; tailscale status --json 2>/dev/null; ` +
 	`echo '== ts-prefs'; tailscale debug prefs 2>/dev/null; ` +
+	wgDetect +
 	`echo '== client'; echo "${SSH_CONNECTION%% *}"; ` +
+	`echo '== addrs'; ip -o addr show scope global 2>/dev/null; ` +
 	`echo '== sshd'; grep -is '^[[:space:]]*port[[:space:]]' /etc/ssh/sshd_config; ` +
 	`echo '== listen'; ss -Htlnp 2>/dev/null; ` +
 	`echo '== docker'; docker ps --format '{{.Names}}	{{.Ports}}' 2>/dev/null; ` +
@@ -131,6 +133,9 @@ type Status struct {
 	Certs     []Cert    `json:"certs"`
 	Fail2ban  Fail2ban  `json:"fail2ban"`
 	Tailscale Tailscale `json:"tailscale"`
+	WireGuard WireGuard `json:"wireguard"`
+	// PublicAddrs 是这台主机网卡上的公网地址（IPv4 和 IPv6，不含私有、隧道和容器网卡的地址）。主机在 NAT 后面时没有 IPv4。
+	PublicAddrs []string `json:"publicAddrs"`
 	// ClientIP 是这台主机看到的 Hostower 的来源地址（SSH_CONNECTION 的第一段）；本机执行时为空。
 	ClientIP string       `json:"clientIp"`
 	Sites    []Site       `json:"sites"`
@@ -255,8 +260,11 @@ func Parse(out string, sshPort int) Status {
 			st.ClientIP = ip.String()
 		}
 	}
+	st.PublicAddrs = parsePublicAddrs(sec["addrs"])
 	st.Tailscale = parseTailscale(has["tailscale"], sec, st.ClientIP)
 	st.Tailscale.Installable = st.Caddy.Installable
+	st.WireGuard = parseWireGuard(has, sec, st.ClientIP)
+	st.WireGuard.Installable = st.Caddy.Installable
 	st.SSHPort = sshPort
 	if st.SSHPort == 0 {
 		st.SSHPort = 22

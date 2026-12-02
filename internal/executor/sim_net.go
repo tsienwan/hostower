@@ -38,6 +38,9 @@ type simNet struct {
 	ts, tsOn       bool                // Tailscale 装了没有、服务在不在跑
 	tsState        string              // NeedsLogin | Running | Stopped
 	tsFlags        map[string]string   // tailscale up / set 给的参数
+	wg             bool                // 装了 wireguard-tools
+	wgMeta         map[string]string   // 网卡 → Hostower 写的说明文件
+	wgUp           map[string]bool     // 网卡 → 在运行（并且开机自启）
 }
 
 func (sh *simHost) net() *simNet {
@@ -83,7 +86,7 @@ func (n *simNet) detect(h inventory.Host) []string {
 	for _, c := range []struct {
 		on   bool
 		name string
-	}{{n.ufw, "ufw"}, {n.fwd, "firewall-cmd"}, {n.fwd, "firewall-offline-cmd"}, {n.caddy, "caddy"}, {n.nginx, "nginx"}, {n.certbot, "certbot"}, {n.f2b, "fail2ban-client"}, {n.ts, "tailscale"}, {h.HasTag("docker"), "docker"}} {
+	}{{n.ufw, "ufw"}, {n.fwd, "firewall-cmd"}, {n.fwd, "firewall-offline-cmd"}, {n.caddy, "caddy"}, {n.nginx, "nginx"}, {n.certbot, "certbot"}, {n.f2b, "fail2ban-client"}, {n.ts, "tailscale"}, {n.wg, "wg"}, {h.HasTag("docker"), "docker"}} {
 		if c.on {
 			out = append(out, c.name)
 		}
@@ -194,7 +197,9 @@ func (n *simNet) detect(h inventory.Host) []string {
 	} else {
 		out = append(out, "== ts-status", "== ts-prefs")
 	}
+	out = append(out, n.wgDetect(h)...)
 	out = append(out, "== client", "198.51.100.10")
+	out = append(out, simAddrs(h)...)
 	out = append(out, "== sshd", "== listen", "LISTEN 0 4096 0.0.0.0:22 0.0.0.0:*", "LISTEN 0 4096 127.0.0.1:8693 0.0.0.0:*")
 	if n.caddyOn || n.nginxOn {
 		out = append(out, "LISTEN 0 4096 *:80 *:*")
@@ -284,10 +289,13 @@ func (s *Sim) netCommand(h inventory.Host, sh *simHost, cmd string) (lines []str
 	if lines, ok := netLog(cmd); ok {
 		return lines, 0, true
 	}
+	if strings.Contains(cmd, "echo '== linetest ") {
+		return simLineTest(cmd), 0, true
+	}
 	// 只认“网络”页的命令：别的脚本（比如测速前装 curl）也有同样的 root 判断，不能误吞。
 	if !strings.Contains(cmd, `if [ "$(id -u)" = 0 ]; then`) ||
 		!(strings.Contains(cmd, "then ufw ") || strings.Contains(cmd, "then firewall") || strings.Contains(cmd, "caddy") || strings.Contains(cmd, "nginx") ||
-			strings.Contains(cmd, "certbot") || strings.Contains(cmd, "fail2ban") || strings.Contains(cmd, "tailscale") || strings.Contains(cmd, "install -y -q ufw") || strings.Contains(cmd, "install -y -q firewalld")) {
+			strings.Contains(cmd, "certbot") || strings.Contains(cmd, "fail2ban") || strings.Contains(cmd, "tailscale") || simWGIsCmd(cmd) || strings.Contains(cmd, "install -y -q ufw") || strings.Contains(cmd, "install -y -q firewalld")) {
 		return nil, 0, false
 	}
 	n := sh.net()
@@ -322,6 +330,18 @@ func (s *Sim) netCommand(h inventory.Host, sh *simHost, cmd string) (lines []str
 		if strings.Contains(cmd, "systemctl stop "+sv.name) {
 			*sv.on = false
 		}
+		// 卸载：apt-get remove / purge 或 dnf remove；连配置一起删时，这个服务器的站点也没了。
+		if strings.Contains(cmd, "systemctl disable --now "+sv.name+";") && (strings.Contains(cmd, " -y -q "+sv.name)) {
+			*sv.installed, *sv.on = false, false
+			say("Removing " + sv.name + " ...")
+			if strings.Contains(cmd, "purge -y -q "+sv.name) || strings.Contains(cmd, "rm -rf /etc/"+sv.name) {
+				for a, s := range n.sites {
+					if s.server == sv.name {
+						delete(n.sites, a)
+					}
+				}
+			}
+		}
 	}
 	if strings.Contains(cmd, "install -y -q certbot") {
 		n.certbot = true
@@ -334,6 +354,13 @@ func (s *Sim) netCommand(h inventory.Host, sh *simHost, cmd string) (lines []str
 	if strings.Contains(cmd, "install -y -q tailscale") {
 		n.ts, n.tsOn, n.tsState, n.tsFlags = true, true, "NeedsLogin", map[string]string{}
 		say("Setting up tailscale (1.80.2) ...", "Created symlink /etc/systemd/system/multi-user.target.wants/tailscaled.service → /lib/systemd/system/tailscaled.service.")
+	}
+	if simWGIsCmd(cmd) {
+		n.wgCommand(h, cmd, say)
+	}
+	if n.ts && strings.Contains(cmd, "remove -y -q tailscale") {
+		n.ts, n.tsOn, n.tsState, n.tsFlags = false, false, "", nil
+		say("Removing tailscale (1.80.2) ...")
 	}
 	if n.ts {
 		if m := simTSRe.FindStringSubmatch(cmd); m != nil {

@@ -899,6 +899,60 @@ func ServerStartCommand(st Status, server string) (string, error) {
 	return bring("systemctl start "+server, server, "启动 "+name+" 失败") + `echo ` + snippet.Quote("hostower: "+name+" 已启动"), nil
 }
 
+// ServerUninstallCommand 卸载 Caddy 或 Nginx。panelHost 是浏览器访问面板用的主机名：
+// 有站点正是它时拒绝，免得卸载后连面板都打不开（例如面板就是经这台主机的 Caddy 反向代理出去的）。
+// purge 为真时连配置一起删：Caddy 删 /etc/caddy 和证书数据，Nginx 删 /etc/nginx；certbot 申请的证书不动。
+func ServerUninstallCommand(st Status, server string, purge bool, panelHost string) (string, error) {
+	var installed bool
+	switch server {
+	case "caddy":
+		installed = st.Caddy.Installed
+	case "nginx":
+		installed = st.Nginx.Installed
+	default:
+		return "", errors.New("未知的操作")
+	}
+	name := serverName(server)
+	if !installed {
+		return "", errors.New("这台主机上没有安装 " + name)
+	}
+	panelHost = strings.ToLower(strings.TrimSuffix(panelHost, "."))
+	for _, s := range st.Sites {
+		if s.Server == server && panelHost != "" && strings.EqualFold(s.Address, panelHost) {
+			return "", errors.New("你正经站点 " + s.Address + " 访问面板：卸载 " + name + " 后面板会打不开。先改用别的地址访问面板，再来操作")
+		}
+	}
+	if !st.CanRoot() {
+		return "", st.rootErr("卸载不了 " + name)
+	}
+	var b strings.Builder
+	b.WriteString(step("systemctl disable --now "+server, "停止 "+name+" 失败"))
+	switch st.Family {
+	case "debian":
+		pkgs, verb := server, "remove"
+		if purge {
+			verb = "purge"
+			if server == "nginx" {
+				pkgs = "nginx nginx-common"
+			}
+		}
+		b.WriteString(step("apt-get "+verb+" -y -q "+pkgs, "卸载 "+name+" 失败"))
+	case "rhel":
+		b.WriteString(step("dnf remove -y -q "+server, "卸载 "+name+" 失败"))
+	default:
+		return "", errors.New("这台主机的系统不支持一键卸载 " + name + "，请在主机上自己卸载")
+	}
+	if purge {
+		dirs := "/etc/caddy /var/lib/caddy"
+		if server == "nginx" {
+			dirs = "/etc/nginx"
+		}
+		b.WriteString(step("rm -rf "+dirs, "删除 "+name+" 的配置失败"))
+	}
+	b.WriteString("echo " + snippet.Quote("hostower: "+name+" 已卸载"))
+	return b.String(), nil
+}
+
 func serverName(server string) string {
 	if server == "nginx" {
 		return "Nginx"

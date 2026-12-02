@@ -1,9 +1,9 @@
 // 网络页上的 Tailscale 卡片：把几台主机连进同一个加密的内网，互相访问不用把端口对公网开放。
-// 和这一页别的卡片一样没有自己的执行通道：现状来自只读检测，安装、加入、改设置、断开、退出登录都变成请求，
+// 和这一页别的卡片一样没有自己的执行通道：现状来自只读检测，安装、加入、改设置、断开、退出登录、卸载都变成请求，
 // 而且都是 L2（它决定这台主机能被谁连上）。授权密钥只选应用密钥的名字，值不经过页面。
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { LogOut, Network, Play, Plus, Settings2, ShieldAlert, Square, TriangleAlert } from "lucide-react";
+import { BookOpen, LogOut, Network, Play, Plus, Settings2, ShieldAlert, Square, Trash2, TriangleAlert } from "lucide-react";
 import { api, type AppPlanResult, type NetworkView, type Req, type TSOptions } from "../api";
 import { useStore } from "../store";
 import { Select } from "../controls";
@@ -77,6 +77,26 @@ function SettingsDialog({ host, st, Plan, onClose }: { host: string; st: Network
   );
 }
 
+/** 使用指南：从安装到几台主机、自己的设备互相访问。 */
+function Guide() {
+  const t = useT();
+  return (
+    <details className="app-details net-guide" style={{ marginTop: 12 }}>
+      <summary><BookOpen size={14} style={{ verticalAlign: -2, marginRight: 6 }} />{t("使用指南")}</summary>
+      <div className="col" style={{ gap: 10, marginTop: 10 }}>
+        <ol className="guide-steps">
+          <li>{t("点“安装”：从 Tailscale 的官方软件源安装并启动服务。")}</li>
+          <li>{t("点“加入网络”。没有授权密钥就选“在浏览器里登录”：批准后在请求的输出里打开登录链接，用你的 Tailscale 账号登录。想以后不用人登录，到 Tailscale 后台的 Settings → Keys 生成授权密钥，在“凭据”页存成应用密钥再选它。")}</li>
+          <li>{t("在别的主机的网络页重复这两步，登录同一个账号：它们会出现在同一个网络里，互相用 100.x 的地址访问。")}</li>
+          <li>{t("想从自己的电脑或手机访问，也在设备上装 Tailscale 客户端、登录同一个账号。")}</li>
+          <li>{t("在 Tailscale 后台可以设访问规则（ACL），限定哪些设备能连哪些端口。在另一台主机上添加站点时，“转发到哪里”可以选这台的 Tailscale 地址。")}</li>
+        </ol>
+        <div className="hint">{t("和 WireGuard 怎么选：主机都有公网地址、只连几台时，WireGuard 更轻、不依赖第三方；有机器在 NAT 后面、设备多、想用名字互相访问时，Tailscale 更省事（它要用 Tailscale 的协调服务器）。")}</div>
+      </div>
+    </details>
+  );
+}
+
 export function TailscaleCard({ host, data, canRoot, loading, reqs, activeReq, Plan, ReqLink }: {
   host: string; data: NetworkView; canRoot: boolean; loading: boolean; reqs: Req[];
   activeReq: (reqs: Req[], host: string, match: (intent: string) => boolean) => Req | null; Plan: Plan; ReqLink: ReqLinkC;
@@ -84,7 +104,7 @@ export function TailscaleCard({ host, data, canRoot, loading, reqs, activeReq, P
   const t = useT();
   const st = data.status;
   const ts = st.tailscale;
-  const [dialog, setDialog] = useState<null | "install" | "join" | "set" | "down" | "logout">(null);
+  const [dialog, setDialog] = useState<null | "install" | "join" | "set" | "down" | "logout" | "uninstall">(null);
   const installReq = activeReq(reqs, host, (i) => i === `在 ${host} 上安装 Tailscale`);
   const joinReq = activeReq(reqs, host, (i) => i === `把 ${host} 加入 Tailscale 网络`);
   const close = () => setDialog(null);
@@ -114,6 +134,7 @@ export function TailscaleCard({ host, data, canRoot, loading, reqs, activeReq, P
               <button className="btn sm" onClick={() => setDialog("logout")} disabled={!canRoot || !!locked} title={locked}><LogOut />{t("退出登录")}</button>
             </>
           : <button className="btn primary sm" onClick={() => setDialog("join")} disabled={!canRoot || loading}><Play />{t("加入网络")}</button>}
+        {ts.installed && !joinReq && <button className="btn sm" onClick={() => setDialog("uninstall")} disabled={!canRoot || loading || !!locked} title={locked}><Trash2 />{t("卸载")}</button>}
       </div>
       <div className="card-body">
         <p className="dim" style={{ marginTop: 0 }}>{t("把几台主机连进同一个加密的内网：每台有一个 100.x 的地址，主机之间互相访问不用把端口对公网开放。安装、加入、改设置、断开都是高危操作，批准时要重新验证身份。")}</p>
@@ -129,6 +150,7 @@ export function TailscaleCard({ host, data, canRoot, loading, reqs, activeReq, P
         {on && <p className="hint" style={{ margin: "10px 0 0" }}>{t("别的主机加入同一个网络后，可以用上面的地址访问这台主机。在另一台主机上添加站点时，“转发到哪里”填这个地址，两台之间这一段就是加密的。")}</p>}
         {ts.installed && ts.state === "NeedsLogin" && !joinReq && <div className="muted">{t("已经装好，还没有登录：点“加入网络”。")}</div>}
         {ts.state === "NeedsMachineAuth" && <div className="note warn"><TriangleAlert /><span>{t("这台主机已经登录，但那个 Tailscale 网络要求管理员批准新设备：到 Tailscale 后台批准它，再回来刷新。")}</span></div>}
+        {(ts.installed || ts.installable) && <Guide />}
       </div>
       {dialog === "install" && (
         <Plan title={t("在 {host} 上安装 Tailscale", { host })} onClose={close} send={(preview) => api.hostTailscale(host, { action: "install", preview })}>
@@ -141,6 +163,12 @@ export function TailscaleCard({ host, data, canRoot, loading, reqs, activeReq, P
       {dialog === "down" && (
         <Plan title={t("断开 {host} 的 Tailscale", { host })} onClose={close} send={(preview) => api.hostTailscale(host, { action: "down", preview })}>
           <div>{t("断开后这台主机的内网地址不再可用：经这个地址访问它的站点和连接都会断。登录状态还在，随时可以重新连上；要彻底离开那个网络，断开后再“退出登录”。")}</div>
+        </Plan>
+      )}
+      {dialog === "uninstall" && (
+        <Plan title={t("在 {host} 上卸载 Tailscale", { host })} onClose={close} send={(preview) => api.hostTailscale(host, { action: "uninstall", preview })}>
+          <div>{t("先退出登录（这台设备从 Tailscale 网络里去掉；连不上 Tailscale 的服务器时跳过，之后可以到 Tailscale 后台手动删），再停止服务、卸载软件包，删掉安装时加的软件源和这台设备的状态。")}</div>
+          <div className="note warn"><TriangleAlert /><span>{t("经 Tailscale 地址访问这台主机的站点和连接都会断开。")}</span></div>
         </Plan>
       )}
       {dialog === "logout" && (

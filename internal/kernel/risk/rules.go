@@ -141,7 +141,7 @@ func metadataOnly(c *command) bool {
 	return false
 }
 
-var criticalUnitRe = regexp.MustCompile(`^(ssh|sshd|firewalld|ufw|nftables|iptables|netfilter-persistent|fail2ban|networking|network|NetworkManager|systemd-networkd|systemd-resolved|tailscaled)(\.service|\.socket)?$`)
+var criticalUnitRe = regexp.MustCompile(`^(ssh|sshd|firewalld|ufw|nftables|iptables|netfilter-persistent|fail2ban|networking|network|NetworkManager|systemd-networkd|systemd-resolved|tailscaled|wg-quick@[A-Za-z0-9_=+.-]{1,15})(\.service|\.socket)?$`)
 
 var destructiveSQLRe = regexp.MustCompile(`(?i)\b(drop\s+(table|database|schema|index|user)|truncate|delete\s+from|flushall|flushdb|dropdatabase)\b`)
 
@@ -291,6 +291,34 @@ func builtin(e *Engine, v *Verdict, c *command, depth int) (Level, string, strin
 			return L0, "builtin.read", "只读"
 		}
 		return L2, "network.overlay", "改变这台主机的 Tailscale 组网（影响它能被谁连上）"
+	case "wg":
+		// WireGuard：查看是只读，但 show 的 private-key、preshared-keys、dump 和 showconf 会把私钥打出来，按读凭据拒绝。
+		// 生成密钥不落到文件里的话密钥就进了输出，按变更算；别的（set、setconf、syncconf、addconf）都改变组网，按高危算。
+		pos := c.pos()
+		if !allStatic(c.args) {
+			return L3, "secret.read", "参数要到运行时才确定，无法确认不会打印 WireGuard 的私钥"
+		}
+		switch c.sub() {
+		case "", "show":
+			for _, p := range pos {
+				if p == "private-key" || p == "preshared-keys" || p == "dump" {
+					return L3, "secret.read", "会打印 WireGuard 的私钥"
+				}
+			}
+			return L0, "builtin.read", "只读"
+		case "showconf":
+			return L3, "secret.read", "会打印 WireGuard 的私钥"
+		case "pubkey":
+			return L0, "builtin.read", "只读"
+		case "genkey", "genpsk":
+			return L1, "builtin.change", "生成新的 WireGuard 密钥"
+		}
+		return L2, "network.overlay", "改变这台主机的 WireGuard 组网（影响它能被谁连上）"
+	case "wg-quick":
+		if !allStatic(c.args) || c.sub() == "strip" {
+			return L3, "secret.read", "会打印 WireGuard 的私钥"
+		}
+		return L2, "network.overlay", "改变这台主机的 WireGuard 组网（影响它能被谁连上）"
 	case "certbot":
 		switch c.sub() {
 		case "certificates":

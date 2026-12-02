@@ -112,3 +112,27 @@ func TestTailscaleCommands(t *testing.T) {
 		t.Fatal("没有 root 也没有 sudo 时不应该给命令")
 	}
 }
+
+// 卸载：L2；登录着先退出登录；经 Tailscale 连过来时不让卸载。
+func TestTailscaleUninstall(t *testing.T) {
+	cmd, err := TSCommand(tsStatus("Running"), TSRequest{Action: "uninstall"}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range []string{"tailscale logout", "systemctl disable --now tailscaled", "apt-get remove -y -q tailscale", "/etc/apt/sources.list.d/tailscale.list", "rm -rf /var/lib/tailscale"} {
+		if !strings.Contains(cmd, w) {
+			t.Fatalf("命令里没有 %q\n%s", w, cmd)
+		}
+	}
+	if got := risk.New().Classify(cmd); got.Level != risk.L2 {
+		t.Fatalf("应该是 L2，现在是 %s", got.Level)
+	}
+	if cmd, _ = TSCommand(tsStatus("NeedsLogin"), TSRequest{Action: "uninstall"}, false); strings.Contains(cmd, "logout") {
+		t.Fatal("没登录就不用退出登录")
+	}
+	via := tsStatus("Running")
+	via.Tailscale.ViaTailscale = true
+	if _, err = TSCommand(via, TSRequest{Action: "uninstall"}, false); err == nil {
+		t.Fatal("经 Tailscale 连过来时不能卸载")
+	}
+}

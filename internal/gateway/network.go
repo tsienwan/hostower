@@ -13,7 +13,7 @@ import (
 	"github.com/tsienwan/hostower/internal/netcfg"
 )
 
-// 主机的网络入口：防火墙放行端口、Caddy / Nginx 站点和证书、Fail2ban。没有自己的执行通道：
+// 主机的网络入口：防火墙放行端口、Caddy / Nginx 站点和证书、Fail2ban、Tailscale、WireGuard。没有自己的执行通道：
 // 现状是内核的只读查询（检测脚本和看日志是 L0），改动都渲染成一条命令走判级和审批
 // （改防火墙和 Fail2ban 是 L2，改站点、申请和续期证书是 L1）。
 
@@ -117,8 +117,9 @@ func (s *Server) hostFirewall(w http.ResponseWriter, r *http.Request) {
 }
 
 type siteBody struct {
-	Action string `json:"action"` // add | update | remove | install-caddy | install-nginx | start-caddy | start-nginx
+	Action string `json:"action"` // add | update | remove | install-caddy | install-nginx | start-caddy | start-nginx | uninstall-caddy | uninstall-nginx
 	netcfg.SiteRequest
+	Purge   bool `json:"purge"` // 卸载时连配置一起删
 	Preview bool `json:"preview"`
 }
 
@@ -173,6 +174,19 @@ func (s *Server) hostSites(w http.ResponseWriter, r *http.Request) {
 	case "start-nginx":
 		cmd, err = netcfg.ServerStartCommand(st, "nginx")
 		intent = "在 " + name + " 上启动 Nginx"
+	case "uninstall-caddy", "uninstall-nginx":
+		server := strings.TrimPrefix(in.Action, "uninstall-")
+		// 浏览器访问面板用的主机名：有站点正是它时不让卸载（见 ServerUninstallCommand）。
+		host := r.Host
+		if h, _, e := net.SplitHostPort(host); e == nil {
+			host = h
+		}
+		cmd, err = netcfg.ServerUninstallCommand(st, server, in.Purge, host)
+		if server == "caddy" {
+			intent = "在 " + name + " 上卸载 Caddy"
+		} else {
+			intent = "在 " + name + " 上卸载 Nginx"
+		}
 	default:
 		writeErr(w, 400, "未知的操作")
 		return
@@ -251,7 +265,7 @@ type tsBody struct {
 	Preview bool   `json:"preview"`
 }
 
-// hostTailscale 安装 Tailscale、加入网络、改设置、断开、退出登录。都是 L2：它决定这台主机能被谁连上。
+// hostTailscale 安装 Tailscale、加入网络、改设置、断开、退出登录、卸载。都是 L2：它决定这台主机能被谁连上。
 // 授权密钥只以引用出现：执行时由内核从凭据存储里取出来，经标准输入送给 tailscale。
 func (s *Server) hostTailscale(w http.ResponseWriter, r *http.Request) {
 	var in tsBody
@@ -282,13 +296,131 @@ func (s *Server) hostTailscale(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	intent := map[string]string{
-		"install": "在 " + name + " 上安装 Tailscale",
-		"up":      "把 " + name + " 加入 Tailscale 网络",
-		"set":     "修改 " + name + " 上的 Tailscale 设置",
-		"down":    "断开 " + name + " 的 Tailscale",
-		"logout":  "让 " + name + " 退出 Tailscale 登录",
+		"install":   "在 " + name + " 上安装 Tailscale",
+		"up":        "把 " + name + " 加入 Tailscale 网络",
+		"set":       "修改 " + name + " 上的 Tailscale 设置",
+		"down":      "断开 " + name + " 的 Tailscale",
+		"logout":    "让 " + name + " 退出 Tailscale 登录",
+		"uninstall": "在 " + name + " 上卸载 Tailscale",
 	}[in.Action]
 	s.submitPlan(w, r, []plannedTarget{{host: name, command: cmd, input: input}}, in.Preview, kernel.Strategy{}, func(int) string { return intent }, "")
+}
+
+type wgBody struct {
+	netcfg.WGRequest
+	// 以下只给 pair（连接两台主机）用：对方主机和它的网卡，以及两边的公网地址（对方怎么连到自己、自己怎么连到对方）。
+	// 地址可以只写一边：没写的那一边等对方来连（两边都在 NAT 后面就连不上）。
+	PairHost     string `json:"pairHost"`
+	PairIface    string `json:"pairIface"`
+	Endpoint     string `json:"endpoint"`     // 这台主机的公网地址（写进对方的配置）
+	PeerEndpoint string `json:"peerEndpoint"` // 对方主机的公网地址（写进这台的配置）
+	// Lines 只给 linetest（线路测试）用：从这台主机分别经哪些地址 ping 对方（PairHost 只用来写意图）。
+	Lines   []netcfg.LineTarget `json:"lines"`
+	Preview bool                `json:"preview"`
+}
+
+// hostWireGuard 管 WireGuard：新建、删除、启停网卡，加删对端，卸载，以及把两台已接入的主机连起来。
+// 都是 L2：它决定这台主机能被谁连上。私钥由主机自己生成、只留在主机上，命令里只有公钥。
+func (s *Server) hostWireGuard(w http.ResponseWriter, r *http.Request) {
+	var in wgBody
+	if !readJSON(w, r, &in) {
+		return
+	}
+	name := r.PathValue("name")
+	a := actor(sessionOf(r))
+	_, st, err := s.detect(r.Context(), a, name)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	if in.Action == "pair" {
+		s.wgPair(w, r, name, st, in)
+		return
+	}
+	if in.Action == "linetest" {
+		cmd, err := netcfg.LineTestCommand(in.Lines)
+		if err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
+		intent := "从 " + name + " 测线路"
+		if in.PairHost != "" {
+			if _, ok := s.Kernel.Inventory().Host(in.PairHost); !ok {
+				writeErr(w, 400, "主机 "+in.PairHost+" 不存在")
+				return
+			}
+			intent = "从 " + name + " 测到 " + in.PairHost + " 的线路"
+		}
+		s.submitPlan(w, r, []plannedTarget{{host: name, command: cmd}}, in.Preview, kernel.Strategy{}, func(int) string { return intent }, "")
+		return
+	}
+	cmd, err := netcfg.WGCommand(st, in.WGRequest)
+	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	ifn := strings.TrimSpace(in.Iface)
+	intent := map[string]string{
+		"create":    "在 " + name + " 上新建 WireGuard 网卡 " + ifn,
+		"delete":    "删除 " + name + " 上的 WireGuard 网卡 " + ifn,
+		"up":        "启用 " + name + " 上的 WireGuard 网卡 " + ifn,
+		"down":      "停用 " + name + " 上的 WireGuard 网卡 " + ifn,
+		"peer":      "修改 " + name + " 上 WireGuard 网卡 " + ifn + " 的对端",
+		"unpeer":    "删除 " + name + " 上 WireGuard 网卡 " + ifn + " 的一个对端",
+		"uninstall": "在 " + name + " 上卸载 WireGuard",
+	}[in.Action]
+	s.submitPlan(w, r, []plannedTarget{{host: name, command: cmd}}, in.Preview, kernel.Strategy{}, func(int) string { return intent }, "")
+}
+
+// wgPair 把两台主机的 WireGuard 网卡互相加成对端：一个请求、两台主机各一条命令，一起批准。
+// 两边的现状都在提交这一刻重新检测，公钥和隧道地址以主机上读到的为准，不信页面传来的。
+func (s *Server) wgPair(w http.ResponseWriter, r *http.Request, name string, st netcfg.Status, in wgBody) {
+	other := strings.TrimSpace(in.PairHost)
+	if other == "" || other == name {
+		writeErr(w, 400, "请选另一台主机")
+		return
+	}
+	_, ost, err := s.detect(r.Context(), actor(sessionOf(r)), other)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	mine, err := st.WireGuard.Iface(strings.TrimSpace(in.Iface))
+	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	theirs, err := ost.WireGuard.Iface(strings.TrimSpace(in.PairIface))
+	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	if strings.TrimSpace(in.Endpoint) == "" && strings.TrimSpace(in.PeerEndpoint) == "" {
+		writeErr(w, 400, "两边都没写公网地址：至少要有一台能被对方直接连到")
+		return
+	}
+	toTheirs, err := netcfg.PairPeer(theirs, other, in.PeerEndpoint)
+	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	toMine, err := netcfg.PairPeer(mine, name, in.Endpoint)
+	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	c1, err := netcfg.WGPeerCommand(st, mine.Name, toTheirs)
+	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	c2, err := netcfg.WGPeerCommand(ost, theirs.Name, toMine)
+	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	intent := "用 WireGuard 连接 " + name + " 和 " + other
+	s.submitPlan(w, r, []plannedTarget{{host: name, command: c1}, {host: other, command: c2}}, in.Preview, kernel.Strategy{}, func(int) string { return intent }, "")
 }
 
 // hostNetLog 看站点或 Fail2ban 的日志：只读查询，最后 200 行。

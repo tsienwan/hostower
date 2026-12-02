@@ -4,16 +4,40 @@
 
 The most common problems and tips when connecting hosts, installing Docker and installing apps. Host names and addresses in the examples are placeholders; replace them with your own.
 
+- [Approvals and tiers](#approvals-and-tiers)
 - [Connecting hosts](#connecting-hosts)
 - [sudo](#sudo)
 - [Docker and container apps](#docker-and-container-apps)
 - [Sites, certificates and Fail2ban](#sites-certificates-and-fail2ban)
+- [Networking: Tailscale and WireGuard](#networking-tailscale-and-wireguard)
 - [Enhanced collector](#enhanced-collector)
 - [Traffic quotas](#traffic-quotas)
 - [Resource alerts](#resource-alerts)
 - [Updating Hostower](#updating-hostower)
 
 ---
+
+## Approvals and tiers
+
+### Do I still have to approve every operation I submit on a page myself?
+
+You no longer have to go to the request page. After you click **Submit** on a page:
+
+- **L1 (changes)** run right away. You can turn this off under **Settings → Security → Your own operations** on this device; a confirmation then appears first.
+- **L2 (high risk)** opens a confirmation in place: type the host name, verify with your passkey or authenticator code, and it runs while you stay on the same page.
+- **L3 (most dangerous)** still has to be reviewed item by item and approved on the request page.
+
+The audit log still records who approved. Read-only operations (L0) already run directly. With **Two people for L2** on, an L2 you submitted waits for someone else to approve it.
+
+### Can operations submitted by AI run without my approval?
+
+Yes, by setting a **tier** per host (**Settings → Security → Host tiers**):
+
+- **Ask** (default): every change submitted by AI waits for you.
+- **Auto**: L1 submitted by AI runs directly; L2 still waits for you.
+- **Full**: L1 and L2 submitted by AI both run directly.
+
+Requests run by tier are recorded in the audit log as **policy approval**, with who set each host's tier and when. L3 never runs automatically at any tier, and AI cannot approve on your behalf: the MCP and chat entry points have no approval tool. Only use **Full** on test machines you can rebuild at any time.
 
 ## Connecting hosts
 
@@ -321,7 +345,13 @@ On the host's “Network” page both can be installed in one click (from the sy
 - **Caddy** obtains and renews HTTPS certificates automatically and is the least work. Pick it unless you have a reason not to.
 - **Nginx** suits you if you know Nginx or the host already has Nginx configuration. Certificates can come from Let's Encrypt automatically (Hostower installs certbot along the way, and certbot renews on its own schedule), or you can point to certificates already on the host.
 
-Both need ports 80 and 443, so Hostower installs only one per host. It only manages the files it writes (`/etc/caddy/sites.d/`, `/etc/nginx/conf.d/hostower-*.conf`); existing configuration on the host is left alone.
+Both need ports 80 and 443, so Hostower installs only one per host. It only manages the files it writes (`/etc/caddy/sites.d/`, `/etc/nginx/conf.d/hostower-*.conf`); existing configuration on the host is left alone. The Sites card has a **Guide** that walks you from adding the DNS record to opening the site.
+
+### How do I uninstall Caddy or Nginx?
+
+Click **Uninstall Caddy** (or **Uninstall Nginx**) on the Sites card: the service stops, the package is removed, and the sites on this host stop with it. By default the configuration stays on the host so a reinstall can pick it up again. With **Also delete the configuration** ticked, Caddy's `/etc/caddy` and the certificates it obtained are deleted, or Nginx's `/etc/nginx` (certificates obtained by certbot are kept).
+
+If you opened the panel through one of the sites on this host (for example, the panel is reverse-proxied through it), the page does not allow uninstalling, so the panel does not become unreachable. Open the panel through another address first.
 
 ### Getting a Let's Encrypt certificate failed
 
@@ -344,16 +374,18 @@ If the start fails, the request output includes the service's recent log. The mo
 
 Two programs cannot listen on the same port. Either move the Xray inbound to another port, or give the site an address with a port (e.g. `app.example.com:8443`); in that case Nginx can only use an existing certificate, while Caddy can still obtain one automatically.
 
+They can also share 443: Xray owns 443, routes by the domain name in the TLS handshake (SNI), and passes connections that are not for it on to Caddy. A common setup points the `dest` or fallback of VLESS + Reality to `127.0.0.1:8443` and gives the site the address `app.example.com:8443`. Routing only looks at the name in the handshake and decrypts nothing, so the two do not interfere. But when Xray is down the website is down too, and Caddy cannot use 443 to obtain certificates (an address with a port can still get one over port 80). All of this is set in Xray's configuration; Hostower does not change it for you.
+
 ### I want a host with a good route to be the entry point for a service on another host
 
 Say host A has the better route and host B has the storage, and you want browsers to connect to A while A forwards to an app on B:
 
-1. On the **Network** tab of both hosts, install **Tailscale** and **Join network** (same Tailscale account). You can log in from the browser, or store an auth key as an app secret first and pick it — the key never appears in commands or the audit log. After joining, each host has a `100.x` private address.
-2. On A's **Network** tab, add a site of type reverse proxy, set **Forward to** to B's Tailscale address (it is listed once you have opened B's Network tab; otherwise choose **Another address** and type it), and enter the port of the app on B.
+1. First connect the two hosts through an encrypted tunnel, in one of two ways: on the **Network** tab of both hosts, install **Tailscale** and **Join network** (same Tailscale account; you can log in from the browser, or store an auth key as an app secret first and pick it — the key never appears in commands or the audit log), after which each host has a `100.x` private address; or connect them with **WireGuard** (see "How do I connect two hosts with WireGuard?" below), after which each host has a tunnel address.
+2. On A's **Network** tab, add a site of type reverse proxy, set **Forward to** to B's Tailscale address or WireGuard tunnel address (it is listed once you have opened B's Network tab; otherwise choose **Another address** and type it), and enter the port of the app on B.
 
-The hop from A to B then runs through an encrypted tunnel and B's port does not have to be open to the internet. Three things to keep in mind: the app on B must not listen only on `127.0.0.1`; uploads and downloads both count against A's traffic; installing Tailscale, joining, changing its settings and disconnecting are all high-risk operations that require re-verification on approval.
+The hop from A to B then runs through an encrypted tunnel and B's port does not have to be open to the internet. Three things to keep in mind: the app on B must not listen only on `127.0.0.1`; uploads and downloads both count against A's traffic; installing a tunnel, joining, changing its settings and disconnecting are all high-risk operations that require re-verification on approval.
 
-Without Tailscale you can enter B's public address directly, but that hop is plain HTTP and B's port should be allowed only from A's IP.
+Without a tunnel you can enter B's public address directly, but that hop is plain HTTP and B's port should be allowed only from A's IP.
 
 ### I want one account to sign in to the panel, 3x-ui, OpenList and other apps
 
@@ -397,6 +429,64 @@ sudo fail2ban-client set sshd unbanip 203.0.113.7
 ```
 
 Fail2ban changes firewall rules, so installing it, changing its settings and unbanning are high-risk operations (L2): they can only be approved on the web, with a fresh identity check.
+
+---
+
+## Networking: Tailscale and WireGuard
+
+### Tailscale or WireGuard?
+
+Both build encrypted tunnels between hosts, so services can be open to the tunnel only instead of the internet. Both can be installed, configured and uninstalled in one click on a host's **Network** tab; every change is a high-risk operation (L2) that requires re-verification on approval.
+
+- **WireGuard** needs no third party and uses almost no resources. It suits a few hosts that all have public addresses. Hostower can connect two of your hosts in one step, and phones or computers can join as peers.
+- **Tailscale** needs a Tailscale account and its coordination servers. In return it traverses NAT automatically, does not need pairing device by device, and lets devices reach each other by name. It suits machines behind NAT or many devices.
+
+Both cards have a **Guide** that walks you through the steps.
+
+### How do I connect two hosts with WireGuard?
+
+1. On A's **Network** tab, click **Create interface** on the WireGuard card (WireGuard is installed along the way if needed). The interface name defaults to `wg0`; use a private network for the tunnel address (the panel suggests one); the listen port defaults to `51820/udp`. If ufw or firewalld is enabled you can open the port at the same time; open it in your cloud provider's security group yourself.
+2. On B's **Network** tab, create an interface the same way, with another address in the same network (if you have viewed A's Network tab, the panel avoids A's address automatically).
+3. On A's interface, click **Connect another host**, choose B and its interface, and fill in both public addresses. If one side is behind NAT, fill in only the other. This submits one request with one command per host, approved once.
+4. When the peer's **Latest handshake** shows a time, it is working. From then on A reaches B at B's tunnel address, and vice versa.
+
+The private key is generated on the host itself and kept in `/etc/wireguard/<interface>.key`, readable only by root; the configuration reads it from that file with `PostUp`. Commands, requests, the audit log and the page only ever show public keys. Risk classification treats the whole of `/etc/wireguard` as a credentials directory and refuses to read the configurations and keys in it; only the `.hostower` description files written by Hostower can be read, and they contain just addresses, ports and peer public keys.
+
+### How do I connect a phone or computer to WireGuard?
+
+1. Install the WireGuard client on the device, create an empty tunnel and copy its public key. The client generates the private key, which never leaves the device.
+2. On the host's interface, click **Add peer** and enter that public key; set the allowed address to the device's tunnel address (`/32` for one device); leave the public address empty, as the device connects in.
+3. Fill in the rest on the device using the template in the card's **Guide** (it already contains the host's public key and address).
+
+`AllowedIPs` in the template only routes the tunnel network. Do not change it to `0.0.0.0/0` to use it as an internet proxy: WireGuard traffic is easy to fingerprint and is often identified and throttled across borders.
+
+### I already configured WireGuard on the host myself. Will it be changed?
+
+No. Configurations you wrote in `/etc/wireguard` are listed on the card, marked **Configured by hand**: you can view their status and enable or disable them, but Hostower does not change their configuration or peers, and does not read the private keys in them. To manage one from the page, create a separate interface (with another name and port). Uninstalling WireGuard disables all interfaces, including the ones configured by hand.
+
+### Should WireGuard connect over IPv4 or IPv6?
+
+Either works when both hosts have that kind of public address. Their speeds can differ: between the same two data centres, IPv4 and IPv6 often take different carriers and routes, with different latency and loss.
+
+The **Connect another host** dialog has **Test whether IPv4 or IPv6 is better**: it pings the other host 20 times over each kind of address, compares loss, average latency and jitter, and recommends one; **Fill in** switches both public addresses to that kind. For hosts that are already connected, **Test the line** on the peer's row also tests the tunnel itself. It is read-only, needs no approval and takes about ten seconds.
+
+Latency and loss reflect the quality of the route, and throughput usually follows: the path with less loss and jitter also transfers more steadily. The tunnel adding a little latency over the direct path is the encryption overhead and is normal.
+
+### Once two hosts are connected with WireGuard, should Hostower reach the host through its tunnel address?
+
+It is not required but recommended. The panel then reaches that host through the tunnel, so its SSH port no longer needs to be open to the internet (allow only the tunnel network in the firewall), which removes one target for scanning and brute force.
+
+Once the panel's own host is connected to another host, the peer's row on the panel host's WireGuard interface has **Reach through the tunnel**. It replaces that host's address with its tunnel address (the port is kept) and reconnects right away to verify; if the host cannot be reached, the previous address is restored automatically. The host's SSH key is remembered by host name, so changing the address needs no new confirmation.
+
+After that, Hostower reaches the host through that interface, so the page no longer offers disabling or deleting the interface, removing that peer or uninstalling WireGuard, to avoid cutting itself off. To go back to the public address, edit the host's address in the host list.
+
+### Can Hostower cut itself off?
+
+When Hostower reaches a host through a WireGuard interface (its source address is in that interface's network or in a peer's allowed addresses), the page does not offer disabling or deleting that interface, removing or changing that peer, or uninstalling WireGuard. The same goes for Tailscale: when Hostower connects through Tailscale, disconnecting, signing out and uninstalling are not offered. To do any of these, first change the host's address in Hostower to one that does not go through the tunnel.
+
+### What does uninstalling Tailscale do?
+
+It signs out first, removing the device from the Tailscale network; if Tailscale's servers cannot be reached this step is skipped, and you remove the device in the Tailscale admin console yourself. It then stops the service, uninstalls the package, and deletes the package repository added at install time and this device's state in `/var/lib/tailscale`.
 
 ---
 

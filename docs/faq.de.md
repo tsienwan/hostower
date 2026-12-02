@@ -4,16 +4,40 @@
 
 Die häufigsten Probleme und Tipps beim Anbinden von Hosts, beim Installieren von Docker und beim Installieren von Apps. Hostnamen und Adressen in den Beispielen sind Platzhalter; ersetzen Sie sie durch Ihre eigenen.
 
+- [Genehmigungen und Freigabemodi](#genehmigungen-und-freigabemodi)
 - [Hosts anbinden](#hosts-anbinden)
 - [sudo](#sudo)
 - [Docker und Container-Apps](#docker-und-container-apps)
 - [Sites, Zertifikate und Fail2ban](#sites-zertifikate-und-fail2ban)
+- [Vernetzung: Tailscale und WireGuard](#vernetzung-tailscale-und-wireguard)
 - [Erweiterter Collector](#erweiterter-collector)
 - [Traffic-Kontingente](#traffic-kontingente)
 - [Ressourcenalarme](#ressourcenalarme)
 - [Hostower aktualisieren](#hostower-aktualisieren)
 
 ---
+
+## Genehmigungen und Freigabemodi
+
+### Muss ich jeden Vorgang, den ich selbst auf einer Seite einreiche, noch eigens genehmigen?
+
+Sie müssen nicht mehr zur Anfragenseite wechseln. Nachdem Sie einen Vorgang auf einer Seite abgesendet haben:
+
+- **L1 (Änderungen)** läuft sofort. Abschalten lässt sich das auf diesem Gerät unter **Einstellungen → Sicherheit → Eigene Vorgänge**; dann erscheint zuerst eine Bestätigung.
+- **L2 (hohes Risiko)** öffnet direkt eine Bestätigung: Hostnamen eingeben, Identität mit Passkey oder Authenticator-Code bestätigen, und der Vorgang läuft, während Sie auf der Seite bleiben.
+- **L3 (am gefährlichsten)** muss weiterhin auf der Anfragenseite Punkt für Punkt geprüft und genehmigt werden.
+
+Das Audit-Protokoll hält wie gewohnt fest, wer genehmigt hat. Nur lesende Vorgänge (L0) laufen ohnehin direkt. Ist **L2 braucht zwei Personen** eingeschaltet, wartet ein selbst eingereichter L2-Vorgang auf die Genehmigung durch jemand anderen.
+
+### Können von der KI eingereichte Vorgänge ohne meine Genehmigung laufen?
+
+Ja, über einen **Freigabemodus** pro Host (**Einstellungen → Sicherheit → Freigabemodi der Hosts**):
+
+- **Freigabe** (Standard): Jede von der KI eingereichte Änderung wartet auf Sie.
+- **Automatisch**: Von der KI eingereichte L1-Vorgänge laufen direkt; L2 wartet weiterhin auf Sie.
+- **Vollzugriff**: Von der KI eingereichte L1- und L2-Vorgänge laufen beide direkt.
+
+Nach Modus ausgeführte Anfragen werden im Audit-Protokoll als **Freigabe per Richtlinie** vermerkt, mit Angabe, wer den Modus jedes Hosts wann gesetzt hat. L3 läuft in keinem Modus automatisch, und die KI kann nicht an Ihrer Stelle genehmigen: Die MCP- und Chat-Zugänge haben kein Genehmigungswerkzeug. **Vollzugriff** nur für Testrechner verwenden, die sich jederzeit neu aufsetzen lassen.
 
 ## Hosts anbinden
 
@@ -321,7 +345,13 @@ Auf der Seite „Netzwerk“ des Hosts lassen sich beide mit einem Klick install
 - **Caddy** holt und erneuert HTTPS-Zertifikate automatisch und macht am wenigsten Arbeit. Nehmen Sie es, wenn nichts dagegen spricht.
 - **Nginx** passt, wenn Sie Nginx kennen oder auf dem Host schon Nginx-Konfiguration liegt. Zertifikate kommen automatisch von Let's Encrypt (Hostower installiert certbot mit, certbot erneuert nach eigenem Zeitplan) oder aus vorhandenen Zertifikaten auf dem Host.
 
-Beide brauchen die Ports 80 und 443, daher installiert Hostower pro Host nur einen. Es verwaltet nur die Dateien, die es selbst schreibt (`/etc/caddy/sites.d/`, `/etc/nginx/conf.d/hostower-*.conf`); vorhandene Konfiguration auf dem Host bleibt unberührt.
+Beide brauchen die Ports 80 und 443, daher installiert Hostower pro Host nur einen. Es verwaltet nur die Dateien, die es selbst schreibt (`/etc/caddy/sites.d/`, `/etc/nginx/conf.d/hostower-*.conf`); vorhandene Konfiguration auf dem Host bleibt unberührt. Die Sites-Karte hat eine **Anleitung**, die vom DNS-Eintrag bis zum Öffnen der Site Schritt für Schritt hindurchführt.
+
+### Wie deinstalliere ich Caddy oder Nginx?
+
+Auf der Sites-Karte auf **Caddy deinstallieren** (oder **Nginx deinstallieren**) klicken: Der Dienst stoppt, das Paket wird deinstalliert, und die Sites auf diesem Host stoppen mit. Standardmäßig bleibt die Konfiguration auf dem Host, sodass eine Neuinstallation sie wieder aufgreift. Mit **Auch die Konfiguration löschen** löscht Caddy `/etc/caddy` und die bezogenen Zertifikate, Nginx löscht `/etc/nginx` (von certbot bezogene Zertifikate bleiben erhalten).
+
+Öffnen Sie das Panel über eine Site auf diesem Host (etwa weil das Panel selbst darüber per Reverse-Proxy veröffentlicht ist), lässt die Seite das Deinstallieren nicht zu, damit sich das Panel danach noch öffnen lässt. Öffnen Sie das Panel zuerst über eine andere Adresse und versuchen Sie es dann erneut.
 
 ### Das Let's-Encrypt-Zertifikat ließ sich nicht beziehen
 
@@ -344,16 +374,18 @@ Schlägt der Start fehl, enthält die Ausgabe der Anfrage das aktuelle Log des D
 
 Zwei Programme können nicht auf demselben Port lauschen. Verlegen Sie den Xray-Inbound auf einen anderen Port, oder geben Sie der Site eine Adresse mit Port (z. B. `app.example.com:8443`); dann kann Nginx nur ein vorhandenes Zertifikat nutzen, Caddy holt weiterhin automatisch eines.
 
+Beide können sich 443 auch teilen: Xray belegt 443, verteilt nach dem Domainnamen im TLS-Handshake (SNI) und reicht Verbindungen, die nicht für Xray bestimmt sind, an Caddy weiter. Üblich ist, `dest` oder den Fallback von VLESS + Reality auf `127.0.0.1:8443` zeigen zu lassen und der Site die Adresse `app.example.com:8443` zu geben. Die Verteilung sieht nur den Namen im Handshake und entschlüsselt nichts, daher stören sich beide nicht. Fällt Xray aus, ist aber auch die Website nicht erreichbar, und Caddy kann 443 nicht zum Beziehen von Zertifikaten nutzen (eine Adresse mit Port kann weiterhin über Port 80 eines beziehen). All das wird in der Konfiguration von Xray eingestellt; Hostower ändert sie nicht für Sie.
+
 ### Ein Host mit guter Anbindung soll als Eingang für einen Dienst auf einem anderen Host dienen
 
 Angenommen, Host A hat die bessere Route und Host B den Speicherplatz: Browser sollen sich mit A verbinden, und A leitet an eine App auf B weiter.
 
-1. Im Reiter **Netzwerk** beider Hosts **Tailscale** installieren und **Netz beitreten** (dasselbe Tailscale-Konto). Die Anmeldung geht im Browser, oder Sie speichern zuerst einen Auth-Schlüssel als App-Secret und wählen ihn aus – der Schlüssel erscheint weder in Befehlen noch im Audit-Protokoll. Nach dem Beitritt hat jeder Host eine interne `100.x`-Adresse.
-2. Im Reiter **Netzwerk** von A eine Site vom Typ Reverse-Proxy hinzufügen, unter **Weiterleiten an** die Tailscale-Adresse von B wählen (sie wird angeboten, sobald Sie den Netzwerk-Reiter von B einmal geöffnet haben; sonst **Andere Adresse** wählen und eintragen) und den Port der App auf B angeben.
+1. Zuerst die beiden Hosts über einen verschlüsselten Tunnel verbinden, auf eine von zwei Arten: Im Reiter **Netzwerk** beider Hosts **Tailscale** installieren und **Netz beitreten** (dasselbe Tailscale-Konto; die Anmeldung geht im Browser, oder Sie speichern zuerst einen Auth-Schlüssel als App-Secret und wählen ihn aus – der Schlüssel erscheint weder in Befehlen noch im Audit-Protokoll), danach hat jeder Host eine interne `100.x`-Adresse; oder die beiden per **WireGuard** verbinden (siehe „Wie verbinde ich zwei Hosts mit WireGuard?“ weiter unten), danach hat jeder Host eine Tunneladresse.
+2. Im Reiter **Netzwerk** von A eine Site vom Typ Reverse-Proxy hinzufügen, unter **Weiterleiten an** die Tailscale-Adresse oder WireGuard-Tunneladresse von B wählen (sie wird angeboten, sobald Sie den Netzwerk-Reiter von B einmal geöffnet haben; sonst **Andere Adresse** wählen und eintragen) und den Port der App auf B angeben.
 
-Die Strecke von A nach B läuft dann durch einen verschlüsselten Tunnel, und der Port von B muss nicht ins Internet geöffnet werden. Drei Punkte sind zu beachten: Die App auf B darf nicht nur auf `127.0.0.1` lauschen; Uploads und Downloads zählen beide zum Traffic von A; Installation von Tailscale, Beitritt, Änderungen der Einstellungen und Trennen sind Vorgänge mit hohem Risiko, die bei der Genehmigung eine erneute Verifizierung erfordern.
+Die Strecke von A nach B läuft dann durch einen verschlüsselten Tunnel, und der Port von B muss nicht ins Internet geöffnet werden. Drei Punkte sind zu beachten: Die App auf B darf nicht nur auf `127.0.0.1` lauschen; Uploads und Downloads zählen beide zum Traffic von A; Installation eines Tunnels, Beitritt, Änderungen der Einstellungen und Trennen sind Vorgänge mit hohem Risiko, die bei der Genehmigung eine erneute Verifizierung erfordern.
 
-Ohne Tailscale können Sie direkt die öffentliche Adresse von B eintragen, aber diese Strecke ist unverschlüsseltes HTTP, und der Port von B sollte nur für die IP von A freigegeben sein.
+Ohne Tunnel können Sie direkt die öffentliche Adresse von B eintragen, aber diese Strecke ist unverschlüsseltes HTTP, und der Port von B sollte nur für die IP von A freigegeben sein.
 
 ### Ich möchte mich mit einem Konto am Panel, an 3x-ui, OpenList und anderen Apps anmelden
 
@@ -397,6 +429,64 @@ sudo fail2ban-client set sshd unbanip 203.0.113.7
 ```
 
 Fail2ban ändert Firewall-Regeln, daher sind Installation, Änderungen an den Einstellungen und Entsperren Hochrisiko-Vorgänge (L2): Sie lassen sich nur im Web und mit erneuter Identitätsprüfung genehmigen.
+
+---
+
+## Vernetzung: Tailscale und WireGuard
+
+### Tailscale oder WireGuard?
+
+Beide bauen verschlüsselte Tunnel zwischen Hosts auf, sodass Dienste nur für den Tunnel statt für das Internet offen sein können. Beide lassen sich im Reiter **Netzwerk** eines Hosts mit einem Klick installieren, konfigurieren und deinstallieren; jede Änderung ist ein Hochrisiko-Vorgang (L2), bei dessen Genehmigung eine erneute Identitätsprüfung nötig ist.
+
+- **WireGuard** braucht keinen Drittanbieter und kaum Ressourcen. Es eignet sich für wenige Hosts, die alle öffentliche Adressen haben. Hostower kann zwei Ihrer Hosts in einem Schritt verbinden, und Smartphones oder Rechner können sich als Peers anschließen.
+- **Tailscale** braucht ein Tailscale-Konto und dessen Koordinationsserver. Dafür kommt es automatisch durch NAT, erfordert kein Koppeln Gerät für Gerät und erlaubt es, Geräte per Name zu erreichen. Es eignet sich für Rechner hinter NAT oder viele Geräte.
+
+Beide Karten haben eine **Anleitung**, die Schritt für Schritt hindurchführt.
+
+### Wie verbinde ich zwei Hosts mit WireGuard?
+
+1. Im Reiter **Netzwerk** von A auf der WireGuard-Karte auf **Schnittstelle anlegen** klicken (fehlt WireGuard, wird es dabei installiert). Der Schnittstellenname ist standardmäßig `wg0`; für die Tunneladresse ein privates Netz verwenden (das Panel schlägt eine vor); der Listen-Port ist standardmäßig `51820/udp`. Ist ufw oder firewalld aktiv, lässt sich der Port gleich freigeben; in der Sicherheitsgruppe des Cloud-Anbieters müssen Sie ihn selbst freigeben.
+2. Im Reiter **Netzwerk** von B ebenso eine Schnittstelle anlegen, mit einer anderen Adresse aus demselben Netz (haben Sie den Netzwerk-Reiter von A schon angesehen, meidet das Panel die Adresse von A automatisch).
+3. An der Schnittstelle von A auf **Anderen Host verbinden** klicken, B und dessen Schnittstelle wählen und beide öffentlichen Adressen eintragen. Liegt eine Seite hinter NAT, nur die andere eintragen. Das ergibt eine Anfrage mit je einem Befehl pro Host, die einmal genehmigt wird.
+4. Zeigt der **Letzte Handshake** des Peers eine Uhrzeit, funktioniert es. Danach erreicht A den Host B über dessen Tunneladresse und umgekehrt.
+
+Der private Schlüssel wird auf dem Host selbst erzeugt und in `/etc/wireguard/<Schnittstelle>.key` abgelegt, nur für root lesbar; die Konfiguration liest ihn per `PostUp` aus dieser Datei. Befehle, Anfragen, das Audit-Protokoll und die Seite zeigen nur öffentliche Schlüssel. Die Risikoeinstufung behandelt das gesamte `/etc/wireguard` als Verzeichnis für Zugangsdaten und verweigert das Lesen der Konfigurationen und Schlüssel darin; lesbar sind nur die von Hostower geschriebenen Beschreibungsdateien `.hostower`, und diese enthalten nur Adressen, Ports und die öffentlichen Schlüssel der Peers.
+
+### Wie binde ich ein Smartphone oder einen Rechner an WireGuard an?
+
+1. Den WireGuard-Client auf dem Gerät installieren, einen leeren Tunnel anlegen und dessen öffentlichen Schlüssel kopieren. Den privaten Schlüssel erzeugt der Client; er verlässt das Gerät nie.
+2. An der Schnittstelle des Hosts auf **Peer hinzufügen** klicken und diesen öffentlichen Schlüssel eintragen; als erlaubte Adresse die Tunneladresse des Geräts angeben (`/32` für ein Gerät); die öffentliche Adresse leer lassen, denn das Gerät verbindet sich selbst.
+3. Den Rest auf dem Gerät nach der Vorlage in der **Anleitung** der Karte ausfüllen (sie enthält bereits den öffentlichen Schlüssel und die Adresse des Hosts).
+
+`AllowedIPs` in der Vorlage leitet nur das Tunnelnetz. Nicht auf `0.0.0.0/0` ändern, um es als Internet-Proxy zu nutzen: WireGuard-Verkehr ist leicht zu erkennen und wird grenzüberschreitend oft identifiziert und gedrosselt.
+
+### Ich habe WireGuard auf dem Host schon selbst eingerichtet. Wird das geändert?
+
+Nein. Selbst geschriebene Konfigurationen in `/etc/wireguard` erscheinen auf der Karte mit der Markierung **Von Hand konfiguriert**: Sie können ihren Status ansehen und sie aktivieren oder deaktivieren, aber Hostower ändert weder ihre Konfiguration noch ihre Peers und liest die privaten Schlüssel darin nicht. Um eine davon über die Seite zu verwalten, legen Sie eine eigene Schnittstelle an (mit anderem Namen und Port). Beim Deinstallieren von WireGuard werden alle Schnittstellen deaktiviert, auch die von Hand konfigurierten.
+
+### Soll WireGuard über IPv4 oder IPv6 verbinden?
+
+Beides geht, sobald beide Hosts eine öffentliche Adresse dieser Art haben. Die Geschwindigkeit kann sich unterscheiden: Zwischen denselben zwei Rechenzentren laufen IPv4 und IPv6 oft über verschiedene Anbieter und Routen, mit unterschiedlicher Latenz und unterschiedlichem Paketverlust.
+
+Der Dialog **Anderen Host verbinden** bietet **Testen, ob IPv4 oder IPv6 besser ist**: Er pingt den anderen Host über jede Adressart 20-mal, vergleicht Paketverlust, durchschnittliche Latenz und Jitter und empfiehlt eine Art; **…-Adressen eintragen** stellt beide öffentlichen Adressen auf diese Art um. Bei bereits verbundenen Hosts testet **Leitung testen** in der Zeile des Peers auch den Tunnel selbst. Das ist nur lesend, braucht keine Genehmigung und dauert etwa zehn Sekunden.
+
+Latenz und Paketverlust spiegeln die Qualität der Route wider, und der Durchsatz folgt meist: Der Weg mit weniger Verlust und Jitter überträgt auch gleichmäßiger. Dass der Tunnel etwas mehr Latenz hat als die direkte Verbindung, liegt an der Verschlüsselung und ist normal.
+
+### Sollte Hostower einen Host über die Tunneladresse erreichen, wenn zwei Hosts per WireGuard verbunden sind?
+
+Nötig ist es nicht, aber empfohlen. Das Panel erreicht den Host dann über den Tunnel, und sein SSH-Port muss nicht mehr ins Internet offen sein (in der Firewall nur das Tunnelnetz freigeben); das nimmt Scannern und Brute-Force-Angriffen ein Ziel.
+
+Ist der Host des Panels mit einem anderen Host verbunden, bietet die Zeile des Peers an der WireGuard-Schnittstelle des Panel-Hosts **… über den Tunnel erreichen**. Das ersetzt die Adresse dieses Hosts durch seine Tunneladresse (der Port bleibt) und verbindet sofort neu, um es zu prüfen; ist der Host nicht erreichbar, wird automatisch die vorherige Adresse wiederhergestellt. Der SSH-Schlüssel des Hosts ist nach Hostname gespeichert, daher braucht ein Adresswechsel keine neue Bestätigung.
+
+Danach erreicht Hostower den Host über diese Schnittstelle, daher bietet die Seite das Deaktivieren oder Löschen der Schnittstelle, das Entfernen dieses Peers und das Deinstallieren von WireGuard nicht mehr an, um sich nicht selbst auszusperren. Um zur öffentlichen Adresse zurückzukehren, bearbeiten Sie die Adresse des Hosts in der Hostliste.
+
+### Kann Hostower sich selbst aussperren?
+
+Erreicht Hostower einen Host über eine WireGuard-Schnittstelle (seine Quelladresse liegt im Netz dieser Schnittstelle oder in den erlaubten Adressen eines Peers), bietet die Seite weder das Deaktivieren oder Löschen dieser Schnittstelle noch das Entfernen oder Ändern dieses Peers noch das Deinstallieren von WireGuard an. Für Tailscale gilt dasselbe: Verbindet sich Hostower über Tailscale, werden Trennen, Abmelden und Deinstallieren nicht angeboten. Um eines davon zu tun, ändern Sie zuerst die Adresse des Hosts in Hostower auf eine, die nicht über den Tunnel läuft.
+
+### Was macht das Deinstallieren von Tailscale?
+
+Es meldet sich zuerst ab und entfernt das Gerät damit aus dem Tailscale-Netz; sind die Server von Tailscale nicht erreichbar, wird dieser Schritt übersprungen, und Sie entfernen das Gerät selbst in der Tailscale-Admin-Konsole. Danach stoppt es den Dienst, deinstalliert das Paket und löscht die bei der Installation hinzugefügte Paketquelle sowie den Zustand dieses Geräts in `/var/lib/tailscale`.
 
 ---
 

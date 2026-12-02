@@ -28,7 +28,7 @@ function copy(text: string, done: string) {
 }
 
 /** 一段能复制的代码：短的（用户名、地址）跟在文字里，长的（命令）单独一行。 */
-function CopyCode({ code }: { code: string }) {
+export function CopyCode({ code }: { code: string }) {
   const t = useT();
   const btn = <button className="btn ghost icon sm" title={t("复制")} aria-label={t("复制")} onClick={() => copy(code, t("已复制"))}><Copy /></button>;
   if (code.length <= 32) return <span className="guide-code"><code className="mono">{code}</code>{btn}</span>;

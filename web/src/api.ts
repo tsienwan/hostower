@@ -350,10 +350,11 @@ export const api = {
   appAction: (b: AppActionBody) => call<AppPlanResult>("POST", "/apps/action", b),
   hostNetwork: (host: string) => call<NetworkView>("GET", `/hosts/${encodeURIComponent(host)}/network`),
   hostFirewall: (host: string, b: { action: "setup" | "allow" | "remove"; tool?: string; ports: NetPort[]; preview?: boolean }) => call<AppPlanResult>("POST", `/hosts/${encodeURIComponent(host)}/firewall`, b),
-  hostSites: (host: string, b: { action: "add" | "update" | "remove" | "install-caddy" | "install-nginx" | "start-caddy" | "start-nginx"; preview?: boolean } & Partial<SiteForm>) => call<AppPlanResult>("POST", `/hosts/${encodeURIComponent(host)}/sites`, b),
+  hostSites: (host: string, b: { action: "add" | "update" | "remove" | "install-caddy" | "install-nginx" | "start-caddy" | "start-nginx" | "uninstall-caddy" | "uninstall-nginx"; purge?: boolean; preview?: boolean } & Partial<SiteForm>) => call<AppPlanResult>("POST", `/hosts/${encodeURIComponent(host)}/sites`, b),
   hostCerts: (host: string, b: { action: "dry-run" | "renew" | "force"; name?: string; preview?: boolean }) => call<AppPlanResult>("POST", `/hosts/${encodeURIComponent(host)}/certs`, b),
   hostFail2ban: (host: string, b: { action: "install" | "config" | "unban"; config?: F2BConfig; jail?: string; ip?: string; preview?: boolean }) => call<AppPlanResult>("POST", `/hosts/${encodeURIComponent(host)}/fail2ban`, b),
-  hostTailscale: (host: string, b: { action: "install" | "up" | "set" | "down" | "logout"; options?: TSOptions; secret?: string; preview?: boolean }) => call<AppPlanResult>("POST", `/hosts/${encodeURIComponent(host)}/tailscale`, b),
+  hostTailscale: (host: string, b: { action: "install" | "up" | "set" | "down" | "logout" | "uninstall"; options?: TSOptions; secret?: string; preview?: boolean }) => call<AppPlanResult>("POST", `/hosts/${encodeURIComponent(host)}/tailscale`, b),
+  hostWireGuard: (host: string, b: WGBody) => call<AppPlanResult>("POST", `/hosts/${encodeURIComponent(host)}/wireguard`, b),
   hostNetLog: (host: string, q: { kind: "access" | "error" | "fail2ban"; server?: string; address?: string }) => call<{ text: string }>("GET", `/hosts/${encodeURIComponent(host)}/netlog?${new URLSearchParams(Object.entries(q).filter((e): e is [string, string] => !!e[1]))}`),
   appConfigure: (b: { host: string; instance: string; params?: Record<string, string>; secrets?: Record<string, string>; ai?: AIConfig; preview?: boolean }) => call<AppPlanResult>("POST", "/apps/configure", b),
   appSSO: (b: { host: string; instance: string; config: SSOConfig; preview?: boolean }) => call<AppPlanResult>("POST", "/apps/sso", b),
@@ -639,6 +640,18 @@ export interface NetCert { name: string; domains: string[]; expiry: string; days
 export interface F2BJail { name: string; failed: number; totalFailed: number; banned: number; totalBanned: number; ips: string[] }
 export interface F2BConfig { bantime: number; findtime: number; maxretry: number; ignore: string[]; jails: string[] }
 export interface TSOptions { hostname: string; acceptRoutes: boolean; acceptDns: boolean; ssh: boolean }
+/** WireGuard 的对端；handshake（Unix 秒，0 表示没握过手）、rx、tx 只在网卡运行时有。 */
+export interface WGPeer { publicKey: string; allowedIps: string[]; endpoint: string; keepalive: number; name: string; handshake?: number; rx?: number; tx?: number }
+/** WireGuard 网卡。managed：Hostower 建的（只有它能在页面上加删对端、删除）；via：Hostower 就是经它连到这台主机的。 */
+export interface WGIface { name: string; managed: boolean; address: string; port: number; publicKey: string; up: boolean; enabled: boolean; peers: WGPeer[]; via: boolean }
+export interface WGBody {
+  action: "create" | "delete" | "up" | "down" | "peer" | "unpeer" | "uninstall" | "pair" | "linetest";
+  iface?: string; address?: string; port?: number; openPort?: boolean; peer?: Partial<WGPeer>; purge?: boolean;
+  pairHost?: string; pairIface?: string; endpoint?: string; peerEndpoint?: string; preview?: boolean;
+  /** 线路测试：从这台主机分别经这些地址 ping 对方。 */
+  lines?: LineTarget[];
+}
+export interface LineTarget { via: "ipv4" | "ipv6" | "tunnel"; addr: string }
 export interface NetworkView {
   status: {
     os: string; family: string; root: boolean; sudo: boolean; noNewPrivs: boolean; sshPort: number;
@@ -649,7 +662,10 @@ export interface NetworkView {
     certs: NetCert[];
     fail2ban: { installed: boolean; active: boolean; installable: boolean; unknown: boolean; jails: F2BJail[]; config: F2BConfig | null; authLog: boolean };
     tailscale: { installed: boolean; active: boolean; installable: boolean; state: "" | "Running" | "NeedsLogin" | "Stopped" | "Starting" | "NeedsMachineAuth"; ips: string[]; name: string; dnsName: string; tailnet: string; version: string; options: TSOptions | null; viaTailscale: boolean };
+    wireguard: { installed: boolean; installable: boolean; ifaces: WGIface[] };
     clientIp: string;
+    /** 这台主机网卡上的公网地址（IPv4 在前）。 */
+    publicAddrs: string[] | null;
     sites: NetSite[];
     listen: { port: number; addr: string; proc?: string }[];
     docker: { container: string; port: number; proto: string }[];

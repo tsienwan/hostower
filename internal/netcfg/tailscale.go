@@ -147,7 +147,7 @@ func parseTailscale(installed bool, sec map[string][]string, clientIP string) Ta
 
 // TSRequest 是一次 Tailscale 操作。
 type TSRequest struct {
-	Action  string    `json:"action"` // install | up | set | down | logout
+	Action  string    `json:"action"` // install | up | set | down | logout | uninstall
 	Options TSOptions `json:"options"`
 }
 
@@ -213,6 +213,9 @@ func TSCommand(st Status, req TSRequest, withKey bool) (string, error) {
 	if !t.Installed {
 		return "", errors.New("这台主机还没有装 Tailscale")
 	}
+	if req.Action == "uninstall" {
+		return tsUninstall(st)
+	}
 	o := req.Options
 	o.Hostname = strings.TrimSpace(o.Hostname)
 	if o.Hostname != "" && !tsNameRe.MatchString(o.Hostname) {
@@ -258,4 +261,31 @@ func TSCommand(st Status, req TSRequest, withKey bool) (string, error) {
 		return step("tailscale logout", "退出 Tailscale 登录失败") + done("已退出 Tailscale 登录，这台主机不再属于那个网络"), nil
 	}
 	return "", errors.New("未知的操作")
+}
+
+// tsUninstall 渲染“卸载 Tailscale”：登录着就先退出登录（这台设备从网络里去掉；连不上协调服务器时跳过），
+// 停掉服务，卸载软件包，删掉安装时加的软件源和本机的状态（里面有这台设备的身份）。
+func tsUninstall(st Status) (string, error) {
+	t := st.Tailscale
+	if t.ViaTailscale {
+		return "", errors.New("Hostower 就是经 Tailscale 连到这台主机的：卸载会把它自己断在外面。先把这台主机的地址改成不经过 Tailscale 的，再来操作")
+	}
+	var b strings.Builder
+	if t.Active && (t.State == "Running" || t.State == "Stopped") {
+		b.WriteString("{ " + asRoot("tailscale logout") + "; } || echo 'hostower: 退出 Tailscale 登录失败（多半是连不上 Tailscale 的服务器），继续卸载；这台设备可以到 Tailscale 后台手动删掉'; ")
+	}
+	b.WriteString(step("systemctl disable --now tailscaled", "停止 Tailscale 服务失败"))
+	switch st.Family {
+	case "debian":
+		b.WriteString(step("apt-get remove -y -q tailscale", "卸载 Tailscale 失败"))
+		b.WriteString(step("rm -f /etc/apt/sources.list.d/tailscale.list /usr/share/keyrings/tailscale-archive-keyring.gpg", "删除 Tailscale 的软件源失败"))
+	case "rhel":
+		b.WriteString(step("dnf remove -y -q tailscale", "卸载 Tailscale 失败"))
+		b.WriteString(step("rm -f /etc/yum.repos.d/tailscale.repo", "删除 Tailscale 的软件源失败"))
+	default:
+		return "", errors.New("这台主机的系统不支持一键卸载 Tailscale，请按 Tailscale 官网的说明卸载")
+	}
+	b.WriteString(step("rm -rf /var/lib/tailscale", "删除 Tailscale 的状态目录失败"))
+	b.WriteString(`echo 'hostower: Tailscale 已卸载，这台主机不再属于原来的 Tailscale 网络'`)
+	return b.String(), nil
 }
