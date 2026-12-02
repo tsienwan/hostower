@@ -124,6 +124,16 @@ type latestEntry struct {
 	at      time.Time
 }
 
+// Forget 清掉所有缓存（npm 版本、镜像摘要、标签列表）：页面上点“立即检查”时调用，
+// 否则刚发布的新版本要等缓存过期（几个小时）才看得到。
+func (r *Registry) Forget() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.cache = map[string]latestEntry{}
+	r.digests = nil
+	r.tagLists = nil
+}
+
 // failTTL 是查询失败的结果缓存多久。
 const failTTL = 10 * time.Minute
 

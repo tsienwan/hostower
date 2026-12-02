@@ -55,3 +55,27 @@ func TestTagsPaging(t *testing.T) {
 		t.Fatalf("翻页读标签不对：%v %v", tags, err)
 	}
 }
+
+// 标签列表会缓存；Forget 之后要重新去仓库读，刚发布的版本才看得到。
+func TestTagsForget(t *testing.T) {
+	tags := `{"tags":["0.1.0","0.1.1"]}`
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(tags))
+	}))
+	defer srv.Close()
+	r := NewRegistry()
+	r.RegistryBase = func(string) string { return srv.URL }
+	img := "ghcr.io/example/app:0.1.1"
+	if got, _ := r.Tags(context.Background(), img); strings.Join(got, ",") != "0.1.0,0.1.1" {
+		t.Fatalf("第一次读标签不对：%v", got)
+	}
+	tags = `{"tags":["0.1.0","0.1.1","0.1.2"]}`
+	if got, _ := r.Tags(context.Background(), img); strings.Join(got, ",") != "0.1.0,0.1.1" {
+		t.Fatalf("缓存期内应该用缓存：%v", got)
+	}
+	r.Forget()
+	got, _ := r.Tags(context.Background(), img)
+	if same, _ := NewerTags("0.1.1", got); same != "0.1.2" {
+		t.Fatalf("Forget 之后应该看到 0.1.2：%v %q", got, same)
+	}
+}

@@ -293,6 +293,10 @@ func (s *Server) appAutoCheck(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "自动发起更新没有打开")
 		return
 	}
+	// 当场去仓库查：不用缓存里几个小时前的版本、摘要和标签列表。
+	if s.appRegistry != nil {
+		s.appRegistry.Forget()
+	}
 	s.kickAppAuto()
 	s.appAutoStatus(w, r)
 }
