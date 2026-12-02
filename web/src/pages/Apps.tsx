@@ -1,12 +1,12 @@
 // 应用市场。这一页没有自己的执行通道：目录是内置的清单，“已安装”是只读查询，
 // 安装、更新、启停、卸载都生成请求，走和手敲命令相同的判级与审批。批量操作是一个请求、一次审批。
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   Activity, ArrowUpCircle, Bot, Box, Check, Database, Dices, Download, Eye, Network, Package, Play, Plus, RefreshCw, RotateCw, Search,
   ExternalLink, Globe, KeyRound, Link2, Rocket, Settings2, Shield, ShieldAlert, ShieldCheck, Sparkles, Square, SquareTerminal, Trash2, TriangleAlert,
 } from "lucide-react";
-import { api, isCliApp, type AIConfig, type AppAutoStatus, type AppActionName, type AppInstallTarget, type AppInstalled, type AppItem, type AppParam, type AppPlanResult, type HostApps, type Preview } from "../api";
+import { api, isCliApp, type AIConfig, type AppAutoStatus, type AppActionName, type AppInstallTarget, type AppInstalled, type AppItem, type AppParam, type AppPlanResult, type HostApps, type Preview, type Req } from "../api";
 import { backAfterApproval, fail, toast, useRequestFinished, useStore } from "../store";
 import { Empty, LevelBadge, Modal, ago } from "../ui";
 import { Select } from "../controls";
@@ -18,6 +18,7 @@ import { AppGuideDialog, guideUrl } from "./AppGuide";
 import { AppPanelDialog, panelEntry, panelLink, siteUrls, usePanelSites } from "./AppPanel";
 import { EnvMatrix } from "./HostEnv";
 import { SSODialog } from "./SSO";
+import { AppSiteDialog } from "./Network";
 
 const icons: Record<string, typeof Bot> = { bot: Bot, sparkles: Sparkles, activity: Activity, database: Database, network: Network, box: Box, shield: Shield, terminal: SquareTerminal };
 
@@ -37,6 +38,9 @@ function fill(text: string, values: Record<string, string>) {
 }
 
 const typeLabel = { compose: "容器应用", npm: "命令行工具", script: "命令行工具", binary: "命令行工具" } as const;
+
+// 已经为哪些安装请求自动打开过上手指南（这次打开页面期间）。
+const guidedReqs = new Set<string>();
 
 export function AppsPage() {
   const t = useT();
@@ -61,6 +65,21 @@ export function AppsPage() {
     setInstalling(a);
     setSp({ tab: "catalog" }, { replace: true });
   }, [wantInstall, byName]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 在应用页上等到安装完成（批准后回到这一页，或者别处批准的）：切到“已安装”，打开它的上手指南。
+  // 刚回到这一页时请求可能已经结束了，所以第一次也看一下刚结束不久的；每个请求只打开一次。
+  const reqs = useStore((s) => s.requests);
+  const seenReqs = useRef<Map<string, string> | null>(null);
+  useEffect(() => {
+    const prev = seenReqs.current;
+    seenReqs.current = new Map(reqs.map((r) => [r.id, r.state]));
+    const fresh = (r: Req) => prev ? prev.get(r.id) !== "done" : !!r.finishedAt && Date.now() - Date.parse(r.finishedAt) < 90_000;
+    // 意图是服务端的固定写法（internal/gateway/apps.go 的 appInstall）。
+    const r = reqs.find((x) => x.state === "done" && x.snippet?.startsWith("app:") && x.intent.includes("安装应用 ") && fresh(x) && !guidedReqs.has(x.id));
+    const tg = r?.targets.find((x) => x.state === "ok");
+    if (!r || !tg) return;
+    guidedReqs.add(r.id);
+    setSp({ tab: "installed", host: tg.host, app: r.snippet!.slice(4).split("@")[0] }, { replace: true });
+  }, [reqs]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <>
@@ -412,6 +431,7 @@ function Installed({ byName }: { byName: Map<string, AppItem> }) {
   const [sso, setSSO] = useState<{ host: string; instance: string } | null>(null);
   const [guiding, setGuiding] = useState<string | null>(null);
   const [paneling, setPaneling] = useState<string | null>(null);
+  const [siting, setSiting] = useState<{ host: string; port: number } | null>(null);
   const [sp, setSp] = useSearchParams();
   const names = hosts.map((h) => h.name).join(",");
 
@@ -429,14 +449,20 @@ function Installed({ byName }: { byName: Map<string, AppItem> }) {
   // 有面板、又没设过面板地址的实例：查它所在主机上的站点，有反向代理到应用端口的就让“打开面板”用站点地址。
   const sites = usePanelSites([...new Set(rows.filter((r) => panelEntry(r) && !r.panel).map((r) => r.host))]);
   const updates = rows.filter((r) => r.update || r.rebuilt);
-  // 从请求详情页跳过来（?host=…&app=…）：数据到了以后直接打开那个实例的上手指南，只打开一次。
-  const wantHost = sp.get("host"), wantApp = sp.get("app");
+  // 要打开哪个实例的上手指南：地址里带着 ?host=…&app=…（从请求详情页跳过来，或者这一页上刚装好）。
+  // 数据到了（装好后会重新查一遍）以后打开，只打开一次。
+  const [want, setWant] = useState<{ host: string; app: string } | null>(null);
+  const spHost = sp.get("host"), spApp = sp.get("app");
   useEffect(() => {
-    if (!data || !wantHost || !wantApp) return;
-    const r = rows.find((x) => x.host === wantHost && x.app === wantApp && x.guide);
-    if (r) setGuiding(r.key);
+    if (!spHost || !spApp) return;
+    setWant({ host: spHost, app: spApp });
     setSp({ tab: "installed" }, { replace: true });
-  }, [data, wantHost, wantApp]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [spHost, spApp]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!data || !want) return;
+    const r = rows.find((x) => x.host === want.host && x.app === want.app && x.guide);
+    if (r) { setGuiding(r.key); setWant(null); }
+  }, [data, want]); // eslint-disable-line react-hooks/exhaustive-deps
   const guided = rows.find((r) => r.key === guiding);
   const paneled = rows.find((r) => r.key === paneling && panelEntry(r));
   const toggle = (k: string) => setSel((s) => (s.includes(k) ? s.filter((x) => x !== k) : [...s, k]));
@@ -542,7 +568,7 @@ function Installed({ byName }: { byName: Map<string, AppItem> }) {
                                 onClick={(e) => { if (running === 0) e.preventDefault(); }} aria-disabled={running === 0}><ExternalLink />{t("打开面板")}</a>;
                             })()}
                             {panelEntry(r) && <button className="btn ghost icon sm" title={t("面板地址：反向代理、SSH 隧道、改过的端口和路径")} aria-label={t("面板地址")} onClick={() => setPaneling(r.key)}><Link2 /></button>}
-                            {r.guide && <button className="btn ghost icon sm" title={t("上手指南：访问地址、初始账号、接下来几步")} aria-label={t("上手指南")} onClick={() => setGuiding(r.key)}><Rocket /></button>}
+                            {r.guide && <button className="btn sm" title={t("上手指南：访问地址、初始账号、接下来几步")} onClick={() => setGuiding(r.key)}><Rocket />{t("上手指南")}</button>}
                             {(r.update || r.rebuilt) && <button className="btn ghost icon sm" title={r.update ? t("更新到 {v}", { v: r.update }) : t("拉取新构建并重建容器")} aria-label={t("更新")} onClick={() => run("update", [r.key])}><ArrowUpCircle /></button>}
                             {r.type === "compose" && (running > 0
                               ? <button className="btn ghost icon sm" title={t("停止")} aria-label={t("停止")} onClick={() => run("stop", [r.key])}><Square /></button>
@@ -551,7 +577,7 @@ function Installed({ byName }: { byName: Map<string, AppItem> }) {
                             {r.known && (r.type === "compose" || app?.ai) && <button className="btn ghost icon sm" title={isCliApp(r.type) ? t("配置 API Key 和模型") : t("修改设置")} aria-label={t("修改设置")} onClick={() => setConfiguring({ host: r.host, instance: r.instance })}><Settings2 /></button>}
                             {r.known && app?.sso && <button className="btn ghost icon sm" title={t("统一登录：登录要求、Passkey、接入的应用")} aria-label={t("统一登录")} onClick={() => setSSO({ host: r.host, instance: r.instance })}><ShieldCheck /></button>}
                             {isCliApp(r.type) && app?.ai?.login && <Link className="btn ghost icon sm" title={t("订阅登录")} aria-label={t("订阅登录")} to={`/hosts/${encodeURIComponent(r.host)}/terminal?login=${encodeURIComponent(r.app)}`}><KeyRound /></Link>}
-                            {r.type === "compose" && r.params?.port && <Link className="btn ghost icon sm" title={t("用域名访问（反向代理）")} aria-label={t("用域名访问（反向代理）")} to={`/hosts/${encodeURIComponent(r.host)}?tab=network&port=${r.params.port}`}><Globe /></Link>}
+                            {r.type === "compose" && r.params?.port && <button className="btn ghost icon sm" title={t("用域名访问（反向代理）")} aria-label={t("用域名访问（反向代理）")} onClick={() => setSiting({ host: r.host, port: Number(r.params!.port) })}><Globe /></button>}
                             {r.type === "compose" && <Link className="btn ghost icon sm" title={t("在容器页查看")} aria-label={t("在容器页查看")} to={`/containers?host=${encodeURIComponent(r.host)}`}><Box /></Link>}
                             <button className="btn ghost icon sm" title={t("卸载")} aria-label={t("卸载")} onClick={() => ask("uninstall", [r.key])}><Trash2 /></button>
                           </div>
@@ -567,6 +593,7 @@ function Installed({ byName }: { byName: Map<string, AppItem> }) {
       {configuring && <AppConfigureDialog host={configuring.host} instance={configuring.instance} onClose={() => setConfiguring(null)} />}
       {sso && <SSODialog host={sso.host} instance={sso.instance} onClose={() => setSSO(null)} />}
       {paneled && <AppPanelDialog row={paneled} title={byName.get(paneled.app)?.title ?? paneled.app} onClose={() => setPaneling(null)} onSaved={load} />}
+      {siting && <AppSiteDialog host={siting.host} port={siting.port} onClose={() => setSiting(null)} />}
       {guided?.guide && <AppGuideDialog host={guided.host} instance={guided.instance} app={byName.get(guided.app)} guide={guided.guide} onClose={() => setGuiding(null)} />}
       {confirm && (
         <UninstallDialog count={confirm.keys.length} compose={rows.filter((r) => confirm.keys.includes(r.key)).every((r) => r.type === "compose")}

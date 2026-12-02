@@ -770,3 +770,31 @@ function ListenCard({ data }: { data: NetworkView }) {
     </div>
   );
 }
+
+/**
+ * 在应用页上直接给应用配域名：读一下这台主机的网络现状，弹出“添加站点”，端口填好应用的端口。
+ * 主机上还没有 Caddy 或 Nginx（或者没有 root 权限）时，说明原因并给出去网络页的入口。
+ */
+export function AppSiteDialog({ host, port, onClose }: { host: string; port: number; onClose: () => void }) {
+  const t = useT();
+  const [data, setData] = useState<NetworkView | null>(() => cached<NetworkView>("net:" + host) ?? null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    api.hostNetwork(host).then((r) => setData(remember("net:" + host, r))).catch((e) => setError(e.message));
+  }, [host]);
+  const st = data?.status;
+  const ok = !!st && (st.caddy.installed || st.nginx.installed) && (st.root || (st.sudo && !st.noNewPrivs));
+  if (data && ok) return <SiteDialog host={host} data={data} port={port} onClose={onClose} />;
+  const netUrl = `/hosts/${encodeURIComponent(host)}?tab=network&port=${port}`;
+  return (
+    <Modal title={t("用域名访问（反向代理）")} onClose={onClose}
+      footer={<><button className="btn" onClick={onClose}>{t("取消")}</button>
+        {st && <Link className="btn primary" to={netUrl} onClick={onClose}>{t("去主机的网络页")}</Link>}</>}>
+      {error ? <div className="note crit"><TriangleAlert /><span>{ts(error)}</span></div>
+        : !st ? <div className="empty">{t("加载中…")}</div>
+        : !(st.caddy.installed || st.nginx.installed)
+          ? <div className="note warn"><TriangleAlert /><span>{t("这台主机上还没有 Caddy 或 Nginx。先在主机的网络页里装一个，再回来添加站点。")}</span></div>
+          : <div className="note warn"><TriangleAlert /><span>{t("添加站点需要 root 权限，这台主机的登录账号没有。")}</span></div>}
+    </Modal>
+  );
+}

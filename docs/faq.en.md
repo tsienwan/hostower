@@ -188,7 +188,7 @@ For apps already installed, edit their settings or update them once under **Inst
 
 ### An app is installed. Where do I open it, and what are the initial account and password?
 
-Under **Apps → Installed**, click the rocket icon (**Getting started**) on that row: it shows the address (you can click it to open), notes on the initial account and the next few steps. Once an install request has run successfully, the request's detail page has the same entry point.
+Under **Apps → Installed**, click the **Getting started** button on that row: it shows the address (you can click it to open), notes on the initial account and the next few steps. If you are on the Apps page when the install finishes, it switches to **Installed** and opens this guide for you; once an install request has run successfully, the request's detail page has the same entry point.
 
 - For apps whose initial password can be set at install time (OpenList's admin password, LiteLLM's master key, database passwords), the password is the app secret you chose during installation.
 - Apps where you create the administrator yourself on first visit (Uptime Kuma, Portainer, Open WebUI, New API, n8n) have no initial account; open them soon after installing and complete the registration.

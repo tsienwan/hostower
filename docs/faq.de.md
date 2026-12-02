@@ -188,7 +188,7 @@ Bei bereits installierten Apps bearbeiten Sie einmal deren Einstellungen oder ak
 
 ### Die App ist installiert – wo öffne ich sie? Wie lauten anfängliches Konto und Passwort?
 
-Klicken Sie unter **Apps → Installiert** in der betreffenden Zeile auf das Raketensymbol (**Erste Schritte**): Dort finden Sie die Zugriffsadresse (direkt anklickbar), Hinweise zum anfänglichen Konto und die nächsten Schritte. Nachdem eine Installationsanfrage erfolgreich ausgeführt wurde, bietet die Detailseite der Anfrage denselben Einstieg.
+Klicken Sie unter **Apps → Installiert** in der betreffenden Zeile auf die Schaltfläche **Erste Schritte**: Dort finden Sie die Zugriffsadresse (direkt anklickbar), Hinweise zum anfänglichen Konto und die nächsten Schritte. Sind Sie auf der Apps-Seite, wenn die Installation abgeschlossen ist, wechselt sie selbst zu **Installiert** und öffnet diese Anleitung; nachdem eine Installationsanfrage erfolgreich ausgeführt wurde, bietet die Detailseite der Anfrage denselben Einstieg.
 
 - Bei Apps, deren anfängliches Passwort bei der Installation festgelegt werden kann (admin-Passwort von OpenList, Hauptschlüssel von LiteLLM, Datenbankpasswörter), ist das Passwort das bei der Installation gewählte App-Secret.
 - Apps, bei denen Sie den Administrator beim ersten Öffnen selbst anlegen (Uptime Kuma, Portainer, Open WebUI, New API, n8n), haben kein anfängliches Konto; öffnen Sie sie nach der Installation möglichst bald und schließen Sie die Registrierung ab.

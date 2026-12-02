@@ -188,7 +188,7 @@ Pour les applications déjà installées, modifiez une fois leurs paramètres ou
 
 ### L'application est installée : où l'ouvrir ? Quels sont le compte et le mot de passe initiaux ?
 
-Sous **Applications → Installées**, cliquez sur l'icône de fusée (**Guide de démarrage**) de la ligne concernée : vous y trouvez l'adresse d'accès (cliquable directement), des explications sur le compte initial et les quelques étapes suivantes. Une fois la demande d'installation exécutée avec succès, la page de détail de la demande propose le même accès.
+Sous **Applications → Installées**, cliquez sur le bouton **Guide de démarrage** de la ligne concernée : vous y trouvez l'adresse d'accès (cliquable directement), des explications sur le compte initial et les quelques étapes suivantes. Si vous êtes sur la page Applications quand l'installation se termine, elle passe d'elle-même sur **Installées** et ouvre ce guide ; une fois la demande d'installation exécutée avec succès, la page de détail de la demande propose le même accès.
 
 - Pour les applications dont le mot de passe initial peut être fixé à l'installation (mot de passe admin d'OpenList, clé maîtresse de LiteLLM, mots de passe des bases de données), le mot de passe est le secret d'application choisi lors de l'installation.
 - Les applications où vous créez vous-même l'administrateur à la première ouverture (Uptime Kuma, Portainer, Open WebUI, New API, n8n) n'ont pas de compte initial ; ouvrez-les au plus vite après l'installation pour terminer l'inscription.
