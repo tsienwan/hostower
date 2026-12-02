@@ -4,6 +4,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.8.4
+
+### Added
+
+- **Lumibox** in the app catalog: a self-hosted drive that mounts local folders, object storage and online drives into one tree, with online previews, sharing and WebDAV. It runs as a non-root user and has no initial password; after installing, click "Read setup link" in the getting-started guide and open the link to create the administrator. The Installed list has an "Open panel" button for it.
+
 ## v0.8.3
 
 ### Improved
