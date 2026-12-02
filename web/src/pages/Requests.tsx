@@ -56,7 +56,9 @@ function BackButton({ primary }: { primary?: boolean }) {
   const nav = useNavigate();
   const loc = useLocation();
   if (loc.key === "default") return null;
-  return <button className={"btn" + (primary ? " primary sm" : "")} onClick={() => nav(-1)} title={t("回到提交这个操作之前的页面")}><ArrowLeft />{t("返回刚才的页面")}</button>;
+  if (primary) return <button className="btn primary sm" onClick={() => nav(-1)} title={t("回到提交这个操作之前的页面")}><ArrowLeft />{t("返回刚才的页面")}</button>;
+  // 顶栏里跟面包屑并排：只放图标，文字在提示里。
+  return <button className="btn ghost icon sm" onClick={() => nav(-1)} title={t("返回刚才的页面")} aria-label={t("返回刚才的页面")}><ArrowLeft /></button>;
 }
 
 export function Approvals() {
