@@ -1285,15 +1285,13 @@ button.tag:hover { background: color-mix(in srgb, var(--text) 10%, transparent);
 .ctr-table th:nth-child(5) { width: auto; }
 .ctr-table th:nth-child(6) { width: 190px; }
 .ctr-table .ctr-ports { overflow: hidden; }
-.img-table { table-layout: fixed; min-width: 760px; }
-.img-table th:nth-child(1) { width: auto; }
-.img-table th:nth-child(2) { width: 18%; }
-.img-table th:nth-child(3) { width: 12%; }
-.img-table th:nth-child(4) { width: 18%; }
-.img-table th:nth-child(5) { width: 140px; }
+.img-table { table-layout: fixed; min-width: 860px; }
 .img-table td { padding-top: 10px; padding-bottom: 10px; }
-.img-table td:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 720px) { .ctr-table { min-width: 680px; } .img-table { min-width: 0; } }
+.img-table .img-name, .img-table .img-id { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 复选框列：窄，右边不留内边距，复选框不被裁掉。 */
+.img-table th.sel, .img-table td.sel { width: 44px; padding-right: 0; }
+.img-table td.sel input { display: block; margin: 0; }
+@media (max-width: 720px) { .ctr-table { min-width: 680px; } .img-table { min-width: 560px; } }
 
 /* ---------- 标签和徽标：文字在胶囊里垂直居中 ----------
    中文字体的上下留白不对称，按正文的行高排会显得偏上；行高设为 1，交给 flex 居中。 */
@@ -1429,11 +1427,13 @@ button.tag:hover { background: color-mix(in srgb, var(--text) 10%, transparent);
 .ctr-table th:nth-child(4) { width: 12%; }
 .ctr-table th:nth-child(5) { width: auto; }
 .ctr-table th.act { width: 220px; }
-.img-table th:nth-child(1) { width: 34%; }
-.img-table th:nth-child(2) { width: 20%; }
-.img-table th:nth-child(3) { width: 14%; }
-.img-table th:nth-child(4) { width: auto; }
-.img-table th.act { width: 140px; }
+/* 列：复选框、镜像、使用情况、编号、大小、创建时间、操作。 */
+.img-table th:nth-child(2) { width: auto; }
+.img-table th:nth-child(3) { width: 150px; }
+.img-table th:nth-child(4) { width: 130px; }
+.img-table th:nth-child(5) { width: 96px; }
+.img-table th:nth-child(6) { width: 120px; }
+.img-table th.act { width: 132px; }
 
 /* 总览的主机表：按比例分配宽度，宽屏下各列一起变宽，不会有的挤成一团、有的空出一大片。 */
 @media (min-width: 761px) {

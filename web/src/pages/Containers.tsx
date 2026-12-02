@@ -181,8 +181,6 @@ function ImageTable({ host, images: all, containers, onAct, onDeploy }: {
     size: (im) => sizeOf(im.Size),
   });
   const paged = usePaged(sorter.sorted, 10);
-  const selectable = [...new Set(shown.filter((im) => usedBy(im).length === 0).map(deleteRef))];
-  const allPicked = selectable.length > 0 && selectable.every((r) => picked.includes(r));
   const toggle = (r: string) => setSel(picked.includes(r) ? picked.filter((x) => x !== r) : [...picked, r]);
   const tabs: { key: ImageFilter; label: string; n: number }[] = [
     { key: "all", label: t("全部"), n: all.length },
@@ -215,8 +213,8 @@ function ImageTable({ host, images: all, containers, onAct, onDeploy }: {
         <div className="table-wrap">
           <table className="table img-table">
             <thead><tr>
-              <th style={{ width: 32 }}><input type="checkbox" aria-label={t("全选未使用的镜像")} title={selectable.length ? t("全选未使用的镜像") : t("这里的镜像都有容器在用，不能删除")} disabled={selectable.length === 0} checked={allPicked}
-                onChange={(e) => setSel(e.target.checked ? [...new Set([...picked, ...selectable])] : picked.filter((r) => !selectable.includes(r)))} /></th>
+              {/* 不放全选：使用中的镜像不能选，一键选择用上面的“选中全部未使用的”。 */}
+              <th className="sel" aria-hidden="true" />
               <SortTh s={sorter} k="name">{t("镜像")}</SortTh><SortTh s={sorter} k="usage" desc>{t("使用情况")}</SortTh><th className="hide-sm">{t("编号")}</th><SortTh s={sorter} k="size" desc>{t("大小")}</SortTh><th className="hide-sm">{t("创建@@时间")}</th><th className="act">{t("操作")}</th>
             </tr></thead>
             <tbody>
@@ -227,12 +225,12 @@ function ImageTable({ host, images: all, containers, onAct, onDeploy }: {
                 const why = used.length ? t("正在被容器 {names} 使用：先删除这些容器（运行中、已停止的都算），才能删除这个镜像", { names: used.join(", ") }) : "";
                 return (
                   <tr key={im.ID + i}>
-                    <td><input type="checkbox" aria-label={t("选择 {name}", { name: del })} disabled={used.length > 0} title={why || undefined} checked={picked.includes(del)} onChange={() => toggle(del)} /></td>
-                    <td className="mono"><span style={{ fontWeight: 600 }}>{im.Repository}</span><span className="muted">:{im.Tag}</span></td>
+                    <td className="sel"><input type="checkbox" aria-label={t("选择 {name}", { name: del })} disabled={used.length > 0} title={why || undefined} checked={picked.includes(del)} onChange={() => toggle(del)} /></td>
+                    <td className="mono img-name" title={`${im.Repository}:${im.Tag}`}><span style={{ fontWeight: 600 }}>{im.Repository}</span><span className="muted">:{im.Tag}</span></td>
                     <td>{used.length > 0
                       ? <div className="cell-2"><span><span className="badge ok" title={why}>{t("使用中")}</span></span><small className="mono ellipsis" title={used.join(", ")}>{used.slice(0, 2).join(", ")}{used.length > 2 ? ` +${used.length - 2}` : ""}</small></div>
                       : <span className="badge neutral">{t("未使用")}</span>}</td>
-                    <td className="hide-sm mono dim">{hexId(im.ID).slice(0, 12)}</td>
+                    <td className="hide-sm mono dim img-id">{hexId(im.ID).slice(0, 12)}</td>
                     <td className="num">{im.Size}</td>
                     <td className="hide-sm dim">{im.CreatedSince}</td>
                     <td className="act">
