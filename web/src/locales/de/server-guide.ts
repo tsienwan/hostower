@@ -104,6 +104,7 @@ const dict: Record<string, string> = {
   "打开 Lumibox，填入初始化令牌，创建管理员账号。": "Öffnen Sie Lumibox, geben Sie das Einrichtungstoken ein und legen Sie das Administratorkonto an.",
   "登录后在“存储”里添加对象存储或网盘；“本地目录”只能用数据卷里的路径（/data 下面）。": "Fügen Sie nach der Anmeldung unter „Speicher“ Objektspeicher oder Cloud-Laufwerke hinzu; „Lokales Verzeichnis“ kann nur Pfade im Datenvolume (unter /data) verwenden.",
   "长期使用请用主机页“网络”里的反向代理加 HTTPS，并在“修改设置”里把对外地址改成 https 的地址。": "Für den Dauerbetrieb HTTPS über einen Reverse-Proxy unter „Netzwerk“ auf der Hostseite einrichten und die öffentliche Adresse unter „Einstellungen bearbeiten“ auf die https-Adresse ändern.",
+  "以后的更新在 Hostower 的“已安装”里做；Lumibox 自己的设置页只提示新版本，不会自己升级。": "Spätere Updates erfolgen unter „Installiert“ in Hostower; die Einstellungsseite von Lumibox meldet nur neue Versionen und aktualisiert sich nicht selbst.",
   "第一次启动时在容器日志里打印创建管理员的一次性令牌，在“已安装”里打开“上手指南”就能看到。": "Beim ersten Start wird ein Einmal-Token zum Anlegen des Administrators ins Container-Log geschrieben; öffnen Sie unter Installiert die Einstiegsanleitung, um es zu sehen.",
 };
 

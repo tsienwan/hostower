@@ -104,6 +104,7 @@ const dict: Record<string, string> = {
   "打开 Lumibox，填入初始化令牌，创建管理员账号。": "Ouvrez Lumibox, saisissez le jeton d’initialisation et créez le compte administrateur.",
   "登录后在“存储”里添加对象存储或网盘；“本地目录”只能用数据卷里的路径（/data 下面）。": "Une fois connecté, ajoutez du stockage objet ou des clouds dans « Stockage » ; « Répertoire local » ne peut utiliser que des chemins du volume de données (sous /data).",
   "长期使用请用主机页“网络”里的反向代理加 HTTPS，并在“修改设置”里把对外地址改成 https 的地址。": "Pour un usage durable, ajoutez HTTPS avec un proxy inverse dans « Réseau » sur la page de l’hôte, puis remplacez l’adresse publique par l’adresse https dans « Modifier les paramètres ».",
+  "以后的更新在 Hostower 的“已安装”里做；Lumibox 自己的设置页只提示新版本，不会自己升级。": "Les mises à jour suivantes se font sous « Installées » dans Hostower ; la page de paramètres de Lumibox signale seulement les nouvelles versions et ne se met pas à jour toute seule.",
   "第一次启动时在容器日志里打印创建管理员的一次性令牌，在“已安装”里打开“上手指南”就能看到。": "Au premier démarrage, un jeton à usage unique pour créer l’administrateur est écrit dans le journal du conteneur ; ouvrez le guide de démarrage dans Installées pour le voir.",
 };
 

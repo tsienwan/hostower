@@ -1,7 +1,7 @@
 apiVersion: hostower/v1
 kind: App
 name: lumibox
-version: 0.1.4-1
+version: 0.1.5-1
 title: Lumibox
 category: 存储
 icon: box
@@ -35,11 +35,13 @@ params:
 compose: |
   services:
     lumibox:
-      image: ghcr.io/tsienwan/lumibox:0.1.4
+      image: ghcr.io/tsienwan/lumibox:0.1.5
       restart: unless-stopped
       ports: ["{{ .bind }}:{{ .port }}:8650"]
       environment:
         LUMIBOX_PUBLIC_URL: "{{ .public_url }}"
+        # 告诉 Lumibox 由 Hostower 管理：它只检查新版本，升级在 Hostower 里换镜像，两边的版本才一致。
+        LUMIBOX_MANAGED_BY: hostower
         {{- if .master_key_file }}
         LUMIBOX_MASTER_KEY_FILE: /run/secrets/lumibox_master_key
         {{- end }}
@@ -75,4 +77,5 @@ guide:
     - 打开 Lumibox，填入初始化令牌，创建管理员账号。
     - 登录后在“存储”里添加对象存储或网盘；“本地目录”只能用数据卷里的路径（/data 下面）。
     - 长期使用请用主机页“网络”里的反向代理加 HTTPS，并在“修改设置”里把对外地址改成 https 的地址。
+    - 以后的更新在 Hostower 的“已安装”里做；Lumibox 自己的设置页只提示新版本，不会自己升级。
 notes: 第一次启动时在容器日志里打印创建管理员的一次性令牌，在“已安装”里打开“上手指南”就能看到。

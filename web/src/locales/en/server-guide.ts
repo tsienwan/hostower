@@ -104,6 +104,7 @@ const dict: Record<string, string> = {
   "打开 Lumibox，填入初始化令牌，创建管理员账号。": "Open Lumibox, enter the setup token and create the administrator account.",
   "登录后在“存储”里添加对象存储或网盘；“本地目录”只能用数据卷里的路径（/data 下面）。": "After logging in, add object stores or cloud drives under “Storage”; “Local directory” can only use paths inside the data volume (under /data).",
   "长期使用请用主机页“网络”里的反向代理加 HTTPS，并在“修改设置”里把对外地址改成 https 的地址。": "For long-term use, add HTTPS with a reverse proxy under “Network” on the host page, and change the public URL to the https address in “Edit settings”.",
+  "以后的更新在 Hostower 的“已安装”里做；Lumibox 自己的设置页只提示新版本，不会自己升级。": "Later updates are done under “Installed” in Hostower; Lumibox's own settings page only announces new versions and does not update itself.",
   "第一次启动时在容器日志里打印创建管理员的一次性令牌，在“已安装”里打开“上手指南”就能看到。": "On first start a one-time token for creating the administrator is printed to the container log; open the getting-started guide under Installed to see it.",
 };
 
