@@ -98,6 +98,9 @@ type deployBody struct {
 	Volumes []string `json:"volumes"`
 	Restart string   `json:"restart"`
 	Replace bool     `json:"replace"`
+	// RemoveOld 是重建前容器用的旧镜像（名称:标签或镜像编号）：新容器跑起来之后顺手删掉它。
+	// 只在替换同名容器时可用；删不掉（比如还有别的容器在用）不算部署失败。
+	RemoveOld string `json:"removeOld"`
 	// Secrets 把应用密钥注入成环境变量：只写“变量名 ← 密钥名”，值由塔台在部署时下发。
 	Secrets []struct {
 		Env    string `json:"env"`
@@ -161,8 +164,21 @@ func deployCommand(d *deployBody) (string, error) {
 	args = append(args, snippet.Quote(d.Image))
 	run := strings.Join(args, " ")
 	pull := "docker pull " + snippet.Quote(d.Image)
+	if d.RemoveOld != "" {
+		if !d.Replace {
+			return "", errors.New("只有替换已有容器时才能删除旧镜像")
+		}
+		if !imageRe.MatchString(d.RemoveOld) || d.RemoveOld == d.Image {
+			return "", errors.New("旧镜像不合法")
+		}
+	}
 	if d.Replace {
-		return prefix + pull + " && docker rm -f " + snippet.Quote(d.Name) + " && " + run, nil
+		cmd := prefix + pull + " && docker rm -f " + snippet.Quote(d.Name) + " && " + run
+		if d.RemoveOld != "" {
+			// 新容器起来之后才删；旧镜像还被别的容器用着时 Docker 会拒绝，这不影响这次更新。
+			cmd += " && { docker rmi " + snippet.Quote(d.RemoveOld) + " || true; }"
+		}
+		return cmd, nil
 	}
 	return prefix + pull + " && " + run, nil
 }
@@ -337,6 +353,9 @@ func (s *Server) containerAct(w http.ResponseWriter, r *http.Request) {
 		}
 		cmd, spec.Input = c, input
 		spec.Intent = "部署容器 " + in.Deploy.Name + "（" + in.Deploy.Image + "）"
+		if in.Deploy.RemoveOld != "" {
+			spec.Intent += "，成功后删除旧镜像 " + in.Deploy.RemoveOld
+		}
 	case "login":
 		reg, err := s.registry(in.Registry)
 		if err != nil {

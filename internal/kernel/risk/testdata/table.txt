@@ -261,6 +261,7 @@ L1 docker pull nginx:1.27
 L1 docker load
 L1 docker rmi nginx:1.27
 L1 docker rmi nginx:1.27 'example/app:2.4.0' 0123456789ab
+L1 docker pull nginx:1.28 && docker rm -f web && docker run -d --name web --restart unless-stopped nginx:1.28 && { docker rmi nginx:1.27 || true; }
 L1 docker login registry.example.com -u deploy --password-stdin
 L1 docker pull nginx:1.27 && docker rm -f web && docker run -d --name web --restart unless-stopped -p 8080:80 -e APP_ENV=production -v /opt/app/data:/data nginx:1.27
 L2 docker pull alpine && docker run -d --name x --restart no -v /:/host alpine

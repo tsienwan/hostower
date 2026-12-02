@@ -192,6 +192,8 @@ const dict: Record<string, string> = {
   "正在被容器 {names} 使用：先删除这些容器（运行中、已停止的都算），才能删除这个镜像": "Utilisée par le conteneur {names} : supprimez d'abord ces conteneurs (en cours ou arrêtés) avant de supprimer cette image",
   "选中所有没有容器在用的镜像，再一次提交删除": "Sélectionner toutes les images qu'aucun conteneur n'utilise, puis les supprimer en une seule demande",
   "选中全部未使用的（{n}）": "Sélectionner les inutilisées ({n})",
+  "更新成功后删除旧镜像": "Supprimer l'ancienne image après une mise à jour réussie",
+  "新容器启动后才删除。旧镜像还被别的容器使用时 Docker 会拒绝删除，不影响这次更新；删除后要回退到旧版本得重新拉取。": "Elle n'est supprimée qu'après le démarrage du nouveau conteneur. Si un autre conteneur utilise encore l'ancienne image, Docker refuse de la supprimer, sans effet sur la mise à jour. Après suppression, revenir en arrière demande de retélécharger l'ancienne version.",
 };
 
 export default dict;

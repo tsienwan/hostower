@@ -302,6 +302,8 @@ The Containers page reads the tag list from the registry:
 - If there is a newer version within the same major version, it shows **New version vX**; updating switches to the new tag and recreates the container with the same settings.
 - A newer major version is only mentioned, never applied automatically: major upgrades may contain breaking changes, so read the release notes first.
 
+The update dialog has a “Delete the old image after a successful update” checkbox: the old image is deleted only after the new container starts, and if another container still uses it Docker refuses the deletion without affecting the update. This browser remembers the choice. To roll back after deleting it, pull the old version again.
+
 ### Old image versions keep piling up. How do I clean them up?
 
 In the “Images” list on the Containers page, every image is marked “In use” (followed by the containers using it, running or stopped) or “Unused”. Click “Select all unused”, or filter by “Unused” and tick images one by one, then click “Delete”: the selected images become one `docker rmi` command submitted as a single request, which runs only after approval. Images in use can't be ticked and their delete button is disabled; delete the containers using them first. Even if something is misjudged, Docker itself refuses to delete an image a container still references.

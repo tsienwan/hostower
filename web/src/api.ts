@@ -205,7 +205,7 @@ export interface ImageNews { image: string; rebuilt?: boolean; upstream?: string
 export interface Container { ID: string; Image: string; Names: string; Ports: string; State: string; Status: string; CreatedAt?: string; Labels?: string }
 export interface Image { ID: string; Repository: string; Tag: string; Size: string; CreatedSince: string }
 export interface Registry { name: string; server?: string; username?: string; updatedAt: string }
-export interface DeployBody { name: string; image: string; ports: string[]; env: string[]; volumes: string[]; restart: string; replace: boolean; secrets: { env: string; secret: string }[] }
+export interface DeployBody { name: string; image: string; ports: string[]; env: string[]; volumes: string[]; restart: string; replace: boolean; secrets: { env: string; secret: string }[]; removeOld?: string }
 export interface NotifyChannel {
   id: string; name: string; kind: "telegram" | "feishu" | "discord" | "email"; enabled: boolean; lang: string; // 语言代码，见 locales/languages.json
   events: string[]; hosts?: string[]; hasSecret: boolean;

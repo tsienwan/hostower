@@ -192,6 +192,8 @@ const dict: Record<string, string> = {
   "正在被容器 {names} 使用：先删除这些容器（运行中、已停止的都算），才能删除这个镜像": "Used by container {names}: delete those containers first (running or stopped) before deleting this image",
   "选中所有没有容器在用的镜像，再一次提交删除": "Select every image no container uses, then delete them in one request",
   "选中全部未使用的（{n}）": "Select all unused ({n})",
+  "更新成功后删除旧镜像": "Delete the old image after a successful update",
+  "新容器启动后才删除。旧镜像还被别的容器使用时 Docker 会拒绝删除，不影响这次更新；删除后要回退到旧版本得重新拉取。": "It's deleted only after the new container starts. If another container still uses the old image, Docker refuses to delete it and the update is unaffected. After deletion, rolling back means pulling the old version again.",
 };
 
 export default dict;

@@ -455,7 +455,10 @@ const dict: Record<string, string> = {
   "写审计失败，没有签发": "Das Audit konnte nicht geschrieben werden; es wurde nichts ausgestellt",
   "令牌不存在": "Token nicht gefunden",
   "删除 {a} 个镜像：{b}": "{a} Images entfernen: {b}",
+  "部署容器 {a}（{b}），成功后删除旧镜像 {c}": "Container {a} bereitstellen ({b}), danach altes Image {c} entfernen",
   "一次最多删除 100 个镜像": "Höchstens 100 Images auf einmal löschen",
+  "只有替换已有容器时才能删除旧镜像": "Das alte Image kann nur beim Ersetzen eines bestehenden Containers entfernt werden",
+  "旧镜像不合法": "Ungültiges altes Image",
 };
 
 export default dict;

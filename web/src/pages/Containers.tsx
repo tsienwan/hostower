@@ -551,6 +551,20 @@ interface DeployPreset {
   updating?: boolean;
   /** 应用市场的实例名：这种容器到应用页改设置。 */
   app?: string;
+  /** 重建前容器用的镜像（名称:标签）和它的镜像编号：用来在更新成功后删掉旧镜像。 */
+  oldImage?: string; oldImageId?: string;
+}
+
+const REMOVE_OLD_KEY = "hostower.containers.removeOldImage";
+function rememberedRemoveOld(): boolean {
+  try { return localStorage.getItem(REMOVE_OLD_KEY) === "1"; } catch { return false; }
+}
+
+/** 更新后要删的旧镜像：换了标签就删旧标签；同一个标签重新拉取的，旧镜像已经没有标签了，按编号删。 */
+function oldImageToRemove(p: DeployPreset, image: string): string | undefined {
+  if (!p.oldImage) return undefined;
+  if (normRef(p.oldImage) !== normRef(image)) return p.oldImage;
+  return p.oldImageId || undefined;
 }
 
 const PORT_OK = /^([0-9.]+:)?[0-9]{1,5}:[0-9]{1,5}(\/tcp|\/udp)?$/;
@@ -580,7 +594,7 @@ function presetFrom(d: ContainerDetail): DeployPreset {
   if (d.memoryLimit > 0 || d.cpuLimit > 0) lost.push("cpu / memory limit");
   if (d.privileged) lost.push("privileged");
   return { name: d.name, image: d.image, ports, env, volumes, restart: ["no", "always", "unless-stopped", "on-failure"].includes(d.restart) ? d.restart : "no",
-    editing: true, project: d.project, lost, hidden, app: d.app };
+    editing: true, project: d.project, lost, hidden, app: d.app, oldImage: d.image, oldImageId: d.imageId };
 }
 
 function DeployDialog({ preset, onClose, onSubmit }: { preset: DeployPreset; onClose: () => void; onSubmit: (d: ContainerAction["deploy"] & {}) => void }) {
@@ -593,13 +607,17 @@ function DeployDialog({ preset, onClose, onSubmit }: { preset: DeployPreset; onC
   const [volumes, setVolumes] = useState((preset.volumes ?? []).join("\n"));
   const [restart, setRestart] = useState(preset.restart ?? "unless-stopped");
   const [replace, setReplace] = useState(!!presetName);
+  const [removeOld, setRemoveOldState] = useState(rememberedRemoveOld);
+  const setRemoveOld = (v: boolean) => { setRemoveOldState(v); try { localStorage.setItem(REMOVE_OLD_KEY, v ? "1" : "0"); } catch { /* 存不下就只管这一次 */ } };
+  // 只在“更新”或者换了镜像时提供：只改端口、挂载时，旧镜像就是新容器要用的那个。
+  const oldImage = preset.editing && replace && (preset.updating || normRef(image || "-") !== normRef(preset.oldImage ?? "-")) ? oldImageToRemove(preset, image.trim()) : undefined;
   const [secrets, setSecrets] = useState<{ env: string; secret: string }[]>([]);
   const [known, setKnown] = useState<string[]>([]);
   useEffect(() => { api.appSecrets().then((r) => setKnown(r.secrets.map((x) => x.name))).catch(() => {}); }, []);
   return (
     <Modal wide title={preset.updating ? t("更新 {name}：拉取新镜像并按原设置重建", { name: presetName ?? "" }) : preset.editing ? t("修改 {name} 的设置", { name: presetName ?? "" }) : presetName ? t("重新部署 {name}", { name: presetName }) : t("部署容器")} onClose={onClose}
       footer={<><button className="btn" onClick={onClose}>{t("取消")}</button><button className="btn primary" disabled={!name.trim() || !image.trim()}
-        onClick={() => onSubmit({ name: name.trim(), image: image.trim(), ports: lines(ports), env: lines(env), volumes: lines(volumes), restart, replace, secrets: secrets.filter((x) => x.env && x.secret) })}>{t("提交")}</button></>}>
+        onClick={() => onSubmit({ name: name.trim(), image: image.trim(), ports: lines(ports), env: lines(env), volumes: lines(volumes), restart, replace, secrets: secrets.filter((x) => x.env && x.secret), removeOld: removeOld && oldImage ? oldImage : undefined })}>{t("提交")}</button></>}>
       {preset.editing && (
         <div className="note warn"><TriangleAlert /><span>
           {t("Docker 不能直接改一个已有容器的端口、挂载这些设置：提交后会删除这个容器，再用下面的设置重新创建。数据卷和挂载的目录不受影响，容器自己文件系统里的改动会丢失。")}
@@ -643,6 +661,12 @@ function DeployDialog({ preset, onClose, onSubmit }: { preset: DeployPreset; onC
         </div>
       </div>
       <label className="check"><input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} />{t("如果同名容器已存在，先删除它再部署（更新时勾选）")}</label>
+      {oldImage && (
+        <div className="field">
+          <label className="check"><input type="checkbox" checked={removeOld} onChange={(e) => setRemoveOld(e.target.checked)} />{t("更新成功后删除旧镜像")}<span className="mono muted ellipsis" style={{ marginLeft: 6 }}>{oldImage.startsWith("sha256:") ? oldImage.slice(7, 19) : oldImage}</span></label>
+          <span className="hint">{t("新容器启动后才删除。旧镜像还被别的容器使用时 Docker 会拒绝删除，不影响这次更新；删除后要回退到旧版本得重新拉取。")}</span>
+        </div>
+      )}
     </Modal>
   );
 }
