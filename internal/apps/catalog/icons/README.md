@@ -16,12 +16,13 @@
 | n8n.svg | n8n | #FF91AC |
 | new-api.svg | New API | #A39AE6 |
 
-下面两个图标取自各项目自己的仓库，按仓库的许可使用：
+下面三个图标取自各项目自己的仓库，按仓库的许可使用：
 
 | 文件 | 来源 | 许可 | 改动 |
 | --- | --- | --- | --- |
 | openclaw.svg | openclaw/openclaw 的 `apps/linux/src-tauri/icons/icon.svg` | MIT | 渐变换成纯色 #E03E3E（目录的图标不允许 `url(`） |
 | hermes-agent.svg | NousResearch/hermes-agent 的 `assets/icon-master.svg` | MIT | 原图 116 KB，按 256 像素重新描成一条简化的路径，去掉白色圆角底 |
+| lumibox.svg | tsienwan/lumibox 的 `web/public/favicon.svg` | AGPL-3.0 | 四处渐变换成纯色，去掉发光滤镜（目录的图标不允许 `url(`） |
 
 这些图标和名称是各自所有者的商标，在这里只用来标明是哪个应用，不表示所有者认可或赞助本项目。
 没有找到可以自由分发的官方图标的应用（目前是 Codex CLI、Antigravity CLI、LiteLLM、Open WebUI、OpenList 和 3x-ui），页面上用清单里 `icon` 指定的通用图标。

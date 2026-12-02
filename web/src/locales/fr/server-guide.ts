@@ -92,6 +92,19 @@ const dict: Record<string, string> = {
   "这台主机上没有这个实例，或者它没有可以读取的初始信息": "Cette instance n’existe pas sur cet hôte, ou elle n’a aucune information initiale à lire",
   "这个应用没有可以读取的初始信息": "Cette application n’a aucune information initiale à lire",
   "上手指南里的端口不合法": "Le port du guide de démarrage est invalide",
+  "自建网盘：把对象存储和多种网盘挂到同一棵目录树下，支持在线预览、分享和 WebDAV。": "Cloud personnel auto-hébergé : monte le stockage objet et de nombreux clouds dans une seule arborescence, avec aperçu en ligne, partage et WebDAV.",
+  "以非 root 用户（uid 65532）运行。数据库、凭据库和它的主密钥保存在名为 data 的 Docker 卷里（卸载并删除数据时一起删）。没有初始密码：第一次启动时在容器日志里打印一个创建管理员的一次性链接。": "S’exécute sous un utilisateur non root (uid 65532). La base de données, le coffre d’identifiants et sa clé maîtresse sont conservés dans un volume Docker nommé data (supprimé avec le reste quand vous désinstallez en supprimant les données). Il n’y a pas de mot de passe initial : au premier démarrage, un lien à usage unique pour créer l’administrateur est écrit dans le journal du conteneur.",
+  "对外地址": "Adresse publique",
+  "例如 https://files.example.com，不带路径。用反向代理加 HTTPS 时一定要填，否则 Passkey 和安全 Cookie 用不了；直接用 http://主机地址:端口 访问时可以不填。": "Par exemple https://files.example.com, sans chemin. Obligatoire si vous placez un proxy inverse avec HTTPS devant, sinon les passkeys et les cookies sécurisés ne fonctionnent pas ; peut rester vide si vous l’ouvrez directement via http://adresse-de-l’hôte:port.",
+  "主密钥文件": "Fichier de clé maîtresse",
+  "可以不填，不填时主密钥自动生成在数据卷里。想分开保管时填主机上的绝对路径，文件要先用 openssl rand -base64 32 生成，并让 uid 65532 能读。装好以后不要改，改了以前存的凭据就解不开了。": "Facultatif ; s’il est vide, la clé maîtresse est générée dans le volume de données. Pour la conserver à part, indiquez un chemin absolu sur l’hôte ; créez d’abord le fichier avec openssl rand -base64 32 et rendez-le lisible par l’uid 65532. Ne le changez pas après l’installation, sinon les identifiants déjà enregistrés ne pourront plus être déchiffrés.",
+  "没有初始密码：第一次启动时在容器日志里打印一个创建管理员的链接（/@setup# 后面跟一次性令牌），只能用一次，重启后失效。点下面的按钮读出来。": "Pas de mot de passe initial : au premier démarrage, un lien pour créer l’administrateur (/@setup# suivi d’un jeton à usage unique) est écrit dans le journal du conteneur. Il ne sert qu’une fois et cesse de fonctionner après un redémarrage. Lisez-le avec le bouton ci-dessous.",
+  "读取初始化链接": "Lire le lien d’initialisation",
+  "没填对外地址时链接以 http://localhost:8650 开头，把它换成你实际打开 Lumibox 的地址，/@setup# 和后面的令牌原样保留。读不到或者打开说链接失效：还没创建管理员时每次启动都会打印新的链接，在“已安装”里重启这个应用后再读一次。": "Sans adresse publique, le lien commence par http://localhost:8650 ; remplacez cette partie par l’adresse à laquelle vous ouvrez réellement Lumibox, en gardant /@setup# et le jeton qui suit tels quels. Si rien n’est trouvé ou si le lien est signalé comme expiré : tant qu’aucun administrateur n’existe, chaque démarrage écrit un nouveau lien ; redémarrez cette application dans « Installées » puis relisez-le.",
+  "打开初始化链接，创建管理员账号。": "Ouvrez le lien d’initialisation et créez le compte administrateur.",
+  "登录后在“存储”里添加对象存储或网盘；“本地目录”只能用数据卷里的路径（/data 下面）。": "Une fois connecté, ajoutez du stockage objet ou des clouds dans « Stockage » ; « Répertoire local » ne peut utiliser que des chemins du volume de données (sous /data).",
+  "长期使用请用主机页“网络”里的反向代理加 HTTPS，并在“修改设置”里把对外地址改成 https 的地址。": "Pour un usage durable, ajoutez HTTPS avec un proxy inverse dans « Réseau » sur la page de l’hôte, puis remplacez l’adresse publique par l’adresse https dans « Modifier les paramètres ».",
+  "第一次启动时在容器日志里打印创建管理员的一次性链接，在“已安装”里点“上手指南”读取。": "Au premier démarrage, un lien à usage unique pour créer l’administrateur est écrit dans le journal du conteneur ; lisez-le avec « Guide de démarrage » dans « Installées ».",
 };
 
 export default dict;

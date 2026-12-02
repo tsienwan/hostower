@@ -5,7 +5,7 @@ import "testing"
 // 带网页面板的应用都标了 panel，按钮才有地方可开；没有页面的（数据库、接口）不标。
 func TestPanels(t *testing.T) {
 	c := catalog(t)
-	want := map[string]bool{"3x-ui": true, "authelia": true, "litellm": true, "n8n": true, "new-api": true, "open-webui": true, "openlist": true, "portainer": true, "uptime-kuma": true}
+	want := map[string]bool{"3x-ui": true, "authelia": true, "litellm": true, "lumibox": true, "n8n": true, "new-api": true, "open-webui": true, "openlist": true, "portainer": true, "uptime-kuma": true}
 	for _, a := range c.List() {
 		got := false
 		if a.Guide != nil {

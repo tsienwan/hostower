@@ -182,6 +182,8 @@ type Param struct {
 	Pattern string   `yaml:"pattern" json:"-"`
 	Options []string `yaml:"options" json:"options,omitempty"`
 	Hint    string   `yaml:"hint" json:"hint,omitempty"`
+	// Optional 只用于 string：可以不填，不填时值是空的（不按 pattern 校验）。
+	Optional bool `yaml:"optional" json:"optional,omitempty"`
 	// Env 是 secret 写进 .env 的变量名，compose 文件里用 ${Env} 引用它。
 	Env string `yaml:"env" json:"env,omitempty"`
 	re  *regexp.Regexp
@@ -323,6 +325,9 @@ func Parse(data []byte) (*App, error) {
 			return nil, fmt.Errorf("参数 %q 不合法或重复", p.Name)
 		}
 		seen[p.Name] = true
+		if p.Optional && (p.Type != "string" || p.Default != "") {
+			return nil, fmt.Errorf("参数 %s：只有没有默认值的 string 能标成可选", p.Name)
+		}
 		switch p.Type {
 		case "port":
 			if p.Default != "" && !validPort(p.Default) {
@@ -460,7 +465,7 @@ func (a *App) defaults() map[string]string {
 			v[p.Name] = "${" + p.Env + "}"
 		case "string":
 			v[p.Name] = p.Default
-			if v[p.Name] == "" {
+			if v[p.Name] == "" && !p.Optional {
 				v[p.Name] = "x"
 			}
 		default:
@@ -491,6 +496,9 @@ func (a *App) Values(in map[string]string) (map[string]string, error) {
 				return nil, fmt.Errorf("%s：不是可选的值", p.Title)
 			}
 		case "string":
+			if v == "" && p.Optional {
+				break
+			}
 			if !p.re.MatchString(v) || !plainValue(v) {
 				return nil, fmt.Errorf("%s：格式不对", p.Title)
 			}

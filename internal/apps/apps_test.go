@@ -136,6 +136,8 @@ func TestParseRejects(t *testing.T) {
 		"自带 labels": "compose: |\n  services:\n    a:\n      image: x:1\n      labels: {a: b}\n",
 		"未知字段":      "unknown: 1\ncompose: |\n  services:\n    a:\n      image: x:1\n",
 		"字符串参数没有格式": "params:\n  - {name: p, title: P, type: string}\ncompose: |\n  services:\n    a:\n      image: x:1\n",
+		"可选参数有默认值":  "params:\n  - {name: p, title: P, type: string, pattern: x, optional: true, default: x}\ncompose: |\n  services:\n    a:\n      image: x:1\n",
+		"可选的端口":     "params:\n  - {name: p, title: P, type: port, optional: true}\ncompose: |\n  services:\n    a:\n      image: x:1\n",
 		"密钥有默认值":    "params:\n  - {name: p, title: P, type: secret, env: P, default: x}\ncompose: |\n  services:\n    a:\n      image: x:1\n",
 		"模板引用未知参数":  "compose: |\n  services:\n    a:\n      image: x:{{ .nope }}\n",
 	} {
@@ -361,5 +363,45 @@ func TestGuideRejectsBadParams(t *testing.T) {
 	g, err := a.GuideFor(Record{App: a.Name, Type: a.Type, Instance: "kuma", Params: map[string]string{"bind": "127.0.0.1", "port": "3001"}})
 	if err != nil || len(g.Open) != 1 || !g.Open[0].Local || g.Open[0].Port != "3001" {
 		t.Errorf("只在本机监听的入口要标出来：%+v %v", g, err)
+	}
+}
+
+// Lumibox 的对外地址和主密钥文件都可以不填：不填时不挂文件、地址留空；填了要合格式，夹带别的内容的值渲染不出来。
+func TestLumiboxOptionalParams(t *testing.T) {
+	a, _ := catalog(t).Get("lumibox")
+	v, err := a.Values(nil)
+	if err != nil || v["public_url"] != "" || v["master_key_file"] != "" {
+		t.Fatalf("默认值不对：%v %v", v, err)
+	}
+	s, err := a.render(v, "lumibox")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(s, `LUMIBOX_PUBLIC_URL: ""`) || strings.Contains(s, "MASTER_KEY") || strings.Contains(s, "/run/secrets") {
+		t.Errorf("不填时不该挂主密钥文件：\n%s", s)
+	}
+	v, err = a.Values(map[string]string{"public_url": "https://files.example.com", "master_key_file": "/srv/lumibox/master.key"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err = a.render(v, "lumibox")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range []string{`LUMIBOX_PUBLIC_URL: "https://files.example.com"`, "LUMIBOX_MASTER_KEY_FILE: /run/secrets/lumibox_master_key", "- /srv/lumibox/master.key:/run/secrets/lumibox_master_key:ro", "data:/data"} {
+		if !strings.Contains(s, w) {
+			t.Errorf("缺少 %q：\n%s", w, s)
+		}
+	}
+	for k, bad := range map[string]string{
+		"public_url":      "https://files.example.com/x",
+		"master_key_file": "/srv/../etc/shadow",
+	} {
+		if _, err := a.Values(map[string]string{k: bad}); err == nil {
+			t.Errorf("%s=%q 应该被拒绝", k, bad)
+		}
+	}
+	if _, err := a.Values(map[string]string{"master_key_file": "master.key"}); err == nil {
+		t.Error("主密钥文件要是绝对路径")
 	}
 }
