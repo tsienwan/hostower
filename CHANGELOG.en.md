@@ -4,6 +4,16 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.8.5
+
+### Improved
+
+- Lumibox in the app catalog is updated to 0.1.2: the setup page explains where to find the link and accepts the whole link pasted in. Instances on 0.1.1 show an update under Installed.
+
+### Fixed
+
+- "Check now" on the Apps page queries the image registries on the spot instead of using versions and tag lists cached hours earlier, so a release published upstream moments ago shows up right away.
+
 ## v0.8.4
 
 ### Added
