@@ -4,6 +4,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.8.9
+
+### Improvements
+
+- Installing with `install.sh --url https://your-domain` now works out of the box: the script installs Caddy, reverse-proxies the domain to the panel and obtains a certificate, so you can open the panel by its domain right away. The domain must already point at the machine and ports 80 and 443 must be reachable from outside; if another program (such as Nginx) holds those ports the script leaves it alone and explains how to hook it up. Pass `--no-proxy` to skip this. The site is the same kind as those under **Sites** on the host's **Network** tab and can be edited there later.
+
 ## v0.8.8
 
 ### New
