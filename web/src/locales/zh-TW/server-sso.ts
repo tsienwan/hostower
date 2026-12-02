@@ -24,8 +24,8 @@ const dict: Record<string, string> = {
     "使用者名稱和電子郵件是安裝時填的，密碼是選的應用密鑰。",
   "在“网络”页给登录页的域名加一个反向代理站点（HTTPS），转到这个实例的端口；入口在别的主机上时转到这台主机的 Tailscale 地址。":
     "在「網路」頁給登入頁的網域加一個反向代理站點（HTTPS），轉到這個實例的連接埠；入口在別的主機上時轉到這台主機的 Tailscale 位址。",
-  "用浏览器打开登录页的域名，用户名加密码登录，再在“设置”里绑定动态码和 Passkey。绑定时要输的验证码不发邮件，写在容器里的 /config/notification.txt：这个文件只有 root 能读，在主机的终端里运行 sudo docker exec {a} cat /config/notification.txt 查看。":
-    "用瀏覽器開啟登入頁的網域，使用者名稱加密碼登入，再在「設定」裡綁定動態碼和 Passkey。綁定時要輸的驗證碼不寄信，寫在容器裡的 /config/notification.txt：這個檔案只有 root 能讀，在主機的終端機裡執行 sudo docker exec {a} cat /config/notification.txt 查看。",
+  "用浏览器打开登录页的域名，用户名加密码登录，再在“设置”里绑定动态码和 Passkey。绑定时要输的验证码不发邮件，写在容器里的 /config/notification.txt：这个文件只有 root 能读，在主机的终端里运行 `sudo docker exec {a} cat /config/notification.txt` 查看。":
+    "用瀏覽器開啟登入頁的網域，使用者名稱加密碼登入，再在「設定」裡綁定動態碼和 Passkey。綁定時要輸的驗證碼不寄信，寫在容器裡的 /config/notification.txt：這個檔案只有 root 能讀，在主機的終端機裡執行 `sudo docker exec {a} cat /config/notification.txt` 查看。",
   "在“已安装”里点“配置”：选登录要求、要不要用 Passkey 直接登录、登记接入的应用（OIDC）。":
     "在「已安裝」裡點「設定」：選登入要求、要不要用 Passkey 直接登入、登記接入的應用（OIDC）。",
   "不支持 OIDC 的应用：在“网络”页它的站点上打开“需要登录”，填这个实例的地址和端口。":

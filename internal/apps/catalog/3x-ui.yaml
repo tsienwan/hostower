@@ -32,7 +32,12 @@ guide:
   reveal:
     title: 读取初始用户名和密码
     command: docker logs {{ .instance }} 2>&1 | grep -a 'Username:' | tail -n 1
-    hint: 读不到说明容器重建过、日志里已经没有了：在主机的终端里运行 docker exec -it {{ .instance }} /app/x-ui setting -username 新用户名 -password 新密码 重新设置，再重启这个应用。
+    hint: 读不到说明容器重建过、日志里已经没有了。把下面命令里的 NEW_USER、NEW_PASSWORD 换成新的用户名和密码，在主机的终端里运行，它会重新设置并重启这个应用：`docker exec {{ .instance }} /app/x-ui setting -username NEW_USER -password NEW_PASSWORD && docker restart {{ .instance }}`
+    fields:
+      - label: 用户名
+        pattern: 'Username:\s*(\S+)'
+      - label: 密码
+        pattern: 'Password:\s*(\S+)'
   steps:
     - 登录后先在“面板设置”里改用户名、密码和面板路径。
     - 面板默认在 2053 端口、订阅服务在 2096 端口；入站用的端口要在主机防火墙里放行（主机页的“网络”里可以放行端口）。

@@ -327,9 +327,13 @@ func TestGuides(t *testing.T) {
 		if err != nil || g == nil {
 			t.Fatalf("%s 的上手指南渲染不出来：%v", a.Name, err)
 		}
-		for _, s := range append([]string{g.Account}, g.Steps...) {
-			if strings.Contains(s, "{{") {
-				t.Errorf("%s 的上手指南里还有没填的参数：%s", a.Name, s)
+		texts := append([]string{g.Account}, g.Steps...)
+		if g.Reveal != nil {
+			texts = append(texts, g.Reveal.Hint)
+		}
+		for _, s := range texts {
+			if strings.Contains(s, "{{") || strings.Count(s, "`")%2 != 0 {
+				t.Errorf("%s 的上手指南里还有没填的参数或者反引号没配对：%s", a.Name, s)
 			}
 		}
 		if a.Type == TypeCompose && a.Name != "postgres" && a.Name != "mariadb" && a.Name != "redis" && len(g.Open) == 0 {

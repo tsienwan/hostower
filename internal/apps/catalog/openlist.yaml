@@ -42,8 +42,8 @@ guide:
       panel: true
       port: "{{ .port }}"
       bind: "{{ .bind }}"
-  account: 用户名 admin，密码是安装时选的应用密钥。
+  account: 用户名 `admin`，密码是安装时选的应用密钥。
   steps:
     - 登录后点页面底部的“管理”，在“存储”里添加网盘或对象存储。
-    - WebDAV 地址是入口地址后面加 /dav，账号同上。
+    - WebDAV 地址是入口地址后面加 `/dav`，账号同上。
 notes: 打开 http://<主机地址>:{{ .port }}，用户名 admin，密码是安装时选的应用密钥。

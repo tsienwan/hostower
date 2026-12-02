@@ -67,6 +67,9 @@ guide:
     title: 重新读取初始化令牌
     auto: true
     command: docker logs {{ .instance }} 2>&1 | grep -a '初始化令牌：' | tail -n 1 | grep -ao '[A-Za-z0-9_-]*$'
+    fields:
+      - label: 初始化令牌
+        pattern: '^([A-Za-z0-9_-]{16,})$'
     hint: 还没创建管理员时每次启动都会打印新的令牌。读不到或者提示令牌不对：在“已安装”里重启这个应用，再打开上手指南。
   steps:
     - 打开 Lumibox，填入初始化令牌，创建管理员账号。

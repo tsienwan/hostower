@@ -1,6 +1,6 @@
 // 应用的上手指南：装好以后从哪里打开、初始账号是什么、接下来做哪几步。
 // 内容来自应用清单（服务端按这个实例的参数渲染好），远端读回来的东西一律按纯文本显示。
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { BookOpen, Copy, ExternalLink, Eye, Globe, Info, KeyRound, TriangleAlert } from "lucide-react";
 import { api, type AppGuide, type AppItem, type Host } from "../api";
@@ -27,15 +27,30 @@ function copy(text: string, done: string) {
   navigator.clipboard?.writeText(text).then(() => toast(done)).catch(() => {});
 }
 
+/** 一段能复制的代码：短的（用户名、地址）跟在文字里，长的（命令）单独一行。 */
+function CopyCode({ code }: { code: string }) {
+  const t = useT();
+  const btn = <button className="btn ghost icon sm" title={t("复制")} aria-label={t("复制")} onClick={() => copy(code, t("已复制"))}><Copy /></button>;
+  if (code.length <= 32) return <span className="guide-code"><code className="mono">{code}</code>{btn}</span>;
+  return <span className="guide-code block"><code className="mono">{code}</code>{btn}</span>;
+}
+
+/** 指南里的一段文字：先翻译，再把反引号括起来的部分显示成能复制的代码。内容一律按纯文本渲染。 */
+function GuideText({ text }: { text: string }) {
+  const parts = ts(text).split("`");
+  return <>{parts.map((p, i) => i % 2 ? <CopyCode key={i} code={p} /> : <Fragment key={i}>{p}</Fragment>)}</>;
+}
+
 export function AppGuideDialog({ host, instance, app, guide, onClose }: { host: string; instance: string; app?: AppItem; guide: AppGuide; onClose: () => void }) {
   const t = useT();
   const h = useStore((s) => s.hosts.find((x) => x.name === host));
   const [revealed, setRevealed] = useState<string | null>(null);
+  const [fields, setFields] = useState<{ label: string; value: string }[]>([]);
   const [busy, setBusy] = useState(false);
 
   const reveal = () => {
     setBusy(true);
-    api.appReveal(host, instance).then((r) => setRevealed(r.output)).catch(fail).finally(() => setBusy(false));
+    api.appReveal(host, instance).then((r) => { setRevealed(r.output); setFields(r.fields ?? []); }).catch(fail).finally(() => setBusy(false));
   };
   // 清单标了 auto 的（比如一次性的初始化令牌）：打开指南就读一次，不用再点。
   useEffect(() => {
@@ -81,16 +96,28 @@ export function AppGuideDialog({ host, instance, app, guide, onClose }: { host: 
         {(guide.account || guide.reveal) && (
           <section className="col" style={{ gap: 8 }}>
             <h3 className="guide-h"><KeyRound />{t("初始账号")}</h3>
-            {guide.account && <div>{ts(guide.account)}</div>}
+            {guide.account && <div><GuideText text={guide.account} /></div>}
             {guide.reveal && (
               <>
                 <div><button className="btn" disabled={busy} onClick={reveal}><Eye />{busy ? t("读取中…") : ts(guide.reveal.title)}</button></div>
-                {revealed !== null && (revealed
+                {revealed !== null && fields.length > 0 && (
+                  <>
+                    {fields.map((f) => (
+                      <div key={f.label} className="guide-link">
+                        <span className="muted">{ts(f.label)}</span>
+                        <code className="mono guide-value">{f.value}</code>
+                        <button className="btn ghost icon sm" title={t("复制")} aria-label={t("复制")} onClick={() => copy(f.value, t("已复制"))}><Copy /></button>
+                      </div>
+                    ))}
+                    <details className="guide-raw"><summary className="muted">{t("原始输出")}</summary><pre className="guide-out mono">{revealed}</pre></details>
+                  </>
+                )}
+                {revealed !== null && fields.length === 0 && (revealed
                   ? <div className="row" style={{ gap: 8, alignItems: "center" }}>
                       <pre className="guide-out mono" style={{ flex: 1, minWidth: 0 }}>{revealed}</pre>
                       <button className="btn ghost icon sm" title={t("复制")} aria-label={t("复制")} onClick={() => copy(revealed.trim(), t("已复制"))}><Copy /></button>
                     </div>
-                  : <div className="note warn"><TriangleAlert /><span>{t("主机上没有读到。")}{guide.reveal.hint ? ts(guide.reveal.hint) : ""}</span></div>)}
+                  : <div className="note warn"><TriangleAlert /><span>{t("主机上没有读到。")}{guide.reveal.hint ? <GuideText text={guide.reveal.hint} /> : ""}</span></div>)}
                 {revealed === null && <div className="hint">{t("这是一次只读查询：从主机上读出来直接显示在这里，不会保存到塔台。")}</div>}
               </>
             )}
@@ -100,7 +127,7 @@ export function AppGuideDialog({ host, instance, app, guide, onClose }: { host: 
         {guide.steps.length > 0 && (
           <section className="col" style={{ gap: 8 }}>
             <h3 className="guide-h"><Info />{t("接下来")}</h3>
-            <ol className="guide-steps">{guide.steps.map((s, i) => <li key={i}>{ts(s)}</li>)}</ol>
+            <ol className="guide-steps">{guide.steps.map((s, i) => <li key={i}><GuideText text={s} /></li>)}</ol>
           </section>
         )}
       </div>

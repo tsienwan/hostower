@@ -187,7 +187,8 @@ func (s *Server) appReveal(w http.ResponseWriter, r *http.Request) {
 		if len(out) > 4096 {
 			out = out[len(out)-4096:]
 		}
-		writeJSON(w, 200, map[string]any{"output": strings.TrimSpace(out)})
+		out = strings.TrimSpace(out)
+		writeJSON(w, 200, map[string]any{"output": out, "fields": app.RevealFields(out)})
 		return
 	}
 	writeErr(w, 404, "这台主机上没有这个实例，或者它没有可以读取的初始信息")

@@ -38,9 +38,20 @@ func TestAppGuideAndReveal(t *testing.T) {
 
 	w := httptest.NewRecorder()
 	s.appReveal(w, asOwner(httptest.NewRequest("GET", "/api/v1/apps/reveal?host=web-1&instance=3x-ui", nil)))
-	var out struct{ Output string }
+	var out struct {
+		Output string
+		Fields []struct{ Label, Value string }
+	}
 	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &out) != nil || !strings.Contains(out.Output, "Username:") {
 		t.Fatalf("读取初始账号：%d %s", w.Code, w.Body.String())
+	}
+	// 用户名和密码分别取出来，页面上各自能复制。
+	if len(out.Fields) != 2 || out.Fields[0].Value != "demoUser01" || out.Fields[1].Value != "demo-Pass-0000" {
+		t.Errorf("取出来的用户名和密码不对：%+v", out.Fields)
+	}
+	// 读不到时的提示里实例名已经填好。
+	if h := g.Reveal.Hint; strings.Contains(h, "{{") || !strings.Contains(h, "docker exec 3x-ui ") {
+		t.Errorf("提示里的实例名没填：%s", h)
 	}
 	// 没有这个实例、实例名不合法：都读不了。
 	for _, q := range []string{"host=web-1&instance=nope", "host=web-1&instance=x;reboot", "host=nope&instance=3x-ui"} {

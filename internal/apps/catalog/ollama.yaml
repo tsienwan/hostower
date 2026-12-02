@@ -34,7 +34,7 @@ guide:
       bind: "{{ .bind }}"
   account: 没有账号和密码，接口不做认证。
   steps:
-    - 装好后还没有模型：在主机的终端里运行 docker exec -it {{ .instance }} ollama pull 模型名 下载一个。
-    - 下载完用 docker exec -it {{ .instance }} ollama run 模型名 在终端里直接对话。
-    - 别的程序把 Ollama 地址设成入口地址；OpenAI 兼容接口是入口地址后面加 /v1。
+    - 装好后还没有模型：在主机的终端里运行 `docker exec -it {{ .instance }} ollama pull 模型名` 下载一个。
+    - 下载完用 `docker exec -it {{ .instance }} ollama run 模型名` 在终端里直接对话。
+    - 别的程序把 Ollama 地址设成入口地址；OpenAI 兼容接口是入口地址后面加 `/v1`。
 notes: 接口地址 {{ .bind }}:{{ .port }}，没有认证。

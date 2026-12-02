@@ -350,6 +350,9 @@ func (s *Sim) canned(h inventory.Host, sh *simHost, command string) ([]string, i
 	case strings.HasPrefix(cmd, "docker logs ") && strings.Contains(cmd, "grep -a 'Username:'"):
 		// 应用上手指南里“读取初始账号”（3x-ui 第一次启动时打印的那一行）。
 		return []string{"2026/11/13 09:00:01 No panel user existed, so one was generated. Username: demoUser01  Password: demo-Pass-0000  (shown once; change it in Panel Settings)"}, 0
+	case strings.HasPrefix(cmd, "docker logs ") && strings.Contains(cmd, "grep -a '初始化令牌：'"):
+		// Lumibox 第一次启动时打印的初始化令牌（读取命令只留下令牌本身）。
+		return []string{"demoSetupToken_0000000000000000"}, 0
 	case strings.HasPrefix(cmd, "{ find "):
 		// 文件收集（gateway 的 collectCommand）：在模拟主机的文件里按目录和文件名规则找。
 		m := simFindRe.FindStringSubmatch(cmd)

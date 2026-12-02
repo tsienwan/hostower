@@ -16,7 +16,8 @@ import (
 // 清单里可以给一条只读命令（reveal），页面上点一下就由内核的只读查询去读。
 // 这条命令和别的查询一样要过判级，不是 L0 就拒绝（测试里也锁住每个内置应用的 reveal 都是 L0）。
 
-// Guide 是清单里的上手指南。文字里可以引用安装参数（{{ .port }}）和实例名（{{ .instance }}）。
+// Guide 是清单里的上手指南。文字里可以引用安装参数（{{ .port }}）和实例名（{{ .instance }}）；
+// 用反引号括起来的部分（命令、用户名、地址）页面上显示成代码，旁边带复制按钮。
 type Guide struct {
 	Open    []GuideLink  `yaml:"open"`
 	Account string       `yaml:"account"`
@@ -45,6 +46,20 @@ type GuideReveal struct {
 	Hint    string `yaml:"hint"`
 	// Auto 表示打开指南时就去读一次（读到的是一次性的初始化令牌这类东西，不用让人再点一下）；按钮仍然在，用来重读。
 	Auto bool `yaml:"auto"`
+	// Fields 从读到的内容里分别取出用户名、密码这类值，页面上一项一行、各自能复制；一项都没取到时显示原文。
+	Fields []RevealField `yaml:"fields"`
+}
+
+// RevealField 是读到的内容里的一项：正则只能有一个捕获组，取第一处匹配。
+type RevealField struct {
+	Label   string `yaml:"label"`
+	Pattern string `yaml:"pattern"`
+}
+
+// FieldValue 是取出来的一项。
+type FieldValue struct {
+	Label string `json:"label"`
+	Value string `json:"value"`
 }
 
 // GuideView 是按一个实例的参数渲染好的指南，给页面用。
@@ -150,9 +165,31 @@ func (a *App) GuideFor(rec Record) (*GuideView, error) {
 		v.Steps = append(v.Steps, t)
 	}
 	if g.Reveal != nil {
-		v.Reveal = &RevealView{Title: g.Reveal.Title, Hint: g.Reveal.Hint, Auto: g.Reveal.Auto}
+		hint, err := guideText(a.Name, g.Reveal.Hint, vals)
+		if err != nil {
+			return nil, err
+		}
+		v.Reveal = &RevealView{Title: g.Reveal.Title, Hint: hint, Auto: g.Reveal.Auto}
 	}
 	return v, nil
+}
+
+// RevealFields 按清单从读到的内容里取出各项；没取到的项不返回。
+func (a *App) RevealFields(out string) []FieldValue {
+	vs := []FieldValue{}
+	if a.Guide == nil || a.Guide.Reveal == nil {
+		return vs
+	}
+	for _, f := range a.Guide.Reveal.Fields {
+		re, err := regexp.Compile(f.Pattern)
+		if err != nil {
+			continue
+		}
+		if m := re.FindStringSubmatch(out); len(m) == 2 && strings.TrimSpace(m[1]) != "" {
+			vs = append(vs, FieldValue{Label: f.Label, Value: strings.TrimSpace(m[1])})
+		}
+	}
+	return vs
 }
 
 // RevealCommand 渲染“读取初始账号”的只读命令。
@@ -199,6 +236,14 @@ func (a *App) checkGuide() error {
 	}
 	if r := g.Reveal; r != nil && (r.Title == "" || strings.TrimSpace(r.Command) == "" || strings.ContainsAny(r.Command, "\n\r")) {
 		return errors.New("上手指南的 reveal 需要 title 和单行的 command")
+	}
+	if g.Reveal != nil {
+		for _, f := range g.Reveal.Fields {
+			re, err := regexp.Compile(f.Pattern)
+			if f.Label == "" || err != nil || re.NumSubexp() != 1 {
+				return fmt.Errorf("上手指南的 reveal 字段 %q 需要 label 和只有一个捕获组的正则", f.Label)
+			}
+		}
 	}
 	vals := a.defaults()
 	for _, p := range a.Params {

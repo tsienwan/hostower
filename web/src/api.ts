@@ -343,7 +343,7 @@ export const api = {
     for (let i = 0; i < hosts.length; i += 50) out.push(...(await call<{ hosts: HostApps[] }>("GET", "/apps/installed" + q({ hosts: hosts.slice(i, i + 50).join(",") }))).hosts);
     return out;
   },
-  appReveal: (host: string, instance: string) => call<{ output: string }>("GET", "/apps/reveal" + q({ host, instance })),
+  appReveal: (host: string, instance: string) => call<{ output: string; fields?: { label: string; value: string }[] }>("GET", "/apps/reveal" + q({ host, instance })),
   setAppPanel: (host: string, instance: string, panel: AppPanel) => call<{ panel: AppPanel | null }>("PUT", "/apps/panel", { host, instance, panel }),
   hostEnv: (name: string) => call<HostEnv>("GET", `/hosts/${encodeURIComponent(name)}/env`),
   appInstall: (b: AppInstallBody) => call<AppPlanResult>("POST", "/apps/install", b),

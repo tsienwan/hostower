@@ -24,8 +24,8 @@ const dict: Record<string, string> = {
     "사용자 이름과 이메일은 설치할 때 입력한 것이고, 비밀번호는 고른 앱 시크릿입니다.",
   "在“网络”页给登录页的域名加一个反向代理站点（HTTPS），转到这个实例的端口；入口在别的主机上时转到这台主机的 Tailscale 地址。":
     "“네트워크” 탭에서 로그인 페이지 도메인에 리버스 프록시 사이트(HTTPS)를 추가해 이 인스턴스의 포트로 전달하세요. 입구가 다른 호스트이면 이 호스트의 Tailscale 주소로 전달합니다.",
-  "用浏览器打开登录页的域名，用户名加密码登录，再在“设置”里绑定动态码和 Passkey。绑定时要输的验证码不发邮件，写在容器里的 /config/notification.txt：这个文件只有 root 能读，在主机的终端里运行 sudo docker exec {a} cat /config/notification.txt 查看。":
-    "브라우저로 로그인 페이지 도메인을 열어 사용자 이름과 비밀번호로 로그인한 뒤 “설정”에서 일회용 코드와 패스키를 등록하세요. 등록할 때 묻는 확인 코드는 메일로 오지 않고 컨테이너 안의 /config/notification.txt에 적힙니다. 이 파일은 root만 읽을 수 있으니 호스트의 터미널에서 sudo docker exec {a} cat /config/notification.txt를 실행해 확인하세요.",
+  "用浏览器打开登录页的域名，用户名加密码登录，再在“设置”里绑定动态码和 Passkey。绑定时要输的验证码不发邮件，写在容器里的 /config/notification.txt：这个文件只有 root 能读，在主机的终端里运行 `sudo docker exec {a} cat /config/notification.txt` 查看。":
+    "브라우저로 로그인 페이지 도메인을 열어 사용자 이름과 비밀번호로 로그인한 뒤 “설정”에서 일회용 코드와 패스키를 등록하세요. 등록할 때 묻는 확인 코드는 메일로 오지 않고 컨테이너 안의 /config/notification.txt에 적힙니다. 이 파일은 root만 읽을 수 있으니 호스트의 터미널에서 `sudo docker exec {a} cat /config/notification.txt`를 실행해 확인하세요.",
   "在“已安装”里点“配置”：选登录要求、要不要用 Passkey 直接登录、登记接入的应用（OIDC）。":
     "“설치됨”에서 “설정”을 눌러 로그인 요구 사항, 패스키만으로 로그인 허용 여부, 연결할 앱(OIDC)을 정하세요.",
   "不支持 OIDC 的应用：在“网络”页它的站点上打开“需要登录”，填这个实例的地址和端口。":

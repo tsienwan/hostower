@@ -6,10 +6,10 @@ const dict: Record<string, string> = {
     "Installé dans le répertoire du compte de connexion (~/.hostower/npm), sans sudo ; nécessite Node.js 24.16 ou plus récent, et une copie vérifiée de Node.js est installée automatiquement si le système n'en a pas. Sa propre configuration et ses données se trouvent dans ~/.openclaw.",
   "在“已安装”里点“配置”选模型供应商、填模型名和 API Key：设置合并进 ~/.openclaw/openclaw.json，别的设置不动。":
     "Dans « Installées », cliquez sur « Configurer » pour choisir un fournisseur de modèles et saisir le nom du modèle et la clé API : les réglages sont fusionnés dans ~/.openclaw/openclaw.json et les autres ne sont pas touchés.",
-  "配好后在主机的终端里进入项目目录，运行 openclaw agent exec \"要做的事\"；也可以在“Agent 协作”里给它派任务。":
-    "Ensuite, dans un terminal de l'hôte, allez dans le répertoire du projet et lancez openclaw agent exec \"ce qu'il faut faire\" ; vous pouvez aussi lui confier des tâches depuis « Collaboration Agent ».",
-  "要让它常驻、接消息通道，在终端里运行 openclaw onboard 按提示设置。":
-    "Pour le faire tourner en permanence et le relier à des canaux de messagerie, lancez openclaw onboard dans un terminal et suivez les instructions.",
+  "配好后在主机的终端里进入项目目录，运行 `openclaw agent exec \"要做的事\"`；也可以在“Agent 协作”里给它派任务。":
+    "Ensuite, dans un terminal de l'hôte, allez dans le répertoire du projet et lancez `openclaw agent exec \"ce qu'il faut faire\"` ; vous pouvez aussi lui confier des tâches depuis « Collaboration Agent ».",
+  "要让它常驻、接消息通道，在终端里运行 `openclaw onboard` 按提示设置。":
+    "Pour le faire tourner en permanence et le relier à des canaux de messagerie, lancez `openclaw onboard` dans un terminal et suivez les instructions.",
   "在“已安装”里点“配置”选模型供应商、填模型名和 API Key，然后在主机的终端里运行 openclaw agent exec \"要做的事\"。":
     "Dans « Installées », cliquez sur « Configurer » pour choisir un fournisseur de modèles et saisir le nom du modèle et la clé API, puis lancez openclaw agent exec \"ce qu'il faut faire\" dans un terminal de l'hôte.",
   "Nous Research 的开源 AI Agent：会积累技能和记忆，也能接消息通道常驻运行。":
@@ -20,8 +20,8 @@ const dict: Record<string, string> = {
     "Le terminal affiche la liste des fournisseurs de modèles : choisissez-en un avec les flèches, puis connectez-vous ou saisissez une clé API selon les indications. Les fournisseurs qui utilisent la connexion par code d'appareil affichent un lien et un code : ouvrez le lien dans votre propre navigateur et saisissez le code.",
   "在“已安装”里点“配置”选模型供应商、填模型名和 API Key：设置写进 ~/.hermes/config.yaml，Key 写进 ~/.hermes/.env，别的设置不动。":
     "Dans « Installées », cliquez sur « Configurer » pour choisir un fournisseur de modèles et saisir le nom du modèle et la clé API : les réglages sont écrits dans ~/.hermes/config.yaml et la clé dans ~/.hermes/.env ; les autres réglages ne sont pas touchés.",
-  "配好后在主机的终端里运行 hermes；也可以在“Agent 协作”里给它派任务。":
-    "Ensuite, lancez hermes dans un terminal de l'hôte ; vous pouvez aussi lui confier des tâches depuis « Collaboration Agent ».",
+  "配好后在主机的终端里运行 `hermes`；也可以在“Agent 协作”里给它派任务。":
+    "Ensuite, lancez `hermes` dans un terminal de l'hôte ; vous pouvez aussi lui confier des tâches depuis « Collaboration Agent ».",
   "它没有只读模式：能读写登录账号够得着的文件。第一次运行会在后台留一个它自己的网关进程。":
     "Il n'a pas de mode lecture seule : il peut lire et écrire tout fichier accessible au compte de connexion. La première exécution laisse son propre processus de passerelle tourner en arrière-plan.",
   "在“已安装”里点“配置”选模型供应商、填模型名和 API Key，然后在主机的终端里运行 hermes。卸载保留 ~/.hermes 里的配置和数据。":

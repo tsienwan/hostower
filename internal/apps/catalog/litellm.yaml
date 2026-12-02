@@ -63,7 +63,7 @@ guide:
       port: "{{ .port }}"
       path: /ui/
       bind: "{{ .bind }}"
-  account: 用户名 admin，密码是安装时选的主密钥。
+  account: 用户名 `admin`，密码是安装时选的主密钥。
   steps:
     - 第一次启动要建数据库表，一两分钟后管理界面才打得开。
     - 在管理界面的 Models 里添加模型（填各家的 API Key），在 Virtual Keys 里给每个人或每个工具单独发一个密钥。

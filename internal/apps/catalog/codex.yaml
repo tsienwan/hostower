@@ -20,5 +20,5 @@ configure:
 guide:
   steps:
     - 在“已安装”里点“配置”填 API Key 或选模型供应商；用 ChatGPT 订阅就点“订阅登录”。
-    - 配好后在主机的终端里进入项目目录，运行 codex。
+    - 配好后在主机的终端里进入项目目录，运行 `codex`。
 notes: 在“已安装”里点“配置”填 API Key 或选供应商；用 ChatGPT 订阅就点“订阅登录”。然后在主机的终端里运行 codex。

@@ -6,10 +6,10 @@ const dict: Record<string, string> = {
     "Installed into the login account's own directory (~/.hostower/npm), no sudo needed; requires Node.js 24.16 or later, and a verified copy of Node.js is installed automatically if the system has none. Its own configuration and data live in ~/.openclaw.",
   "在“已安装”里点“配置”选模型供应商、填模型名和 API Key：设置合并进 ~/.openclaw/openclaw.json，别的设置不动。":
     "Under “Installed”, click “Configure” to choose a model provider and enter the model name and API key: the settings are merged into ~/.openclaw/openclaw.json and other settings are left alone.",
-  "配好后在主机的终端里进入项目目录，运行 openclaw agent exec \"要做的事\"；也可以在“Agent 协作”里给它派任务。":
-    "Then open a terminal on the host, go to the project directory and run openclaw agent exec \"what to do\"; you can also dispatch tasks to it from “Agent collaboration”.",
-  "要让它常驻、接消息通道，在终端里运行 openclaw onboard 按提示设置。":
-    "To keep it running and connect messaging channels, run openclaw onboard in a terminal and follow the prompts.",
+  "配好后在主机的终端里进入项目目录，运行 `openclaw agent exec \"要做的事\"`；也可以在“Agent 协作”里给它派任务。":
+    "Then open a terminal on the host, go to the project directory and run `openclaw agent exec \"what to do\"`; you can also dispatch tasks to it from “Agent collaboration”.",
+  "要让它常驻、接消息通道，在终端里运行 `openclaw onboard` 按提示设置。":
+    "To keep it running and connect messaging channels, run `openclaw onboard` in a terminal and follow the prompts.",
   "在“已安装”里点“配置”选模型供应商、填模型名和 API Key，然后在主机的终端里运行 openclaw agent exec \"要做的事\"。":
     "Under “Installed”, click “Configure” to choose a model provider and enter the model name and API key, then run openclaw agent exec \"what to do\" in a terminal on the host.",
   "Nous Research 的开源 AI Agent：会积累技能和记忆，也能接消息通道常驻运行。":
@@ -20,8 +20,8 @@ const dict: Record<string, string> = {
     "The terminal lists the model providers: pick one with the arrow keys, then sign in or enter an API key as prompted. Providers that use device-code sign-in print a link and a code: open the link in your own browser and enter the code.",
   "在“已安装”里点“配置”选模型供应商、填模型名和 API Key：设置写进 ~/.hermes/config.yaml，Key 写进 ~/.hermes/.env，别的设置不动。":
     "Under “Installed”, click “Configure” to choose a model provider and enter the model name and API key: the settings are written to ~/.hermes/config.yaml and the key to ~/.hermes/.env; other settings are left alone.",
-  "配好后在主机的终端里运行 hermes；也可以在“Agent 协作”里给它派任务。":
-    "Then run hermes in a terminal on the host; you can also dispatch tasks to it from “Agent collaboration”.",
+  "配好后在主机的终端里运行 `hermes`；也可以在“Agent 协作”里给它派任务。":
+    "Then run `hermes` in a terminal on the host; you can also dispatch tasks to it from “Agent collaboration”.",
   "它没有只读模式：能读写登录账号够得着的文件。第一次运行会在后台留一个它自己的网关进程。":
     "It has no read-only mode: it can read and write any file the login account can reach. The first run leaves its own gateway process running in the background.",
   "在“已安装”里点“配置”选模型供应商、填模型名和 API Key，然后在主机的终端里运行 hermes。卸载保留 ~/.hermes 里的配置和数据。":

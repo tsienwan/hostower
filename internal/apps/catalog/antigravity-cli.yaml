@@ -27,7 +27,7 @@ binary:
       sha512: f474818339e97175d43f31a543bd700f5614ca1b6dfae7794677ecbcd2ab355a2ac1baef9e4294e11f1af33dc219d0d83cd88738d36201c3b5e8ee25c520c645
 guide:
   steps:
-    - 在主机的终端里运行 agy，第一次会让你登录：用 Google 账号登录时终端会打印一个链接，在你自己的浏览器里打开并授权。
-    - 没有浏览器的服务器上也可以用 Gemini API Key：先设置环境变量 GEMINI_API_KEY（写进 ~/.profile 以后每次登录都生效），再运行 agy。
+    - 在主机的终端里运行 `agy`，第一次会让你登录：用 Google 账号登录时终端会打印一个链接，在你自己的浏览器里打开并授权。
+    - 没有浏览器的服务器上也可以用 Gemini API Key：先设置环境变量 `GEMINI_API_KEY`（写进 `~/.profile` 以后每次登录都生效），再运行 `agy`。
     - 设置在 ~/.gemini/antigravity-cli 里；卸载只移走 agy 这个命令，不动这些设置。
 notes: 在主机的终端里运行 agy；用 API Key 时先设置环境变量 GEMINI_API_KEY。
