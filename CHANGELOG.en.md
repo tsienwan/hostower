@@ -4,6 +4,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.9.2
+
+### Fixes
+
+- Installing with the install script or the compose files under `deploy/` gave the 0.8.9 image, because v0.9.0 and v0.9.1 forgot to update it. They now point to 0.9.2, and the release workflow fails if the version numbers are not updated together. If you installed 0.8.9, run the install script again to upgrade; your data is kept.
+
 ## v0.9.1
 
 ### Improvements

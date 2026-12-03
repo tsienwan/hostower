@@ -23,6 +23,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: 核对版本号都同步改了
+        # 安装脚本下载的是这个标签下的 compose 文件：镜像版本没跟着改，装上的就是旧版本。
+        run: |
+          V="${GITHUB_REF_NAME#v}"
+          bad=0
+          check() { grep -q -- "$2" "$1" || { echo "::error file=$1::没有改成 $V（应包含 $2）"; bad=1; }; }
+          check deploy/compose.yaml "hostower:$V\$"
+          check deploy/compose.host.yaml "hostower:$V-host\$"
+          check web/package.json "\"version\": \"$V\""
+          check CHANGELOG.md "^## v$V\$"
+          check CHANGELOG.en.md "^## v$V\$"
+          exit $bad
       - uses: actions/setup-go@v5
         with: { go-version-file: go.mod }
       - uses: actions/setup-node@v4
