@@ -1,6 +1,6 @@
 // 全局状态：主机、请求和实时事件。一条 WebSocket 多路复用所有实时数据。
 import { useEffect, useRef, useSyncExternalStore } from "react";
-import { api, type Bootstrap, type Group, type Host, type HostStatus, type Req } from "./api";
+import { api, targetKey, type Bootstrap, type Group, type Host, type HostStatus, type Req } from "./api";
 import { clearCache } from "./cache";
 
 export interface Toast { id: number; kind: "ok" | "err"; text: string }
@@ -55,10 +55,12 @@ const maxRequests = 200;
 
 export function seedOutput(req: Req) {
   for (const t of req.targets) {
-    const k = key(req.id, t.host);
+    const k = key(req.id, targetKey(t));
     if ((outputs.get(k)?.length ?? 0) < t.output.length) outputs.set(k, t.output);
+    // 分步请求里回滚命令的输出单独存一份。
+    if (t.undoOutput && (outputs.get(k + "!undo")?.length ?? 0) < t.undoOutput.length) outputs.set(k + "!undo", t.undoOutput);
   }
-  for (const t of req.targets) notifyOutput(key(req.id, t.host));
+  for (const t of req.targets) { notifyOutput(key(req.id, targetKey(t))); notifyOutput(key(req.id, targetKey(t)) + "!undo"); }
 }
 
 let toastId = 0;
@@ -200,8 +202,8 @@ export function connect() {
         upsertRequest(ev.data as Req);
         break;
       case "output": {
-        const d = ev.data as { id: string; host: string; chunk: string };
-        const k = key(d.id, d.host);
+        const d = ev.data as { id: string; host: string; chunk: string; step?: number; undo?: boolean };
+        const k = key(d.id, targetKey(d)) + (d.undo ? "!undo" : "");
         outputs.set(k, (outputs.get(k) ?? "") + d.chunk);
         notifyOutput(k);
         break;

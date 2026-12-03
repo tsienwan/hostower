@@ -37,6 +37,10 @@ func (k *Kernel) start(r *Request) {
 	ctx, cancel := context.WithCancel(context.Background())
 	k.cancels[r.ID] = cancel
 	k.changed(r)
+	if r.Kind == "plan" {
+		go k.runPlan(ctx, r)
+		return
+	}
 	go k.run(ctx, r)
 }
 
@@ -152,16 +156,24 @@ type capture struct {
 	r      *Request
 	t      *Target
 	max    int
+	undo   bool   // 这是回滚命令的输出，记到 UndoOutput 里
 	remain []byte // 不完整的 UTF-8 尾巴
 }
 
 func (c *capture) Write(p []byte) (int, error) {
 	n := len(p)
 	c.k.mu.Lock()
-	c.t.OutputBytes += int64(n)
-	room := c.max - len(c.t.Output)
+	dst := &c.t.Output
+	if c.undo {
+		dst = &c.t.UndoOutput
+	} else {
+		c.t.OutputBytes += int64(n)
+	}
+	room := c.max - len(*dst)
 	if room <= 0 {
-		c.t.Truncated = true
+		if !c.undo {
+			c.t.Truncated = true
+		}
 		c.k.mu.Unlock()
 		return n, nil
 	}
@@ -178,12 +190,14 @@ func (c *capture) Write(p []byte) (int, error) {
 	chunk := strings.ToValidUTF8(string(data[:cut]), "�")
 	if len(chunk) > room {
 		chunk = strings.ToValidUTF8(chunk[:room], "")
-		c.t.Truncated = true
+		if !c.undo {
+			c.t.Truncated = true
+		}
 	}
-	c.t.Output += chunk
+	*dst += chunk
 	c.k.mu.Unlock()
 	if chunk != "" {
-		c.k.Publish(Event{Type: "output", Data: OutputChunk{ID: c.r.ID, Host: c.t.Host, Chunk: chunk}})
+		c.k.Publish(Event{Type: "output", Data: OutputChunk{ID: c.r.ID, Host: c.t.Host, Chunk: chunk, Step: c.t.Step, Undo: c.undo}})
 	}
 	return n, nil
 }
@@ -214,20 +228,34 @@ func (k *Kernel) runTarget(ctx context.Context, r *Request, t *Target) bool {
 	case r.Kind == "file.write":
 		backup, err = k.writeFile(ctx, ex, h, r)
 	default:
-		cctx, cancel := context.WithTimeout(ctx, k.cfg.CommandTimeout)
+		timeout := k.cfg.CommandTimeout
+		if t.TimeoutSec > 0 {
+			timeout = time.Duration(t.TimeoutSec) * time.Second
+		}
+		cctx, cancel := context.WithTimeout(ctx, timeout)
 		w := &capture{k: k, r: r, t: t, max: k.cfg.MaxOutput}
-		if r.Input == nil {
+		// 标准输入：普通请求是整个请求共用的那一份；分步请求按步骤给（见 plan.go）。
+		var in io.ReadCloser
+		var ierr error
+		switch {
+		case r.Kind == "plan":
+			in, ierr = k.stepInput(r, t)
+		case r.Input != nil:
+			in, ierr = k.openInput(r.Input)
+		}
+		if ierr != nil {
+			err = ierr
+		} else if in == nil {
 			code, err = ex.Exec(cctx, h, t.Command, w)
 		} else if se, ok := ex.(executor.StdinExecutor); !ok {
+			in.Close()
 			err = fmt.Errorf("执行器 %q 不支持标准输入", h.Executor)
-		} else if in, ierr := k.openInput(r.Input); ierr != nil {
-			err = ierr
 		} else {
 			code, err = se.ExecStdin(cctx, h, t.Command, in, w)
 			in.Close()
 		}
 		if errors.Is(cctx.Err(), context.DeadlineExceeded) {
-			err = fmt.Errorf("超过 %s 未结束，已终止", k.cfg.CommandTimeout)
+			err = fmt.Errorf("超过 %s 未结束，已终止", timeout)
 		}
 		cancel()
 	}
@@ -257,6 +285,9 @@ func (k *Kernel) runTarget(ctx context.Context, r *Request, t *Target) bool {
 		Type: "exec.host", Actor: r.Actor.Name, ActorKind: string(r.Actor.Kind), Entry: r.Actor.Entry,
 		RequestID: r.ID, Parent: r.AuditSeq, Host: t.Host, Intent: r.Intent, Command: t.Command,
 		Level: t.Level.String(), Reasons: reasons(t.Findings), Output: summary, Backup: backup, Snippet: r.Snippet,
+	}
+	if t.Step > 0 {
+		entry.Detail = map[string]any{"step": t.Step, "title": t.Title}
 	}
 	if len(r.Approvals) > 0 {
 		entry.Approver = r.Approvals[len(r.Approvals)-1].By

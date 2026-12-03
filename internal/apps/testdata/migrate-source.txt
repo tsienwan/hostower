@@ -1,0 +1,64 @@
+== compose
+services:
+  app:
+    image: busybox:1.36
+    command: sh -c 'echo started > /home/loose.txt; while true; do sleep 30; done'
+    volumes:
+      - data:/data
+      - ./db:/db
+      - ./note.txt:/note.txt:ro
+      - /srv/files:/files
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /anon
+volumes:
+  data: {}
+
+== images
+busybox:1.36 sha256:b116e155074440ffd9e449559433feb4cd2341eb3554b1da1c638c976e56451d
+== mounts
+/demo-app-1|bind||/var/run/docker.sock|/var/run/docker.sock
+/demo-app-1|volume|demo_data|/var/lib/docker/volumes/demo_data/_data|/data
+/demo-app-1|volume|038c1fe20b01abd676b58b3b636e0bcf9ca2bc4f0452d72430534d8f284b1ef8|/var/lib/docker/volumes/038c1fe20b01abd676b58b3b636e0bcf9ca2bc4f0452d72430534d8f284b1ef8/_data|/anon
+/demo-app-1|bind||/root/.hostower/apps/demo/db|/db
+/demo-app-1|bind||/root/.hostower/apps/demo/note.txt|/note.txt
+/demo-app-1|bind||/srv/files|/files
+
+== diff
+A /files
+A /note.txt
+C /var
+A /var/run
+A /var/run/docker.sock
+A /data
+C /home
+A /home/loose.txt
+A /anon
+A /db
+== digests
+sha256:b116e155074440ffd9e449559433feb4cd2341eb3554b1da1c638c976e56451d busybox@sha256:73aaf090f3d85aa34ee199857f03fa3a95c8ede2ffd4cc2cdb5b94e566b11662
+== home
+/root
+== sizes
+038c1fe20b01abd676b58b3b636e0bcf9ca2bc4f0452d72430534d8f284b1ef8 5B
+demo_data 20.97MB
+== entries
+.env
+app.json
+compose.yaml
+db
+note.txt
+== du
+4.0K	/root/.hostower/apps/demo/app.json
+4.0K	/root/.hostower/apps/demo/compose.yaml
+8.0K	/root/.hostower/apps/demo/db
+4.0K	/root/.hostower/apps/demo/note.txt
+4.0K	/root/.hostower/apps/demo/.env
+== arch
+x86_64
+== user
+root
+== hostkey
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEexampleexampleexampleexampleexampleexample root@web-1
+== ip
+ip=203.0.113.10
+== end

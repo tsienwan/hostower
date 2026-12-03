@@ -411,6 +411,18 @@ button.tag:hover, a.tag:hover { color: var(--text); border-color: var(--border-s
 .split.even { grid-template-columns: 320px minmax(0, 1fr); }
 .host-row { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 11px 18px; border-bottom: 1px solid var(--border); cursor: pointer; transition: background 0.2s; }
 .host-row:last-child { border-bottom: 0; }
+/* 分步请求的步骤清单：一步一行，点开看命令和回滚命令。 */
+.plan-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.plan-steps details { border: 1px solid var(--border); border-radius: 8px; padding: 0 12px; }
+.plan-steps details[open] { padding-bottom: 12px; }
+.plan-steps summary { display: flex; align-items: center; gap: 10px; padding: 9px 0; cursor: pointer; list-style: none; }
+.plan-steps summary::-webkit-details-marker { display: none; }
+.plan-no { width: 22px; height: 22px; flex: none; border-radius: 50%; background: var(--hover); display: grid; place-items: center; font-size: 12px; }
+/* 应用迁移的确认单 */
+.mig-list { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 8px; }
+.mig-list > * { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--border); min-width: 0; }
+.mig-list > *:last-child { border-bottom: 0; }
+.mig-list .path { min-width: 0; overflow-wrap: anywhere; }
 .host-row:hover, .host-row.active { background: var(--hover); }
 .host-row.active { box-shadow: inset 2px 0 0 var(--accent); }
 .list-item { display: flex; flex-direction: column; gap: 3px; padding: 14px 18px; border-bottom: 1px solid var(--border); cursor: pointer; transition: background 0.2s, box-shadow 0.25s; }
@@ -1051,6 +1063,57 @@ h1, h2, h3, .brand-name, .stat-value, .metric-val { letter-spacing: -0.022em; }
 @keyframes install-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
 @keyframes install-ring { from { transform: scale(1); opacity: 0.7; } to { transform: scale(2); opacity: 0; } }
 @keyframes install-pop { 0% { transform: scale(0.6); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }
+/* 迁移路线：旧主机 —— 连线 —— 新主机。连线上的虚线和小圆点表示方向和进行中，状态另有文字。 */
+.mig-route { display: grid; grid-template-columns: minmax(0, 1fr) minmax(72px, 0.9fr) minmax(0, 1fr); align-items: center; gap: 12px; flex: none; }
+.mig-node { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: color-mix(in srgb, var(--text) 3%, transparent); transition: border-color 0.4s, opacity 0.4s, box-shadow 0.4s; }
+.mig-node-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; font-size: 12.5px; }
+.mig-node-body b { font-size: 14px; }
+.mig-state { font-size: 12px; color: var(--text-3); min-height: 16px; }
+.mig-ico { position: relative; flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; color: var(--text-2); background: color-mix(in srgb, var(--text) 8%, transparent); transition: background-color 0.4s, color 0.4s; }
+.mig-ico svg { width: 17px; height: 17px; }
+.mig-node.busy { border-color: color-mix(in srgb, var(--primary) 60%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 14%, transparent); }
+.mig-node.busy .mig-ico { color: #fff; background: var(--primary); }
+.mig-node.busy .mig-ico::after { content: ""; position: absolute; inset: 0; border-radius: 10px; border: 2px solid var(--primary); animation: install-ring 1.6s ease-out infinite; }
+.mig-node.ok { border-color: color-mix(in srgb, var(--ok) 55%, transparent); }
+.mig-node.ok .mig-ico { color: var(--ok); background: var(--ok-soft); }
+.mig-node.off { opacity: 0.6; }
+.mig-wire { position: relative; height: 30px; --wire: var(--text-3); }
+.mig-line { position: absolute; left: 0; right: 14px; top: 50%; height: 2px; margin-top: -1px; border-radius: 2px; opacity: 0.55;
+  background-image: repeating-linear-gradient(90deg, var(--wire) 0 7px, transparent 7px 14px); background-size: 14px 2px; }
+.mig-head { position: absolute; right: -4px; top: 50%; width: 22px; height: 22px; margin-top: -11px; display: grid; place-items: center; color: var(--wire); transition: color 0.3s; }
+.mig-head svg { width: 20px; height: 20px; }
+.mig-wire i { position: absolute; left: 0; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--wire); opacity: 0; box-shadow: 0 0 8px var(--wire); }
+.mig-route.ready .mig-wire, .mig-route.link .mig-wire, .mig-route.flow .mig-wire, .mig-route.probe .mig-wire { --wire: var(--accent); }
+.mig-route.ready .mig-line { opacity: 0.8; animation: mig-dash 1.6s linear infinite; }
+.mig-route.ready .mig-head { animation: mig-nudge 1.6s ease-in-out infinite; }
+.mig-route.probe .mig-line { animation: breathe 1.4s ease-in-out infinite; }
+.mig-route.link .mig-line { opacity: 0.8; animation: mig-dash 1.2s linear infinite; }
+.mig-route.link .mig-wire i:first-of-type { animation: mig-ping 1.6s ease-in-out infinite alternate; }
+.mig-route.flow .mig-line { opacity: 0.9; animation: mig-dash 0.5s linear infinite; }
+.mig-route.flow .mig-wire i { animation: mig-packet 1.5s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+.mig-route.flow .mig-wire i:nth-of-type(2) { animation-delay: 0.5s; }
+.mig-route.flow .mig-wire i:nth-of-type(3) { animation-delay: 1s; }
+.mig-route.flow .mig-head { animation: mig-nudge 0.75s ease-in-out infinite; }
+.mig-route.done .mig-wire { --wire: var(--ok); }
+.mig-route.done .mig-line { opacity: 1; background: var(--ok); }
+.mig-route.done .mig-head { animation: install-pop 0.5s ease-out; }
+.mig-route.failed .mig-wire { --wire: var(--crit); }
+.mig-route.undo .mig-wire { --wire: var(--warn); }
+.mig-route.undo .mig-line { left: 14px; right: 0; opacity: 0.9; animation: mig-dash 0.7s linear infinite reverse; }
+.mig-route.undo .mig-head { right: auto; left: -4px; }
+.mig-route.undo .mig-wire i { animation: mig-packet 1.5s cubic-bezier(0.45, 0, 0.55, 1) infinite reverse; }
+.mig-route.undo .mig-wire i:nth-of-type(2) { animation-delay: 0.5s; }
+.mig-route.undo .mig-wire i:nth-of-type(3) { animation-delay: 1s; }
+.mig-prog { gap: 14px; }
+@keyframes mig-dash { to { background-position: 14px 0; } }
+@keyframes mig-packet { 0% { left: 0; opacity: 0; transform: scale(0.5); } 15% { opacity: 1; transform: scale(1); } 85% { opacity: 1; transform: scale(1); } 100% { left: calc(100% - 14px); opacity: 0; transform: scale(0.5); } }
+@keyframes mig-ping { from { left: 4px; opacity: 1; } to { left: calc(100% - 18px); opacity: 1; } }
+@keyframes mig-nudge { 50% { transform: translateX(4px); } }
+@media (max-width: 560px) { .mig-route { grid-template-columns: minmax(0, 1fr); } .mig-wire { transform: rotate(90deg); width: 60px; justify-self: center; } }
+@media (prefers-reduced-motion: reduce) {
+  .mig-line, .mig-head, .mig-wire i, .mig-node.busy .mig-ico::after { animation: none !important; }
+  .mig-route.flow .mig-wire i:first-of-type, .mig-route.undo .mig-wire i:first-of-type, .mig-route.link .mig-wire i:first-of-type { left: 50%; opacity: 1; }
+}
 @media (prefers-reduced-motion: reduce) {
   .card.is-running::before, .install-prog .install-fill, .install-prog .install-rider, .install-prog .install-rider::after { animation: none !important; }
 }

@@ -107,7 +107,7 @@ export function QuickApproveHost() {
       {l2 && (
         <div className="field">
           <label htmlFor="quick-confirm">
-            {r.targets.length === 1 ? <>{t("输入主机名")} <b className="mono">{r.confirm}</b>{t(" 确认")}</> : <>{t("输入主机数量")} <b className="mono">{r.confirm}</b>{t(" 确认")}</>}
+            {new Set(r.targets.map((x) => x.host)).size === 1 ? <>{t("输入主机名")} <b className="mono">{r.confirm}</b>{t(" 确认")}</> : <>{t("输入主机数量")} <b className="mono">{r.confirm}</b>{t(" 确认")}</>}
           </label>
           <input id="quick-confirm" className="input mono" value={typed} autoFocus autoComplete="off" spellCheck={false}
             onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && ok && !busy) approve(); }} />

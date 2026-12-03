@@ -100,7 +100,7 @@ var readOnly = set(`
 	mtr dig nslookup host getent pgrep lsof printenv locale tty jq yq column expr getconf
 	zcat bzcat xzcat numfmt fold rev paste join comm top htop findmnt blkid history
 	export unset set local declare readonly shift return exit wait break continue umask alias
-	read getopts let lsmod lsns lsattr smartctl ethtool dpkg-query apt-cache
+	read getopts let lsmod lsns lsattr smartctl ethtool dpkg-query apt-cache ssh-keyscan
 `)
 
 // 高危命令。

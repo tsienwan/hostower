@@ -208,7 +208,7 @@ func clone(r *Request, withOutput bool) *Request {
 	for i, t := range r.Targets {
 		tc := *t
 		if !withOutput {
-			tc.Output = ""
+			tc.Output, tc.UndoOutput = "", ""
 		}
 		c.Targets[i] = &tc
 	}
@@ -416,10 +416,15 @@ func (k *Kernel) admit(ctx context.Context, r *Request) (*Request, error) {
 		all = append(all, t.Findings...)
 		hosts[i] = t.Host
 	}
-	if len(r.Targets) == 1 {
+	// 要手动输入的确认内容：只涉及一台主机时是主机名，否则是主机的台数（分步请求里同一台主机会出现多次，只算一台）。
+	distinct := map[string]bool{}
+	for _, h := range hosts {
+		distinct[h] = true
+	}
+	if len(distinct) == 1 {
 		r.Confirm = r.Targets[0].Host
 	} else {
-		r.Confirm = strconv.Itoa(len(r.Targets))
+		r.Confirm = strconv.Itoa(len(distinct))
 	}
 	entry := audit.Entry{
 		Actor: r.Actor.Name, ActorKind: string(r.Actor.Kind), Entry: r.Actor.Entry,

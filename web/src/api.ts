@@ -41,7 +41,13 @@ export interface Target {
   state: "waiting" | "running" | "ok" | "failed" | "error" | "skipped";
   exitCode?: number; error?: string; output: string; outputBytes: number; truncated?: boolean;
   startedAt?: string; endedAt?: string; auditSeq?: number; backup?: string;
+  /** 下面这些只有分步请求（kind 是 plan）才有：targets 就是按顺序排好的步骤，同一台主机可以出现多次。 */
+  step?: number; title?: string; undo?: string; undoState?: "running" | "ok" | "failed" | "error"; undoOutput?: string; undoError?: string;
+  timeoutSec?: number; stdinFrom?: number; input?: { kind: string; label: string; env?: { env: string; ref: string }[] };
 }
+
+/** 一步（或一台主机）在页面上的标识：分步请求按第几步，别的按主机名。输出也按它分开存。 */
+export const targetKey = (t: { host: string; step?: number }) => (t.step ? t.host + "#" + t.step : t.host);
 
 export type ReqState = "pending" | "running" | "done" | "failed" | "denied" | "rejected" | "expired" | "cancelled" | "interrupted";
 
@@ -58,7 +64,7 @@ export interface HostTier extends TierSetting { source: "host" | "default" | "lo
 export interface TierInfo { default: TierSetting; hosts: (HostTier & { name: string })[] }
 
 export interface Req {
-  id: string; kind: "command" | "file.write" | "terminal"; intent: string; actor: Actor; snippet?: string;
+  id: string; kind: "command" | "file.write" | "terminal" | "plan"; intent: string; actor: Actor; snippet?: string;
   level: Level; digest: string; confirm?: string;
   strategy: { concurrency: number; canary: boolean; stopOnError: boolean };
   targets: Target[];
@@ -357,6 +363,7 @@ export const api = {
   hostWireGuard: (host: string, b: WGBody) => call<AppPlanResult>("POST", `/hosts/${encodeURIComponent(host)}/wireguard`, b),
   hostNetLog: (host: string, q: { kind: "access" | "error" | "fail2ban"; server?: string; address?: string }) => call<{ text: string }>("GET", `/hosts/${encodeURIComponent(host)}/netlog?${new URLSearchParams(Object.entries(q).filter((e): e is [string, string] => !!e[1]))}`),
   appConfigure: (b: { host: string; instance: string; params?: Record<string, string>; secrets?: Record<string, string>; ai?: AIConfig; preview?: boolean }) => call<AppPlanResult>("POST", "/apps/configure", b),
+  appMigrate: (b: AppMigrateBody) => call<{ check?: AppMigrateCheck; request?: Req }>("POST", "/apps/migrate", b),
   appSSO: (b: { host: string; instance: string; config: SSOConfig; preview?: boolean }) => call<AppPlanResult>("POST", "/apps/sso", b),
   appAuto: () => call<AppAutoStatus>("GET", "/apps/autoupdate"),
   setAppAuto: (enabled: boolean) => call<AppAutoStatus>("PUT", "/apps/autoupdate", { enabled }),
@@ -605,10 +612,25 @@ export interface AIConfig { provider: string; baseUrl?: string; model?: string; 
 /** 应用怎么装：compose 是容器应用；npm 和 script（上游自己的安装脚本）都是装进登录账号目录的命令行工具。 */
 export type AppType = "compose" | "npm" | "script" | "binary";
 export const isCliApp = (t: AppType) => t !== "compose";
-export interface AppRecord { app: string; version: string; type: AppType; instance: string; params?: Record<string, string>; bins?: string[]; envs?: string[]; config?: Record<string, string> }
+export interface AppRecord { app: string; version: string; type: AppType; instance: string; params?: Record<string, string>; bins?: string[]; envs?: string[]; config?: Record<string, string>;
+  /** 这个实例已经迁到了哪台主机（迁走以后这里的不再启动、不再更新）。 */
+  movedTo?: string }
 export interface AppInstalled extends AppRecord { containers: { name: string; state: string; status: string; ports: string }[]; update?: string; blocked?: string; rebuilt?: boolean; upstream?: string; newer?: string; known: boolean; guide?: AppGuide; panel?: AppPanel }
 /** 所有者给实例设的面板地址（和服务端的 apps.PanelSetting 对应）：直接访问时覆盖端口、路径；完整地址；经由 SSH 隧道。 */
 export interface AppPanel { mode: "direct" | "url" | "ssh"; url?: string; port?: string; path?: string; localPort?: string }
+/** 应用迁移：检查结果里旧主机上一个容器实际挂载的一项，以及它的去向。 */
+export interface MigrateMount { container: string; type: string; source: string; dest: string; class: "item" | "host" | "anon" | "system" | "other"; item?: string }
+export interface MigrateItem { kind: "volume" | "path"; name: string; size?: string }
+export interface AppMigrateCheck {
+  app: string; version: string; addr: string; needKB: number;
+  source: { images: { ref: string; id: string; pull?: string }[]; items: MigrateItem[]; skipped?: string[]; arch: string; user: string; ip?: string;
+    mounts: MigrateMount[]; hostMounts: string[]; loose?: string[]; looseCount?: number };
+  target: { docker: boolean; compose: boolean; ssh: boolean; arch: string; exists: boolean; volumes?: string[]; freeKB: number; ip?: string; missing: string[]; reach: string };
+  secrets: { name: string; title: string }[];
+  blockers: string[]; warnings: string[];
+  level?: Level; steps?: { title: string; host: string; command: string; undo?: string; level: Level }[];
+}
+export interface AppMigrateBody { from: string; instance: string; to: string; addr?: string; items?: string[]; secrets?: Record<string, string>; ack?: boolean; mode: "check" | "preview" | "submit" }
 export interface HostApps { host: string; installed: AppInstalled[]; error?: string }
 export interface AppInstallTarget { host: string; instance: string; params: Record<string, string>; secrets: Record<string, string>; version?: string; ai?: AIConfig }
 export interface AppInstallBody { app: string; targets: AppInstallTarget[]; preview?: boolean }

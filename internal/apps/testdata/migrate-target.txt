@@ -1,0 +1,17 @@
+== docker
+docker
+compose
+ssh
+== arch
+x86_64
+== exists
+== volumes
+== free
+overlay              263112772 125797204 123877412  50% /
+== ip
+ip=203.0.113.20
+== mounts
+== keyscan
+# 192.0.2.10:22 SSH-2.0-OpenSSH_9.9
+192.0.2.10 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEexampleexampleexampleexampleexampleexample
+== end

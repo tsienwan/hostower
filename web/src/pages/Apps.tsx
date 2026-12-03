@@ -2,7 +2,7 @@
 // 安装、更新、启停、卸载都生成请求，走和手敲命令相同的判级与审批。批量操作是一个请求、一次审批。
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import {
+import { ArrowRightLeft,
   Activity, ArrowUpCircle, Bot, Box, Check, Database, Dices, Download, Eye, Network, Package, Play, Plus, RefreshCw, RotateCw, Search,
   ExternalLink, Globe, KeyRound, Link2, Rocket, Settings2, Shield, ShieldAlert, ShieldCheck, Sparkles, Square, SquareTerminal, Trash2, TriangleAlert,
 } from "lucide-react";
@@ -11,6 +11,7 @@ import { fail, toast, useRequestFinished, useStore } from "../store";
 import { Empty, LevelBadge, Modal, ago } from "../ui";
 import { Select } from "../controls";
 import { PreviewPanel } from "../shared";
+import { AppMigrateDialog } from "./AppMigrate";
 import { DockerSetup } from "../DockerSetup";
 import { cached, remember } from "../cache";
 import { ts, useT } from "../i18n";
@@ -433,6 +434,7 @@ function Installed({ byName }: { byName: Map<string, AppItem> }) {
   const [guiding, setGuiding] = useState<string | null>(null);
   const [paneling, setPaneling] = useState<string | null>(null);
   const [siting, setSiting] = useState<{ host: string; port: number } | null>(null);
+  const [migrating, setMigrating] = useState<string | null>(null);
   const [sp, setSp] = useSearchParams();
   const names = hosts.map((h) => h.name).join(",");
 
@@ -449,7 +451,8 @@ function Installed({ byName }: { byName: Map<string, AppItem> }) {
   const errors = (data ?? []).filter((h) => h.error);
   // 有面板、又没设过面板地址的实例：查它所在主机上的站点，有反向代理到应用端口的就让“打开面板”用站点地址。
   const sites = usePanelSites([...new Set(rows.filter((r) => panelEntry(r) && !r.panel).map((r) => r.host))]);
-  const updates = rows.filter((r) => r.update || r.rebuilt);
+  // 已经迁走的实例留在旧主机上只是备查：不再提示更新。
+  const updates = rows.filter((r) => (r.update || r.rebuilt) && !r.movedTo);
   // 要打开哪个实例的上手指南：地址里带着 ?host=…&app=…（从请求详情页跳过来，或者这一页上刚装好）。
   // 数据到了（装好后会重新查一遍）以后打开，只打开一次。
   const [want, setWant] = useState<{ host: string; app: string } | null>(null);
@@ -547,8 +550,8 @@ function Installed({ byName }: { byName: Map<string, AppItem> }) {
                         <td className="mono">{r.host}</td>
                         <td>
                           <span className="mono">{r.version}</span>
-                          {r.update && <span className="badge accent" style={{ marginLeft: 6 }} title={app?.upgrade?.note ? ts(app.upgrade.note) : undefined}><ArrowUpCircle />{t("可更新到 {v}", { v: r.update })}</span>}
-                          {r.rebuilt && <span className="badge accent" style={{ marginLeft: 6 }} title={t("同一个镜像标签在仓库里有了新的构建（通常是小版本或安全修复），更新会重新拉取并重建容器。")}><ArrowUpCircle />{t("镜像有新构建")}</span>}
+                          {r.update && !r.movedTo && <span className="badge accent" style={{ marginLeft: 6 }} title={app?.upgrade?.note ? ts(app.upgrade.note) : undefined}><ArrowUpCircle />{t("可更新到 {v}", { v: r.update })}</span>}
+                          {r.rebuilt && !r.movedTo && <span className="badge accent" style={{ marginLeft: 6 }} title={t("同一个镜像标签在仓库里有了新的构建（通常是小版本或安全修复），更新会重新拉取并重建容器。")}><ArrowUpCircle />{t("镜像有新构建")}</span>}
                           {r.newer && <span className="badge neutral" style={{ marginLeft: 6 }} title={t("镜像仓库里已经有这个版本，但目录还没收录：等 Hostower 的下一个版本收录后，这里就能一键更新。急用的话可以在容器页按镜像更新。")}>{t("上游有新版本 {v}", { v: r.newer })}</span>}
                           {r.upstream && <span className="badge neutral" style={{ marginLeft: 6 }} title={t("镜像仓库里已经有这个大版本，但目录还没收录：要先确认能不能原地升级，Hostower 不会自动换过去。")}>{t("上游有新大版本 {v}", { v: r.upstream })}</span>}
                           {r.blocked && <span className="badge warn" style={{ marginLeft: 6 }} title={app?.upgrade?.note ? ts(app.upgrade.note) : undefined}><TriangleAlert />{t("新大版本 {v} 要手动迁移", { v: r.blocked })}</span>}
@@ -558,6 +561,7 @@ function Installed({ byName }: { byName: Map<string, AppItem> }) {
                             : r.containers.length === 0 ? <span className="badge warn">{t("没有容器")}</span>
                             : <span className={"badge " + (running === r.containers.length ? "ok" : running === 0 ? "neutral" : "warn")}>
                                 {running === r.containers.length ? t("运行中") : running === 0 ? t("已停止") : t("{a}/{b} 运行中", { a: running, b: r.containers.length })}</span>}
+                          {r.movedTo && <span className="badge neutral" style={{ marginLeft: 6 }} title={t("这个实例已经迁到 {host}：这里的不再启动、不再更新，数据原样留着。确认新主机上没问题以后，可以卸载并删除数据。", { host: r.movedTo })}><ArrowRightLeft />{t("已迁到 {host}", { host: r.movedTo })}</span>}
                           {r.containers[0]?.ports && <div className="muted mono" style={{ fontSize: 12, marginTop: 2 }}>{r.containers[0].ports}</div>}
                           {running > 0 && !panelEntry(r) && r.guide?.open.filter((o) => !o.local).slice(0, 1).map((o) => {
                             const url = guideUrl(hosts.find((h) => h.name === r.host), o);
@@ -577,15 +581,16 @@ function Installed({ byName }: { byName: Map<string, AppItem> }) {
                             })()}
                             {panelEntry(r) && <button className="btn ghost icon sm" title={t("面板地址：反向代理、SSH 隧道、改过的端口和路径")} aria-label={t("面板地址")} onClick={() => setPaneling(r.key)}><Link2 /></button>}
                             {r.guide && <button className="btn sm" title={t("上手指南：访问地址、初始账号、接下来几步")} onClick={() => setGuiding(r.key)}><Rocket />{t("上手指南")}</button>}
-                            {(r.update || r.rebuilt) && <button className="btn ghost icon sm" title={r.update ? t("更新到 {v}", { v: r.update }) : t("拉取新构建并重建容器")} aria-label={t("更新")} onClick={() => run("update", [r.key])}><ArrowUpCircle /></button>}
-                            {r.type === "compose" && (running > 0
+                            {(r.update || r.rebuilt) && !r.movedTo && <button className="btn ghost icon sm" title={r.update ? t("更新到 {v}", { v: r.update }) : t("拉取新构建并重建容器")} aria-label={t("更新")} onClick={() => run("update", [r.key])}><ArrowUpCircle /></button>}
+                            {r.type === "compose" && !r.movedTo && (running > 0
                               ? <button className="btn ghost icon sm" title={t("停止")} aria-label={t("停止")} onClick={() => run("stop", [r.key])}><Square /></button>
                               : <button className="btn ghost icon sm" title={t("启动")} aria-label={t("启动")} onClick={() => run("start", [r.key])}><Play /></button>)}
-                            {r.type === "compose" && <button className="btn ghost icon sm" title={t("重启")} aria-label={t("重启")} onClick={() => run("restart", [r.key])}><RotateCw /></button>}
+                            {r.type === "compose" && !r.movedTo && <button className="btn ghost icon sm" title={t("重启")} aria-label={t("重启")} onClick={() => run("restart", [r.key])}><RotateCw /></button>}
                             {r.known && (r.type === "compose" || app?.ai) && <button className="btn ghost icon sm" title={isCliApp(r.type) ? t("配置 API Key 和模型") : t("修改设置")} aria-label={t("修改设置")} onClick={() => setConfiguring({ host: r.host, instance: r.instance })}><Settings2 /></button>}
                             {r.known && app?.sso && <button className="btn ghost icon sm" title={t("统一登录：登录要求、Passkey、接入的应用")} aria-label={t("统一登录")} onClick={() => setSSO({ host: r.host, instance: r.instance })}><ShieldCheck /></button>}
                             {isCliApp(r.type) && app?.ai?.login && <Link className="btn ghost icon sm" title={t("订阅登录")} aria-label={t("订阅登录")} to={`/hosts/${encodeURIComponent(r.host)}/terminal?login=${encodeURIComponent(r.app)}`}><KeyRound /></Link>}
                             {r.type === "compose" && r.params?.port && <button className="btn ghost icon sm" title={t("用域名访问（反向代理）")} aria-label={t("用域名访问（反向代理）")} onClick={() => setSiting({ host: r.host, port: Number(r.params!.port) })}><Globe /></button>}
+                            {r.type === "compose" && !r.movedTo && hosts.length > 1 && <button className="btn ghost icon sm" title={t("迁移到另一台主机")} aria-label={t("迁移到另一台主机")} onClick={() => setMigrating(r.key)}><ArrowRightLeft /></button>}
                             {r.type === "compose" && <Link className="btn ghost icon sm" title={t("在容器页查看")} aria-label={t("在容器页查看")} to={`/containers?host=${encodeURIComponent(r.host)}`}><Box /></Link>}
                             <button className="btn ghost icon sm" title={t("卸载")} aria-label={t("卸载")} onClick={() => ask("uninstall", [r.key])}><Trash2 /></button>
                           </div>
@@ -601,6 +606,7 @@ function Installed({ byName }: { byName: Map<string, AppItem> }) {
       {configuring && <AppConfigureDialog host={configuring.host} instance={configuring.instance} onClose={() => setConfiguring(null)} />}
       {sso && <SSODialog host={sso.host} instance={sso.instance} onClose={() => setSSO(null)} />}
       {paneled && <AppPanelDialog row={paneled} title={byName.get(paneled.app)?.title ?? paneled.app} onClose={() => setPaneling(null)} onSaved={load} />}
+      {(() => { const m = rows.find((r) => r.key === migrating); return m ? <AppMigrateDialog host={m.host} instance={m.instance} title={byName.get(m.app)?.title ?? m.app} onClose={() => setMigrating(null)} /> : null; })()}
       {siting && <AppSiteDialog host={siting.host} port={siting.port} onClose={() => setSiting(null)} />}
       {guided?.guide && <AppGuideDialog host={guided.host} instance={guided.instance} app={byName.get(guided.app)} guide={guided.guide} onClose={() => setGuiding(null)} />}
       {confirm && (

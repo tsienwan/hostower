@@ -346,6 +346,22 @@ Les applications conteneurs de la boutique fonctionnent de la même façon : la 
 
 Dans la liste « Images » de la page Conteneurs, chaque image est marquée « Utilisée » (suivie des conteneurs qui l'utilisent, en cours ou arrêtés) ou « Inutilisée ». Cliquez sur « Sélectionner les inutilisées », ou filtrez sur « Inutilisée » et cochez une à une, puis cliquez sur « Supprimer » : les images choisies forment une seule commande `docker rmi`, soumise comme une seule demande et exécutée seulement après approbation. Les images utilisées ne peuvent pas être cochées et leur bouton de suppression est désactivé ; supprimez d'abord les conteneurs qui les utilisent. Même en cas d'erreur d'appréciation, Docker refuse lui-même de supprimer une image encore référencée par un conteneur.
 
+### Comment déplacer une application et ses données vers un autre hôte ?
+
+Dans « Applications → Installées », chaque application conteneurisée a un bouton « Migrer vers un autre hôte ». Choisissez le nouvel hôte : Hostower vérifie d'abord les deux hôtes en lecture seule, puis affiche une fiche de confirmation :
+
+- **Version** : le nouvel hôte récupère l'image par son condensat (digest) et l'identifiant de l'image est vérifié de nouveau après le démarrage — c'est exactement l'image qui tourne sur l'ancien hôte, sans mise à jour au passage. Les deux hôtes doivent avoir la même architecture de processeur ; une image construite sur l'hôte n'a pas de condensat et ne peut pas être migrée.
+- **Données à migrer** : les volumes de l'application et les fichiers de son répertoire, listés un par un avec leur taille. Vous pouvez n'en cocher qu'une partie.
+- **Tout ce que les conteneurs montent réellement** : lu sur les conteneurs en cours d'exécution (`docker inspect`), avec le sort réservé à chaque élément ; rien n'est ignoré en silence.
+- **Non migré, et vous devez confirmer l'avoir vu** : les répertoires de l'hôte montés dans les conteneurs (par exemple `/srv/media` monté comme stockage — il n'est pas géré par le catalogue et peut être volumineux ; la fiche indique si le même chemin existe sur le nouvel hôte, à vous de le préparer), les volumes anonymes et les fichiers écrits dans un conteneur en dehors de tout montage (ils sont de toute façon perdus quand le conteneur est recréé).
+- **Secrets d'application** : jamais copiés depuis l'ancien hôte. Hostower écrit le fichier d'environnement du nouvel hôte à partir du coffre d'identifiants ; vous choisissez donc de nouveau les secrets que l'application utilise actuellement.
+
+Les données vont **directement** de l'ancien hôte au nouveau, sans passer par l'hôte où tourne Hostower : le nouvel hôte génère une clé SSH à usage unique, et l'ancien hôte n'autorise cette clé qu'à exécuter un script fixe en lecture seule (il ne peut lire que les données choisies), uniquement depuis l'adresse du nouvel hôte et pendant quelques heures ; elle est retirée dès la fin du transfert. Le nouvel hôte doit donc pouvoir joindre le port SSH de l'ancien ; si les deux sont sur le même réseau privé, vous pouvez indiquer l'adresse privée dans la fiche. Une connexion d'essai est faite avant toute modification, et chaque fichier est comparé par SHA-256 après le transfert.
+
+Toute la migration est une seule demande (risque élevé, L2), approuvée une fois et exécutée dans l'ordre ; la page de la demande montre la commande, la commande de retour arrière et la sortie de chaque étape. Si une étape échoue, les étapes déjà effectuées sont annulées dans l'ordre inverse : le nouvel hôte est nettoyé et l'application de l'ancien hôte est redémarrée.
+
+Après une migration réussie, l'application de l'ancien hôte reste arrêtée et porte la mention « Migrée vers … » ; elle ne peut plus être démarrée ni mise à jour, et ses données restent en l'état. Une fois le nouvel hôte validé, cliquez sur « Désinstaller » sur la ligne de l'ancien hôte en cochant la suppression des données. L'adresse du panneau, les sites en proxy inverse et le DNS ne suivent pas : pointez-les vous-même vers le nouvel hôte.
+
 ---
 
 ## Sites, certificats et Fail2ban

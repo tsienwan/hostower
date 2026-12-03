@@ -440,6 +440,10 @@ func (s *Server) planAppAction(ctx context.Context, a kernel.Actor, action, vers
 			if rec == nil {
 				return nil, fmt.Errorf("%s 上没有实例 %s", ha.Host, inst)
 			}
+			if rec.MovedTo != "" && (action == apps.ActStart || action == apps.ActRestart || action == actUpdate) {
+				// 两边同时跑同一份数据会各写各的：迁出的实例只能停着，确认新的没问题后清理。
+				return nil, errors.New(inst + "：这个实例已经迁到 " + rec.MovedTo + "，这里的不能再启动或更新")
+			}
 			app, known := s.apps.Get(rec.App)
 			var c string
 			if action == actUpdate {

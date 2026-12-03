@@ -346,6 +346,22 @@ Container apps from the app store work the same way: the same “Delete the old 
 
 In the “Images” list on the Containers page, every image is marked “In use” (followed by the containers using it, running or stopped) or “Unused”. Click “Select all unused”, or filter by “Unused” and tick images one by one, then click “Delete”: the selected images become one `docker rmi` command submitted as a single request, which runs only after approval. Images in use can't be ticked and their delete button is disabled; delete the containers using them first. Even if something is misjudged, Docker itself refuses to delete an image a container still references.
 
+### How do I move an app and its data to another host?
+
+Under "Apps → Installed", every container app has a "Migrate to another host" button. Pick the new host and Hostower first runs read-only checks on both hosts, then shows a confirmation sheet:
+
+- **Version**: the new host pulls the image by its digest and the image ID is checked again after start — it is exactly the image the old host is running, with no upgrade on the side. Both hosts must have the same CPU architecture; an image built on the host itself has no digest and can't be moved.
+- **Data to move**: the app's volumes and the files in its app directory, each listed with its size. You can tick only some of them.
+- **Everything the containers actually mount**: read from the running containers (`docker inspect`), with what happens to each entry, so nothing is skipped silently.
+- **Not moved, and you have to confirm you've seen it**: host directories mounted into the containers (say the host's `/srv/media` mounted into a file-sharing app as storage — it isn't managed by the app catalog and may be large; the sheet tells you whether the same path exists on the new host, and preparing it is up to you), anonymous volumes, and files written inside a container outside any mount (those are lost whenever the container is recreated anyway).
+- **App secrets**: never copied from the old host. Hostower writes the environment file on the new host from the credential store, so you choose again the secrets this app is using now.
+
+The data goes **straight** from the old host to the new one, not through the host Hostower runs on: the new host generates a one-time SSH key, and the old host lets that key run one fixed read-only script (it can only read the selected data), only from the new host's address, and only for a few hours; it is removed as soon as the transfer is done. So the new host must be able to reach the old host's SSH port; if both sit on the same private network you can enter the private address in the sheet. A test connection is made before anything is touched, and every file is compared by SHA-256 after the transfer.
+
+The whole migration is one request (high risk, L2), approved once and run in order; the request page shows each step's command, rollback command and output. If any step fails, the steps already done are rolled back in reverse order: the new host is cleaned up and the app on the old host is started again.
+
+After a successful migration the app on the old host stays stopped and is marked "Migrated to …"; it can no longer be started or updated, and its data is left as it was. Once you're happy with the new host, click "Uninstall" on the old host's row and tick the option to delete data. The panel address, reverse-proxy sites and DNS don't follow along — point them at the new host yourself.
+
 ---
 
 ## Sites, certificates and Fail2ban

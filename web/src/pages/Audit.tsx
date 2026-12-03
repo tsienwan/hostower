@@ -11,7 +11,7 @@ import { t, ts, useT } from "../i18n";
 const typeNames: Record<string, string> = {
   "request.submitted": "提交请求", "request.rejected": "内核拒绝", "request.refused": "暂停期间被拒", "request.cancelled": "取消请求", "request.expired": "请求过期",
   "approval.granted": "批准", "approval.denied": "拒绝", "approval.refused": "批准未通过",
-  "exec.host": "主机执行", "exec.finished": "批量结束", "file.list": "列目录", "file.read": "读文件", "file.download": "下载文件",
+  "exec.host": "主机执行", "exec.undo": "回滚", "exec.finished": "批量结束", "file.list": "列目录", "file.read": "读文件", "file.download": "下载文件",
   "auth.login": "登录", "auth.login.failed": "登录失败", "auth.setup": "初始化", "auth.setup.failed": "初始化失败", "auth.reauth.failed": "二次验证失败", "auth.passkey.added": "新增 Passkey", "auth.passkey.removed": "删除 Passkey", "auth.verify": "身份验证", "auth.verify.failed": "身份验证失败", "auth.methods.updated": "登录方式", "auth.password.changed": "密码已修改", "auth.password.reset": "密码已重置", "auth.totp.added": "绑定动态码", "auth.totp.removed": "解绑动态码",
   "system.started": "塔台启动", "system.paused": "暂停执行", "system.resumed": "恢复执行", "system.sessions.revoked": "吊销会话", "system.config.reloaded": "重载配置",
   "snippet.created": "新建 Snippet", "snippet.updated": "修改 Snippet", "snippet.deleted": "删除 Snippet",

@@ -346,6 +346,22 @@ Container-Apps aus dem App-Store funktionieren genauso: Über der Liste „Insta
 
 In der Liste „Images“ auf der Containerseite ist jedes Image als „In Verwendung“ (gefolgt von den Containern, die es nutzen, laufend oder gestoppt) oder „Unbenutzt“ markiert. Auf „Alle unbenutzten auswählen“ klicken oder nach „Unbenutzt“ filtern und einzeln ankreuzen, dann „Löschen“: Die gewählten Images werden zu einem einzigen `docker rmi`-Befehl, als eine Anfrage eingereicht und erst nach Freigabe ausgeführt. Verwendete Images lassen sich nicht ankreuzen, ihr Löschknopf ist deaktiviert; zuerst die Container löschen, die sie nutzen. Selbst bei einer Fehleinschätzung lehnt Docker das Löschen eines noch referenzierten Images selbst ab.
 
+### Wie verschiebe ich eine App samt Daten auf einen anderen Host?
+
+Unter „Apps → Installiert“ hat jede Container-App die Schaltfläche „Auf einen anderen Host migrieren“. Wählen Sie den neuen Host; Hostower prüft zuerst beide Hosts nur lesend und zeigt dann ein Bestätigungsblatt:
+
+- **Version**: Der neue Host holt das Image über seinen Digest, und nach dem Start wird die Image-ID noch einmal verglichen – es ist genau das Image, das auf dem alten Host läuft, ohne nebenbei ein Upgrade. Beide Hosts müssen dieselbe CPU-Architektur haben; ein auf dem Host selbst gebautes Image hat keinen Digest und kann nicht umgezogen werden.
+- **Umzuziehende Daten**: die Volumes der App und die Dateien in ihrem App-Verzeichnis, einzeln mit Größe aufgeführt. Sie können auch nur einen Teil ankreuzen.
+- **Alles, was die Container tatsächlich einhängen**: von den laufenden Containern gelesen (`docker inspect`), mit dem Verbleib jedes Eintrags – nichts wird stillschweigend ausgelassen.
+- **Wird nicht umgezogen, und Sie müssen bestätigen, es gesehen zu haben**: in die Container eingehängte Host-Verzeichnisse (etwa `/srv/media` als Speicher – es wird nicht vom App-Katalog verwaltet und kann groß sein; das Blatt zeigt, ob derselbe Pfad auf dem neuen Host existiert, vorbereiten müssen Sie ihn selbst), anonyme Volumes und Dateien, die im Container außerhalb jedes Mounts geschrieben wurden (sie gehen beim Neuerstellen des Containers ohnehin verloren).
+- **App-Secrets**: werden nie vom alten Host kopiert. Hostower schreibt die Umgebungsdatei auf dem neuen Host aus dem Anmeldedaten-Speicher; deshalb wählen Sie die Secrets, die die App jetzt verwendet, noch einmal aus.
+
+Die Daten gehen **direkt** vom alten zum neuen Host, nicht über den Host, auf dem Hostower läuft: Der neue Host erzeugt einen einmaligen SSH-Schlüssel, und der alte Host erlaubt diesem Schlüssel nur, ein festes, nur lesendes Skript auszuführen (es kann nur die ausgewählten Daten lesen), nur von der Adresse des neuen Hosts aus und nur für einige Stunden; nach der Übertragung wird er sofort entfernt. Der neue Host muss also den SSH-Port des alten erreichen können; liegen beide im selben privaten Netz, können Sie im Blatt die private Adresse eintragen. Bevor irgendetwas verändert wird, gibt es eine Testverbindung, und nach der Übertragung wird jede Datei per SHA-256 verglichen.
+
+Der gesamte Umzug ist eine einzige Anfrage (hohes Risiko, L2), einmal genehmigt und der Reihe nach ausgeführt; die Anfrageseite zeigt für jeden Schritt den Befehl, den Rollback-Befehl und die Ausgabe. Schlägt ein Schritt fehl, werden die bereits erledigten Schritte in umgekehrter Reihenfolge zurückgerollt: Der neue Host wird aufgeräumt, und die App auf dem alten Host wird wieder gestartet.
+
+Nach einem erfolgreichen Umzug bleibt die App auf dem alten Host gestoppt und ist als „Nach … migriert“ markiert; sie lässt sich nicht mehr starten oder aktualisieren, ihre Daten bleiben unverändert. Wenn auf dem neuen Host alles passt, klicken Sie in der Zeile des alten Hosts auf „Deinstallieren“ und haken das Löschen der Daten an. Panel-Adresse, Reverse-Proxy-Sites und DNS ziehen nicht mit um – stellen Sie sie selbst auf den neuen Host um.
+
 ---
 
 ## Sites, Zertifikate und Fail2ban

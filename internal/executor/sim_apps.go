@@ -19,6 +19,8 @@ type simApp struct {
 	services []string // 容器应用的服务名
 	images   []string // 容器应用用到的镜像
 	stopped  bool
+	// migrating 表示这是迁移过来、还没收尾的实例（真机上是应用目录里的 .migrating 标记）。
+	migrating bool
 }
 
 var (
@@ -58,6 +60,9 @@ func (sh *simHost) appMap() map[string]*simApp {
 
 // appCommand 处理应用市场生成的命令；不是这类命令时 ok 为 false。
 func (s *Sim) appCommand(h inventory.Host, sh *simHost, cmd string) (lines []string, code int, ok bool) {
+	if lines, code, ok := s.migrateCommand(h, sh, cmd); ok {
+		return lines, code, true
+	}
 	switch {
 	case strings.HasPrefix(cmd, "{ ") && strings.Contains(cmd, "\n} && { "):
 		// 同一台主机上的几个实例：依次执行，前一个失败就停。
@@ -130,8 +135,26 @@ func (s *Sim) appCommand(h inventory.Host, sh *simHost, cmd string) (lines []str
 			imgs = append(imgs, v.Image)
 		}
 		sort.Strings(svcs)
+		imgs = imgs[:0]
+		for _, svc := range svcs {
+			imgs = append(imgs, doc.Services[svc].Image)
+		}
 		apps := sh.appMap()
 		_, existed := apps[rec.Instance]
+		if m := simMigPrepareRe.FindStringSubmatch(cmd); m != nil {
+			// 迁移的第一步：拉镜像、写配置、建好容器但不启动。目录已经在就失败。
+			if existed {
+				return []string{"mkdir: cannot create directory '/home/deploy/.hostower/apps/" + m[1] + "': File exists"}, 1, true
+			}
+			apps[rec.Instance] = &simApp{record: m0(simRecordRe.FindStringSubmatch(cmd)), services: svcs, images: imgs, stopped: true, migrating: true}
+			for _, img := range imgs {
+				lines = append(lines, "Status: Downloaded newer image for "+img)
+			}
+			for _, svc := range svcs {
+				lines = append(lines, " ✔ Container "+rec.Instance+"-"+svc+"-1  Created              0.2s")
+			}
+			return lines, 0, true
+		}
 		apps[rec.Instance] = &simApp{record: m[1], services: svcs, images: imgs}
 		lines = []string{"[+] Pulling " + itoa(len(svcs)) + "/" + itoa(len(svcs))}
 		for _, svc := range svcs {
@@ -311,4 +334,11 @@ func sortedKeys(m map[string]*simApp) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+func m0(m []string) string {
+	if len(m) > 1 {
+		return m[1]
+	}
+	return ""
 }

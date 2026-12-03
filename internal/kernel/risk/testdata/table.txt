@@ -665,3 +665,12 @@ L1 echo 'speedtest direct port=28080 size=25'; if ! command -v python3 >/dev/nul
 # 修改站点（netcfg.SiteUpdateCommand）：先留一份改之前的配置，新配置不能用时放回去。都是写文件，L1
 L1 cp -p /etc/caddy/sites.d/app.example.com.caddy /etc/caddy/sites.d/app.example.com.caddy.prev
 L1 mv -f /etc/nginx/conf.d/hostower-app.example.com.conf.prev /etc/nginx/conf.d/hostower-app.example.com.conf
+
+# ---- 应用迁移（apps 的 migrate）：新主机读旧主机的 SSH 主机公钥是只读的网络查询；往 authorized_keys 里加、删公钥是 L2，整个迁移是 L2 ----
+L0 ssh-keyscan -T 8 -t ed25519 -p 22 192.0.2.10 2>/dev/null
+L0 docker inspect --type container -f '{{$n := .Name}}{{range .Mounts}}{{$n}}|{{.Type}}|{{.Name}}|{{.Source}}|{{.Destination}}{{println}}{{end}}' web
+L0 docker diff web 2>/dev/null | head -n 400
+L1 docker pull ghcr.io/example/app@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa && docker tag ghcr.io/example/app@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ghcr.io/example/app:1.2 && docker compose -p app create
+L1 ssh -F /dev/null -i "$HOME/.hostower/migrate/app/key" -o BatchMode=yes -p 22 deploy@192.0.2.10 ping
+L2 sed -i '/ hostower-migrate-app$/d' ~/.ssh/authorized_keys 2>/dev/null
+L2 printf '%s\n' "restrict,from=\"192.0.2.20\",expiry-time=\"$e\",command=\"sh $HOME/.hostower/migrate/app/send\" $k" >> ~/.ssh/authorized_keys

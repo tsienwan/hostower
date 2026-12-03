@@ -69,6 +69,21 @@ type Target struct {
 	EndedAt     *time.Time `json:"endedAt,omitempty"`
 	AuditSeq    int64      `json:"auditSeq,omitempty"`
 	Backup      string     `json:"backup,omitempty"`
+
+	// 下面这些只有分步请求（kind 是 plan）才有：Targets 就是按顺序排好的步骤，同一台主机可以出现多次。
+	Step  int    `json:"step,omitempty"`  // 第几步，从 1 开始
+	Title string `json:"title,omitempty"` // 这一步是做什么的
+	// Undo 是回滚命令：这一步或后面的步骤失败时执行。它和 Command 一样判级，一起进摘要。
+	Undo       string `json:"undo,omitempty"`
+	UndoState  string `json:"undoState,omitempty"` // running | ok | failed | error
+	UndoOutput string `json:"undoOutput,omitempty"`
+	UndoError  string `json:"undoError,omitempty"`
+	// TimeoutSec 是这一步自己的超时（秒）；0 表示用默认的。
+	TimeoutSec int `json:"timeoutSec,omitempty"`
+	// Input 是只送给这一步标准输入的凭据（只有引用）。
+	Input *Input `json:"input,omitempty"`
+	// StdinFrom 非零表示把前面第几步的输出送进这一步的标准输入。
+	StdinFrom int `json:"stdinFrom,omitempty"`
 }
 
 // Strategy 是批量执行的方式。
@@ -103,7 +118,7 @@ type Approval struct {
 // Request 是一次操作请求，从提交到结束的完整状态。
 type Request struct {
 	ID       string     `json:"id"`
-	Kind     string     `json:"kind"` // command | file.write
+	Kind     string     `json:"kind"` // command | file.write | terminal | plan
 	Intent   string     `json:"intent"`
 	Actor    Actor      `json:"actor"`
 	Snippet  string     `json:"snippet,omitempty"`
@@ -172,4 +187,7 @@ type OutputChunk struct {
 	ID    string `json:"id"`
 	Host  string `json:"host"`
 	Chunk string `json:"chunk"`
+	// Step 是分步请求里的第几步（同一台主机可能出现多次，靠它区分）；Undo 表示这是回滚命令的输出。
+	Step int  `json:"step,omitempty"`
+	Undo bool `json:"undo,omitempty"`
 }

@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
-import { Activity, ArrowLeft, Ban, Check, ChevronRight, Fingerprint, KeyRound, Rocket, ShieldAlert, ShieldCheck, ShieldX, Square, TriangleAlert } from "lucide-react";
-import { api, ApiError, type Finding, type HostTier, type Req, type Target } from "../api";
+import { Activity, ArrowLeft, Ban, Check, ChevronRight, Fingerprint, KeyRound, Rocket, ShieldAlert, ShieldCheck, ShieldX, Square, TriangleAlert, Undo2 } from "lucide-react";
+import { api, ApiError, targetKey, type Finding, type HostTier, type Req, type Target } from "../api";
 import { tierNames } from "./Tiers";
+import { MigrateProgress } from "./AppMigrate";
 import { backAfterApproval, fail, seedOutput, toast, upsertRequest, useOutput, useStore } from "../store";
 import { verify } from "../verify";
 import { Empty, LevelBadge, Modal, StateBadge, TargetIcon, ago, b64text, bytes, duration, levelMeta, stamp as clock, targetText } from "../ui";
 import { t, ts, useT } from "../i18n";
 
 function summary(r: Req): string {
-  return r.kind === "file.write" ? t("写入 {path}", { path: r.file?.path ?? "" }) : r.kind === "command" ? r.targets[0]?.command ?? "" : ts(r.targets[0]?.command);
+  return r.kind === "file.write" ? t("写入 {path}", { path: r.file?.path ?? "" }) : r.kind === "command" ? r.targets[0]?.command ?? "" : r.kind === "plan" ? ts(r.intent) : ts(r.targets[0]?.command);
 }
 
 function hostsLabel(r: Req): string {
@@ -155,7 +156,11 @@ export function RequestDetail() {
   if (missing) return <><div className="topbar"><h1>{t("请求不存在")}</h1></div><div className="content"><Empty icon={<TriangleAlert />} title={t("找不到这个请求")} /></div></>;
   if (!r) return <div className="topbar"><h1>{t("加载中…")}</h1></div>;
 
-  const current = r.targets.find((tg) => tg.host === selected) ?? r.targets.find((tg) => tg.state === "running" || tg.state === "failed" || tg.state === "error") ?? r.targets[0];
+  const plan = r.kind === "plan";
+  // 分步请求里同一台主机会出现多次：按“主机 + 第几步”认，回滚中的那一步优先显示。
+  const current = r.targets.find((tg) => targetKey(tg) === selected) ?? r.targets.find((tg) => tg.undoState === "running") ?? r.targets.find((tg) => tg.state === "running" || tg.state === "failed" || tg.state === "error") ?? r.targets[0];
+  const hostNames = [...new Set(r.targets.map((tg) => tg.host))];
+  const undone = r.targets.filter((tg) => tg.undoState).length;
   const commands = new Map<string, string[]>();
   for (const tg of r.targets) commands.set(tg.command, [...(commands.get(tg.command) ?? []), tg.host]);
   const findings = distinctFindings(r.targets);
@@ -189,11 +194,33 @@ export function RequestDetail() {
 
           <div className="split">
             <div className="col" style={{ gap: 16 }}>
+              {/* 迁移：两台主机之间正在发生什么，放在最上面。 */}
+              {plan && started && r.snippet?.startsWith("app-migrate:") && <MigrateProgress r={r} />}
               <div className="card">
-                <div className="card-head"><h2>{r.kind === "file.write" ? t("文件改动") : r.kind === "terminal" ? t("操作") : t("实际命令")}</h2><span className="muted">{r.kind === "file.write" ? r.file?.path : r.kind === "terminal" ? "" : t("渲染之后、将在主机上运行的内容")}</span></div>
+                <div className="card-head"><h2>{r.kind === "file.write" ? t("文件改动") : r.kind === "terminal" ? t("操作") : plan ? t("步骤") : t("实际命令")}</h2><span className="muted">{r.kind === "file.write" ? r.file?.path : r.kind === "terminal" ? "" : plan ? t("按顺序执行；有一步失败，就把已经做了的按相反的顺序回滚") : t("渲染之后、将在主机上运行的内容")}</span></div>
                 <div className="card-body col" style={{ gap: 12 }}>
                   {r.kind === "file.write" && r.file ? (
                     <Diff oldText={r.file.oldExists ? b64text(r.file.old) : ""} newText={b64text(r.file.content)} isNew={!r.file.oldExists} />
+                  ) : plan ? (
+                    <ol className="plan-steps">
+                      {r.targets.map((tg) => (
+                        <li key={targetKey(tg)}>
+                          <details>
+                            <summary>
+                              <span className="plan-no num">{tg.step}</span>
+                              <span className="grow">{ts(tg.title)}</span>
+                              <span className="tag mono">{tg.host}</span>
+                              <LevelBadge level={tg.level} />
+                            </summary>
+                            <pre className="code"><span className="prompt">$ </span>{tg.command}</pre>
+                            {tg.undo && <><div className="muted" style={{ fontSize: 12, margin: "8px 0 4px" }}>{t("回滚命令（这一步或后面的步骤失败时执行）")}</div><pre className="code"><span className="prompt">$ </span>{tg.undo}</pre></>}
+                            {tg.stdinFrom ? <div className="hint" style={{ marginTop: 6 }}>{t("标准输入：第 {n} 步的输出。", { n: tg.stdinFrom })}</div> : null}
+                            {tg.input && <div className="hint" style={{ marginTop: 6 }}>{t("标准输入：")}{t("{n} 条应用密钥（{names}），写成主机上只有本人可读的环境文件", { n: tg.input.env?.length ?? 0, names: tg.input.env?.map((e) => e.env).join(t("、")) ?? "" })}{t("。值由塔台在执行时直接送过去，不出现在命令行、请求和审计里。")}</div>}
+                            {tg.timeoutSec ? <div className="hint" style={{ marginTop: 6 }}>{t("这一步最长等 {n} 分钟。", { n: Math.round(tg.timeoutSec / 60) })}</div> : null}
+                          </details>
+                        </li>
+                      ))}
+                    </ol>
                   ) : (
                     [...commands.entries()].map(([cmd, hs]) => (
                       <div key={cmd}>
@@ -213,8 +240,8 @@ export function RequestDetail() {
                     </div>
                   )}
                   <div className="row wrap" style={{ gap: 4 }}>
-                    <span className="muted" style={{ fontSize: 12 }}>{t("目标 {n} 台：", { n: r.targets.length })}</span>
-                    {r.targets.map((tg) => (
+                    <span className="muted" style={{ fontSize: 12 }}>{t("目标 {n} 台：", { n: hostNames.length })}</span>
+                    {hostNames.map((h) => r.targets.find((x) => x.host === h)!).map((tg) => (
                       <Link key={tg.host} to={`/hosts/${encodeURIComponent(tg.host)}`} className="tag mono" title={tg.sensitivity === "high" ? t("高敏感主机") : undefined}>
                         {tg.sensitivity === "high" && <ShieldAlert size={11} style={{ color: "var(--serious)", marginRight: 4 }} />}{tg.host}
                       </Link>
@@ -246,7 +273,7 @@ export function RequestDetail() {
               {/* 执行完了：给一个明显的入口回到提交之前的页面。 */}
               {(r.state === "done" || r.state === "failed") && loc.key !== "default" && (
                 <div className={"note " + (r.state === "done" ? "ok" : "warn")}>{r.state === "done" ? <Check /> : <TriangleAlert />}
-                  <span className="grow">{r.state === "done" ? t("执行完成。") : t("执行结束，有失败的主机，结果在下面。")}</span>
+                  <span className="grow">{r.state === "done" ? t("执行完成。") : plan ? t("有一步没有成功，已经做了的步骤按相反的顺序回滚了，结果在下面。") : t("执行结束，有失败的主机，结果在下面。")}</span>
                   <BackButton primary />
                 </div>
               )}
@@ -264,15 +291,16 @@ export function RequestDetail() {
                 <div className={"card" + (r.state === "running" ? " is-running" : "")}>
                   <div className="card-head">
                     <h2>{t("执行")}</h2>
-                    <span className="muted num">{t("{ok} / {n} 成功", { ok: r.targets.filter((tg) => tg.state === "ok").length, n: r.targets.length })}</span>
+                    <span className="muted num">{plan ? t("{ok} / {n} 步完成", { ok: r.targets.filter((tg) => tg.state === "ok").length, n: r.targets.length }) : t("{ok} / {n} 成功", { ok: r.targets.filter((tg) => tg.state === "ok").length, n: r.targets.length })}</span>
+                    {plan && undone > 0 && <span className="badge warn"><Undo2 />{t("已回滚 {n} 步", { n: undone })}</span>}
                   </div>
                   <div className={r.targets.length > 1 ? "split even" : ""} style={{ gap: 0 }}>
                     {r.targets.length > 1 && (
                       <div style={{ borderRight: "1px solid var(--border)" }}>
                         {r.targets.map((tg) => (
-                          <div key={tg.host} className={"host-row" + (tg.host === current.host ? " active" : "")} onClick={() => setSelected(tg.host)}>
+                          <div key={targetKey(tg)} className={"host-row" + (targetKey(tg) === targetKey(current) ? " active" : "")} onClick={() => setSelected(targetKey(tg))}>
                             <TargetIcon state={tg.state} />
-                            <span className="mono ellipsis">{tg.host}</span>
+                            {plan ? <span className="ellipsis" title={tg.host}>{tg.step}. {ts(tg.title)}{tg.undoState && <span className="muted">{" · "}{tg.undoState === "running" ? t("回滚中") : tg.undoState === "ok" ? t("已回滚") : t("回滚失败")}</span>}</span> : <span className="mono ellipsis">{tg.host}</span>}
                             <span className="muted" style={{ fontSize: 12 }}>{tg.state === "ok" || tg.state === "failed" ? duration(tg.startedAt, tg.endedAt) : t(targetText[tg.state])}</span>
                           </div>
                         ))}
@@ -281,6 +309,7 @@ export function RequestDetail() {
                     <div className="card-body col" style={{ gap: 10, minWidth: 0 }}>
                       <div className="row wrap">
                         <TargetIcon state={current.state} />
+                        {plan && <b>{current.step}. {ts(current.title)}</b>}
                         <b className="mono">{current.host}</b>
                         <span className="dim">{t(targetText[current.state])}</span>
                         {current.exitCode !== undefined && <span className={"badge " + (current.exitCode === 0 ? "neutral" : "crit")}>{t("退出码 {code}", { code: current.exitCode })}</span>}
@@ -291,7 +320,18 @@ export function RequestDetail() {
                       {current.error && <div className="note crit"><TriangleAlert /><span>{ts(current.error)}</span></div>}
                       {r.kind === "file.write"
                         ? current.state === "ok" && <div className="note ok"><Check /><span>{current.backup ? <>{t("已写入。旧内容备份在塔台数据目录：")}<span className="mono">{current.backup}</span></> : t("已写入。这是一个新文件，没有旧内容需要备份。")}</span></div>
-                        : <Output id={r.id} target={current} />}
+                        : <Output key={targetKey(current)} id={r.id} target={current} />}
+                      {current.undoState && (
+                        <>
+                          <div className="row wrap" style={{ marginTop: 4 }}>
+                            <Undo2 size={15} />
+                            <b>{t("回滚")}</b>
+                            <span className="dim">{current.undoState === "running" ? t("执行中") : current.undoState === "ok" ? t("已回滚") : t("回滚没有成功，要到主机上手动收拾")}</span>
+                          </div>
+                          {current.undoError && <div className="note crit"><TriangleAlert /><span>{ts(current.undoError)}</span></div>}
+                          <Output key={targetKey(current) + "!undo"} id={r.id} target={current} undo />
+                        </>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -320,8 +360,9 @@ export function RequestDetail() {
                     <dt>{t("意图")}</dt><dd>{ts(r.intent) || <span className="muted">{t("未填写")}</span>}</dd>
                     <dt>{t("发起人")}</dt><dd>{ts(r.actor.name)} <span className="muted">· {actorKinds[r.actor.kind] ?? r.actor.kind} · {r.actor.entry}</span></dd>
                     {r.snippet && <><dt>Snippet</dt><dd className="mono">{r.snippet}</dd></>}
-                    <dt>{t("目标")}</dt><dd>{t("{n} 台主机", { n: r.targets.length })}</dd>
-                    {r.targets.length > 1 && <><dt>{t("策略")}</dt><dd>{[r.strategy.canary && t("先预演一台"), r.strategy.stopOnError && t("遇错停止"), r.targets.some((tg) => tg.sensitivity === "high") ? t("逐台滚动（含高敏感主机，排最后）") : t("并发 {n}", { n: r.strategy.concurrency || 10 })].filter(Boolean).join(" · ")}</dd></>}
+                    <dt>{t("目标")}</dt><dd>{t("{n} 台主机", { n: hostNames.length })}</dd>
+                    {plan && <><dt>{t("策略")}</dt><dd>{t("{n} 步按顺序执行，失败就回滚", { n: r.targets.length })}</dd></>}
+                    {!plan && r.targets.length > 1 && <><dt>{t("策略")}</dt><dd>{[r.strategy.canary && t("先预演一台"), r.strategy.stopOnError && t("遇错停止"), r.targets.some((tg) => tg.sensitivity === "high") ? t("逐台滚动（含高敏感主机，排最后）") : t("并发 {n}", { n: r.strategy.concurrency || 10 })].filter(Boolean).join(" · ")}</dd></>}
                     <dt>{t("提交@@时间")}</dt><dd>{clock(r.createdAt)}</dd>
                     {r.approvals?.map((a, i) => <FragmentRow key={i} k={t("批准")} v={a.tiers ? policyLine(t, a.tiers, clock(a.at)) : `${a.by} · ${clock(a.at)}${a.reauth ? " · " + t("已二次验证") : a.devBypass ? " · " + t("开发模式，未经二次验证") : ""}`} />)}
                     {r.finishedAt && <><dt>{t("结束")}</dt><dd>{clock(r.finishedAt)}</dd></>}
@@ -367,7 +408,7 @@ function installStage(text: string): { step: number; pulled: number; layers: num
 
 function InstallProgress({ id, target }: { id: string; target: Target }) {
   const t = useT();
-  const streamed = useOutput(id, target.host);
+  const streamed = useOutput(id, targetKey(target));
   const text = streamed ?? target.output ?? "";
   const failed = target.state === "failed" || target.state === "error";
   const finished = target.state === "ok";
@@ -404,10 +445,10 @@ function InstallProgress({ id, target }: { id: string; target: Target }) {
   );
 }
 
-function Output({ id, target }: { id: string; target: Target }) {
+function Output({ id, target, undo }: { id: string; target: Target; undo?: boolean }) {
   const t = useT();
-  const streamed = useOutput(id, target.host);
-  const text = streamed ?? target.output;
+  const streamed = useOutput(id, targetKey(target) + (undo ? "!undo" : ""));
+  const text = streamed ?? (undo ? target.undoOutput ?? "" : target.output);
   const ref = useRef<HTMLPreElement>(null);
   const stick = useRef(true);
   useEffect(() => {
@@ -418,7 +459,7 @@ function Output({ id, target }: { id: string; target: Target }) {
     <>
       <pre ref={ref} className="term" data-empty={t("（没有输出）")} tabIndex={0} aria-label={t("{host} 的输出", { host: target.host })}
         onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24; }}>{text}</pre>
-      {target.truncated && <div className="muted" style={{ fontSize: 12 }}>{t("输出超过上限，只保留了开头部分。")}</div>}
+      {!undo && target.truncated && <div className="muted" style={{ fontSize: 12 }}>{t("输出超过上限，只保留了开头部分。")}</div>}
     </>
   );
 }
@@ -444,6 +485,7 @@ export function ApprovalCard({ r, title, lead }: { r: Req; title?: string; lead?
   const l2 = r.level === "L2" || r.level === "L3"; // L3 和 L2 一样要当场验证、手动输入确认（只有所有者能批）
   const l3 = r.level === "L3";
   const confirmOK = !l2 || typed.trim() === r.confirm;
+  const hostCount = new Set(r.targets.map((tg) => tg.host)).size;
   const [, tick] = useState(0);
   useEffect(() => { const timer = setInterval(() => tick((n) => n + 1), 15000); return () => clearInterval(timer); }, []);
   // 从别的页面提交过来的（带了 backAfterApproval）：批准或拒绝之后回到那一页，结果在那一页上看。
@@ -476,16 +518,16 @@ export function ApprovalCard({ r, title, lead }: { r: Req; title?: string; lead?
       <div className="card-head">
         <ShieldCheck size={16} style={{ color: l2 ? "var(--serious)" : "var(--warn)" }} />
         <h2>{title ?? t("等待批准")}</h2>
-        {!title && <span className="dim">{l3 ? t("{name} 请求在 {n} 台主机上执行最危险的操作（L3），只有所有者能批准", { name: ts(r.actor.name), n: r.targets.length }) : l2 ? t("{name} 请求在 {n} 台主机上执行高危操作", { name: ts(r.actor.name), n: r.targets.length }) : t("{name} 请求在 {n} 台主机上执行变更操作", { name: ts(r.actor.name), n: r.targets.length })}</span>}
+        {!title && <span className="dim">{l3 ? t("{name} 请求在 {n} 台主机上执行最危险的操作（L3），只有所有者能批准", { name: ts(r.actor.name), n: hostCount }) : l2 ? t("{name} 请求在 {n} 台主机上执行高危操作", { name: ts(r.actor.name), n: hostCount }) : t("{name} 请求在 {n} 台主机上执行变更操作", { name: ts(r.actor.name), n: hostCount })}</span>}
         <span className="grow" />
         {minsLeft !== null && <span className="muted">{t("{n} 分钟后过期", { n: minsLeft })}</span>}
       </div>
       <div className="card-body col" style={{ gap: 14 }}>
-        <div className="dim">{lead ?? (r.kind === "file.write" ? t("请先核对下面的文件改动、目标主机和判定理由。批准绑定到这份内容的摘要。") : t("请先核对下面的实际命令、目标主机和判定理由。批准绑定到这份内容的摘要。"))}</div>
+        <div className="dim">{lead ?? (r.kind === "file.write" ? t("请先核对下面的文件改动、目标主机和判定理由。批准绑定到这份内容的摘要。") : r.kind === "plan" ? t("请先核对下面的每一步、它的回滚命令、目标主机和判定理由。批准一次，全部步骤按顺序执行；批准绑定到这份内容的摘要。") : t("请先核对下面的实际命令、目标主机和判定理由。批准绑定到这份内容的摘要。"))}</div>
         {l2 && (
           <div className="field" style={{ maxWidth: 420 }}>
             <label htmlFor="confirm">
-              {r.targets.length === 1 ? <>{t("输入主机名")} <b className="mono">{r.confirm}</b>{t(" 确认")}</> : <>{t("输入主机数量")} <b className="mono">{r.confirm}</b>{t(" 确认")}</>}
+              {hostCount === 1 ? <>{t("输入主机名")} <b className="mono">{r.confirm}</b>{t(" 确认")}</> : <>{t("输入主机数量")} <b className="mono">{r.confirm}</b>{t(" 确认")}</>}
             </label>
             <input id="confirm" className="input mono" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} />
             <span className="hint">{boot.devSession ? t("开发模式会话：跳过身份验证。") : t("批准时要用 Passkey 或动态码验证身份。")}</span>

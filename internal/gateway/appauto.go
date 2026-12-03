@@ -168,7 +168,7 @@ func (s *Server) autoUpdateCheck(ctx context.Context) (int, error) {
 				continue
 			}
 			for _, x := range ha.Installed {
-				if (x.Update == "" && !x.Rebuilt) || !x.Known {
+				if (x.Update == "" && !x.Rebuilt) || !x.Known || x.MovedTo != "" {
 					continue
 				}
 				key := ha.Host + "/" + x.Instance + "@" + x.Update

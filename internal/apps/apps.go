@@ -661,6 +661,8 @@ type Record struct {
 	Envs []string `json:"envs,omitempty"`
 	// Config 是 AI 命令行工具的配置（供应商、接口地址、模型、用的哪个应用密钥），记在实例目录的 config.json 里。
 	Config map[string]string `json:"config,omitempty"`
+	// MovedTo 非空表示这个实例已经迁到了另一台主机（面板里那台主机的名字）：这里的容器停着、数据原样留着，等人确认后清理。
+	MovedTo string `json:"movedTo,omitempty"`
 }
 
 func instanceDir(inst string) string { return "~/.hostower/apps/" + inst }
