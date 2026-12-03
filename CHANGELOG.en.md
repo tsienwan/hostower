@@ -4,6 +4,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.9.3
+
+### New features
+
+- The panel can have alternate addresses: add them under "Settings → Panel → Alternate addresses", one per line, up to 10 (or via the `HOSTOWER_ALT_URLS` environment variable). For example `https://panel.example.com` direct and `https://cn.panel.example.com` relayed through a better-connected host; you can sign in and work from both, and Passkey keeps working. Alternate addresses must be the public URL's domain or a subdomain of it and must use https; changing them requires verification and takes effect after a restart. New FAQ entry: "Can I open the Hostower panel from more than one address?"
+
 ## v0.9.2
 
 ### Fixes
