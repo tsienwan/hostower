@@ -299,6 +299,15 @@ function AuditArchiveSettings() {
   );
 }
 
+/** 备用地址的示例：在访问地址的域名前加 cn.（访问地址不是域名时给个通用的例子）。 */
+function altPlaceholder(publicURL: string): string {
+  try {
+    const u = new URL(publicURL);
+    if (/^[\d.]+$|:/.test(u.hostname) || u.hostname === "localhost") return "https://cn.panel.example.com";
+    return `${u.protocol}//cn.${u.host}`;
+  } catch { return "https://cn.panel.example.com"; }
+}
+
 function PanelSettings({ dev }: { dev: boolean }) {
   const t = useT();
   // 先用上次的数据把卡片和表单填好；重新取到的和它不一样才换（一样就不动，免得冲掉正在填的内容）。
@@ -343,7 +352,8 @@ function PanelSettings({ dev }: { dev: boolean }) {
     setBusy(true);
     try {
       const listen = ip.trim() || port.trim() ? `${ip.trim() || effIP}:${port.trim() || effPort}` : "";
-      apply(await api.savePanel({ ...v, listen, tls_cert: v.tls_cert?.trim() ?? "", tls_key: v.tls_key?.trim() ?? "" }));
+      // 改备用地址要先验证身份：服务端要求时弹出验证框，通过后再保存一次。
+      apply(await withVerify(() => api.savePanel({ ...v, listen, tls_cert: v.tls_cert?.trim() ?? "", tls_key: v.tls_key?.trim() ?? "" })));
       toast(t("设置已保存"));
     } catch (e) { fail(e); } finally { setBusy(false); }
   };
@@ -384,6 +394,17 @@ function PanelSettings({ dev }: { dev: boolean }) {
         <div className="setting-row">
           <div><div className="setting-name">{t("访问地址")}</div><div className="setting-desc">{t("浏览器里打开塔台用的完整地址（含域名）。Passkey 绑定到这个域名，改了它已有的 Passkey 会失效。")}</div>{envNote("public_url")}</div>
           <input className="input mono" value={v.public_url ?? ""} onChange={(e) => setV({ ...v, public_url: e.target.value })} disabled={locked("public_url")} placeholder={f.public_url.effective} spellCheck={false} aria-label={t("访问地址")} />
+        </div>
+        <div className="setting-row">
+          <div>
+            <div className="setting-name">{t("备用地址")}</div>
+            <div className="setting-desc">{t("也能打开塔台的其他地址，一行一个，最多 10 个。比如经另一台机器中转的线路：访问地址是 https://panel.example.com 时，可以加 https://cn.panel.example.com。")}</div>
+            <div className="setting-desc">{t("必须是访问地址的域名或它的子域名，所以 Passkey 在这些地址上照样能用。链接、通知和单点登录的回调仍然用访问地址。修改前要先验证身份，重启后生效。")}</div>
+            {envNote("alt_urls")}
+          </div>
+          <textarea className="textarea mono" rows={Math.min(10, Math.max(2, (v.alt_urls ?? "").split("\n").length + 1))} value={v.alt_urls ?? ""}
+            onChange={(e) => setV({ ...v, alt_urls: e.target.value })} disabled={locked("alt_urls")}
+            placeholder={altPlaceholder(f.public_url.effective)} spellCheck={false} aria-label={t("备用地址")} />
         </div>
         <div className="setting-row">
           <div><div className="setting-name">TLS</div><div className="setting-desc">{t("谁来提供 HTTPS。对外监听时必须二选一，否则塔台拒绝启动。选“塔台自己提供”后填证书和私钥文件的路径。")}</div>{envNote("tls_mode")}{envNote("tls_cert")}{envNote("tls_key")}</div>

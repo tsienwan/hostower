@@ -459,6 +459,12 @@ const dict: Record<string, string> = {
   "一次最多删除 100 个镜像": "Höchstens 100 Images auf einmal löschen",
   "只有替换已有容器时才能删除旧镜像": "Das alte Image kann nur beim Ersetzen eines bestehenden Containers entfernt werden",
   "旧镜像不合法": "Ungültiges altes Image",
+  "修改面板设置（监听地址、访问地址、备用地址、TLS 等重启后生效）": "Panel-Einstellungen geändert (Listen-Adresse, öffentliche URL, Alternativadressen, TLS usw. wirken nach einem Neustart)",
+  "备用地址 {a} 不对：只写 https://域名，可以带端口，不要带路径": "Alternativadresse {a} ist ungültig: nur https://Domain angeben, optional mit Port, ohne Pfad",
+  "备用地址 {a} 要用 https://（Passkey 和登录都要求安全来源）": "Alternativadresse {a} muss https:// verwenden (Passkey und Anmeldung erfordern einen sicheren Ursprung)",
+  "备用地址 {a} 要是 {b} 或它的子域名（比如 cn.{c}），这样 Passkey 在这些地址上都能用": "Alternativadresse {a} muss {b} oder eine ihrer Subdomains sein (z. B. cn.{c}), damit Passkey auf allen funktioniert",
+  "备用地址最多 {a} 个": "Höchstens {a} Alternativadressen",
+  "访问地址是 IP 时不能设置备用地址：先给访问地址配一个域名": "Alternativadressen sind nicht möglich, solange die öffentliche URL eine IP ist: geben Sie der öffentlichen URL zuerst eine Domain",
 };
 
 export default dict;

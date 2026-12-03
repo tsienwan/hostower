@@ -399,6 +399,14 @@ Le tronçon de A vers B passe alors par un tunnel chiffré et le port de B n'a p
 
 Sans tunnel, vous pouvez saisir directement l'adresse publique de B, mais ce tronçon est en HTTP non chiffré et le port de B ne devrait être autorisé que pour l'IP de A.
 
+### Puis-je ouvrir le panneau Hostower depuis plusieurs adresses ?
+
+Oui. Par exemple `https://panel.example.com` va directement à l'hôte qui exécute le panneau, et `https://cn.panel.example.com` passe par un autre hôte mieux connecté (voir la question précédente). Ajoutez-les dans « Paramètres → Panneau → Adresses alternatives », une par ligne, 10 au maximum. L'enregistrement exige une vérification, et le changement prend effet après un redémarrage. Vous pouvez aussi utiliser la variable d'environnement `HOSTOWER_ALT_URLS` (séparées par des espaces ou des virgules).
+
+- Les adresses alternatives doivent être en `https://` et correspondre au domaine de l'URL publique ou à l'un de ses sous-domaines. Ainsi Passkey fonctionne sur chaque adresse, et aucun autre site n'est pris pour le panneau lui-même. Impossible d'en définir quand l'URL publique est une IP.
+- L'hôte relais doit transmettre l'en-tête `Host` d'origine (Caddy le fait par défaut), sinon les pages en temps réel ne peuvent pas se connecter.
+- Les liens, notifications, rappels d'authentification unique et l'adresse MCP envoyés par le panneau utilisent toujours l'URL publique.
+
 ### Je veux un seul compte pour me connecter au panneau, à 3x-ui, à OpenList et aux autres applications
 
 Installez **Authelia** (connexion unifiée) depuis le catalogue d’applications, puis :

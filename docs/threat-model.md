@@ -1,7 +1,7 @@
 # 威胁模型
 
 这个系统等于“所有主机的钥匙”，所以按“直接暴露在公网、且塔台本身可能被攻破”来设计。
-本文记录**当前代码**（v0.9.2）里已经有的对策，以及目前没有的。设计见 [design.md](design.md)。
+本文记录**当前代码**（v0.9.3）里已经有的对策，以及目前没有的。设计见 [design.md](design.md)。
 
 ## 资产
 
@@ -33,7 +33,7 @@
 | 初始密码泄露 | 首次启动生成 32 位随机密码，只写进数据目录里 0600 的文件，不进日志；改过密码后删除；页面在改掉之前一直提示 | `auth.EnsureOwner` |
 | 会话被偷后加一个自己的登录方式 | 改登录方式、密码、动态码、Passkey、单点登录设置之前都要先验证身份；服务端拒绝会把所有者锁在外面的设置 | `gateway/authx.go` |
 | 动态码重放 | 记下最后用过的时间步，同一个码（或更早的）不能用第二次；密钥存在凭据存储里（信封加密），只在绑定时显示一次 | `auth.checkTOTP` |
-| 会话劫持、跨站请求伪造 | Cookie `HttpOnly` + `SameSite=Strict`（https 下 `Secure`）；写请求校验 Origin 和自定义头；WebSocket 校验 Origin；会话可一键吊销 | `gateway/server.go` |
+| 会话劫持、跨站请求伪造 | Cookie `HttpOnly` + `SameSite=Strict`（https 下 `Secure`）；写请求校验 Origin 和自定义头；WebSocket 校验 Origin；会话可一键吊销。备用地址只能是访问地址的域名或子域名且必须 https，改动要验证身份 | `gateway/server.go` |
 | 跨站脚本 | 严格的内容安全策略，无内联脚本、无第三方来源；远端内容按纯文本渲染 | `gateway.headers`、前端 |
 | 数据库泄露 | 凭据信封加密，主密钥不进数据库；会话令牌只存哈希。没有显式配置时主密钥自动生成在数据目录里：只泄露数据库文件仍然安全，泄露整个数据目录或其备份则不安全，凭据页会提示把它移出去 | `internal/secrets`、`internal/auth` |
 | SSH 中间人 | 主机公钥首次信任后固定，不一致则拒绝 | `executor/ssh.go` |

@@ -120,7 +120,7 @@ func New(db *sql.DB, publicURL string, dev bool) (*Service, error) {
 		if wa, err = webauthn.New(&webauthn.Config{
 			RPDisplayName: "Hostower",
 			RPID:          u.Hostname(),
-			RPOrigins:     []string{u.Scheme + "://" + u.Host},
+			RPOrigins:     []string{Origin(u)},
 		}); err != nil {
 			return nil, err
 		}

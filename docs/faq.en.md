@@ -399,6 +399,14 @@ The hop from A to B then runs through an encrypted tunnel and B's port does not 
 
 Without a tunnel you can enter B's public address directly, but that hop is plain HTTP and B's port should be allowed only from A's IP.
 
+### Can I open the Hostower panel from more than one address?
+
+Yes. For example `https://panel.example.com` goes straight to the host running the panel, and `https://cn.panel.example.com` is relayed through another host with a better route (see the previous question). Add them under "Settings → Panel → Alternate addresses", one per line, up to 10. Saving requires verification, and the change takes effect after a restart. You can also use the `HOSTOWER_ALT_URLS` environment variable (separated by spaces or commas).
+
+- Alternate addresses must be `https://` and must be the public URL's domain itself or a subdomain of it. That way Passkey works on every address, and no other site is treated as the panel itself. Alternate addresses can't be set while the public URL is an IP.
+- The relaying host must pass the original `Host` header through (Caddy does this by default), otherwise live pages can't connect.
+- Links, notifications, single sign-on callbacks and the MCP endpoint sent by the panel still use the public URL.
+
 ### I want one account to sign in to the panel, 3x-ui, OpenList and other apps
 
 Install **Authelia** (unified sign-in) from the app catalog, then:

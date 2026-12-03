@@ -399,6 +399,14 @@ Die Strecke von A nach B läuft dann durch einen verschlüsselten Tunnel, und de
 
 Ohne Tunnel können Sie direkt die öffentliche Adresse von B eintragen, aber diese Strecke ist unverschlüsseltes HTTP, und der Port von B sollte nur für die IP von A freigegeben sein.
 
+### Kann ich das Hostower-Panel unter mehreren Adressen öffnen?
+
+Ja. Zum Beispiel führt `https://panel.example.com` direkt zum Host mit dem Panel, und `https://cn.panel.example.com` läuft über einen anderen Host mit besserer Anbindung (siehe die vorige Frage). Tragen Sie sie unter „Einstellungen → Panel → Alternativadressen“ ein, eine pro Zeile, höchstens 10. Das Speichern erfordert eine Verifizierung, die Änderung wirkt nach einem Neustart. Alternativ geht die Umgebungsvariable `HOSTOWER_ALT_URLS` (durch Leerzeichen oder Kommas getrennt).
+
+- Alternativadressen müssen `https://` sein und die Domain der öffentlichen URL selbst oder eine ihrer Subdomains. So funktioniert Passkey auf jeder Adresse, und keine fremde Website wird als das Panel selbst behandelt. Solange die öffentliche URL eine IP ist, lassen sich keine Alternativadressen setzen.
+- Der weiterleitende Host muss den ursprünglichen `Host`-Header durchreichen (Caddy tut das standardmäßig), sonst können Live-Seiten keine Verbindung aufbauen.
+- Links, Benachrichtigungen, Single-Sign-on-Callbacks und die MCP-Adresse des Panels verwenden weiterhin die öffentliche URL.
+
 ### Ich möchte mich mit einem Konto am Panel, an 3x-ui, OpenList und anderen Apps anmelden
 
 Installieren Sie **Authelia** (einheitliche Anmeldung) aus dem App-Katalog, dann:

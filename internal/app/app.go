@@ -18,6 +18,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/tsienwan/hostower/internal/auth"
 	"github.com/tsienwan/hostower/internal/executor"
 	"github.com/tsienwan/hostower/internal/inventory"
 	"github.com/tsienwan/hostower/internal/kernel"
@@ -35,10 +36,12 @@ type Config struct {
 	ConfigDir string
 	Listen    string
 	PublicURL string
-	TLSCert   string
-	TLSKey    string
-	TLSMode   string // "" | proxy
-	Dev       bool
+	// AltURLs 是备用地址（空格、逗号或换行分隔）：从这些地址打开面板也算本站，见 auth.AltOrigins。
+	AltURLs string
+	TLSCert string
+	TLSKey  string
+	TLSMode string // "" | proxy
+	Dev     bool
 	// LocalMode 控制内置的“本机”主机（HOSTOWER_LOCAL）：
 	// 空 = 能用就开；"0" = 关掉；"host" = 容器部署，进入宿主机执行（需要特权容器）。
 	LocalMode string
@@ -62,6 +65,7 @@ func ConfigFromEnv(dev bool) Config {
 		ConfigDir: os.Getenv("HOSTOWER_CONFIG"),
 		Listen:    env("HOSTOWER_LISTEN", "127.0.0.1:8693"),
 		PublicURL: os.Getenv("HOSTOWER_PUBLIC_URL"),
+		AltURLs:   os.Getenv("HOSTOWER_ALT_URLS"),
 		TLSCert:   os.Getenv("HOSTOWER_TLS_CERT"),
 		TLSKey:    os.Getenv("HOSTOWER_TLS_KEY"),
 		TLSMode:   os.Getenv("HOSTOWER_TLS"),
@@ -101,6 +105,9 @@ func (c Config) SelfCheck() error {
 	u, err := url.Parse(c.PublicURL)
 	if err != nil || u.Hostname() == "" || (u.Scheme != "http" && u.Scheme != "https") {
 		return fmt.Errorf("HOSTOWER_PUBLIC_URL %q 无效", c.PublicURL)
+	}
+	if _, err := auth.AltOrigins(c.PublicURL, c.AltURLs); err != nil {
+		return err
 	}
 	if (c.TLSCert == "") != (c.TLSKey == "") {
 		return errors.New("HOSTOWER_TLS_CERT 和 HOSTOWER_TLS_KEY 必须同时设置")

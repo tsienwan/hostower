@@ -323,6 +323,9 @@ const dict: Record<string, string> = {
   "数据目录里的 audit.jsonl 是另一份独立副本，不随归档清理。": "audit.jsonl in the data directory is a separate copy and is not cleaned up by archiving.",
   "现在检查一次": "Check now",
   "第 {a}～{b} 条": "Records {a}–{b}",
+  "备用地址": "Alternate addresses",
+  "也能打开塔台的其他地址，一行一个，最多 10 个。比如经另一台机器中转的线路：访问地址是 https://panel.example.com 时，可以加 https://cn.panel.example.com。": "Other addresses that also open the panel, one per line, up to 10. For example a route relayed through another machine: with the public URL https://panel.example.com you can add https://cn.panel.example.com.",
+  "必须是访问地址的域名或它的子域名，所以 Passkey 在这些地址上照样能用。链接、通知和单点登录的回调仍然用访问地址。修改前要先验证身份，重启后生效。": "Each must be the public URL's domain or a subdomain of it, so Passkey keeps working on these addresses. Links, notifications and single sign-on callbacks still use the public URL. Changing them requires verification and takes effect after restart.",
 };
 
 export default dict;

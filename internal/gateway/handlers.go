@@ -10,11 +10,13 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/coder/websocket"
 
 	"github.com/tsienwan/hostower/internal/agentbin"
+	"github.com/tsienwan/hostower/internal/app"
 	"github.com/tsienwan/hostower/internal/auth"
 	"github.com/tsienwan/hostower/internal/executor"
 	"github.com/tsienwan/hostower/internal/inventory"
@@ -691,6 +693,13 @@ func (s *Server) savePanel(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "请求格式错误")
 		return
 	}
+	// 备用地址决定哪些来源算“本站”：改它要先当场验证身份。
+	if cur, err := s.Panel(); err != nil {
+		writeErr(w, 500, "读取设置失败")
+		return
+	} else if altChanged(cur, in["alt_urls"]) && !s.requireVerified(w, r) {
+		return
+	}
 	next, err := s.SavePanel(in)
 	if err != nil {
 		writeErr(w, 400, err.Error())
@@ -698,8 +707,26 @@ func (s *Server) savePanel(w http.ResponseWriter, r *http.Request) {
 	}
 	// 会话时长立即对新会话生效；监听地址和 TLS 要重启。
 	s.Auth.SetSessionTTL(time.Duration(next.SessionMinutes) * time.Minute)
-	s.audit(r, audit.Entry{Type: "system.panel.updated", Message: "修改面板设置（监听地址、TLS 等重启后生效）", Detail: map[string]any{"values": in}})
+	s.audit(r, audit.Entry{Type: "system.panel.updated", Message: "修改面板设置（监听地址、访问地址、备用地址、TLS 等重启后生效）", Detail: map[string]any{"values": in}})
 	s.panel(w, r)
+}
+
+// altChanged 报告提交的备用地址和已保存的是否不同（不计分隔符和顺序以外的差别）。
+func altChanged(cur app.PanelView, next string) bool {
+	split := func(s string) string {
+		f := strings.FieldsFunc(strings.ToLower(s), func(r rune) bool { return r == ',' || r == '，' || unicode.IsSpace(r) })
+		for i := range f {
+			f[i] = strings.TrimRight(f[i], "/")
+		}
+		sort.Strings(f)
+		return strings.Join(f, " ")
+	}
+	for _, f := range cur.Fields {
+		if f.Key == "alt_urls" {
+			return split(f.Stored) != split(next)
+		}
+	}
+	return split(next) != ""
 }
 
 func ownerOnly(w http.ResponseWriter, r *http.Request) bool {

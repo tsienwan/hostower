@@ -46,6 +46,9 @@ type Options struct {
 	Restart   func() error
 	Dev       bool
 	PublicURL string
+	// AltOrigins 是备用地址（已经规整成 Origin 的写法）：从这些地址打开面板也算本站。
+	// 链接、通知、回调地址仍然用 PublicURL。
+	AltOrigins []string
 	// TrustProxy 表示前面有一层终结 TLS 的反向代理，X-Forwarded-For 可信。
 	TrustProxy bool
 	Kernel     *kernel.Kernel
@@ -87,6 +90,7 @@ type Options struct {
 type Server struct {
 	Options
 	origin  string
+	origins map[string]bool // 访问地址加上备用地址
 	secure  bool
 	limiter *limiter
 	// mcpLimiter 按 MCP 令牌限速。
@@ -106,7 +110,11 @@ func New(o Options) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Server{Options: o, origin: u.Scheme + "://" + u.Host, secure: u.Scheme == "https", limiter: newLimiter(20, time.Minute), mcpLimiter: newLimiter(mcpPerMinute, time.Minute)}
+	s := &Server{Options: o, origin: auth.Origin(u), secure: u.Scheme == "https", limiter: newLimiter(20, time.Minute), mcpLimiter: newLimiter(mcpPerMinute, time.Minute)}
+	s.origins = map[string]bool{s.origin: true}
+	for _, a := range o.AltOrigins {
+		s.origins[a] = true
+	}
 	s.bot = newChatBot(s)
 	if s.apps, err = apps.Builtin(); err != nil {
 		return nil, fmt.Errorf("内置应用目录：%w", err)
@@ -374,7 +382,7 @@ func (s *Server) guard(h http.HandlerFunc, mode authMode, limit int64) http.Hand
 		if mode == authMCP {
 			// MCP 客户端不是浏览器，不带 Origin；带了就必须是本站（防 DNS 重绑定，MCP 规范也这样要求）。
 			// 认证只认请求头里的令牌，浏览器跨站发不出这个头，也就不需要 X-Hostower。不读 Cookie。
-			if o := r.Header.Get("Origin"); o != "" && o != s.origin {
+			if o := r.Header.Get("Origin"); o != "" && !s.origins[o] {
 				writeErr(w, http.StatusForbidden, "来源校验失败")
 				return
 			}
@@ -401,8 +409,8 @@ func (s *Server) guard(h http.HandlerFunc, mode authMode, limit int64) http.Hand
 			return
 		}
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
-			// 写请求必须来自本站页面：校验 Origin，并要求一个表单发不出来的自定义头。
-			if r.Header.Get("Origin") != s.origin || r.Header.Get("X-Hostower") != "1" {
+			// 写请求必须来自本站页面（访问地址或备用地址）：校验 Origin，并要求一个表单发不出来的自定义头。
+			if !s.origins[r.Header.Get("Origin")] || r.Header.Get("X-Hostower") != "1" {
 				writeErr(w, http.StatusForbidden, "来源校验失败")
 				return
 			}

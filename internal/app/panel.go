@@ -12,9 +12,11 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/tsienwan/hostower/internal/auth"
 )
 
-// 面板设置：监听地址、访问地址、TLS、会话时长。
+// 面板设置：监听地址、访问地址和备用地址、TLS、会话时长。
 // 它们存在数据库里，重启后生效；同名环境变量优先，这样部署方式（容器、systemd）始终说了算，
 // 也保证写错了设置时总能用环境变量把塔台救回来。
 
@@ -28,6 +30,7 @@ type PanelKey struct {
 var PanelKeys = []PanelKey{
 	{"listen", "HOSTOWER_LISTEN"},
 	{"public_url", "HOSTOWER_PUBLIC_URL"},
+	{"alt_urls", "HOSTOWER_ALT_URLS"},
 	{"tls_mode", "HOSTOWER_TLS"},
 	{"tls_cert", "HOSTOWER_TLS_CERT"},
 	{"tls_key", "HOSTOWER_TLS_KEY"},
@@ -69,6 +72,7 @@ func (c Config) WithPanel(stored map[string]string) Config {
 	if !c.FromEnv["public_url"] {
 		c.PublicURL = stored["public_url"]
 	}
+	c.AltURLs = pick("alt_urls", c.AltURLs)
 	if !c.FromEnv["session_minutes"] {
 		if n, err := strconv.Atoi(stored["session_minutes"]); err == nil {
 			c.SessionMinutes = n
@@ -147,6 +151,8 @@ func (c Config) panelValue(key string) string {
 		return c.Listen
 	case "public_url":
 		return c.PublicURL
+	case "alt_urls":
+		return c.AltURLs
 	case "tls_mode":
 		return c.TLSMode
 	case "tls_cert":
@@ -203,6 +209,14 @@ func (a *App) SavePanel(values map[string]string) (Config, error) {
 		}
 	}
 	next := a.EnvConfig.WithPanel(clean)
+	// 备用地址先单独校验，给出具体原因；存成规整后的写法，一行一个。
+	if v := clean["alt_urls"]; v != "" {
+		origins, err := auth.AltOrigins(next.PublicURL, v)
+		if err != nil {
+			return Config{}, err
+		}
+		clean["alt_urls"] = strings.Join(origins, "\n")
+	}
 	if err := next.check(); err != nil {
 		return Config{}, fmt.Errorf("这样设置塔台重启后会起不来：%w", err)
 	}
@@ -248,6 +262,9 @@ func (c Config) withoutPanelEnv() Config {
 	}
 	if c.FromEnv["public_url"] {
 		b.PublicURL = ""
+	}
+	if c.FromEnv["alt_urls"] {
+		b.AltURLs = ""
 	}
 	if c.FromEnv["tls_mode"] {
 		b.TLSMode = ""

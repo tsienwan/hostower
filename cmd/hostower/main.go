@@ -69,11 +69,12 @@ const usage = `Hostower —— 自托管的多主机运维灯塔
   hostower verify <公钥> [文件]          用给定的发布公钥校验可执行文件的构建封签（默认校验自己）
   hostower caddy-site <域名> [端口]      打印面板自己的 Caddy 站点配置（安装脚本用；第一行是文件路径，端口默认 8693）
 
-环境变量（监听、访问地址、TLS、会话时长也可以在“设置”页里改；环境变量优先）：
+环境变量（监听、访问地址、备用地址、TLS、会话时长也可以在“设置”页里改；环境变量优先）：
   HOSTOWER_DATA             数据目录（默认 ./data）
   HOSTOWER_CONFIG           配置目录：inventory.yaml、snippets/、rules/（默认 ./config）
   HOSTOWER_LISTEN           监听地址（默认 127.0.0.1:8693）
   HOSTOWER_PUBLIC_URL       浏览器访问塔台用的地址（Passkey 绑定到它）
+  HOSTOWER_ALT_URLS         备用地址：也能打开塔台的其他地址，必须是访问地址的域名或它的子域名（空格或逗号分隔）
   HOSTOWER_TLS_CERT / _KEY  证书与私钥文件：塔台自己终结 TLS
   HOSTOWER_TLS=proxy        声明前面有一层终结 TLS 的反向代理
   HOSTOWER_SESSION_MINUTES  登录会话时长（分钟，默认 720）
@@ -167,6 +168,14 @@ func serve(args []string) error {
 	if err != nil {
 		return err
 	}
+	// 备用地址：自检时已经校验过，这里只是取出规整后的列表。
+	altOrigins, err := auth.AltOrigins(cfg.PublicURL, cfg.AltURLs)
+	if err != nil {
+		return err
+	}
+	if err := authSvc.AllowOrigins(altOrigins); err != nil {
+		return err
+	}
 	authSvc.SetSessionTTL(time.Duration(cfg.SessionMinutes) * time.Minute)
 	authSvc.SetSecrets(a.Secrets)
 	authSvc.SetDataDir(cfg.DataDir)
@@ -257,7 +266,7 @@ func serve(args []string) error {
 	}
 	gw, err := gateway.New(gateway.Options{
 		Build: build, SourceRepo: updateRepo, Restart: restartFn,
-		Version: version, Dev: cfg.Dev, PublicURL: cfg.PublicURL, TrustProxy: cfg.TLSMode == "proxy",
+		Version: version, Dev: cfg.Dev, PublicURL: cfg.PublicURL, AltOrigins: altOrigins, TrustProxy: cfg.TLSMode == "proxy",
 		Kernel: a.Kernel, Auth: authSvc, Sampler: sampler, Secrets: a.Secrets,
 		Snippets: a.Snippets, Reload: a.Reload, SaveHost: a.SaveHost, DeleteHost: a.DeleteHost, SaveSnippet: a.SaveSnippet, DeleteSnippet: a.DeleteSnippet, Executors: a.Executors,
 		Panel: a.Panel, SavePanel: a.SavePanel, Started: a.Started, Self: self.Status, Update: updater, Notify: a.Notify, Speedtest: speed, OIDC: oidcSvc, AuditArchiveDir: archiveDir, DB: a.DB, Web: web.FS(), Log: log,
