@@ -4,6 +4,13 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.9.1
+
+### Improvements
+
+- Running downloaded content directly (`curl … | sh`, `bash <(curl …)`) is still L3, and its reason now suggests the alternative: download it to a file, review it, then run it, which is usually L1. The MCP instructions and the `submit_command` tool description tell AI the same, so it no longer gets stuck on L3 when installing software; on hosts set to **Auto** or **Full**, these steps run directly by policy.
+- The FAQ has a new entry, "Which operations are L3?", listing every L3 category and the approach above.
+
 ## v0.9.0
 
 ### New
