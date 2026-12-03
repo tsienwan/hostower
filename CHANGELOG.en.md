@@ -4,9 +4,9 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
-## Unreleased
+## v0.10.0
 
-### New
+### New features
 
 - App migration: under "Apps → Installed", a container app can be moved to another host together with its data. The new host pulls the very same image (by digest, verified again after start), and the data travels straight from the old host to the new one without passing through the host Hostower runs on; every file is checked after the transfer. The confirmation sheet lists every mount the containers really have and what happens to each, and you can pick which data to move; host directories mounted into containers, anonymous volumes and files written outside any mount are not moved, and you are told so explicitly. If any step fails, everything is put back the way it was; on success the app on the old host stays stopped and marked "Migrated to …" with its data untouched, for you to uninstall once you're satisfied. The FAQ gained "How do I move an app and its data to another host?".
 - Step-by-step requests: one request can hold several steps that run in order, each with an optional rollback command, approved once; every step and every rollback command is risk-rated and audited as usual. The request page shows each step's command, rollback command and output. App migration is built on it.
