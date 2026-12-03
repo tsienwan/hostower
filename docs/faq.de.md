@@ -39,6 +39,18 @@ Ja, über einen **Freigabemodus** pro Host (**Einstellungen → Sicherheit → F
 
 Nach Modus ausgeführte Anfragen werden im Audit-Protokoll als **Freigabe per Richtlinie** vermerkt, mit Angabe, wer den Modus jedes Hosts wann gesetzt hat. L3 läuft in keinem Modus automatisch, und die KI kann nicht an Ihrer Stelle genehmigen: Die MCP- und Chat-Zugänge haben kein Genehmigungswerkzeug. **Vollzugriff** nur für Testrechner verwenden, die sich jederzeit neu aufsetzen lassen.
 
+### Welche Vorgänge sind L3? Die KI bleibt beim Installieren von Software an L3 hängen
+
+Nur diese Arten sind L3, und im normalen Betrieb trifft man sie kaum:
+
+- **System zerstören**: `rm -rf /`, kritische Systemverzeichnisse wie `/etc` löschen oder verschieben, ihre Rechte rekursiv ändern.
+- **Datenträger überschreiben**: `dd` auf ein Blockgerät, `mkfs`, `wipefs`, `fdisk`, `parted`.
+- **Geheimnisse lesen oder hinausschaffen**: private SSH-Schlüssel, `/etc/shadow`, private Zertifikatsschlüssel, Cloud-Zugangsdaten, private WireGuard-Schlüssel.
+- **Heruntergeladenes direkt ausführen**: `curl … | sh`, `bash <(curl …)`.
+- **Fork-Bomben**.
+
+Am häufigsten trifft man auf das direkte Ausführen von Heruntergeladenem, weil viele offizielle Installationsbefehle so geschrieben sind. In getrennten Schritten ist es kein L3: zuerst mit `curl -fsSL -o /tmp/install.sh https://…` in eine Datei herunterladen (L1), mit `cat /tmp/install.sh` prüfen (L0), dann `sh /tmp/install.sh` einreichen (L1). Die MCP-Anweisungen sagen der KI das bereits; auf Hosts im Modus **Automatisch** oder **Vollzugriff** laufen diese Schritte per Richtlinie direkt.
+
 ## Hosts anbinden
 
 ### Warum dürfen SSH-Zugangsdaten nicht root verwenden?

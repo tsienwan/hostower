@@ -427,7 +427,7 @@ func (e *Engine) pipe(v *Verdict, b *syntax.BinaryCmd) {
 	}
 	text := clip(nodeText(b))
 	if containsFetch(b.X) {
-		v.add(Finding{Command: text, Level: L3, Rule: "pipe.remote-shell", Reason: "把下载的内容直接交给解释器执行"})
+		v.add(Finding{Command: text, Level: L3, Rule: "pipe.remote-shell", Reason: "把下载的内容直接交给解释器执行（先下载成文件、看过再执行，一般按 L1 处理）"})
 		return
 	}
 	v.add(Finding{Command: text, Level: L2, Rule: "pipe.shell", Reason: "管道内容交给解释器执行，无法静态判定"})
@@ -460,7 +460,7 @@ func (e *Engine) classifyCall(v *Verdict, args []word, text string, depth int, s
 	if shells[r.name] || r.name == "eval" {
 		for _, a := range r.args {
 			if a.node != nil && containsFetch(a.node) {
-				return &Finding{Command: text, Level: L3, Rule: "shell.remote", Reason: "把下载的内容直接交给解释器执行"}
+				return &Finding{Command: text, Level: L3, Rule: "shell.remote", Reason: "把下载的内容直接交给解释器执行（先下载成文件、看过再执行，一般按 L1 处理）"}
 			}
 		}
 		if r.name == "eval" {

@@ -39,6 +39,18 @@ Yes, by setting a **tier** per host (**Settings → Security → Host tiers**):
 
 Requests run by tier are recorded in the audit log as **policy approval**, with who set each host's tier and when. L3 never runs automatically at any tier, and AI cannot approve on your behalf: the MCP and chat entry points have no approval tool. Only use **Full** on test machines you can rebuild at any time.
 
+### Which operations are L3? AI keeps getting stuck on L3 when installing software
+
+Only these kinds are L3, and routine operations rarely hit them:
+
+- **Destroying the system**: `rm -rf /`, deleting or moving critical system directories such as `/etc`, recursively changing their permissions.
+- **Rewriting disks**: `dd` to a block device, `mkfs`, `wipefs`, `fdisk`, `parted`.
+- **Reading or sending out secrets**: SSH private keys, `/etc/shadow`, certificate private keys, cloud credentials, WireGuard private keys.
+- **Running downloaded content directly**: `curl … | sh`, `bash <(curl …)`.
+- **Fork bombs**.
+
+The one you are most likely to hit is running downloaded content directly, because many official install commands are written that way. Submitting it in separate steps is not L3: download it to a file with `curl -fsSL -o /tmp/install.sh https://…` (L1), review it with `cat /tmp/install.sh` (L0), then submit `sh /tmp/install.sh` (L1). The MCP instructions already tell AI to do this; on hosts set to **Auto** or **Full**, these steps run directly by policy.
+
 ## Connecting hosts
 
 ### Why can't an SSH credential use root?

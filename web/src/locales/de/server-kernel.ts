@@ -80,6 +80,7 @@ const dict: Record<string, string> = {
   "覆盖私钥或凭据文件": "Überschreibt einen privaten Schlüssel oder eine Zugangsdatendatei",
   "交给解释器执行的内容无法静态判定": "An einen Interpreter übergebener Inhalt lässt sich nicht statisch einstufen",
   "把下载的内容直接交给解释器执行": "Leitet heruntergeladenen Inhalt direkt an einen Interpreter weiter",
+  "把下载的内容直接交给解释器执行（先下载成文件、看过再执行，一般按 L1 处理）": "Leitet heruntergeladenen Inhalt direkt an einen Interpreter weiter (zuerst in eine Datei herunterladen, prüfen und dann ausführen – das ist meist L1)",
   "管道内容交给解释器执行，无法静态判定": "Inhalt aus der Pipe wird von einem Interpreter ausgeführt und lässt sich nicht statisch einstufen",
   "命令名由运行时决定，按变更处理": "Befehlsname wird erst zur Laufzeit bestimmt, als Änderung behandelt",
   "eval 的内容无法静态判定": "eval-Inhalt lässt sich nicht statisch einstufen",

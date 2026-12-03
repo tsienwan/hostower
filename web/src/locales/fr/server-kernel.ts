@@ -80,6 +80,7 @@ const dict: Record<string, string> = {
   "覆盖私钥或凭据文件": "Écrase une clé privée ou un fichier d'identifiants",
   "交给解释器执行的内容无法静态判定": "Le contenu confié à un interpréteur ne peut pas être classé statiquement",
   "把下载的内容直接交给解释器执行": "Envoie directement du contenu téléchargé à un interpréteur",
+  "把下载的内容直接交给解释器执行（先下载成文件、看过再执行，一般按 L1 处理）": "Envoie directement du contenu téléchargé à un interpréteur (téléchargez-le d'abord dans un fichier, relisez-le, puis exécutez-le : c'est en général L1)",
   "管道内容交给解释器执行，无法静态判定": "Le contenu du tube est exécuté par un interpréteur et ne peut pas être classé statiquement",
   "命令名由运行时决定，按变更处理": "Le nom de la commande est déterminé à l'exécution, traité comme une modification",
   "eval 的内容无法静态判定": "Le contenu d'eval ne peut pas être classé statiquement",

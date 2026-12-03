@@ -39,6 +39,18 @@ Oui, en définissant un **mode d'approbation** par hôte (**Paramètres → Séc
 
 Les demandes exécutées selon le mode sont enregistrées dans l'audit comme **Approbation par politique**, avec qui a défini le mode de chaque hôte et quand. Les L3 ne s'exécutent jamais automatiquement, quel que soit le mode, et l'IA ne peut pas approuver à votre place : les entrées MCP et chat n'ont aucun outil d'approbation. N'utilisez **Accès complet** que sur des machines de test que vous pouvez reconstruire à tout moment.
 
+### Quelles opérations sont L3 ? L'IA bloque sur L3 à chaque installation de logiciel
+
+Seules ces catégories sont L3, et l'exploitation courante n'en rencontre presque jamais :
+
+- **Détruire le système** : `rm -rf /`, supprimer ou déplacer un répertoire système critique comme `/etc`, changer ses permissions de façon récursive.
+- **Réécrire un disque** : `dd` vers un périphérique bloc, `mkfs`, `wipefs`, `fdisk`, `parted`.
+- **Lire ou faire sortir des secrets** : clés privées SSH, `/etc/shadow`, clés privées de certificats, identifiants cloud, clés privées WireGuard.
+- **Exécuter directement un contenu téléchargé** : `curl … | sh`, `bash <(curl …)`.
+- **Fork bombs**.
+
+Le cas le plus fréquent est l'exécution directe d'un contenu téléchargé, car beaucoup de commandes d'installation officielles sont écrites ainsi. En étapes séparées, ce n'est plus L3 : téléchargez d'abord dans un fichier avec `curl -fsSL -o /tmp/install.sh https://…` (L1), relisez-le avec `cat /tmp/install.sh` (L0), puis soumettez `sh /tmp/install.sh` (L1). Les instructions MCP le disent déjà à l'IA ; sur les hôtes en mode **Auto** ou **Accès complet**, ces étapes s'exécutent directement selon la politique.
+
 ## Connexion des hôtes
 
 ### Pourquoi un identifiant SSH ne peut-il pas utiliser root ?

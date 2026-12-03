@@ -80,6 +80,7 @@ const dict: Record<string, string> = {
   "覆盖私钥或凭据文件": "Overwrites a private key or credential file",
   "交给解释器执行的内容无法静态判定": "Content handed to an interpreter cannot be rated statically",
   "把下载的内容直接交给解释器执行": "Pipes downloaded content straight into an interpreter",
+  "把下载的内容直接交给解释器执行（先下载成文件、看过再执行，一般按 L1 处理）": "Pipes downloaded content straight into an interpreter (download it to a file, review it, then run it; that is usually L1)",
   "管道内容交给解释器执行，无法静态判定": "Piped content is run by an interpreter and cannot be rated statically",
   "命令名由运行时决定，按变更处理": "Command name is decided at runtime, treated as a change",
   "eval 的内容无法静态判定": "eval content cannot be rated statically",
