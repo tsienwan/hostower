@@ -4,6 +4,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.10.3
+
+### Improvements
+
+- In the host list on the Overview page, the network column now shows download and upload rates on one line (download on the left, upload on the right); hosts with a traffic quota get a quota bar beneath, laid out like the memory and disk columns. The column is also wider, and in a narrow window the upload rate moves to the next line instead of being cut off.
+
 ## v0.10.2
 
 ### Fixes
