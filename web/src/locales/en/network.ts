@@ -186,6 +186,7 @@ const dict: Record<string, string> = {
   "地址（域名和对外端口）改不了：要换的话另加一个站点，再撤下这个。": "The address (domain and public port) cannot be changed: add another site, then remove this one.",
   "证书和私钥的路径要重新填一遍：Hostower 不记它们。": "Enter the certificate and key paths again: Hostower does not keep them.",
   "新配置写在原来的站点文件上，先留一份改之前的，再校验配置（caddy validate / nginx -t），通过才重载；校验或重载不过会自动恢复成修改前的配置，原来的站点不受影响。": "The new configuration is written over the existing site file after keeping a copy of the old one, then validated (caddy validate / nginx -t) and only reloaded if it passes; if validation or reload fails, the previous configuration is restored automatically and the existing site is unaffected.",
+  "443 端口由 {proc} 占用，按域名转到这个站点，所以从 {url} 打开": "Port 443 is held by {proc}, which forwards this site by domain name, so it opens at {url}",
 };
 
 export default dict;

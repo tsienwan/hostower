@@ -250,9 +250,18 @@ export function NetworkPanel({ host }: { host: string }) {
               <table className="table">
                 <thead><tr><th>{t("地址")}</th><th>{t("类型")}</th><th>{t("目标")}</th><th>HTTPS</th><th className="act">{t("操作")}</th></tr></thead>
                 <tbody>
-                  {st.sites.map((s) => (
+                  {st.sites.map((s) => {
+                    // 443 被别的程序占着（比如 Nginx 按域名分流）时，域名站点是由它转进来的：从不带端口的地址打开。
+                    // 占着 443 的程序自己也有 Hostower 站点时，它是在 443 上提供网站，不是转发，照原地址打开。
+                    const m = /^([a-z0-9.-]+):(\d+)$/.exec(s.address);
+                    const holder = s.tls !== "http" && m && !/^[\d.]+$/.test(m[1]) && m[2] !== "443"
+                      ? st.listen.find((l) => l.port === 443 && l.proc && l.proc !== s.server)?.proc : undefined;
+                    const front = holder && !st.sites.some((x) => x.server === holder) ? holder : undefined;
+                    const href = `${s.tls === "http" ? "http" : "https"}://${front ? m![1] : s.address}`;
+                    return (
                     <tr key={s.address}>
-                      <td className="mono"><a href={`${s.tls === "http" ? "http" : "https"}://${s.address}`} target="_blank" rel="noreferrer noopener" style={{ color: "var(--accent)" }}>{s.address} <ExternalLink size={12} /></a>
+                      <td className="mono"><a href={href} target="_blank" rel="noreferrer noopener" style={{ color: "var(--accent)" }}
+                        title={front ? t("443 端口由 {proc} 占用，按域名转到这个站点，所以从 {url} 打开", { proc: front, url: href }) : undefined}>{s.address} <ExternalLink size={12} /></a>
                         {st.caddy.installed && st.nginx.installed && <span className="muted" style={{ marginLeft: 6, fontSize: 12 }}>{s.server === "nginx" ? "Nginx" : "Caddy"}</span>}</td>
                       <td>{kindLabel(t, s.kind)}</td>
                       <td className="mono">{s.target}</td>
@@ -263,7 +272,8 @@ export function NetworkPanel({ host }: { host: string }) {
                         <button className="btn ghost icon sm" title={t("撤下站点")} aria-label={t("撤下站点")} onClick={() => setDialog({ unsite: s.address })}><Trash2 /></button>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
