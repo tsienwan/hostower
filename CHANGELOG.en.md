@@ -4,6 +4,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.10.4
+
+### Improvements
+
+- In Docker deployments, the panel's auto-update replaces the program in the data directory, not the image, so on the Containers page the panel container's image tag stays at the version originally pulled. That row now has a "Running" badge showing the version actually running; hovering it explains why.
+
 ## v0.10.3
 
 ### Improvements
