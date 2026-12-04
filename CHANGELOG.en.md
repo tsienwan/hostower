@@ -4,6 +4,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.10.2
+
+### Fixes
+
+- In the site list on the Network page, when port 443 is held by another program (such as Nginx routing by domain name) and a site is written as `domain:8443`, clicking the address opened the URL with `:8443`, which is unreachable from outside. It now opens the address without the port, and hovering the link explains why; the address column still shows what the configuration says.
+
 ## v0.10.1
 
 ### Fixes
