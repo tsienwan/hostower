@@ -4,6 +4,17 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.10.1
+
+### Fixes
+
+- Adding a Caddy site on the Network page failed when reloading Caddy (`permission denied` in the log) and the site was taken back down. Validating the configuration created the site's log file as root, so Caddy could not write to it. The log file is now created and handed to Caddy before validation; the install script does the same when it sets up HTTPS for the panel. On a host that already hit this, run `chown -R caddy:caddy /var/log/caddy` once and add the site again.
+
+### Improvements
+
+- When installing an app, the Submit button shows "Submitting…", the install window closes as soon as the request is created, and after approval the request page opens to show the install progress — no more closing the window by hand or submitting twice because nothing seemed to happen.
+- The magnifier icon on the "Catalog" button shown when nothing is installed is now clearly visible.
+
 ## v0.10.0
 
 ### New features
