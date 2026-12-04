@@ -1810,8 +1810,8 @@ button.tag:hover { background: color-mix(in srgb, var(--text) 10%, transparent);
 .docker-setup-wrap:empty { display: none; }
 .docker-setup .btn { flex: none; }
 .docker-setup .btn svg { margin-top: 0; }
-/* “用不了 Docker”的空状态里，按钮上的图标不跟着空状态放大 */
-.empty .btn svg { width: 15px; height: 15px; }
+/* 空状态里的按钮：图标不跟着空状态放大，也不用空状态的灰色，和按钮文字同色 */
+.empty .btn svg { width: 15px; height: 15px; color: inherit; }
 
 /* 路由表里的长途段分隔行：延迟在这里跳了一大截 */
 .sr-hops tr.sr-haul td { white-space: normal; text-align: left; width: auto; padding-top: 6px; padding-bottom: 6px; color: var(--warn); background: var(--warn-soft); font-size: 12px; }

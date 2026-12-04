@@ -65,6 +65,7 @@ const dict: Record<string, string> = {
   "立即检查": "立即檢查",
   "只有所有者能修改": "只有擁有者能修改",
   "应用自动发起更新": "應用自動發起更新",
+  "正在提交…": "正在提交…",
 };
 
 export default dict;

@@ -193,6 +193,7 @@ function InstallDialog({ app, initialHost, onClose }: { app: AppItem; initialHos
   const [preview, setPreview] = useState<AppPlanResult | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState(false);
   const [newSecret, setNewSecret] = useState<{ param: string; name: string; value: string } | null>(null);
   const [withAI, setWithAI] = useState(false);
   const [ai, setAI] = useState<AIConfig>({ provider: app.ai?.providers[0]?.id ?? "" });
@@ -225,13 +226,15 @@ function InstallDialog({ app, initialHost, onClose }: { app: AppItem; initialHos
     try { setPreview(await api.appInstall({ ...body, preview: true })); } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
   };
   const submit = async () => {
-    setBusy(true);
+    setBusy(true); setSending(true);
     try {
       const r = await api.appInstall(body);
       const reqs = Array.isArray(r.requests) ? r.requests : [];
       if (r.error) toast(ts(r.error), "err");
-      await afterSubmit(nav, reqs);
-    } catch (e) { fail(e); } finally { setBusy(false); }
+      // 请求已经建好：关掉安装窗口，免得看起来像没开始、又点一次提交；批准后直接到请求页看安装进度。
+      if (reqs.length > 0) onClose();
+      await afterSubmit(nav, reqs, { watch: true });
+    } catch (e) { fail(e); } finally { setBusy(false); setSending(false); }
   };
   const saveSecret = async () => {
     if (!newSecret) return;
@@ -263,7 +266,8 @@ function InstallDialog({ app, initialHost, onClose }: { app: AppItem; initialHos
       footer={<>
         <button className="btn" onClick={onClose}>{t("取消")}</button>
         <button className="btn" onClick={doPreview} disabled={busy || picked.length === 0}><Eye />{t("预览")}</button>
-        <button className="btn primary" onClick={submit} disabled={busy || !preview?.targets || noDocker} title={noDocker ? t("有主机还没装 Docker") : undefined}>{t("提交")}</button>
+        <button className="btn primary" onClick={submit} disabled={busy || !preview?.targets || noDocker} title={noDocker ? t("有主机还没装 Docker") : undefined}>
+          {sending ? <><RefreshCw className="spin" />{t("正在提交…")}</> : t("提交")}</button>
       </>}>
       <div className="row" style={{ gap: 12, alignItems: "flex-start" }}>
         <AppIcon app={app} size={44} />
