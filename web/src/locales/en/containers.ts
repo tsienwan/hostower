@@ -192,6 +192,8 @@ const dict: Record<string, string> = {
   "选中全部未使用的（{n}）": "Select all unused ({n})",
   "更新成功后删除旧镜像": "Delete the old image after a successful update",
   "新容器启动后才删除。旧镜像还被别的容器使用时 Docker 会拒绝删除，不影响这次更新；删除后要回退到旧版本得重新拉取。": "It's deleted only after the new container starts. If another container still uses the old image, Docker refuses to delete it and the update is unaffected. After deletion, rolling back means pulling the old version again.",
+  "实际版本 {v}": "Running {v}",
+  "这是面板自己的容器。面板自动更新只换数据目录里的程序，不换镜像，所以下面的镜像标签可能还是旧版本；这里显示的是实际运行的版本。": "This is the panel's own container. The panel's auto-update replaces the program in the data directory, not the image, so the image tag below may still show an older version. This is the version actually running.",
 };
 
 export default dict;

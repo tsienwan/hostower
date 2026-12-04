@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 
 	"github.com/tsienwan/hostower/internal/kernel"
 	"github.com/tsienwan/hostower/internal/kernel/audit"
@@ -49,6 +50,26 @@ func jsonLines(out string) []map[string]any {
 	return rows
 }
 
+// selfContainerRe 从 /proc/self/mountinfo 里认出面板自己所在的容器：
+// docker 把 /etc/hostname 等文件从 /var/lib/docker/containers/<容器编号>/ 挂进容器。
+var selfContainerRe = regexp.MustCompile(`/containers/([0-9a-f]{64})/`)
+
+func selfContainerFrom(mountinfo string) string {
+	if m := selfContainerRe.FindStringSubmatch(mountinfo); m != nil {
+		return m[1]
+	}
+	return ""
+}
+
+// selfContainer 是面板自己所在容器的完整编号；不在容器里运行时为空。读的是本进程自己的信息，不触达主机。
+var selfContainer = sync.OnceValue(func() string {
+	b, err := os.ReadFile("/proc/self/mountinfo")
+	if err != nil {
+		return ""
+	}
+	return selfContainerFrom(string(b))
+})
+
 func (s *Server) containers(w http.ResponseWriter, r *http.Request) {
 	host := r.URL.Query().Get("host")
 	a := actor(sessionOf(r))
@@ -72,7 +93,12 @@ func (s *Server) containers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	imgs, _, _ := s.Kernel.Query(r.Context(), a, host, `docker images --format '{{json .}}'`)
-	writeJSON(w, 200, map[string]any{"available": true, "containers": jsonLines(out), "images": jsonLines(imgs)})
+	resp := map[string]any{"available": true, "containers": jsonLines(out), "images": jsonLines(imgs)}
+	// 面板自己的容器：自动更新只换数据目录里的程序，镜像标签不跟着变，所以把实际运行的版本也给页面。
+	if id := selfContainer(); id != "" && host == inventory.LocalName && s.Version != "" {
+		resp["self"] = map[string]string{"id": id, "version": s.Version}
+	}
+	writeJSON(w, 200, resp)
 }
 
 func (s *Server) containerLogs(w http.ResponseWriter, r *http.Request) {

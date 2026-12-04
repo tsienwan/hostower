@@ -26,3 +26,15 @@ func TestDeployCommandRemoveOld(t *testing.T) {
 		}
 	}
 }
+
+func TestSelfContainerFrom(t *testing.T) {
+	id := strings.Repeat("ab", 32)
+	info := "1 0 0:1 / / rw - overlay overlay rw\n" +
+		"2 1 8:1 /var/lib/docker/containers/" + id + "/hostname /etc/hostname rw - ext4 /dev/sda1 rw\n"
+	if got := selfContainerFrom(info); got != id {
+		t.Fatalf("got %q", got)
+	}
+	if got := selfContainerFrom("1 0 0:1 / / rw - ext4 /dev/sda1 rw\n"); got != "" {
+		t.Fatalf("不在容器里时应为空，得到 %q", got)
+	}
+}

@@ -16,7 +16,7 @@ import { AppBadge, AppConfigureDialog, AppUninstallDialog, appInstanceOf } from 
 import { afterSubmit } from "../quick";
 
 type Dialog = null | "pull" | "deploy" | "upload" | "registries" | { logs: string } | { app: string; uninstall?: boolean };
-type ContainersData = { available: boolean; message?: string; fix?: "docker-group"; user?: string; local?: boolean; containers: Container[]; images: Image[] };
+type ContainersData = { available: boolean; message?: string; fix?: "docker-group"; user?: string; local?: boolean; containers: Container[]; images: Image[]; self?: { id: string; version: string } };
 
 /** docker 输出的大小（如 76.6MB）换成字节数，用来排序。 */
 function sizeOf(text: string): number | undefined {
@@ -101,7 +101,7 @@ export function Containers() {
 
           {data?.available && (
             <>
-              <ContainerTable host={host} containers={data.containers} stats={hosts.find((h) => h.name === host)?.status.containers ?? []} onLogs={(name) => setDialog({ logs: name })} onAct={act}
+              <ContainerTable host={host} containers={data.containers} self={data.self} stats={hosts.find((h) => h.name === host)?.status.containers ?? []} onLogs={(name) => setDialog({ logs: name })} onAct={act}
                 onEdit={(p) => { if (p.app) setDialog({ app: p.app }); else { setPreset(p); setDialog("deploy"); } }}
                 onUninstallApp={(inst) => setDialog({ app: inst, uninstall: true })}
                 updates={updates} appInfo={appInfo}
@@ -296,8 +296,8 @@ function StateBadges({ state, health }: { state: string; health?: string }) {
 }
 
 /** 容器列表：每行是运行状态和资源占用，点名称看完整配置。默认只看运行中的，可筛选、搜索、分页。 */
-function ContainerTable({ host, containers, stats, onLogs, onAct, onEdit, onUninstallApp, updates, appInfo, onUpdateApp }: {
-  host: string; containers: Container[]; stats: ContainerStat[];
+function ContainerTable({ host, containers, self, stats, onLogs, onAct, onEdit, onUninstallApp, updates, appInfo, onUpdateApp }: {
+  host: string; containers: Container[]; self?: { id: string; version: string }; stats: ContainerStat[];
   onLogs: (name: string) => void; onAct: (a: Omit<ContainerAction, "host">) => void; onEdit: (p: DeployPreset) => void;
   onUninstallApp: (instance: string) => void;
   updates: Record<string, ImageNews>; appInfo: Record<string, AppInstalled>; onUpdateApp: (instance: string) => void;
@@ -372,6 +372,7 @@ function ContainerTable({ host, containers, stats, onLogs, onAct, onEdit, onUnin
                             <span className="row ctr-name-row">
                               <button className="link-btn ellipsis" title={t("查看 {name} 的配置", { name: c.Names })} onClick={() => setDetail(c)}>{c.Names}</button>
                               {app && <AppBadge instance={app} />}
+                              {self?.id === c.ID && <span className="badge neutral" title={t("这是面板自己的容器。面板自动更新只换数据目录里的程序，不换镜像，所以下面的镜像标签可能还是旧版本；这里显示的是实际运行的版本。")}>{t("实际版本 {v}", { v: self.version })}</span>}
                               {app && info?.update && <span className="badge accent" title={t("由应用市场更新")}><ArrowUpCircle />{t("可更新到 {v}", { v: info.update })}</span>}
                               {!app && news?.newer && <span className="badge accent" title={t("仓库里有同一大版本内更新的版本，更新会换成新标签重新部署，原来的设置不变。")}><ArrowUpCircle />{t("有新版本 {v}", { v: news.newer })}</span>}
                               {(app ? info?.rebuilt && !info?.update : news?.rebuilt) && <span className="badge accent" title={t("同一个镜像标签在仓库里有了新的构建（通常是小版本或安全修复），更新会重新拉取并重建容器。")}><ArrowUpCircle />{t("镜像有新构建")}</span>}
