@@ -212,11 +212,13 @@ export function Overview() {
                                 </Tip>
                               </td>
                               <td className="hide-sm">
-                                <div className="cell-2 num" style={{ fontSize: 12.5, whiteSpace: "nowrap" }}>
-                                  <span><span className="muted">↓ </span>{rate(l?.rx)}</span>
-                                  <span><span className="muted">↑ </span>{rate(l?.tx)}</span>
+                                <div className="net-cell">
+                                  <div className="net-rates num">
+                                    <span><span className="muted">↓ </span>{rate(l?.rx)}</span>
+                                    <span><span className="muted">↑ </span>{rate(l?.tx)}</span>
+                                  </div>
+                                  {st.quota && <QuotaMini q={st.quota} />}
                                 </div>
-                                {st.quota && <QuotaMini q={st.quota} />}
                               </td>
                             </>
                           )}
