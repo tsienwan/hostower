@@ -480,6 +480,11 @@ func caddySiteAdd(s Site, req SiteRequest, update bool) string {
 	b.WriteString(keepPrev(file, update))
 	b.WriteString(step("mkdir -p "+SitesDir, "创建 "+SitesDir+" 失败"))
 	b.WriteString(step("install -d -o caddy -g caddy /var/log/caddy", "创建日志目录 /var/log/caddy 失败"))
+	// 日志文件先建好、交给 caddy：下面用 root 跑 caddy validate 时它会顺手建出这个文件，
+	// 属主成了 root，以 caddy 用户运行的服务就打不开它，重载失败。
+	access, _ := LogFiles("caddy", s.Address)
+	b.WriteString(step("touch "+access, "创建日志文件 "+access+" 失败"))
+	b.WriteString(step("chown caddy:caddy "+access, "把日志文件交给 caddy 用户失败"))
 	b.WriteString(`grep -qs '^import ` + SitesDir + `/' ` + Caddyfile + ` || { ` +
 		pipeRoot(`printf '\n%s\n' 'import `+SitesDir+`/*.caddy'`, "tee -a "+Caddyfile+" >/dev/null") +
 		`; } || { echo 'hostower: 改不了 ` + Caddyfile + `'; exit 1; }; `)

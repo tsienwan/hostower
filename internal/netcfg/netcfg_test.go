@@ -155,6 +155,12 @@ func TestSites(t *testing.T) {
 	if got := e.Classify(cmd).Level; got != risk.L1 {
 		t.Errorf("添加站点应是 L1，得到 %s：%+v", got, e.Classify(cmd).Findings)
 	}
+	// 日志文件要在 caddy validate（root 运行，会以 root 身份建出它）之前建好并交给 caddy，否则重载时 Caddy 打不开它。
+	logf := "/var/log/caddy/hostower-app.example.com.log"
+	chown, validate := strings.Index(cmd, "chown caddy:caddy "+logf), strings.Index(cmd, "caddy validate")
+	if !strings.Contains(cmd, "touch "+logf) || chown < 0 || chown > validate {
+		t.Errorf("校验前应先建好日志文件并交给 caddy：\n%s", cmd)
+	}
 	cmd, _, err = SiteAddCommand(st, SiteRequest{Address: "198.51.100.7:8443", Port: 9443})
 	if err != nil || !strings.Contains(cmd, "tls internal") || !strings.Contains(cmd, "198.51.100.7_8443.caddy") {
 		t.Errorf("IP 地址的站点应用自签证书：%v\n%s", err, cmd)

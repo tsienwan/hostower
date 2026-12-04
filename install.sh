@@ -150,7 +150,7 @@ setup_proxy() {
       return
     fi
   fi
-  local site file cf=/etc/caddy/Caddyfile
+  local site file log cf=/etc/caddy/Caddyfile
   site="$(cd "$DIR" && $SUDO docker compose exec -T hostower /hostower caddy-site "$HOST" 2>/dev/null)" ||
     { proxy_skip "这个版本的面板不能生成站点配置" "this version cannot generate the site configuration"; return; }
   file="$(printf '%s\n' "$site" | head -n 1)"
@@ -162,6 +162,9 @@ setup_proxy() {
     else
       $SUDO mkdir -p /etc/caddy/sites.d
       $SUDO install -d -o caddy -g caddy /var/log/caddy
+      # 站点的日志文件先建好、交给 caddy：用 root 跑 caddy validate 会以 root 身份建出它，Caddy 之后写不进去。
+      log="$(printf '%s\n' "$site" | sed -n 's/^[[:space:]]*output file \(\/var\/log\/caddy\/[^[:space:]]*\)$/\1/p' | head -n 1)"
+      if [ -n "$log" ]; then $SUDO touch "$log" && $SUDO chown caddy:caddy "$log"; fi
       $SUDO grep -qs '^import /etc/caddy/sites.d/' "$cf" || printf '\nimport /etc/caddy/sites.d/*.caddy\n' | $SUDO tee -a "$cf" >/dev/null
       printf '%s\n' "$site" | tail -n +2 | $SUDO tee "$file" >/dev/null
       if ! $SUDO caddy validate --config "$cf" --adapter caddyfile >/dev/null 2>&1; then

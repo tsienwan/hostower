@@ -455,6 +455,8 @@ L2 apt-get install -y -q fail2ban && systemctl enable fail2ban && systemctl rest
 L1 nginx -t
 L1 nginx -s reload
 L1 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+L1 touch /var/log/caddy/hostower-app.example.com.log
+L1 chown caddy:caddy /var/log/caddy/hostower-app.example.com.log
 L1 caddy reload --config /etc/caddy/Caddyfile
 L1 tee /etc/nginx/conf.d/hostower-app.example.com.conf
 L1 systemctl reload nginx
