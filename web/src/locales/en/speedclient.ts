@@ -172,6 +172,59 @@ const dict: Record<string, string> = {
     "Each hop was probed {n} times; \"Loss\" is the number of probes that got no reply. If a middle hop shows loss but later hops don't, that router is most likely rate-limiting its replies rather than really dropping packets; only when loss starts at a hop and continues to the end is the problem in that stretch.",
   "最后一跳没有到达这台设备：家用路由器和运营商的地址常常不回应探测，前面的节点和线路仍然可以看。":
     "The last hop didn't reach this device: home routers and carrier addresses often don't reply to probes, but the earlier hops and the line are still shown.",
+  // 泄露检测
+  "出口地址":
+    "Exit address",
+  "面板看到的是本机或内网地址 {ip}，看不出这台设备从哪里上网。":
+    "The panel sees a local or private address {ip}, so it can't tell where this device connects from.",
+  "面板看到的来源地址是 {ip}。":
+    "The panel sees the source address {ip}.",
+  "在测速页打开节点地区查询，就能看出它在哪里。":
+    "Turn on node location lookup on the Speed test page to see where it is.",
+  "面板看到的来源地址 {ip} 在中国：访问面板没有走代理，或者代理客户端把面板的域名设成了直连。":
+    "The source address {ip} that the panel sees is in China: the panel was reached without the proxy, or the proxy client sends the panel's domain direct.",
+  "网站看到的是不是这个地址取决于代理规则：被代理的网站看到的是代理的出口地址。":
+    "Whether websites see this address depends on your proxy rules: proxied websites see the proxy's exit address.",
+  "网页还能读到这台设备的内网地址 {ips}。":
+    "Web pages can also read this device's private address {ips}.",
+  "浏览器关掉了 WebRTC，不会从这里泄露地址。":
+    "WebRTC is turned off in this browser, so no address leaks through it.",
+  "面板打不开 UDP {port} 端口：{err}":
+    "The panel can't open UDP port {port}: {err}",
+  "WebRTC 暴露了 {ips}，和面板看到的来源地址不一样：网页里的脚本能拿到它。":
+    "WebRTC exposes {ips}, which differs from the source address the panel sees: scripts on a web page can read it.",
+  "在代理客户端里打开 TUN 模式让 UDP 也走代理，或者在浏览器里装防 WebRTC 泄露的扩展。":
+    "Turn on TUN mode in your proxy client so UDP also goes through the proxy, or install a WebRTC leak protection extension in the browser.",
+  "WebRTC 拿到的公网地址也是 {ip}，没有绕开代理。":
+    "The public address WebRTC gets is also {ip}; it doesn't bypass the proxy.",
+  "面板的 STUN 端口没收到这台设备的请求。":
+    "The panel's STUN port received no request from this device.",
+  "可能是代理客户端拦下了 WebRTC 的 UDP（这样不会泄露），也可能是从外面连不上面板的 UDP {port} 端口：要在防火墙放行 {port}/udp。":
+    "Either the proxy client blocked WebRTC's UDP (then nothing leaks), or UDP port {port} on the panel isn't reachable from outside: allow {port}/udp in the firewall.",
+  "面板跑在容器里时，还要把 {port}/udp 映射出来（在 compose 的 ports 里加上“{port}:{port}/udp”）。":
+    "When the panel runs in a container, also publish {port}/udp (add \"{port}:{port}/udp\" to the ports in compose).",
+  "时区 {zone}（{off}），语言 {langs}。":
+    "Time zone {zone} ({off}), languages {langs}.",
+  "时区和语言":
+    "Time zone and language",
+  "出口在 {where}，但这台设备的时区或首选语言指向中国大陆，网站能据此猜出你在哪里。":
+    "The exit is in {where}, but this device's time zone or preferred language points to mainland China, so websites can guess where you are.",
+  "需要的话，给专用的浏览器单独设置时区和语言。":
+    "If needed, set the time zone and language separately in a dedicated browser.",
+  "和出口地区没有明显的矛盾。":
+    "No obvious conflict with the exit location.",
+  "注意":
+    "Caution",
+  "泄露":
+    "Leak",
+  "这台设备的泄露检测":
+    "Leak check for this device",
+  "正在检测…":
+    "Checking…",
+  "开始检测":
+    "Start check",
+  "看正在用面板的这台设备，有没有在代理之外露出真实位置：面板看到的出口地址、WebRTC 拿到的公网地址、浏览器的时区和语言。检测时面板会临时开放 UDP {port} 端口一分钟。":
+    "Checks whether the device you're using the panel on reveals its real location outside the proxy: the exit address the panel sees, the public address WebRTC gets, and the browser's time zone and language. During the check the panel opens UDP port {port} for one minute.",
 };
 
 export default dict;

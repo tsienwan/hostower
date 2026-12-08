@@ -93,6 +93,8 @@ type Server struct {
 	origins map[string]bool // 访问地址加上备用地址
 	secure  bool
 	limiter *limiter
+	// stun 是泄露检测用的 STUN 服务，只在检测时临时打开（见 leak.go）。
+	stun stunServer
 	// mcpLimiter 按 MCP 令牌限速。
 	mcpLimiter *limiter
 	bot        *chatBot
@@ -251,6 +253,8 @@ func (s *Server) Handler() http.Handler {
 	priv("GET /api/v1/speedtest/client/down", s.speedClientDown)
 	mux.Handle("POST /api/v1/speedtest/client/up", s.apiN(s.speedClientUp, true, clientUpLimit))
 	priv("POST /api/v1/speedtest/client/run", s.speedClientRun)
+	priv("POST /api/v1/leak/start", s.leakStart)
+	priv("GET /api/v1/leak/result", s.leakResult)
 	priv("GET /api/v1/speedtest/client/nets", s.speedClientNets)
 	priv("PUT /api/v1/speedtest/client/result", s.speedClientResult)
 	priv("GET /api/v1/system/retention", s.retention)

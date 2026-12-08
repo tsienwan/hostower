@@ -13,6 +13,7 @@ Die häufigsten Probleme und Tipps beim Anbinden von Hosts, beim Installieren vo
 - [Erweiterter Collector](#erweiterter-collector)
 - [Traffic-Kontingente](#traffic-kontingente)
 - [Ressourcenalarme](#ressourcenalarme)
+- [Speedtest und Leak-Prüfung](#speedtest-und-leak-prüfung)
 - [Hostower aktualisieren](#hostower-aktualisieren)
 
 ---
@@ -570,6 +571,19 @@ Hostower entscheidet anhand der Messwerte, die es ohnehin erfasst; auf dem Host 
 Fällt der Wert zwischendurch einmal unter 90 %, beginnt die Zeitmessung neu. Nach einem Alarm wird dasselbe nicht erneut gemeldet, bis die Auslastung wieder sinkt (Festplatte unter 85 %, Speicher und CPU unter 80 %) und 5 Minuten dort bleibt; dann folgt eine Entwarnung. Solange ein Host offline ist, wird nichts bewertet, und ein Neustart des Panels sendet noch offene Alarme nicht erneut. Die Schwellen sind fest und lassen sich nicht ändern.
 
 Die Benachrichtigungen gehen an Kanäle, die „Festplatte fast voll“, „Hohe Speicherauslastung“ und „Hohe CPU-Auslastung“ abonniert haben. Bestehende Kanäle bekommen beim Update alle drei Häkchen; entfernen Sie sie unter „Einstellungen → Benachrichtigungen & Bot“, wenn Sie sie nicht möchten.
+
+---
+
+## Speedtest und Leak-Prüfung
+
+### Die Leak-Prüfung meldet bei WebRTC „Der STUN-Port des Panels hat keine Anfrage von diesem Gerät erhalten“. Was tun?
+
+Während der Prüfung öffnet das Panel UDP-Port 3478 für eine Minute und beantwortet die STUN-Anfragen des Browsers; so zeigt sich die öffentliche Adresse, die WebRTC erhält. Kam keine Anfrage an, gibt es zwei Möglichkeiten:
+
+- Der Proxy-Client hat das UDP von WebRTC blockiert. Dann leakt nichts, du kannst es so lassen.
+- UDP-Port 3478 des Panels ist von außen nicht erreichbar. Erlaube `3478/udp` in der Firewall des Hosts, auf dem das Panel läuft; läuft das Panel in einem Container, ergänze außerdem `"3478:3478/udp"` unter `ports` in `compose.yaml`. Läuft die Domain des Panels über den Cloudflare-Proxy (orange Wolke), kommt UDP nicht durch und die Prüfung ist nicht möglich.
+
+Die Ausgangsadresse ist die Quelladresse, die das Panel auf der Verbindung sieht: Sie entspricht nur dann dem, was Websites sehen, wenn auch das Panel über den Proxy aufgerufen wird.
 
 ---
 

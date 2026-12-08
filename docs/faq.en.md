@@ -13,6 +13,7 @@ The most common problems and tips when connecting hosts, installing Docker and i
 - [Enhanced collector](#enhanced-collector)
 - [Traffic quotas](#traffic-quotas)
 - [Resource alerts](#resource-alerts)
+- [Speed test and leak check](#speed-test-and-leak-check)
 - [Updating Hostower](#updating-hostower)
 
 ---
@@ -570,6 +571,19 @@ Hostower decides from the samples it already collects; it does not run anything 
 A single dip below 90% restarts the timer. Once an alert is sent, the same thing is not reported again until usage falls back (disk below 85%, memory and CPU below 80%) and stays there for 5 minutes; then a recovery notice is sent. Nothing is judged while a host is offline, and restarting the panel does not resend alerts that have not recovered. These thresholds are fixed and cannot be changed.
 
 Notifications go to channels subscribed to "Disk almost full", "High memory usage" and "High CPU usage". Existing channels get all three ticked on upgrade; untick them under "Settings → Notifications & bot" if you do not want them.
+
+---
+
+## Speed test and leak check
+
+### The leak check says WebRTC: "The panel's STUN port received no request from this device". What now?
+
+During a leak check the panel opens UDP port 3478 for one minute and answers the browser's STUN requests, which shows the public address WebRTC gets. If no request arrived, there are two possibilities:
+
+- The proxy client blocked WebRTC's UDP. Nothing leaks in that case, so you can leave it.
+- UDP port 3478 on the panel isn't reachable from outside. Allow `3478/udp` in the firewall of the host the panel runs on; when the panel runs in a container, also add `"3478:3478/udp"` to `ports` in `compose.yaml`. If the panel's domain is proxied by Cloudflare (orange cloud), UDP can't get through and this check can't run.
+
+The exit address is the source address the panel sees on the connection: it only represents what websites see when the panel is also reached through the proxy.
 
 ---
 

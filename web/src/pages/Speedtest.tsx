@@ -13,6 +13,7 @@ import { cached, remember } from "../cache";
 import { ts, useT } from "../i18n";
 import { SpeedReport, SpeedTargets } from "./SpeedReport";
 import { ClientCard, useClientNets } from "./SpeedClient";
+import { LeakCard } from "./LeakCheck";
 
 const TAG = "builtin:speedtest@1";
 
@@ -428,6 +429,7 @@ export function SpeedtestPage() {
           <div className="speed-layout">
           <div className="speed-main">
           <ClientCard onDone={load} results={data?.results ?? []} nets={nets} />
+          <LeakCard />
           <div className="card">
             <div className="card-head"><h2>{t("各主机最近一次结果")}</h2></div>
             {hosts.length === 0 ? <Empty icon={<Gauge />} title={t("还没有主机")} /> : (

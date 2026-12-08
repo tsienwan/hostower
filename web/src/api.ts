@@ -316,6 +316,8 @@ export const api = {
   speedClientRun: (host: string, install: boolean, direct?: { hosts: string[]; port: number; sizeMb: number }) =>
     call<{ request: Req; direct?: { port: number; tokens: Record<string, string> } }>("POST", "/speedtest/client/run", { host, install, direct: !!direct, ...direct }),
   speedClientNets: (lang: string) => call<{ enabled: boolean; nets?: Record<string, SpeedGeo> }>("GET", `/speedtest/client/nets?lang=${encodeURIComponent(lang)}`),
+  leakStart: () => call<LeakStart>("POST", "/leak/start"),
+  leakResult: (lang: string) => call<LeakResult>("GET", `/leak/result?lang=${encodeURIComponent(lang)}`),
   speedClientResult: (request: string, measure: SpeedClientMeasure) => call<{ ok: boolean }>("PUT", "/speedtest/client/result", { request, measure }),
   speedtestCheck: (hosts: string[]) => call<{ hosts: { host: string; curl: boolean; trace: boolean; error?: string }[] }>("POST", "/speedtest/check", { hosts }),
   oidc: () => call<OIDCView>("GET", "/auth/oidc"),
@@ -558,6 +560,8 @@ export interface SpeedTransfer { bytes: number; ms: number; ttfb?: number; bps: 
 export interface SpeedHop { n: number; ip?: string; ms?: number; net?: string; sent?: number; lost?: number }
 export interface SpeedRoute { target: string; name?: string; dir?: "return"; hops: SpeedHop[]; nets: string[]; line?: string; error?: string }
 /** 节点地区：第三方查询服务给的文字，只按纯文本显示。 */
+export interface LeakStart { ip: string; port: number; seconds: number; proxy: boolean; container: boolean; geo: boolean; stunError?: string }
+export interface LeakResult { ip: string; sources: string[]; geo?: Record<string, SpeedGeo>; service?: string; geoError?: string }
 export interface SpeedGeo { country?: string; cc?: string; region?: string; city?: string; isp?: string; as?: string; net?: string }
 export interface SpeedGeoView { enabled: boolean; service: string; hops?: Record<string, SpeedGeo>; routes?: SpeedRoute[]; error?: string }
 export interface SpeedTarget { name: string; target: string }

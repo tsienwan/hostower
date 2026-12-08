@@ -13,6 +13,7 @@ Les problèmes les plus courants et quelques conseils pour connecter des hôtes,
 - [Collecteur avancé](#collecteur-avancé)
 - [Quotas de trafic](#quotas-de-trafic)
 - [Alertes de ressources](#alertes-de-ressources)
+- [Test de débit et détection de fuites](#test-de-débit-et-détection-de-fuites)
 - [Mettre à jour Hostower](#mettre-à-jour-hostower)
 
 ---
@@ -570,6 +571,19 @@ Hostower se fonde sur les échantillons qu'il collecte déjà ; il n'exécute ri
 Un seul passage sous 90 % remet le compteur à zéro. Une fois l'alerte envoyée, le même problème n'est plus signalé tant que l'utilisation n'est pas redescendue (disque sous 85 %, mémoire et CPU sous 80 %) et restée ainsi 5 minutes ; une notification de retour à la normale part alors. Rien n'est évalué pendant qu'un hôte est hors ligne, et redémarrer le panneau ne renvoie pas les alertes encore en cours. Ces seuils sont fixes et ne peuvent pas être modifiés.
 
 Les notifications partent vers les canaux abonnés à « Disque presque plein », « Utilisation de la mémoire élevée » et « Utilisation du CPU élevée ». Les canaux existants sont cochés automatiquement lors de la mise à jour ; décochez-les dans « Paramètres → Notifications et bot » si vous n'en voulez pas.
+
+---
+
+## Test de débit et détection de fuites
+
+### La détection de fuites indique pour WebRTC « Le port STUN du panneau n'a reçu aucune requête de cet appareil ». Que faire ?
+
+Pendant la vérification, le panneau ouvre le port UDP 3478 pendant une minute et répond aux requêtes STUN du navigateur, ce qui révèle l'adresse publique obtenue par WebRTC. Si aucune requête n'est arrivée, deux cas sont possibles :
+
+- Le client proxy a bloqué l'UDP de WebRTC. Rien ne fuit alors, vous pouvez laisser ainsi.
+- Le port UDP 3478 du panneau n'est pas joignable de l'extérieur. Autorisez `3478/udp` dans le pare-feu de l'hôte qui fait tourner le panneau ; si le panneau tourne dans un conteneur, ajoutez aussi `"3478:3478/udp"` aux `ports` de `compose.yaml`. Si le domaine du panneau passe par le proxy Cloudflare (nuage orange), l'UDP ne passe pas et cette vérification est impossible.
+
+L'adresse de sortie est l'adresse source que le panneau voit sur la connexion : elle ne représente ce que voient les sites que si le panneau est lui aussi ouvert via le proxy.
 
 ---
 

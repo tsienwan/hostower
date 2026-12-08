@@ -172,6 +172,59 @@ const dict: Record<string, string> = {
     "Chaque saut est sondé {n} fois ; les « pertes » sont les sondes restées sans réponse. Des pertes à un saut intermédiaire mais pas aux suivants indiquent le plus souvent que ce routeur limite son débit de réponses, pas une perte réelle ; le problème ne se situe sur un tronçon que si les pertes persistent de ce saut jusqu’au dernier.",
   "最后一跳没有到达这台设备：家用路由器和运营商的地址常常不回应探测，前面的节点和线路仍然可以看。":
     "Le dernier saut n’atteint pas cet appareil : les adresses des routeurs domestiques et des opérateurs ignorent souvent les sondes ; les nœuds précédents et la ligne restent consultables.",
+  // 泄露检测
+  "出口地址":
+    "Adresse de sortie",
+  "面板看到的是本机或内网地址 {ip}，看不出这台设备从哪里上网。":
+    "Le panneau voit une adresse locale ou privée {ip} : impossible de savoir d'où cet appareil se connecte.",
+  "面板看到的来源地址是 {ip}。":
+    "Le panneau voit l'adresse source {ip}.",
+  "在测速页打开节点地区查询，就能看出它在哪里。":
+    "Activez la recherche de localisation des nœuds sur la page Test de débit pour savoir où elle se trouve.",
+  "面板看到的来源地址 {ip} 在中国：访问面板没有走代理，或者代理客户端把面板的域名设成了直连。":
+    "L'adresse source {ip} vue par le panneau est en Chine : le panneau a été ouvert sans passer par le proxy, ou le client proxy envoie le domaine du panneau en direct.",
+  "网站看到的是不是这个地址取决于代理规则：被代理的网站看到的是代理的出口地址。":
+    "Que les sites voient cette adresse dépend de vos règles de proxy : les sites passant par le proxy voient l'adresse de sortie du proxy.",
+  "网页还能读到这台设备的内网地址 {ips}。":
+    "Les pages web peuvent aussi lire l'adresse privée {ips} de cet appareil.",
+  "浏览器关掉了 WebRTC，不会从这里泄露地址。":
+    "WebRTC est désactivé dans ce navigateur : aucune adresse ne fuit par là.",
+  "面板打不开 UDP {port} 端口：{err}":
+    "Le panneau ne peut pas ouvrir le port UDP {port} : {err}",
+  "WebRTC 暴露了 {ips}，和面板看到的来源地址不一样：网页里的脚本能拿到它。":
+    "WebRTC expose {ips}, différente de l'adresse source vue par le panneau : les scripts d'une page web peuvent la lire.",
+  "在代理客户端里打开 TUN 模式让 UDP 也走代理，或者在浏览器里装防 WebRTC 泄露的扩展。":
+    "Activez le mode TUN dans votre client proxy pour que l'UDP passe aussi par le proxy, ou installez une extension anti-fuite WebRTC dans le navigateur.",
+  "WebRTC 拿到的公网地址也是 {ip}，没有绕开代理。":
+    "L'adresse publique obtenue par WebRTC est aussi {ip} : il ne contourne pas le proxy.",
+  "面板的 STUN 端口没收到这台设备的请求。":
+    "Le port STUN du panneau n'a reçu aucune requête de cet appareil.",
+  "可能是代理客户端拦下了 WebRTC 的 UDP（这样不会泄露），也可能是从外面连不上面板的 UDP {port} 端口：要在防火墙放行 {port}/udp。":
+    "Soit le client proxy a bloqué l'UDP de WebRTC (rien ne fuit alors), soit le port UDP {port} du panneau n'est pas joignable de l'extérieur : autorisez {port}/udp dans le pare-feu.",
+  "面板跑在容器里时，还要把 {port}/udp 映射出来（在 compose 的 ports 里加上“{port}:{port}/udp”）。":
+    "Si le panneau tourne dans un conteneur, publiez aussi {port}/udp (ajoutez « {port}:{port}/udp » aux ports de compose).",
+  "时区 {zone}（{off}），语言 {langs}。":
+    "Fuseau horaire {zone} ({off}), langues {langs}.",
+  "时区和语言":
+    "Fuseau horaire et langue",
+  "出口在 {where}，但这台设备的时区或首选语言指向中国大陆，网站能据此猜出你在哪里。":
+    "La sortie est à {where}, mais le fuseau horaire ou la langue préférée de cet appareil indique la Chine continentale : les sites peuvent en déduire où vous êtes.",
+  "需要的话，给专用的浏览器单独设置时区和语言。":
+    "Au besoin, réglez le fuseau horaire et la langue séparément dans un navigateur dédié.",
+  "和出口地区没有明显的矛盾。":
+    "Pas de contradiction évidente avec la localisation de sortie.",
+  "注意":
+    "Attention",
+  "泄露":
+    "Fuite",
+  "这台设备的泄露检测":
+    "Détection de fuites pour cet appareil",
+  "正在检测…":
+    "Vérification…",
+  "开始检测":
+    "Lancer la vérification",
+  "看正在用面板的这台设备，有没有在代理之外露出真实位置：面板看到的出口地址、WebRTC 拿到的公网地址、浏览器的时区和语言。检测时面板会临时开放 UDP {port} 端口一分钟。":
+    "Vérifie si l'appareil sur lequel vous utilisez le panneau révèle sa position réelle hors du proxy : l'adresse de sortie vue par le panneau, l'adresse publique obtenue par WebRTC, ainsi que le fuseau horaire et la langue du navigateur. Pendant la vérification, le panneau ouvre le port UDP {port} pendant une minute.",
 };
 
 export default dict;
