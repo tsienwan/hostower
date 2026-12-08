@@ -4,6 +4,13 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.11.0
+
+### New features
+
+- The Speed test page has a new "Leak check for this device": it checks whether the device you're using the panel on reveals its real location outside the proxy — the exit address the panel sees and where it is, the public address WebRTC gets (flagged as a leak when it differs from the exit address), and the browser's time zone and language (flagged when the exit is outside mainland China but the time zone or language points there). Each item has a verdict label and advice.
+- The WebRTC check uses a STUN responder built into the panel, which opens UDP port 3478 for one minute only after you click "Start check". To use it, allow `3478/udp` in the firewall of the host the panel runs on; when the panel runs in a container, also add `"3478:3478/udp"` to `ports` in `compose.yaml`.
+
 ## v0.10.4
 
 ### Improvements
