@@ -4,6 +4,21 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.12.0
+
+### New features
+
+- Notifications gain "Certificate expiring": one reminder each at 14, 7, 3 and 1 days left and once when a site certificate has expired. The panel looks at the site certificates on every host every 12 hours, and skips the check when no channel subscribes to this event.
+- The host detail page has a new "Logins" card: who is logged in now, recent logins, and the source addresses with the most failed SSH logins in the last 24 hours.
+- A Prometheus metrics endpoint, `GET /metrics`: host up/down, CPU, memory, disk, traffic and per-container usage. It is authenticated with its own read-only token, issued and revoked under Settings → Security; that token cannot reach any other endpoint.
+- Backup and restore for the panel itself: `hostower backup` packs the database, master key, audit log and terminal recordings into one passphrase-encrypted file without stopping the panel; `hostower restore` restores from it, for moving to another machine. The passphrase is stored nowhere: lose it and the backup cannot be restored. See the FAQ for usage.
+
+### Improvements
+
+- The panel opens faster the first time: pages load on demand, and the first screen downloads over 40% less script.
+- The app catalog follows upstream releases: Antigravity CLI 1.5.27, Claude Code 2.1.337, Codex 0.175.0, DeepSeek Harness 0.2.2-rc.5, OpenClaw 2026.12.7, LiteLLM 1.113.1, Lumibox 0.1.6, New API 1.0.0-rc.52, Ollama 0.40.21, Open WebUI 0.14.0.
+- Four catalog apps move to a new major version: n8n 3.5.5, MariaDB 12.3, PostgreSQL 19, Hermes Agent 1.0.0. n8n and MariaDB migrate their data automatically on first start after the update and cannot go back afterwards, so back up first. **An installed PostgreSQL 18 cannot be updated to 19 in one click** (the data directories are incompatible), and its settings can no longer be changed from the panel; the instance keeps running, and upgrading takes `pg_upgrade` or an export and import into a fresh 19.
+
 ## v0.11.0
 
 ### New features
