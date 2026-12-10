@@ -8,6 +8,9 @@ const dict: Record<string, string> = {
     "Télécharge le programme publié par l’amont (figé sur cette version et mis en place seulement après vérification de son SHA-512), sans sudo : ",
   "用上游自己的安装脚本（固定在这个版本上，核对内容后才运行）装进登录账号的目录：":
     "Installé avec le script d'installation de l'amont (figé sur cette version et vérifié avant exécution) dans le répertoire du compte de connexion : ",
+  "必填，例如 {name}": "Obligatoire, par exemple {name}",
+  "列表里是常用的几个，随 Hostower 的版本更新；没有你要的就直接输入模型名，以供应商的文档为准。": "La liste contient quelques modèles courants et suit les versions de Hostower. Si le vôtre n’y figure pas, saisissez directement son nom tel qu’il apparaît dans la documentation du fournisseur.",
+  "直接输入模型名，以供应商的文档为准。": "Saisissez le nom du modèle tel qu’il apparaît dans la documentation du fournisseur.",
 };
 
 export default dict;

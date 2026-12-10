@@ -8,6 +8,9 @@ const dict: Record<string, string> = {
     "Lädt das vom Upstream-Projekt veröffentlichte Programm herunter (auf diese Version festgelegt und erst nach geprüfter SHA-512 abgelegt), ohne sudo: ",
   "用上游自己的安装脚本（固定在这个版本上，核对内容后才运行）装进登录账号的目录：":
     "Wird mit dem Installationsskript des Upstream-Projekts (auf diese Version festgelegt und vor der Ausführung geprüft) in das Verzeichnis des Anmeldekontos installiert: ",
+  "必填，例如 {name}": "Pflichtfeld, zum Beispiel {name}",
+  "列表里是常用的几个，随 Hostower 的版本更新；没有你要的就直接输入模型名，以供应商的文档为准。": "Die Liste enthält einige gängige Modelle und wird mit den Hostower-Versionen aktualisiert. Fehlt Ihres, geben Sie den Modellnamen einfach so ein, wie er in der Dokumentation des Anbieters steht.",
+  "直接输入模型名，以供应商的文档为准。": "Geben Sie den Modellnamen so ein, wie er in der Dokumentation des Anbieters steht.",
 };
 
 export default dict;

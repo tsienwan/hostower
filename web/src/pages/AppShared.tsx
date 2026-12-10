@@ -76,12 +76,18 @@ export function AIConfigForm({ ai, value, onChange, known, onKnown, current, log
   // 必须填模型：Codex 的自定义供应商；DeepSeek Harness 的第三方提供商（模型就是默认模型）。
   // OpenClaw 和 Hermes Agent 的模型就是默认模型，也必须填。
   const agentKind = ai.kind === "openclaw" || ai.kind === "hermes";
-  const modelRequired = (prov.custom && ai.kind === "codex") || (ai.kind === "dsh" && prov.id !== "deepseek") || agentKind;
+  const needsModel = (p: typeof prov) => (!!p.custom && ai.kind === "codex") || (ai.kind === "dsh" && p.id !== "deepseek") || agentKind;
+  const modelRequired = needsModel(prov);
+  // 换供应商：必须填模型、又有预置的，先填上第一个当默认，免得卡在“必填”上；可以再改成别的或手输。
+  const pickProvider = (id: string) => {
+    const p = ai.providers.find((x) => x.id === id);
+    onChange({ provider: id, secret: value.secret, api: p?.apis?.[0], model: p && needsModel(p) ? p.models?.[0] : undefined });
+  };
   return (
     <div className="col" style={{ gap: 12 }}>
       <div className="form-grid">
         <div className="field"><label htmlFor="ai-prov">{t("模型供应商")}</label>
-          <Select id="ai-prov" value={prov.id} onChange={(id) => onChange({ provider: id, secret: value.secret, api: ai.providers.find((p) => p.id === id)?.apis?.[0] })}
+          <Select id="ai-prov" value={prov.id} onChange={pickProvider}
             options={ai.providers.map((p) => ({ value: p.id, label: ts(p.title) }))} />
           {prov.note && <span className="hint">{ts(prov.note)}</span>}
         </div>
@@ -101,7 +107,8 @@ export function AIConfigForm({ ai, value, onChange, known, onKnown, current, log
         </div>
         <div className="field"><label htmlFor="ai-model">{t("模型")}</label>
           <Combo id="ai-model" mono value={value.model ?? ""} onChange={(v) => set({ model: v.trim() })} options={prov.models ?? []}
-            placeholder={modelRequired ? t("必填") : t("留空用工具的默认模型")} />
+            placeholder={modelRequired ? (prov.models?.[0] ? t("必填，例如 {name}", { name: prov.models[0] }) : t("必填")) : t("留空用工具的默认模型")} />
+          <span className="hint">{(prov.models?.length ?? 0) > 0 ? t("列表里是常用的几个，随 Hostower 的版本更新；没有你要的就直接输入模型名，以供应商的文档为准。") : t("直接输入模型名，以供应商的文档为准。")}</span>
           {ai.kind === "dsh" && prov.id !== "deepseek" && <span className="hint">{t("作为默认模型；运行时还可以在 dsh 里切换。")}</span>}
           {agentKind && <span className="hint">{t("作为默认模型，合并进它自己的配置里，别的设置不动。")}</span>}
         </div>
