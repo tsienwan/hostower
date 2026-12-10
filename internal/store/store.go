@@ -289,6 +289,15 @@ CREATE TABLE schedules (
 	body TEXT NOT NULL
 );
 `,
+	// v23：哪些主机开了 SSH 短期证书登录。state 是 on 或 leaving（正在停用，等用密钥登录成功才删掉这一行）。
+	`
+CREATE TABLE ssh_cert_hosts (
+	host  TEXT PRIMARY KEY,
+	state TEXT NOT NULL,
+	at    TEXT NOT NULL,
+	who   TEXT NOT NULL
+);
+`,
 }
 
 // SchemaVersion 是当前代码认识的结构版本。

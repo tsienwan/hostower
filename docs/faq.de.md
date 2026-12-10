@@ -676,6 +676,16 @@ Unter Einstellungen → Sicherheit → Audit-Weiterleitung syslog oder Webhook w
 
 Ein nicht erreichbarer Empfänger beeinträchtigt das Panel nicht: Die Einträge sammeln sich und werden danach der Reihe nach gesendet (derselbe Eintrag kann zweimal ankommen; anhand von `seq` deduplizieren). Gesendet werden nur Einträge ab dem Einschalten, nie die Historie. UDP, TCP und `http://` sind unverschlüsselt und nur im internen Netz oder durch einen Tunnel zu verwenden.
 
+### Wie vermeide ich langlebige Schlüssel auf meinen Hosts? (Kurzlebige SSH-Zertifikate)
+
+Klicken Sie im Tab „Netzwerk“ des Hosts auf der Karte „SSH-Anmeldung“ auf „Kurzlebige Zertifikate einschalten“. Das ist eine Anfrage, die Sie genehmigen: Sie schreibt den öffentlichen Schlüssel des Signaturschlüssels des Panels (CA) auf den Host und lässt sshd ihm vertrauen. Danach signiert das Panel bei jeder Anmeldung an diesem Host ein Zertifikat, das 5 Minuten gilt, und verwirft es anschließend.
+
+- Klicken Sie nach Ausführung der Anfrage auf „Neu verbinden“; die Karte zeigt „Kurzlebiges Zertifikat“, wenn es verwendet wird. Steht dort, dass die Anmeldung noch den Schlüssel nutzte, wird daneben angezeigt, warum das Zertifikat nicht akzeptiert wurde.
+- Das Panel kann sich nicht aussperren: Wird das Zertifikat nicht akzeptiert, fällt es auf den alten Schlüssel zurück.
+- Sobald das Zertifikat verwendet wird, können Sie mit „Alten Schlüssel entfernen“ den Schlüssel aus `authorized_keys` des Hosts löschen; lassen Sie ihn stehen, wenn Sie eine Rückfallmöglichkeit möchten. Nach dem Entfernen ist der Signaturschlüssel des Panels der einzige Zugang zu diesem Host – er liegt im Datenverzeichnis, sichern Sie es.
+- Voraussetzungen: OpenSSH 8.2 oder neuer auf dem Host, ein Anmeldekonto, das root ist oder sudo ohne Passwort hat, und eine genaue Uhr. Der Host, auf dem das Panel selbst läuft, nutzt kein SSH und kann dies nicht verwenden.
+- Zum Ausschalten klicken Sie auf „Kurzlebige Zertifikate ausschalten“. Das Panel schaltet erst wirklich ab, nachdem eine Anmeldung mit dem Schlüssel gelungen ist.
+
 ### Wie sichere ich das Panel oder ziehe es auf eine andere Maschine um?
 
 Führen Sie auf dem Server `hostower backup` aus und geben Sie auf Nachfrage zweimal eine Passphrase ein (mindestens 10 Zeichen; die Eingabe wird nicht angezeigt):

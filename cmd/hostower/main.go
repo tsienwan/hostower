@@ -275,7 +275,7 @@ func serve(args []string) error {
 	gw, err := gateway.New(gateway.Options{
 		Build: build, SourceRepo: updateRepo, Restart: restartFn,
 		Version: version, Dev: cfg.Dev, PublicURL: cfg.PublicURL, AltOrigins: altOrigins, TrustProxy: cfg.TLSMode == "proxy",
-		Kernel: a.Kernel, Auth: authSvc, Sampler: sampler, Secrets: a.Secrets,
+		Kernel: a.Kernel, Auth: authSvc, Sampler: sampler, Secrets: a.Secrets, SSHCert: a.SSHCert,
 		Snippets: a.Snippets, Reload: a.Reload, SaveHost: a.SaveHost, DeleteHost: a.DeleteHost, SaveSnippet: a.SaveSnippet, DeleteSnippet: a.DeleteSnippet, Executors: a.Executors,
 		Panel: a.Panel, SavePanel: a.SavePanel, Started: a.Started, Self: self.Status, Update: updater, Notify: a.Notify, AuditFwd: a.AuditFwd, Speedtest: speed, OIDC: oidcSvc, AuditArchiveDir: archiveDir, DB: a.DB, Web: web.FS(), Log: log,
 	})

@@ -369,6 +369,8 @@ export const api = {
   hostLogins: (host: string) => call<HostLogins>("GET", `/hosts/${encodeURIComponent(host)}/logins`),
   hostNetwork: (host: string) => call<NetworkView>("GET", `/hosts/${encodeURIComponent(host)}/network`),
   hostPing: (host: string, b: { hide: boolean; preview?: boolean }) => call<AppPlanResult>("POST", `/hosts/${encodeURIComponent(host)}/ping`, b),
+  hostSSHCert: (host: string) => call<SSHCertStatus>("GET", `/hosts/${encodeURIComponent(host)}/sshcert`),
+  hostSSHCertAction: (host: string, b: { action: SSHCertAction; preview?: boolean }) => call<AppPlanResult>("POST", `/hosts/${encodeURIComponent(host)}/sshcert`, b),
   hostFirewall: (host: string, b: { action: "setup" | "allow" | "remove"; tool?: string; ports: NetPort[]; preview?: boolean }) => call<AppPlanResult>("POST", `/hosts/${encodeURIComponent(host)}/firewall`, b),
   hostSites: (host: string, b: { action: "add" | "update" | "remove" | "install-caddy" | "install-nginx" | "start-caddy" | "start-nginx" | "uninstall-caddy" | "uninstall-nginx"; purge?: boolean; preview?: boolean } & Partial<SiteForm>) => call<AppPlanResult>("POST", `/hosts/${encodeURIComponent(host)}/sites`, b),
   hostCerts: (host: string, b: { action: "dry-run" | "renew" | "force"; name?: string; preview?: boolean }) => call<AppPlanResult>("POST", `/hosts/${encodeURIComponent(host)}/certs`, b),
@@ -736,6 +738,24 @@ export interface AuditForwardView { kind: "" | "syslog" | "webhook" | string; pr
 /** 定时任务。cron、tz、hosts、command 是它的内容；预先批准绑定到 digest。 */
 export interface ScheduleBody { name: string; cron: string; tz: string; hosts: string[]; command: string; enabled: boolean }
 export interface ScheduleApproval { digest: string; by: string; byId: string; at: string; devBypass?: boolean }
+export type SSHCertAction = "enable" | "disable" | "dropkey" | "restorekey";
+
+/** 一台主机的 SSH 短期证书登录：开没开、最近一次登录用的是证书还是密钥。 */
+export interface SSHCertStatus {
+  supported: boolean;
+  reason?: string;
+  /** 空是没开；leaving 是正在停用（等用密钥登录成功才真正关掉）。 */
+  state: "" | "on" | "leaving";
+  at?: string;
+  by?: string;
+  /** 最近一次登录用的；空表示面板启动后还没登录过这台主机。 */
+  method: "" | "cert" | "key";
+  certError?: string;
+  authAt?: string;
+  fingerprint?: string;
+  minutes: number;
+}
+
 export interface ScheduleView extends ScheduleBody {
   id: string; createdBy: string; createdAt: string; updatedAt: string; approved?: ScheduleApproval;
   lastRun?: string; lastRequest?: string; lastNote?: string;

@@ -89,6 +89,23 @@ const dict: Record<string, string> = {
   "让 {a} 恢复回应 ping": "{a} antwortet wieder auf Ping",
   "登录账号不是 root，也没有 sudo：改不了内核参数": "Das Anmeldekonto ist nicht root und hat kein sudo: Kernelparameter lassen sich nicht ändern",
   "这台主机的不回应 ping 不是 Hostower 设的：请在主机上找到设置它的地方（/etc/sysctl.conf 或 /etc/sysctl.d）改回去": "Dass dieser Host nicht auf Ping antwortet, wurde nicht von Hostower gesetzt: Die Stelle auf dem Host suchen (/etc/sysctl.conf oder /etc/sysctl.d) und dort zurückstellen",
+  "给 {a} 开启 SSH 短期证书登录": "Kurzlebige SSH-Zertifikate für {a} einschalten",
+  "停用 {a} 的 SSH 短期证书登录": "Kurzlebige SSH-Zertifikate für {a} ausschalten",
+  "从 {a} 上移除原来的 SSH 密钥": "Alten SSH-Schlüssel von {a} entfernen",
+  "把原来的 SSH 密钥加回 {a}": "Alten SSH-Schlüssel wieder auf {a} hinzufügen",
+  "这是面板自己所在的主机，命令直接在本机执行，不经过 SSH": "Dies ist der Host, auf dem das Panel selbst läuft; Befehle werden lokal ausgeführt, nicht über SSH",
+  "这台主机不是用 SSH 连接的": "Dieser Host ist nicht über SSH verbunden",
+  "SSH 执行器不可用": "Der SSH-Executor ist nicht verfügbar",
+  "这台主机没有开启短期证书登录": "Kurzlebige Zertifikate sind für diesen Host nicht eingeschaltet",
+  "要先用证书连上这台主机，才能移除原来的密钥：开启之后点“重新连接”，确认当前用的是证书": "Verbinden Sie sich zuerst mit einem Zertifikat mit diesem Host, bevor Sie den alten Schlüssel entfernen: Nach dem Einschalten auf „Neu verbinden“ klicken und prüfen, dass das Zertifikat verwendet wird",
+  "不认识的操作": "Unbekannte Aktion",
+  "生成签发密钥失败：{a}": "Signaturschlüssel konnte nicht erzeugt werden: {a}",
+  "保存失败：{a}": "Speichern fehlgeschlagen: {a}",
+  "这是 SSH 短期证书的签发密钥，不能在这里删除": "Dies ist der Signaturschlüssel für kurzlebige SSH-Zertifikate und kann hier nicht gelöscht werden",
+  "主机没有接受证书：它还不信任面板的 CA，或者主机的时钟和面板差得太多（证书只有几分钟有效）": "Der Host hat das Zertifikat nicht akzeptiert: Er vertraut der Panel-CA noch nicht, oder seine Uhr weicht zu stark von der des Panels ab (ein Zertifikat gilt nur wenige Minuten)",
+  "面板还没有签发密钥": "Das Panel hat noch keinen Signaturschlüssel",
+  "生成 SSH 短期证书的签发密钥": "Signaturschlüssel für kurzlebige SSH-Zertifikate erzeugen",
+  "开启 {a} 的 SSH 短期证书登录": "Kurzlebige SSH-Zertifikate für {a} einschalten",
 };
 
 export default dict;

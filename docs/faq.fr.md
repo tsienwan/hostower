@@ -676,6 +676,16 @@ Dans Paramètres → Sécurité → Transfert de l’audit, choisissez syslog ou
 
 Un récepteur injoignable n’affecte en rien le fonctionnement du panneau : les enregistrements s’accumulent puis sont envoyés dans l’ordre à son retour (un même enregistrement peut arriver deux fois ; dédupliquez sur `seq`). Seuls les enregistrements écrits après l’activation sont envoyés, jamais l’historique. UDP, TCP et `http://` ne sont pas chiffrés : à n’utiliser que sur un réseau interne ou dans un tunnel.
 
+### Comment éviter de laisser une clé de longue durée sur mes hôtes ? (Certificats SSH de courte durée)
+
+Dans l'onglet Réseau de l'hôte, cliquez sur « Activer les certificats de courte durée » dans la carte « Connexion SSH ». C'est une requête que vous approuvez : elle écrit sur l'hôte la clé publique de la clé de signature du panneau (CA) et fait en sorte que sshd lui fasse confiance. Ensuite, à chaque connexion à cet hôte, le panneau signe un certificat valable 5 minutes, puis le jette.
+
+- Une fois la requête exécutée, cliquez sur « Reconnecter » ; la carte affiche « Certificat de courte durée » quand il est utilisé. Si elle indique que la connexion a encore utilisé la clé, la raison du refus du certificat est affichée à côté.
+- Le panneau ne peut pas se retrouver bloqué : si le certificat n'est pas accepté, il revient à l'ancienne clé.
+- Une fois le certificat utilisé, vous pouvez cliquer sur « Retirer l'ancienne clé » pour la supprimer du fichier `authorized_keys` de l'hôte ; laissez-la si vous voulez une solution de repli. Après le retrait, la clé de signature du panneau est le seul moyen de se connecter à cet hôte : elle se trouve dans le répertoire de données, pensez à le sauvegarder.
+- Prérequis : OpenSSH 8.2 ou plus récent sur l'hôte, un compte de connexion root ou disposant de sudo sans mot de passe, et une horloge exacte. L'hôte sur lequel tourne le panneau ne passe pas par SSH et ne peut pas l'utiliser.
+- Pour désactiver, cliquez sur « Désactiver les certificats de courte durée ». Le panneau ne désactive réellement qu'après une connexion réussie avec la clé.
+
 ### Comment sauvegarder le panneau, ou le déplacer vers une autre machine ?
 
 Sur le serveur, lancez `hostower backup` et saisissez deux fois une phrase secrète à l'invite (10 caractères au minimum ; la saisie n'est pas affichée) :

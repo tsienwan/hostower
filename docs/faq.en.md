@@ -676,6 +676,16 @@ Under Settings → Security → Audit forwarding, choose syslog or Webhook, ente
 
 An unreachable receiver does not affect anything the panel does: records queue up and are sent in order once it is back (the same record may arrive twice; de-duplicate on `seq`). Only records written after you turn it on are sent, never the history. UDP, TCP and `http://` are not encrypted; use them only on an internal network or through a tunnel.
 
+### How do I avoid leaving a long-lived key on my hosts? (Short-lived SSH certificates)
+
+On the host's Network tab, click "Turn on short-lived certificates" on the "SSH login" card. This is a request you approve: it writes the public key of the panel's signing key (CA) to the host and makes sshd trust it. From then on, every time the panel logs in to that host it signs a certificate valid for 5 minutes and discards it afterwards.
+
+- Once the request has run, click "Reconnect"; the card shows "Short-lived certificate" when it is in use. If it says the login still used the key, the reason the certificate was not accepted is shown next to it.
+- The panel cannot lock itself out: if the certificate is not accepted, it falls back to the old key.
+- Once the certificate is in use you can click "Remove the old key" to delete it from the host's `authorized_keys`; leave it if you want a fallback. After removal, the panel's signing key is the only credential for that host — it lives in the data directory, so back it up.
+- Requirements: OpenSSH 8.2 or newer on the host, a login account that is root or has passwordless sudo, and an accurate host clock. The host the panel itself runs on does not go through SSH and cannot use this.
+- To turn it off, click "Turn off short-lived certificates". The panel only really turns it off after a login with the key has succeeded.
+
 ### How do I back up the panel, or move it to another machine?
 
 On the server, run `hostower backup` and enter a passphrase twice when prompted (at least 10 characters; it is not echoed):

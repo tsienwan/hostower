@@ -5,7 +5,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -38,6 +37,10 @@ type SSH struct {
 
 	mu    sync.Mutex
 	conns map[string]*sshConn
+	// auth 记每台主机最近一次登录用的是证书还是密钥（见 sshcert.go）。
+	auth map[string]AuthState
+	// caMu 保证签发密钥只生成一把。
+	caMu sync.Mutex
 }
 
 type sshConn struct {
@@ -51,7 +54,7 @@ const sshIdle = 2 * time.Minute
 
 // NewSSH 创建 SSH 执行器。主机公钥按“首次信任、之后固定”保存在数据库里。
 func NewSSH(sec *secrets.Store, db *sql.DB) *SSH {
-	s := &SSH{secrets: sec, db: db, conns: map[string]*sshConn{}}
+	s := &SSH{secrets: sec, db: db, conns: map[string]*sshConn{}, auth: map[string]AuthState{}}
 	go s.reap()
 	return s
 }
@@ -90,34 +93,51 @@ func (s *SSH) hostKeyCallback(hostName string) ssh.HostKeyCallback {
 	}
 }
 
+// dial 登录一台主机。开了证书登录的主机先用现签的短期证书；证书没通过就退回凭据里的密钥，
+// 所以主机上的 CA 还没装好、或者被人撤掉的时候，面板照样连得上，页面上会写明这次用的是哪一种。
 func (s *SSH) dial(ctx context.Context, h inventory.Host) (*ssh.Client, error) {
-	name, err := secrets.RefName(h.Credential)
-	if err != nil {
-		return nil, fmt.Errorf("主机 %s：%w", h.Name, err)
-	}
-	raw, err := s.secrets.Get(name)
+	cred, signer, err := s.credential(h)
 	if err != nil {
 		return nil, err
 	}
-	var cred SSHCredential
-	if err := json.Unmarshal(raw, &cred); err != nil {
-		return nil, fmt.Errorf("凭据 %s 的格式不是 SSH 凭据", name)
-	}
-	var signer ssh.Signer
-	if cred.Passphrase != "" {
-		signer, err = ssh.ParsePrivateKeyWithPassphrase([]byte(cred.PrivateKey), []byte(cred.Passphrase))
-	} else {
-		signer, err = ssh.ParsePrivateKey([]byte(cred.PrivateKey))
-	}
+	cert, _, err := s.CertHost(h.Name)
 	if err != nil {
-		return nil, fmt.Errorf("凭据 %s 里的私钥无法解析", name)
+		return nil, err
 	}
+	certErr := ""
+	if cert.State != "" {
+		cs, err := s.certSigner(h, cred.User)
+		if err == nil {
+			var client *ssh.Client
+			if client, err = s.handshake(ctx, h, cred.User, cs); err == nil {
+				s.noteAuth(h.Name, "cert", "")
+				return client, nil
+			}
+		}
+		if ctx.Err() != nil {
+			return nil, err
+		}
+		certErr = certErrText(err)
+	}
+	client, err := s.handshake(ctx, h, cred.User, signer)
+	if err != nil {
+		return nil, err
+	}
+	s.noteAuth(h.Name, "key", certErr)
+	if cert.State == CertLeaving {
+		// 用密钥登录成功了，才算真正停用：这之前一直留着证书这条路。
+		s.SetCertHost(h.Name, "", cert.By)
+	}
+	return client, nil
+}
+
+func (s *SSH) handshake(ctx context.Context, h inventory.Host, user string, signer ssh.Signer) (*ssh.Client, error) {
 	addr := h.Addr
 	if _, _, err := net.SplitHostPort(addr); err != nil {
 		addr = net.JoinHostPort(addr, "22")
 	}
 	cfg := &ssh.ClientConfig{
-		User:            cred.User,
+		User:            user,
 		Auth:            []ssh.AuthMethod{ssh.PublicKeys(signer)},
 		HostKeyCallback: s.hostKeyCallback(h.Name),
 		Timeout:         10 * time.Second,

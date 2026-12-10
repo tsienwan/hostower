@@ -89,6 +89,23 @@ const dict: Record<string, string> = {
   "让 {a} 恢复回应 ping": "Réactiver la réponse au ping sur {a}",
   "登录账号不是 root，也没有 sudo：改不了内核参数": "Le compte de connexion n’est pas root et n’a pas sudo : impossible de modifier les paramètres du noyau",
   "这台主机的不回应 ping 不是 Hostower 设的：请在主机上找到设置它的地方（/etc/sysctl.conf 或 /etc/sysctl.d）改回去": "L’absence de réponse au ping sur cet hôte ne vient pas de Hostower : trouvez où elle est définie sur l’hôte (/etc/sysctl.conf ou /etc/sysctl.d) et rétablissez-la",
+  "给 {a} 开启 SSH 短期证书登录": "Activer les certificats SSH de courte durée pour {a}",
+  "停用 {a} 的 SSH 短期证书登录": "Désactiver les certificats SSH de courte durée pour {a}",
+  "从 {a} 上移除原来的 SSH 密钥": "Retirer l'ancienne clé SSH de {a}",
+  "把原来的 SSH 密钥加回 {a}": "Remettre l'ancienne clé SSH sur {a}",
+  "这是面板自己所在的主机，命令直接在本机执行，不经过 SSH": "C'est l'hôte sur lequel tourne le panneau ; les commandes s'exécutent localement, sans passer par SSH",
+  "这台主机不是用 SSH 连接的": "Cet hôte n'est pas connecté par SSH",
+  "SSH 执行器不可用": "L'exécuteur SSH n'est pas disponible",
+  "这台主机没有开启短期证书登录": "Les certificats de courte durée ne sont pas activés pour cet hôte",
+  "要先用证书连上这台主机，才能移除原来的密钥：开启之后点“重新连接”，确认当前用的是证书": "Connectez-vous à cet hôte avec un certificat avant de retirer l'ancienne clé : après l'activation, cliquez sur « Reconnecter » et vérifiez que le certificat est utilisé",
+  "不认识的操作": "Action inconnue",
+  "生成签发密钥失败：{a}": "Impossible de générer la clé de signature : {a}",
+  "保存失败：{a}": "Échec de l'enregistrement : {a}",
+  "这是 SSH 短期证书的签发密钥，不能在这里删除": "C'est la clé de signature des certificats SSH de courte durée ; elle ne peut pas être supprimée ici",
+  "主机没有接受证书：它还不信任面板的 CA，或者主机的时钟和面板差得太多（证书只有几分钟有效）": "L'hôte n'a pas accepté le certificat : il ne fait pas encore confiance à la CA du panneau, ou son horloge est trop éloignée de celle du panneau (un certificat n'est valable que quelques minutes)",
+  "面板还没有签发密钥": "Le panneau n'a pas encore de clé de signature",
+  "生成 SSH 短期证书的签发密钥": "Générer la clé de signature des certificats SSH de courte durée",
+  "开启 {a} 的 SSH 短期证书登录": "Activer les certificats SSH de courte durée pour {a}",
 };
 
 export default dict;

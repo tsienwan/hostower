@@ -15,6 +15,7 @@ import { F2BDialog, LogDialog } from "./NetFail2ban";
 import { AllowDialog, PingDialog, SetupDialog } from "./NetFirewall";
 import { PlanDialog, ReqLink, TLSBadge, activeReq, kindLabel, portText, span } from "./NetShared";
 import { SiteDialog, SiteGuide } from "./NetSite";
+import { SSHCertCard } from "./SSHCert";
 
 export function NetworkPanel({ host }: { host: string }) {
   const t = useT();
@@ -120,6 +121,8 @@ export function NetworkPanel({ host }: { host: string }) {
           </div>
         </div>
       </div>
+
+      <SSHCertCard host={host} />
 
       <div className="card">
         <div className="card-head wrap">

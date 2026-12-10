@@ -275,6 +275,9 @@
 .ping-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
 .ping-row .ping-name { font-weight: 560; }
 .ping-row .hint { flex: 1; min-width: 220px; margin: 0; }
+/* 主机网络页的“SSH 登录”卡片：说明一段，下面一行是 CA 指纹 */
+.sshcert-fp { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-top: 10px; font-size: 12.5px; color: var(--text-3); }
+.sshcert-fp code { color: var(--text-2); word-break: break-all; }
 
 /* ---------- 定时任务 ---------- */
 .sched + .sched { margin-top: 14px; }

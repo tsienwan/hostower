@@ -89,6 +89,23 @@ const dict: Record<string, string> = {
   "让 {a} 恢复回应 ping": "Let {a} reply to ping again",
   "登录账号不是 root，也没有 sudo：改不了内核参数": "The login account is not root and has no sudo: kernel parameters cannot be changed",
   "这台主机的不回应 ping 不是 Hostower 设的：请在主机上找到设置它的地方（/etc/sysctl.conf 或 /etc/sysctl.d）改回去": "Ping replies on this host were not turned off by Hostower: find where it is set on the host (/etc/sysctl.conf or /etc/sysctl.d) and change it back there",
+  "给 {a} 开启 SSH 短期证书登录": "Turn on short-lived SSH certificates for {a}",
+  "停用 {a} 的 SSH 短期证书登录": "Turn off short-lived SSH certificates for {a}",
+  "从 {a} 上移除原来的 SSH 密钥": "Remove the old SSH key from {a}",
+  "把原来的 SSH 密钥加回 {a}": "Add the old SSH key back to {a}",
+  "这是面板自己所在的主机，命令直接在本机执行，不经过 SSH": "This is the host the panel itself runs on; commands run locally, not over SSH",
+  "这台主机不是用 SSH 连接的": "This host is not connected over SSH",
+  "SSH 执行器不可用": "The SSH executor is not available",
+  "这台主机没有开启短期证书登录": "Short-lived certificates are not turned on for this host",
+  "要先用证书连上这台主机，才能移除原来的密钥：开启之后点“重新连接”，确认当前用的是证书": "Connect to this host with a certificate before removing the old key: after turning certificates on, click \"Reconnect\" and check that the certificate is in use",
+  "不认识的操作": "Unknown action",
+  "生成签发密钥失败：{a}": "Could not generate the signing key: {a}",
+  "保存失败：{a}": "Could not save: {a}",
+  "这是 SSH 短期证书的签发密钥，不能在这里删除": "This is the signing key for short-lived SSH certificates and cannot be deleted here",
+  "主机没有接受证书：它还不信任面板的 CA，或者主机的时钟和面板差得太多（证书只有几分钟有效）": "The host did not accept the certificate: it does not trust the panel's CA yet, or its clock is too far from the panel's (a certificate is only valid for a few minutes)",
+  "面板还没有签发密钥": "The panel has no signing key yet",
+  "生成 SSH 短期证书的签发密钥": "Generate the signing key for short-lived SSH certificates",
+  "开启 {a} 的 SSH 短期证书登录": "Turn on short-lived SSH certificates for {a}",
 };
 
 export default dict;

@@ -157,9 +157,11 @@ type App struct {
 	DB        *sql.DB
 	Kernel    *kernel.Kernel
 	Secrets   *secrets.Store
-	sink      *audit.FileSink
-	snips     atomic.Pointer[map[string]*snippet.Snippet]
-	log       *slog.Logger
+	// SSHCert 是 SSH 执行器里管短期证书的那一部分，给网关读状态、改开关用。
+	SSHCert executor.CertAdmin
+	sink    *audit.FileSink
+	snips   atomic.Pointer[map[string]*snippet.Snippet]
+	log     *slog.Logger
 	// local 是本机执行器；这台机器上用不了或被关掉时是 nil。
 	local *executor.Local
 	// Notify 是通知中心：它是审计的一个外部副本接收端，也听内核的事件。
@@ -262,7 +264,9 @@ func Open(cfg Config, log *slog.Logger) (*App, error) {
 	alog := audit.Open(db, func(err error) { log.Error("审计外部副本写入失败", "err", err) }, a.sink, a.Notify, a.AuditFwd)
 	a.AuditFwd.Attach(alog)
 
-	execs := executor.Registry{"ssh": executor.NewSSH(a.Secrets, db)}
+	sshExec := executor.NewSSH(a.Secrets, db)
+	a.SSHCert = sshExec
+	execs := executor.Registry{"ssh": sshExec}
 	if a.local != nil {
 		// 本机执行器：命令以运行 Hostower 的账号执行，同样只能经内核到达。
 		execs["local"] = a.local

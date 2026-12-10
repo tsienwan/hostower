@@ -17,10 +17,10 @@ func (s *Server) listSecrets(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, "读取失败")
 		return
 	}
-	// 登录用的密钥（动态码）也在凭据存储里，审计外发的令牌也是，但它们不是给主机用的凭据：不列出来。
+	// 登录用的密钥（动态码）也在凭据存储里，审计外发的令牌、SSH 短期证书的签发密钥也是，但它们不是给主机用的凭据：不列出来。
 	list := all[:0]
 	for _, m := range all {
-		if !strings.HasPrefix(m.Name, "auth/") && !strings.HasPrefix(m.Name, "audit/") {
+		if !strings.HasPrefix(m.Name, "auth/") && !strings.HasPrefix(m.Name, "audit/") && !strings.HasPrefix(m.Name, "sshca/") {
 			list = append(list, m)
 		}
 	}
@@ -65,6 +65,11 @@ func (s *Server) deleteSecret(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name := r.URL.Query().Get("name")
+	if strings.HasPrefix(name, "sshca/") {
+		// 签发密钥删了，只剩证书这一条路的主机就连不上了。
+		writeErr(w, 400, "这是 SSH 短期证书的签发密钥，不能在这里删除")
+		return
+	}
 	if err := s.Secrets.Delete(name); err != nil {
 		writeErr(w, 500, "删除失败")
 		return

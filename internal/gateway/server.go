@@ -21,6 +21,7 @@ import (
 	"github.com/tsienwan/hostower/internal/apps"
 	"github.com/tsienwan/hostower/internal/auditfwd"
 	"github.com/tsienwan/hostower/internal/auth"
+	"github.com/tsienwan/hostower/internal/executor"
 	"github.com/tsienwan/hostower/internal/inventory"
 	"github.com/tsienwan/hostower/internal/kernel"
 	"github.com/tsienwan/hostower/internal/kernel/audit"
@@ -56,8 +57,10 @@ type Options struct {
 	Auth       *auth.Service
 	Sampler    *metrics.Sampler
 	Secrets    *secrets.Store
-	Snippets   func() map[string]*snippet.Snippet
-	Reload     func() error
+	// SSHCert 是 SSH 执行器里管短期证书的那一部分（读状态、改开关）；它不在主机上执行任何东西。
+	SSHCert  executor.CertAdmin
+	Snippets func() map[string]*snippet.Snippet
+	Reload   func() error
 	// 页面管理的主机。配置文件里的主机在这里是只读的。
 	SaveHost   func(h inventory.Host, create bool) error
 	DeleteHost func(name string) error
@@ -215,6 +218,8 @@ func (s *Server) Handler() http.Handler {
 	priv("GET /api/v1/hosts/{name}/logins", s.hostLogins)
 	priv("POST /api/v1/hosts/{name}/firewall", s.hostFirewall)
 	priv("POST /api/v1/hosts/{name}/ping", s.hostPing)
+	priv("GET /api/v1/hosts/{name}/sshcert", s.hostSSHCert)
+	priv("POST /api/v1/hosts/{name}/sshcert", s.hostSSHCertAction)
 	priv("GET /api/v1/audit-forward", s.auditFwdGet)
 	priv("PUT /api/v1/audit-forward", s.auditFwdPut)
 	priv("POST /api/v1/hosts/{name}/sites", s.hostSites)
