@@ -4,6 +4,28 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.14.0
+
+### New features
+
+- Scheduled tasks: create a task on the Schedules page with a time (five-field cron), a time zone, hosts and one command, and it is submitted automatically on time. It is classified and audited like a manual request. Saving is approving: for commands that change the host (L1, L2) you verify your identity once when saving, and from then on they run on time; read-only commands need no verification; forbidden operations (L3) cannot be scheduled. Changing the time, hosts or command asks you to verify again. Only the owner can create tasks.
+- When configuring an AI tool, the model suggestions now include each provider's newest models from a public model catalog, without waiting for a Hostower release. The panel only queries it when the configuration page is opened and neither needs nor uses your API key; if the catalog is unreachable, the built-in entries are used as before.
+
+### Improvements
+
+- The model field uses the same style as the other dropdowns, and you can type a model name that is not in the list; switching provider fills in a default model.
+- The built-in model names are updated to current models.
+- Checkboxes only toggle when you click the box or its text, not the empty space on the same row.
+- In the overview host table, the network bar sits on the same line as the memory and disk bars; on the environment page, the Action column of the tools table lines up with the Response column of the sites table.
+
+### Fixes
+
+- Changing a host's tier cleared the "Paused" notice at the top of the page.
+
+### Removed
+
+- "L2 needs two people": the switch had no UI and no start-up flag, so it never took effect; it is now removed from the code and the documentation.
+
 ## v0.13.0
 
 ### New features
