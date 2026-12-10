@@ -625,3 +625,26 @@ sudo cat data/initial-password   # 在 compose.yaml 所在的目錄執行
 ```
 
 登入後請盡快修改密碼，並新增 Passkey 或動態驗證碼。所有登入方式都遺失的話，在伺服器上執行 `hostower auth reset-password`。
+
+### 怎麼備份面板，或者把它搬到另一台機器？
+
+在伺服器上執行 `hostower backup`，依提示輸入兩遍通關密語（至少 10 個字元，輸入時不顯示）：
+
+```bash
+docker compose exec hostower hostower backup        # 用容器部署時在 compose.yaml 所在的目錄執行
+sudo -u hostower HOSTOWER_DATA=/var/lib/hostower hostower backup   # 直接執行二進位檔時，資料目錄換成你自己的
+```
+
+面板不用停。備份檔預設寫到資料目錄的 `panel-backups/` 下（`-o` 可以指定別的位置），裡面有資料庫、主金鑰、稽核的檔案副本和歸檔、終端機錄影；不想帶錄影就加 `--no-recordings`。整個檔案用通關密語加密，通關密語不存在任何地方，**弄丟了就還原不了**。備份檔加上通關密語等於全部主機憑證，兩樣要分開保管。
+
+搬到新機器：在新機器上裝好同一個版本或更新的版本，**先不要啟動**（或者先停掉），把備份檔複製過去，然後：
+
+```bash
+hostower restore hostower-20261201-030000.htbk
+```
+
+資料目錄裡已經有資料時它會拒絕，加 `--force` 才繼續：原來的資料挪進 `pre-restore-<時間>` 目錄，不刪除。還原完再啟動面板。備份來自更新的版本時還原不了，要先把程式升上去。
+
+換了存取位址（網域）的話，Passkey 是綁在舊網域上的，要用密碼登入後重新新增；被管主機不用動，SSH 憑證和主機公鑰都在備份裡。
+
+寫指令碼定時備份時，通關密語可以放在一個只有自己能讀的檔案裡，用 `--passphrase-file` 指向它。每次備份和還原都會寫進稽核。

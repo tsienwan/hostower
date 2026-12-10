@@ -625,3 +625,26 @@ sudo cat data/initial-password   # à lancer dans le répertoire qui contient co
 ```
 
 Après vous être connecté, changez le mot de passe et ajoutez une Passkey ou une application d'authentification dès que possible. Si toutes les méthodes de connexion sont perdues, lancez `hostower auth reset-password` sur le serveur.
+
+### Comment sauvegarder le panneau, ou le déplacer vers une autre machine ?
+
+Sur le serveur, lancez `hostower backup` et saisissez deux fois une phrase secrète à l'invite (10 caractères au minimum ; la saisie n'est pas affichée) :
+
+```bash
+docker compose exec hostower hostower backup        # avec un déploiement en conteneur, à lancer dans le répertoire de compose.yaml
+sudo -u hostower HOSTOWER_DATA=/var/lib/hostower hostower backup   # si vous lancez directement le binaire, remplacez par votre répertoire de données
+```
+
+Le panneau continue de fonctionner. Le fichier de sauvegarde est écrit par défaut dans `panel-backups/` du répertoire de données (`-o` permet de choisir un autre emplacement) et contient la base de données, la clé maîtresse, la copie fichier et les archives de l'audit, ainsi que les enregistrements de terminal ; ajoutez `--no-recordings` pour exclure les enregistrements. Le fichier entier est chiffré avec la phrase secrète, qui n'est stockée nulle part : **si vous la perdez, la sauvegarde ne peut pas être restaurée**. Le fichier de sauvegarde plus la phrase secrète équivalent à tous les identifiants des hôtes : conservez-les séparément.
+
+Pour passer à une nouvelle machine : installez-y la même version ou une version plus récente, **ne la démarrez pas encore** (ou arrêtez-la d'abord), copiez le fichier de sauvegarde, puis :
+
+```bash
+hostower restore hostower-20261201-030000.htbk
+```
+
+Si le répertoire de données contient déjà des données, la commande refuse ; ajoutez `--force` pour continuer : les données existantes sont déplacées dans un répertoire `pre-restore-<date>` au lieu d'être supprimées. Démarrez le panneau une fois la restauration terminée. Une sauvegarde issue d'une version plus récente ne peut pas être restaurée ; mettez d'abord le programme à jour.
+
+Si l'adresse d'accès (le domaine) change, les Passkeys sont liées à l'ancien domaine : connectez-vous avec le mot de passe et ajoutez-les de nouveau. Les hôtes gérés ne nécessitent aucun changement ; les identifiants SSH et les clés d'hôte sont dans la sauvegarde.
+
+Pour des sauvegardes planifiées par script, placez la phrase secrète dans un fichier que vous seul pouvez lire et indiquez-le avec `--passphrase-file`. Chaque sauvegarde et chaque restauration est inscrite dans l'audit.

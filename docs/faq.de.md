@@ -625,3 +625,26 @@ sudo cat data/initial-password   # im Verzeichnis mit der compose.yaml ausführe
 ```
 
 Ändern Sie nach der Anmeldung so bald wie möglich das Passwort und fügen Sie einen Passkey oder einen Authenticator hinzu. Wenn alle Anmeldemethoden verloren sind, führen Sie auf dem Server `hostower auth reset-password` aus.
+
+### Wie sichere ich das Panel oder ziehe es auf eine andere Maschine um?
+
+Führen Sie auf dem Server `hostower backup` aus und geben Sie auf Nachfrage zweimal eine Passphrase ein (mindestens 10 Zeichen; die Eingabe wird nicht angezeigt):
+
+```bash
+docker compose exec hostower hostower backup        # bei einer Container-Installation im Verzeichnis mit compose.yaml ausführen
+sudo -u hostower HOSTOWER_DATA=/var/lib/hostower hostower backup   # beim direkten Ausführen der Binärdatei das eigene Datenverzeichnis einsetzen
+```
+
+Das Panel läuft dabei weiter. Die Sicherungsdatei wird standardmäßig nach `panel-backups/` im Datenverzeichnis geschrieben (`-o` wählt einen anderen Ort) und enthält die Datenbank, den Hauptschlüssel, die Dateikopie und die Archive des Audits sowie Terminal-Aufzeichnungen; mit `--no-recordings` bleiben die Aufzeichnungen draußen. Die gesamte Datei ist mit der Passphrase verschlüsselt, die nirgends gespeichert wird: **Geht sie verloren, lässt sich die Sicherung nicht wiederherstellen**. Sicherungsdatei plus Passphrase entsprechen sämtlichen Host-Zugangsdaten, bewahren Sie beides getrennt auf.
+
+Umzug auf eine neue Maschine: Installieren Sie dort dieselbe oder eine neuere Version, **starten Sie sie noch nicht** (oder stoppen Sie sie zuerst), kopieren Sie die Sicherungsdatei hinüber und führen Sie dann aus:
+
+```bash
+hostower restore hostower-20261201-030000.htbk
+```
+
+Enthält das Datenverzeichnis bereits Daten, verweigert der Befehl; mit `--force` geht es weiter, und die vorhandenen Daten werden in ein Verzeichnis `pre-restore-<Zeit>` verschoben statt gelöscht. Starten Sie das Panel, wenn die Wiederherstellung abgeschlossen ist. Eine Sicherung aus einer neueren Version lässt sich nicht wiederherstellen; aktualisieren Sie zuerst das Programm.
+
+Ändert sich die Zugriffsadresse (Domain), sind Passkeys an die alte Domain gebunden: Melden Sie sich mit dem Passwort an und fügen Sie sie erneut hinzu. An den verwalteten Hosts ändert sich nichts; SSH-Zugangsdaten und Host-Schlüssel sind in der Sicherung enthalten.
+
+Für geplante Sicherungen per Skript legen Sie die Passphrase in eine Datei, die nur Sie lesen können, und geben sie mit `--passphrase-file` an. Jede Sicherung und jede Wiederherstellung wird im Audit festgehalten.

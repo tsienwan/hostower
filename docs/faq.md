@@ -625,3 +625,26 @@ sudo cat data/initial-password   # 在 compose.yaml 所在的目录执行
 ```
 
 登录后请尽快修改密码，并添加 Passkey 或动态码。所有登录方式都丢了的话，在服务器上运行 `hostower auth reset-password`。
+
+### 怎么备份面板，或者把它搬到另一台机器？
+
+在服务器上执行 `hostower backup`，按提示输入两遍口令（至少 10 个字符，输入时不显示）：
+
+```bash
+docker compose exec hostower hostower backup        # 用容器部署时在 compose.yaml 所在的目录执行
+sudo -u hostower HOSTOWER_DATA=/var/lib/hostower hostower backup   # 直接运行二进制时，数据目录换成你自己的
+```
+
+面板不用停。备份文件默认写到数据目录的 `panel-backups/` 下（`-o` 可以指定别的位置），里面有数据库、主密钥、审计的文件副本和归档、终端录像；不想带录像就加 `--no-recordings`。整个文件用口令加密，口令不存在任何地方，**丢了就恢复不了**。备份文件加上口令等于全部主机凭据，两样要分开保管。
+
+搬到新机器：在新机器上装好同一个版本或更新的版本，**先不要启动**（或者先停掉），把备份文件拷过去，然后：
+
+```bash
+hostower restore hostower-20261201-030000.htbk
+```
+
+数据目录里已经有数据时它会拒绝，加 `--force` 才继续：原来的数据挪进 `pre-restore-<时间>` 目录，不删除。恢复完再启动面板。备份来自更新的版本时恢复不了，要先把程序升上去。
+
+换了访问地址（域名）的话，Passkey 是绑在旧域名上的，要用密码登录后重新添加；被管主机不用动，SSH 凭据和主机公钥都在备份里。
+
+写脚本定时备份时，口令可以放在一个只有自己能读的文件里，用 `--passphrase-file` 指向它。每次备份和恢复都会写进审计。

@@ -62,6 +62,8 @@ const usage = `Hostower —— 自托管的多主机运维灯塔
   hostower secret set-ssh <名称> --user <用户> --key-file <私钥文件>
   hostower hostkey forget <主机>        清除固定的主机公钥
   hostower auth reset-password          重新生成所有者的密码（写进数据目录的 initial-password，并打开密码登录、吊销所有会话）
+  hostower backup [-o 文件]             把面板的数据（数据库、主密钥、审计、终端录像）备份成一个用口令加密的文件；面板不用停
+  hostower restore [--force] <备份文件> 从备份恢复（先停掉面板）；数据目录里已有数据时要加 --force，原来的数据挪到一边、不删
   hostower healthcheck                  容器健康检查
   hostower portal [--listen :9091] [--upstream http://authelia:9091] [--config /portal/portal.json]
                                         统一登录（Authelia）的 Hostower 登录界面：界面由它提供，其余请求转给 Authelia
@@ -79,6 +81,7 @@ const usage = `Hostower —— 自托管的多主机运维灯塔
   HOSTOWER_TLS=proxy        声明前面有一层终结 TLS 的反向代理
   HOSTOWER_SESSION_MINUTES  登录会话时长（分钟，默认 720）
   HOSTOWER_ADMIN_USER       首次启动时创建的所有者用户名（默认 admin；登录后可以在“设置 → 安全”里改）
+  HOSTOWER_BACKUP_PASSPHRASE 备份和恢复用的口令（不设置时在终端里输入，或用 --passphrase-file）
   HOSTOWER_MASTER_KEY_FILE  主密钥文件（凭据加密用，不进数据库）；不设置时用数据目录里自动生成的 master_key
 `
 
@@ -106,6 +109,10 @@ func main() {
 		err = hostkeyCmd(args)
 	case "auth":
 		err = authCmd(args)
+	case "backup":
+		err = backupCmd(args)
+	case "restore":
+		err = restoreCmd(args)
 	case "healthcheck":
 		err = healthcheck()
 	case "portal":

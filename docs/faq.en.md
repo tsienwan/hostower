@@ -625,3 +625,26 @@ sudo cat data/initial-password   # run in the directory that holds compose.yaml
 ```
 
 After signing in, change the password and add a Passkey or authenticator as soon as possible. If every sign-in method is lost, run `hostower auth reset-password` on the server.
+
+### How do I back up the panel, or move it to another machine?
+
+On the server, run `hostower backup` and enter a passphrase twice when prompted (at least 10 characters; it is not echoed):
+
+```bash
+docker compose exec hostower hostower backup        # with a container deployment, run it in the directory that holds compose.yaml
+sudo -u hostower HOSTOWER_DATA=/var/lib/hostower hostower backup   # when running the binary directly, use your own data directory
+```
+
+The panel keeps running. The backup file is written to `panel-backups/` in the data directory by default (`-o` chooses another location) and contains the database, the master key, the audit file copy and archives, and terminal recordings; add `--no-recordings` to leave the recordings out. The whole file is encrypted with the passphrase, which is stored nowhere: **lose it and the backup cannot be restored**. The backup file plus the passphrase equals every host credential, so keep the two apart.
+
+To move to a new machine: install the same or a newer version there, **do not start it yet** (or stop it first), copy the backup file over, then:
+
+```bash
+hostower restore hostower-20261201-030000.htbk
+```
+
+If the data directory already holds data it refuses; add `--force` to continue, and the existing data is moved into a `pre-restore-<time>` directory instead of being deleted. Start the panel once the restore finishes. A backup from a newer version cannot be restored; upgrade the program first.
+
+If the access address (domain) changes, Passkeys are bound to the old domain: sign in with the password and add them again. Managed hosts need no change; SSH credentials and host keys are in the backup.
+
+For scheduled backups from a script, put the passphrase in a file only you can read and point `--passphrase-file` at it. Every backup and restore is written to the audit log.
