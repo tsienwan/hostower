@@ -1,7 +1,7 @@
 apiVersion: hostower/v1
 kind: App
 name: new-api
-version: 1.0.0-rc.51
+version: 1.0.0-rc.52
 title: New API
 category: AI 工具
 icon: bot
@@ -24,7 +24,7 @@ params:
 compose: |
   services:
     new-api:
-      image: calciumion/new-api:v1.0.0-rc.51
+      image: calciumion/new-api:v1.0.0-rc.52
       restart: unless-stopped
       ports: ["{{ .bind }}:{{ .port }}:3000"]
       volumes: ["./data:/data"]

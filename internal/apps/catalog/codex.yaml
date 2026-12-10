@@ -1,7 +1,7 @@
 apiVersion: hostower/v1
 kind: App
 name: codex
-version: 0.169.0
+version: 0.175.0
 title: Codex CLI
 category: AI 工具
 icon: bot
@@ -10,7 +10,7 @@ description: 装进登录账号自己的目录（~/.hostower/npm），不用 sud
 type: npm
 npm:
   package: "@openai/codex"
-  version: 0.169.0
+  version: 0.175.0
   bins: [codex]
   node: 18
 configure:

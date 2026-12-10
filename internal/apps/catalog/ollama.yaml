@@ -1,7 +1,7 @@
 apiVersion: hostower/v1
 kind: App
 name: ollama
-version: 0.40.17
+version: 0.40.21
 title: Ollama
 category: AI 工具
 icon: sparkles
@@ -23,7 +23,7 @@ params:
 compose: |
   services:
     ollama:
-      image: ollama/ollama:0.40.17
+      image: ollama/ollama:0.40.21
       restart: unless-stopped
       ports: ["{{ .bind }}:{{ .port }}:11434"]
       volumes: ["./data:/root/.ollama"]

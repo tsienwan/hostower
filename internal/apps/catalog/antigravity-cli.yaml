@@ -1,7 +1,7 @@
 apiVersion: hostower/v1
 kind: App
 name: antigravity-cli
-version: 1.5.20
+version: 1.5.27
 title: Antigravity CLI
 category: AI 工具
 icon: sparkles
@@ -14,17 +14,17 @@ binary:
   member: antigravity
   builds:
     - platform: linux-amd64
-      url: https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.20-6722198040346624/linux-x64/cli_linux_x64.tar.gz # hygiene:allow 上游固定版本的发布包
-      sha512: 18f3e9fde2aa605762b1b0950915fa6675ec19c2fbc207119ef20b1e8ff02ff6a85e5c7b90e3db44004127dc32bd0b5da717284624d339b7c559a143a30f2f4c
+      url: https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.27-6126849739325440/linux-x64/cli_linux_x64.tar.gz # hygiene:allow 上游固定版本的发布包
+      sha512: 10e4b681c388e020d56f25e07c1838d5dee2a23a57b2cd36bc354c02a58d212b6cbc3b0b7e713c8acd697ac1e74317abbd60aeebb6351ae21c3a158c7ecef8be
     - platform: linux-arm64
-      url: https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.20-6722198040346624/linux-arm/cli_linux_arm64.tar.gz # hygiene:allow 上游固定版本的发布包
-      sha512: 03b1ead36217ab57eb10ab7ddeb2957133da12011b8b579786419a35c51a94757a66240af2cbd0e6de20a29020f9c8447d46baf8e812330f3f351e247f3755df
+      url: https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.27-6126849739325440/linux-arm/cli_linux_arm64.tar.gz # hygiene:allow 上游固定版本的发布包
+      sha512: a3fd0c0844122e9c49471dca97064a34767291243466465be87ade0a258c2f3f36b206b3d0b3c4d281464a8541f56f8675c179952bb258b75d018b95e4d2bf23
     - platform: linux-amd64-musl
-      url: https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.20-6722198040346624/linux-x64-musl/cli_linux_x64_musl.tar.gz # hygiene:allow 上游固定版本的发布包
-      sha512: 0d25dec7e1dc0cb27ad18bafcf9ed49a8989f6c5d2449e39f41ea68ec174aaeb841ca8d1164c7615a1fd390bd629f35963d27ff1f9008c31aef85052d4b69b33
+      url: https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.27-6126849739325440/linux-x64-musl/cli_linux_x64_musl.tar.gz # hygiene:allow 上游固定版本的发布包
+      sha512: 636f1ac4050ea1a3b6c322fa74b758805c35323e5c17d652820916d1c1e249925fea0f5a84a43a238db6cf0b5a5114462d6925ed7281a601508cfb1703d130fb
     - platform: linux-arm64-musl
-      url: https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.20-6722198040346624/linux-arm-musl/cli_linux_arm64_musl.tar.gz # hygiene:allow 上游固定版本的发布包
-      sha512: f474818339e97175d43f31a543bd700f5614ca1b6dfae7794677ecbcd2ab355a2ac1baef9e4294e11f1af33dc219d0d83cd88738d36201c3b5e8ee25c520c645
+      url: https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.27-6126849739325440/linux-arm-musl/cli_linux_arm64_musl.tar.gz # hygiene:allow 上游固定版本的发布包
+      sha512: f5eb581d81cebb247c7a5aefb8d6cdb1db75cb2e5a44aa438697486a1df95e919716dccd681978cbff3ecf6e401651c3decd2587cdddce1090207f609d1e66ab
 guide:
   steps:
     - 在主机的终端里运行 `agy`，第一次会让你登录：用 Google 账号登录时终端会打印一个链接，在你自己的浏览器里打开并授权。

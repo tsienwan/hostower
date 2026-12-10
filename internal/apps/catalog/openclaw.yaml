@@ -1,7 +1,7 @@
 apiVersion: hostower/v1
 kind: App
 name: openclaw
-version: 2026.11.11
+version: 2026.12.7
 title: OpenClaw
 category: AI 工具
 icon: bot
@@ -11,7 +11,7 @@ homepage: https://docs.openclaw.ai # hygiene:allow 项目的官方文档地址
 type: npm
 npm:
   package: openclaw
-  version: 2026.11.11
+  version: 2026.12.7
   bins: [openclaw]
   node: 24
 configure:

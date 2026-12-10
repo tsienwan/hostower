@@ -1,7 +1,7 @@
 apiVersion: hostower/v1
 kind: App
 name: deepseek-harness
-version: 0.2.2-rc.1
+version: 0.2.2-rc.5
 title: DeepSeek Harness
 category: AI 工具
 icon: bot
@@ -11,7 +11,7 @@ preview: true
 type: npm
 npm:
   package: "@deepseek-ai/dsh"
-  version: 0.2.2-rc.1
+  version: 0.2.2-rc.5
   bins: [dsh]
   node: 24
 configure:

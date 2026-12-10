@@ -1,7 +1,7 @@
 apiVersion: hostower/v1
 kind: App
 name: open-webui
-version: 0.13.4-1
+version: 0.14.0-1
 title: Open WebUI
 category: AI 工具
 icon: sparkles
@@ -23,7 +23,7 @@ params:
 compose: |
   services:
     webui:
-      image: ghcr.io/open-webui/open-webui:v0.13.4
+      image: ghcr.io/open-webui/open-webui:v0.14.0
       restart: unless-stopped
       ports: ["{{ .bind }}:{{ .port }}:8080"]
       volumes: ["./data:/app/backend/data"]
