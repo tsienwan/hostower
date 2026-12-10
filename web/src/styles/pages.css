@@ -209,8 +209,10 @@
   .env-table th:nth-child(1) { width: 28%; }
   .env-table th:nth-child(2) { width: 16%; }
   .env-table th:nth-child(3):not(:last-child) { width: 18%; }
-  .env-table th:nth-child(5):not(.act) { width: 13%; }
-  .env-table th.act { width: 128px; }
+  /* 第五列（网站表的“应答”、工具表的“操作”）同宽、都从左边起，表头和内容才在一条竖线上 */
+  .env-table th:nth-child(5) { width: 14%; }
+  .env-table th.act, .env-table td.act { text-align: left; }
+  .env-table td.act > * { justify-content: flex-start; }
   .env-table td { overflow-wrap: anywhere; }
 }
 .env-matrix th, .env-matrix td { white-space: nowrap; }
