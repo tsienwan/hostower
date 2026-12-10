@@ -11,19 +11,22 @@ import { QuickApproveHost } from "./quick";
 import { DialogHost } from "./dialogs";
 import { Login } from "./pages/Login";
 import { Overview } from "./pages/Overview";
-import { HostDetail } from "./pages/HostDetail";
-import { Run } from "./pages/Run";
-import { Approvals, ActivityPage, RequestDetail } from "./pages/Requests";
-import { Snippets } from "./pages/Snippets";
-import { AuditPage } from "./pages/Audit";
-import { SettingsPage } from "./pages/Settings";
-import { Containers } from "./pages/Containers";
-import { Credentials } from "./pages/Credentials";
-import { SpeedtestPage } from "./pages/Speedtest";
-import { AppsPage } from "./pages/Apps";
-import { FileSyncPage } from "./pages/FileSync";
-import { AgentsPage } from "./pages/Agents";
-// 终端页带着一个不小的终端渲染库，按需加载。
+// 登录页和总览是第一屏，随主包加载；其余页面按路由拆包，点到哪页才下载哪页。
+const HostDetail = lazy(() => import("./pages/HostDetail").then((m) => ({ default: m.HostDetail })));
+const Run = lazy(() => import("./pages/Run").then((m) => ({ default: m.Run })));
+const Approvals = lazy(() => import("./pages/Requests").then((m) => ({ default: m.Approvals })));
+const ActivityPage = lazy(() => import("./pages/Requests").then((m) => ({ default: m.ActivityPage })));
+const RequestDetail = lazy(() => import("./pages/Requests").then((m) => ({ default: m.RequestDetail })));
+const Snippets = lazy(() => import("./pages/Snippets").then((m) => ({ default: m.Snippets })));
+const AuditPage = lazy(() => import("./pages/Audit").then((m) => ({ default: m.AuditPage })));
+const SettingsPage = lazy(() => import("./pages/Settings").then((m) => ({ default: m.SettingsPage })));
+const Containers = lazy(() => import("./pages/Containers").then((m) => ({ default: m.Containers })));
+const Credentials = lazy(() => import("./pages/Credentials").then((m) => ({ default: m.Credentials })));
+const SpeedtestPage = lazy(() => import("./pages/Speedtest").then((m) => ({ default: m.SpeedtestPage })));
+const AppsPage = lazy(() => import("./pages/Apps").then((m) => ({ default: m.AppsPage })));
+const FileSyncPage = lazy(() => import("./pages/FileSync").then((m) => ({ default: m.FileSyncPage })));
+const AgentsPage = lazy(() => import("./pages/Agents").then((m) => ({ default: m.AgentsPage })));
+// 终端页带着一个不小的终端渲染库。
 const TerminalPage = lazy(() => import("./pages/Terminal").then((m) => ({ default: m.TerminalPage })));
 import { stamp, uptime } from "./ui";
 import { Backdrop, LangSwitch, Logo, ThemeSwitch } from "./fx";
@@ -216,6 +219,7 @@ function Shell() {
             <span><b>{t("开发模式")}</b>{boot.devSession ? t("：主机是模拟的，当前会话用启动令牌登录、未经 Passkey。") : t("：主机是模拟的。")}{t("不要在真实环境使用")} <span className="mono">--dev</span>{t("。")}</span>
           </div>
         )}
+        <Suspense fallback={<div className="topbar" aria-busy="true" />}>
         <Routes>
           <Route path="/" element={<Overview />} />
           <Route path="/hosts/:name" element={<HostDetail />} />
@@ -236,6 +240,7 @@ function Shell() {
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        </Suspense>
       </div>
       <Toasts />
       <DialogHost />
