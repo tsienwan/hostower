@@ -40,6 +40,19 @@ Ja, über einen **Freigabemodus** pro Host (**Einstellungen → Sicherheit → F
 
 Nach Modus ausgeführte Anfragen werden im Audit-Protokoll als **Freigabe per Richtlinie** vermerkt, mit Angabe, wer den Modus jedes Hosts wann gesetzt hat. L3 läuft in keinem Modus automatisch, und die KI kann nicht an Ihrer Stelle genehmigen: Die MCP- und Chat-Zugänge haben kein Genehmigungswerkzeug. **Vollzugriff** nur für Testrechner verwenden, die sich jederzeit neu aufsetzen lassen.
 
+### Wie führe ich einen Befehl nach Zeitplan aus? Und wenn niemand da ist, um zu genehmigen?
+
+Legen Sie auf der Seite **Zeitpläne** eine Aufgabe an: Zeit (Cron mit fünf Feldern, zum Beispiel `30 3 * * *` für täglich 03:30), Zeitzone und Hosts wählen und einen Befehl schreiben. Nur der Eigentümer kann Aufgaben anlegen. Zur geplanten Zeit wird der Befehl genau wie eine manuelle Anfrage eingestuft und protokolliert:
+
+- **Nur lesend (L0)**: läuft zur geplanten Zeit.
+- **Ändert den Host (L1)**: Standardmäßig erzeugt jeder Lauf eine Anfrage, die auf Genehmigung wartet. Soll sie von selbst laufen, klicken Sie auf der Aufgabenkarte auf **Vorab genehmigen** und bestätigen Ihre Identität; danach läuft sie zur geplanten Zeit, und das Audit vermerkt „Durch Vorabgenehmigung freigegeben“ mit Angabe, wer wann genehmigt hat.
+- **Hohes Risiko (L2)**: Jemand muss jedes Mal auf der Webseite genehmigen; eine Vorabgenehmigung ist nicht möglich.
+- **Verboten (L3)**: kann keine geplante Aufgabe werden.
+
+Die Vorabgenehmigung ist an den Inhalt gebunden: Änderungen an Zeit, Zone, Hosts oder Befehl machen sie ungültig, sie muss erneut erteilt werden. Umbenennen, Deaktivieren oder Aktivieren nicht. Ein Lauf wird übersprungen, solange die Anfrage des vorigen Laufs nicht abgeschlossen ist; Läufe, die während eines Stillstands des Panels fällig waren, werden nicht nachgeholt; während einer Ausführungspause wird nichts ausgelöst.
+
+Eine Aufgabe ist ein Befehl. Für mehrere Schritte schreiben Sie `a && b` oder legen sie in ein Skript auf dem Host und rufen es auf (womit Sie auch jedem vertrauen, der dieses Skript ändern kann).
+
 ### Welche Vorgänge sind L3? Die KI bleibt beim Installieren von Software an L3 hängen
 
 Nur diese Arten sind L3, und im normalen Betrieb trifft man sie kaum:

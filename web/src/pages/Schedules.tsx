@@ -1,0 +1,163 @@
+// 定时任务：到了时间，把一条创建时就定死的命令照常提交（判级、审批、留痕都和手动提交一样）。
+// L1 的任务可以由所有者预先批准内容，之后到点自动执行；改了内容批准就作废。命令、主机名都是纯文本显示。
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { CalendarClock, Check, Pencil, Plus, ShieldCheck, Trash2, TriangleAlert } from "lucide-react";
+import { api, type ScheduleView } from "../api";
+import { askConfirm } from "../dialogs";
+import { fail, toast, useStore } from "../store";
+import { LevelBadge, Modal, stamp } from "../ui";
+import { VerifyCancelled, withVerify } from "../verify";
+import { ts, useT } from "../i18n";
+import { HostPicker } from "./FileSync";
+
+const PRESETS: [string, string][] = [
+  ["0 * * * *", "每小时整点"],
+  ["30 3 * * *", "每天 03:30"],
+  ["0 4 * * 0", "每周日 04:00"],
+  ["0 5 1 * *", "每月 1 日 05:00"],
+  ["*/15 * * * *", "每 15 分钟"],
+];
+
+function EditDialog({ init, onClose, onSaved }: { init: ScheduleView | null; onClose: () => void; onSaved: () => void }) {
+  const t = useT();
+  const [name, setName] = useState(init?.name ?? "");
+  const [cron, setCron] = useState(init?.cron ?? "30 3 * * *");
+  const [tz, setTz] = useState(init?.tz ?? (Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"));
+  const [hosts, setHosts] = useState<string[]>(init?.hosts ?? []);
+  const [command, setCommand] = useState(init?.command ?? "");
+  const [enabled, setEnabled] = useState(init?.enabled ?? true);
+  const [busy, setBusy] = useState(false);
+  const changed = !!init && (cron.trim().split(/\s+/).join(" ") !== init.cron || tz.trim() !== init.tz || command.trim() !== init.command || [...hosts].sort().join(",") !== init.hosts.join(","));
+  const save = async () => {
+    setBusy(true);
+    try {
+      await api.scheduleSave(init?.id ?? "", { name, cron, tz, hosts, command, enabled });
+      toast(t("已保存"));
+      onSaved();
+    } catch (e) { fail(e); } finally { setBusy(false); }
+  };
+  return (
+    <Modal wide title={init ? t("修改定时任务") : t("新建定时任务")} onClose={onClose}
+      footer={<><button className="btn" onClick={onClose}>{t("取消")}</button><button className="btn primary" disabled={busy || !name.trim() || !command.trim() || hosts.length === 0} onClick={save}>{t("保存")}</button></>}>
+      <div className="col" style={{ gap: 14 }}>
+        <div className="field"><label htmlFor="sc-name">{t("名称")}</label>
+          <input id="sc-name" className="input" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} placeholder={t("比如：每晚清理旧镜像")} /></div>
+        <div className="form-grid">
+          <div className="field"><label htmlFor="sc-cron">{t("什么时候运行")}</label>
+            <input id="sc-cron" className="input mono" value={cron} onChange={(e) => setCron(e.target.value)} spellCheck={false} />
+            <span className="hint">{t("五段式 cron：分 时 日 月 周。")}</span>
+            <div className="row wrap" style={{ gap: 6 }}>
+              {PRESETS.map(([v, label]) => <button key={v} className="btn sm" aria-pressed={cron.trim() === v} onClick={() => setCron(v)}>{t(label)}</button>)}
+            </div>
+          </div>
+          <div className="field"><label htmlFor="sc-tz">{t("时区")}</label>
+            <input id="sc-tz" className="input mono" value={tz} onChange={(e) => setTz(e.target.value)} spellCheck={false} placeholder="Asia/Shanghai" />
+            <span className="hint">{t("时间按这个时区算，写 IANA 时区名，比如 Asia/Shanghai、UTC。")}</span>
+          </div>
+        </div>
+        <HostPicker picked={hosts} onChange={setHosts} />
+        <div className="field"><label htmlFor="sc-cmd">{t("命令")}</label>
+          <textarea id="sc-cmd" className="textarea mono" rows={4} maxLength={16000} spellCheck={false} value={command} onChange={(e) => setCommand(e.target.value)} placeholder="docker image prune -af" />
+          <span className="hint">{t("每次触发都在选中的每台主机上运行这一条命令，内容在这里定死。保存后按命令判级：只读的（L0）到点直接运行；会改动主机的（L1）可以预先批准；高危的（L2）每次都要在网页上批准；禁止的（L3）不能保存。")}</span>
+        </div>
+        <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} /><span>{t("启用")}</span></label>
+        {changed && init?.approved && <div className="note warn"><TriangleAlert /><span>{t("改了时间、时区、主机或命令，原来的预先批准会作废，要重新批准。")}</span></div>}
+      </div>
+    </Modal>
+  );
+}
+
+export function Schedules() {
+  const t = useT();
+  const owner = useStore((s) => s.boot?.user?.role === "owner");
+  const [list, setList] = useState<ScheduleView[] | null>(null);
+  const [edit, setEdit] = useState<ScheduleView | "new" | null>(null);
+  const [busy, setBusy] = useState("");
+  const load = useCallback(() => { api.schedules().then((r) => setList(r.schedules ?? [])).catch(fail); }, []);
+  useEffect(() => { load(); const id = setInterval(load, 20000); return () => clearInterval(id); }, [load]);
+
+  const approve = async (s: ScheduleView) => {
+    if (!(await askConfirm(t("预先批准后，这个任务到点会自动在 {n} 台主机上运行下面这条命令，不再逐次等人批准。改动时间、主机或命令后批准作废。", { n: s.hosts.length }) + "\n\n" + s.command, { title: t("预先批准“{name}”", { name: s.name }), confirmLabel: t("验证并批准") }))) return;
+    setBusy(s.id);
+    try { await withVerify(() => api.scheduleApprove(s.id, s.digest)); toast(t("已预先批准")); load(); } catch (e) { if (!(e instanceof VerifyCancelled)) fail(e); load(); } finally { setBusy(""); }
+  };
+  const revoke = async (s: ScheduleView) => {
+    setBusy(s.id);
+    try { await api.scheduleRevoke(s.id); load(); } catch (e) { fail(e); } finally { setBusy(""); }
+  };
+  const remove = async (s: ScheduleView) => {
+    if (!(await askConfirm(t("删除定时任务“{name}”？已经触发过的请求和审计记录都会保留。", { name: s.name }), { danger: true, confirmLabel: t("删除") }))) return;
+    setBusy(s.id);
+    try { await api.scheduleDelete(s.id); load(); } catch (e) { fail(e); } finally { setBusy(""); }
+  };
+  const toggle = async (s: ScheduleView) => {
+    setBusy(s.id);
+    try { await api.scheduleSave(s.id, { name: s.name, cron: s.cron, tz: s.tz, hosts: s.hosts, command: s.command, enabled: !s.enabled }); load(); } catch (e) { fail(e); } finally { setBusy(""); }
+  };
+  const prior = (s: ScheduleView) => s.prior === "ok" ? <span className="badge ok"><Check />{t("已预先批准")}</span>
+    : s.prior === "needed" ? <span className="badge warn">{t("每次等人批准")}</span>
+    : s.prior === "manual" ? <span className="badge warn">{t("每次在网页上批准")}</span>
+    : <span className="badge neutral">{t("到点直接运行")}</span>;
+
+  return (
+    <>
+      <div className="topbar">
+        <h1>{t("定时")}</h1><span className="muted hide-sm">{t("到点把定好的命令照常提交")}</span>
+        <span className="grow" />
+        {owner && <button className="btn primary" onClick={() => setEdit("new")}><Plus />{t("新建")}</button>}
+      </div>
+      <div className="content">
+        <div className="page narrow">
+          {list && list.length === 0 && (
+            <div className="card"><div className="empty"><CalendarClock /><b>{t("还没有定时任务")}</b>
+              <span>{t("定时任务到点提交一条定好的命令，和手动提交一样判级、留痕。备份、清理、巡检这类重复的事适合放在这里。")}{!owner && " " + t("只有所有者能新建。")}</span></div></div>
+          )}
+          {list?.map((s) => (
+            <div key={s.id} className={"card sched" + (s.enabled ? "" : " off")}>
+              <div className="card-head wrap">
+                <h2>{s.name}</h2>
+                <LevelBadge level={s.level} label />
+                {prior(s)}
+                {!s.enabled && <span className="badge neutral">{t("已停用")}</span>}
+                <span className="grow" />
+                {owner && <>
+                  <button className="btn sm" disabled={busy === s.id} onClick={() => toggle(s)}>{s.enabled ? t("停用") : t("启用")}</button>
+                  <button className="btn ghost icon sm" title={t("修改")} aria-label={t("修改")} onClick={() => setEdit(s)}><Pencil /></button>
+                  <button className="btn ghost icon sm" title={t("删除")} aria-label={t("删除")} disabled={busy === s.id} onClick={() => remove(s)}><Trash2 /></button>
+                </>}
+              </div>
+              <div className="card-body">
+                <pre className="code">{s.command}</pre>
+                <div className="sched-facts">
+                  <span><i>{t("时间")}</i><b className="mono">{s.cron}</b> <span className="muted">{s.tz}</span></span>
+                  <span><i>{t("主机")}</i><span className="mono">{s.hosts.join("、")}</span></span>
+                  <span><i>{t("下一次")}</i>{s.next ? stamp(s.next) : "—"}</span>
+                  <span><i>{t("上一次")}</i>{s.lastRun ? <>{stamp(s.lastRun)}{s.lastRequest && <> · <Link to={"/requests/" + s.lastRequest}>{t("查看请求")}</Link></>}{s.lastNote && <> · <span className="warn-text">{ts(s.lastNote)}</span></>}</> : "—"}</span>
+                </div>
+                {s.problem && <div className="note warn" style={{ marginTop: 10 }}><TriangleAlert /><span>{ts(s.problem)}</span></div>}
+                {s.prior === "ok" && s.approved && (
+                  <div className="hint" style={{ marginTop: 10 }}>
+                    {t("{by} 于 {at} 预先批准了现在这份内容，到点自动运行。", { by: s.approved.by, at: stamp(s.approved.at) })}
+                    {owner && <> <button className="link-btn" disabled={busy === s.id} onClick={() => revoke(s)}>{t("撤销批准")}</button></>}
+                  </div>
+                )}
+                {s.prior === "needed" && (
+                  <div className="note" style={{ marginTop: 10 }}>
+                    <ShieldCheck />
+                    <div className="col" style={{ gap: 8 }}>
+                      <span>{t("这条命令会改动主机（L1）。没有预先批准时，每次到点都生成一个等待批准的请求。")}</span>
+                      {owner && <div><button className="btn sm primary" disabled={busy === s.id || !!s.problem} onClick={() => approve(s)}><ShieldCheck />{t("预先批准")}</button></div>}
+                    </div>
+                  </div>
+                )}
+                {s.prior === "manual" && <div className="hint" style={{ marginTop: 10 }}>{t("高危操作（L2）不能预先批准：每次到点都生成一个请求，要有人在网页上验证后批准才运行。")}</div>}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+      {edit && <EditDialog init={edit === "new" ? null : edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); load(); }} />}
+    </>
+  );
+}

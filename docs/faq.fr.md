@@ -40,6 +40,19 @@ Oui, en définissant un **mode d'approbation** par hôte (**Paramètres → Séc
 
 Les demandes exécutées selon le mode sont enregistrées dans l'audit comme **Approbation par politique**, avec qui a défini le mode de chaque hôte et quand. Les L3 ne s'exécutent jamais automatiquement, quel que soit le mode, et l'IA ne peut pas approuver à votre place : les entrées MCP et chat n'ont aucun outil d'approbation. N'utilisez **Accès complet** que sur des machines de test que vous pouvez reconstruire à tout moment.
 
+### Comment exécuter une commande à heure fixe ? Et si personne n'est là pour l'approuver ?
+
+Créez une tâche sur la page **Planification** : choisissez l'heure (cron à cinq champs, par exemple `30 3 * * *` pour 03:30 chaque jour), le fuseau horaire et les hôtes, puis écrivez une commande. Seul le propriétaire peut créer des tâches. À l'heure prévue, la commande est classée et auditée exactement comme une demande manuelle :
+
+- **Lecture seule (L0)** : s'exécute à l'heure.
+- **Modifie l'hôte (L1)** : par défaut, chaque exécution crée une demande en attente d'approbation. Pour qu'elle s'exécute seule, cliquez sur **Approuver à l'avance** sur la carte de la tâche et vérifiez votre identité ; elle s'exécute ensuite à l'heure, et l'audit indique « Autorisée par approbation préalable » avec qui l'a approuvée et quand.
+- **Risque élevé (L2)** : quelqu'un doit approuver sur la page web à chaque fois ; pas d'approbation préalable possible.
+- **Interdite (L3)** : ne peut pas devenir une tâche planifiée.
+
+L'approbation préalable est liée au contenu : modifier l'heure, le fuseau, les hôtes ou la commande l'annule, et il faut la redonner. Renommer, désactiver ou activer ne change rien. Une exécution est ignorée tant que la demande de la précédente n'est pas terminée ; les exécutions manquées pendant l'arrêt du panneau ne sont pas rejouées ; rien n'est déclenché pendant une pause de l'exécution.
+
+Une tâche, c'est une commande. Pour faire plusieurs choses, écrivez `a && b`, ou placez-les dans un script sur l'hôte et appelez-le (ce qui revient à faire aussi confiance à quiconque peut modifier ce script).
+
 ### Quelles opérations sont L3 ? L'IA bloque sur L3 à chaque installation de logiciel
 
 Seules ces catégories sont L3, et l'exploitation courante n'en rencontre presque jamais :

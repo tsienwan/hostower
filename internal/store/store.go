@@ -282,6 +282,13 @@ CREATE TABLE cert_alerts (
 UPDATE notify_channels SET body = json_insert(body, '$.events[#]', 'cert.expiring')
 WHERE json_type(body, '$.events') = 'array';
 `,
+	// v22：定时任务。body 是任务的 JSON（时间表、主机、命令、预先批准和最近一次触发）。
+	`
+CREATE TABLE schedules (
+	id   TEXT PRIMARY KEY,
+	body TEXT NOT NULL
+);
+`,
 }
 
 // SchemaVersion 是当前代码认识的结构版本。

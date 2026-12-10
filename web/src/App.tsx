@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect, useState } from "react";
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import {
-  Activity, Bot, Box, Ellipsis, FolderSync, Gauge, LayoutDashboard, KeyRound, CircleAlert, CircleCheck, FileCode2, LayoutGrid, LogOut, OctagonPause, ScrollText,
+  Activity, Bot, Box, CalendarClock, Ellipsis, FolderSync, Gauge, LayoutDashboard, KeyRound, CircleAlert, CircleCheck, FileCode2, LayoutGrid, LogOut, OctagonPause, ScrollText,
   Settings as SettingsIcon, ShieldCheck, SquareTerminal, TriangleAlert, RefreshCw,
 } from "lucide-react";
 import { api } from "./api";
@@ -22,6 +22,7 @@ const AuditPage = lazy(() => import("./pages/Audit").then((m) => ({ default: m.A
 const SettingsPage = lazy(() => import("./pages/Settings").then((m) => ({ default: m.SettingsPage })));
 const Containers = lazy(() => import("./pages/Containers").then((m) => ({ default: m.Containers })));
 const Credentials = lazy(() => import("./pages/Credentials").then((m) => ({ default: m.Credentials })));
+const Schedules = lazy(() => import("./pages/Schedules").then((m) => ({ default: m.Schedules })));
 const SpeedtestPage = lazy(() => import("./pages/Speedtest").then((m) => ({ default: m.SpeedtestPage })));
 const AppsPage = lazy(() => import("./pages/Apps").then((m) => ({ default: m.AppsPage })));
 const FileSyncPage = lazy(() => import("./pages/FileSync").then((m) => ({ default: m.FileSyncPage })));
@@ -76,6 +77,7 @@ const nav = [
   { to: "/sync", label: "文件同步", icon: FolderSync },
   { to: "/speedtest", label: "测速", icon: Gauge },
   { to: "/snippets", label: "Snippet", icon: FileCode2 },
+  { to: "/schedules", label: "定时", icon: CalendarClock },
   { to: "/credentials", label: "凭据", icon: KeyRound },
   { to: "/audit", label: "审计", icon: ScrollText },
 ];
@@ -234,6 +236,7 @@ function Shell() {
           <Route path="/sync" element={<FileSyncPage />} />
           <Route path="/speedtest" element={<SpeedtestPage />} />
           <Route path="/credentials" element={<Credentials />} />
+          <Route path="/schedules" element={<Schedules />} />
           <Route path="/snippets" element={<Snippets />} />
           <Route path="/snippets/:name" element={<Snippets />} />
           <Route path="/audit" element={<AuditPage />} />

@@ -285,6 +285,7 @@ func serve(args []string) error {
 	go gw.RunChatBot(ctx)
 	go gw.RunAppUpdates(ctx)
 	go gw.RunCertWatch(ctx)
+	go gw.RunSchedules(ctx)
 	// 先占住端口，再往下走：端口被占用时在这里就失败，不会打印出一个没人认的令牌。
 	ln, err := net.Listen("tcp", cfg.Listen)
 	if err != nil {

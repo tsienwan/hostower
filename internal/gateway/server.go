@@ -266,6 +266,12 @@ func (s *Server) Handler() http.Handler {
 	priv("POST /api/v1/speedtest/client/run", s.speedClientRun)
 	priv("POST /api/v1/leak/start", s.leakStart)
 	priv("GET /api/v1/leak/result", s.leakResult)
+	priv("GET /api/v1/schedules", s.listSchedules)
+	priv("POST /api/v1/schedules", s.saveSchedule)
+	priv("PUT /api/v1/schedules/{id}", s.saveSchedule)
+	priv("DELETE /api/v1/schedules/{id}", s.deleteSchedule)
+	priv("POST /api/v1/schedules/{id}/approve", s.approveSchedule)
+	priv("DELETE /api/v1/schedules/{id}/approve", s.revokeSchedule)
 	priv("GET /api/v1/leak/dns", s.leakDNSGet)
 	priv("PUT /api/v1/leak/dns", s.leakDNSPut)
 	priv("POST /api/v1/leak/dns/host", s.leakDNSHost)
@@ -611,7 +617,7 @@ func fail(w http.ResponseWriter, err error) {
 	case errors.Is(err, kernel.ErrNotFound):
 		status = http.StatusNotFound
 	case errors.Is(err, kernel.ErrForbidden), errors.Is(err, kernel.ErrNotAllowed), errors.Is(err, kernel.ErrHumanOnly),
-		errors.Is(err, kernel.ErrL2WebOnly), errors.Is(err, kernel.ErrSelfApproval), errors.Is(err, kernel.ErrTierOwner), errors.Is(err, auth.ErrBadToken), errors.Is(err, auth.ErrNotDev), errors.Is(err, auth.ErrMethodDisabled):
+		errors.Is(err, kernel.ErrL2WebOnly), errors.Is(err, kernel.ErrSelfApproval), errors.Is(err, kernel.ErrTierOwner), errors.Is(err, kernel.ErrScheduleOwner), errors.Is(err, kernel.ErrScheduleL3), errors.Is(err, auth.ErrBadToken), errors.Is(err, auth.ErrNotDev), errors.Is(err, auth.ErrMethodDisabled):
 		status = http.StatusForbidden
 	case errors.Is(err, kernel.ErrPaused):
 		status = http.StatusServiceUnavailable

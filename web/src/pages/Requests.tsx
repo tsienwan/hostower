@@ -364,7 +364,7 @@ export function RequestDetail() {
                     {plan && <><dt>{t("策略")}</dt><dd>{t("{n} 步按顺序执行，失败就回滚", { n: r.targets.length })}</dd></>}
                     {!plan && r.targets.length > 1 && <><dt>{t("策略")}</dt><dd>{[r.strategy.canary && t("先预演一台"), r.strategy.stopOnError && t("遇错停止"), r.targets.some((tg) => tg.sensitivity === "high") ? t("逐台滚动（含高敏感主机，排最后）") : t("并发 {n}", { n: r.strategy.concurrency || 10 })].filter(Boolean).join(" · ")}</dd></>}
                     <dt>{t("提交@@时间")}</dt><dd>{clock(r.createdAt)}</dd>
-                    {r.approvals?.map((a, i) => <FragmentRow key={i} k={t("批准")} v={a.tiers ? policyLine(t, a.tiers, clock(a.at)) : `${a.by} · ${clock(a.at)}${a.reauth ? " · " + t("已二次验证") : a.devBypass ? " · " + t("开发模式，未经二次验证") : ""}`} />)}
+                    {r.approvals?.map((a, i) => <FragmentRow key={i} k={t("批准")} v={a.tiers ? policyLine(t, a.tiers, clock(a.at)) : a.prior ? t("按定时任务的预先批准 · {at} · {by} 于 {when} 批准了这份内容", { at: clock(a.at), by: a.prior.by, when: clock(a.prior.at) }) : `${a.by} · ${clock(a.at)}${a.reauth ? " · " + t("已二次验证") : a.devBypass ? " · " + t("开发模式，未经二次验证") : ""}`} />)}
                     {r.finishedAt && <><dt>{t("结束")}</dt><dd>{clock(r.finishedAt)}</dd></>}
                     <dt>{t("内容摘要")}</dt><dd className="mono muted" title={r.digest}>{r.digest.slice(0, 16)}…</dd>
                   </dl>

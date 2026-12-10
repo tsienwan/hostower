@@ -113,15 +113,19 @@ type Approval struct {
 	Policy string `json:"policy,omitempty"`
 	// Tiers 是按档位放行时每台主机的依据（页面用它按语言显示；Policy 是同样内容的中文一句话，写进审计）。
 	Tiers map[string]HostTier `json:"tiers,omitempty"`
+	// Prior 非空表示这次是按定时任务的预先批准放行的（By 是 ScheduleApprover）：是谁在什么时候批准的那份内容。
+	Prior *ScheduleApproval `json:"prior,omitempty"`
 }
 
 // Request 是一次操作请求，从提交到结束的完整状态。
 type Request struct {
-	ID       string     `json:"id"`
-	Kind     string     `json:"kind"` // command | file.write | terminal | plan
-	Intent   string     `json:"intent"`
-	Actor    Actor      `json:"actor"`
-	Snippet  string     `json:"snippet,omitempty"`
+	ID      string `json:"id"`
+	Kind    string `json:"kind"` // command | file.write | terminal | plan
+	Intent  string `json:"intent"`
+	Actor   Actor  `json:"actor"`
+	Snippet string `json:"snippet,omitempty"`
+	// Schedule 非空表示这个请求是哪个定时任务触发的。
+	Schedule string     `json:"schedule,omitempty"`
 	Declared risk.Level `json:"declared"`
 	Level    risk.Level `json:"level"`
 	// Digest 绑定“批准的到底是什么”：命令或文件内容变了，批准作废。

@@ -65,6 +65,9 @@ type Kernel struct {
 	tierMu      sync.RWMutex
 	tierDefault TierSetting
 	tierHosts   map[string]TierSetting
+	// 定时任务（见 schedule.go）。
+	schedMu   sync.Mutex
+	schedules map[string]*Schedule
 
 	mu      sync.Mutex
 	reqs    map[string]*Request
@@ -101,6 +104,9 @@ func New(cfg Config, db *sql.DB, engine *risk.Engine, log *audit.Log, execs exec
 		return nil, err
 	}
 	if err := k.load(); err != nil {
+		return nil, err
+	}
+	if err := k.loadSchedules(); err != nil {
 		return nil, err
 	}
 	go k.janitor()
@@ -327,6 +333,11 @@ func (k *Kernel) refusePaused(ctx context.Context, actor Actor, what string) err
 // SubmitCommand 是命令进入内核的唯一入口。
 // L0 自动执行；L1/L2 进入等待批准（AI 发起的、主机的档位允许时按策略放行）；L3 等所有者在网页上当场验证后批准。
 func (k *Kernel) SubmitCommand(ctx context.Context, actor Actor, spec CommandSpec) (*Request, error) {
+	return k.submitCommand(ctx, actor, spec, "")
+}
+
+// submitCommand 是 SubmitCommand 的本体。schedule 非空表示这是哪个定时任务触发的（只有 SubmitScheduled 会传）。
+func (k *Kernel) submitCommand(ctx context.Context, actor Actor, spec CommandSpec, schedule string) (*Request, error) {
 	if err := k.refusePaused(ctx, actor, "提交命令"); err != nil {
 		return nil, err
 	}
@@ -340,7 +351,7 @@ func (k *Kernel) SubmitCommand(ctx context.Context, actor Actor, spec CommandSpe
 	r := &Request{
 		ID: newID(), Kind: "command", Intent: spec.Intent, Actor: actor,
 		Snippet: spec.Snippet, Declared: spec.Declared, Strategy: spec.Strategy, Input: spec.Input,
-		CreatedAt: time.Now(),
+		CreatedAt: time.Now(), Schedule: schedule,
 	}
 	var parts []string
 	seen := map[string]bool{}
@@ -450,6 +461,19 @@ func (k *Kernel) admit(ctx context.Context, r *Request) (*Request, error) {
 			now := time.Now()
 			r.DecidedAt = &now
 			r.Approvals = append(r.Approvals, Approval{By: PolicyApprover, At: now, Policy: text, Tiers: basis})
+		}
+	}
+
+	// 按预先批准放行（定时任务）：先写 approval.schedule，写不进审计就照常等人批。
+	if !byPolicy {
+		if prior, text, ok := k.scheduleRelease(r); ok {
+			if _, err := k.audit.Append(ctx, audit.Entry{Type: "approval.schedule", Actor: r.Actor.Name, Approver: ScheduleApprover, Entry: r.Actor.Entry,
+				RequestID: r.ID, Level: r.Level.String(), Message: "按预先批准放行", Detail: map[string]any{"digest": r.Digest, "schedule": r.Schedule, "approved": prior, "policy": text}}); err == nil {
+				now := time.Now()
+				r.DecidedAt = &now
+				r.Approvals = append(r.Approvals, Approval{By: ScheduleApprover, At: now, Policy: text, Prior: prior})
+				byPolicy = true
+			}
 		}
 	}
 

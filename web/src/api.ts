@@ -73,7 +73,9 @@ export interface Req {
   terminal?: { attachedAt: string; closedAt?: string; bytes: number; recording: string; truncated?: boolean };
   state: ReqState; createdAt: string; expiresAt?: string; decidedAt?: string; finishedAt?: string;
   /** policy/tiers 非空表示按主机的档位放行（by 是“策略批准”）。 */
-  approvals?: { by: string; at: string; reauth: boolean; devBypass?: boolean; policy?: string; tiers?: Record<string, HostTier> }[];
+  approvals?: { by: string; at: string; reauth: boolean; devBypass?: boolean; policy?: string; tiers?: Record<string, HostTier>; prior?: ScheduleApproval }[];
+  /** 非空表示这个请求是哪个定时任务触发的。 */
+  schedule?: string;
   deniedBy?: string; denyReason?: string; auditSeq?: number;
 }
 
@@ -318,6 +320,11 @@ export const api = {
   speedClientNets: (lang: string) => call<{ enabled: boolean; nets?: Record<string, SpeedGeo> }>("GET", `/speedtest/client/nets?lang=${encodeURIComponent(lang)}`),
   leakStart: () => call<LeakStart>("POST", "/leak/start"),
   leakResult: (lang: string, dns = "") => call<LeakResult>("GET", `/leak/result?lang=${encodeURIComponent(lang)}&dns=${encodeURIComponent(dns)}`),
+  schedules: () => call<{ schedules: ScheduleView[] }>("GET", "/schedules"),
+  scheduleSave: (id: string, b: ScheduleBody) => call<ScheduleView>(id ? "PUT" : "POST", id ? `/schedules/${encodeURIComponent(id)}` : "/schedules", b),
+  scheduleDelete: (id: string) => call("DELETE", `/schedules/${encodeURIComponent(id)}`),
+  scheduleApprove: (id: string, digest: string) => call<ScheduleView>("POST", `/schedules/${encodeURIComponent(id)}/approve`, { digest }),
+  scheduleRevoke: (id: string) => call<ScheduleView>("DELETE", `/schedules/${encodeURIComponent(id)}/approve`),
   leakDNS: () => call<LeakDNSConfig>("GET", "/leak/dns"),
   leakDNSSet: (b: LeakDNSConfig) => call<LeakDNSConfig>("PUT", "/leak/dns", b),
   leakDNSHost: (host: string, lang: string) => call<LeakDNSHost>("POST", `/leak/dns/host?lang=${encodeURIComponent(lang)}`, { host }),
@@ -723,3 +730,12 @@ export interface NetworkView {
 
 /** 审计外发的设置和现状。 */
 export interface AuditForwardView { kind: "" | "syslog" | "webhook" | string; proto: string; addr: string; url: string; hasToken: boolean; pending: number; lastOk: string; lastError: string; lastErrorAt: string }
+
+/** 定时任务。cron、tz、hosts、command 是它的内容；预先批准绑定到 digest。 */
+export interface ScheduleBody { name: string; cron: string; tz: string; hosts: string[]; command: string; enabled: boolean }
+export interface ScheduleApproval { digest: string; by: string; byId: string; at: string; devBypass?: boolean }
+export interface ScheduleView extends ScheduleBody {
+  id: string; createdBy: string; createdAt: string; updatedAt: string; approved?: ScheduleApproval;
+  lastRun?: string; lastRequest?: string; lastNote?: string;
+  level: Level; digest: string; prior: "ok" | "needed" | "none" | "manual"; next?: string; problem?: string;
+}

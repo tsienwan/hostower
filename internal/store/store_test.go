@@ -18,8 +18,8 @@ func TestKeepOldListen(t *testing.T) {
 		if _, err := db.Exec(prepare); err != nil {
 			t.Fatal(err)
 		}
-		// v20 加的列、v21 加的表要先去掉，不然重跑会撞上。
-		if _, err := db.Exec("ALTER TABLE speedtests DROP COLUMN client_ip; DROP TABLE cert_alerts; " + fmt.Sprintf("PRAGMA user_version = %d", 18)); err != nil {
+		// v20 加的列、v21 和 v22 加的表要先去掉，不然重跑会撞上。
+		if _, err := db.Exec("ALTER TABLE speedtests DROP COLUMN client_ip; DROP TABLE cert_alerts; DROP TABLE schedules; " + fmt.Sprintf("PRAGMA user_version = %d", 18)); err != nil {
 			t.Fatal(err)
 		}
 		db.Close()
