@@ -572,6 +572,17 @@ A single dip below 90% restarts the timer. Once an alert is sent, the same thing
 
 Notifications go to channels subscribed to "Disk almost full", "High memory usage" and "High CPU usage". Existing channels get all three ticked on upgrade; untick them under "Settings → Notifications & bot" if you do not want them.
 
+### When are certificate expiry reminders sent?
+
+The panel checks the certificates on every host every 12 hours and sends one reminder each at 14, 7, 3 and 1 days left and once after expiry; a renewed certificate starts over. It looks at two kinds of certificates:
+
+- **Managed by certbot** (Nginx + Let's Encrypt): it reads the expiry date certbot reports;
+- **Other HTTPS sites** (obtained automatically by Caddy, or using an existing certificate): the panel connects to the site's domain once, like any visitor, and reads the certificate's expiry date.
+
+Caddy and certbot normally renew about 30 days before expiry, so a reminder usually means automatic renewal is failing (the DNS record changed, port 80 is blocked). These sites are not checked: sites addressed by IP, Caddy's self-signed sites, sites reachable only from a private network or Tailscale, and sites the panel cannot reach.
+
+Reminders go to channels subscribed to "Certificate expiring". Existing channels get it ticked on upgrade; when no channel subscribes, the check does not run.
+
 ---
 
 ## Speed test and leak check

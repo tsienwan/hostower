@@ -24,6 +24,8 @@ const dict: Record<string, string> = {
   "超过 90% 持续 5 分钟；回落到 80% 以下 5 分钟后通知恢复": "Above 90% for 5 minutes; a recovery notice follows after 5 minutes below 80%",
   "CPU 使用率高": "High CPU usage",
   "超过 90% 持续 10 分钟；回落到 80% 以下 5 分钟后通知恢复": "Above 90% for 10 minutes; a recovery notice follows after 5 minutes below 80%",
+  "证书快到期": "Certificate expiring",
+  "站点的证书剩 14、7、3、1 天和过期时各提醒一次；每 12 小时检查一遍": "One reminder each at 14, 7, 3 and 1 days left and on expiry; checked every 12 hours",
   "登录失败": "Sign-in failed",
   "Passkey 登录、二次验证、初始化失败，聊天账号配对码输错": "Failed passkey sign-in, re-verification or setup, or a wrong chat pairing code",
   "打开终端": "Terminal opened",

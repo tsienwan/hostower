@@ -269,6 +269,19 @@ WHERE EXISTS (SELECT 1 FROM users)
 	`
 ALTER TABLE speedtests ADD COLUMN client_ip TEXT NOT NULL DEFAULT '';
 `,
+	// v21：证书到期提醒。cert_alerts 是已经发过的提醒（主机、证书、到期时间、档位），面板重启后不重发；已有的通知渠道加上这个新事件。
+	`
+CREATE TABLE cert_alerts (
+	host   TEXT    NOT NULL,
+	name   TEXT    NOT NULL,
+	expiry TEXT    NOT NULL,
+	level  TEXT    NOT NULL,
+	ts     INTEGER NOT NULL,
+	PRIMARY KEY (host, name, expiry, level)
+) WITHOUT ROWID;
+UPDATE notify_channels SET body = json_insert(body, '$.events[#]', 'cert.expiring')
+WHERE json_type(body, '$.events') = 'array';
+`,
 }
 
 // SchemaVersion 是当前代码认识的结构版本。

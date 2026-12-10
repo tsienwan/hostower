@@ -572,6 +572,17 @@ Un seul passage sous 90 % remet le compteur à zéro. Une fois l'alerte envoyée
 
 Les notifications partent vers les canaux abonnés à « Disque presque plein », « Utilisation de la mémoire élevée » et « Utilisation du CPU élevée ». Les canaux existants sont cochés automatiquement lors de la mise à jour ; décochez-les dans « Paramètres → Notifications et bot » si vous n'en voulez pas.
 
+### Quand les rappels d'expiration de certificat sont-ils envoyés ?
+
+Le panneau vérifie les certificats de chaque hôte toutes les 12 heures et envoie un rappel à 14, 7, 3 et 1 jour(s) de l'échéance, puis une fois après l'expiration ; un certificat renouvelé repart de zéro. Deux types de certificats sont examinés :
+
+- **Ceux gérés par certbot** (Nginx + Let's Encrypt) : le panneau lit la date d'expiration indiquée par certbot ;
+- **Les autres sites HTTPS** (certificat obtenu automatiquement par Caddy, ou certificat existant) : le panneau se connecte une fois au domaine du site, comme un visiteur, et lit la date d'expiration du certificat.
+
+Caddy et certbot renouvellent normalement environ 30 jours avant l'échéance ; un rappel signifie donc en général que le renouvellement automatique échoue (enregistrement DNS modifié, port 80 bloqué). Ces sites ne sont pas vérifiés : les sites dont l'adresse est une IP, les sites auto-signés par Caddy, les sites accessibles uniquement depuis un réseau privé ou Tailscale, et les sites que le panneau ne peut pas joindre.
+
+Les rappels sont envoyés aux canaux abonnés à « Certificat bientôt expiré ». Les canaux existants sont cochés automatiquement lors de la mise à jour ; si aucun canal n'est abonné, la vérification n'a pas lieu.
+
 ---
 
 ## Test de débit et détection de fuites

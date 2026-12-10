@@ -3,6 +3,7 @@ const dict: Record<string, string> = {
   "3.12 带的新 Xray 内核拒绝走向 100.64.0.0/10（包括 Tailscale 的地址）、198.18.0.0/15 这类地址又没加密的 VLESS 或 Trojan 出站：Xray 模板里有这种出站时内核起不来，升级前先给它加上加密，或者改指到私有地址。升级后所有管理员要重新登录一次。": // hygiene:allow 上游说明里的网段
     "The new Xray core in 3.12 refuses unencrypted VLESS or Trojan outbounds that point to addresses such as 100.64.0.0/10 (including Tailscale addresses) or 198.18.0.0/15: if the Xray template has such an outbound, the core won't start. Before upgrading, add encryption to it or point it at a private address. After the upgrade every admin must sign in again once.", // hygiene:allow 上游说明里的网段
   "应用自动更新": "App auto-update",
+  "证书到期检查": "Certificate expiry check",
   "自动发起更新没有打开": "Auto-request updates is not turned on",
   "所有主机都查不到已安装的应用": "Could not list installed apps on any host",
   "关闭应用自动发起更新": "Turned off app auto-update requests",

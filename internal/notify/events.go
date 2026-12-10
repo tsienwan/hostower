@@ -29,6 +29,7 @@ var Events = []Event{
 	{"host.disk", "host", true},
 	{"host.memory", "host", true},
 	{"host.cpu", "host", true},
+	{"cert.expiring", "host", true},
 	{"auth.failed", "security", true},
 	{"terminal.opened", "security", false},
 	{"system.paused", "security", true},

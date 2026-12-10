@@ -572,6 +572,17 @@ Fällt der Wert zwischendurch einmal unter 90 %, beginnt die Zeitmessung neu. Na
 
 Die Benachrichtigungen gehen an Kanäle, die „Festplatte fast voll“, „Hohe Speicherauslastung“ und „Hohe CPU-Auslastung“ abonniert haben. Bestehende Kanäle bekommen beim Update alle drei Häkchen; entfernen Sie sie unter „Einstellungen → Benachrichtigungen & Bot“, wenn Sie sie nicht möchten.
 
+### Wann werden Erinnerungen zum Zertifikatsablauf gesendet?
+
+Das Panel prüft alle 12 Stunden die Zertifikate auf jedem Host und sendet je eine Erinnerung bei 14, 7, 3 und 1 verbleibenden Tagen sowie einmal nach dem Ablauf; bei einem erneuerten Zertifikat beginnt die Zählung von vorn. Es betrachtet zwei Arten von Zertifikaten:
+
+- **Von certbot verwaltete** (Nginx + Let's Encrypt): Das Panel liest das von certbot gemeldete Ablaufdatum;
+- **Übrige HTTPS-Sites** (von Caddy automatisch bezogen oder mit vorhandenem Zertifikat): Das Panel verbindet sich einmal wie ein Besucher mit der Domain der Site und liest das Ablaufdatum des Zertifikats.
+
+Caddy und certbot erneuern normalerweise etwa 30 Tage vor dem Ablauf. Eine Erinnerung bedeutet daher meist, dass die automatische Erneuerung fehlschlägt (DNS-Eintrag geändert, Port 80 blockiert). Nicht geprüft werden: Sites mit einer IP als Adresse, von Caddy selbst signierte Sites, Sites, die nur aus einem privaten Netz oder über Tailscale erreichbar sind, und Sites, die das Panel nicht erreicht.
+
+Erinnerungen gehen an Kanäle, die „Zertifikat läuft bald ab“ abonniert haben. Bestehende Kanäle erhalten das Häkchen beim Upgrade automatisch; ohne abonnierten Kanal findet keine Prüfung statt.
+
 ---
 
 ## Speedtest und Leak-Prüfung
