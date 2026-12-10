@@ -12,7 +12,8 @@ import { Select } from "../controls";
 import { cached, remember } from "../cache";
 import { formatStamp, ts, useT } from "../i18n";
 import { rememberRemoveOld, rememberedRemoveOld } from "../removeOld";
-import { AppBadge, AppConfigureDialog, AppUninstallDialog, appInstanceOf } from "./Apps";
+import { AppConfigureDialog, AppUninstallDialog } from "./AppInstalled";
+import { AppBadge, appInstanceOf } from "./AppShared";
 import { afterSubmit } from "../quick";
 
 type Dialog = null | "pull" | "deploy" | "upload" | "registries" | { logs: string } | { app: string; uninstall?: boolean };

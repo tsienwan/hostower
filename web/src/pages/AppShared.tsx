@@ -1,0 +1,149 @@
+// 应用页各部分共用的小组件：图标、参数输入、应用标识、AI 工具的配置表单。
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { Activity, Bot, Box, Check, Database, Network, Package, Plus, KeyRound, Shield, Sparkles, SquareTerminal } from "lucide-react";
+import { api, type AIConfig, type AppItem, type AppParam } from "../api";
+import { fail, toast, useStore } from "../store";
+import { Select } from "../controls";
+import { ts, useT } from "../i18n";
+
+const icons: Record<string, typeof Bot> = { bot: Bot, sparkles: Sparkles, activity: Activity, database: Database, network: Network, box: Box, shield: Shield, terminal: SquareTerminal };
+
+/** 官方图标放在白底的方块里（深色模式下也能看清深色的品牌色）；没有就用通用图标。 */
+export function AppIcon({ app, size = 40 }: { app?: AppItem; size?: number }) {
+  const Ico = icons[app?.icon ?? ""] ?? Package;
+  return (
+    <span className={"app-icon" + (app?.logo ? " logo" : "")} style={{ width: size, height: size }} aria-hidden="true">
+      {app?.logo ? <img src={app.logo} alt="" /> : <Ico />}
+    </span>
+  );
+}
+
+/** 清单里的说明可以引用参数：{{ .port }}。 */
+export function fill(text: string, values: Record<string, string>) {
+  return text.replace(/\{\{\s*\.([a-z0-9_]+)\s*\}\}/g, (m, k) => values[k] ?? m);
+}
+
+export const typeLabel = { compose: "容器应用", npm: "命令行工具", script: "命令行工具", binary: "命令行工具" } as const;
+
+export function ParamInput({ p, id, value, onChange }: { p: AppParam; id: string; value: string; onChange: (v: string) => void }) {
+  return p.type === "enum"
+    ? <Select id={id} mono value={value} onChange={onChange} options={(p.options ?? []).map((o) => ({ value: o, label: o }))} />
+    : <input id={id} className="input mono" value={value} onChange={(e) => onChange(e.target.value)} spellCheck={false} inputMode={p.type === "port" ? "numeric" : undefined} />;
+}
+
+/** 容器带的应用标签（docker ps 的 Labels 是 “k=v,k=v” 的文本）：返回应用市场的实例名。 */
+export function appInstanceOf(labels?: string): string | undefined {
+  const m = /(?:^|,)com\.hostower\.app=([a-z0-9-]+)(?:,|$)/.exec(labels ?? "");
+  return m?.[1];
+}
+
+/** 应用市场实例的小标识：容器页里用。 */
+export function AppBadge({ instance }: { instance: string }) {
+  const t = useT();
+  return <Link to="/apps?tab=installed" className="badge accent" title={t("由应用市场安装，在应用页管理")}><Package />{instance}</Link>;
+}
+
+/** AI 命令行工具的配置表单：供应商、接口地址、模型、API Key（应用密钥）。安装和配置共用。 */
+/** 接口协议的显示名（协议名本身是 DeepSeek Harness 配置里的写法）。 */
+function apiLabel(api: string): string {
+  return ({ "openai-completions": "OpenAI Chat Completions", "openai-responses": "OpenAI Responses", "anthropic-messages": "Anthropic Messages" } as Record<string, string>)[api] ?? api;
+}
+
+export function AIConfigForm({ ai, value, onChange, known, onKnown, current, login }: {
+  ai: NonNullable<AppItem["ai"]>; value: AIConfig; onChange: (v: AIConfig) => void; known: string[]; onKnown: (k: string[]) => void;
+  current?: Record<string, string>; login?: string;
+}) {
+  const t = useT();
+  const owner = useStore((s) => s.boot?.user?.role === "owner");
+  const [newKey, setNewKey] = useState<{ name: string; value: string } | null>(null);
+  const prov = ai.providers.find((p) => p.id === value.provider) ?? ai.providers[0];
+  const set = (patch: Partial<AIConfig>) => onChange({ ...value, ...patch });
+  // 现在用的 Key 能不能沿用：同一个供应商（同一种 Key）且已经配过。
+  const keepable = !!current?.secret && current.provider === prov?.id;
+  const listId = "ai-models-" + (prov?.id ?? "");
+  const saveKey = async () => {
+    if (!newKey) return;
+    try {
+      await api.putAppSecret(newKey.name, newKey.value);
+      const r = await api.appSecrets();
+      onKnown(r.secrets.map((x) => x.name));
+      set({ secret: newKey.name });
+      setNewKey(null);
+      toast(t("已保存应用密钥"));
+    } catch (e) { fail(e); }
+  };
+  if (!prov) return null;
+  // 必须填模型：Codex 的自定义供应商；DeepSeek Harness 的第三方提供商（模型就是默认模型）。
+  // OpenClaw 和 Hermes Agent 的模型就是默认模型，也必须填。
+  const agentKind = ai.kind === "openclaw" || ai.kind === "hermes";
+  const modelRequired = (prov.custom && ai.kind === "codex") || (ai.kind === "dsh" && prov.id !== "deepseek") || agentKind;
+  return (
+    <div className="col" style={{ gap: 12 }}>
+      <div className="form-grid">
+        <div className="field"><label htmlFor="ai-prov">{t("模型供应商")}</label>
+          <Select id="ai-prov" value={prov.id} onChange={(id) => onChange({ provider: id, secret: value.secret, api: ai.providers.find((p) => p.id === id)?.apis?.[0] })}
+            options={ai.providers.map((p) => ({ value: p.id, label: ts(p.title) }))} />
+          {prov.note && <span className="hint">{ts(prov.note)}</span>}
+        </div>
+        {prov.apis && (
+          <div className="field"><label htmlFor="ai-api">{t("接口协议")}</label>
+            <Select id="ai-api" mono value={value.api ?? prov.apis[0]} onChange={(v) => set({ api: v })}
+              options={prov.apis.map((a) => ({ value: a, label: apiLabel(a) }))} />
+            <span className="hint">{t("大多数网关和自己部署的服务（vLLM、Ollama、LiteLLM 等）选 OpenAI Chat Completions。")}</span>
+          </div>
+        )}
+        <div className="field"><label htmlFor="ai-base">{t("接口地址")}</label>
+          {prov.custom || ai.kind === "dsh"
+            ? <input id="ai-base" className="input mono" value={value.baseUrl ?? ""} onChange={(e) => set({ baseUrl: e.target.value.trim() })} spellCheck={false}
+                placeholder={ai.kind === "dsh" && !prov.custom ? t("留空用官方地址") : "https://"} />
+            : <input id="ai-base" className="input mono" value={prov.baseUrl ?? t("官方默认")} disabled />}
+          {prov.baseUrl && <span className="hint">{t("预置的地址以供应商的文档为准。")}</span>}
+        </div>
+        <div className="field"><label htmlFor="ai-model">{t("模型")}</label>
+          <input id="ai-model" className="input mono" list={listId} value={value.model ?? ""} onChange={(e) => set({ model: e.target.value.trim() })} spellCheck={false}
+            placeholder={modelRequired ? t("必填") : t("留空用工具的默认模型")} />
+          <datalist id={listId}>{(prov.models ?? []).map((m) => <option key={m} value={m} />)}</datalist>
+          {ai.kind === "dsh" && prov.id !== "deepseek" && <span className="hint">{t("作为默认模型；运行时还可以在 dsh 里切换。")}</span>}
+          {agentKind && <span className="hint">{t("作为默认模型，合并进它自己的配置里，别的设置不动。")}</span>}
+        </div>
+        {ai.kind === "claude" && prov.id !== "anthropic" && (
+          <div className="field"><label htmlFor="ai-small">{t("轻量模型（后台任务用）")}</label>
+            <input id="ai-small" className="input mono" list={listId} value={value.smallModel ?? ""} onChange={(e) => set({ smallModel: e.target.value.trim() })} spellCheck={false} placeholder={t("留空和上面的模型相同")} />
+          </div>
+        )}
+        <div className="field"><label htmlFor="ai-key">API Key</label>
+          <div className="row" style={{ gap: 6 }}>
+            <div className="grow" style={{ minWidth: 0 }}>
+              <Select id="ai-key" mono value={value.secret ?? ""} onChange={(v) => set({ secret: v })}
+                options={[{ value: "", label: keepable ? t("保持不变（{name}）", { name: current!.secret }) : prov.key === "optional" ? t("不填（用订阅登录）") : t("选择密钥") }, ...known.map((k) => ({ value: k, label: k }))]} />
+            </div>
+            {owner && <button className="btn sm" onClick={() => setNewKey({ name: (prov.id + "-key").replace(/[^a-z0-9._-]/g, "-"), value: "" })}><Plus />{t("新建")}</button>}
+          </div>
+          <span className="hint">{t("Key 存在塔台的凭据库里，执行时才写进主机上只有登录账号可读的文件；命令和审计里只有名字。")}</span>
+        </div>
+      </div>
+      {newKey && (
+        <div className="card app-secret">
+          <div className="section-title">{t("新建应用密钥")}</div>
+          <div className="form-grid">
+            <div className="field"><label htmlFor="ak-name">{t("名称")}</label><input id="ak-name" className="input mono" value={newKey.name} onChange={(e) => setNewKey({ ...newKey, name: e.target.value })} spellCheck={false} /></div>
+            <div className="field"><label htmlFor="ak-val">API Key</label><input id="ak-val" className="input mono" type="password" value={newKey.value} onChange={(e) => setNewKey({ ...newKey, value: e.target.value })} spellCheck={false} autoComplete="off" />
+              <span className="hint">{t("保存后就再也读不出来了（只写不读）。")}</span></div>
+          </div>
+          <div className="row" style={{ justifyContent: "flex-end", gap: 6 }}>
+            <button className="btn sm" onClick={() => setNewKey(null)}>{t("取消")}</button>
+            <button className="btn primary sm" onClick={saveKey} disabled={!newKey.name || !newKey.value || newKey.value.includes("'")}><Check />{t("保存")}</button>
+          </div>
+        </div>
+      )}
+      {login && ai.login && (
+        <div className="note"><KeyRound /><span>{t("用订阅（ChatGPT、Claude 订阅）而不是 API Key：")}
+          <Link to={login} style={{ color: "var(--accent)" }}>{t("打开终端登录")}</Link>{t("。终端里会预先填好登录命令，回车由你来按；开终端要按高危操作审批，全程录制。")}
+          {ai.loginHint && <span className="hint" style={{ display: "block", marginTop: 4 }}>{ts(ai.loginHint)}</span>}
+          {prov.key === "optional" && <span className="hint" style={{ display: "block", marginTop: 4 }}>{t("用订阅时，上面的 API Key 选“不填”。")}</span>}
+        </span></div>
+      )}
+    </div>
+  );
+}
