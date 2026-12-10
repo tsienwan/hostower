@@ -162,13 +162,14 @@
 /* 总览的主机表：按比例分配宽度，宽屏下各列一起变宽，不会有的挤成一团、有的空出一大片。 */
 @media (min-width: 761px) {
   .host-table { table-layout: fixed; min-width: 980px; }
-  .host-table th:nth-child(1) { width: 18%; }
+  .host-table th:nth-child(1) { width: 16%; }
   .host-table th:nth-child(2) { width: 16%; }
   .host-table th:nth-child(3) { width: 11%; }
   .host-table th:nth-child(4) { width: 12%; }
   .host-table th:nth-child(5) { width: 14%; }
   .host-table th:nth-child(6) { width: 14%; }
-  .host-table th:nth-child(7) { width: 15%; }
+  /* 网络一格的速率不换行，要放得下“↓ 999 KB/s  ↑ 999 KB/s” */
+  .host-table th:nth-child(7) { width: 17%; }
   .host-table .net-cell { min-width: 0; max-width: 240px; }
   .host-table td { overflow: hidden; }
   .host-table .usage { min-width: 0; max-width: 240px; }
