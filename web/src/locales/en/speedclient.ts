@@ -225,6 +225,25 @@ const dict: Record<string, string> = {
     "Start check",
   "看正在用面板的这台设备，有没有在代理之外露出真实位置：面板看到的出口地址、WebRTC 拿到的公网地址、浏览器的时区和语言。检测时面板会临时开放 UDP {port} 端口一分钟。":
     "Checks whether the device you're using the panel on reveals its real location outside the proxy: the exit address the panel sees, the public address WebRTC gets, and the browser's time zone and language. During the check the panel opens UDP port {port} for one minute.",
+  "还没有设置 DNS 检测用的子域名，这一项没有检测。": "No subdomain is set for the DNS check, so this item was skipped.",
+  "所有者在下面的“DNS 检测设置”里填上子域名后就能用。": "It works once the owner enters a subdomain under \"DNS check settings\" below.",
+  "面板没收到这台设备的 DNS 查询。": "The panel received no DNS query from this device.",
+  "可能是 {zone} 的 NS 记录还没生效或没指到面板，或者从外面连不上面板的 UDP 53 端口；浏览器关掉了 WebRTC 时也不会发出查询。": "The NS record for {zone} may not have taken effect or may not point at the panel, or UDP port 53 on the panel cannot be reached from outside; a browser with WebRTC turned off sends no query either.",
+  "域名查询是从 {ips} 发出去的，在中国，和出口地区对不上：你访问哪些域名，这个解析器看得到。": "Name lookups went out from {ips}, in China, which does not match the exit region: this resolver can see which domains you visit.",
+  "这是这台设备自己解析域名时走的路。浏览器经 HTTP 或 SOCKS 代理打开网页时，域名由代理去解析，不经过这里；用 TUN 模式时，这里看到的应该是代理那一边的解析器。": "This is the path the device itself uses to resolve names. When the browser opens pages through an HTTP or SOCKS proxy, the proxy resolves the names and this path is not used; in TUN mode you should see the resolver on the proxy's side here.",
+  "在代理客户端里打开 DNS 劫持（或 fake-ip），让域名查询也走代理。": "Turn on DNS hijacking (or fake-ip) in the proxy client so that name lookups go through the proxy too.",
+  "域名查询是从 {ips} 发出去的。": "Name lookups went out from {ips}.",
+  "主机的 DNS": "Host DNS",
+  "让一台主机去解析一个随机名字，看它的域名查询是从哪个解析器发出去的。这是一条只读命令。": "Have a host resolve a random name to see which resolver its lookups go out from. This is a read-only command.",
+  "检测": "Check",
+  "面板没收到 {host} 的 DNS 查询：可能是 NS 记录没生效、连不上面板的 UDP 53 端口，或者这台主机上既没有 getent 也没有 curl。": "The panel received no DNS query for {host}: the NS record may not be in effect, UDP port 53 on the panel may be unreachable, or the host has neither getent nor curl.",
+  "{host} 的域名查询是从 {ips} 发出去的。": "Name lookups from {host} went out from {ips}.",
+  "DNS 检测设置": "DNS check settings",
+  "未设置": "Not set",
+  "要检测 DNS，先在你的域名那里加一条 NS 记录，把一个专用的子域名（比如 dnscheck.example.com）指到面板的域名，再把这个子域名填在这里。检测时面板会临时开放下面这个 UDP 端口一分钟，只回答这个子域名下的查询，而且一律回“没有记录”。留空表示不用。": "To check DNS, first add an NS record at your domain that points a dedicated subdomain (for example dnscheck.example.com) at the panel's host name, then enter that subdomain here. During a check the panel opens the UDP port below for one minute, answers only queries under this subdomain, and always answers \"no records\". Leave empty to turn it off.",
+  "子域名": "Subdomain",
+  "监听端口": "Listening port",
+  "解析器只会来问 53 端口。面板自己监听别的端口时，要在防火墙或容器的端口映射里把 53/udp 转过来。": "Resolvers only ever ask on port 53. If the panel itself listens on another port, forward 53/udp to it in the firewall or the container's port mapping.",
 };
 
 export default dict;

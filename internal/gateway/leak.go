@@ -9,9 +9,6 @@ import (
 	"strconv"
 	"sync"
 	"time"
-
-	"github.com/tsienwan/hostower/internal/i18n"
-	"github.com/tsienwan/hostower/internal/speedtest"
 )
 
 // 泄露检测：看正在用面板的这台设备，有没有在代理之外露出真实的网络位置。
@@ -174,6 +171,10 @@ func (s *Server) leakStart(w http.ResponseWriter, r *http.Request) {
 	if err := s.stun.open(host, LeakSTUNPort, leakWindow); err != nil {
 		out["stunError"] = err.Error() // 系统给的原文，页面上套进“打不开 UDP 端口”的说明里
 	}
+	// 所有者设了 DNS 检测用的子域名时，同时打开 DNS 端口（见 leakdns.go）。
+	if d := s.leakDNSOpen(); d != nil {
+		out["dns"] = d
+	}
 	writeJSON(w, 200, out)
 }
 
@@ -181,16 +182,10 @@ func (s *Server) leakStart(w http.ResponseWriter, r *http.Request) {
 func (s *Server) leakResult(w http.ResponseWriter, r *http.Request) {
 	ip := s.clientIP(r)
 	src := s.stun.sources()
-	out := map[string]any{"ip": ip, "sources": src}
-	if s.Speedtest != nil && s.Speedtest.GeoEnabled() {
-		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
-		defer cancel()
-		geo, err := s.Speedtest.Geo(ctx, append([]string{ip}, src...), i18n.Get(r.URL.Query().Get("lang")).Geo)
-		out["geo"] = geo
-		out["service"] = speedtest.GeoService
-		if err != nil {
-			out["geoError"] = err.Error()
-		}
-	}
+	res := s.dns.resolvers(r.URL.Query().Get("dns"))
+	out := map[string]any{"ip": ip, "sources": src, "resolvers": res}
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	defer cancel()
+	s.leakGeo(ctx, r, out, append(append([]string{ip}, src...), res...))
 	writeJSON(w, 200, out)
 }

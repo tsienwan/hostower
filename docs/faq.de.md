@@ -610,6 +610,19 @@ Während der Prüfung öffnet das Panel UDP-Port 3478 für eine Minute und beant
 
 Die Ausgangsadresse ist die Quelladresse, die das Panel auf der Verbindung sieht: Sie entspricht nur dann dem, was Websites sehen, wenn auch das Panel über den Proxy aufgerufen wird.
 
+### Wie prüfe ich auf DNS-Leaks?
+
+Ein DNS-Leak liegt vor, wenn Ihr Datenverkehr über den Proxy läuft, Namensanfragen aber weiter an den Resolver Ihres lokalen Anbieters gehen, der so sieht, welche Domains Sie besuchen. Damit das Panel das erkennt, muss Ihr Gerät einen Namen abfragen, den nur das Panel beantworten kann; deshalb sind vorab zwei Schritte nötig (nur der Eigentümer):
+
+1. Bei Ihrer Domain einen NS-Eintrag anlegen, der eine eigene Subdomain auf den Hostnamen des Panels zeigen lässt, zum Beispiel `dnscheck.example.com  NS  panel.example.com`.
+2. Auf der Seite Geschwindigkeitstest unten in der Karte „Leak-Prüfung für dieses Gerät“ die „DNS-Test-Einstellungen“ öffnen, diese Subdomain eintragen und speichern.
+
+Danach ergänzt „Prüfung starten“ eine DNS-Zeile mit den Resolvern, von denen Ihre Anfragen ausgingen. Während eines Tests öffnet das Panel UDP-Port 53 für eine Minute; geben Sie `53/udp` in der Firewall des Panel-Hosts frei. Läuft das Panel in einem Container, muss der Port zusätzlich veröffentlicht werden; Port 53 des Hosts ist oft vom Resolver-Dienst des Systems belegt, und das Veröffentlichen auf der öffentlichen Adresse vermeidet den Konflikt, zum Beispiel `203.0.113.10:53:53/udp`.
+
+„DNS der Hosts“ in derselben Karte prüft stattdessen einen Host: Das Panel lässt ihn einen zufälligen Namen auflösen (ein rein lesender Befehl) und zeigt, von welchem Resolver die Anfrage ausging.
+
+Dieser Punkt betrachtet den Weg, über den das Gerät selbst Namen auflöst. Öffnet der Browser Seiten über einen HTTP- oder SOCKS-Proxy, löst der Proxy die Namen auf und dieser Weg wird nicht benutzt; im TUN-Modus sollte hier der Resolver auf der Proxy-Seite erscheinen.
+
 ---
 
 ## Hostower aktualisieren

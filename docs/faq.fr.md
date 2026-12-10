@@ -610,6 +610,19 @@ Pendant la vérification, le panneau ouvre le port UDP 3478 pendant une minute e
 
 L'adresse de sortie est l'adresse source que le panneau voit sur la connexion : elle ne représente ce que voient les sites que si le panneau est lui aussi ouvert via le proxy.
 
+### Comment détecter une fuite DNS ?
+
+Une fuite DNS, c’est quand votre trafic passe par le proxy alors que les requêtes de noms partent toujours vers le résolveur de votre opérateur local, qui voit ainsi quels domaines vous visitez. Pour que le panneau le repère, votre appareil doit interroger un nom auquel seul le panneau peut répondre ; deux préparatifs sont donc nécessaires (propriétaire uniquement) :
+
+1. Chez votre domaine, ajoutez un enregistrement NS qui pointe un sous-domaine dédié vers le nom d’hôte du panneau, par exemple `dnscheck.example.com  NS  panel.example.com`.
+2. Sur la page Test de débit, ouvrez « Réglages du test DNS » en bas de la carte « Détection de fuites pour cet appareil », saisissez ce sous-domaine et enregistrez.
+
+Ensuite, « Lancer la vérification » ajoute une ligne DNS listant les résolveurs d’où sont parties vos requêtes. Pendant un test, le panneau ouvre le port UDP 53 pendant une minute : autorisez `53/udp` dans le pare-feu de l’hôte du panneau. Si le panneau tourne dans un conteneur, publiez aussi le port ; le port 53 de l’hôte est souvent occupé par le service de résolution du système, et publier sur l’adresse publique évite le conflit, par exemple `203.0.113.10:53:53/udp`.
+
+« DNS des hôtes », dans la même carte, teste un hôte : le panneau lui fait résoudre un nom aléatoire (commande en lecture seule) et indique de quel résolveur la requête est partie.
+
+Ce point observe le chemin qu’emprunte l’appareil lui-même pour résoudre les noms. Quand le navigateur ouvre les pages via un proxy HTTP ou SOCKS, c’est le proxy qui résout les noms et ce chemin n’est pas utilisé ; en mode TUN, vous devriez voir ici le résolveur côté proxy.
+
 ---
 
 ## Mettre à jour Hostower

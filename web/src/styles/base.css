@@ -350,6 +350,10 @@ button.tag:hover, a.tag:hover { color: var(--text); border-color: var(--border-s
 .leak-list .leak-head { display: flex; align-items: center; gap: 8px; }
 .leak-list .note b { color: var(--text); }
 .leak-list .note .hint { color: var(--text-2); }
+.leak-host { display: grid; gap: 8px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
+.leak-host .note > div { min-width: 0; overflow-wrap: anywhere; }
+.leak-dns { margin-top: 14px; }
+.leak-dns > summary { cursor: pointer; font-size: 13px; color: var(--text-2); }
 
 @media (max-width: 1180px) {
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }

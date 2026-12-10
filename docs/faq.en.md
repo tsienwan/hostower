@@ -610,6 +610,19 @@ During a leak check the panel opens UDP port 3478 for one minute and answers the
 
 The exit address is the source address the panel sees on the connection: it only represents what websites see when the panel is also reached through the proxy.
 
+### How do I check for DNS leaks?
+
+A DNS leak means your traffic goes through the proxy while name lookups still go to your local ISP's resolver, which can then see which domains you visit. For the panel to spot this, your device has to look up a name that only the panel can answer, so two things come first (owner only):
+
+1. At your domain, add an NS record that points a dedicated subdomain at the panel's host name, for example `dnscheck.example.com  NS  panel.example.com`.
+2. On the Speed test page, open "DNS check settings" at the bottom of the "Leak check for this device" card, enter that subdomain and save.
+
+After that, "Start check" adds a DNS row listing the resolvers your lookups went out from. During a check the panel opens UDP port 53 for one minute, so allow `53/udp` in the firewall of the panel's host. When the panel runs in a container, publish the port as well; port 53 on the host is often taken by the system's own resolver service, and publishing on the public address avoids the conflict, for example `203.0.113.10:53:53/udp`.
+
+"Host DNS" in the same card checks a host instead: the panel has it resolve a random name (a read-only command) and shows which resolver the lookup went out from.
+
+This item looks at the path the device itself uses to resolve names. When the browser opens pages through an HTTP or SOCKS proxy, the proxy resolves the names and this path is not used; in TUN mode you should see the resolver on the proxy's side here.
+
 ---
 
 ## Updating Hostower

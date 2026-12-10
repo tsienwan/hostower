@@ -479,6 +479,11 @@ const dict: Record<string, string> = {
   "接收端返回 HTTP {a}": "Le récepteur a renvoyé HTTP {a}",
   "关闭审计外发": "Transfert de l’audit désactivé",
   "把审计外发到 {a}": "Transférer l’audit vers {a}",
+  "子域名写得不对，要像 dnscheck.example.com 这样": "Le sous-domaine n’est pas valide ; écrivez-le comme dnscheck.example.com",
+  "端口要在 1 到 65535 之间": "Le port doit être compris entre 1 et 65535",
+  "关闭 DNS 泄露检测": "Test de fuite DNS désactivé",
+  "DNS 泄露检测用 {a}": "Le test de fuite DNS utilise {a}",
+  "还没有设置 DNS 检测用的子域名": "Aucun sous-domaine n’est défini pour le test DNS",
 };
 
 export default dict;

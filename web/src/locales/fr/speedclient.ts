@@ -225,6 +225,25 @@ const dict: Record<string, string> = {
     "Lancer la vérification",
   "看正在用面板的这台设备，有没有在代理之外露出真实位置：面板看到的出口地址、WebRTC 拿到的公网地址、浏览器的时区和语言。检测时面板会临时开放 UDP {port} 端口一分钟。":
     "Vérifie si l'appareil sur lequel vous utilisez le panneau révèle sa position réelle hors du proxy : l'adresse de sortie vue par le panneau, l'adresse publique obtenue par WebRTC, ainsi que le fuseau horaire et la langue du navigateur. Pendant la vérification, le panneau ouvre le port UDP {port} pendant une minute.",
+  "还没有设置 DNS 检测用的子域名，这一项没有检测。": "Aucun sous-domaine n’est défini pour le test DNS : ce point n’a pas été vérifié.",
+  "所有者在下面的“DNS 检测设置”里填上子域名后就能用。": "Il fonctionne dès que le propriétaire saisit un sous-domaine dans « Réglages du test DNS » ci-dessous.",
+  "面板没收到这台设备的 DNS 查询。": "Le panneau n’a reçu aucune requête DNS de cet appareil.",
+  "可能是 {zone} 的 NS 记录还没生效或没指到面板，或者从外面连不上面板的 UDP 53 端口；浏览器关掉了 WebRTC 时也不会发出查询。": "L’enregistrement NS de {zone} n’est peut-être pas encore actif ou ne pointe pas vers le panneau, ou le port UDP 53 du panneau est injoignable de l’extérieur ; un navigateur dont WebRTC est désactivé n’envoie pas non plus de requête.",
+  "域名查询是从 {ips} 发出去的，在中国，和出口地区对不上：你访问哪些域名，这个解析器看得到。": "Les requêtes de noms sont parties de {ips}, en Chine, ce qui ne correspond pas à la région de sortie : ce résolveur voit quels domaines vous visitez.",
+  "这是这台设备自己解析域名时走的路。浏览器经 HTTP 或 SOCKS 代理打开网页时，域名由代理去解析，不经过这里；用 TUN 模式时，这里看到的应该是代理那一边的解析器。": "C’est le chemin qu’emprunte l’appareil lui-même pour résoudre les noms. Quand le navigateur ouvre les pages via un proxy HTTP ou SOCKS, c’est le proxy qui résout les noms et ce chemin n’est pas utilisé ; en mode TUN, vous devriez voir ici le résolveur côté proxy.",
+  "在代理客户端里打开 DNS 劫持（或 fake-ip），让域名查询也走代理。": "Activez le détournement DNS (ou fake-ip) dans le client proxy pour que les requêtes de noms passent aussi par le proxy.",
+  "域名查询是从 {ips} 发出去的。": "Les requêtes de noms sont parties de {ips}.",
+  "主机的 DNS": "DNS des hôtes",
+  "让一台主机去解析一个随机名字，看它的域名查询是从哪个解析器发出去的。这是一条只读命令。": "Faire résoudre un nom aléatoire par un hôte pour voir de quel résolveur partent ses requêtes. C’est une commande en lecture seule.",
+  "检测": "Tester",
+  "面板没收到 {host} 的 DNS 查询：可能是 NS 记录没生效、连不上面板的 UDP 53 端口，或者这台主机上既没有 getent 也没有 curl。": "Le panneau n’a reçu aucune requête DNS pour {host} : l’enregistrement NS n’est peut-être pas actif, le port UDP 53 du panneau est injoignable, ou l’hôte n’a ni getent ni curl.",
+  "{host} 的域名查询是从 {ips} 发出去的。": "Les requêtes de noms de {host} sont parties de {ips}.",
+  "DNS 检测设置": "Réglages du test DNS",
+  "未设置": "Non défini",
+  "要检测 DNS，先在你的域名那里加一条 NS 记录，把一个专用的子域名（比如 dnscheck.example.com）指到面板的域名，再把这个子域名填在这里。检测时面板会临时开放下面这个 UDP 端口一分钟，只回答这个子域名下的查询，而且一律回“没有记录”。留空表示不用。": "Pour tester le DNS, ajoutez d’abord chez votre domaine un enregistrement NS qui pointe un sous-domaine dédié (par exemple dnscheck.example.com) vers le nom d’hôte du panneau, puis saisissez ce sous-domaine ici. Pendant un test, le panneau ouvre le port UDP ci-dessous pendant une minute, ne répond qu’aux requêtes sous ce sous-domaine et répond toujours « aucun enregistrement ». Laissez vide pour désactiver.",
+  "子域名": "Sous-domaine",
+  "监听端口": "Port d’écoute",
+  "解析器只会来问 53 端口。面板自己监听别的端口时，要在防火墙或容器的端口映射里把 53/udp 转过来。": "Les résolveurs n’interrogent que le port 53. Si le panneau écoute sur un autre port, redirigez 53/udp vers celui-ci dans le pare-feu ou le mappage de ports du conteneur.",
 };
 
 export default dict;

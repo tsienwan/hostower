@@ -98,6 +98,8 @@ type Server struct {
 	limiter *limiter
 	// stun 是泄露检测用的 STUN 服务，只在检测时临时打开（见 leak.go）。
 	stun stunServer
+	// dns 是 DNS 泄露检测用的权威 DNS，同样只在检测时临时打开（见 leakdns.go）。
+	dns dnsServer
 	// mcpLimiter 按 MCP 令牌限速。
 	mcpLimiter *limiter
 	// promLimiter 给 /metrics 限速。
@@ -264,6 +266,9 @@ func (s *Server) Handler() http.Handler {
 	priv("POST /api/v1/speedtest/client/run", s.speedClientRun)
 	priv("POST /api/v1/leak/start", s.leakStart)
 	priv("GET /api/v1/leak/result", s.leakResult)
+	priv("GET /api/v1/leak/dns", s.leakDNSGet)
+	priv("PUT /api/v1/leak/dns", s.leakDNSPut)
+	priv("POST /api/v1/leak/dns/host", s.leakDNSHost)
 	priv("GET /api/v1/speedtest/client/nets", s.speedClientNets)
 	priv("PUT /api/v1/speedtest/client/result", s.speedClientResult)
 	priv("GET /api/v1/system/retention", s.retention)

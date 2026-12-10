@@ -479,6 +479,11 @@ const dict: Record<string, string> = {
   "接收端返回 HTTP {a}": "수신 측이 HTTP {a}을(를) 반환했습니다",
   "关闭审计外发": "감사 외부 전송 끔",
   "把审计外发到 {a}": "감사를 {a}(으)로 전송",
+  "子域名写得不对，要像 dnscheck.example.com 这样": "하위 도메인 형식이 올바르지 않습니다. dnscheck.example.com처럼 쓰세요",
+  "端口要在 1 到 65535 之间": "포트는 1에서 65535 사이여야 합니다",
+  "关闭 DNS 泄露检测": "DNS 누출 검사 끔",
+  "DNS 泄露检测用 {a}": "DNS 누출 검사에 {a} 사용",
+  "还没有设置 DNS 检测用的子域名": "DNS 검사용 하위 도메인이 설정되지 않았습니다",
 };
 
 export default dict;

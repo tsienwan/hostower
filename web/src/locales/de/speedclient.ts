@@ -225,6 +225,25 @@ const dict: Record<string, string> = {
     "Prüfung starten",
   "看正在用面板的这台设备，有没有在代理之外露出真实位置：面板看到的出口地址、WebRTC 拿到的公网地址、浏览器的时区和语言。检测时面板会临时开放 UDP {port} 端口一分钟。":
     "Prüft, ob das Gerät, auf dem du das Panel nutzt, außerhalb des Proxys seinen echten Standort verrät: die Ausgangsadresse, die das Panel sieht, die öffentliche Adresse, die WebRTC erhält, sowie Zeitzone und Sprache des Browsers. Während der Prüfung öffnet das Panel UDP-Port {port} für eine Minute.",
+  "还没有设置 DNS 检测用的子域名，这一项没有检测。": "Für den DNS-Test ist keine Subdomain gesetzt; dieser Punkt wurde nicht geprüft.",
+  "所有者在下面的“DNS 检测设置”里填上子域名后就能用。": "Er funktioniert, sobald der Eigentümer unten unter „DNS-Test-Einstellungen“ eine Subdomain einträgt.",
+  "面板没收到这台设备的 DNS 查询。": "Das Panel hat keine DNS-Anfrage von diesem Gerät erhalten.",
+  "可能是 {zone} 的 NS 记录还没生效或没指到面板，或者从外面连不上面板的 UDP 53 端口；浏览器关掉了 WebRTC 时也不会发出查询。": "Der NS-Eintrag für {zone} ist möglicherweise noch nicht aktiv oder zeigt nicht auf das Panel, oder UDP-Port 53 des Panels ist von außen nicht erreichbar; ein Browser mit abgeschaltetem WebRTC sendet ebenfalls keine Anfrage.",
+  "域名查询是从 {ips} 发出去的，在中国，和出口地区对不上：你访问哪些域名，这个解析器看得到。": "Namensanfragen gingen von {ips} in China aus, was nicht zur Ausgangsregion passt: Dieser Resolver sieht, welche Domains Sie besuchen.",
+  "这是这台设备自己解析域名时走的路。浏览器经 HTTP 或 SOCKS 代理打开网页时，域名由代理去解析，不经过这里；用 TUN 模式时，这里看到的应该是代理那一边的解析器。": "Dies ist der Weg, über den das Gerät selbst Namen auflöst. Öffnet der Browser Seiten über einen HTTP- oder SOCKS-Proxy, löst der Proxy die Namen auf und dieser Weg wird nicht benutzt; im TUN-Modus sollte hier der Resolver auf der Proxy-Seite erscheinen.",
+  "在代理客户端里打开 DNS 劫持（或 fake-ip），让域名查询也走代理。": "Im Proxy-Client DNS-Hijacking (oder fake-ip) einschalten, damit auch Namensanfragen über den Proxy laufen.",
+  "域名查询是从 {ips} 发出去的。": "Namensanfragen gingen von {ips} aus.",
+  "主机的 DNS": "DNS der Hosts",
+  "让一台主机去解析一个随机名字，看它的域名查询是从哪个解析器发出去的。这是一条只读命令。": "Einen Host einen zufälligen Namen auflösen lassen, um zu sehen, von welchem Resolver seine Anfragen ausgehen. Dies ist ein rein lesender Befehl.",
+  "检测": "Prüfen",
+  "面板没收到 {host} 的 DNS 查询：可能是 NS 记录没生效、连不上面板的 UDP 53 端口，或者这台主机上既没有 getent 也没有 curl。": "Das Panel hat keine DNS-Anfrage für {host} erhalten: Der NS-Eintrag ist womöglich nicht aktiv, UDP-Port 53 des Panels nicht erreichbar, oder auf dem Host fehlen sowohl getent als auch curl.",
+  "{host} 的域名查询是从 {ips} 发出去的。": "Namensanfragen von {host} gingen von {ips} aus.",
+  "DNS 检测设置": "DNS-Test-Einstellungen",
+  "未设置": "Nicht gesetzt",
+  "要检测 DNS，先在你的域名那里加一条 NS 记录，把一个专用的子域名（比如 dnscheck.example.com）指到面板的域名，再把这个子域名填在这里。检测时面板会临时开放下面这个 UDP 端口一分钟，只回答这个子域名下的查询，而且一律回“没有记录”。留空表示不用。": "Für den DNS-Test zuerst bei Ihrer Domain einen NS-Eintrag anlegen, der eine eigene Subdomain (zum Beispiel dnscheck.example.com) auf den Hostnamen des Panels zeigen lässt, und diese Subdomain dann hier eintragen. Während eines Tests öffnet das Panel den UDP-Port unten für eine Minute, beantwortet nur Anfragen unter dieser Subdomain und antwortet stets mit „keine Einträge“. Leer lassen zum Abschalten.",
+  "子域名": "Subdomain",
+  "监听端口": "Lauschport",
+  "解析器只会来问 53 端口。面板自己监听别的端口时，要在防火墙或容器的端口映射里把 53/udp 转过来。": "Resolver fragen nur auf Port 53 an. Lauscht das Panel selbst auf einem anderen Port, 53/udp in der Firewall oder der Portzuordnung des Containers dorthin weiterleiten.",
 };
 
 export default dict;

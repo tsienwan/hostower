@@ -479,6 +479,11 @@ const dict: Record<string, string> = {
   "接收端返回 HTTP {a}": "接收端回傳 HTTP {a}",
   "关闭审计外发": "關閉稽核外發",
   "把审计外发到 {a}": "把稽核外發到 {a}",
+  "子域名写得不对，要像 dnscheck.example.com 这样": "子網域寫得不對，要像 dnscheck.example.com 這樣",
+  "端口要在 1 到 65535 之间": "連接埠要在 1 到 65535 之間",
+  "关闭 DNS 泄露检测": "關閉 DNS 洩露檢測",
+  "DNS 泄露检测用 {a}": "DNS 洩露檢測用 {a}",
+  "还没有设置 DNS 检测用的子域名": "還沒有設定 DNS 檢測用的子網域",
 };
 
 export default dict;
