@@ -468,6 +468,17 @@ const dict: Record<string, string> = {
   "备用地址 {a} 要是 {b} 或它的子域名（比如 cn.{c}），这样 Passkey 在这些地址上都能用": "L'adresse alternative {a} doit être {b} ou l'un de ses sous-domaines (par ex. cn.{c}) pour que Passkey fonctionne sur toutes",
   "备用地址最多 {a} 个": "Au plus {a} adresses alternatives",
   "访问地址是 IP 时不能设置备用地址：先给访问地址配一个域名": "Impossible de définir des adresses alternatives quand l'URL publique est une IP : attribuez d'abord un domaine à l'URL publique",
+  "syslog 的传输方式只能是 udp、tcp 或 tls": "Le transport syslog doit être udp, tcp ou tls",
+  "syslog 地址要写成 主机:端口，比如 logs.example.com:6514": "L’adresse syslog s’écrit hôte:port, par exemple logs.example.com:6514",
+  "Webhook 地址要以 http:// 或 https:// 开头，不能带用户名和密码": "L’URL du webhook doit commencer par http:// ou https:// et ne pas contenir de nom d’utilisateur ni de mot de passe",
+  "不认识的外发方式": "Type de transfert inconnu",
+  "没有主密钥，存不了令牌": "Pas de clé maîtresse : impossible d’enregistrer le jeton",
+  "令牌太长": "Le jeton est trop long",
+  "连不上 {a}：{b}": "Connexion à {a} impossible : {b}",
+  "发送失败：{a}": "Échec de l’envoi : {a}",
+  "接收端返回 HTTP {a}": "Le récepteur a renvoyé HTTP {a}",
+  "关闭审计外发": "Transfert de l’audit désactivé",
+  "把审计外发到 {a}": "Transférer l’audit vers {a}",
 };
 
 export default dict;

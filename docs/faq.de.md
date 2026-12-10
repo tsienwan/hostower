@@ -632,6 +632,15 @@ sudo cat data/initial-password   # im Verzeichnis mit der compose.yaml ausführe
 
 Ändern Sie nach der Anmeldung so bald wie möglich das Passwort und fügen Sie einen Passkey oder einen Authenticator hinzu. Wenn alle Anmeldemethoden verloren sind, führen Sie auf dem Server `hostower auth reset-password` aus.
 
+### Wie bewahre ich eine Kopie des Audits auf einer anderen Maschine auf?
+
+Unter Einstellungen → Sicherheit → Audit-Weiterleitung syslog oder Webhook wählen, den Empfänger eintragen, die Identität bestätigen und speichern. Von da an wird jeder Audit-Eintrag auch dorthin gesendet (mit Sequenznummer und Hash). Wird die Maschine des Panels kompromittiert, lässt sich das lokale Audit verändern, die bereits gesendete Kopie nicht.
+
+- **syslog**: als `Host:Port` schreiben und TLS, TCP oder UDP wählen. Nachrichten im Format RFC 5424, der Text ist das JSON des Eintrags.
+- **Webhook**: Das Panel sendet per POST `{"source":"hostower","records":[…]}`, höchstens 50 Einträge auf einmal; ein optionaler Token steht im Header `Authorization: Bearer`. Nur eine 2xx-Antwort gilt als empfangen.
+
+Ein nicht erreichbarer Empfänger beeinträchtigt das Panel nicht: Die Einträge sammeln sich und werden danach der Reihe nach gesendet (derselbe Eintrag kann zweimal ankommen; anhand von `seq` deduplizieren). Gesendet werden nur Einträge ab dem Einschalten, nie die Historie. UDP, TCP und `http://` sind unverschlüsselt und nur im internen Netz oder durch einen Tunnel zu verwenden.
+
 ### Wie sichere ich das Panel oder ziehe es auf eine andere Maschine um?
 
 Führen Sie auf dem Server `hostower backup` aus und geben Sie auf Nachfrage zweimal eine Passphrase ein (mindestens 10 Zeichen; die Eingabe wird nicht angezeigt):

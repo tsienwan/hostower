@@ -13,6 +13,7 @@ import { ChatBotSettings } from "./ChatBot";
 import { OIDCSettings } from "./OIDC";
 import { MCPSettings } from "./MCP";
 import { MetricsTokenSettings } from "./MetricsToken";
+import { AuditForwardSettings } from "./AuditForward";
 import { OwnActionSettings, TierSettings } from "./Tiers";
 import { LoginSecurity } from "./Security";
 import { langSetting, languages, setLang, setTimeZone, systemTimeZone, timeZoneOffset, timeZoneSetting, timeZones, ts, useT, type LangMode } from "../i18n";
@@ -99,6 +100,7 @@ export function SettingsPage() {
                 <OIDCSettings owner={boot.user?.role === "owner"} />
                 <MCPSettings owner={boot.user?.role === "owner"} />
                 <MetricsTokenSettings owner={boot.user?.role === "owner"} />
+                <AuditForwardSettings owner={boot.user?.role === "owner"} />
                 <OwnActionSettings />
                 <TierSettings owner={boot.user?.role === "owner"} />
 

@@ -129,6 +129,29 @@ func (l *Log) Append(ctx context.Context, e Entry) (int64, error) {
 	return rec.Seq, nil
 }
 
+// After 按序号正序返回 after 之后的记录：给外发副本的一方按顺序补发用。只读。
+func (l *Log) After(ctx context.Context, after int64, limit int) ([]Record, error) {
+	if limit <= 0 || limit > 500 {
+		limit = 100
+	}
+	rows, err := l.db.QueryContext(ctx, "SELECT seq, ts, version, prev_hash, hash, body FROM audit WHERE seq > ? ORDER BY seq LIMIT ?", after, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Record
+	for rows.Next() {
+		var r Record
+		var body string
+		if err := rows.Scan(&r.Seq, &r.TS, &r.Version, &r.PrevHash, &r.Hash, &body); err != nil {
+			return nil, err
+		}
+		r.Body = []byte(body)
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
 // List 按序号倒序返回记录。before <= 0 表示从最新开始。
 func (l *Log) List(ctx context.Context, before int64, limit int) ([]Record, error) {
 	if limit <= 0 || limit > 500 {

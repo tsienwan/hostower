@@ -18,6 +18,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/tsienwan/hostower/internal/auditfwd"
 	"github.com/tsienwan/hostower/internal/auth"
 	"github.com/tsienwan/hostower/internal/executor"
 	"github.com/tsienwan/hostower/internal/inventory"
@@ -163,6 +164,8 @@ type App struct {
 	local *executor.Local
 	// Notify 是通知中心：它是审计的一个外部副本接收端，也听内核的事件。
 	Notify *notify.Hub
+	// AuditFwd 把审计的副本发到面板之外（没配置时什么都不做）。
+	AuditFwd *auditfwd.Forwarder
 }
 
 // LoadPacks 加载配置目录下 rules/ 里的规则包。
@@ -255,7 +258,9 @@ func Open(cfg Config, log *slog.Logger) (*App, error) {
 	if err != nil {
 		return fail(err)
 	}
-	alog := audit.Open(db, func(err error) { log.Error("审计外部副本写入失败", "err", err) }, a.sink, a.Notify)
+	a.AuditFwd = auditfwd.New(db, a.Secrets, log)
+	alog := audit.Open(db, func(err error) { log.Error("审计外部副本写入失败", "err", err) }, a.sink, a.Notify, a.AuditFwd)
+	a.AuditFwd.Attach(alog)
 
 	execs := executor.Registry{"ssh": executor.NewSSH(a.Secrets, db)}
 	if a.local != nil {

@@ -632,6 +632,15 @@ sudo cat data/initial-password   # à lancer dans le répertoire qui contient co
 
 Après vous être connecté, changez le mot de passe et ajoutez une Passkey ou une application d'authentification dès que possible. Si toutes les méthodes de connexion sont perdues, lancez `hostower auth reset-password` sur le serveur.
 
+### Comment garder une copie de l’audit sur une autre machine ?
+
+Dans Paramètres → Sécurité → Transfert de l’audit, choisissez syslog ou Webhook, indiquez le récepteur, vérifiez votre identité et enregistrez. Dès lors, chaque enregistrement d’audit y est aussi envoyé (avec son numéro de séquence et son empreinte). Si la machine du panneau est compromise, l’audit local peut être falsifié ; la copie déjà envoyée, non.
+
+- **syslog** : écrivez `hôte:port` et choisissez TLS, TCP ou UDP. Les messages sont au format RFC 5424, avec le JSON de l’enregistrement comme corps.
+- **Webhook** : le panneau envoie en POST `{"source":"hostower","records":[…]}`, 50 enregistrements au plus à la fois ; un jeton facultatif est placé dans l’en-tête `Authorization: Bearer`. Seule une réponse 2xx vaut réception.
+
+Un récepteur injoignable n’affecte en rien le fonctionnement du panneau : les enregistrements s’accumulent puis sont envoyés dans l’ordre à son retour (un même enregistrement peut arriver deux fois ; dédupliquez sur `seq`). Seuls les enregistrements écrits après l’activation sont envoyés, jamais l’historique. UDP, TCP et `http://` ne sont pas chiffrés : à n’utiliser que sur un réseau interne ou dans un tunnel.
+
 ### Comment sauvegarder le panneau, ou le déplacer vers une autre machine ?
 
 Sur le serveur, lancez `hostower backup` et saisissez deux fois une phrase secrète à l'invite (10 caractères au minimum ; la saisie n'est pas affichée) :

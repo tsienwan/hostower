@@ -632,6 +632,15 @@ sudo cat data/initial-password   # run in the directory that holds compose.yaml
 
 After signing in, change the password and add a Passkey or authenticator as soon as possible. If every sign-in method is lost, run `hostower auth reset-password` on the server.
 
+### How do I keep a copy of the audit log on another machine?
+
+Under Settings → Security → Audit forwarding, choose syslog or Webhook, enter the receiver, verify your identity and save. From then on, every audit record is also sent there (with its sequence number and hash). If the panel's machine is compromised the local audit log can be altered, but the copy already sent cannot.
+
+- **syslog**: write `host:port` and pick TLS, TCP or UDP. Messages are RFC 5424 with the record's JSON as the body.
+- **Webhook**: the panel POSTs `{"source":"hostower","records":[…]}`, at most 50 records at a time; an optional token goes in the `Authorization: Bearer` header. Only a 2xx response counts as received.
+
+An unreachable receiver does not affect anything the panel does: records queue up and are sent in order once it is back (the same record may arrive twice; de-duplicate on `seq`). Only records written after you turn it on are sent, never the history. UDP, TCP and `http://` are not encrypted; use them only on an internal network or through a tunnel.
+
 ### How do I back up the panel, or move it to another machine?
 
 On the server, run `hostower backup` and enter a passphrase twice when prompted (at least 10 characters; it is not echoed):

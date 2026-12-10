@@ -19,6 +19,7 @@ import (
 
 	"github.com/tsienwan/hostower/internal/app"
 	"github.com/tsienwan/hostower/internal/apps"
+	"github.com/tsienwan/hostower/internal/auditfwd"
 	"github.com/tsienwan/hostower/internal/auth"
 	"github.com/tsienwan/hostower/internal/inventory"
 	"github.com/tsienwan/hostower/internal/kernel"
@@ -74,6 +75,8 @@ type Options struct {
 	Update *update.Updater
 	// Notify 是通知中心。
 	Notify *notify.Hub
+	// AuditFwd 是审计外发（见 internal/auditfwd）。
+	AuditFwd *auditfwd.Forwarder
 	// Speedtest 存着解析好的测速结果。
 	Speedtest *speedtest.Service
 	// OIDC 是用身份提供方登录。
@@ -207,6 +210,8 @@ func (s *Server) Handler() http.Handler {
 	priv("GET /api/v1/hosts/{name}/logins", s.hostLogins)
 	priv("POST /api/v1/hosts/{name}/firewall", s.hostFirewall)
 	priv("POST /api/v1/hosts/{name}/ping", s.hostPing)
+	priv("GET /api/v1/audit-forward", s.auditFwdGet)
+	priv("PUT /api/v1/audit-forward", s.auditFwdPut)
 	priv("POST /api/v1/hosts/{name}/sites", s.hostSites)
 	priv("POST /api/v1/hosts/{name}/certs", s.hostCerts)
 	priv("POST /api/v1/hosts/{name}/fail2ban", s.hostFail2ban)

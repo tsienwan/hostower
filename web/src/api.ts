@@ -387,6 +387,8 @@ export const api = {
   setChatBot: (b: { enabled: boolean; channel: string; ttlDays: number }) => call<ChatBot>("PUT", "/chatbot", b),
   chatPair: () => call<ChatBot>("POST", "/chatbot/pair"),
   chatUnbind: () => call<ChatBot>("DELETE", "/chatbot/binding"),
+  auditForward: () => call<AuditForwardView>("GET", "/audit-forward"),
+  auditForwardSet: (b: { kind: string; proto: string; addr: string; url: string; token?: string; clearToken?: boolean }) => call<AuditForwardView>("PUT", "/audit-forward", b),
   metricsToken: () => call<MetricsTokenView>("GET", "/metrics-token"),
   metricsTokenCreate: () => call<MetricsTokenView>("POST", "/metrics-token", {}),
   metricsTokenDelete: () => call<MetricsTokenView>("DELETE", "/metrics-token"),
@@ -712,3 +714,6 @@ export interface NetworkView {
   };
   keep: NetPort[];
 }
+
+/** 审计外发的设置和现状。 */
+export interface AuditForwardView { kind: "" | "syslog" | "webhook" | string; proto: string; addr: string; url: string; hasToken: boolean; pending: number; lastOk: string; lastError: string; lastErrorAt: string }

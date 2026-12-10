@@ -468,6 +468,17 @@ const dict: Record<string, string> = {
   "备用地址 {a} 要是 {b} 或它的子域名（比如 cn.{c}），这样 Passkey 在这些地址上都能用": "Alternate address {a} must be {b} or one of its subdomains (e.g. cn.{c}) so that Passkey works on all of them",
   "备用地址最多 {a} 个": "At most {a} alternate addresses",
   "访问地址是 IP 时不能设置备用地址：先给访问地址配一个域名": "Alternate addresses can't be set while the public URL is an IP: give the public URL a domain first",
+  "syslog 的传输方式只能是 udp、tcp 或 tls": "The syslog transport must be udp, tcp or tls",
+  "syslog 地址要写成 主机:端口，比如 logs.example.com:6514": "Write the syslog address as host:port, for example logs.example.com:6514",
+  "Webhook 地址要以 http:// 或 https:// 开头，不能带用户名和密码": "The webhook URL must start with http:// or https:// and must not contain a user name or password",
+  "不认识的外发方式": "Unknown forwarding kind",
+  "没有主密钥，存不了令牌": "No master key, so the token cannot be stored",
+  "令牌太长": "The token is too long",
+  "连不上 {a}：{b}": "Cannot connect to {a}: {b}",
+  "发送失败：{a}": "Sending failed: {a}",
+  "接收端返回 HTTP {a}": "The receiver returned HTTP {a}",
+  "关闭审计外发": "Turned audit forwarding off",
+  "把审计外发到 {a}": "Forward the audit log to {a}",
 };
 
 export default dict;

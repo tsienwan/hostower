@@ -17,10 +17,10 @@ func (s *Server) listSecrets(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, "读取失败")
 		return
 	}
-	// 登录用的密钥（动态码）也在凭据存储里，但它们不是给主机用的凭据：不列出来。
+	// 登录用的密钥（动态码）也在凭据存储里，审计外发的令牌也是，但它们不是给主机用的凭据：不列出来。
 	list := all[:0]
 	for _, m := range all {
-		if !strings.HasPrefix(m.Name, "auth/") {
+		if !strings.HasPrefix(m.Name, "auth/") && !strings.HasPrefix(m.Name, "audit/") {
 			list = append(list, m)
 		}
 	}

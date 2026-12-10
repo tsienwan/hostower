@@ -206,6 +206,7 @@ func serve(args []string) error {
 	self := selfmon.New(cfg.DataDir)
 	go self.Run(ctx, 5*time.Second)
 	go a.Notify.Run(ctx, a.Kernel)
+	go a.AuditFwd.Run(ctx)
 	speed := speedtest.New(a.DB)
 	// 审计归档：启动一分钟后看一次，之后每 6 小时看一次；条件由所有者在设置里定，默认不归档。
 	archiveDir := filepath.Join(cfg.DataDir, "audit-archive")
@@ -276,7 +277,7 @@ func serve(args []string) error {
 		Version: version, Dev: cfg.Dev, PublicURL: cfg.PublicURL, AltOrigins: altOrigins, TrustProxy: cfg.TLSMode == "proxy",
 		Kernel: a.Kernel, Auth: authSvc, Sampler: sampler, Secrets: a.Secrets,
 		Snippets: a.Snippets, Reload: a.Reload, SaveHost: a.SaveHost, DeleteHost: a.DeleteHost, SaveSnippet: a.SaveSnippet, DeleteSnippet: a.DeleteSnippet, Executors: a.Executors,
-		Panel: a.Panel, SavePanel: a.SavePanel, Started: a.Started, Self: self.Status, Update: updater, Notify: a.Notify, Speedtest: speed, OIDC: oidcSvc, AuditArchiveDir: archiveDir, DB: a.DB, Web: web.FS(), Log: log,
+		Panel: a.Panel, SavePanel: a.SavePanel, Started: a.Started, Self: self.Status, Update: updater, Notify: a.Notify, AuditFwd: a.AuditFwd, Speedtest: speed, OIDC: oidcSvc, AuditArchiveDir: archiveDir, DB: a.DB, Web: web.FS(), Log: log,
 	})
 	if err != nil {
 		return err
