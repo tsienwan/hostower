@@ -323,7 +323,7 @@ export function TrafficRanking() {
         <span className="muted hide-sm" style={{ fontSize: 12.5 }}>{t("本周期；没设配额的主机按自然月")}</span>
       </div>
       <div className="table-wrap">
-        <table className="table">
+        <table className="table traffic-rank">
           <thead><tr>
             <SortTh s={sorter} k="name">{t("主机")}</SortTh>
             <th className="hide-sm">{t("周期")}</th>

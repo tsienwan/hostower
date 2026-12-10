@@ -139,7 +139,7 @@ export function EnvPanel({ host }: { host: string }) {
           <div className="card">
             <div className="card-head"><h2>{t("AI 服务的地区与风控")}</h2><span className="muted" style={{ fontSize: 12.5 }}>{t("各家 AI 服务把这台主机当成哪个区、有没有对它做额外的风控")}</span></div>
             <div className="table-wrap">
-              <table className="table">
+              <table className="table env-table">
                 <thead><tr><th>{t("服务")}</th><th>{t("当成的区")}</th><th>{t("这个区能不能用")}</th><th className="hide-sm">{t("影响")}</th></tr></thead>
                 <tbody>
                   {(env.ai ?? []).map((a) => (
@@ -178,7 +178,7 @@ export function EnvPanel({ host }: { host: string }) {
           <div className="card">
             <div className="card-head"><h2>{t("大模型接口")}</h2><span className="muted" style={{ fontSize: 12.5 }}>{t("从这台主机不带密钥请求各家接口，看它是“缺少密钥”还是按地区拒绝")}</span></div>
             <div className="table-wrap">
-              <table className="table">
+              <table className="table env-table">
                 <thead><tr><th>{t("服务")}</th><th>{t("状态")}</th><th>{t("应答")}</th><th className="hide-sm">{t("用它的工具")}</th></tr></thead>
                 <tbody>
                   {env.services.map((s) => (
@@ -199,7 +199,7 @@ export function EnvPanel({ host }: { host: string }) {
             <div className="card-head"><h2>{t("网站和流媒体")}</h2><span className="muted num">{env.sites.filter((s) => s.state === "ok").length} / {env.sites.length}</span>
               <span className="muted" style={{ fontSize: 12.5 }}>{t("从这台主机访问各个网站，看能不能打开、落在哪个区")}</span></div>
             <div className="table-wrap">
-              <table className="table">
+              <table className="table env-table">
                 <thead><tr><th>{t("网站")}</th><th>{t("状态")}</th><th>{t("所在的区")}</th><th>{t("说明")}</th><th className="hide-sm">{t("应答")}</th></tr></thead>
                 <tbody>
                   {siteGroups.flatMap(([g, label]) => {
@@ -241,7 +241,7 @@ function ToolTable({ host, tools, ai }: { host: string; tools: HostEnv["tools"];
   const t = useT();
   return (
     <div className="table-wrap">
-      <table className="table">
+      <table className="table env-table">
         <thead><tr><th>{t("名称")}</th><th>{t("状态")}</th>{ai && <th>{t("版本")}</th>}<th className="hide-sm">{t("位置")}</th>{ai && <th className="act">{t("操作")}</th>}</tr></thead>
         <tbody>
           {tools.map((x) => (

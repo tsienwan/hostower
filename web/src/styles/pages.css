@@ -203,6 +203,16 @@
 .guide-raw .guide-out { margin-top: 6px; }
 
 /* 各主机的 AI 环境 */
+/* 环境页的几张表：前三列在每张表里一样宽，“状态”这类列从上到下落在同一条线上；最后一列吃掉剩下的宽度。 */
+@media (min-width: 761px) {
+  .env-table { table-layout: fixed; }
+  .env-table th:nth-child(1) { width: 28%; }
+  .env-table th:nth-child(2) { width: 16%; }
+  .env-table th:nth-child(3):not(:last-child) { width: 18%; }
+  .env-table th:nth-child(5):not(.act) { width: 13%; }
+  .env-table th.act { width: 128px; }
+  .env-table td { overflow-wrap: anywhere; }
+}
 .env-matrix th, .env-matrix td { white-space: nowrap; }
 .egress-table tbody th { width: 120px; font-weight: 500; color: var(--text-3); text-align: left; }
 .egress-table td { overflow-wrap: anywhere; }
@@ -257,3 +267,5 @@
 .quota-mini { min-width: 96px; margin-top: 4px; }
 .traffic-chart { display: flex; flex-direction: column; gap: 6px; }
 .traffic-chart svg { display: block; }
+/* 总览的流量排行：主机一列和上面主机表的一样宽，两张表的第二列从同一条线开始。 */
+@media (min-width: 761px) { .traffic-rank th:first-child { width: 18%; } }
