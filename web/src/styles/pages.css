@@ -1,0 +1,259 @@
+/* 测速页 */
+.crit-text { color: var(--crit); font-size: 13px; }
+.warn-text { color: var(--warn); }
+.ok-text { color: var(--ok); }
+.speed-table td.num b { font-weight: 620; }
+@media (min-width: 761px) {
+  .speed-table { table-layout: fixed; }
+  .speed-table th:nth-child(n + 3):not(.act) { width: 12%; }
+  .speed-table th.act { width: 136px; }
+  /* 历史：测速服务器一列吃掉剩下的宽度，其余固定；操作列放得下两个图标按钮 */
+  .speed-history th:nth-child(1) { width: 14%; }
+  .speed-history th:nth-child(2) { width: 9%; }
+  .speed-history th:nth-child(3), .speed-history th:nth-child(4) { width: 12%; }
+  .speed-history th:nth-child(6) { width: 9%; }
+  .speed-history th:nth-child(7) { width: 10%; }
+  .speed-history th.act { width: 88px; }
+}
+.speed-keep { gap: 8px; font-size: 12.5px; }
+.speed-history td.act { padding-right: 14px; }
+.speed-table td, .speed-table .host-cell { white-space: nowrap; }
+.speed-table td:not(.act) { overflow: hidden; text-overflow: ellipsis; }
+.speed-table td .crit-text { white-space: normal; }
+.speed-table .host-cell a { overflow: hidden; text-overflow: ellipsis; }
+.speed-history td.act .btn + .btn { margin-left: 2px; }
+.sp-via { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-opt { font-size: 12px; color: var(--text-3); }
+.sp-opts { display: flex; flex-wrap: wrap; gap: 12px 28px; }
+.sp-opts-hint { margin-top: -8px; }
+/* 测速弹窗：选 Ookla 的服务器 */
+.sp-pick { gap: 8px; margin-top: 2px; }
+.sp-picked { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 8px 12px; border-radius: var(--r-sm); background: var(--accent-soft); }
+.sp-picked svg { width: 15px; height: 15px; color: var(--accent); flex: none; }
+.sp-search { gap: 8px; }
+.sp-search .input { flex: 1 1 auto; min-width: 0; }
+.sp-servers { display: flex; flex-direction: column; max-height: 220px; overflow: auto; border: 1px solid var(--line); border-radius: var(--r-sm); }
+.sp-server { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 0; background: none; font: inherit; font-size: 13px; color: var(--text); text-align: left; cursor: pointer; }
+.sp-server + .sp-server { border-top: 1px solid var(--line); }
+.sp-server:hover { background: var(--hover); }
+.sp-server.on { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.sr-link { font-size: 13px; }
+/* 测速页：宽屏时左栏是各主机最近一次结果和历史，右栏是测速设置（Ookla 许可 + 路由追踪目标）。
+   两栏各自从顶部排起（align-items: start），右栏变长变短不影响左栏。屏幕不够宽时设置挪到下面。 */
+.speed-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
+.speed-main { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.speed-settings { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+@media (min-width: 1600px) {
+  .speed-layout { grid-template-columns: minmax(0, 1fr) 400px; }
+  .speed-layout .speed-section { display: none; }
+  .speed-layout .speed-settings-grid { grid-template-columns: minmax(0, 1fr); }
+  .speed-layout .sr-targets-body { grid-template-columns: minmax(0, 1fr); }
+  .speed-layout .sr-targets-body .sr-presets, .speed-layout .sr-targets-body .sr-geo { border-top: 1px solid var(--line); padding-top: 12px; }
+}
+.speed-section { font-size: 13px; font-weight: 600; color: var(--text-2); margin: 4px 2px 0; }
+.speed-settings-grid { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(0, 2.4fr); gap: 20px; align-items: start; }
+.sr-targets-body { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.sr-targets-body .sr-presets, .sr-targets-body .sr-geo { border-top: 0; padding-top: 0; margin-top: 0; }
+@media (max-width: 1280px) { .speed-settings-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 900px) {
+  .sr-targets-body { grid-template-columns: minmax(0, 1fr); }
+  .sr-targets-body .sr-presets, .sr-targets-body .sr-geo { border-top: 1px solid var(--line); padding-top: 12px; }
+}
+.speed-keep .select-btn { width: auto; min-width: 150px; height: 30px; }
+
+/* 侧边栏底部的时钟 */
+.side-clock { display: flex; flex-direction: column; gap: 2px; padding: 0 4px; }
+.side-clock-time { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; color: var(--text); line-height: 1.15; }
+.side-clock-date { font-size: 12px; color: var(--text-3); }
+
+/* 审计表：编号、时间、事件、等级、谁、主机是固定宽度，靠左排在一起；内容占掉剩下的宽度。
+   等级不再单独贴在最右边，而是紧跟在事件后面，扫一眼就能对上。 */
+.audit-table th:nth-child(1) { width: 72px; }
+.audit-table th:nth-child(2) { width: 176px; }
+.audit-table th:nth-child(3) { width: 156px; }
+.audit-table th:nth-child(4) { width: 64px; }
+.audit-table th:nth-child(5) { width: 150px; }
+.audit-table th:nth-child(6) { width: 140px; }
+.audit-table th:nth-child(7) { width: auto; }
+.audit-table td:nth-child(3) .badge { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 设置 → 审计：最近的归档文件 */
+.arch-list { display: flex; flex-direction: column; margin-top: 14px; border: 1px solid var(--line); border-radius: 12px; }
+.arch-row { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 10px 14px; font-size: 13px; }
+.arch-row + .arch-row { border-top: 1px solid var(--line); }
+.arch-row > svg { width: 16px; height: 16px; color: var(--text-3); }
+
+/* 测速弹窗：命令、进度和结果 */
+.sp-cmds { border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
+.sp-cmds summary { cursor: pointer; font-size: 13px; color: var(--text-2); }
+.sp-cmd { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.sp-cmd .code { max-height: 160px; overflow: auto; font-size: 12px; }
+.sp-progress { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 12px; }
+.sp-row { display: grid; grid-template-columns: 10px 120px minmax(0, 1fr); gap: 12px; align-items: center; padding: 10px 14px; font-size: 13px; }
+.sp-row + .sp-row { border-top: 1px solid var(--line); }
+.sp-nums { display: flex; gap: 18px; flex-wrap: wrap; color: var(--text-2); }
+.sp-nums b { color: var(--text); font-weight: 620; }
+@media (max-width: 760px) {
+  .speed-history td, .speed-history th { white-space: nowrap; }
+}
+
+/* 绑定动态码：二维码 + 密钥 */
+.totp-setup { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
+.qr { flex: none; border-radius: 10px; box-shadow: 0 0 0 1px var(--border); }
+.totp-secret { font-size: 14px; letter-spacing: 0.04em; word-break: break-all; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--text) 6%, transparent); }
+.banner a { color: inherit; text-decoration: underline; font-weight: 600; }
+
+/* 测速报告 */
+.sr-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.sr-stat { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border-radius: var(--r-sm); border: 1px solid var(--line); font-size: 12.5px; }
+.sr-stat b { font-size: 20px; font-weight: 620; }
+.sr-stat small { color: var(--text-3); }
+.sr-stat .sr-sub { font-size: 12px; }
+.sr-sec { display: flex; flex-direction: column; gap: 8px; }
+.sr-sec h3 { margin: 0; font-size: 14px; font-weight: 620; }
+.sr-sec p.hint { margin: 0; }
+.sr-table td, .sr-table th { padding-top: 6px; padding-bottom: 6px; }
+.kv.sm { grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; font-size: 12.5px; }
+.kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+@media (min-width: 761px) { .modal.wide.xl { width: min(1080px, 100%); } }
+.modal.xl, .modal.xl .sr-sec, .sr-route { min-width: 0; }
+/* 报告：延迟一栏，网络一栏；窄了上下排。 */
+.sr-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 12px; align-items: stretch; }
+.sr-card { padding: 14px 16px; border-radius: var(--r-sm); border: 1px solid var(--line); min-width: 0; }
+@media (max-width: 900px) { .sr-grid { grid-template-columns: minmax(0, 1fr); } }
+.sr-route { border: 1px solid var(--line); border-radius: var(--r-sm); }
+.sr-route > summary { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 10px 14px; cursor: pointer; list-style: none; font-size: 13.5px; }
+.sr-route > summary::-webkit-details-marker { display: none; }
+.sr-route > summary::before { content: ""; width: 6px; height: 6px; border-right: 1.5px solid var(--text-3); border-bottom: 1.5px solid var(--text-3); transform: rotate(-45deg); transition: transform 0.15s var(--ease); flex: none; margin-right: 2px; }
+.sr-route[open] > summary::before { transform: rotate(45deg); }
+.sr-route > summary svg { width: 15px; height: 15px; flex: none; }
+.sr-route[open] > summary { border-bottom: 1px solid var(--line); }
+.sr-route > .table-wrap { padding: 0 6px; }
+.sr-route > .hint { display: block; padding: 0 14px 10px; }
+.sr-hops { font-size: 12.5px; table-layout: fixed; min-width: 640px; }
+.sr-hops th:nth-child(3) { width: 30%; }
+.sr-hops td:nth-child(3), .sr-hops td:nth-child(4) { overflow-wrap: anywhere; }
+.sr-grid .sr-table th { white-space: normal; vertical-align: bottom; }
+.sr-hops th:nth-child(1) { width: 56px; }
+.sr-hops th:nth-child(2) { width: 150px; }
+.sr-hops th:nth-child(5), .sr-hops td:nth-child(5) { width: 90px; text-align: right; white-space: nowrap; }
+.sr-hops td:nth-child(1), .sr-hops td:nth-child(2) { white-space: nowrap; }
+.sr-hops td { vertical-align: middle; }
+.sr-isp { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+.sr-target { gap: 8px; }
+.sr-target .input:first-child { flex: 0 1 140px; min-width: 0; }
+.sr-target .input:nth-child(2) { flex: 1 1 auto; min-width: 0; }
+.sr-presets { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; margin-top: 2px; border-top: 1px solid var(--line); }
+.sr-preset-grid { display: grid; gap: 6px 8px; align-items: center; font-size: 13px; }
+.sr-preset { display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 28px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--border-strong);
+  background: none; font: inherit; font-size: 12.5px; color: var(--text-2); cursor: pointer; }
+.sr-preset:hover:not(:disabled) { color: var(--text); border-color: color-mix(in srgb, var(--accent) 45%, var(--border-strong)); }
+.sr-preset.on { color: var(--accent); background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 40%, transparent); font-weight: 600; }
+.sr-preset:disabled { opacity: 0.45; cursor: default; }
+.sr-preset svg { width: 13px; height: 13px; }
+.sr-geo { display: flex; flex-direction: column; gap: 6px; padding-top: 12px; margin-top: 2px; border-top: 1px solid var(--line); }
+
+/* 应用市场 */
+.app-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+.app-card { display: flex; flex-direction: column; gap: 10px; padding: 16px; min-width: 0; }
+.app-title { font-weight: 640; font-size: 15px; }
+.app-summary { color: var(--text-2); font-size: 13px; line-height: 1.5; flex: 1; }
+.app-perm { display: flex; gap: 6px; align-items: flex-start; font-size: 12.5px; color: var(--crit); line-height: 1.45; }
+.app-perm svg { width: 15px; height: 15px; flex: none; margin-top: 1px; }
+.app-foot { gap: 8px; }
+.app-icon { display: inline-grid; place-items: center; flex: none; border-radius: 10px; background: var(--accent-soft); color: var(--accent); }
+.app-icon svg { width: 55%; height: 55%; }
+/* 官方图标放在白底上：深色的品牌色在深色模式下也看得清 */
+.app-icon.logo { background: #fff; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08); }
+.app-icon img { width: 62%; height: 62%; object-fit: contain; }
+.app-hosts { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px; max-height: 200px; overflow: auto; padding: 2px; }
+.app-host { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 6px 8px; border-radius: var(--r-sm); border: 1px solid var(--border); cursor: pointer; font-size: 13px; }
+.app-host.on { border-color: var(--accent); background: var(--accent-soft); }
+.app-host .ellipsis { flex: 1; min-width: 0; }
+.app-each td { vertical-align: middle; min-width: 120px; }
+.app-each td:first-child { min-width: 0; white-space: nowrap; }
+.app-secret { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.app-details summary { cursor: pointer; color: var(--text-2); font-size: 13px; }
+.app-details pre { max-height: 260px; overflow: auto; white-space: pre-wrap; word-break: break-all; }
+.app-table td { vertical-align: middle; }
+.app-open { display: inline-flex; align-items: center; gap: 4px; margin-top: 3px; font-size: 12px; }
+.app-open svg { width: 12px; height: 12px; }
+
+/* 应用的上手指南 */
+.guide-h { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; font-weight: 600; color: var(--text-2); }
+.guide-h svg { width: 15px; height: 15px; }
+.guide-link { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--r-sm); }
+.guide-link > .muted { flex: none; font-size: 12.5px; }
+.guide-link a { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 6px; overflow-wrap: anywhere; font-size: 13px; }
+.guide-link a svg { flex: none; width: 13px; height: 13px; }
+.guide-out { margin: 0; padding: 10px 12px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--text) 6%, transparent); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12.5px; user-select: all; }
+.guide-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; line-height: 1.6; }
+/* 指南文字里能复制的代码：短的跟在文字里，长的（命令）单独一行 */
+.guide-code { display: inline-flex; align-items: center; gap: 2px; margin: 0 2px; padding: 0 2px 0 6px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--text) 7%, transparent); vertical-align: middle; }
+.guide-code code { font-size: 12.5px; overflow-wrap: anywhere; }
+.guide-code.block { display: flex; margin: 6px 0 2px; padding: 4px 4px 4px 10px; }
+.guide-code.block code { flex: 1; min-width: 0; white-space: pre-wrap; }
+.guide-code .btn.icon.sm { flex: none; }
+.guide-value { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 13px; user-select: all; }
+.guide-raw summary { cursor: pointer; font-size: 12.5px; }
+/* 网络页的 WireGuard 网卡和组网指南 */
+.wg-iface { padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--r-sm); }
+.wg-iface .table-wrap { margin: 0 -14px -12px; border-top: 1px solid var(--border); }
+.net-guide .guide-steps li.done::marker { color: var(--ok); }
+.guide-raw .guide-out { margin-top: 6px; }
+
+/* 各主机的 AI 环境 */
+.env-matrix th, .env-matrix td { white-space: nowrap; }
+.egress-table tbody th { width: 120px; font-weight: 500; color: var(--text-3); text-align: left; }
+.egress-table td { overflow-wrap: anywhere; }
+.risk-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; padding: 14px 18px; }
+.risk-item { display: flex; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--r-sm); font-size: 13px; }
+.risk-item > svg { width: 17px; height: 17px; flex: none; margin-top: 2px; color: var(--text-3); }
+.risk-item.ok > svg { color: var(--ok); }
+.risk-item.warn { border-color: color-mix(in srgb, var(--warn) 40%, var(--border)); }
+.risk-item.warn > svg { color: var(--warn); }
+.risk-item b { margin-right: 8px; }
+.risk-item .muted { margin-top: 4px; font-size: 12.5px; line-height: 1.5; }
+.env-matrix .badge .mono { font-size: 11.5px; }
+.env-group td { padding-top: 12px; padding-bottom: 4px; font-size: 12px; font-weight: 600; color: var(--text-3); background: transparent; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* 容器页：没有权限访问 Docker 时的修复办法 */
+.docker-fix { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; max-width: 560px; text-align: left; font-size: 13px; }
+.docker-fix-cmd { gap: 6px; padding: 8px 10px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--text) 6%, transparent); }
+.docker-fix-cmd code { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 12.5px; }
+
+/* 登录框底部：左边版本号，右边语言选择 */
+.auth-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12px; }
+.auth-lang { display: flex; align-items: center; gap: 6px; color: var(--text-3); }
+.auth-lang > svg { width: 14px; height: 14px; flex: none; }
+.auth-lang .select-btn { height: 30px; min-width: 132px; font-size: 12.5px; }
+
+/* 主机上没有 Docker 时的提示：说明在左，按钮在右 */
+.docker-setup { align-items: flex-start; }
+.docker-setup-wrap { padding: 0 16px 16px; }
+.docker-setup-wrap:empty { display: none; }
+.docker-setup .btn { flex: none; }
+.docker-setup .btn svg { margin-top: 0; }
+/* 空状态里的按钮：图标不跟着空状态放大，也不用空状态的灰色，和按钮文字同色 */
+.empty .btn svg { width: 15px; height: 15px; color: inherit; }
+
+/* 路由表里的长途段分隔行：延迟在这里跳了一大截 */
+.sr-hops tr.sr-haul td { white-space: normal; text-align: left; width: auto; padding-top: 6px; padding-bottom: 6px; color: var(--warn); background: var(--warn-soft); font-size: 12px; }
+.sr-hops tr.sr-haul td > * { vertical-align: middle; }
+.sr-hops tr.sr-haul svg { width: 13px; height: 13px; margin-right: 6px; }
+
+/* 容器表的名字那一格：徽章多时换到下一行，不挤掉名字、不压到旁边的列 */
+.cell-2 > span.ctr-name-row { gap: 4px 6px; min-width: 0; flex-wrap: wrap; white-space: normal; }
+.ctr-name-row .badge { flex: none; }
+
+/* 月流量 */
+.quota-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; }
+.quota-pct { font-size: 15px; font-weight: 620; font-variant-numeric: tabular-nums; }
+.quota-pct.warn, .quota-facts b.warn { color: var(--warn); }
+.quota-pct.crit { color: var(--crit); }
+.quota-facts { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12.5px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.quota-facts b { color: var(--text); font-weight: 560; margin-left: 4px; }
+.quota-mini { min-width: 96px; margin-top: 4px; }
+.traffic-chart { display: flex; flex-direction: column; gap: 6px; }
+.traffic-chart svg { display: block; }

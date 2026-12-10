@@ -1,0 +1,137 @@
+/* Hostower 设计系统 —— “深空塔台”
+   幽深的底色上浮着玻璃质感的面板；极光、星场和网格在背后缓慢流动。
+   强调色是一道青 → 蓝 → 紫的光；状态色只用来表达状态和风险等级。
+   主题：深色 / 浅色两套变量，由 <html data-theme> 切换；“跟随系统”在 theme.ts 里解析。 */
+
+:root, :root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #04060c;
+  --bg-2: #070b16;
+  --surface: rgba(13, 18, 32, 0.62);
+  --surface-solid: #0c111e;
+  --raised: #10151f;
+  --overlay: rgba(2, 4, 9, 0.72);
+  --hover: rgba(124, 150, 255, 0.075);
+  --border: rgba(138, 160, 255, 0.11);
+  --border-strong: rgba(138, 160, 255, 0.22);
+  --hairline: rgba(255, 255, 255, 0.045);
+  --text: #e9edf7;
+  --text-2: #9ba6c0;
+  --text-3: #5d6884;
+  --accent: #74b4ff;
+  --accent-2: #9d7dff;
+  --accent-3: #3fe3d0;
+  --grad: linear-gradient(120deg, #3fe3d0 0%, #74b4ff 48%, #9d7dff 100%);
+  --accent-ink: #ffffff;
+  --primary: #3f6fe8;
+  --primary-hover: #5380f0;
+  --accent-soft: rgba(116, 180, 255, 0.13);
+  --glow: 0 0 24px rgba(116, 180, 255, 0.35);
+  --spot: rgba(124, 160, 255, 0.09);
+  --ok: #3fdc9b;
+  --ok-soft: rgba(63, 220, 155, 0.12);
+  --warn: #f2b84b;
+  --warn-soft: rgba(242, 184, 75, 0.13);
+  --serious: #ff8a4c;
+  --serious-soft: rgba(255, 138, 76, 0.14);
+  --crit: #ff6478;
+  --crit-soft: rgba(255, 100, 120, 0.14);
+  --term-bg: rgba(2, 4, 9, 0.78);
+  --term-ink: #cfd8ea;
+  --shadow: 0 20px 50px -12px rgba(0, 0, 0, 0.7);
+  --card-shadow: none;
+  --aurora-1: rgba(63, 227, 208, 0.16);
+  --aurora-2: rgba(92, 108, 255, 0.22);
+  --aurora-3: rgba(170, 96, 255, 0.16);
+  --grid-line: rgba(130, 155, 255, 0.055);
+  --star: 190, 210, 255;
+  --blur: 18px;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f3f5f9;
+  --bg-2: #f8f9fc;
+  --surface: rgba(255, 255, 255, 0.86);
+  --surface-solid: #ffffff;
+  --raised: #ffffff;
+  --overlay: rgba(22, 30, 56, 0.36);
+  --hover: rgba(58, 84, 200, 0.06);
+  --border: rgba(40, 58, 130, 0.11);
+  --border-strong: rgba(40, 58, 130, 0.22);
+  --hairline: rgba(255, 255, 255, 0.9);
+  --text: #0e1426;
+  --text-2: #49546f;
+  --text-3: #7d87a0;
+  --accent: #2f5fe0;
+  --accent-2: #6d3fe6;
+  --accent-3: #0aa39a;
+  --grad: linear-gradient(120deg, #0aa39a 0%, #2f5fe0 48%, #6d3fe6 100%);
+  --accent-ink: #ffffff;
+  --primary: #2f5fe0;
+  --primary-hover: #2552c8;
+  --accent-soft: rgba(47, 95, 224, 0.09);
+  --glow: 0 6px 22px rgba(47, 95, 224, 0.28);
+  --spot: rgba(70, 110, 255, 0.07);
+  --ok: #0c8f5c;
+  --ok-soft: rgba(12, 143, 92, 0.1);
+  --warn: #a86a00;
+  --warn-soft: rgba(214, 150, 20, 0.14);
+  --serious: #c2500a;
+  --serious-soft: rgba(210, 90, 20, 0.11);
+  --crit: #d12c45;
+  --crit-soft: rgba(209, 44, 69, 0.09);
+  --term-bg: #0b1020;
+  --term-ink: #d5dcee;
+  --shadow: 0 20px 50px -16px rgba(24, 36, 80, 0.28);
+  --card-shadow: 0 1px 2px rgba(24, 36, 80, 0.04);
+  --aurora-1: rgba(80, 190, 200, 0.07);
+  --aurora-2: rgba(110, 140, 255, 0.10);
+  --aurora-3: rgba(170, 140, 255, 0.07);
+  --grid-line: rgba(50, 70, 150, 0.035);
+  --star: 90, 110, 180;
+  --vignette: 0;
+}
+
+:root {
+  /* 字体：西文和数字全部用等宽的 Geist Mono——主机名、地址、数值、命令在等宽下对得齐，也更有终端气质；
+     中文用思源黑体（汉字本身就是等宽的，和等宽西文搭在一起节奏一致）。全部随程序打包，不依赖系统字体。 */
+  --sans: "Geist Mono Variable", "Noto Sans SC Variable", ui-monospace, "PingFang SC", "Microsoft YaHei UI", monospace;
+  --mono: "Geist Mono Variable", "Noto Sans SC Variable", ui-monospace, "SF Mono", Consolas, monospace;
+  --r: 10px;
+  --r-sm: 6px;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 13.5px/1.6 var(--sans);
+  letter-spacing: -0.01em;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overflow: hidden;
+  transition: background-color 0.5s var(--ease), color 0.3s;
+}
+a { color: inherit; text-decoration: none; }
+button, input, textarea, select { font: inherit; color: inherit; }
+h1, h2, h3, p { margin: 0; }
+::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 10px; border: 3px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-track { background: transparent; }
+
+.mono { font-family: var(--mono); }
+.muted { color: var(--text-3); }
+.dim { color: var(--text-2); }
+.num { font-variant-numeric: tabular-nums; }
+.grow { flex: 1; min-width: 0; }
+.row { display: flex; align-items: center; gap: 8px; }
+.col { display: flex; flex-direction: column; gap: 8px; }
+.wrap { flex-wrap: wrap; }
+.between { justify-content: space-between; }
+.ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
