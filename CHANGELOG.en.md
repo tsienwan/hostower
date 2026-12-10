@@ -4,6 +4,19 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.13.0
+
+### New features
+
+- Audit forwarding: under Settings → Security → Audit forwarding, enter a syslog (TLS, TCP, UDP) or Webhook receiver outside the panel, and every audit record is also sent there with its sequence number and hash. If the panel's machine is compromised the local audit log can be altered, but the copy already sent cannot. An unreachable receiver does not affect anything the panel does: records queue up and are sent in order once it is back. Only the owner can change it, after verifying their identity.
+- The leak check gains a DNS item: which resolver this device's name lookups go out from. First point a dedicated subdomain at the panel with an NS record and enter it under "DNS check settings" at the bottom of the leak check card; during a check the panel opens UDP 53 for one minute, so `53/udp` has to be allowed. Without that setting the item does not appear and the port is never opened.
+- The same card can check a host's DNS: pick a host to see which resolver its lookups go out from (a read-only command).
+- The Network tab of the host detail page has a "Ping replies" switch: a host can stop replying to ping (IPv4 and IPv6), and the setting survives a reboot. Monitoring that relies on ping will see the host as down; open ports can still be scanned.
+
+### Improvements
+
+- On the host Environment tab, columns such as Status, Response and Version now line up across the tables; on the Overview, the host column of the traffic ranking lines up with the host table above it.
+
 ## v0.12.0
 
 ### New features
