@@ -61,7 +61,7 @@ function EditDialog({ init, onClose, onSaved }: { init: ScheduleView | null; onC
           <textarea id="sc-cmd" className="textarea mono" rows={4} maxLength={16000} spellCheck={false} value={command} onChange={(e) => setCommand(e.target.value)} placeholder="docker image prune -af" />
           <span className="hint">{t("每次触发都在选中的每台主机上运行这一条命令，内容在这里定死。保存后按命令判级：只读的（L0）到点直接运行；会改动主机的（L1）可以预先批准；高危的（L2）每次都要在网页上批准；禁止的（L3）不能保存。")}</span>
         </div>
-        <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} /><span>{t("启用")}</span></label>
+        <label className="check"><input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} /><span>{t("启用")}</span></label>
         {changed && init?.approved && <div className="note warn"><TriangleAlert /><span>{t("改了时间、时区、主机或命令，原来的预先批准会作废，要重新批准。")}</span></div>}
       </div>
     </Modal>
