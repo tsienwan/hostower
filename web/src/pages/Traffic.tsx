@@ -35,7 +35,23 @@ const lastDay = (end: string) => {
 };
 const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
-/** 总览表格里的小进度条：百分比数字 + 细条，不只靠颜色。 */
+/** 总览主机表的网络一格：和内存、磁盘同样的排法——上面一行字，下面一条细条，细条和它们在同一条水平线上。
+ * 上面一行是上下行速率；细条是本周期流量配额用掉的比例，百分比和额度用小字写在细条下面，不占高度，
+ * 所以这一格再多一行字，细条也不会被挤到下面去。没设配额时只有速率，细条的位置留空。 */
+export function NetCell({ q, rx, tx }: { q?: QuotaStatus; rx: string; tx: string }) {
+  const t = useT();
+  const tone = q ? quotaTone(q) : "";
+  const v = q ? Math.max(0, Math.min(100, q.pct)) : 0;
+  return (
+    <div className="usage net-cell" title={q ? t("本周期流量 {used} / {limit}，还剩 {days} 天", { used: quotaBytes(q.used, q), limit: quotaBytes(q.limit, q), days: q.daysLeft.toFixed(1) }) : undefined}>
+      <div className="net-rates num"><span><i>↓ </i>{rx}</span><span><i>↑ </i>{tx}</span></div>
+      <div className="meter-track" style={q ? undefined : { visibility: "hidden" }}>{q && <div className={`meter-fill ${tone}`} style={{ width: `${v}%` }} />}</div>
+      {q && <div className="net-quota num"><b className={tone}>{pctText(q.pct)}</b><span>{quotaBytes(q.limit, q)}</span></div>}
+    </div>
+  );
+}
+
+/** 流量排行表里的小进度条：百分比数字 + 细条，不只靠颜色。 */
 export function QuotaMini({ q }: { q: QuotaStatus }) {
   const t = useT();
   const tone = quotaTone(q);
