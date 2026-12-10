@@ -97,7 +97,9 @@ type Server struct {
 	stun stunServer
 	// mcpLimiter 按 MCP 令牌限速。
 	mcpLimiter *limiter
-	bot        *chatBot
+	// promLimiter 给 /metrics 限速。
+	promLimiter *limiter
+	bot         *chatBot
 	// 应用市场：内置目录，以及查 npm 最新版本（检测命令行工具的更新）。
 	apps        *apps.Catalog
 	appRegistry *apps.Registry
@@ -112,7 +114,7 @@ func New(o Options) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Server{Options: o, origin: auth.Origin(u), secure: u.Scheme == "https", limiter: newLimiter(20, time.Minute), mcpLimiter: newLimiter(mcpPerMinute, time.Minute)}
+	s := &Server{Options: o, origin: auth.Origin(u), secure: u.Scheme == "https", limiter: newLimiter(20, time.Minute), mcpLimiter: newLimiter(mcpPerMinute, time.Minute), promLimiter: newLimiter(promPerMinute, time.Minute)}
 	s.origins = map[string]bool{s.origin: true}
 	for _, a := range o.AltOrigins {
 		s.origins[a] = true
@@ -323,6 +325,10 @@ func (s *Server) Handler() http.Handler {
 	priv("DELETE /api/v1/mcp/tokens/{id}", s.mcpTokenRevoke)
 
 	// MCP 入口：外部 AI 助手用 MCP 令牌连进来，只能查看和提交，批准仍然在网页上。
+	priv("GET /api/v1/metrics-token", s.promTokenGet)
+	priv("POST /api/v1/metrics-token", s.promTokenCreate)
+	priv("DELETE /api/v1/metrics-token", s.promTokenDelete)
+	mux.Handle("GET /metrics", s.guard(s.promServe, authMetrics, 1<<10))
 	mux.Handle("POST /mcp", s.apiMCP(s.mcpServe))
 	mux.Handle("GET /mcp", s.apiMCP(s.mcpNoStream))
 	mux.Handle("DELETE /mcp", s.apiMCP(s.mcpNoStream))
@@ -378,6 +384,7 @@ const (
 	authNone    authMode = iota // 不需要登录
 	authSession                 // 网页会话（Cookie）
 	authMCP                     // MCP 令牌（Authorization: Bearer），只给 /mcp 用
+	authMetrics                 // 指标令牌（Authorization: Bearer），只给 GET /metrics 用
 )
 
 // guard 是所有接口共用的包装：限制请求体、校验来源、认证。
@@ -411,6 +418,30 @@ func (s *Server) guard(h http.HandlerFunc, mode authMode, limit int64) http.Hand
 				return
 			}
 			r = r.WithContext(context.WithValue(r.Context(), mcpKey{}, t))
+			h(w, r)
+			return
+		}
+		if mode == authMetrics {
+			// 抓取指标的不是浏览器：和 MCP 一样，带了 Origin 就必须是本站；只认请求头里的令牌，不读 Cookie。
+			if o := r.Header.Get("Origin"); o != "" && !s.origins[o] {
+				writeErr(w, http.StatusForbidden, "来源校验失败")
+				return
+			}
+			if !s.promAuthorized(r) {
+				if !s.limiter.allow("metrics:" + s.clientIP(r)) {
+					w.Header().Set("Retry-After", "60")
+					writeErr(w, http.StatusTooManyRequests, "尝试过于频繁，请稍后再试")
+					return
+				}
+				w.Header().Set("WWW-Authenticate", `Bearer realm="hostower"`)
+				writeErr(w, http.StatusUnauthorized, "指标令牌无效")
+				return
+			}
+			if !s.promLimiter.allow("metrics") {
+				w.Header().Set("Retry-After", "60")
+				writeErr(w, http.StatusTooManyRequests, "调用太频繁了，请一分钟后再试")
+				return
+			}
 			h(w, r)
 			return
 		}

@@ -583,6 +583,14 @@ Caddy and certbot normally renew about 30 days before expiry, so a reminder usua
 
 Reminders go to channels subscribed to "Certificate expiring". Existing channels get it ticked on upgrade; when no channel subscribes, the check does not run.
 
+### How do I feed the metrics into Prometheus or Grafana?
+
+Go to Settings → Security → Metrics endpoint and click Issue (you verify your identity first), then copy the token and the configuration shown below it into your Prometheus configuration file. The token is shown only once; if you lose it, reissue it and the old one stops working at once.
+
+The token can only read `/metrics` and works on no other endpoint. The output is sample data the panel already holds (online state, CPU, memory, disks, network, container usage, traffic usage); scraping runs no command on any host. At most 30 scrapes per minute, which covers Prometheus's usual 15-second or 1-minute interval.
+
+A 401 means the token is wrong or none has been issued. A 429 means you are scraping too often, or a wrong token was tried many times in a short while; wait a minute.
+
 ---
 
 ## Speed test and leak check

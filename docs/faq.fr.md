@@ -583,6 +583,14 @@ Caddy et certbot renouvellent normalement environ 30 jours avant l'échéance ; 
 
 Les rappels sont envoyés aux canaux abonnés à « Certificat bientôt expiré ». Les canaux existants sont cochés automatiquement lors de la mise à jour ; si aucun canal n'est abonné, la vérification n'a pas lieu.
 
+### Comment envoyer les métriques vers Prometheus ou Grafana ?
+
+Allez dans Paramètres → Sécurité → Point d'accès aux métriques et cliquez sur Émettre (après avoir vérifié votre identité), puis copiez le jeton et la configuration affichée en dessous dans le fichier de configuration de Prometheus. Le jeton n'est affiché qu'une fois ; en cas de perte, réémettez-le : l'ancien cesse aussitôt de fonctionner.
+
+Ce jeton ne permet que de lire `/metrics` et ne fonctionne sur aucun autre point d'accès. La sortie contient les données d'échantillonnage que le panneau possède déjà (état en ligne, CPU, mémoire, disques, réseau, utilisation des conteneurs, trafic consommé) ; la collecte n'exécute aucune commande sur les hôtes. 30 collectes par minute au maximum, ce qui suffit pour l'intervalle habituel de 15 secondes ou d'une minute de Prometheus.
+
+Une réponse 401 signifie que le jeton est incorrect ou qu'aucun n'a été émis. Une réponse 429 signifie que la collecte est trop fréquente, ou qu'un mauvais jeton a été essayé de nombreuses fois en peu de temps ; attendez une minute.
+
 ---
 
 ## Test de débit et détection de fuites

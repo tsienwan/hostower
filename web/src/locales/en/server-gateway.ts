@@ -1,5 +1,10 @@
 // 服务端文案的英文词典：网关、装配、认证、清单、Snippet、凭据、存储。键是服务端发出的中文原文；带 {a} 的是模板。
 const dict: Record<string, string> = {
+  "指标令牌无效": "Invalid metrics token",
+  "签发失败": "Failed to issue",
+  "停用失败": "Failed to disable",
+  "签发指标令牌": "Issued the metrics token",
+  "停用指标令牌": "Disabled the metrics token",
   "新建通知渠道 {a}": "Added notification channel {a}",
   "修改通知渠道 {a}": "Changed notification channel {a}",
   "删除通知渠道 {a}": "Deleted notification channel {a}",

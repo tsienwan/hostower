@@ -1,5 +1,22 @@
 // Dictionnaire français：设置页（pages/Settings.tsx）。
 const dict: Record<string, string> = {
+  // 指标端点
+  "重新签发后，原来的令牌立刻失效，用它抓取的监控系统要换上新的。": "Après une réémission, l'ancien jeton cesse aussitôt de fonctionner ; les systèmes de supervision qui l'utilisent doivent adopter le nouveau.",
+  "停用后，/metrics 不再回应任何请求，直到重新签发令牌。": "Une fois désactivé, /metrics ne répond plus à aucune requête jusqu'à l'émission d'un nouveau jeton.",
+  "指标端点": "Point d'accès aux métriques",
+  "让 Prometheus、Grafana 抓取主机的指标": "Permettre à Prometheus et Grafana de collecter les métriques des hôtes",
+  "已开启": "Activé",
+  "未开启": "Non activé",
+  "指标令牌": "Jeton de métriques",
+  "这个令牌只能读 /metrics，别的接口都用不了；同一时间只有一个，重新签发会替换掉旧的。令牌只显示一次，签发前要先验证身份。": "Ce jeton ne permet que de lire /metrics et ne fonctionne sur aucun autre point d'accès. Il n'en existe qu'un à la fois ; une réémission remplace l'ancien. Il n'est affiché qu'une fois, et vous devez vérifier votre identité avant l'émission.",
+  "现在的令牌由 {user} 在 {time} 签发。": "Le jeton actuel a été émis par {user} le {time}.",
+  "重新签发": "Réémettre",
+  "签发": "Émettre",
+  "停用": "Désactiver",
+  "指标令牌已签发。它只显示这一次，关掉这个提示就再也看不到了；丢了就重新签发。": "Jeton de métriques émis. Il n'est affiché que cette fois et ne pourra plus être consulté après la fermeture de cet avis ; en cas de perte, réémettez-le.",
+  "我已保存好": "Je l'ai enregistré",
+  "Prometheus 配置": "Configuration Prometheus",
+  "输出的是面板已有的采样数据（在线状态、CPU、内存、磁盘、网络、容器占用、流量用量），抓取不会在主机上运行任何命令。每分钟最多抓 30 次。": "La sortie contient les données d'échantillonnage que le panneau possède déjà (état en ligne, CPU, mémoire, disques, réseau, utilisation des conteneurs, trafic consommé) ; la collecte n'exécute aucune commande sur les hôtes. 30 collectes par minute au maximum.",
   "不是有效的邮箱地址": "Adresse e-mail non valide",
   "主机名只能用字母、数字、点、下划线、连字符": "Les noms d'hôte ne peuvent contenir que des lettres, chiffres, points, tirets bas et traits d'union",
   "主机：": "Hôtes :",
@@ -232,8 +249,7 @@ const dict: Record<string, string> = {
   "设置分区": "Sections des paramètres",
   "通用": "Général",
   "通知与机器人": "Notifications et bot",
-  "所有已登录的会话（包括你自己的）立刻失效，需要重新登录；聊天账号的绑定和 MCP 令牌也一起解除。":
-    "Toutes les sessions ouvertes (y compris la vôtre) prennent fin immédiatement et devront se reconnecter ; l'association du compte de messagerie et les jetons MCP sont également supprimés.",
+  "所有已登录的会话（包括你自己的）立刻失效，需要重新登录；聊天账号的绑定、MCP 令牌和指标令牌也一起解除。": "Toutes les sessions ouvertes (y compris la vôtre) prennent fin immédiatement et doivent se reconnecter ; les liaisons de compte de messagerie, les jetons MCP et le jeton de métriques sont également supprimés.",
   // ---------- 聊天命令 ----------
   "有效期要在 1 到 365 天之间": "La validité doit être comprise entre 1 et 365 jours",
   "正在连接": "Connexion",

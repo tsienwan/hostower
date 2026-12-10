@@ -583,6 +583,14 @@ Caddy und certbot erneuern normalerweise etwa 30 Tage vor dem Ablauf. Eine Erinn
 
 Erinnerungen gehen an Kanäle, die „Zertifikat läuft bald ab“ abonniert haben. Bestehende Kanäle erhalten das Häkchen beim Upgrade automatisch; ohne abonnierten Kanal findet keine Prüfung statt.
 
+### Wie bringe ich die Metriken nach Prometheus oder Grafana?
+
+Gehen Sie zu Einstellungen → Sicherheit → Metrik-Endpunkt und klicken Sie auf Ausstellen (zuvor bestätigen Sie Ihre Identität). Übertragen Sie dann das Token und die darunter angezeigte Konfiguration in die Konfigurationsdatei von Prometheus. Das Token wird nur einmal angezeigt; bei Verlust stellen Sie es neu aus, das alte funktioniert dann sofort nicht mehr.
+
+Das Token kann nur `/metrics` lesen und funktioniert an keinem anderen Endpunkt. Ausgegeben werden Messdaten, die das Panel bereits hat (Online-Status, CPU, Arbeitsspeicher, Datenträger, Netzwerk, Container-Auslastung, Datenverbrauch); das Abfragen führt auf keinem Host einen Befehl aus. Höchstens 30 Abfragen pro Minute, das reicht für das übliche Intervall von 15 Sekunden oder einer Minute.
+
+Eine 401 bedeutet, dass das Token falsch ist oder noch keines ausgestellt wurde. Eine 429 bedeutet, dass zu häufig abgefragt wird oder in kurzer Zeit oft ein falsches Token probiert wurde; warten Sie eine Minute.
+
 ---
 
 ## Speedtest und Leak-Prüfung

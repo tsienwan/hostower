@@ -1,5 +1,10 @@
 // Deutsches Wörterbuch für Servermeldungen: Gateway, App, Authentifizierung, Inventar, Snippets, Zugangsdaten, Speicher. Die Schlüssel sind die chinesischen Originaltexte des Servers; Schlüssel mit {a} sind Vorlagen.
 const dict: Record<string, string> = {
+  "指标令牌无效": "Ungültiges Metrik-Token",
+  "签发失败": "Ausstellen fehlgeschlagen",
+  "停用失败": "Deaktivieren fehlgeschlagen",
+  "签发指标令牌": "Metrik-Token ausgestellt",
+  "停用指标令牌": "Metrik-Token deaktiviert",
   "新建通知渠道 {a}": "Benachrichtigungskanal {a} angelegt",
   "修改通知渠道 {a}": "Benachrichtigungskanal {a} geändert",
   "删除通知渠道 {a}": "Benachrichtigungskanal {a} gelöscht",

@@ -386,6 +386,9 @@ export const api = {
   setChatBot: (b: { enabled: boolean; channel: string; ttlDays: number }) => call<ChatBot>("PUT", "/chatbot", b),
   chatPair: () => call<ChatBot>("POST", "/chatbot/pair"),
   chatUnbind: () => call<ChatBot>("DELETE", "/chatbot/binding"),
+  metricsToken: () => call<MetricsTokenView>("GET", "/metrics-token"),
+  metricsTokenCreate: () => call<MetricsTokenView>("POST", "/metrics-token", {}),
+  metricsTokenDelete: () => call<MetricsTokenView>("DELETE", "/metrics-token"),
   mcpTokens: () => call<{ tokens: MCPToken[]; endpoint: string }>("GET", "/mcp/tokens"),
   mcpTokenCreate: (name: string, days: number) => call<{ token: string; info: MCPToken; endpoint: string }>("POST", "/mcp/tokens", { name, days }),
   mcpTokenRevoke: (id: string) => call("DELETE", `/mcp/tokens/${encodeURIComponent(id)}`),
@@ -679,6 +682,7 @@ export interface WGBody {
   lines?: LineTarget[];
 }
 export interface LineTarget { via: "ipv4" | "ipv6" | "tunnel"; addr: string }
+export interface MetricsTokenView { enabled: boolean; endpoint: string; createdAt?: string; createdBy?: string; token?: string }
 export interface HostLogins {
   sessions: { user: string; tty: string; from: string; at: string; panel?: boolean }[];
   recent: { user: string; tty: string; from: string; at: string; still?: boolean; panel?: boolean }[];

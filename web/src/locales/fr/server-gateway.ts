@@ -1,5 +1,10 @@
 // Dictionnaire français des messages du serveur：网关、装配、认证、清单、Snippet、凭据、存储。键是服务端发出的中文原文；带 {a} 的是模板。
 const dict: Record<string, string> = {
+  "指标令牌无效": "Jeton de métriques invalide",
+  "签发失败": "Échec de l'émission",
+  "停用失败": "Échec de la désactivation",
+  "签发指标令牌": "Jeton de métriques émis",
+  "停用指标令牌": "Jeton de métriques désactivé",
   "新建通知渠道 {a}": "Canal de notification {a} ajouté",
   "修改通知渠道 {a}": "Canal de notification {a} modifié",
   "删除通知渠道 {a}": "Canal de notification {a} supprimé",

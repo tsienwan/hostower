@@ -306,7 +306,7 @@ Snippet 是参数化的操作模板：
 | Snippet | 列表、新建、编辑、实时渲染与判级预览、导出 YAML |
 | 凭据 | SSH 凭据、镜像仓库、应用密钥的集中管理，只写不读 |
 | 审计 | 哈希链状态、分页、搜索、关键操作或全部、记录详情 |
-| 设置 | 分为四区：通用（关于、更新、界面）、面板（监听、访问地址、TLS、会话时长）、通知与机器人（通知渠道、聊天命令）、安全（登录方式、密码与动态码、Passkey、单点登录、MCP 接入、紧急开关、审计范围）。SSH 凭据只在“凭据”页管理 |
+| 设置 | 分为四区：通用（关于、更新、界面）、面板（监听、访问地址、TLS、会话时长）、通知与机器人（通知渠道、聊天命令）、安全（登录方式、密码与动态码、Passkey、单点登录、MCP 接入、指标端点、紧急开关、审计范围）。SSH 凭据只在“凭据”页管理 |
 
 所有改变主机的动作都生成一个请求，走第五节的流程；页面上的只读查询（列容器、看日志、看配置、搜文件）走内核的只读查询入口，只允许 L0。
 
@@ -433,6 +433,16 @@ Claude Code、Codex、OpenClaw、Hermes Agent 这类支持 MCP 的 AI 助手可�
 - **留痕**：每次工具调用先写一条 `mcp.call`（工具名和遮蔽后的参数），写不进去就不执行；请求本身由内核照常记录；签发、吊销写 `mcp.token.created`、`mcp.token.revoked`。
 - **接入示例**：Claude Code 用 `claude mcp add --transport http hostower <访问地址>/mcp --header "Authorization: Bearer <令牌>"`；Codex 在 `~/.codex/config.toml` 里写 `[mcp_servers.hostower]`、`url` 和 `bearer_token_env_var`。OpenClaw 用 `openclaw mcp set hostower '{"url":…,"transport":"streamable-http","headers":{…}}'`，Hermes Agent 在 `~/.hermes/config.yaml` 的 `mcp_servers` 里写 `url` 和 `headers`；这两个的配置里只写变量名，令牌放进它们各自的 `.env`。设置页里有现成的、填好地址的示例。
 
+### 7.8 指标端点（Prometheus）
+
+**`GET /metrics` 用 Prometheus 的文本格式输出面板已有的采样数据，给 Prometheus / Grafana 抓取；默认关闭。**
+
+- **令牌**：所有者在“设置 → 安全 → 指标端点”签发，签发前要验证身份。令牌以 `htm_` 开头，只显示一次，库里只存 SHA-256 摘要。同一时间只有一个：重新签发替换旧的，停用就删掉；“吊销所有会话”会一起作废。没签发过令牌时端点一律回 401。
+- **只读、只有这一个地址**：令牌只能读 `/metrics`，别的接口和 MCP 入口都不认它；只认 `Authorization` 头，不认 Cookie；请求带了 `Origin` 就必须是本站。
+- **内容**：每台主机的在线状态、CPU、内存与缓存、交换分区、负载、网络和磁盘速率、温度、开机时长、进程数、各分区占用、每个容器的 CPU 和内存、本周期流量用量和额度，外加主机数和 Hostower 版本。全是采样器内存里的最新一轮，抓取不触达主机。离线的主机只输出 `hostower_host_up 0`。
+- **限速**：每分钟最多 30 次；令牌不对的请求按来源地址限速。
+- **审计**：签发和停用写审计；抓取本身不逐次写。
+
 ## 八、公网访问安全
 
 **这个系统等于“所有主机的钥匙”，所以按“直接暴露在公网、且 Hostower 本身可能被攻破”来设计。** 完整的威胁与对策表见[威胁模型](threat-model.md)，这里只列要点。
@@ -525,7 +535,7 @@ Claude Code、Codex、OpenClaw、Hermes Agent 这类支持 MCP 的 AI 助手可�
 | 加密 | 标准库 AEAD 做信封加密；ed25519 做发布签名 |
 | 发布 | 多架构容器镜像（默认版、宿主机版）；签名的可执行文件，末尾带构建封签（程序启动时自我校验，界面显示“官方构建”和发布公钥指纹） |
 
-另外：接口是普通的 HTTP/JSON；文件编辑用的是简单文本框；没有 OpenTelemetry 和 Prometheus 格式的自身指标端点。
+另外：接口是普通的 HTTP/JSON；文件编辑用的是简单文本框；没有 OpenTelemetry；Prometheus 格式的指标端点输出的是主机指标（见 7.8），不含 Hostower 进程自身的运行指标。
 
 ## 十三、开源与仓库卫生
 

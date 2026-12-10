@@ -455,10 +455,13 @@ func (s *Service) Logout(sess *Session) {
 	s.db.Exec("DELETE FROM sessions WHERE token_hash = ?", sess.TokenHash)
 }
 
-// RevokeAll 吊销所有会话（紧急开关）。MCP 令牌也一起吊销。
+// RevokeAll 吊销所有会话（紧急开关）。MCP 令牌和指标令牌也一起吊销。
 func (s *Service) RevokeAll() error {
 	_, err := s.db.Exec("DELETE FROM sessions")
 	if _, e := s.db.Exec("DELETE FROM mcp_tokens"); err == nil {
+		err = e
+	}
+	if _, e := s.db.Exec("DELETE FROM settings WHERE key = 'metrics.token'"); err == nil {
 		err = e
 	}
 	s.mu.Lock()

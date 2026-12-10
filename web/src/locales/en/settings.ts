@@ -1,5 +1,22 @@
 // 英文词典：设置页（pages/Settings.tsx）。
 const dict: Record<string, string> = {
+  // 指标端点
+  "重新签发后，原来的令牌立刻失效，用它抓取的监控系统要换上新的。": "After reissuing, the old token stops working at once; monitoring systems that scrape with it need the new one.",
+  "停用后，/metrics 不再回应任何请求，直到重新签发令牌。": "Once disabled, /metrics answers no requests until a token is issued again.",
+  "指标端点": "Metrics endpoint",
+  "让 Prometheus、Grafana 抓取主机的指标": "Let Prometheus and Grafana scrape host metrics",
+  "已开启": "Enabled",
+  "未开启": "Not enabled",
+  "指标令牌": "Metrics token",
+  "这个令牌只能读 /metrics，别的接口都用不了；同一时间只有一个，重新签发会替换掉旧的。令牌只显示一次，签发前要先验证身份。": "This token can only read /metrics and works on no other endpoint. There is one at a time; reissuing replaces the old one. It is shown only once, and you must verify your identity before issuing.",
+  "现在的令牌由 {user} 在 {time} 签发。": "The current token was issued by {user} at {time}.",
+  "重新签发": "Reissue",
+  "签发": "Issue",
+  "停用": "Disable",
+  "指标令牌已签发。它只显示这一次，关掉这个提示就再也看不到了；丢了就重新签发。": "Metrics token issued. It is shown only this once and cannot be seen again after you dismiss this notice; if you lose it, reissue.",
+  "我已保存好": "I've saved it",
+  "Prometheus 配置": "Prometheus configuration",
+  "输出的是面板已有的采样数据（在线状态、CPU、内存、磁盘、网络、容器占用、流量用量），抓取不会在主机上运行任何命令。每分钟最多抓 30 次。": "The output is sample data the panel already holds (online state, CPU, memory, disks, network, container usage, traffic usage); scraping runs no command on any host. At most 30 scrapes per minute.",
   "不是有效的邮箱地址": "Not a valid email address",
   "主机名只能用字母、数字、点、下划线、连字符": "Host names may only contain letters, digits, dots, underscores and hyphens",
   "主机：": "Hosts:",
@@ -232,8 +249,7 @@ const dict: Record<string, string> = {
   "设置分区": "Settings sections",
   "通用": "General",
   "通知与机器人": "Notifications & bot",
-  "所有已登录的会话（包括你自己的）立刻失效，需要重新登录；聊天账号的绑定和 MCP 令牌也一起解除。":
-    "Every signed-in session (including yours) ends immediately and must sign in again; the chat account binding and MCP tokens are removed too.",
+  "所有已登录的会话（包括你自己的）立刻失效，需要重新登录；聊天账号的绑定、MCP 令牌和指标令牌也一起解除。": "All signed-in sessions (including yours) end immediately and need to sign in again; chat account bindings, MCP tokens and the metrics token are removed too.",
   // ---------- 聊天命令 ----------
   "有效期要在 1 到 365 天之间": "The validity must be between 1 and 365 days",
   "正在连接": "Connecting",

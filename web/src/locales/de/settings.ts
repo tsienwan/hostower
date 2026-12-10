@@ -1,5 +1,22 @@
 // Deutsches Wörterbuch: Einstellungsseite (pages/Settings.tsx).
 const dict: Record<string, string> = {
+  // 指标端点
+  "重新签发后，原来的令牌立刻失效，用它抓取的监控系统要换上新的。": "Nach dem Neuausstellen funktioniert das alte Token sofort nicht mehr; Überwachungssysteme, die damit abfragen, brauchen das neue.",
+  "停用后，/metrics 不再回应任何请求，直到重新签发令牌。": "Nach dem Deaktivieren beantwortet /metrics keine Anfragen mehr, bis wieder ein Token ausgestellt wird.",
+  "指标端点": "Metrik-Endpunkt",
+  "让 Prometheus、Grafana 抓取主机的指标": "Prometheus und Grafana die Host-Metriken abfragen lassen",
+  "已开启": "Aktiviert",
+  "未开启": "Nicht aktiviert",
+  "指标令牌": "Metrik-Token",
+  "这个令牌只能读 /metrics，别的接口都用不了；同一时间只有一个，重新签发会替换掉旧的。令牌只显示一次，签发前要先验证身份。": "Dieses Token kann nur /metrics lesen und funktioniert an keinem anderen Endpunkt. Es gibt immer nur eines; ein Neuausstellen ersetzt das alte. Es wird nur einmal angezeigt, und vor dem Ausstellen müssen Sie Ihre Identität bestätigen.",
+  "现在的令牌由 {user} 在 {time} 签发。": "Das aktuelle Token wurde von {user} am {time} ausgestellt.",
+  "重新签发": "Neu ausstellen",
+  "签发": "Ausstellen",
+  "停用": "Deaktivieren",
+  "指标令牌已签发。它只显示这一次，关掉这个提示就再也看不到了；丢了就重新签发。": "Metrik-Token ausgestellt. Es wird nur dieses eine Mal angezeigt und ist nach dem Schließen dieses Hinweises nicht mehr einsehbar; bei Verlust neu ausstellen.",
+  "我已保存好": "Ich habe es gespeichert",
+  "Prometheus 配置": "Prometheus-Konfiguration",
+  "输出的是面板已有的采样数据（在线状态、CPU、内存、磁盘、网络、容器占用、流量用量），抓取不会在主机上运行任何命令。每分钟最多抓 30 次。": "Ausgegeben werden Messdaten, die das Panel bereits hat (Online-Status, CPU, Arbeitsspeicher, Datenträger, Netzwerk, Container-Auslastung, Datenverbrauch); das Abfragen führt auf keinem Host einen Befehl aus. Höchstens 30 Abfragen pro Minute.",
   "不是有效的邮箱地址": "Keine gültige E-Mail-Adresse",
   "主机名只能用字母、数字、点、下划线、连字符": "Hostnamen dürfen nur Buchstaben, Ziffern, Punkte, Unterstriche und Bindestriche enthalten",
   "主机：": "Hosts:",
@@ -232,8 +249,7 @@ const dict: Record<string, string> = {
   "设置分区": "Einstellungsbereiche",
   "通用": "Allgemein",
   "通知与机器人": "Benachrichtigungen & Bot",
-  "所有已登录的会话（包括你自己的）立刻失效，需要重新登录；聊天账号的绑定和 MCP 令牌也一起解除。":
-    "Alle angemeldeten Sitzungen (auch Ihre) enden sofort und müssen sich neu anmelden; die Chat-Verknüpfung und die MCP-Tokens werden ebenfalls aufgehoben.",
+  "所有已登录的会话（包括你自己的）立刻失效，需要重新登录；聊天账号的绑定、MCP 令牌和指标令牌也一起解除。": "Alle angemeldeten Sitzungen (auch Ihre eigene) enden sofort und müssen sich neu anmelden; Chat-Konto-Verknüpfungen, MCP-Token und das Metrik-Token werden ebenfalls entfernt.",
   // ---------- Chat-Befehle ----------
   "有效期要在 1 到 365 天之间": "Die Gültigkeit muss zwischen 1 und 365 Tagen liegen",
   "正在连接": "Verbinde",
