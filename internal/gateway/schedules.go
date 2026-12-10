@@ -2,9 +2,11 @@ package gateway
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"time"
 
+	"github.com/tsienwan/hostower/internal/auth"
 	"github.com/tsienwan/hostower/internal/cron"
 	"github.com/tsienwan/hostower/internal/kernel"
 )
@@ -12,7 +14,7 @@ import (
 // 定时任务的网关部分：到点触发，以及所有者管理任务的接口。
 //
 // 触发时网关只告诉内核“是哪个任务”，提交什么内容由内核从任务里取（见 kernel/schedule.go）。
-// 发起人是固定的系统身份（Entry: "schedule"、不能批准）；预先批准只能由所有者在网页上当场验证后给出。
+// 发起人是固定的系统身份（Entry: "schedule"、不能批准）；预先批准只能由所有者在网页上当场验证后给出（保存任务时一并给出）。
 // 聊天和 MCP 入口没有这些接口。
 
 func scheduleActor(sc kernel.Schedule) kernel.Actor {
@@ -86,7 +88,8 @@ type scheduleBody struct {
 	Enabled bool     `json:"enabled"`
 }
 
-// saveSchedule 创建（没有 id）或修改一个定时任务。
+// saveSchedule 创建（没有 id）或修改一个定时任务。保存就是批准：内容需要预先批准时要先验证过身份，
+// 没验证过回 403 和固定的提示，页面弹出验证框再重试。
 func (s *Server) saveSchedule(w http.ResponseWriter, r *http.Request) {
 	if !ownerOnly(w, r) {
 		return
@@ -95,8 +98,15 @@ func (s *Server) saveSchedule(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) {
 		return
 	}
-	v, err := s.Kernel.SaveSchedule(r.Context(), actor(sessionOf(r)), kernel.ScheduleInput{
-		ID: r.PathValue("id"), Name: in.Name, Cron: in.Cron, TZ: in.TZ, Hosts: in.Hosts, Command: in.Command, Enabled: in.Enabled})
+	sess := sessionOf(r)
+	verified := s.Auth.Verified(sess)
+	v, err := s.Kernel.SaveSchedule(r.Context(), actor(sess), kernel.ScheduleInput{
+		ID: r.PathValue("id"), Name: in.Name, Cron: in.Cron, TZ: in.TZ, Hosts: in.Hosts, Command: in.Command, Enabled: in.Enabled},
+		kernel.Proof{Reauthed: verified, DevBypass: verified && sess.Dev})
+	if errors.Is(err, kernel.ErrReauth) {
+		writeErr(w, http.StatusForbidden, auth.ErrNeedVerify.Error())
+		return
+	}
 	if err != nil {
 		fail(w, err)
 		return

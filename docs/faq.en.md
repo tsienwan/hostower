@@ -42,14 +42,17 @@ Requests run by tier are recorded in the audit log as **policy approval**, with 
 
 ### How do I run a command on a schedule? What if nobody is around to approve it?
 
-Create a task on the **Schedules** page: choose the time (five-field cron, for example `30 3 * * *` is 03:30 every day), the time zone and the hosts, and write one command. Only the owner can create tasks. When the time comes, the command is classified and audited exactly like a manual request:
+Create a task on the **Schedules** page: choose the time (five-field cron, for example `30 3 * * *` is 03:30 every day), the time zone and the hosts, and write one command. Only the owner can create tasks. When the time comes, the command is classified and audited exactly like a manual request.
 
-- **Read-only (L0)**: runs on time.
-- **Changes the host (L1)**: by default each run creates a request that waits for approval. To let it run on its own, click **Approve in advance** on the task card and verify your identity; from then on it runs on time, and the audit log records "Released by advance approval" with who approved it and when.
-- **High-risk (L2)**: someone must approve on the web page every time; it cannot be approved in advance.
+**Saving is approving**:
+
+- **Read-only (L0)**: save it and it runs on time.
+- **Changes the host (L1, L2)**: you verify your identity once when saving; from then on it runs on time without per-run approval, and the audit log records "Released by advance approval" with who approved it and when.
 - **Forbidden (L3)**: cannot be made a scheduled task.
 
-Advance approval is bound to the content: changing the time, zone, hosts or command voids it and it must be given again. Renaming, disabling or enabling does not. A run is skipped while the previous run's request has not finished; runs missed while the panel was down are not replayed; nothing is triggered while execution is paused.
+The approval is bound to the content: changing the time, zone, hosts or command asks you to verify again, and the approval then covers the changed content. Renaming, disabling or enabling needs no verification. You can **Revoke approval** on the task card; after that each run creates a request that waits for approval. If the panel has "L2 needs two people" turned on, L2 tasks cannot be approved in advance and someone must approve on the web page every time.
+
+A run is skipped while the previous run's request has not finished; runs missed while the panel was down are not replayed; nothing is triggered while execution is paused.
 
 A task is one command. To do several things, write `a && b`, or put them in a script on the host and call it (which also means trusting whoever can edit that script).
 

@@ -42,14 +42,17 @@ Nach Modus ausgeführte Anfragen werden im Audit-Protokoll als **Freigabe per Ri
 
 ### Wie führe ich einen Befehl nach Zeitplan aus? Und wenn niemand da ist, um zu genehmigen?
 
-Legen Sie auf der Seite **Zeitpläne** eine Aufgabe an: Zeit (Cron mit fünf Feldern, zum Beispiel `30 3 * * *` für täglich 03:30), Zeitzone und Hosts wählen und einen Befehl schreiben. Nur der Eigentümer kann Aufgaben anlegen. Zur geplanten Zeit wird der Befehl genau wie eine manuelle Anfrage eingestuft und protokolliert:
+Legen Sie auf der Seite **Zeitpläne** eine Aufgabe an: Zeit (Cron mit fünf Feldern, zum Beispiel `30 3 * * *` für täglich 03:30), Zeitzone und Hosts wählen und einen Befehl schreiben. Nur der Eigentümer kann Aufgaben anlegen. Zur geplanten Zeit wird der Befehl genau wie eine manuelle Anfrage eingestuft und protokolliert.
 
-- **Nur lesend (L0)**: läuft zur geplanten Zeit.
-- **Ändert den Host (L1)**: Standardmäßig erzeugt jeder Lauf eine Anfrage, die auf Genehmigung wartet. Soll sie von selbst laufen, klicken Sie auf der Aufgabenkarte auf **Vorab genehmigen** und bestätigen Ihre Identität; danach läuft sie zur geplanten Zeit, und das Audit vermerkt „Durch Vorabgenehmigung freigegeben“ mit Angabe, wer wann genehmigt hat.
-- **Hohes Risiko (L2)**: Jemand muss jedes Mal auf der Webseite genehmigen; eine Vorabgenehmigung ist nicht möglich.
+**Speichern heißt genehmigen**:
+
+- **Nur lesend (L0)**: einfach speichern, der Befehl läuft zur geplanten Zeit.
+- **Ändert den Host (L1, L2)**: Beim Speichern bestätigen Sie einmal Ihre Identität; danach läuft die Aufgabe zur geplanten Zeit ohne Genehmigung pro Lauf, und das Audit vermerkt „Durch Vorabgenehmigung freigegeben“ mit Angabe, wer wann genehmigt hat.
 - **Verboten (L3)**: kann keine geplante Aufgabe werden.
 
-Die Vorabgenehmigung ist an den Inhalt gebunden: Änderungen an Zeit, Zone, Hosts oder Befehl machen sie ungültig, sie muss erneut erteilt werden. Umbenennen, Deaktivieren oder Aktivieren nicht. Ein Lauf wird übersprungen, solange die Anfrage des vorigen Laufs nicht abgeschlossen ist; Läufe, die während eines Stillstands des Panels fällig waren, werden nicht nachgeholt; während einer Ausführungspause wird nichts ausgelöst.
+Die Genehmigung ist an den Inhalt gebunden: Wer Zeit, Zone, Hosts oder Befehl ändert, bestätigt die Identität erneut, und die Genehmigung gilt dann für den geänderten Inhalt. Umbenennen, Deaktivieren oder Aktivieren braucht keine Bestätigung. Auf der Aufgabenkarte können Sie die **Genehmigung widerrufen**; danach erzeugt jeder Lauf eine Anfrage, die auf Genehmigung wartet. Ist im Panel „L2 braucht zwei Personen“ aktiv, lassen sich L2-Aufgaben nicht vorab genehmigen, und jemand muss jedes Mal auf der Webseite genehmigen.
+
+Ein Lauf wird übersprungen, solange die Anfrage des vorigen Laufs nicht abgeschlossen ist; Läufe, die während eines Stillstands des Panels fällig waren, werden nicht nachgeholt; während einer Ausführungspause wird nichts ausgelöst.
 
 Eine Aufgabe ist ein Befehl. Für mehrere Schritte schreiben Sie `a && b` oder legen sie in ein Skript auf dem Host und rufen es auf (womit Sie auch jedem vertrauen, der dieses Skript ändern kann).
 

@@ -6,9 +6,12 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/tsienwan/hostower/internal/executor"
 	"github.com/tsienwan/hostower/internal/inventory"
 	"github.com/tsienwan/hostower/internal/kernel"
+	"github.com/tsienwan/hostower/internal/kernel/audit"
 	"github.com/tsienwan/hostower/internal/kernel/risk"
+	"github.com/tsienwan/hostower/internal/store"
 )
 
 var sched = kernel.Actor{ID: "schedule", Name: "定时任务", Kind: kernel.System, Entry: "schedule"}
@@ -27,69 +30,43 @@ func auditDump(t *testing.T, k *kernel.Kernel) string {
 	return b.String()
 }
 
-// 预先批准的整条路：只有所有者在网页上当场验证后才能批；批的是内容摘要；触发时摘要对得上、等级是 L1 才放行。
+// 保存即批准的整条路：只有所有者在网页上当场验证后才能保存要批准的内容；批的是内容摘要；触发时摘要对得上才放行。
 func TestSchedulePriorApproval(t *testing.T) {
 	k, verify := setup(t)
 	ctx := context.Background()
+	yes, no := kernel.Proof{Reauthed: true}, kernel.Proof{}
 	in := kernel.ScheduleInput{Name: "每晚重启 nginx", Cron: "30  3 * * *", TZ: "Asia/Shanghai", Hosts: []string{"web-2", "web-1", "web-1"}, Command: "systemctl restart nginx", Enabled: true}
 
-	// 不是所有者、不是网页入口、AI：都不能建。
+	// 不是所有者、不是网页入口、AI：验证过也不能建。
 	for _, by := range []kernel.Actor{owner, ai, sched, {ID: "u0", Name: "所有者", Kind: kernel.Human, Entry: "chat", MaxLevel: risk.L3}} {
-		if _, err := k.SaveSchedule(ctx, by, in); !errors.Is(err, kernel.ErrScheduleOwner) {
+		if _, err := k.SaveSchedule(ctx, by, in, yes); !errors.Is(err, kernel.ErrScheduleOwner) {
 			t.Fatalf("%s/%s 不该能建定时任务：%v", by.Name, by.Entry, err)
 		}
 	}
-	v, err := k.SaveSchedule(ctx, owner3, in)
+	// 没当场验证：存不进去，什么都不留下。
+	if _, err := k.SaveSchedule(ctx, owner3, in, no); !errors.Is(err, kernel.ErrReauth) || len(k.Schedules()) != 0 {
+		t.Fatalf("没验证身份不该能保存要批准的内容：%v", err)
+	}
+	v, err := k.SaveSchedule(ctx, owner3, in, yes)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v.Level != risk.L1 || v.Prior != "needed" || v.Cron != "30 3 * * *" || strings.Join(v.Hosts, ",") != "web-1,web-2" || v.Next == nil {
-		t.Fatalf("新建的 L1 任务应等预先批准：%+v", v)
+	if v.Level != risk.L1 || v.Prior != "ok" || v.Approved == nil || v.Approved.By != "所有者" || v.Approved.Digest != v.Digest ||
+		v.Cron != "30 3 * * *" || strings.Join(v.Hosts, ",") != "web-1,web-2" || v.Next == nil {
+		t.Fatalf("验证后保存就是批准：%+v", v)
 	}
 
-	// 没批准：触发后照常等人批。
+	// 触发即执行，批准记录写明依据，审计里是 approval.schedule。
 	r, err := k.SubmitScheduled(ctx, sched, v.ID)
-	if err != nil || r.State != kernel.StatePending || r.Schedule != v.ID || r.Actor.Kind != kernel.System {
-		t.Fatalf("没有预先批准时应等人批：%v %+v", err, r)
-	}
-	// 上一次还没结束：这一次跳过。
-	if _, err := k.SubmitScheduled(ctx, sched, v.ID); !errors.Is(err, kernel.ErrScheduleBusy) {
-		t.Fatalf("上一次还在等批准时应跳过：%v", err)
-	}
-	if _, err := k.Deny(ctx, r.ID, owner, "测试"); err != nil {
-		t.Fatal(err)
-	}
-
-	// 预先批准：要所有者、要当场验证、要摘要对得上。
-	ok := kernel.Proof{Digest: v.Digest, Reauthed: true}
-	if _, err := k.ApproveSchedule(ctx, owner, v.ID, ok, true); !errors.Is(err, kernel.ErrScheduleOwner) {
-		t.Fatalf("不是所有者不能预先批准：%v", err)
-	}
-	if _, err := k.ApproveSchedule(ctx, owner3, v.ID, kernel.Proof{Digest: v.Digest}, true); !errors.Is(err, kernel.ErrReauth) {
-		t.Fatalf("没当场验证不能预先批准：%v", err)
-	}
-	if _, err := k.ApproveSchedule(ctx, owner3, v.ID, kernel.Proof{Digest: "deadbeef", Reauthed: true}, true); !errors.Is(err, kernel.ErrDigest) {
-		t.Fatalf("摘要不符不能预先批准：%v", err)
-	}
-	v, err = k.ApproveSchedule(ctx, owner3, v.ID, ok, true)
-	if err != nil || v.Prior != "ok" || v.Approved == nil || v.Approved.By != "所有者" {
-		t.Fatalf("预先批准失败：%v %+v", err, v)
-	}
-
-	// 批准之后：触发即执行，批准记录写明依据，审计里是 approval.schedule。
-	r, err = k.SubmitScheduled(ctx, sched, v.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	r = wait(t, k, r.ID)
-	if r.State != kernel.StateDone || len(r.Approvals) != 1 || r.Approvals[0].By != kernel.ScheduleApprover || r.Approvals[0].Prior == nil || !strings.Contains(r.Approvals[0].Policy, "所有者") {
-		t.Fatalf("预先批准过的任务应直接执行：%s %+v", r.State, r.Approvals)
-	}
-	if log := auditDump(t, k); !strings.Contains(log, `"approval.schedule"`) || !strings.Contains(log, `"schedule.approved"`) || !strings.Contains(log, `"schedule.skipped"`) {
-		t.Fatal("审计里应有预先批准、按预先批准放行和跳过的记录")
+	if r.State != kernel.StateDone || r.Schedule != v.ID || len(r.Approvals) != 1 || r.Approvals[0].By != kernel.ScheduleApprover || r.Approvals[0].Prior == nil || !strings.Contains(r.Approvals[0].Policy, "所有者") {
+		t.Fatalf("批准过的任务应直接执行：%s %+v", r.State, r.Approvals)
 	}
 
-	// 别的入口冒用不了：只有 System + schedule 的发起人能触发；人直接提交同样的命令照常等批准。
+	// 别的入口冒用不了：只有 System + schedule 的发起人能触发；不经过定时任务入口的同样内容照常等批准。
 	for _, by := range []kernel.Actor{owner3, ai, {Kind: kernel.System, Entry: "web"}, {Kind: kernel.System, Entry: "schedule", CanApprove: true}} {
 		if _, err := k.SubmitScheduled(ctx, by, v.ID); !errors.Is(err, kernel.ErrNotAllowed) {
 			t.Fatalf("%+v 不该能触发定时任务：%v", by, err)
@@ -108,12 +85,13 @@ func TestSchedulePriorApproval(t *testing.T) {
 	}
 	k.SetPaused(ctx, owner3, false)
 
-	// 改了内容（命令、主机、时间表、时区任何一项）：批准作废，触发后又要等人批。只改名字和开关不作废。
+	// 只改名字、停用启用：批准还在，不用验证。
 	in.ID = v.ID
 	in.Name = "换个名字"
-	if v, _ = k.SaveSchedule(ctx, owner3, in); v.Prior != "ok" {
-		t.Fatal("只改名字不该作废批准")
+	if v, err = k.SaveSchedule(ctx, owner3, in, no); err != nil || v.Prior != "ok" {
+		t.Fatalf("只改名字不该作废批准，也不用验证：%v", err)
 	}
+	// 改了内容（命令、主机、时间表、时区任何一项）：没验证存不进去，原来的任务和批准原样留着；验证后保存就是批准新的内容。
 	for _, change := range []func(*kernel.ScheduleInput){
 		func(x *kernel.ScheduleInput) { x.Command = "systemctl restart nginx php-fpm" },
 		func(x *kernel.ScheduleInput) { x.Hosts = []string{"web-1"} },
@@ -122,30 +100,56 @@ func TestSchedulePriorApproval(t *testing.T) {
 	} {
 		x := in
 		change(&x)
-		nv, err := k.SaveSchedule(ctx, owner3, x)
-		if err != nil || nv.Prior != "needed" || nv.Approved != nil {
-			t.Fatalf("改了内容应作废批准：%v %+v", err, nv)
+		if _, err := k.SaveSchedule(ctx, owner3, x, no); !errors.Is(err, kernel.ErrReauth) {
+			t.Fatalf("改内容要先验证：%v", err)
 		}
-		if r, err := k.SubmitScheduled(ctx, sched, v.ID); err != nil || r.State != kernel.StatePending {
-			t.Fatalf("批准作废后应等人批：%v", err)
-		} else {
-			k.Deny(ctx, r.ID, owner, "测试")
+		if cur := k.Schedules()[0]; cur.Digest != v.Digest || cur.Prior != "ok" {
+			t.Fatal("没存进去的改动不该动到原来的任务")
 		}
-		// 改回去也不会恢复：要重新批。
-		if nv, _ = k.SaveSchedule(ctx, owner3, in); nv.Prior != "needed" {
-			t.Fatal("改回原样也要重新批准")
+		nv, err := k.SaveSchedule(ctx, owner3, x, yes)
+		if err != nil || nv.Prior != "ok" || nv.Digest == v.Digest || nv.Approved.Digest != nv.Digest {
+			t.Fatalf("验证后保存应批准新的内容：%v %+v", err, nv)
 		}
-		if _, err := k.ApproveSchedule(ctx, owner3, v.ID, kernel.Proof{Digest: nv.Digest, Reauthed: true}, true); err != nil {
+		if v, err = k.SaveSchedule(ctx, owner3, in, yes); err != nil {
 			t.Fatal(err)
 		}
 	}
-	// 撤销批准。
+
+	// 撤销批准：触发后等人批；上一次还没结束时这一次跳过。
 	if nv, err := k.ApproveSchedule(ctx, owner3, v.ID, kernel.Proof{}, false); err != nil || nv.Prior != "needed" {
 		t.Fatalf("撤销失败：%v", err)
 	}
+	r, err = k.SubmitScheduled(ctx, sched, v.ID)
+	if err != nil || r.State != kernel.StatePending {
+		t.Fatalf("撤销后应等人批：%v", err)
+	}
+	if _, err := k.SubmitScheduled(ctx, sched, v.ID); !errors.Is(err, kernel.ErrScheduleBusy) {
+		t.Fatalf("上一次还在等批准时应跳过：%v", err)
+	}
+	if _, err := k.Deny(ctx, r.ID, owner, "测试"); err != nil {
+		t.Fatal(err)
+	}
+	// 重新批准：要所有者、要当场验证、要摘要对得上。
+	ok := kernel.Proof{Digest: v.Digest, Reauthed: true}
+	if _, err := k.ApproveSchedule(ctx, owner, v.ID, ok, true); !errors.Is(err, kernel.ErrScheduleOwner) {
+		t.Fatalf("不是所有者不能预先批准：%v", err)
+	}
+	if _, err := k.ApproveSchedule(ctx, owner3, v.ID, kernel.Proof{Digest: v.Digest}, true); !errors.Is(err, kernel.ErrReauth) {
+		t.Fatalf("没当场验证不能预先批准：%v", err)
+	}
+	if _, err := k.ApproveSchedule(ctx, owner3, v.ID, kernel.Proof{Digest: "deadbeef", Reauthed: true}, true); !errors.Is(err, kernel.ErrDigest) {
+		t.Fatalf("摘要不符不能预先批准：%v", err)
+	}
+	if nv, err := k.ApproveSchedule(ctx, owner3, v.ID, ok, true); err != nil || nv.Prior != "ok" {
+		t.Fatalf("重新批准失败：%v", err)
+	}
+	if log := auditDump(t, k); !strings.Contains(log, `"approval.schedule"`) || !strings.Contains(log, `"schedule.approved"`) || !strings.Contains(log, `"schedule.skipped"`) || !strings.Contains(log, `"approved":true`) {
+		t.Fatal("审计里应有保存时的批准、重新批准、按预先批准放行和跳过的记录")
+	}
+
 	// 停用后不触发；删除后不存在。
 	in.Enabled = false
-	k.SaveSchedule(ctx, owner3, in)
+	k.SaveSchedule(ctx, owner3, in, no)
 	if _, err := k.SubmitScheduled(ctx, sched, v.ID); !errors.Is(err, kernel.ErrScheduleOff) {
 		t.Fatalf("停用后不该触发：%v", err)
 	}
@@ -160,16 +164,17 @@ func TestSchedulePriorApproval(t *testing.T) {
 	}
 }
 
-// 等级的边界：L0 不需要批准直接跑；L2 不能预先批准、每次等人批；L3 建不了；等级后来升高了，旧的批准不管用。
+// 等级的边界：L0 不需要批准直接跑，保存也不用验证；L2 和 L1 一样保存即批准；L3 建不了；等级后来升到 L3 以外的更高一级，旧的批准照摘要算。
 func TestScheduleLevels(t *testing.T) {
 	k, _ := setup(t)
 	ctx := context.Background()
+	yes, no := kernel.Proof{Reauthed: true}, kernel.Proof{}
 	base := kernel.ScheduleInput{Name: "t", Cron: "0 * * * *", TZ: "UTC", Enabled: true}
 
 	l0 := base
 	l0.Hosts, l0.Command = []string{"web-1"}, "hostname"
-	v, err := k.SaveSchedule(ctx, owner3, l0)
-	if err != nil || v.Prior != "none" {
+	v, err := k.SaveSchedule(ctx, owner3, l0, no)
+	if err != nil || v.Prior != "none" || v.Approved != nil {
 		t.Fatal(err, v.Prior)
 	}
 	if _, err := k.ApproveSchedule(ctx, owner3, v.ID, kernel.Proof{Digest: v.Digest, Reauthed: true}, true); !errors.Is(err, kernel.ErrSchedulePrior) {
@@ -183,23 +188,27 @@ func TestScheduleLevels(t *testing.T) {
 		t.Fatalf("L0 应直接执行，没有批准记录：%s", r.State)
 	}
 
-	// 高敏感的主机上同一条命令是 L2：不能预先批准，触发后等人在网页上批。
+	// 高敏感的主机上同一条命令是 L2：没开“两个人”时和 L1 一样，验证后保存就是批准，到点直接执行。
 	l2 := base
 	l2.Hosts, l2.Command = []string{"db-1"}, "systemctl restart nginx"
-	v, err = k.SaveSchedule(ctx, owner3, l2)
-	if err != nil || v.Level != risk.L2 || v.Prior != "manual" {
+	if _, err := k.SaveSchedule(ctx, owner3, l2, no); !errors.Is(err, kernel.ErrReauth) {
+		t.Fatalf("L2 的内容要先验证：%v", err)
+	}
+	v, err = k.SaveSchedule(ctx, owner3, l2, yes)
+	if err != nil || v.Level != risk.L2 || v.Prior != "ok" {
 		t.Fatal(err, v.Level, v.Prior)
 	}
-	if _, err := k.ApproveSchedule(ctx, owner3, v.ID, kernel.Proof{Digest: v.Digest, Reauthed: true}, true); !errors.Is(err, kernel.ErrSchedulePrior) {
-		t.Fatalf("L2 不能预先批准：%v", err)
+	r, err = k.SubmitScheduled(ctx, sched, v.ID)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if r, err := k.SubmitScheduled(ctx, sched, v.ID); err != nil || r.State != kernel.StatePending || r.Level != risk.L2 {
-		t.Fatalf("L2 每次都要等人批：%v", err)
+	if r = wait(t, k, r.ID); r.State != kernel.StateDone || r.Level != risk.L2 || len(r.Approvals) != 1 || r.Approvals[0].By != kernel.ScheduleApprover {
+		t.Fatalf("批准过的 L2 应按预先批准执行：%s %+v", r.State, r.Approvals)
 	}
 
 	l3 := base
 	l3.Hosts, l3.Command = []string{"web-1"}, "rm -rf /"
-	if _, err := k.SaveSchedule(ctx, owner3, l3); !errors.Is(err, kernel.ErrScheduleL3) {
+	if _, err := k.SaveSchedule(ctx, owner3, l3, yes); !errors.Is(err, kernel.ErrScheduleL3) {
 		t.Fatalf("L3 不能建成定时任务：%v", err)
 	}
 	for _, bad := range []kernel.ScheduleInput{
@@ -209,29 +218,39 @@ func TestScheduleLevels(t *testing.T) {
 		{Name: "", Cron: "0 * * * *", TZ: "UTC", Hosts: []string{"web-1"}, Command: "hostname"},
 		{Name: "x", Cron: "0 * * * *", TZ: "UTC", Hosts: nil, Command: "hostname"},
 	} {
-		if _, err := k.SaveSchedule(ctx, owner3, bad); err == nil {
+		if _, err := k.SaveSchedule(ctx, owner3, bad, yes); err == nil {
 			t.Errorf("%+v 应该被拒绝", bad)
 		}
 	}
+}
 
-	// 批准之后主机的敏感度调高了（同样的内容现在是 L2）：摘要没变，但等级不是 L1 了，不放行。
-	l1 := base
-	l1.Hosts, l1.Command = []string{"web-1"}, "systemctl restart nginx"
-	v, _ = k.SaveSchedule(ctx, owner3, l1)
-	if _, err := k.ApproveSchedule(ctx, owner3, v.ID, kernel.Proof{Digest: v.Digest, Reauthed: true}, true); err != nil {
+// 开了“L2 要两个人”：L2 的任务不能预先批准，保存不用验证，每次触发等人在网页上批；L1 照旧。
+func TestScheduleTwoPerson(t *testing.T) {
+	dir := t.TempDir()
+	db, err := store.Open(dir)
+	if err != nil {
 		t.Fatal(err)
 	}
-	inv := k.Inventory()
-	raised := strings.Replace(testInventory, "web-1: {addr: 192.0.2.10, executor: sim, tags: [web]}", "web-1: {addr: 192.0.2.10, executor: sim, tags: [web], sensitivity: high}", 1)
-	if raised == testInventory {
-		t.Fatal("测试清单没改到")
+	defer db.Close()
+	k, err := kernel.New(kernel.Config{DataDir: dir, TwoPersonL2: true}, db, risk.New(), audit.Open(db, nil), executor.Registry{"sim": executor.NewSim()}, mustParse(t, testInventory))
+	if err != nil {
+		t.Fatal(err)
 	}
-	k.SetInventory(mustParse(t, raised))
-	r, err = k.SubmitScheduled(ctx, sched, v.ID)
-	if err != nil || r.Level != risk.L2 || r.State != kernel.StatePending {
-		t.Fatalf("等级升高后旧的预先批准不该放行：%v %+v", err, r)
+	ctx := context.Background()
+	v, err := k.SaveSchedule(ctx, owner3, kernel.ScheduleInput{Name: "t", Cron: "0 * * * *", TZ: "UTC", Enabled: true, Hosts: []string{"db-1"}, Command: "systemctl restart nginx"}, kernel.Proof{})
+	if err != nil || v.Level != risk.L2 || v.Prior != "manual" || v.Approved != nil {
+		t.Fatal(err, v.Level, v.Prior)
 	}
-	k.SetInventory(inv)
+	if _, err := k.ApproveSchedule(ctx, owner3, v.ID, kernel.Proof{Digest: v.Digest, Reauthed: true}, true); !errors.Is(err, kernel.ErrSchedulePrior) {
+		t.Fatalf("开了两个人时 L2 不能预先批准：%v", err)
+	}
+	if r, err := k.SubmitScheduled(ctx, sched, v.ID); err != nil || r.State != kernel.StatePending || r.Level != risk.L2 {
+		t.Fatalf("开了两个人时 L2 每次都要等人批：%v", err)
+	}
+	v, err = k.SaveSchedule(ctx, owner3, kernel.ScheduleInput{Name: "t1", Cron: "0 * * * *", TZ: "UTC", Enabled: true, Hosts: []string{"web-1"}, Command: "systemctl restart nginx"}, kernel.Proof{Reauthed: true})
+	if err != nil || v.Prior != "ok" {
+		t.Fatal(err, v.Prior)
+	}
 }
 
 func mustParse(t *testing.T, src string) *inventory.Inventory {

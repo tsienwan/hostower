@@ -174,7 +174,7 @@ const dict: Record<string, string> = {
   "申请或续期证书": "Obtains or renews certificates",
   "定时任务只有所有者能在网页上管理": "Only the owner can manage scheduled tasks, and only on the web page",
   "禁止的操作（L3）不能建成定时任务": "A forbidden operation (L3) cannot be made a scheduled task",
-  "只有 L1 的定时任务能预先批准：L0 不需要批准，L2 每次触发都要在网页上批准": "Only L1 scheduled tasks can be approved in advance: L0 needs no approval, and L2 must be approved on the web page every run",
+  "这个定时任务不能预先批准：L0 不需要批准；开了“L2 要两个人”时 L2 每次触发都要在网页上批准": "This scheduled task cannot be approved in advance: L0 needs no approval, and with \"L2 needs two people\" on, L2 must be approved on the web page every run",
   "上一次触发的请求还没结束，这一次跳过": "The request from the previous run has not finished; this run was skipped",
   "定时任务已停用": "The scheduled task is disabled",
   "定时任务的内容不完整": "The scheduled task is incomplete",

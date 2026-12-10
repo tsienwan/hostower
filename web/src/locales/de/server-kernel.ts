@@ -174,7 +174,7 @@ const dict: Record<string, string> = {
   "申请或续期证书": "Bezieht oder erneuert Zertifikate",
   "定时任务只有所有者能在网页上管理": "Geplante Aufgaben kann nur der Eigentümer verwalten, und nur auf der Webseite",
   "禁止的操作（L3）不能建成定时任务": "Eine verbotene Operation (L3) kann keine geplante Aufgabe werden",
-  "只有 L1 的定时任务能预先批准：L0 不需要批准，L2 每次触发都要在网页上批准": "Nur geplante Aufgaben der Stufe L1 lassen sich vorab genehmigen: L0 braucht keine Genehmigung, L2 muss bei jedem Lauf auf der Webseite genehmigt werden",
+  "这个定时任务不能预先批准：L0 不需要批准；开了“L2 要两个人”时 L2 每次触发都要在网页上批准": "Diese geplante Aufgabe lässt sich nicht vorab genehmigen: L0 braucht keine Genehmigung, und mit aktivem „L2 braucht zwei Personen“ muss L2 bei jedem Lauf auf der Webseite genehmigt werden",
   "上一次触发的请求还没结束，这一次跳过": "Die Anfrage des vorigen Laufs ist noch nicht abgeschlossen; dieser Lauf wurde übersprungen",
   "定时任务已停用": "Die geplante Aufgabe ist deaktiviert",
   "定时任务的内容不完整": "Die geplante Aufgabe ist unvollständig",

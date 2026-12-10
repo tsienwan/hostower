@@ -32,10 +32,11 @@ function EditDialog({ init, onClose, onSaved }: { init: ScheduleView | null; onC
   const save = async () => {
     setBusy(true);
     try {
-      await api.scheduleSave(init?.id ?? "", { name, cron, tz, hosts, command, enabled });
+      // 保存就是批准：内容需要批准时服务端会要求先验证身份。
+      await withVerify(() => api.scheduleSave(init?.id ?? "", { name, cron, tz, hosts, command, enabled }));
       toast(t("已保存"));
       onSaved();
-    } catch (e) { fail(e); } finally { setBusy(false); }
+    } catch (e) { if (!(e instanceof VerifyCancelled)) fail(e); } finally { setBusy(false); }
   };
   return (
     <Modal wide title={init ? t("修改定时任务") : t("新建定时任务")} onClose={onClose}
@@ -59,10 +60,10 @@ function EditDialog({ init, onClose, onSaved }: { init: ScheduleView | null; onC
         <HostPicker picked={hosts} onChange={setHosts} />
         <div className="field"><label htmlFor="sc-cmd">{t("命令")}</label>
           <textarea id="sc-cmd" className="textarea mono" rows={4} maxLength={16000} spellCheck={false} value={command} onChange={(e) => setCommand(e.target.value)} placeholder="docker image prune -af" />
-          <span className="hint">{t("每次触发都在选中的每台主机上运行这一条命令，内容在这里定死。保存后按命令判级：只读的（L0）到点直接运行；会改动主机的（L1）可以预先批准；高危的（L2）每次都要在网页上批准；禁止的（L3）不能保存。")}</span>
+          <span className="hint">{t("每次触发都在选中的每台主机上运行这一条命令，内容在这里定死。保存就是批准：会改动主机的命令（L1、L2）保存时验证一次身份，之后到点自动运行；只读的（L0）不用验证；禁止的（L3）不能保存。")}</span>
         </div>
         <label className="check"><input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} /><span>{t("启用")}</span></label>
-        {changed && init?.approved && <div className="note warn"><TriangleAlert /><span>{t("改了时间、时区、主机或命令，原来的预先批准会作废，要重新批准。")}</span></div>}
+        {changed && init?.approved && <div className="note"><ShieldCheck /><span>{t("改了时间、时区、主机或命令：保存时要再验证一次身份，批准的是改过之后的内容。")}</span></div>}
       </div>
     </Modal>
   );
@@ -93,7 +94,7 @@ export function Schedules() {
   };
   const toggle = async (s: ScheduleView) => {
     setBusy(s.id);
-    try { await api.scheduleSave(s.id, { name: s.name, cron: s.cron, tz: s.tz, hosts: s.hosts, command: s.command, enabled: !s.enabled }); load(); } catch (e) { fail(e); } finally { setBusy(""); }
+    try { await withVerify(() => api.scheduleSave(s.id, { name: s.name, cron: s.cron, tz: s.tz, hosts: s.hosts, command: s.command, enabled: !s.enabled })); load(); } catch (e) { if (!(e instanceof VerifyCancelled)) fail(e); } finally { setBusy(""); }
   };
   const prior = (s: ScheduleView) => s.prior === "ok" ? <span className="badge ok"><Check />{t("已预先批准")}</span>
     : s.prior === "needed" ? <span className="badge warn">{t("每次等人批准")}</span>
@@ -146,12 +147,12 @@ export function Schedules() {
                   <div className="note" style={{ marginTop: 10 }}>
                     <ShieldCheck />
                     <div className="col" style={{ gap: 8 }}>
-                      <span>{t("这条命令会改动主机（L1）。没有预先批准时，每次到点都生成一个等待批准的请求。")}</span>
+                      <span>{t("这条命令会改动主机，现在没有对得上的批准（批准被撤销过，或者判出来的等级变了）。没有批准时，每次到点都生成一个等待批准的请求。")}</span>
                       {owner && <div><button className="btn sm primary" disabled={busy === s.id || !!s.problem} onClick={() => approve(s)}><ShieldCheck />{t("预先批准")}</button></div>}
                     </div>
                   </div>
                 )}
-                {s.prior === "manual" && <div className="hint" style={{ marginTop: 10 }}>{t("高危操作（L2）不能预先批准：每次到点都生成一个请求，要有人在网页上验证后批准才运行。")}</div>}
+                {s.prior === "manual" && <div className="hint" style={{ marginTop: 10 }}>{t("开了“L2 要两个人”，高危操作（L2）不能预先批准：每次到点都生成一个请求，要有人在网页上验证后批准才运行。")}</div>}
               </div>
             </div>
           ))}

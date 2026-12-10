@@ -42,6 +42,10 @@ func TestSchedulesAPIAndTick(t *testing.T) {
 	if w := call(&auth.Session{User: &auth.User{ID: "u2", Name: "op", Role: "ops"}, CreatedAt: time.Now()}, "POST", "/api/v1/schedules", body, nil); w.Code != 403 {
 		t.Fatalf("不是所有者应该 403：%d", w.Code)
 	}
+	// 保存就是批准：没验证过身份的会话存不了要批准的内容，回 403 让页面弹验证框。
+	if w := call(&auth.Session{User: owner}, "POST", "/api/v1/schedules", body, nil); w.Code != 403 || !strings.Contains(w.Body.String(), auth.ErrNeedVerify.Error()) || len(s.Kernel.Schedules()) != 0 {
+		t.Fatalf("没验证身份应该 403：%d %s", w.Code, w.Body)
+	}
 	fresh := &auth.Session{User: owner, CreatedAt: time.Now()}
 	w := call(fresh, "POST", "/api/v1/schedules", body, nil)
 	if w.Code != 200 {
@@ -49,8 +53,12 @@ func TestSchedulesAPIAndTick(t *testing.T) {
 	}
 	var v kernel.ScheduleView
 	json.Unmarshal(w.Body.Bytes(), &v)
-	if v.ID == "" || v.Prior != "needed" {
-		t.Fatalf("应等预先批准：%+v", v)
+	if v.ID == "" || v.Prior != "ok" || v.Approved == nil {
+		t.Fatalf("验证过的会话保存就是批准：%+v", v)
+	}
+	// 撤销之后可以单独再批。
+	if w := call(fresh, "DELETE", "/api/v1/schedules/"+v.ID+"/approve", "", nil); w.Code != 200 {
+		t.Fatalf("撤销失败：%d", w.Code)
 	}
 	// 没验证过身份的会话不能预先批准；摘要不对也不行。
 	if w := call(&auth.Session{User: owner}, "POST", "/api/v1/schedules/"+v.ID+"/approve", `{"digest":"`+v.Digest+`"}`, nil); w.Code != 403 {
