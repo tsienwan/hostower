@@ -187,6 +187,18 @@ const dict: Record<string, string> = {
   "证书和私钥的路径要重新填一遍：Hostower 不记它们。": "Enter the certificate and key paths again: Hostower does not keep them.",
   "新配置写在原来的站点文件上，先留一份改之前的，再校验配置（caddy validate / nginx -t），通过才重载；校验或重载不过会自动恢复成修改前的配置，原来的站点不受影响。": "The new configuration is written over the existing site file after keeping a copy of the old one, then validated (caddy validate / nginx -t) and only reloaded if it passes; if validation or reload fails, the previous configuration is restored automatically and the existing site is unaffected.",
   "443 端口由 {proc} 占用，按域名转到这个站点，所以从 {url} 打开": "Port 443 is held by {proc}, which forwards this site by domain name, so it opens at {url}",
+  "回应 ping": "Ping replies",
+  "不回应": "Off",
+  "回应": "On",
+  "恢复回应": "Turn replies on",
+  "设为不回应": "Stop replying",
+  "不是 Hostower 设的：要改回去，请在主机上找到设置它的地方（/etc/sysctl.conf 或 /etc/sysctl.d）。": "Not set by Hostower: to change it back, find where it is set on the host (/etc/sysctl.conf or /etc/sysctl.d).",
+  "设为不回应后，别人 ping 这台主机得不到应答，扫描整段地址找活着的主机时不容易被发现。": "Once off, pings to this host get no answer, so it is harder to find when someone sweeps an address range for live hosts.",
+  "让 {host} 不再回应 ping": "Stop {host} replying to ping",
+  "让 {host} 恢复回应 ping": "Let {host} reply to ping again",
+  "内核不再回应 ping（IPv4 和 IPv6 都是），重启后仍然生效。从这台主机往外 ping 不受影响。": "The kernel stops replying to ping (IPv4 and IPv6), and the setting survives a reboot. Pinging out from this host is not affected.",
+  "靠 ping 判断在线的监控会把它当成离线，别的主机对它做的线路测试也量不到延迟。它只是不回应 ping：开放的端口照样扫得到，用 TCP 或 UDP 探测的 traceroute 仍可能看到这台主机。": "Monitoring that relies on ping will see it as down, and line tests from other hosts cannot measure latency to it. It only stops ping replies: open ports can still be scanned, and a traceroute that probes with TCP or UDP may still see this host.",
+  "恢复回应 ping，并删掉 Hostower 写的内核参数文件。": "Turns ping replies back on and removes the kernel parameter file Hostower wrote.",
 };
 
 export default dict;

@@ -467,6 +467,12 @@ sudo fail2ban-client set sshd unbanip 203.0.113.7
 
 Fail2ban changes firewall rules, so installing it, changing its settings and unbanning are high-risk operations (L2): they can only be approved on the web, with a fresh identity check.
 
+### How do I stop a host replying to ping?
+
+On the Network tab of the host detail page, the firewall card has a "Ping replies" row at the bottom; click "Stop replying". It only changes kernel parameters (no reply to IPv4 or IPv6 pings), written to `/etc/sysctl.d/90-hostower-ping.conf` so it survives a reboot. Pinging out from the host is not affected.
+
+Three things to keep in mind: monitoring that relies on ping (such as an Uptime Kuma Ping monitor) will see the host as down; line tests from other hosts cannot measure latency to it; and it only stops ping replies, so open ports can still be scanned. To expose less, have the firewall allow only the ports you need. If ping replies were turned off by something other than Hostower (your own sysctl setting), the page shows it but does not change it.
+
 ---
 
 ## Networking: Tailscale and WireGuard

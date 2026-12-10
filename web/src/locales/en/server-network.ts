@@ -85,6 +85,10 @@ const dict: Record<string, string> = {
   "把 {a} 上的站点 {b} 改成静态目录 {c}": "Change site {b} on {a} to static directory {c}",
   "把 {a} 上的站点 {b} 改成跳转到 {c}": "Change site {b} on {a} to redirect to {c}",
   "这样改会换掉站点对外的端口（只用 HTTP 是 80，HTTPS 是 443）：把地址写成带端口的形式另加一个站点，再撤下这个": "This change would move the site to another public port (80 for HTTP only, 443 for HTTPS): add another site with the port written in the address, then remove this one",
+  "让 {a} 不再回应 ping": "Stop {a} replying to ping",
+  "让 {a} 恢复回应 ping": "Let {a} reply to ping again",
+  "登录账号不是 root，也没有 sudo：改不了内核参数": "The login account is not root and has no sudo: kernel parameters cannot be changed",
+  "这台主机的不回应 ping 不是 Hostower 设的：请在主机上找到设置它的地方（/etc/sysctl.conf 或 /etc/sysctl.d）改回去": "Ping replies on this host were not turned off by Hostower: find where it is set on the host (/etc/sysctl.conf or /etc/sysctl.d) and change it back there",
 };
 
 export default dict;

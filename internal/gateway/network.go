@@ -126,6 +126,35 @@ func (s *Server) hostFirewall(w http.ResponseWriter, r *http.Request) {
 	s.submitPlan(w, r, []plannedTarget{{host: name, command: cmd}}, in.Preview, kernel.Strategy{}, func(int) string { return intent }, "")
 }
 
+type pingBody struct {
+	Hide    bool `json:"hide"`
+	Preview bool `json:"preview"`
+}
+
+// hostPing 让主机不再回应 ping，或者恢复回应：只改内核参数，和别的改动一样变成请求走判级和审批。
+func (s *Server) hostPing(w http.ResponseWriter, r *http.Request) {
+	var in pingBody
+	if !readJSON(w, r, &in) {
+		return
+	}
+	name := r.PathValue("name")
+	_, st, err := s.detect(r.Context(), actor(sessionOf(r)), name)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	cmd, err := netcfg.PingCommand(st, in.Hide)
+	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	intent := "让 " + name + " 恢复回应 ping"
+	if in.Hide {
+		intent = "让 " + name + " 不再回应 ping"
+	}
+	s.submitPlan(w, r, []plannedTarget{{host: name, command: cmd}}, in.Preview, kernel.Strategy{}, func(int) string { return intent }, "")
+}
+
 type siteBody struct {
 	Action string `json:"action"` // add | update | remove | install-caddy | install-nginx | start-caddy | start-nginx | uninstall-caddy | uninstall-nginx
 	netcfg.SiteRequest

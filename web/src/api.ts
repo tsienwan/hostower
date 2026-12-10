@@ -358,6 +358,7 @@ export const api = {
   appAction: (b: AppActionBody) => call<AppPlanResult>("POST", "/apps/action", b),
   hostLogins: (host: string) => call<HostLogins>("GET", `/hosts/${encodeURIComponent(host)}/logins`),
   hostNetwork: (host: string) => call<NetworkView>("GET", `/hosts/${encodeURIComponent(host)}/network`),
+  hostPing: (host: string, b: { hide: boolean; preview?: boolean }) => call<AppPlanResult>("POST", `/hosts/${encodeURIComponent(host)}/ping`, b),
   hostFirewall: (host: string, b: { action: "setup" | "allow" | "remove"; tool?: string; ports: NetPort[]; preview?: boolean }) => call<AppPlanResult>("POST", `/hosts/${encodeURIComponent(host)}/firewall`, b),
   hostSites: (host: string, b: { action: "add" | "update" | "remove" | "install-caddy" | "install-nginx" | "start-caddy" | "start-nginx" | "uninstall-caddy" | "uninstall-nginx"; purge?: boolean; preview?: boolean } & Partial<SiteForm>) => call<AppPlanResult>("POST", `/hosts/${encodeURIComponent(host)}/sites`, b),
   hostCerts: (host: string, b: { action: "dry-run" | "renew" | "force"; name?: string; preview?: boolean }) => call<AppPlanResult>("POST", `/hosts/${encodeURIComponent(host)}/certs`, b),
@@ -693,6 +694,7 @@ export interface HostLogins {
 export interface NetworkView {
   status: {
     os: string; family: string; root: boolean; sudo: boolean; noNewPrivs: boolean; sshPort: number;
+    ping: { ignored: boolean; managed: boolean };
     firewall: { tool: "" | "ufw" | "firewalld" | "conflict"; recommended: string; ufwInstalled: boolean; ufwActive: boolean; firewalldInstalled: boolean; firewalldActive: boolean; rules: string[]; unknown: boolean };
     caddy: { installed: boolean; active: boolean; imported: boolean; installable: boolean };
     nginx: { installed: boolean; active: boolean; installable: boolean };

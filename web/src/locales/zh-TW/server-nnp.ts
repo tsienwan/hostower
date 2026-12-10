@@ -12,6 +12,7 @@ const dict: Record<string, string> = {
   "启动不了 Nginx": "啟動不了 Nginx",
   "宿主机模式下本机上的命令已经以 root 身份执行，不需要改成 SSH": "宿主機模式下本機上的命令已經以 root 身分執行，不需要改成 SSH",
   "本机改成 SSH 连接时，地址只能是 127.0.0.1 或 localhost（可以带端口）": "本機改成 SSH 連線時，位址只能是 127.0.0.1 或 localhost（可以帶連接埠）",
+  "改不了内核参数": "改不了核心參數",
 };
 
 export default dict;

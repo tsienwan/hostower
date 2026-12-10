@@ -12,7 +12,7 @@ import { ts, useT } from "../i18n";
 import { TailscaleCard } from "./Tailscale";
 import { WireGuardCard } from "./WireGuard";
 import { F2BDialog, LogDialog } from "./NetFail2ban";
-import { AllowDialog, SetupDialog } from "./NetFirewall";
+import { AllowDialog, PingDialog, SetupDialog } from "./NetFirewall";
 import { PlanDialog, ReqLink, TLSBadge, activeReq, kindLabel, portText, span } from "./NetShared";
 import { SiteDialog, SiteGuide } from "./NetSite";
 
@@ -23,7 +23,7 @@ export function NetworkPanel({ host }: { host: string }) {
   const [data, setData] = useState<NetworkView | null>(() => cached<NetworkView>("net:" + host) ?? null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [dialog, setDialog] = useState<null | "setup" | "allow" | "site" | "caddy" | "nginx" | "start-caddy" | "start-nginx" | "f2b" | { remove: NetPort } | { unsite: string } | { editSite: NetSite }
+  const [dialog, setDialog] = useState<null | "setup" | "allow" | "ping" | "site" | "caddy" | "nginx" | "start-caddy" | "start-nginx" | "f2b" | { remove: NetPort } | { unsite: string } | { editSite: NetSite }
     | { log: string } | { cert: "dry-run" | "renew" } | { force: string } | { unban: { jail: string; ip: string } } | { uninstall: "caddy" | "nginx" }>(null);
   const [purge, setPurge] = useState(false);
   // 从应用页跳过来时带着端口：直接打开“添加站点”。
@@ -109,7 +109,15 @@ export function NetworkPanel({ host }: { host: string }) {
               })}
             </div>
           ))}
-          <p className="hint" style={{ marginBottom: 0 }}>{t("云服务商的安全组（控制台里的防火墙）在主机之外，Hostower 管不到；要对外开放的端口在那里也要放行。")}</p>
+          <p className="hint">{t("云服务商的安全组（控制台里的防火墙）在主机之外，Hostower 管不到；要对外开放的端口在那里也要放行。")}</p>
+          <div className="ping-row">
+            <span className="ping-name">{t("回应 ping")}</span>
+            <span className={"badge" + (st.ping.ignored ? " ok" : "")}>{st.ping.ignored ? t("不回应") : t("回应")}</span>
+            <span className="hint">{st.ping.ignored && !st.ping.managed ? t("不是 Hostower 设的：要改回去，请在主机上找到设置它的地方（/etc/sysctl.conf 或 /etc/sysctl.d）。")
+              : t("设为不回应后，别人 ping 这台主机得不到应答，扫描整段地址找活着的主机时不容易被发现。")}</span>
+            <button className="btn sm" onClick={() => setDialog("ping")} disabled={!canRoot || loading || (st.ping.ignored && !st.ping.managed)}>
+              {st.ping.ignored ? t("恢复回应") : t("设为不回应")}</button>
+          </div>
         </div>
       </div>
 
@@ -281,6 +289,7 @@ export function NetworkPanel({ host }: { host: string }) {
       <ListenCard data={data} />
 
       {dialog === "setup" && <SetupDialog host={host} data={data} onClose={() => setDialog(null)} />}
+      {dialog === "ping" && <PingDialog host={host} hide={!st.ping.ignored} onClose={() => setDialog(null)} />}
       {dialog === "allow" && <AllowDialog host={host} tool={toolName} onClose={() => setDialog(null)} />}
       {dialog === "site" && <SiteDialog host={host} data={data} port={presetPort} onClose={() => setDialog(null)} />}
       {dialog && typeof dialog === "object" && "editSite" in dialog && <SiteDialog host={host} data={data} port={0} edit={dialog.editSite} onClose={() => setDialog(null)} />}

@@ -42,6 +42,7 @@ type simNet struct {
 	wg             bool                // 装了 wireguard-tools
 	wgMeta         map[string]string   // 网卡 → Hostower 写的说明文件
 	wgUp           map[string]bool     // 网卡 → 在运行（并且开机自启）
+	pingOff        bool                // 设成了不回应 ping
 }
 
 func (sh *simHost) net() *simNet {
@@ -200,6 +201,11 @@ func (n *simNet) detect(h inventory.Host) []string {
 	}
 	out = append(out, n.wgDetect(h)...)
 	out = append(out, "== client", "198.51.100.10")
+	if n.pingOff {
+		out = append(out, "== ping", "1", netcfg.PingFile)
+	} else {
+		out = append(out, "== ping", "0")
+	}
 	out = append(out, simAddrs(h)...)
 	out = append(out, "== sshd", "== listen", "LISTEN 0 4096 0.0.0.0:22 0.0.0.0:*", "LISTEN 0 4096 127.0.0.1:8693 0.0.0.0:*")
 	if n.caddyOn || n.nginxOn {
@@ -298,12 +304,19 @@ func (s *Sim) netCommand(h inventory.Host, sh *simHost, cmd string) (lines []str
 	}
 	// 只认“网络”页的命令：别的脚本（比如测速前装 curl）也有同样的 root 判断，不能误吞。
 	if !strings.Contains(cmd, `if [ "$(id -u)" = 0 ]; then`) ||
-		!(strings.Contains(cmd, "then ufw ") || strings.Contains(cmd, "then firewall") || strings.Contains(cmd, "caddy") || strings.Contains(cmd, "nginx") ||
+		!(strings.Contains(cmd, "then ufw ") || strings.Contains(cmd, "icmp_echo_ignore_all=") || strings.Contains(cmd, "then firewall") || strings.Contains(cmd, "caddy") || strings.Contains(cmd, "nginx") ||
 			strings.Contains(cmd, "certbot") || strings.Contains(cmd, "fail2ban") || strings.Contains(cmd, "tailscale") || simWGIsCmd(cmd) || strings.Contains(cmd, "install -y -q ufw") || strings.Contains(cmd, "install -y -q firewalld")) {
 		return nil, 0, false
 	}
 	n := sh.net()
 	say := func(s ...string) { lines = append(lines, s...) }
+	if strings.Contains(cmd, "net.ipv4.icmp_echo_ignore_all=1") {
+		n.pingOff = true
+		say("hostower: 这台主机不再回应 ping")
+	} else if strings.Contains(cmd, "net.ipv4.icmp_echo_ignore_all=0") {
+		n.pingOff = false
+		say("hostower: 这台主机恢复回应 ping")
+	}
 	if strings.Contains(cmd, "install -y -q ufw") {
 		n.ufw = true
 		say("Setting up ufw (0.36.2-6) ...")

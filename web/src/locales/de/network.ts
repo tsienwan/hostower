@@ -187,6 +187,18 @@ const dict: Record<string, string> = {
   "证书和私钥的路径要重新填一遍：Hostower 不记它们。": "Geben Sie die Pfade von Zertifikat und Schlüssel erneut ein: Hostower speichert sie nicht.",
   "新配置写在原来的站点文件上，先留一份改之前的，再校验配置（caddy validate / nginx -t），通过才重载；校验或重载不过会自动恢复成修改前的配置，原来的站点不受影响。": "Die neue Konfiguration wird in die vorhandene Site-Datei geschrieben, nachdem eine Kopie der alten gesichert wurde, dann geprüft (caddy validate / nginx -t) und nur bei Erfolg neu geladen; schlägt die Prüfung oder das Neuladen fehl, wird automatisch die vorherige Konfiguration wiederhergestellt, und die bestehende Site bleibt unberührt.",
   "443 端口由 {proc} 占用，按域名转到这个站点，所以从 {url} 打开": "Port 443 belegt {proc} und leitet diese Site anhand des Domainnamens weiter; sie öffnet sich daher unter {url}",
+  "回应 ping": "Ping-Antwort",
+  "不回应": "Aus",
+  "回应": "An",
+  "恢复回应": "Wieder antworten",
+  "设为不回应": "Nicht mehr antworten",
+  "不是 Hostower 设的：要改回去，请在主机上找到设置它的地方（/etc/sysctl.conf 或 /etc/sysctl.d）。": "Nicht von Hostower gesetzt: Zum Zurückstellen die Stelle auf dem Host suchen, an der es gesetzt ist (/etc/sysctl.conf oder /etc/sysctl.d).",
+  "设为不回应后，别人 ping 这台主机得不到应答，扫描整段地址找活着的主机时不容易被发现。": "Danach bleiben Pings an diesen Host unbeantwortet; beim Durchsuchen eines Adressbereichs nach aktiven Hosts fällt er weniger auf.",
+  "让 {host} 不再回应 ping": "{host} antwortet nicht mehr auf Ping",
+  "让 {host} 恢复回应 ping": "{host} antwortet wieder auf Ping",
+  "内核不再回应 ping（IPv4 和 IPv6 都是），重启后仍然生效。从这台主机往外 ping 不受影响。": "Der Kernel antwortet nicht mehr auf Ping (IPv4 und IPv6); das bleibt nach einem Neustart erhalten. Pings von diesem Host nach außen sind nicht betroffen.",
+  "靠 ping 判断在线的监控会把它当成离线，别的主机对它做的线路测试也量不到延迟。它只是不回应 ping：开放的端口照样扫得到，用 TCP 或 UDP 探测的 traceroute 仍可能看到这台主机。": "Überwachung, die sich auf Ping stützt, hält ihn für offline, und Leitungstests anderer Hosts können keine Latenz mehr messen. Abgeschaltet wird nur die Ping-Antwort: Offene Ports bleiben scanbar, und ein Traceroute mit TCP oder UDP kann den Host weiterhin sehen.",
+  "恢复回应 ping，并删掉 Hostower 写的内核参数文件。": "Schaltet die Ping-Antwort wieder ein und löscht die von Hostower geschriebene Kernelparameter-Datei.",
 };
 
 export default dict;

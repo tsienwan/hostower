@@ -187,6 +187,18 @@ const dict: Record<string, string> = {
   "证书和私钥的路径要重新填一遍：Hostower 不记它们。": "Saisissez à nouveau les chemins du certificat et de la clé : Hostower ne les conserve pas.",
   "新配置写在原来的站点文件上，先留一份改之前的，再校验配置（caddy validate / nginx -t），通过才重载；校验或重载不过会自动恢复成修改前的配置，原来的站点不受影响。": "La nouvelle configuration est écrite dans le fichier de site existant après en avoir gardé une copie, puis validée (caddy validate / nginx -t) et rechargée seulement si elle passe ; si la validation ou le rechargement échoue, la configuration précédente est restaurée automatiquement et le site existant n’est pas affecté.",
   "443 端口由 {proc} 占用，按域名转到这个站点，所以从 {url} 打开": "Le port 443 est occupé par {proc}, qui transmet ce site selon le nom de domaine ; il s’ouvre donc à {url}",
+  "回应 ping": "Réponse au ping",
+  "不回应": "Désactivée",
+  "回应": "Activée",
+  "恢复回应": "Réactiver",
+  "设为不回应": "Ne plus répondre",
+  "不是 Hostower 设的：要改回去，请在主机上找到设置它的地方（/etc/sysctl.conf 或 /etc/sysctl.d）。": "Ce réglage ne vient pas de Hostower : pour le rétablir, trouvez où il est défini sur l’hôte (/etc/sysctl.conf ou /etc/sysctl.d).",
+  "设为不回应后，别人 ping 这台主机得不到应答，扫描整段地址找活着的主机时不容易被发现。": "Une fois désactivée, les pings vers cet hôte restent sans réponse : il est plus difficile à repérer lors d’un balayage d’une plage d’adresses.",
+  "让 {host} 不再回应 ping": "Ne plus répondre au ping sur {host}",
+  "让 {host} 恢复回应 ping": "Réactiver la réponse au ping sur {host}",
+  "内核不再回应 ping（IPv4 和 IPv6 都是），重启后仍然生效。从这台主机往外 ping 不受影响。": "Le noyau ne répond plus au ping (IPv4 et IPv6), y compris après un redémarrage. Les pings émis depuis cet hôte ne sont pas concernés.",
+  "靠 ping 判断在线的监控会把它当成离线，别的主机对它做的线路测试也量不到延迟。它只是不回应 ping：开放的端口照样扫得到，用 TCP 或 UDP 探测的 traceroute 仍可能看到这台主机。": "Une supervision fondée sur le ping le considérera hors ligne, et les tests de ligne depuis d’autres hôtes ne mesureront plus la latence. Seule la réponse au ping est coupée : les ports ouverts restent détectables, et un traceroute en TCP ou UDP peut encore voir cet hôte.",
+  "恢复回应 ping，并删掉 Hostower 写的内核参数文件。": "Réactive la réponse au ping et supprime le fichier de paramètres noyau écrit par Hostower.",
 };
 
 export default dict;

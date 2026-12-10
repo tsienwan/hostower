@@ -467,6 +467,12 @@ sudo fail2ban-client set sshd unbanip 203.0.113.7
 
 Fail2ban ändert Firewall-Regeln, daher sind Installation, Änderungen an den Einstellungen und Entsperren Hochrisiko-Vorgänge (L2): Sie lassen sich nur im Web und mit erneuter Identitätsprüfung genehmigen.
 
+### Wie stelle ich ein, dass ein Host nicht mehr auf Ping antwortet?
+
+Im Tab „Netzwerk“ der Host-Detailseite hat die Firewall-Karte unten eine Zeile „Ping-Antwort“; klicken Sie auf „Nicht mehr antworten“. Geändert werden nur Kernelparameter (keine Antwort auf IPv4- und IPv6-Pings), geschrieben nach `/etc/sysctl.d/90-hostower-ping.conf`, damit es einen Neustart übersteht. Pings vom Host nach außen sind nicht betroffen.
+
+Drei Punkte sind zu beachten: Überwachung, die sich auf Ping stützt (etwa ein Ping-Monitor in Uptime Kuma), hält den Host für offline; Leitungstests anderer Hosts können keine Latenz mehr messen; und abgeschaltet wird nur die Ping-Antwort, offene Ports bleiben scanbar. Wer weniger preisgeben will, lässt in der Firewall nur die benötigten Ports zu. Wurde die Ping-Antwort nicht von Hostower abgeschaltet (eine eigene sysctl-Einstellung), zeigt die Seite das nur an und ändert es nicht.
+
 ---
 
 ## Vernetzung: Tailscale und WireGuard

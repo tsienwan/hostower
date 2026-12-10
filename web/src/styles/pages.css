@@ -269,3 +269,7 @@
 .traffic-chart svg { display: block; }
 /* 总览的流量排行：主机一列和上面主机表的一样宽，两张表的第二列从同一条线开始。 */
 @media (min-width: 761px) { .traffic-rank th:first-child { width: 18%; } }
+/* 防火墙卡片底部的“回应 ping”一行：名称、现状、说明、按钮。 */
+.ping-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.ping-row .ping-name { font-weight: 560; }
+.ping-row .hint { flex: 1; min-width: 220px; margin: 0; }

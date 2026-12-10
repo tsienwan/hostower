@@ -467,6 +467,12 @@ sudo fail2ban-client set sshd unbanip 203.0.113.7
 
 Fail2ban modifie les règles du pare-feu : l'installer, changer ses réglages et débannir sont des opérations à haut risque (L2), approuvables uniquement sur le web avec une nouvelle vérification d'identité.
 
+### Comment faire pour qu’un hôte ne réponde plus au ping ?
+
+Dans l’onglet « Réseau » de la page de l’hôte, la carte du pare-feu comporte en bas une ligne « Réponse au ping » ; cliquez sur « Ne plus répondre ». Seuls des paramètres du noyau sont modifiés (plus aucune réponse aux pings IPv4 et IPv6), écrits dans `/etc/sysctl.d/90-hostower-ping.conf` pour rester actifs après un redémarrage. Les pings émis depuis l’hôte ne sont pas concernés.
+
+Trois points à retenir : une supervision fondée sur le ping (par exemple une sonde Ping d’Uptime Kuma) considérera l’hôte hors ligne ; les tests de ligne depuis d’autres hôtes ne mesureront plus la latence ; et seule la réponse au ping est coupée, les ports ouverts restent détectables. Pour moins vous exposer, n’autorisez dans le pare-feu que les ports nécessaires. Si l’absence de réponse a été réglée ailleurs que par Hostower (votre propre réglage sysctl), la page l’affiche sans y toucher.
+
 ---
 
 ## Mise en réseau : Tailscale et WireGuard

@@ -12,6 +12,7 @@ const dict: Record<string, string> = {
   "启动不了 Nginx": "Nginx를 시작할 수 없습니다",
   "宿主机模式下本机上的命令已经以 root 身份执行，不需要改成 SSH": "호스트 모드에서는 로컬 호스트의 명령이 이미 root로 실행되므로 SSH로 바꿀 필요가 없습니다",
   "本机改成 SSH 连接时，地址只能是 127.0.0.1 或 localhost（可以带端口）": "로컬 호스트를 SSH 연결로 바꿀 때 주소는 127.0.0.1 또는 localhost만 가능합니다(포트 지정 가능)",
+  "改不了内核参数": "커널 매개변수를 바꿀 수 없습니다",
 };
 
 export default dict;

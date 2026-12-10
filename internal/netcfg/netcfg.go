@@ -52,6 +52,7 @@ const DetectCommand = `echo '== os'; cat /etc/os-release 2>/dev/null; ` +
 	`echo '== ts-status'; tailscale status --json 2>/dev/null; ` +
 	`echo '== ts-prefs'; tailscale debug prefs 2>/dev/null; ` +
 	wgDetect +
+	pingDetect +
 	`echo '== client'; echo "${SSH_CONNECTION%% *}"; ` +
 	`echo '== addrs'; ip -o addr show scope global 2>/dev/null; ` +
 	`echo '== sshd'; grep -is '^[[:space:]]*port[[:space:]]' /etc/ssh/sshd_config; ` +
@@ -134,6 +135,7 @@ type Status struct {
 	Fail2ban  Fail2ban  `json:"fail2ban"`
 	Tailscale Tailscale `json:"tailscale"`
 	WireGuard WireGuard `json:"wireguard"`
+	Ping      Ping      `json:"ping"`
 	// PublicAddrs 是这台主机网卡上的公网地址（IPv4 和 IPv6，不含私有、隧道和容器网卡的地址）。主机在 NAT 后面时没有 IPv4。
 	PublicAddrs []string `json:"publicAddrs"`
 	// ClientIP 是这台主机看到的 Hostower 的来源地址（SSH_CONNECTION 的第一段）；本机执行时为空。
@@ -172,6 +174,7 @@ func Parse(out string, sshPort int) Status {
 		}
 	}
 	st.OS = osv["PRETTY_NAME"]
+	st.Ping = parsePing(sec["ping"])
 	ids := " " + osv["ID"] + " " + osv["ID_LIKE"] + " "
 	switch {
 	case strings.Contains(ids, " debian ") || strings.Contains(ids, " ubuntu "):

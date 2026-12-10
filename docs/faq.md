@@ -467,6 +467,12 @@ sudo fail2ban-client set sshd unbanip 203.0.113.7
 
 Fail2ban 改的是防火墙规则，所以安装、改设置、解封都是高危操作（L2），只能在网页上批准，批准时要重新验证身份。
 
+### 怎么让主机不回应 ping？
+
+在主机详情的“网络”页，防火墙卡片底部有“回应 ping”一行，点“设为不回应”。它只改内核参数（IPv4 和 IPv6 的 ping 一律不回），写进 `/etc/sysctl.d/90-hostower-ping.conf`，重启后仍然生效；从这台主机往外 ping 不受影响。
+
+要注意三点：靠 ping 判断在线的监控（比如 Uptime Kuma 的 Ping 监控）会把它当成离线；别的主机对它做线路测试量不到延迟；它只是不回应 ping，开放的端口照样扫得到，要少暴露还得靠防火墙只放行用得到的端口。不是 Hostower 设的不回应（你自己在 sysctl 里配的），页面只显示、不会去改。
+
 ---
 
 ## 组网：Tailscale 和 WireGuard

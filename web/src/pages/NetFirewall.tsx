@@ -51,3 +51,16 @@ export function AllowDialog({ host, tool, onClose }: { host: string; tool: strin
     </PlanDialog>
   );
 }
+
+/** 让主机不再回应 ping，或者恢复回应。只改内核参数，不动防火墙规则。 */
+export function PingDialog({ host, hide, onClose }: { host: string; hide: boolean; onClose: () => void }) {
+  const t = useT();
+  return (
+    <PlanDialog title={hide ? t("让 {host} 不再回应 ping", { host }) : t("让 {host} 恢复回应 ping", { host })} onClose={onClose} send={(preview) => api.hostPing(host, { hide, preview })}>
+      {hide ? <>
+        <p className="dim" style={{ marginTop: 0 }}>{t("内核不再回应 ping（IPv4 和 IPv6 都是），重启后仍然生效。从这台主机往外 ping 不受影响。")}</p>
+        <div className="note warn"><TriangleAlert /><span>{t("靠 ping 判断在线的监控会把它当成离线，别的主机对它做的线路测试也量不到延迟。它只是不回应 ping：开放的端口照样扫得到，用 TCP 或 UDP 探测的 traceroute 仍可能看到这台主机。")}</span></div>
+      </> : <p className="dim" style={{ marginTop: 0 }}>{t("恢复回应 ping，并删掉 Hostower 写的内核参数文件。")}</p>}
+    </PlanDialog>
+  );
+}
