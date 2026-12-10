@@ -1,7 +1,7 @@
 apiVersion: hostower/v1
 kind: App
 name: mariadb
-version: 11.8-1
+version: 12.3-1
 title: MariaDB
 category: 数据库
 icon: database
@@ -31,7 +31,7 @@ params:
 compose: |
   services:
     db:
-      image: mariadb:11.8
+      image: mariadb:12.3
       restart: unless-stopped
       environment:
         MARIADB_DATABASE: "{{ .database }}"
@@ -40,7 +40,7 @@ compose: |
       ports: ["{{ .bind }}:{{ .port }}:3306"]
       volumes: ["./data:/var/lib/mysql"]
 upgrade:
-  note: 升级到 11.8 后，第一次启动会自动升级数据（MARIADB_AUTO_UPGRADE）；升级前建议先备份实例目录下的 data。
+  note: 升级到 12.3 后，第一次启动会自动升级数据（MARIADB_AUTO_UPGRADE），之后不能退回旧版本；升级前建议先备份实例目录下的 data。
 guide:
   account: 用户 `root`，密码是安装时选的应用密钥，默认数据库 `{{ .database }}`。
   steps:

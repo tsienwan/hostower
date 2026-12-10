@@ -1,18 +1,18 @@
 apiVersion: hostower/v1
 kind: App
 name: hermes-agent
-version: 0.23.5
+version: 1.0.0
 title: Hermes Agent
 category: AI 工具
 icon: bot
 summary: Nous Research 的开源 AI Agent：会积累技能和记忆，也能接消息通道常驻运行。
-description: 上游只支持用它自己的安装脚本安装：这里下载固定在这个版本上的那一份，核对内容后运行。装在 ~/.hermes（自带 Python 和 Node.js，约占 2.6 GB），命令放进 ~/.local/bin，并把这个目录写进 ~/.bashrc 和 ~/.profile 的 PATH；不装浏览器和桌面控制组件。需要 git、curl、tar；个别系统缺 libatomic 时安装脚本会用 sudo 装它。
+description: 上游只支持用它自己的安装脚本安装：这里下载固定在这个版本上的那一份，核对内容后运行。装在 ~/.hermes（自带 Python 和 Node.js，约占 2.7 GB），命令放进 ~/.local/bin，并把这个目录写进 ~/.bashrc 和 ~/.profile 的 PATH；不装浏览器和桌面控制组件。需要 git、curl、tar；个别系统缺 libatomic 时安装脚本会用 sudo 装它。
 homepage: https://hermes-agent.nousresearch.com/docs # hygiene:allow 项目的官方文档地址
 type: script
 script:
-  url: https://raw.githubusercontent.com/NousResearch/hermes-agent/a428f5344f777ccafe389c79d5b09384abef1437/scripts/install.sh # hygiene:allow 上游固定提交的安装脚本
-  sha256: c73dad4dcf7c9ecadb98578e28cc763d23d7be3fa1b513545319038795493214
-  args: [--non-interactive, --skip-browser, --skip-computer-use, --commit, a428f5344f777ccafe389c79d5b09384abef1437]
+  url: https://raw.githubusercontent.com/NousResearch/hermes-agent/2e0157dd930767521e3f9ed1a7f61a7b59a0576d/scripts/install.sh # hygiene:allow 上游固定提交的安装脚本
+  sha256: 834210f073bf44b46d7831cb909287a5582de9dcad322c76e8fd7a70339faa39
+  args: [--non-interactive, --skip-browser, --skip-computer-use, --commit, 2e0157dd930767521e3f9ed1a7f61a7b59a0576d]
   bins: [hermes]
   home: .hermes/hermes-agent
   libs: [libatomic.so.1]

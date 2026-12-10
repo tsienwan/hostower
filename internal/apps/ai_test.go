@@ -148,7 +148,7 @@ func TestScriptInstall(t *testing.T) {
 		{"--skip-browser", "'--x; reboot'"},
 		{"home: .hermes/hermes-agent", "home: ../etc"},
 		{"  uninstall: [uninstall, --yes]\n", ""},
-		{"version: 0.23.5", "version: latest"},
+		{"version: " + a.Version, "version: latest"},
 	} {
 		if !strings.Contains(string(src), bad[0]) {
 			t.Fatalf("清单里找不到 %q", bad[0])

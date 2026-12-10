@@ -268,14 +268,14 @@ func TestUpgradeBlocked(t *testing.T) {
 	c := catalog(t)
 	pg, _ := c.Get("postgres")
 	old := Record{App: "postgres", Type: TypeCompose, Instance: "db", Version: "17-1", Params: map[string]string{"port": "5432", "bind": "127.0.0.1", "database": "app"}, Envs: []string{"POSTGRES_PASSWORD"}}
-	if !pg.UpgradeBlocked("17-1") || pg.UpgradeBlocked(pg.Version) {
-		t.Fatal("PostgreSQL 17 不能原地升级到 18")
+	if !pg.UpgradeBlocked("17-1") || !pg.UpgradeBlocked("18-1") || pg.UpgradeBlocked(pg.Version) {
+		t.Fatal("PostgreSQL 17 和 18 不能原地升级到 19")
 	}
 	if _, err := pg.PlanUpdate(old, ""); err == nil {
 		t.Error("PostgreSQL 17 的实例不应能一键更新")
 	}
 	if _, err := pg.PlanConfigure(old, map[string]string{"port": "5433"}, nil); err == nil {
-		t.Error("PostgreSQL 17 的实例改设置会换成 18 的镜像，应拒绝")
+		t.Error("PostgreSQL 17 的实例改设置会换成 19 的镜像，应拒绝")
 	}
 	k, _ := c.Get("uptime-kuma")
 	if k.UpgradeBlocked("1-1") || k.Upgrade == nil || k.Upgrade.Note == "" {
