@@ -452,7 +452,7 @@ Claude Code、Codex、OpenClaw、Hermes Agent 这类支持 MCP 的 AI 助手可�
 - **传输**：MCP 的 Streamable HTTP，和面板同一个端口；每次 POST 一条 JSON-RPC 消息，回一个 JSON，不开 SSE 流，不保存会话。`GET`、`DELETE /mcp` 回 405。
 - **令牌**：所有者在“设置 → 安全 → MCP 接入”签发，签发前要验证身份；名称只能用字母、数字、点、横线、下划线，不能重复，会作为发起人名称出现在请求和审计里。令牌以 `hto_` 开头，只显示一次，库里只存 SHA-256 摘要（`mcp_tokens` 表）。有效期 7、30（默认）、90、365 天或永久，可以随时吊销；“吊销所有会话”会一起吊销。最多 20 个。
 - **认证**：经过网关的同一个包装（`gateway.guard`）：请求体上限 1 MB；只认 `Authorization: Bearer`，不认 Cookie；带 Origin 头时必须是本站。每次都重新检查令牌没过期、签发人仍然是所有者。认证失败按来源限速，每个令牌每分钟最多 60 次调用。
-- **发起人**：`Kind: "ai"`、`Entry: "mcp"`、`CanApprove: false`，编号是签发人的编号（双人批准时 L2 仍要另一个人批），名称是令牌名称。
+- **发起人**：`Kind: "ai"`、`Entry: "mcp"`、`CanApprove: false`，编号是签发人的编号，名称是令牌名称。
 - **留痕**：每次工具调用先写一条 `mcp.call`（工具名和遮蔽后的参数），写不进去就不执行；请求本身由内核照常记录；签发、吊销写 `mcp.token.created`、`mcp.token.revoked`。
 - **接入示例**：Claude Code 用 `claude mcp add --transport http hostower <访问地址>/mcp --header "Authorization: Bearer <令牌>"`；Codex 在 `~/.codex/config.toml` 里写 `[mcp_servers.hostower]`、`url` 和 `bearer_token_env_var`。OpenClaw 用 `openclaw mcp set hostower '{"url":…,"transport":"streamable-http","headers":{…}}'`，Hermes Agent 在 `~/.hermes/config.yaml` 的 `mcp_servers` 里写 `url` 和 `headers`；这两个的配置里只写变量名，令牌放进它们各自的 `.env`。设置页里有现成的、填好地址的示例。
 
