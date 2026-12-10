@@ -4,6 +4,16 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.15.0
+
+### New features
+
+- Short-lived SSH certificates: turn them on per host from the "SSH login" card on the host's Network tab. Once on, every time the panel logs in to that host it signs a certificate valid for 5 minutes and discards it afterwards; the host only needs to trust the panel's signing key, and once the certificate is in use you can remove the old long-lived key from the host. Turning it on or off and removing or restoring the key are requests you approve (L2). If the certificate is not accepted the panel falls back to the old key, so it cannot lock itself out. Requires OpenSSH 8.2 or newer on the host and a login account that is root or has passwordless sudo. Only the owner can switch it.
+
+### Fixes
+
+- In narrower windows, the network column of the overview host table cut off the upload rate.
+
 ## v0.14.0
 
 ### New features
