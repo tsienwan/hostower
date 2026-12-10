@@ -28,7 +28,7 @@ Vous n'avez plus à passer par la page des demandes. Après avoir soumis une op�
 - **L2 (haut risque)** : une confirmation s'ouvre sur place ; saisissez le nom de l'hôte, vérifiez votre identité avec une Passkey ou un code d'authentification, et l'opération s'exécute sans que vous quittiez la page.
 - **L3 (le plus dangereux)** : doit toujours être vérifié point par point et approuvé dans la page des demandes.
 
-L'audit enregistre toujours qui a approuvé. Les opérations en lecture seule (L0) s'exécutent déjà directement. Si l'option **L2 à deux personnes** est activée, un L2 que vous avez soumis attend l'approbation de quelqu'un d'autre.
+L'audit enregistre toujours qui a approuvé. Les opérations en lecture seule (L0) s'exécutent déjà directement.
 
 ### Les opérations soumises par l'IA peuvent-elles s'exécuter sans mon approbation ?
 
@@ -50,7 +50,7 @@ Créez une tâche sur la page **Planification** : choisissez l'heure (cron à ci
 - **Modifie l'hôte (L1, L2)** : vous vérifiez votre identité une fois à l'enregistrement ; elle s'exécute ensuite à l'heure sans approbation à chaque fois, et l'audit indique « Autorisée par approbation préalable » avec qui l'a approuvée et quand.
 - **Interdite (L3)** : ne peut pas devenir une tâche planifiée.
 
-L'approbation est liée au contenu : modifier l'heure, le fuseau, les hôtes ou la commande demande une nouvelle vérification, et l'approbation porte alors sur le contenu modifié. Renommer, désactiver ou activer ne demande aucune vérification. Vous pouvez **Révoquer l'approbation** sur la carte de la tâche ; chaque exécution crée alors une demande en attente d'approbation. Si « L2 exige deux personnes » est activé sur le panneau, les tâches L2 ne peuvent pas être approuvées à l'avance et quelqu'un doit approuver sur la page web à chaque fois.
+L'approbation est liée au contenu : modifier l'heure, le fuseau, les hôtes ou la commande demande une nouvelle vérification, et l'approbation porte alors sur le contenu modifié. Renommer, désactiver ou activer ne demande aucune vérification. Vous pouvez **Révoquer l'approbation** sur la carte de la tâche ; chaque exécution crée alors une demande en attente d'approbation.
 
 Une exécution est ignorée tant que la demande de la précédente n'est pas terminée ; les exécutions manquées pendant l'arrêt du panneau ne sont pas rejouées ; rien n'est déclenché pendant une pause de l'exécution.
 

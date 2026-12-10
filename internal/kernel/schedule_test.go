@@ -6,12 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/tsienwan/hostower/internal/executor"
 	"github.com/tsienwan/hostower/internal/inventory"
 	"github.com/tsienwan/hostower/internal/kernel"
-	"github.com/tsienwan/hostower/internal/kernel/audit"
 	"github.com/tsienwan/hostower/internal/kernel/risk"
-	"github.com/tsienwan/hostower/internal/store"
 )
 
 var sched = kernel.Actor{ID: "schedule", Name: "定时任务", Kind: kernel.System, Entry: "schedule"}
@@ -188,7 +185,7 @@ func TestScheduleLevels(t *testing.T) {
 		t.Fatalf("L0 应直接执行，没有批准记录：%s", r.State)
 	}
 
-	// 高敏感的主机上同一条命令是 L2：没开“两个人”时和 L1 一样，验证后保存就是批准，到点直接执行。
+	// 高敏感的主机上同一条命令是 L2：和 L1 一样，验证后保存就是批准，到点直接执行。
 	l2 := base
 	l2.Hosts, l2.Command = []string{"db-1"}, "systemctl restart nginx"
 	if _, err := k.SaveSchedule(ctx, owner3, l2, no); !errors.Is(err, kernel.ErrReauth) {
@@ -221,35 +218,6 @@ func TestScheduleLevels(t *testing.T) {
 		if _, err := k.SaveSchedule(ctx, owner3, bad, yes); err == nil {
 			t.Errorf("%+v 应该被拒绝", bad)
 		}
-	}
-}
-
-// 开了“L2 要两个人”：L2 的任务不能预先批准，保存不用验证，每次触发等人在网页上批；L1 照旧。
-func TestScheduleTwoPerson(t *testing.T) {
-	dir := t.TempDir()
-	db, err := store.Open(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	k, err := kernel.New(kernel.Config{DataDir: dir, TwoPersonL2: true}, db, risk.New(), audit.Open(db, nil), executor.Registry{"sim": executor.NewSim()}, mustParse(t, testInventory))
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx := context.Background()
-	v, err := k.SaveSchedule(ctx, owner3, kernel.ScheduleInput{Name: "t", Cron: "0 * * * *", TZ: "UTC", Enabled: true, Hosts: []string{"db-1"}, Command: "systemctl restart nginx"}, kernel.Proof{})
-	if err != nil || v.Level != risk.L2 || v.Prior != "manual" || v.Approved != nil {
-		t.Fatal(err, v.Level, v.Prior)
-	}
-	if _, err := k.ApproveSchedule(ctx, owner3, v.ID, kernel.Proof{Digest: v.Digest, Reauthed: true}, true); !errors.Is(err, kernel.ErrSchedulePrior) {
-		t.Fatalf("开了两个人时 L2 不能预先批准：%v", err)
-	}
-	if r, err := k.SubmitScheduled(ctx, sched, v.ID); err != nil || r.State != kernel.StatePending || r.Level != risk.L2 {
-		t.Fatalf("开了两个人时 L2 每次都要等人批：%v", err)
-	}
-	v, err = k.SaveSchedule(ctx, owner3, kernel.ScheduleInput{Name: "t1", Cron: "0 * * * *", TZ: "UTC", Enabled: true, Hosts: []string{"web-1"}, Command: "systemctl restart nginx"}, kernel.Proof{Reauthed: true})
-	if err != nil || v.Prior != "ok" {
-		t.Fatal(err, v.Prior)
 	}
 }
 

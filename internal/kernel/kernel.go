@@ -28,7 +28,6 @@ type Config struct {
 	DataDir        string
 	CommandTimeout time.Duration // 单条命令超时
 	PendingTTL     time.Duration // 请求等待批准的最长时间
-	TwoPersonL2    bool          // L2 需要发起人之外的另一个人批准
 	MaxOutput      int           // 每台主机保留的输出上限（字节）
 	MaxHosts       int           // 一次请求最多的主机数
 	// Secret 按引用名取凭据本体，只在把它送进命令的标准输入时调用。
@@ -535,8 +534,6 @@ func (k *Kernel) Approve(ctx context.Context, id string, approver Actor, proof P
 			return deny(ErrReauth)
 		case proof.Typed != r.Confirm:
 			return deny(ErrConfirm)
-		case k.cfg.TwoPersonL2 && approver.ID == r.Actor.ID:
-			return deny(ErrSelfApproval)
 		}
 	}
 	if _, err := k.audit.Append(ctx, audit.Entry{Type: "approval.granted", Actor: r.Actor.Name, Approver: approver.Name,

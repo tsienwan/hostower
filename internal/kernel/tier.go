@@ -18,7 +18,7 @@ import (
 // 所有者可以给主机设档位，让 AI 发起的请求少等人批：
 //   - 审批（出厂默认）：照常等人批；
 //   - 自动：AI 发起的 L1 按策略放行；
-//   - 完全放开：AI 发起的 L1、L2 按策略放行（开了“L2 要两个人”时 L2 不放行）。
+//   - 完全放开：AI 发起的 L1、L2 按策略放行。
 //
 // 只作用于 AI 发起的请求；L3、人发起的请求、交互终端都不受影响。一次请求涉及的每台主机都允许才放行。
 // 档位只能由所有者在网页上当场验证后修改（网关负责“所有者”和“当场验证”，这里再核对一遍是人、从网页来、等级上限到 L3），
@@ -39,14 +39,11 @@ const (
 func (t Tier) valid() bool { return t == TierAsk || t == TierAuto || t == TierFull }
 
 // allows 是这一档按策略放行的最高等级（L0 表示不放行任何需要批准的请求）。
-func (t Tier) allows(twoPersonL2 bool) risk.Level {
+func (t Tier) allows() risk.Level {
 	switch t {
 	case TierAuto:
 		return risk.L1
 	case TierFull:
-		if twoPersonL2 {
-			return risk.L1
-		}
 		return risk.L2
 	}
 	return risk.L0
@@ -228,7 +225,7 @@ func (k *Kernel) policyFor(r *Request) (map[string]HostTier, bool) {
 			return nil, false
 		}
 		ht := k.TierOf(h)
-		if t.Level > ht.Tier.allows(k.cfg.TwoPersonL2) {
+		if t.Level > ht.Tier.allows() {
 			return nil, false
 		}
 		basis[t.Host] = ht

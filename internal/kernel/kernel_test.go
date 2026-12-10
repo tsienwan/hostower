@@ -300,8 +300,8 @@ func TestTiers(t *testing.T) {
 	}
 }
 
-// 档位存在数据库里，重启后还在；开了“L2 要两个人”时完全放开也不放行 L2。
-func TestTiersPersistAndTwoPerson(t *testing.T) {
+// 档位存在数据库里，重启后还在。
+func TestTiersPersist(t *testing.T) {
 	dir := t.TempDir()
 	db, err := store.Open(dir)
 	if err != nil {
@@ -309,27 +309,24 @@ func TestTiersPersistAndTwoPerson(t *testing.T) {
 	}
 	defer db.Close()
 	inv, _ := inventory.Parse([]byte(testInventory))
-	open := func(two bool) *kernel.Kernel {
-		k, err := kernel.New(kernel.Config{DataDir: dir, TwoPersonL2: two}, db, risk.New(), audit.Open(db, nil), executor.Registry{"sim": executor.NewSim()}, inv)
+	open := func() *kernel.Kernel {
+		k, err := kernel.New(kernel.Config{DataDir: dir}, db, risk.New(), audit.Open(db, nil), executor.Registry{"sim": executor.NewSim()}, inv)
 		if err != nil {
 			t.Fatal(err)
 		}
 		return k
 	}
 	ctx := context.Background()
-	k := open(false)
+	k := open()
 	if err := k.SetHostTier(ctx, owner3, "web-2", kernel.TierFull); err != nil {
 		t.Fatal(err)
 	}
-	k2 := open(true)
+	k2 := open()
 	if ht := k2.TierOf(mustHost(t, k2, "web-2")); ht.Tier != kernel.TierFull || ht.By != "所有者" {
 		t.Fatalf("重启后档位应还在: %+v", ht)
 	}
-	if r, _ := k2.SubmitCommand(ctx, ai, cmd("service ssh restart", "web-2")); r.State != kernel.StatePending {
-		t.Fatalf("开了 L2 要两个人时不应放行 L2: %s", r.State)
-	}
 	if r, _ := k2.SubmitCommand(ctx, ai, cmd("systemctl restart nginx", "web-2")); wait(t, k2, r.ID).State != kernel.StateDone {
-		t.Fatal("L1 仍应放行")
+		t.Fatal("重启后档位应照常放行")
 	}
 }
 

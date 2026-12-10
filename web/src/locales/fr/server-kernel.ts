@@ -12,7 +12,6 @@ const dict: Record<string, string> = {
   "确认内容与目标不一致": "Le texte de confirmation ne correspond pas à la cible",
   "只有人能批准": "Seul un humain peut approuver",
   "高危操作只能在网页上批准": "Les opérations à risque élevé ne peuvent être approuvées que sur le web",
-  "双人批准：批准人不能是发起人": "Approbation à deux personnes : l'approbateur ne peut pas être le demandeur",
 
   "{err!}：交互终端只对人开放": "{err!} : le terminal interactif est réservé aux humains",
   "{err!}：查询只能是只读命令（这条被判为 {a}）": "{err!} : les requêtes doivent être des commandes en lecture seule (celle-ci a été classée {a})",
@@ -174,7 +173,7 @@ const dict: Record<string, string> = {
   "申请或续期证书": "Obtient ou renouvelle des certificats",
   "定时任务只有所有者能在网页上管理": "Seul le propriétaire peut gérer les tâches planifiées, et uniquement sur la page web",
   "禁止的操作（L3）不能建成定时任务": "Une opération interdite (L3) ne peut pas devenir une tâche planifiée",
-  "这个定时任务不能预先批准：L0 不需要批准；开了“L2 要两个人”时 L2 每次触发都要在网页上批准": "Cette tâche planifiée ne peut pas être approuvée à l’avance : L0 ne demande aucune approbation et, avec « L2 exige deux personnes » activé, L2 doit être approuvée sur la page web à chaque exécution",
+  "只读的（L0）定时任务不需要批准": "Les tâches planifiées en lecture seule (L0) ne demandent aucune approbation",
   "上一次触发的请求还没结束，这一次跳过": "La demande de l’exécution précédente n’est pas terminée ; cette exécution a été ignorée",
   "定时任务已停用": "La tâche planifiée est désactivée",
   "定时任务的内容不完整": "La tâche planifiée est incomplète",

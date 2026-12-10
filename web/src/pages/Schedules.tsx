@@ -98,7 +98,6 @@ export function Schedules() {
   };
   const prior = (s: ScheduleView) => s.prior === "ok" ? <span className="badge ok"><Check />{t("已预先批准")}</span>
     : s.prior === "needed" ? <span className="badge warn">{t("每次等人批准")}</span>
-    : s.prior === "manual" ? <span className="badge warn">{t("每次在网页上批准")}</span>
     : <span className="badge neutral">{t("到点直接运行")}</span>;
 
   return (
@@ -152,7 +151,6 @@ export function Schedules() {
                     </div>
                   </div>
                 )}
-                {s.prior === "manual" && <div className="hint" style={{ marginTop: 10 }}>{t("开了“L2 要两个人”，高危操作（L2）不能预先批准：每次到点都生成一个请求，要有人在网页上验证后批准才运行。")}</div>}
               </div>
             </div>
           ))}

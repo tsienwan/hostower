@@ -28,7 +28,7 @@ You no longer have to go to the request page. After you click **Submit** on a pa
 - **L2 (high risk)** opens a confirmation in place: type the host name, verify with your passkey or authenticator code, and it runs while you stay on the same page.
 - **L3 (most dangerous)** still has to be reviewed item by item and approved on the request page.
 
-The audit log still records who approved. Read-only operations (L0) already run directly. With **Two people for L2** on, an L2 you submitted waits for someone else to approve it.
+The audit log still records who approved. Read-only operations (L0) already run directly.
 
 ### Can operations submitted by AI run without my approval?
 
@@ -50,7 +50,7 @@ Create a task on the **Schedules** page: choose the time (five-field cron, for e
 - **Changes the host (L1, L2)**: you verify your identity once when saving; from then on it runs on time without per-run approval, and the audit log records "Released by advance approval" with who approved it and when.
 - **Forbidden (L3)**: cannot be made a scheduled task.
 
-The approval is bound to the content: changing the time, zone, hosts or command asks you to verify again, and the approval then covers the changed content. Renaming, disabling or enabling needs no verification. You can **Revoke approval** on the task card; after that each run creates a request that waits for approval. If the panel has "L2 needs two people" turned on, L2 tasks cannot be approved in advance and someone must approve on the web page every time.
+The approval is bound to the content: changing the time, zone, hosts or command asks you to verify again, and the approval then covers the changed content. Renaming, disabling or enabling needs no verification. You can **Revoke approval** on the task card; after that each run creates a request that waits for approval.
 
 A run is skipped while the previous run's request has not finished; runs missed while the panel was down are not replayed; nothing is triggered while execution is paused.
 

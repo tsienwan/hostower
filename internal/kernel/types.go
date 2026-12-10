@@ -171,13 +171,12 @@ var (
 	ErrForbidden  = errors.New("禁止的操作（L3），任何角色、任何入口都不能放行")
 	ErrNotAllowed = errors.New("没有权限")
 	// ErrTooLarge 表示文件超过了下载上限。
-	ErrTooLarge     = errors.New("文件太大")
-	ErrDigest       = errors.New("请求内容已变化，批准作废")
-	ErrReauth       = errors.New("高危操作需要当场重新验证身份")
-	ErrConfirm      = errors.New("确认内容与目标不一致")
-	ErrHumanOnly    = errors.New("只有人能批准")
-	ErrL2WebOnly    = errors.New("高危操作只能在网页上批准")
-	ErrSelfApproval = errors.New("双人批准：批准人不能是发起人")
+	ErrTooLarge  = errors.New("文件太大")
+	ErrDigest    = errors.New("请求内容已变化，批准作废")
+	ErrReauth    = errors.New("高危操作需要当场重新验证身份")
+	ErrConfirm   = errors.New("确认内容与目标不一致")
+	ErrHumanOnly = errors.New("只有人能批准")
+	ErrL2WebOnly = errors.New("高危操作只能在网页上批准")
 )
 
 // Event 是内核对外广播的事件。

@@ -22,7 +22,7 @@ import (
 // 之后的每次触发重新判级、重新算摘要，只有摘要和批准的那一份一致、等级是 L1 或 L2 才放行，
 // 审计里记成 approval.schedule，写明是谁在什么时候批准的。别的情况照常等人批：
 // 批准被撤销了、规则更新或主机敏感度调高之后还没重新保存过。
-// 开了“L2 要两个人”时 L2 不能预先批准，每次触发都要人在网页上批；L3 的命令不能建成定时任务。
+// L3 的命令不能建成定时任务。
 // 档位（tier.go）只管 AI 发起的请求，不作用到定时任务上。
 
 // ScheduleApprover 是按预先批准放行时批准记录和审计里的“批准人”。
@@ -31,7 +31,7 @@ const ScheduleApprover = "预先批准"
 var (
 	ErrScheduleOwner   = errors.New("定时任务只有所有者能在网页上管理")
 	ErrScheduleL3      = errors.New("禁止的操作（L3）不能建成定时任务")
-	ErrSchedulePrior   = errors.New("这个定时任务不能预先批准：L0 不需要批准；开了“L2 要两个人”时 L2 每次触发都要在网页上批准")
+	ErrSchedulePrior   = errors.New("只读的（L0）定时任务不需要批准")
 	ErrScheduleBusy    = errors.New("上一次触发的请求还没结束，这一次跳过")
 	ErrScheduleOff     = errors.New("定时任务已停用")
 	errScheduleInvalid = errors.New("定时任务的内容不完整")
@@ -76,7 +76,7 @@ type ScheduleView struct {
 	// Digest 是现在这份内容的摘要：预先批准时要带上它。
 	Digest string `json:"digest"`
 	// Prior 说明预先批准的状态：ok（已批准，触发时自动执行）、needed（能预先批准，但还没批准或批准的不是现在这份）、
-	// none（L0，不需要）、manual（开了“L2 要两个人”时的 L2，每次都要人批）。
+	// none（L0，不需要）。
 	Prior   string     `json:"prior"`
 	Next    *time.Time `json:"next,omitempty"`
 	Problem string     `json:"problem,omitempty"` // 现在提交会失败的原因（比如主机已经不在清单里）
@@ -100,10 +100,10 @@ func (k *Kernel) checkScheduleActor(by Actor) error {
 	return nil
 }
 
-// schedulePrior 说明这个等级的定时任务能不能预先批准：L1 可以；L2 在没开“L2 要两个人”时可以。
+// schedulePrior 说明这个等级的定时任务能不能预先批准：L1、L2 可以。
 // L0 不需要批准，L3 建不成任务。
 func (k *Kernel) schedulePrior(level risk.Level) bool {
-	return level == risk.L1 || (level == risk.L2 && !k.cfg.TwoPersonL2)
+	return level == risk.L1 || level == risk.L2
 }
 
 func (k *Kernel) loadSchedules() error {
@@ -176,8 +176,6 @@ func (k *Kernel) scheduleView(s *Schedule) ScheduleView {
 	switch {
 	case v.Level == risk.L0:
 		v.Prior = "none"
-	case !k.schedulePrior(v.Level):
-		v.Prior = "manual"
 	case s.Approved != nil && s.Approved.Digest == v.Digest:
 		v.Prior = "ok"
 	default:
@@ -208,7 +206,7 @@ func (k *Kernel) Schedules() []ScheduleView {
 }
 
 // SaveSchedule 创建（ID 为空）或修改一个定时任务。只有所有者能在网页上做；先写审计，写不进去就不改。
-// 保存就是批准：这份内容需要预先批准（L1，或者没开“L2 要两个人”时的 L2）而现在没有对得上的批准时，
+// 保存就是批准：这份内容需要预先批准（L1、L2）而现在没有对得上的批准时，
 // 要当场验证过身份（proof.Reauthed），保存的同时记下批准；没验证过返回 ErrReauth，什么都不改。
 // 只改名字、停用启用不动已有的批准，也不需要验证。
 func (k *Kernel) SaveSchedule(ctx context.Context, by Actor, in ScheduleInput, proof Proof) (ScheduleView, error) {
@@ -418,7 +416,7 @@ func (k *Kernel) SubmitScheduled(ctx context.Context, actor Actor, id string) (*
 }
 
 // scheduleRelease 看一个刚提交的请求能不能按预先批准放行。能放行时返回依据（写进审计和批准记录）。
-// 条件一个都不能少：请求是定时任务的入口提交的、等级能预先批准（L1，或者没开“L2 要两个人”时的 L2）、没有暂停，
+// 条件一个都不能少：请求是定时任务的入口提交的、等级能预先批准（L1、L2）、没有暂停，
 // 而且这个任务有预先批准、批准的摘要和这次提交的内容算出来的一致。
 func (k *Kernel) scheduleRelease(r *Request) (*ScheduleApproval, string, bool) {
 	if r.Schedule == "" || r.Kind != "command" || r.Actor.Kind != System || r.Actor.Entry != "schedule" || !k.schedulePrior(r.Level) || k.paused.Load() {

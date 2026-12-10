@@ -44,7 +44,7 @@ func mcpTokenOf(r *http.Request) *auth.MCPToken {
 }
 
 // mcpActor 把通过认证的 MCP 令牌变成内核认识的发起人。
-// ID 用签发人自己的：开了双人批准时，L2 仍然要另一个人批，AI 不能借签发人之手绕过去。
+// ID 用签发人自己的：审计和“我的请求”都按它归到签发人名下。
 func mcpActor(t *auth.MCPToken) kernel.Actor {
 	return kernel.Actor{ID: t.UserID, Name: t.Name, Kind: kernel.AI, Entry: "mcp", MaxLevel: risk.L2, CanApprove: false}
 }

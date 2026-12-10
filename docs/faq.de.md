@@ -28,7 +28,7 @@ Sie müssen nicht mehr zur Anfragenseite wechseln. Nachdem Sie einen Vorgang auf
 - **L2 (hohes Risiko)** öffnet direkt eine Bestätigung: Hostnamen eingeben, Identität mit Passkey oder Authenticator-Code bestätigen, und der Vorgang läuft, während Sie auf der Seite bleiben.
 - **L3 (am gefährlichsten)** muss weiterhin auf der Anfragenseite Punkt für Punkt geprüft und genehmigt werden.
 
-Das Audit-Protokoll hält wie gewohnt fest, wer genehmigt hat. Nur lesende Vorgänge (L0) laufen ohnehin direkt. Ist **L2 braucht zwei Personen** eingeschaltet, wartet ein selbst eingereichter L2-Vorgang auf die Genehmigung durch jemand anderen.
+Das Audit-Protokoll hält wie gewohnt fest, wer genehmigt hat. Nur lesende Vorgänge (L0) laufen ohnehin direkt.
 
 ### Können von der KI eingereichte Vorgänge ohne meine Genehmigung laufen?
 
@@ -50,7 +50,7 @@ Legen Sie auf der Seite **Zeitpläne** eine Aufgabe an: Zeit (Cron mit fünf Fel
 - **Ändert den Host (L1, L2)**: Beim Speichern bestätigen Sie einmal Ihre Identität; danach läuft die Aufgabe zur geplanten Zeit ohne Genehmigung pro Lauf, und das Audit vermerkt „Durch Vorabgenehmigung freigegeben“ mit Angabe, wer wann genehmigt hat.
 - **Verboten (L3)**: kann keine geplante Aufgabe werden.
 
-Die Genehmigung ist an den Inhalt gebunden: Wer Zeit, Zone, Hosts oder Befehl ändert, bestätigt die Identität erneut, und die Genehmigung gilt dann für den geänderten Inhalt. Umbenennen, Deaktivieren oder Aktivieren braucht keine Bestätigung. Auf der Aufgabenkarte können Sie die **Genehmigung widerrufen**; danach erzeugt jeder Lauf eine Anfrage, die auf Genehmigung wartet. Ist im Panel „L2 braucht zwei Personen“ aktiv, lassen sich L2-Aufgaben nicht vorab genehmigen, und jemand muss jedes Mal auf der Webseite genehmigen.
+Die Genehmigung ist an den Inhalt gebunden: Wer Zeit, Zone, Hosts oder Befehl ändert, bestätigt die Identität erneut, und die Genehmigung gilt dann für den geänderten Inhalt. Umbenennen, Deaktivieren oder Aktivieren braucht keine Bestätigung. Auf der Aufgabenkarte können Sie die **Genehmigung widerrufen**; danach erzeugt jeder Lauf eine Anfrage, die auf Genehmigung wartet.
 
 Ein Lauf wird übersprungen, solange die Anfrage des vorigen Laufs nicht abgeschlossen ist; Läufe, die während eines Stillstands des Panels fällig waren, werden nicht nachgeholt; während einer Ausführungspause wird nichts ausgelöst.
 

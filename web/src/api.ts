@@ -739,5 +739,5 @@ export interface ScheduleApproval { digest: string; by: string; byId: string; at
 export interface ScheduleView extends ScheduleBody {
   id: string; createdBy: string; createdAt: string; updatedAt: string; approved?: ScheduleApproval;
   lastRun?: string; lastRequest?: string; lastNote?: string;
-  level: Level; digest: string; prior: "ok" | "needed" | "none" | "manual"; next?: string; problem?: string;
+  level: Level; digest: string; prior: "ok" | "needed" | "none"; next?: string; problem?: string;
 }

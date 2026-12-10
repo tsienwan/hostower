@@ -12,7 +12,6 @@ const dict: Record<string, string> = {
   "确认内容与目标不一致": "Bestätigungstext stimmt nicht mit dem Ziel überein",
   "只有人能批准": "Nur ein Mensch kann genehmigen",
   "高危操作只能在网页上批准": "Hochriskante Vorgänge können nur auf der Webseite genehmigt werden",
-  "双人批准：批准人不能是发起人": "Vier-Augen-Prinzip: Genehmiger und Antragsteller dürfen nicht dieselbe Person sein",
 
   "{err!}：交互终端只对人开放": "{err!}: Das interaktive Terminal steht nur Menschen offen",
   "{err!}：查询只能是只读命令（这条被判为 {a}）": "{err!}: Abfragen müssen lesende Befehle sein (dieser wurde als {a} eingestuft)",
@@ -174,7 +173,7 @@ const dict: Record<string, string> = {
   "申请或续期证书": "Bezieht oder erneuert Zertifikate",
   "定时任务只有所有者能在网页上管理": "Geplante Aufgaben kann nur der Eigentümer verwalten, und nur auf der Webseite",
   "禁止的操作（L3）不能建成定时任务": "Eine verbotene Operation (L3) kann keine geplante Aufgabe werden",
-  "这个定时任务不能预先批准：L0 不需要批准；开了“L2 要两个人”时 L2 每次触发都要在网页上批准": "Diese geplante Aufgabe lässt sich nicht vorab genehmigen: L0 braucht keine Genehmigung, und mit aktivem „L2 braucht zwei Personen“ muss L2 bei jedem Lauf auf der Webseite genehmigt werden",
+  "只读的（L0）定时任务不需要批准": "Nur lesende geplante Aufgaben (L0) brauchen keine Genehmigung",
   "上一次触发的请求还没结束，这一次跳过": "Die Anfrage des vorigen Laufs ist noch nicht abgeschlossen; dieser Lauf wurde übersprungen",
   "定时任务已停用": "Die geplante Aufgabe ist deaktiviert",
   "定时任务的内容不完整": "Die geplante Aufgabe ist unvollständig",

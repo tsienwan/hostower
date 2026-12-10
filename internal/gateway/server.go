@@ -621,7 +621,7 @@ func fail(w http.ResponseWriter, err error) {
 	case errors.Is(err, kernel.ErrNotFound):
 		status = http.StatusNotFound
 	case errors.Is(err, kernel.ErrForbidden), errors.Is(err, kernel.ErrNotAllowed), errors.Is(err, kernel.ErrHumanOnly),
-		errors.Is(err, kernel.ErrL2WebOnly), errors.Is(err, kernel.ErrSelfApproval), errors.Is(err, kernel.ErrTierOwner), errors.Is(err, kernel.ErrScheduleOwner), errors.Is(err, kernel.ErrScheduleL3), errors.Is(err, auth.ErrBadToken), errors.Is(err, auth.ErrNotDev), errors.Is(err, auth.ErrMethodDisabled):
+		errors.Is(err, kernel.ErrL2WebOnly), errors.Is(err, kernel.ErrTierOwner), errors.Is(err, kernel.ErrScheduleOwner), errors.Is(err, kernel.ErrScheduleL3), errors.Is(err, auth.ErrBadToken), errors.Is(err, auth.ErrNotDev), errors.Is(err, auth.ErrMethodDisabled):
 		status = http.StatusForbidden
 	case errors.Is(err, kernel.ErrPaused):
 		status = http.StatusServiceUnavailable
