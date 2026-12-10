@@ -376,6 +376,12 @@ button.tag:hover, a.tag:hover { color: var(--text); border-color: var(--border-s
 .select-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .select-btn .chev { width: 15px; height: 15px; flex: none; color: var(--text-3); transition: transform 0.2s var(--ease); }
 .select-btn.open .chev { transform: rotate(180deg); }
+/* 可输入的下拉框：输入框右边留出箭头的位置。 */
+.combo { position: relative; }
+.combo .input { padding-right: 34px; }
+.combo-chev { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 34px; height: 100%; padding: 0; border: 0; background: none; color: var(--text-3); cursor: pointer; }
+.combo-chev svg { width: 15px; height: 15px; transition: transform 0.2s var(--ease); }
+.combo.open .combo-chev svg { transform: rotate(180deg); }
 .listbox { position: fixed; z-index: 80; padding: 4px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--raised); overflow: auto;
   backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); box-shadow: var(--shadow); animation: fade 0.12s ease both; }
 .listbox-item { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 6px 10px; border-radius: 5px; color: var(--text-2); cursor: pointer; }

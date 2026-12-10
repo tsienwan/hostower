@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { Activity, Bot, Box, Check, Database, Network, Package, Plus, KeyRound, Shield, Sparkles, SquareTerminal } from "lucide-react";
 import { api, type AIConfig, type AppItem, type AppParam } from "../api";
 import { fail, toast, useStore } from "../store";
-import { Select } from "../controls";
+import { Combo, Select } from "../controls";
 import { ts, useT } from "../i18n";
 
 const icons: Record<string, typeof Bot> = { bot: Bot, sparkles: Sparkles, activity: Activity, database: Database, network: Network, box: Box, shield: Shield, terminal: SquareTerminal };
@@ -61,7 +61,6 @@ export function AIConfigForm({ ai, value, onChange, known, onKnown, current, log
   const set = (patch: Partial<AIConfig>) => onChange({ ...value, ...patch });
   // 现在用的 Key 能不能沿用：同一个供应商（同一种 Key）且已经配过。
   const keepable = !!current?.secret && current.provider === prov?.id;
-  const listId = "ai-models-" + (prov?.id ?? "");
   const saveKey = async () => {
     if (!newKey) return;
     try {
@@ -101,15 +100,14 @@ export function AIConfigForm({ ai, value, onChange, known, onKnown, current, log
           {prov.baseUrl && <span className="hint">{t("预置的地址以供应商的文档为准。")}</span>}
         </div>
         <div className="field"><label htmlFor="ai-model">{t("模型")}</label>
-          <input id="ai-model" className="input mono" list={listId} value={value.model ?? ""} onChange={(e) => set({ model: e.target.value.trim() })} spellCheck={false}
+          <Combo id="ai-model" mono value={value.model ?? ""} onChange={(v) => set({ model: v.trim() })} options={prov.models ?? []}
             placeholder={modelRequired ? t("必填") : t("留空用工具的默认模型")} />
-          <datalist id={listId}>{(prov.models ?? []).map((m) => <option key={m} value={m} />)}</datalist>
           {ai.kind === "dsh" && prov.id !== "deepseek" && <span className="hint">{t("作为默认模型；运行时还可以在 dsh 里切换。")}</span>}
           {agentKind && <span className="hint">{t("作为默认模型，合并进它自己的配置里，别的设置不动。")}</span>}
         </div>
         {ai.kind === "claude" && prov.id !== "anthropic" && (
           <div className="field"><label htmlFor="ai-small">{t("轻量模型（后台任务用）")}</label>
-            <input id="ai-small" className="input mono" list={listId} value={value.smallModel ?? ""} onChange={(e) => set({ smallModel: e.target.value.trim() })} spellCheck={false} placeholder={t("留空和上面的模型相同")} />
+            <Combo id="ai-small" mono value={value.smallModel ?? ""} onChange={(v) => set({ smallModel: v.trim() })} options={prov.models ?? []} placeholder={t("留空和上面的模型相同")} />
           </div>
         )}
         <div className="field"><label htmlFor="ai-key">API Key</label>

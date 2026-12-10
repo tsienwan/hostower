@@ -85,6 +85,72 @@ export function Select({ value, onChange, options, placeholder, id, mono, disabl
   );
 }
 
+/** 可输入的下拉框：可以直接打字，也可以从候选里选。候选列表和 Select 用同一套浮层，不用浏览器自带的 datalist（位置、宽度、样式都不受控）。 */
+export function Combo({ value, onChange, options, placeholder, id, mono }: {
+  value: string; onChange: (v: string) => void; options: string[]; placeholder?: string; id?: string; mono?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<Pos | null>(null);
+  const [active, setActive] = useState(-1);
+  const box = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  // 打了字就按字筛；空着或者正好是某个候选时列出全部。
+  const q = value.trim().toLowerCase();
+  const shown = !q || options.includes(value) ? options : options.filter((o) => o.toLowerCase().includes(q));
+  const visible = open && shown.length > 0;
+
+  const close = useCallback(() => setOpen(false), []);
+  useLayoutEffect(() => {
+    if (!visible || !box.current) return;
+    setPos(place(box.current, shown.length * 36 + 8));
+  }, [visible, shown.length]);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node) && !list.current?.contains(e.target as Node)) close(); };
+    // 输入框刚拿到焦点时浏览器会把它滚进视野：这一下滚动只重新定位，不关列表。
+    const since = Date.now();
+    const onScroll = (e: Event) => {
+      if (list.current?.contains(e.target as Node)) return;
+      if (Date.now() - since < 400 && box.current) setPos(place(box.current, 200)); else close();
+    };
+    window.addEventListener("pointerdown", onDown);
+    window.addEventListener("scroll", onScroll, true);
+    window.addEventListener("resize", close);
+    return () => { window.removeEventListener("pointerdown", onDown); window.removeEventListener("scroll", onScroll, true); window.removeEventListener("resize", close); };
+  }, [open, close]);
+
+  const pick = (v: string) => { onChange(v); close(); input.current?.focus(); };
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === "ArrowDown") { e.preventDefault(); if (!open) { setOpen(true); setActive(-1); } else setActive((a) => Math.min(shown.length - 1, a + 1)); }
+    else if (e.key === "ArrowUp" && visible) { e.preventDefault(); setActive((a) => Math.max(0, a - 1)); }
+    else if (e.key === "Enter" && visible && shown[active]) { e.preventDefault(); pick(shown[active]); }
+    else if (e.key === "Escape" && visible) { e.preventDefault(); e.stopPropagation(); close(); }
+    else if (e.key === "Tab") close();
+  };
+
+  return (
+    <div ref={box} className={"combo" + (visible ? " open" : "")}>
+      <input ref={input} id={id} className={"input" + (mono ? " mono" : "")} value={value} placeholder={placeholder} spellCheck={false} autoComplete="off"
+        role="combobox" aria-expanded={visible} aria-autocomplete="list"
+        onChange={(e) => { onChange(e.target.value); setOpen(true); setActive(-1); }} onFocus={() => setOpen(true)} onClick={() => setOpen(true)} onKeyDown={onKey} />
+      {options.length > 0 && <button type="button" className="combo-chev" tabIndex={-1} aria-hidden onClick={() => { setOpen(!open); input.current?.focus(); }}><ChevronDown /></button>}
+      {visible && pos && createPortal(
+        <div ref={list} className="listbox" role="listbox" style={pos}>
+          {shown.map((o, i) => (
+            <div key={o} role="option" aria-selected={o === value} className={"listbox-item" + (i === active ? " active" : "") + (o === value ? " on" : "") + (mono ? " mono" : "")}
+              onPointerEnter={() => setActive(i)} onClick={() => pick(o)}>
+              <span className="grow ellipsis">{o}</span>
+              {o === value && <Check className="tick" />}
+            </div>
+          ))}
+        </div>,
+        document.body,
+      )}
+    </div>
+  );
+}
+
 /** 提示框：悬停或聚焦时在元素上方显示一块说明。 */
 export function Tip({ content, children }: { content: ReactNode; children: ReactNode }) {
   const ref = useRef<HTMLSpanElement>(null);
