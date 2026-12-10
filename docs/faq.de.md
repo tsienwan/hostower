@@ -332,6 +332,12 @@ Befehle des Assistenten werden wie gewohnt eingestuft: reine Lesebefehle (L0) la
 - Widerrufen Sie das Token an derselben Stelle, wenn Sie es nicht mehr brauchen; „Alle Sitzungen widerrufen“ unter „Sicherheit“ widerruft auch alle MCP-Tokens.
 - Die Ausgabe von Lesebefehlen läuft über den KI-Anbieter (was wie Zugangsdaten aussieht, wird vorher maskiert). Wenn Sie das nicht möchten, stellen Sie kein Token aus. Was ein geleaktes Token kann und nicht kann, steht im [Bedrohungsmodell](threat-model.md#mcp-入口) (auf Chinesisch).
 
+### Das gewünschte Modell fehlt in der Liste, wenn ich ein KI-Werkzeug konfiguriere
+
+Geben Sie den Modellnamen einfach in das Feld **Modell** ein, so wie er in der Dokumentation des Anbieters steht. Die Liste enthält nur Vorschläge und schränkt Ihre Eingabe nicht ein.
+
+Die ersten Einträge sind eingebaute gängige Modelle (mit den Hostower-Versionen aktualisiert); die übrigen stammen aus dem öffentlichen Modellkatalog models.dev, die neuesten zuerst. Das Panel fragt diesen Katalog selbst ab; es braucht und verwendet Ihren API-Schlüssel dafür nicht, fragt nur beim Öffnen der Konfigurationsseite ab und speichert das Ergebnis einen halben Tag zwischen. Erreicht das Panel den Katalog nicht, stehen nur die eingebauten Einträge in der Liste. Für OpenRouter und eigene Endpunkte gibt es keine Vorschläge; tragen Sie den Namen selbst ein. <!-- hygiene:allow 公开的模型目录 -->
+
 ### Wie erfasse ich, wie viele Tokens die einzelnen KI-Tools verbrauchen?
 
 Installieren Sie LiteLLM oder New API (im App-Katalog unter **KI-Tools**), lassen Sie die API-Adresse von Claude Code, Codex CLI und den anderen Tools darauf zeigen und stellen Sie für jedes Tool oder jede Person einen eigenen Schlüssel aus. Anzahl der Aufrufe, Token-Verbrauch und Kosten pro Schlüssel und pro Modell sehen Sie in der Verwaltungsoberfläche des Gateways selbst. Hostower selbst leitet Modellanfragen weder weiter noch zeichnet es sie auf.

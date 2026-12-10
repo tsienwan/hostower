@@ -60,10 +60,10 @@ var aiProviders = map[string][]Provider{
 		{ID: "deepseek", Title: "DeepSeek", BaseURL: "https://api.deepseek.com/anthropic", Models: []string{"deepseek-v4-pro", "deepseek-flash"}, Key: "required"},                  // hygiene:allow 供应商公开的接口地址
 		{ID: "kimi", Title: "Kimi（国际）", BaseURL: "https://api.moonshot.ai/anthropic", Models: []string{"kimi-k3.1-pro", "kimi-k3.1-pro-highspeed"}, Key: "required"},                // hygiene:allow 供应商公开的接口地址
 		{ID: "kimi-cn", Title: "Kimi（中国）", BaseURL: "https://api.moonshot.cn/anthropic", Models: []string{"kimi-k3.1-pro", "kimi-k3.1-pro-highspeed"}, Key: "required"},             // hygiene:allow 供应商公开的接口地址
-		{ID: "glm-cn", Title: "智谱 GLM", BaseURL: "https://open.bigmodel.cn/api/anthropic", Models: []string{"glm-5.3", "glm-5.3-flash"}, Key: "required"},                           // hygiene:allow 供应商公开的接口地址
-		{ID: "zai", Title: "Z.ai（智谱国际）", BaseURL: "https://api.z.ai/api/anthropic", Models: []string{"glm-5.3", "glm-5.3-flash"}, Key: "required"},                                  // hygiene:allow 供应商公开的接口地址
+		{ID: "glm-cn", Title: "智谱 GLM", BaseURL: "https://open.bigmodel.cn/api/anthropic", Models: []string{"glm-5.4", "glm-5.3-flash"}, Key: "required"},                           // hygiene:allow 供应商公开的接口地址
+		{ID: "zai", Title: "Z.ai（智谱国际）", BaseURL: "https://api.z.ai/api/anthropic", Models: []string{"glm-5.4", "glm-5.3-flash"}, Key: "required"},                                  // hygiene:allow 供应商公开的接口地址
 		{ID: "qwen-coding", Title: "通义千问 Coding Plan（国际）", BaseURL: "https://coding-intl.dashscope.aliyuncs.com/apps/anthropic", Models: []string{"qwen3.7-plus"}, Key: "required"}, // hygiene:allow 供应商公开的接口地址
-		{ID: "minimax", Title: "MiniMax", BaseURL: "https://api.minimax.io/anthropic", Models: []string{"MiniMax-M3", "MiniMax-M3.1-Flash"}, Key: "required"},                       // hygiene:allow 供应商公开的接口地址
+		{ID: "minimax", Title: "MiniMax", BaseURL: "https://api.minimax.io/anthropic", Models: []string{"MiniMax-M4", "MiniMax-M3.1-Flash"}, Key: "required"},                       // hygiene:allow 供应商公开的接口地址
 		{ID: "openrouter", Title: "OpenRouter", BaseURL: "https://openrouter.ai/api", Key: "required", Note: "模型写 OpenRouter 上的完整名字，例如 anthropic/claude-sonnet-4.5"},                // hygiene:allow 供应商公开的接口地址
 		{ID: "custom", Title: "自定义（Anthropic 兼容接口）", Key: "required", Custom: true},
 	},
@@ -75,31 +75,31 @@ var aiProviders = map[string][]Provider{
 	// 接口地址和协议由目录给出），模型名是目录里的，供选择时参考。
 	"dsh": {
 		{ID: "deepseek", Title: "DeepSeek", Models: []string{"deepseek-v4-pro", "deepseek-flash"}, Key: "required", Note: "接口地址留空就用 DeepSeek 官方的"},
-		{ID: "openai", Title: "OpenAI", Models: []string{"gpt-6.1-sol", "gpt-6.1-terra", "gpt-5.5"}, Key: "required"},
-		{ID: "anthropic", Title: "Anthropic", Models: []string{"claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"}, Key: "required"},
+		{ID: "openai", Title: "OpenAI", Models: []string{"gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.1-terra"}, Key: "required"},
+		{ID: "anthropic", Title: "Anthropic", Models: []string{"claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5-2"}, Key: "required"},
 		{ID: "google", Title: "Google Gemini", Models: []string{"gemini-pro-latest", "gemini-flash-latest"}, Key: "required"},
 		{ID: "xai", Title: "xAI Grok", Models: []string{"grok-4.7", "grok-4.6"}, Key: "required"},
 		{ID: "openrouter", Title: "OpenRouter", Models: []string{"~anthropic/claude-sonnet-latest", "~openai/gpt-sol-latest", "~deepseek/deepseek-pro-latest"}, Key: "required", Note: "模型写 OpenRouter 上的完整名字"},
 		{ID: "moonshotai", Title: "Kimi（国际）", Models: []string{"kimi-k3.1-pro", "kimi-k3.1-pro-highspeed", "kimi-k3"}, Key: "required"},
 		{ID: "moonshotai-cn", Title: "Kimi（中国）", Models: []string{"kimi-k3.1-pro", "kimi-k3.1-pro-highspeed", "kimi-k3"}, Key: "required"},
 		{ID: "kimi-coding", Title: "Kimi Coding 订阅", Models: []string{"kimi-for-coding", "kimi-for-coding-highspeed"}, Key: "required"},
-		{ID: "zai", Title: "Z.ai（智谱国际）", Models: []string{"glm-5.3", "glm-5.3-flash"}, Key: "required"},
-		{ID: "zai-coding-cn", Title: "智谱 Coding Plan（中国）", Models: []string{"glm-5.3", "glm-5.3-flash"}, Key: "required"},
-		{ID: "minimax", Title: "MiniMax", Models: []string{"MiniMax-M3", "MiniMax-M3.1-Flash"}, Key: "required"},
-		{ID: "minimax-cn", Title: "MiniMax（中国）", Models: []string{"MiniMax-M3", "MiniMax-M3.1-Flash"}, Key: "required"},
-		{ID: "qwen-token-plan", Title: "通义千问 Token Plan（国际）", Models: []string{"qwen3.8-max", "qwen3.8-flash"}, Key: "required"},
-		{ID: "qwen-token-plan-cn", Title: "通义千问 Token Plan（中国）", Models: []string{"qwen3.8-max", "qwen3.8-flash"}, Key: "required"},
+		{ID: "zai", Title: "Z.ai（智谱国际）", Models: []string{"glm-5.4", "glm-5.3-flash"}, Key: "required"},
+		{ID: "zai-coding-cn", Title: "智谱 Coding Plan（中国）", Models: []string{"glm-5.4", "glm-5.3-flash"}, Key: "required"},
+		{ID: "minimax", Title: "MiniMax", Models: []string{"MiniMax-M4", "MiniMax-M3.1-Flash"}, Key: "required"},
+		{ID: "minimax-cn", Title: "MiniMax（中国）", Models: []string{"MiniMax-M4", "MiniMax-M3.1-Flash"}, Key: "required"},
+		{ID: "qwen-token-plan", Title: "通义千问 Token Plan（国际）", Models: []string{"qwen4-max", "qwen3.8-flash"}, Key: "required"},
+		{ID: "qwen-token-plan-cn", Title: "通义千问 Token Plan（中国）", Models: []string{"qwen4-max", "qwen3.8-flash"}, Key: "required"},
 		{ID: "xiaomi", Title: "小米 MiMo", Models: []string{"mimo-v2.6-pro", "mimo-v2.6-flash"}, Key: "required"},
 		{ID: "ant-ling", Title: "蚂蚁百灵", Models: []string{"Ling-2.6-1T", "Ling-2.6-flash"}, Key: "required"},
 		{ID: "mistral", Title: "Mistral", Models: []string{"mistral-large-latest", "devstral-latest", "codestral-latest"}, Key: "required"},
 		{ID: "groq", Title: "Groq", Models: []string{"openai/gpt-oss-120b", "qwen/qwen3.8-27b"}, Key: "required"},
 		{ID: "cerebras", Title: "Cerebras", Models: []string{"gpt-oss-120b", "qwen-3.8-27b"}, Key: "required"},
 		{ID: "fireworks", Title: "Fireworks", Models: []string{"accounts/fireworks/routers/kimi-latest", "accounts/fireworks/routers/deepseek-flash-latest"}, Key: "required"},
-		{ID: "together", Title: "Together AI", Models: []string{"moonshotai/Kimi-K3.1-Pro", "zai-org/GLM-5.3", "Qwen/Qwen3.7-Max"}, Key: "required"},
+		{ID: "together", Title: "Together AI", Models: []string{"moonshotai/Kimi-K3.1-Pro", "zai-org/GLM-5.3", "Qwen/Qwen4-Max"}, Key: "required"},
 		{ID: "huggingface", Title: "Hugging Face", Models: []string{"zai-org/GLM-5.3"}, Key: "required"},
 		{ID: "nvidia", Title: "NVIDIA", Models: []string{"deepseek-ai/deepseek-v4.1-flash", "z-ai/glm-5.3-flash"}, Key: "required"},
-		{ID: "baseten", Title: "Baseten", Models: []string{"zai-org/GLM-5.3", "openai/gpt-oss-120b"}, Key: "required"},
-		{ID: "vercel-ai-gateway", Title: "Vercel AI Gateway", Models: []string{"anthropic/claude-sonnet-5.5", "zai/glm-5.3"}, Key: "required"},
+		{ID: "baseten", Title: "Baseten", Models: []string{"zai-org/GLM-5.4", "openai/gpt-oss-120b"}, Key: "required"},
+		{ID: "vercel-ai-gateway", Title: "Vercel AI Gateway", Models: []string{"anthropic/claude-sonnet-5.5", "zai/glm-5.4"}, Key: "required"},
 		{ID: "opencode", Title: "OpenCode Zen", Models: []string{"claude-sonnet-5-5", "glm-5.3", "kimi-k3"}, Key: "required"},
 		{ID: "custom", Title: "自定义模型 API", Key: "required", Custom: true, APIs: dshAPIs, Note: "接 OpenAI 兼容网关或自己部署的模型服务：选协议、填地址和模型名"},
 	},
@@ -112,8 +112,8 @@ func init() {
 	// OpenClaw：每个供应商都写成它配置里的一个自定义供应商（地址 + 协议 + 模型），Key 的变量名固定。
 	// 各家的 Anthropic 兼容接口和 Claude Code 用的是同一批。
 	oc := []Provider{
-		{ID: "anthropic", Title: "Anthropic 官方", BaseURL: "https://api.anthropic.com", API: "anthropic-messages", Models: []string{"claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"}, Key: "required"}, // hygiene:allow 供应商公开的接口地址
-		{ID: "openai", Title: "OpenAI 官方", BaseURL: "https://api.openai.com/v1", API: "openai-responses", Models: []string{"gpt-6.1-sol", "gpt-6.1-terra", "gpt-5.5"}, Key: "required"},                          // hygiene:allow 供应商公开的接口地址
+		{ID: "anthropic", Title: "Anthropic 官方", BaseURL: "https://api.anthropic.com", API: "anthropic-messages", Models: []string{"claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5-2"}, Key: "required"}, // hygiene:allow 供应商公开的接口地址
+		{ID: "openai", Title: "OpenAI 官方", BaseURL: "https://api.openai.com/v1", API: "openai-responses", Models: []string{"gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.1-terra"}, Key: "required"},                                        // hygiene:allow 供应商公开的接口地址
 	}
 	for _, p := range aiProviders["claude"] {
 		if p.BaseURL != "" {
@@ -126,14 +126,14 @@ func init() {
 	// Hermes Agent：用它内置的供应商（ID 和变量名以它的文档为准）；自定义的是 OpenAI 兼容接口。
 	aiProviders["hermes"] = []Provider{
 		{ID: "openrouter", Title: "OpenRouter", KeyEnv: "OPENROUTER_API_KEY", Key: "required", Note: "模型写 OpenRouter 上的完整名字"},
-		{ID: "anthropic", Title: "Anthropic", KeyEnv: "ANTHROPIC_API_KEY", Models: []string{"claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"}, Key: "required"},
-		{ID: "openai-api", Title: "OpenAI", KeyEnv: "OPENAI_API_KEY", Models: []string{"gpt-6.1-sol", "gpt-6.1-terra", "gpt-5.5"}, Key: "required"},
+		{ID: "anthropic", Title: "Anthropic", KeyEnv: "ANTHROPIC_API_KEY", Models: []string{"claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5-2"}, Key: "required"},
+		{ID: "openai-api", Title: "OpenAI", KeyEnv: "OPENAI_API_KEY", Models: []string{"gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.1-terra"}, Key: "required"},
 		{ID: "deepseek", Title: "DeepSeek", KeyEnv: "DEEPSEEK_API_KEY", Models: []string{"deepseek-v4-pro", "deepseek-flash"}, Key: "required"},
 		{ID: "gemini", Title: "Google Gemini", KeyEnv: "GEMINI_API_KEY", Models: []string{"gemini-pro-latest", "gemini-flash-latest"}, Key: "required"},
 		{ID: "xai", Title: "xAI Grok", KeyEnv: "XAI_API_KEY", Models: []string{"grok-4.7", "grok-4.6"}, Key: "required"},
-		{ID: "zai", Title: "Z.ai（智谱国际）", KeyEnv: "GLM_API_KEY", Models: []string{"glm-5.3", "glm-5.3-flash"}, Key: "required"},
+		{ID: "zai", Title: "Z.ai（智谱国际）", KeyEnv: "GLM_API_KEY", Models: []string{"glm-5.4", "glm-5.3-flash"}, Key: "required"},
 		{ID: "kimi-coding", Title: "Kimi Coding 订阅", KeyEnv: "KIMI_API_KEY", Models: []string{"kimi-for-coding", "kimi-for-coding-highspeed"}, Key: "required"},
-		{ID: "minimax", Title: "MiniMax", KeyEnv: "MINIMAX_API_KEY", Models: []string{"MiniMax-M3", "MiniMax-M3.1-Flash"}, Key: "required"},
+		{ID: "minimax", Title: "MiniMax", KeyEnv: "MINIMAX_API_KEY", Models: []string{"MiniMax-M4", "MiniMax-M3.1-Flash"}, Key: "required"},
 		{ID: "custom", Title: "自定义（OpenAI 兼容接口）", KeyEnv: agentKeyEnv, Key: "required", Custom: true},
 	}
 }

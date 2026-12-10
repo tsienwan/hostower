@@ -332,6 +332,12 @@ Les commandes soumises par l'assistant sont classées comme d'habitude : celles 
 - Révoquez le jeton au même endroit quand vous n'en avez plus besoin ; « Révoquer toutes les sessions » dans « Sécurité » révoque aussi tous les jetons MCP.
 - La sortie des commandes en lecture seule passe par le fournisseur d'IA (ce qui ressemble à un identifiant est masqué au préalable). Si vous ne le souhaitez pas, n'émettez pas de jeton. Pour ce qu'un jeton divulgué permet ou non, voir le [modèle de menaces](threat-model.md#mcp-入口) (en chinois).
 
+### Le modèle que je veux n'est pas dans la liste lors de la configuration d'un outil d'IA
+
+Saisissez simplement le nom du modèle dans le champ **Modèle**, tel qu'il apparaît dans la documentation du fournisseur. La liste n'est qu'un ensemble de suggestions et ne limite pas ce que vous saisissez.
+
+Les premières entrées sont des modèles courants intégrés (mis à jour avec les versions de Hostower) ; les autres proviennent du catalogue public de modèles models.dev, du plus récent au plus ancien. Le panneau interroge lui-même ce catalogue ; il n'a pas besoin de votre clé d'API et ne l'utilise pas, ne l'interroge qu'à l'ouverture de la page de configuration et met le résultat en cache une demi-journée. Si le panneau ne peut pas le joindre, seules les entrées intégrées sont listées. OpenRouter et les points d'accès personnalisés n'ont pas de suggestions : saisissez le nom vous-même. <!-- hygiene:allow 公开的模型目录 -->
+
 ### Comment mesurer le nombre de tokens consommés par chaque outil IA ?
 
 Installez LiteLLM ou New API (dans **Outils IA** du catalogue d'applications), faites pointer l'adresse d'API de Claude Code, Codex CLI et des autres outils vers cette passerelle, puis attribuez une clé distincte à chaque outil ou à chaque personne. Le nombre d'appels, la consommation de tokens et le coût par clé et par modèle se consultent dans l'interface d'administration de la passerelle elle-même. Hostower ne relaie ni n'enregistre les requêtes aux modèles.

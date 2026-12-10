@@ -108,7 +108,9 @@ type Server struct {
 	// 应用市场：内置目录，以及查 npm 最新版本（检测命令行工具的更新）。
 	apps        *apps.Catalog
 	appRegistry *apps.Registry
-	appAuto     *appAuto
+	// appModels 查公开的模型目录（配置 AI 工具时的模型候选）。
+	appModels *apps.ModelCatalog
+	appAuto   *appAuto
 }
 
 const cookieName = "hostower_session"
@@ -129,6 +131,7 @@ func New(o Options) (*Server, error) {
 		return nil, fmt.Errorf("内置应用目录：%w", err)
 	}
 	s.appRegistry = apps.NewRegistry()
+	s.appModels = apps.NewModelCatalog()
 	s.loadAppAuto()
 	return s, nil
 }
@@ -316,6 +319,7 @@ func (s *Server) Handler() http.Handler {
 	priv("POST /api/v1/containers/action", s.containerAct)
 	priv("GET /api/v1/apps", s.appCatalog)
 	priv("GET /api/v1/apps/installed", s.appInstalled)
+	priv("GET /api/v1/apps/models", s.appModelList)
 	priv("GET /api/v1/apps/reveal", s.appReveal)
 	priv("PUT /api/v1/apps/panel", s.appPanelSet)
 	priv("POST /api/v1/apps/install", s.appInstall)

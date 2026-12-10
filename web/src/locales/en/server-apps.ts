@@ -109,6 +109,10 @@ const dict: Record<string, string> = {
   "更新应用实例 {a}（{b} 台主机），成功后删除旧镜像": "Update app instance {a} ({b} hosts), then remove old images",
   "只有更新时才能删除旧镜像": "Old images can only be removed when updating",
   "读不出现在用的镜像：{a!}": "Cannot read the images currently in use: {a!}",
+  "连不上模型目录": "Could not reach the model catalog",
+  "模型目录的内容读不懂": "The model catalog returned unreadable content",
+  "模型目录里没有认识的供应商": "The model catalog has no known providers",
+  "模型目录返回 {a}": "The model catalog returned {a}",
 };
 
 export default dict;

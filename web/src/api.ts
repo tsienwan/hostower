@@ -382,6 +382,8 @@ export const api = {
   appAuto: () => call<AppAutoStatus>("GET", "/apps/autoupdate"),
   setAppAuto: (enabled: boolean) => call<AppAutoStatus>("PUT", "/apps/autoupdate", { enabled }),
   checkAppAuto: () => call<AppAutoStatus>("POST", "/apps/autoupdate/check"),
+  /** 一种 AI 工具各个供应商现在的模型候选（公开的模型目录）；查不到时 providers 是空的。 */
+  appModels: (kind: string) => call<{ providers: Record<string, string[]>; at?: string; error?: string }>("GET", `/apps/models?kind=${encodeURIComponent(kind)}`),
   appSecrets: () => call<{ secrets: { name: string; updatedAt: string }[]; available: boolean }>("GET", "/appsecrets"),
   putAppSecret: (name: string, value: string) => call("PUT", "/appsecrets", { name, value }),
   deleteAppSecret: (name: string) => call("DELETE", "/appsecrets" + q({ name })),

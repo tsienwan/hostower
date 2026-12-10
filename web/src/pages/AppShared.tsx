@@ -1,10 +1,11 @@
 // 应用页各部分共用的小组件：图标、参数输入、应用标识、AI 工具的配置表单。
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Activity, Bot, Box, Check, Database, Network, Package, Plus, KeyRound, Shield, Sparkles, SquareTerminal } from "lucide-react";
 import { api, type AIConfig, type AppItem, type AppParam } from "../api";
 import { fail, toast, useStore } from "../store";
 import { Combo, Select } from "../controls";
+import { stamp } from "../ui";
 import { ts, useT } from "../i18n";
 
 const icons: Record<string, typeof Bot> = { bot: Bot, sparkles: Sparkles, activity: Activity, database: Database, network: Network, box: Box, shield: Shield, terminal: SquareTerminal };
@@ -57,6 +58,9 @@ export function AIConfigForm({ ai, value, onChange, known, onKnown, current, log
   const t = useT();
   const owner = useStore((s) => s.boot?.user?.role === "owner");
   const [newKey, setNewKey] = useState<{ name: string; value: string } | null>(null);
+  // 模型候选：内置的预置在前（第一个是默认），后面接公开目录里更新的。目录查不到就只有预置。
+  const [live, setLive] = useState<{ providers: Record<string, string[]>; at?: string } | null>(null);
+  useEffect(() => { let on = true; api.appModels(ai.kind).then((r) => { if (on) setLive(r); }).catch(() => {}); return () => { on = false; }; }, [ai.kind]);
   const prov = ai.providers.find((p) => p.id === value.provider) ?? ai.providers[0];
   const set = (patch: Partial<AIConfig>) => onChange({ ...value, ...patch });
   // 现在用的 Key 能不能沿用：同一个供应商（同一种 Key）且已经配过。
@@ -78,6 +82,8 @@ export function AIConfigForm({ ai, value, onChange, known, onKnown, current, log
   const agentKind = ai.kind === "openclaw" || ai.kind === "hermes";
   const needsModel = (p: typeof prov) => (!!p.custom && ai.kind === "codex") || (ai.kind === "dsh" && p.id !== "deepseek") || agentKind;
   const modelRequired = needsModel(prov);
+  const fresh = live?.providers[prov.id] ?? [];
+  const models = [...(prov.models ?? []), ...fresh.filter((m) => !(prov.models ?? []).includes(m))];
   // 换供应商：必须填模型、又有预置的，先填上第一个当默认，免得卡在“必填”上；可以再改成别的或手输。
   const pickProvider = (id: string) => {
     const p = ai.providers.find((x) => x.id === id);
@@ -106,15 +112,16 @@ export function AIConfigForm({ ai, value, onChange, known, onKnown, current, log
           {prov.baseUrl && <span className="hint">{t("预置的地址以供应商的文档为准。")}</span>}
         </div>
         <div className="field"><label htmlFor="ai-model">{t("模型")}</label>
-          <Combo id="ai-model" mono value={value.model ?? ""} onChange={(v) => set({ model: v.trim() })} options={prov.models ?? []}
+          <Combo id="ai-model" mono value={value.model ?? ""} onChange={(v) => set({ model: v.trim() })} options={models}
             placeholder={modelRequired ? (prov.models?.[0] ? t("必填，例如 {name}", { name: prov.models[0] }) : t("必填")) : t("留空用工具的默认模型")} />
-          <span className="hint">{(prov.models?.length ?? 0) > 0 ? t("列表里是常用的几个，随 Hostower 的版本更新；没有你要的就直接输入模型名，以供应商的文档为准。") : t("直接输入模型名，以供应商的文档为准。")}</span>
+          <span className="hint">{fresh.length > 0 ? t("列表来自公开的模型目录（{at} 更新），前面几个是常用的；没有你要的就直接输入模型名，以供应商的文档为准。", { at: stamp(live!.at!) })
+            : models.length > 0 ? t("列表里是常用的几个，随 Hostower 的版本更新；没有你要的就直接输入模型名，以供应商的文档为准。") : t("直接输入模型名，以供应商的文档为准。")}</span>
           {ai.kind === "dsh" && prov.id !== "deepseek" && <span className="hint">{t("作为默认模型；运行时还可以在 dsh 里切换。")}</span>}
           {agentKind && <span className="hint">{t("作为默认模型，合并进它自己的配置里，别的设置不动。")}</span>}
         </div>
         {ai.kind === "claude" && prov.id !== "anthropic" && (
           <div className="field"><label htmlFor="ai-small">{t("轻量模型（后台任务用）")}</label>
-            <Combo id="ai-small" mono value={value.smallModel ?? ""} onChange={(v) => set({ smallModel: v.trim() })} options={prov.models ?? []} placeholder={t("留空和上面的模型相同")} />
+            <Combo id="ai-small" mono value={value.smallModel ?? ""} onChange={(v) => set({ smallModel: v.trim() })} options={models} placeholder={t("留空和上面的模型相同")} />
           </div>
         )}
         <div className="field"><label htmlFor="ai-key">API Key</label>

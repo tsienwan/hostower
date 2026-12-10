@@ -109,6 +109,10 @@ const dict: Record<string, string> = {
   "更新应用实例 {a}（{b} 台主机），成功后删除旧镜像": "Mettre à jour l’instance {a} ({b} hôtes), puis supprimer les anciennes images",
   "只有更新时才能删除旧镜像": "Les anciennes images ne peuvent être supprimées que lors d’une mise à jour",
   "读不出现在用的镜像：{a!}": "Impossible de lire les images utilisées actuellement : {a!}",
+  "连不上模型目录": "Catalogue de modèles injoignable",
+  "模型目录的内容读不懂": "Contenu du catalogue de modèles illisible",
+  "模型目录里没有认识的供应商": "Aucun fournisseur connu dans le catalogue de modèles",
+  "模型目录返回 {a}": "Le catalogue de modèles a répondu {a}",
 };
 
 export default dict;

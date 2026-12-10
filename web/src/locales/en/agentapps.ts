@@ -11,6 +11,7 @@ const dict: Record<string, string> = {
   "必填，例如 {name}": "Required, for example {name}",
   "列表里是常用的几个，随 Hostower 的版本更新；没有你要的就直接输入模型名，以供应商的文档为准。": "The list holds a few common ones and is updated with Hostower releases. If yours is missing, just type the model name as given in the provider's documentation.",
   "直接输入模型名，以供应商的文档为准。": "Type the model name as given in the provider's documentation.",
+  "列表来自公开的模型目录（{at} 更新），前面几个是常用的；没有你要的就直接输入模型名，以供应商的文档为准。": "The list comes from a public model catalog (updated {at}); the first few are the common ones. If yours is missing, just type the model name as given in the provider's documentation.",
 };
 
 export default dict;

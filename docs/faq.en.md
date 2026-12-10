@@ -332,6 +332,12 @@ Commands the assistant submits are classified as usual: read-only ones (L0) run 
 - Revoke the token in the same place when you no longer need it; “Revoke all sessions” under “Security” revokes all MCP tokens too.
 - The output of read-only commands passes through the AI provider (anything that looks like a credential is masked first). If you don't want that, don't issue a token. For what a leaked token can and cannot do, see the [threat model](threat-model.md#mcp-入口) (Chinese).
 
+### The model I want is not in the list when configuring an AI tool
+
+Just type the model name into the **Model** field, as given in the provider's documentation. The list is only a set of suggestions and does not restrict what you enter.
+
+The first few entries are built-in common models (updated with Hostower releases); the rest come from the public model catalog models.dev, newest first. The panel requests this catalog itself; it neither needs nor uses your API key, is only queried when the configuration page is opened, and is cached for half a day. If the panel cannot reach it, only the built-in entries are listed. OpenRouter and custom endpoints have no suggestions; enter the name yourself. <!-- hygiene:allow 公开的模型目录 -->
+
 ### How do I track how many tokens each AI tool uses?
 
 Install LiteLLM or New API (under **AI tools** in the app catalog), point the API address of Claude Code, Codex CLI and the other tools at it, and issue a separate key for each tool or each person. The number of calls, token usage and cost per key and per model are shown in the gateway's own admin interface. Hostower itself neither proxies nor records model requests.
