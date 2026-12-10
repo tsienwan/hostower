@@ -676,3 +676,9 @@ L1 docker pull ghcr.io/example/app@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 L1 ssh -F /dev/null -i "$HOME/.hostower/migrate/app/key" -o BatchMode=yes -p 22 deploy@192.0.2.10 ping
 L2 sed -i '/ hostower-migrate-app$/d' ~/.ssh/authorized_keys 2>/dev/null
 L2 printf '%s\n' "restrict,from=\"192.0.2.20\",expiry-time=\"$e\",command=\"sh $HOME/.hostower/migrate/app/send\" $k" >> ~/.ssh/authorized_keys
+
+# ---- 登录记录（主机详情页的只读查询）----
+L0 who
+L0 last -n 30 -F -i
+L0 echo '== client'; echo "${SSH_CONNECTION%% *}"; echo '== who'; who 2>/dev/null; echo '== last'; last -n 30 -F -i 2>/dev/null || last -n 30 2>/dev/null; echo '== failed'; if command -v journalctl >/dev/null 2>&1; then echo 'src journal'; f="$({ sudo -n journalctl -u ssh -u sshd --since '24 hours ago' --no-pager -q -o cat 2>/dev/null || journalctl -u ssh -u sshd --since '24 hours ago' --no-pager -q -o cat 2>/dev/null; } | grep -E 'Failed password|Invalid user|authenticating user' | grep -oE 'from [0-9a-fA-F.:]+ port' | cut -d ' ' -f 2)"; else echo 'src file'; f="$({ tail -n 5000 /var/log/auth.log 2>/dev/null || tail -n 5000 /var/log/secure 2>/dev/null || sudo -n tail -n 5000 /var/log/auth.log 2>/dev/null || sudo -n tail -n 5000 /var/log/secure 2>/dev/null; } | grep -E 'sshd.*(Failed password|Invalid user|authenticating user)' | grep -oE 'from [0-9a-fA-F.:]+ port' | cut -d ' ' -f 2)"; fi; echo "total $(echo "$f" | grep -c .)"; echo "$f" | grep . | sort | uniq -c | sort -rn | head -n 10
+L1 lastb -n 30

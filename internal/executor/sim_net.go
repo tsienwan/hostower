@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/tsienwan/hostower/internal/inventory"
 	"github.com/tsienwan/hostower/internal/netcfg"
@@ -286,6 +287,9 @@ func (s *Sim) netCommand(h inventory.Host, sh *simHost, cmd string) (lines []str
 	if cmd == netcfg.DetectCommand {
 		return sh.net().detect(h), 0, true
 	}
+	if cmd == netcfg.LoginsCommand {
+		return simLogins(), 0, true
+	}
 	if lines, ok := netLog(cmd); ok {
 		return lines, 0, true
 	}
@@ -501,4 +505,24 @@ func (s *Sim) netCommand(h inventory.Host, sh *simHost, cmd string) (lines []str
 		say("ok")
 	}
 	return lines, 0, true
+}
+
+// simLogins 是模拟主机的登录记录。
+func simLogins() []string {
+	now := time.Now()
+	at := func(d time.Duration) string { return now.Add(-d).Format("Mon Jan _2 15:04:05 2006") }
+	return []string{
+		"== client", "203.0.113.9",
+		"== who",
+		"root     pts/0        " + now.Add(-40*time.Minute).Format("2006-01-02 15:04") + " (203.0.113.9)",
+		"deploy   pts/1        " + now.Add(-3*time.Hour).Format("2006-01-02 15:04") + " (198.51.100.20)",
+		"== last",
+		"root     pts/0        203.0.113.9      " + at(40*time.Minute) + "   still logged in",
+		"deploy   pts/1        198.51.100.20    " + at(3*time.Hour) + "   still logged in",
+		"deploy   pts/1        198.51.100.20    " + at(26*time.Hour) + " - " + at(25*time.Hour) + "  (01:00)",
+		"root     pts/0        2001:db8::7      " + at(50*time.Hour) + " - " + at(49*time.Hour) + "  (00:45)",
+		"reboot   system boot  0.0.0.0          " + at(72*time.Hour) + "   still running",
+		"== failed", "src journal", "total 137",
+		"    112 198.51.100.77", "     19 203.0.113.140", "      6 2001:db8::bad",
+	}
 }

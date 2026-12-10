@@ -69,6 +69,16 @@ func (s *Server) hostNetwork(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"status": st, "keep": s.keepPorts(h, st)})
 }
 
+// hostLogins 是主机详情页的“登录记录”：现在谁登录着、最近的登录、sshd 日志里的失败记录。只读查询（L0）。
+func (s *Server) hostLogins(w http.ResponseWriter, r *http.Request) {
+	out, _, err := s.Kernel.Query(r.Context(), actor(sessionOf(r)), r.PathValue("name"), netcfg.LoginsCommand)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, 200, netcfg.ParseLogins(out))
+}
+
 type firewallBody struct {
 	netcfg.FirewallRequest
 	Preview bool `json:"preview"`

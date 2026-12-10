@@ -10,6 +10,7 @@ import { SpeedtestDialog } from "./Speedtest";
 import { ContainerDetailDialog } from "./Containers";
 import { NetworkPanel } from "./Network";
 import { TrafficCard } from "./Traffic";
+import { LoginsCard } from "./Logins";
 import { EnvPanel } from "./HostEnv";
 import { BinaryPreview, TextPreview, previewKind, textKinds, type PreviewKind } from "../preview";
 import { Empty, LevelBadge, Pager, lastOnly, poll, SortTh, Sparkline, StateBadge, TrendChart, Usage, ago, bytes, stamp, rate, uptime, usePaged, useSort, useSteadyOrder, type Series } from "../ui";
@@ -194,6 +195,8 @@ export function HostDetail() {
               <ContainerUsage host={host.name} list={st.containers ?? []} />
 
               <ProcessCard host={host.name} executor={host.executor} agent={st.agent} procs={st.topProcs ?? []} online={!!st.online} />
+
+              <LoginsCard host={host.name} online={!!st.online} />
 
               <div className="card">
                 <div className="card-head"><h2>{t("最近操作")}</h2><span className="muted num">{recent.length || ""}</span></div>

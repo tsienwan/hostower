@@ -1887,3 +1887,8 @@ button.tag:hover { background: color-mix(in srgb, var(--text) 10%, transparent);
 .auth-art::before { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0.08; mix-blend-mode: overlay; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>"); }
 .auth-art-big { z-index: 3; }
 @media (prefers-reduced-motion: reduce) { .auth-orb { animation: none; } }
+
+/* 主机详情 · 登录记录 */
+.logins-failed { display: flex; flex-wrap: wrap; gap: 12px 40px; border-bottom: 1px solid var(--border); }
+.logins-failed > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.logins-top { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; }

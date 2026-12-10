@@ -356,6 +356,7 @@ export const api = {
   hostEnv: (name: string) => call<HostEnv>("GET", `/hosts/${encodeURIComponent(name)}/env`),
   appInstall: (b: AppInstallBody) => call<AppPlanResult>("POST", "/apps/install", b),
   appAction: (b: AppActionBody) => call<AppPlanResult>("POST", "/apps/action", b),
+  hostLogins: (host: string) => call<HostLogins>("GET", `/hosts/${encodeURIComponent(host)}/logins`),
   hostNetwork: (host: string) => call<NetworkView>("GET", `/hosts/${encodeURIComponent(host)}/network`),
   hostFirewall: (host: string, b: { action: "setup" | "allow" | "remove"; tool?: string; ports: NetPort[]; preview?: boolean }) => call<AppPlanResult>("POST", `/hosts/${encodeURIComponent(host)}/firewall`, b),
   hostSites: (host: string, b: { action: "add" | "update" | "remove" | "install-caddy" | "install-nginx" | "start-caddy" | "start-nginx" | "uninstall-caddy" | "uninstall-nginx"; purge?: boolean; preview?: boolean } & Partial<SiteForm>) => call<AppPlanResult>("POST", `/hosts/${encodeURIComponent(host)}/sites`, b),
@@ -678,6 +679,13 @@ export interface WGBody {
   lines?: LineTarget[];
 }
 export interface LineTarget { via: "ipv4" | "ipv6" | "tunnel"; addr: string }
+export interface HostLogins {
+  sessions: { user: string; tty: string; from: string; at: string; panel?: boolean }[];
+  recent: { user: string; tty: string; from: string; at: string; still?: boolean; panel?: boolean }[];
+  failed: number;
+  failedSrc: "journal" | "file" | "";
+  failedTop: { ip: string; count: number }[];
+}
 export interface NetworkView {
   status: {
     os: string; family: string; root: boolean; sudo: boolean; noNewPrivs: boolean; sshPort: number;

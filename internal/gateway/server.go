@@ -202,6 +202,7 @@ func (s *Server) Handler() http.Handler {
 	priv("POST /api/v1/hosts/{name}/docker", s.hostDockerInstall)
 	priv("POST /api/v1/hosts/{name}/reconnect", s.hostReconnect)
 	priv("GET /api/v1/hosts/{name}/network", s.hostNetwork)
+	priv("GET /api/v1/hosts/{name}/logins", s.hostLogins)
 	priv("POST /api/v1/hosts/{name}/firewall", s.hostFirewall)
 	priv("POST /api/v1/hosts/{name}/sites", s.hostSites)
 	priv("POST /api/v1/hosts/{name}/certs", s.hostCerts)
