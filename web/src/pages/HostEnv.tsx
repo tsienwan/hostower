@@ -145,11 +145,11 @@ export function EnvPanel({ host }: { host: string }) {
                   {(env.ai ?? []).map((a) => (
                     <tr key={a.id}>
                       <td style={{ fontWeight: 560 }}>{aiTitles[a.id] ?? a.id}</td>
-                      <td className="mono">{a.region || <span className="muted">{t("没有查到")}</span>}
-                        {a.region && p?.country && a.region !== p.country && <span className="badge warn" style={{ marginLeft: 6 }} title={t("和 IP 信息库的位置（{loc}）不一致", { loc: p.country })}>{t("与 IP 位置不一致")}</span>}</td>
+                      <td><div className="env-region">{a.region ? <span className="mono">{a.region}</span> : <span className="muted">{t("没有查到")}</span>}
+                        {a.region && p?.country && a.region !== p.country && <span className="badge warn badge-wrap" title={t("和 IP 信息库的位置（{loc}）不一致", { loc: p.country })}>{t("与 IP 位置不一致")}</span>}</div></td>
                       <td>{!a.region ? <span className="muted">—</span> : a.restricted
-                        ? <span className="badge crit"><CircleSlash />{t("不在服务范围")}</span>
-                        : <span className="badge ok"><CircleCheck />{t("在服务范围")}</span>}</td>
+                        ? <span className="badge crit badge-wrap"><CircleSlash />{t("不在服务范围")}</span>
+                        : <span className="badge ok badge-wrap"><CircleCheck />{t("在服务范围")}</span>}</td>
                       <td className="hide-sm muted">{aiUsed[a.id] ?? ""}</td>
                     </tr>
                   ))}
