@@ -4,6 +4,17 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.15.1
+
+### Security
+
+- Built with Go 1.26.12, fixing newly published vulnerabilities in the standard library's `net/http` (GO-2026-7037, 7049, 7051, 7052), which the panel's reverse proxy, HTTP/2 and outgoing requests use.
+- go-jose upgraded to v4.1.6, fixing vulnerabilities that could cause a panic while parsing (GO-2026-6810, 6812, 6813); it is used to verify ID tokens when single sign-on (OIDC) is enabled.
+
+### Fixes
+
+- In the "AI services' region and risk controls" table on the Environment tab, the "Differs from IP location" and "Outside service coverage" labels overlapped the next column in English and other languages; they now wrap when there is not enough room. In English, French and German these labels are now the shorter "Available / Not available".
+
 ## v0.15.0
 
 ### New features
