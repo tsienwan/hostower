@@ -1,0 +1,63 @@
+apiVersion: hostower/v1
+kind: App
+name: openclaw-docker
+version: 2026.12.10-1
+title: OpenClaw (Docker)
+category: AI 工具
+icon: bot
+summary: 把 OpenClaw 的网关跑在容器里常驻：带网页控制界面，一个人装一个实例，互相隔离。
+description: 用官方镜像，以非 root 用户（uid 1000）运行，去掉了改网络的内核能力。它在容器里干活，碰不到主机上的文件；配置、会话和登录凭据保存在名为 state 和 auth 的 Docker 卷里（卸载并删除数据时一起删）。镜像下载约 700 MB，解开后占约 1.9 GB 磁盘；空闲时占内存约 1.5 GB。和命令行版的 OpenClaw 互不相干，可以同时装。
+homepage: https://docs.openclaw.ai/install/docker # hygiene:allow 项目的官方文档地址
+type: compose
+params:
+  - name: bind
+    title: 监听地址
+    type: enum
+    options: ["127.0.0.1", "0.0.0.0"]
+    default: 127.0.0.1
+    hint: 拿到网关令牌的人能让它执行命令，建议只在本机监听，对外用反向代理加 HTTPS。
+  - name: port
+    title: 端口
+    type: port
+    default: "18789"
+  - name: token
+    title: 网关令牌
+    type: secret
+    env: OPENCLAW_GATEWAY_TOKEN
+    hint: 登录控制界面用的口令，用一段够长的随机字符（比如 openssl rand -hex 32 生成的）。
+compose: |
+  services:
+    gateway:
+      image: ghcr.io/openclaw/openclaw:2026.12.10
+      restart: unless-stopped
+      init: true
+      ports: ["{{ .bind }}:{{ .port }}:{{ .port }}"]
+      environment:
+        OPENCLAW_GATEWAY_TOKEN: ${OPENCLAW_GATEWAY_TOKEN}
+        # 镜像自带的健康检查按这个端口去问。
+        OPENCLAW_GATEWAY_PORT: "{{ .port }}"
+      # 容器里的端口和对外的端口用同一个：控制界面默认只认 http://localhost:<这个端口> 这个来源。
+      # --allow-unconfigured：数据卷是空的也能启动，模型在控制界面里再配。
+      command: ["node", "dist/index.js", "gateway", "--bind", "lan", "--port", "{{ .port }}", "--allow-unconfigured"]
+      cap_drop: [NET_RAW, NET_ADMIN]
+      security_opt: ["no-new-privileges:true"]
+      volumes:
+        - state:/home/node/.openclaw
+        - auth:/home/node/.config/openclaw
+  volumes:
+    state: {}
+    auth: {}
+guide:
+  open:
+    - title: 控制界面
+      panel: true
+      port: "{{ .port }}"
+      bind: "{{ .bind }}"
+  account: 没有账号：打开控制界面，在 Gateway secret 里填安装时选的网关令牌。
+  steps:
+    - 控制界面默认只认本机地址。只在 127.0.0.1 监听时，先在自己电脑上建一条 SSH 隧道 `ssh -L {{ .port }}:127.0.0.1:{{ .port }} 用户@主机地址`，再打开 `http://localhost:{{ .port }}`。
+    - 要用域名打开：先在主机页的“网络”里加反向代理和 HTTPS，再在主机的终端里把这个地址加进允许的来源，`docker exec {{ .instance }} openclaw config set gateway.controlUi.allowedOrigins '["https://你的域名"]' --strict-json`。
+    - 界面提示要配对设备时，在主机的终端里运行 `docker exec {{ .instance }} openclaw devices list` 看请求编号，再运行 `docker exec {{ .instance }} openclaw devices approve 请求编号`。
+    - 装好后还没有模型：在控制界面的 Settings → Models 里选模型供应商、填 API Key。
+    - 它在容器里干活，看不到主机上的文件；工作目录在数据卷里（容器内的 `/home/node/.openclaw/workspace`）。要给另一个人用，就换一个实例名和端口再装一个。
+notes: 装好后用安装时选的网关令牌登录控制界面；只在 127.0.0.1 监听时要先建 SSH 隧道，在“已安装”里打开“上手指南”看具体步骤。

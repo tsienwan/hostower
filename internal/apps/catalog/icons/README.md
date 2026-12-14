@@ -24,6 +24,8 @@
 | hermes-agent.svg | NousResearch/hermes-agent 的 `assets/icon-master.svg` | MIT | 原图 116 KB，按 256 像素重新描成一条简化的路径，去掉白色圆角底 |
 | lumibox.svg | tsienwan/lumibox 的 `web/public/favicon.svg` | AGPL-3.0 | 四处渐变换成纯色，去掉发光滤镜（目录的图标不允许 `url(`） |
 
+`openclaw-docker.svg`、`hermes-docker.svg` 是 `openclaw.svg`、`hermes-agent.svg` 的原样副本，给容器版的清单用（图标按应用名取）。
+
 下面两个是官方标志，**没有自由分发的许可**，只用来标明是哪个应用（指示性使用）；所有者要求撤下时改回清单里 `icon` 指定的通用图标：
 
 | 文件 | 品牌 | 来源 | 改动 |

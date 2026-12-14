@@ -409,3 +409,45 @@ func TestLumiboxOptionalParams(t *testing.T) {
 		t.Error("主密钥文件要是绝对路径")
 	}
 }
+
+// 容器版的 Agent：数据只放在命名卷里、不挂主机目录；OpenClaw 容器内外用同一个端口
+// （控制界面默认只认 http://localhost:<这个端口> 这个来源），空数据卷也要能启动。
+func TestAgentContainers(t *testing.T) {
+	for name, c := range map[string]struct {
+		want []string
+		bad  []string
+	}{
+		"openclaw-docker": {
+			want: []string{`"127.0.0.1:28789:28789"`, `"--port", "28789", "--allow-unconfigured"`, `OPENCLAW_GATEWAY_PORT: "28789"`, "OPENCLAW_GATEWAY_TOKEN: ${OPENCLAW_GATEWAY_TOKEN}", "- state:/home/node/.openclaw", "- auth:/home/node/.config/openclaw"},
+			bad:  []string{"18789"},
+		},
+		"hermes-docker": {
+			want: []string{`"127.0.0.1:28789:8642"`, "API_SERVER_KEY: ${HERMES_API_KEY}", "- data:/opt/data"},
+			// 镜像要先以 root 启动再自己降权，入口脚本也不能换。
+			bad: []string{"user:", "entrypoint:", "init:"},
+		},
+	} {
+		a, ok := catalog(t).Get(name)
+		if !ok {
+			t.Fatalf("目录里没有 %s", name)
+		}
+		v, err := a.Values(map[string]string{"port": "28789"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		s, err := a.render(v, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, w := range c.want {
+			if !strings.Contains(s, w) {
+				t.Errorf("%s 缺少 %q：\n%s", name, w, s)
+			}
+		}
+		for _, b := range append(c.bad, "/var/run/docker.sock", "privileged") {
+			if strings.Contains(s, b) {
+				t.Errorf("%s 不该出现 %q：\n%s", name, b, s)
+			}
+		}
+	}
+}
