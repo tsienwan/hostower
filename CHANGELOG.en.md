@@ -4,6 +4,16 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.16.0
+
+### New features
+
+- The app catalog adds container versions of OpenClaw and Hermes Agent (OpenClaw (Docker), Hermes Agent (Docker)): they run from the official images inside a container, cannot reach files on the host, and keep their data in their own Docker volumes. One instance serves one person; install another with a different instance name and port. They are independent of the two existing apps that install into the login account's directory. OpenClaw comes with its web Control UI, signed in with the gateway token chosen at install; Hermes Agent exposes an OpenAI-compatible API protected by a key. Both listen on the local machine only by default, and the model is configured after install; the getting-started guide has the steps.
+
+### Improvements
+
+- The app catalog follows upstream releases: Antigravity CLI 1.5.30, Claude Code 2.1.346, Codex 0.177.4, DeepSeek Harness 0.3.0-rc.1, OpenClaw 2026.12.11, Hermes Agent 1.0.3, LiteLLM 1.113.4, Lumibox 0.1.8, n8n 3.5.8, Ollama 0.40.22.
+
 ## v0.15.1
 
 ### Security

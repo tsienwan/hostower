@@ -4,6 +4,16 @@
 
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。每个版本按“用户能感知到的变化”分组记录，最新的在最上面。
 
+## v0.16.0
+
+### 新功能
+
+- 应用目录加入 OpenClaw 和 Hermes Agent 的容器版（OpenClaw (Docker)、Hermes Agent (Docker)）：用官方镜像跑在容器里，碰不到主机上的文件，数据放在各自的 Docker 卷里；一个实例给一个人用，换实例名和端口就能再装一个，和原来装在登录账号目录里的两个互不相干。OpenClaw 带网页控制界面，用安装时选的网关令牌登录；Hermes Agent 提供带密钥的 OpenAI 兼容接口。两个都默认只在本机监听，装好后再配模型，步骤在上手指南里。
+
+### 改进
+
+- 应用目录跟上上游的新版本：Antigravity CLI 1.5.30、Claude Code 2.1.346、Codex 0.177.4、DeepSeek Harness 0.3.0-rc.1、OpenClaw 2026.12.11、Hermes Agent 1.0.3、LiteLLM 1.113.4、Lumibox 0.1.8、n8n 3.5.8、Ollama 0.40.22。
+
 ## v0.15.1
 
 ### 安全
