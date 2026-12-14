@@ -4,6 +4,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.16.1
+
+### Fixes
+
+- The getting-started guide and the post-install note for DeepSeek Harness said to run `dsh`, which fails with `--profile <name> is required`. They now describe its two actual entry points: `dsh headless "your task"` for a single task, and `dsh web --no-open` for the web UI, which listens on the local machine only — open an SSH tunnel as the guide shows, then open the address printed in the terminal.
+
 ## v0.16.0
 
 ### New features

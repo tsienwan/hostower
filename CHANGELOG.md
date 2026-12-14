@@ -4,6 +4,12 @@
 
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。每个版本按“用户能感知到的变化”分组记录，最新的在最上面。
 
+## v0.16.1
+
+### 修正
+
+- DeepSeek Harness 的上手指南和安装完成的提示写的是“运行 `dsh`”，照做会报 `--profile <name> is required`。现在改成它实际的两种用法：只交代一件事用 `dsh headless "要做的事"`；要用网页界面运行 `dsh web --no-open`，它只在本机监听，按指南先建 SSH 隧道再打开终端里打印的地址。
+
 ## v0.16.0
 
 ### 新功能
