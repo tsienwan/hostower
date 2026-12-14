@@ -266,6 +266,10 @@ func (s *Server) appInstall(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if t.AI != nil && a.Configure != nil {
+			if !apps.IsCLI(a.Type) {
+				writeErr(w, 400, t.Host+"：容器应用装好后再在“已安装”里配置模型和 API Key")
+				return
+			}
 			// 装完接着配置：安装脚本失败会直接退出，配置不会执行。
 			rec := apps.Record{App: a.Name, Type: a.Type, Instance: inst, Version: p.Version, Bins: a.Bins()}
 			ap, err := a.PlanAIConfig(rec, *t.AI)
@@ -612,7 +616,8 @@ func (s *Server) appConfigure(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var pt plannedTarget
-	if apps.IsCLI(rec.Type) {
+	// 带着 AI 配置来的：命令行工具只有这一种设置；容器版的 Agent 另有端口这些参数，没带 AI 配置时改的是那些。
+	if apps.IsCLI(rec.Type) || (in.AI != nil && a.Configure != nil) {
 		if in.AI == nil {
 			writeErr(w, 400, "缺少配置")
 			return

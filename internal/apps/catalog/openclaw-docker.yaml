@@ -47,6 +47,10 @@ compose: |
   volumes:
     state: {}
     auth: {}
+configure:
+  kind: openclaw
+  login: docker exec -it {instance} openclaw models auth login
+  loginHint: 终端里会列出登录方式：用方向键选一个（OpenAI · Codex login 是用 ChatGPT 账号），按提示在你自己的浏览器里打开链接、输入代码。登录后还要选默认模型，见上手指南。
 guide:
   open:
     - title: 控制界面
@@ -58,6 +62,8 @@ guide:
     - 控制界面默认只认本机地址。只在 127.0.0.1 监听时，先在自己电脑上建一条 SSH 隧道 `ssh -L {{ .port }}:127.0.0.1:{{ .port }} 用户@主机地址`，再打开 `http://localhost:{{ .port }}`。
     - 要用域名打开：先在主机页的“网络”里加反向代理和 HTTPS，再在主机的终端里把这个地址加进允许的来源，`docker exec {{ .instance }} openclaw config set gateway.controlUi.allowedOrigins '["https://你的域名"]' --strict-json`。
     - 界面提示要配对设备时，在主机的终端里运行 `docker exec {{ .instance }} openclaw devices list` 看请求编号，再运行 `docker exec {{ .instance }} openclaw devices approve 请求编号`。
-    - 装好后还没有模型：在控制界面的 Settings → Models 里选模型供应商、填 API Key。
+    - 装好后还没有模型。用 API Key：在“已安装”里点“配置 API Key 和模型”，选模型供应商、填 API Key 和模型，保存后容器会重启一次。
+    - 用订阅、不用 API Key：在“已安装”里点“订阅登录”，或者在主机的终端里运行 `docker exec -it {{ .instance }} openclaw models auth login`，用方向键选登录方式（OpenAI · Codex login 是用 ChatGPT 账号），按提示在自己的浏览器里打开链接、输入代码。哪些订阅能用，以登录时列出来的为准。
+    - 订阅登录后还要选默认模型：运行 `docker exec {{ .instance }} openclaw models list` 看有哪些模型，再运行 `docker exec {{ .instance }} openclaw models set 模型名`。登录凭据保存在数据卷里，重建容器不用重新登录。
     - 它在容器里干活，看不到主机上的文件；工作目录在数据卷里（容器内的 `/home/node/.openclaw/workspace`）。要给另一个人用，就换一个实例名和端口再装一个。
-notes: 装好后用安装时选的网关令牌登录控制界面；只在 127.0.0.1 监听时要先建 SSH 隧道，在“已安装”里打开“上手指南”看具体步骤。
+notes: 装好后用安装时选的网关令牌登录控制界面；只在 127.0.0.1 监听时要先建 SSH 隧道。模型在“已安装”里配（填 API Key，或者用订阅登录），具体步骤在“上手指南”里。

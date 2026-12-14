@@ -317,3 +317,79 @@ func TestListWithConfig(t *testing.T) {
 		t.Fatalf("config.json 应并进实例：%+v", l)
 	}
 }
+
+// 容器版的 OpenClaw 和 Hermes Agent：写的内容和装在登录账号里的一样，只是用 docker exec 写进容器的数据卷。
+func TestAIConfigAgentContainers(t *testing.T) {
+	c := catalog(t)
+	e := risk.New()
+	rec := func(name, inst string, cfg map[string]string) (*App, Record) {
+		a, _ := c.Get(name)
+		return a, Record{App: name, Type: a.Type, Instance: inst, Version: a.Version, Config: cfg}
+	}
+
+	a, r := rec("openclaw-docker", "claw-alice", nil)
+	if a.Type != TypeCompose || a.AI == nil || !strings.Contains(a.AI.Login, "{instance}") {
+		t.Fatalf("OpenClaw 容器版应能配置、有订阅登录：%+v", a.AI)
+	}
+	p, err := a.PlanAIConfig(r, AIConfig{Provider: "deepseek", Model: "deepseek-v4-pro", Secret: "deepseek-key"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.KeyEnv != "HOSTOWER_PROVIDER_API_KEY" || p.KeyRef != "app/deepseek-key" || !p.Dotenv {
+		t.Errorf("密钥送法不对：%+v", p)
+	}
+	for _, s := range []string{`docker inspect -f '{{.State.Running}}' claw-alice`,
+		`docker exec -i claw-alice sh -c 'umask 077; e="$HOME/.openclaw/.env"; touch "$e" || exit 1; { grep -v "^HOSTOWER_PROVIDER_API_KEY=" "$e"; cat; }`,
+		`openclaw config patch --file /tmp/hostower-patch.json --replace-path models.providers.hostower.models </dev/null`,
+		`"primary": "hostower/deepseek-v4-pro"`, `"apiKey": "${HOSTOWER_PROVIDER_API_KEY}"`, `docker restart claw-alice`, `.State.Health.Status`, `> "$a/config.json"`} {
+		if !strings.Contains(p.Command, s) {
+			t.Errorf("命令里缺少 %q：\n%s", s, p.Command)
+		}
+	}
+	// 不碰主机上登录账号自己的 OpenClaw，也不写启动脚本。
+	for _, s := range []string{`"$HOME/.local/bin/`, "config.env", "secret.env", "hostower-app", "mkdir -p"} {
+		if strings.Contains(p.Command, s) {
+			t.Errorf("容器版的配置不该出现 %s：\n%s", s, p.Command)
+		}
+	}
+	if got := e.Classify(p.Command); got.Level != risk.L1 {
+		t.Errorf("配置命令应是 L1，得到 %s：%+v", got.Level, got.Findings)
+	}
+	// 不换 Key：不往容器里送标准输入。
+	_, r2 := rec("openclaw-docker", "claw-alice", map[string]string{"provider": "deepseek", "key_env": "HOSTOWER_PROVIDER_API_KEY", "secret": "deepseek-key"})
+	p, err = a.PlanAIConfig(r2, AIConfig{Provider: "deepseek", Model: "deepseek-flash"})
+	if err != nil || p.KeyRef != "" || strings.Contains(p.Command, "grep -v") {
+		t.Errorf("不换 Key 时不应动 .env：%v\n%s", err, p.Command)
+	}
+
+	a, r = rec("hermes-docker", "hermes-bob", nil)
+	if a.AI == nil || !strings.Contains(a.AI.Login, "{instance}") {
+		t.Fatalf("Hermes Agent 容器版应能配置、有订阅登录：%+v", a.AI)
+	}
+	p, err = a.PlanAIConfig(r, AIConfig{Provider: "custom", BaseURL: "https://llm.example.com/v1", Model: "my-model", Secret: "k"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// docker exec 默认是 root：直接写的 .env 要归 hermes，不然网关读不到。
+	for _, s := range []string{`docker exec -i -u hermes hermes-bob sh -c 'umask 077; e="/opt/data/.env"`, `grep -v "^HOSTOWER_PROVIDER_API_KEY="`,
+		`docker exec -u hermes hermes-bob hermes config set model.provider custom >/dev/null </dev/null`, `config set model.default my-model`,
+		`config set model.base_url https://llm.example.com/v1`, `config set model.key_env HOSTOWER_PROVIDER_API_KEY`} {
+		if !strings.Contains(p.Command, s) {
+			t.Errorf("命令里缺少 %q：\n%s", s, p.Command)
+		}
+	}
+	if strings.Contains(p.Command, "docker restart") {
+		t.Errorf("Hermes 每次请求都重新读配置，不用重启：\n%s", p.Command)
+	}
+	if got := e.Classify(p.Command); got.Level != risk.L1 {
+		t.Errorf("配置命令应是 L1，得到 %s：%+v", got.Level, got.Findings)
+	}
+	if _, err := a.PlanAIConfig(r, AIConfig{Provider: "deepseek", Secret: "k"}); err == nil {
+		t.Error("没填模型应被拒绝")
+	}
+	// 别的容器应用没有这一项。
+	o, ro := rec("open-webui", "open-webui", nil)
+	if _, err := o.PlanAIConfig(ro, AIConfig{Provider: "deepseek", Model: "m", Secret: "k"}); err == nil {
+		t.Error("没有 configure 的容器应用不该能配置模型")
+	}
+}

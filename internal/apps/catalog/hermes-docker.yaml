@@ -24,7 +24,7 @@ params:
     title: 接口密钥
     type: secret
     env: HERMES_API_KEY
-    hint: 调用接口时带的密钥，至少 8 个字符，用一段够长的随机字符（比如 openssl rand -hex 32 生成的）。
+    hint: 调用接口时带的密钥，至少 16 个字符（短了接口不会启动），用一段够长的随机字符（比如 openssl rand -hex 32 生成的）。
 compose: |
   services:
     hermes:
@@ -42,6 +42,10 @@ compose: |
         - data:/opt/data
   volumes:
     data: {}
+configure:
+  kind: hermes
+  login: docker exec -it {instance} hermes model
+  loginHint: 终端里会列出模型供应商：用方向键选一个，按提示登录或填 API Key。用设备码登录的供应商会打印一个链接和代码，在你自己的浏览器里打开链接、输入代码。
 guide:
   open:
     - title: 接口地址
@@ -49,9 +53,10 @@ guide:
       bind: "{{ .bind }}"
   account: '没有账号：调用接口时在请求头里带 `Authorization: Bearer 接口密钥`，接口密钥是安装时选的那个。'
   steps:
-    - 装好后还没有模型：在主机的终端里运行 `docker exec -it {{ .instance }} hermes model`，选模型供应商，按提示登录或填 API Key。
+    - 装好后还没有模型。用 API Key：在“已安装”里点“配置 API Key 和模型”，选模型供应商、填 API Key 和模型，保存后马上生效。
+    - 用订阅、不用 API Key：在“已安装”里点“订阅登录”，或者在主机的终端里运行 `docker exec -it {{ .instance }} hermes model`，用方向键选供应商（OpenAI Codex 是用 ChatGPT 账号，Nous Portal 是 Nous 的订阅），按提示在自己的浏览器里打开链接、输入代码，再选模型。登录凭据保存在数据卷里，重建容器不用重新登录。
     - 在终端里直接对话用 `docker exec -it {{ .instance }} hermes`；只交代一件事用 `docker exec -it {{ .instance }} hermes chat -q "要做的事"`。
     - 别的程序把它当 OpenAI 兼容接口用：地址是入口地址后面加 `/v1`，模型名填 `hermes-agent`，API Key 填接口密钥。
     - 要接 Telegram 这类消息通道，在主机的终端里运行 `docker exec -it {{ .instance }} hermes setup`。
     - 它在容器里干活，看不到主机上的文件；数据都在数据卷里（容器内的 `/opt/data`）。要给另一个人用，就换一个实例名和端口再装一个，不要让两个实例共用数据。
-notes: 装好后先在主机的终端里运行 docker exec -it <实例名> hermes model 选模型；接口地址 {{ .bind }}:{{ .port }}，调用时带安装时选的接口密钥。
+notes: 装好后先在“已安装”里配模型（填 API Key，或者用订阅登录），步骤在“上手指南”里；接口地址 {{ .bind }}:{{ .port }}，调用时带安装时选的接口密钥。

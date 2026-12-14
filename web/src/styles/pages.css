@@ -176,6 +176,9 @@
 .app-details summary { cursor: pointer; color: var(--text-2); font-size: 13px; }
 .app-details pre { max-height: 260px; overflow: auto; white-space: pre-wrap; word-break: break-all; }
 .app-table td { vertical-align: middle; }
+/* 已安装的应用一行的按钮多（容器版的 Agent 有十几个）：放不下就换行，不撑出横向滚动条。 */
+.app-table td.act { white-space: normal; }
+.app-table .act-row { flex-wrap: wrap; justify-content: flex-end; row-gap: 4px; }
 .app-open { display: inline-flex; align-items: center; gap: 4px; margin-top: 3px; font-size: 12px; }
 .app-open svg { width: 12px; height: 12px; }
 

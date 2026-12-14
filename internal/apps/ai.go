@@ -27,7 +27,7 @@ import (
 // Configure 是清单里的 configure 一节。
 type Configure struct {
 	Kind      string `yaml:"kind" json:"kind"`                     // codex | claude | dsh | openclaw | hermes
-	Login     string `yaml:"login" json:"login,omitempty"`         // 订阅登录的命令（在终端里运行）
+	Login     string `yaml:"login" json:"login,omitempty"`         // 订阅登录的命令（在终端里运行）；容器应用的写 {instance}，页面换成实例名
 	LoginHint string `yaml:"loginHint" json:"loginHint,omitempty"` // 登录时会看到什么
 }
 
@@ -144,6 +144,18 @@ const agentKeyEnv = "HOSTOWER_PROVIDER_API_KEY"
 // agentHome 是这两种工具自己的配置目录（相对家目录）。
 var agentHome = map[string]string{"openclaw": ".openclaw", "hermes": ".hermes"}
 
+// agentContainers 是这两种工具的容器版：配置目录在容器的数据卷里，设置和 API Key 用 docker exec 写进去。
+// env 是容器里 .env 的位置（由容器里的 sh 展开）；user 是写文件要用的账号（空表示镜像本来的那个）：
+// Hermes 的镜像里 docker exec 默认是 root，它自己的命令会降到 hermes，我们直接写的 .env 也要归 hermes。
+// restart 表示改完要重启容器：OpenClaw 的网关只在启动时读 .env；Hermes 每次请求都重新读。
+var agentContainers = map[string]struct {
+	env, user string
+	restart   bool
+}{
+	"openclaw": {env: "$HOME/.openclaw/.env", restart: true},
+	"hermes":   {env: "/opt/data/.env", user: "hermes"},
+}
+
 // AIView 是给页面看的配置能力：有哪些供应商、怎么登录订阅。
 type AIView struct {
 	Configure
@@ -207,7 +219,13 @@ func envFileLine(k, v string) string { return k + "=" + snippet.Quote(v) }
 // PlanAIConfig 渲染配置命令。rec 是主机上记的现状（rec.Config 来自 config.json：用来知道 API Key 的变量名变没变）。
 // 配置记在 config.json 里，不动 app.json（那里记的是装了哪个版本）。
 func (a *App) PlanAIConfig(rec Record, c AIConfig) (*AIPlan, error) {
-	if a.Configure == nil || !IsCLI(a.Type) {
+	if a.Configure == nil {
+		return nil, errors.New("这个应用没有可以配置的模型和 API Key")
+	}
+	// 容器应用只有这两种 Agent 能配：容器名就是实例名（只有一个服务），配置在它的数据卷里。
+	_, inContainer := agentContainers[a.Configure.Kind]
+	inContainer = inContainer && a.Type == TypeCompose
+	if !IsCLI(a.Type) && !inContainer {
 		return nil, errors.New("这个应用没有可以配置的模型和 API Key")
 	}
 	if rec.App != a.Name || !InstanceRe.MatchString(rec.Instance) {
@@ -325,6 +343,21 @@ func (a *App) PlanAIConfig(rec Record, c AIConfig) (*AIPlan, error) {
 	w := func(s string) { b.WriteString(s) }
 	w(`umask 077; a="$HOME/.hostower/apps/` + inst + `"; `)
 	w(`[ -r "$a/app.json" ] || { echo 'hostower: 这台主机上还没有装这个工具'; exit 3; }; `)
+	if inContainer {
+		api := p.API
+		if p.Custom {
+			api = c.API
+		}
+		w(agentContainerConfig(kind, inst, p, plan.KeyRef != "", keyEnv, base, api, c.Model))
+		cfg, _ := json.Marshal(struct {
+			Instance string            `json:"instance"`
+			Config   map[string]string `json:"config"`
+		}{inst, plan.Params})
+		w(`printf '%s\n' ` + snippet.Quote(string(cfg)) + ` > "$a/config.json"; `)
+		w(`echo 'hostower: 配置已写入并生效'`)
+		plan.Command = b.String()
+		return plan, nil
+	}
 	if home := agentHome[kind]; home != "" {
 		// 这两种工具的设置合并进它们自己的目录，不写 config.env、不包启动脚本。
 		w(`e="$HOME/` + home + `/.env"; mkdir -p "$HOME/` + home + `" || exit 1; touch "$e" || exit 1; `)
@@ -401,6 +434,50 @@ func (a *App) PlanAIConfig(rec Record, c AIConfig) (*AIPlan, error) {
 	w(`echo 'hostower: 配置已写入，下次运行 ` + strings.Join(rec.Bins, "、") + ` 时生效'`)
 	plan.Command = b.String()
 	return plan, nil
+}
+
+// agentContainerConfig 渲染容器版的配置命令：和装在登录账号里的那一版写的是同样的内容，只是在容器里写。
+// 标准输入（有新 Key 时是一行 变量='值'）由第一条 docker exec 读走，合并进容器里的 .env；
+// 设置用工具自己的配置命令合并，别的设置（通道、订阅登录的凭据）不动。
+func agentContainerConfig(kind, inst string, p Provider, newKey bool, keyEnv, base, api, model string) string {
+	ct := agentContainers[kind]
+	exec := "docker exec "
+	if ct.user != "" {
+		exec += "-u " + ct.user + " "
+	}
+	var b strings.Builder
+	w := func(s string) { b.WriteString(s) }
+	w(`[ "$(docker inspect -f '{{.State.Running}}' ` + inst + ` 2>/dev/null)" = true ] || { echo 'hostower: 容器没在运行：先在“已安装”里启动它'; exit 3; }; `)
+	if newKey {
+		w("docker exec -i ")
+		if ct.user != "" {
+			w("-u " + ct.user + " ")
+		}
+		w(inst + " sh -c " + snippet.Quote(`umask 077; e="`+ct.env+`"; touch "$e" || exit 1; { grep -v "^`+keyEnv+`=" "$e"; cat; } > "$e.hostower" && mv -f "$e.hostower" "$e"`) +
+			` || { echo 'hostower: 写入 API Key 失败'; exit 1; }; `)
+	}
+	switch kind {
+	case "openclaw":
+		w("docker exec -i " + inst + " sh -c " + snippet.Quote(`umask 077; cat > /tmp/hostower-patch.json && openclaw config patch --file /tmp/hostower-patch.json --replace-path models.providers.hostower.models </dev/null`) +
+			" <<'" + heredocTag + "' || { echo 'hostower: 写入 OpenClaw 的配置失败'; exit 1; }\n")
+		w(openclawPatch(base, api, model))
+		w(heredocTag + "\n")
+	case "hermes":
+		keyRef := ""
+		if p.Custom {
+			keyRef = keyEnv
+		}
+		for _, kv := range [][2]string{{"model.provider", p.ID}, {"model.default", model}, {"model.base_url", base}, {"model.key_env", keyRef}} {
+			w(exec + inst + " hermes config set " + kv[0] + " " + snippet.Quote(kv[1]) + ` >/dev/null </dev/null || { echo 'hostower: 写入 Hermes Agent 的配置失败'; exit 1; }; `)
+		}
+	}
+	if ct.restart {
+		// 重启后等健康检查通过再算完：起不来时把最近的日志带回来。
+		w("docker restart " + inst + " >/dev/null || exit 1; ")
+		w(`i=0; until [ "$(docker inspect -f '{{.State.Health.Status}}' ` + inst + ` 2>/dev/null)" = healthy ]; do i=$((i+1)); `)
+		w(`if [ "$i" -ge 120 ]; then echo 'hostower: 容器两分钟内没有起来，最近的日志：'; docker logs --tail 30 ` + inst + ` 2>&1; exit 1; fi; sleep 1; done; `)
+	}
+	return b.String()
 }
 
 // openclawPatch 渲染交给 openclaw config patch 的 JSON：把供应商写成 models.providers.hostower，默认模型指到它。

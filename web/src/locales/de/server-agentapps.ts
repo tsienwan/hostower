@@ -38,6 +38,7 @@ const dict: Record<string, string> = {
     "OpenClaw ohne deaktivierte Befehlsausführung zu starten heißt, es beliebige Befehle auf dem Host ausführen zu lassen",
   "Hermes Agent 带着文件或终端工具运行：它没有只读模式，能改这个账号够得着的任何文件":
     "Hermes Agent läuft mit Datei- oder Terminal-Werkzeugen: Es hat keinen Nur-Lese-Modus und kann jede Datei ändern, die dieses Konto erreicht",
+  "终端里会列出登录方式：用方向键选一个（OpenAI · Codex login 是用 ChatGPT 账号），按提示在你自己的浏览器里打开链接、输入代码。登录后还要选默认模型，见上手指南。": "Das Terminal listet die Anmeldemethoden auf: Wählen Sie eine mit den Pfeiltasten (OpenAI · Codex login verwendet Ihr ChatGPT-Konto), öffnen Sie dann den Link in Ihrem eigenen Browser und geben Sie den Code wie angezeigt ein. Nach der Anmeldung müssen Sie noch ein Standardmodell wählen; siehe Einstiegsanleitung.",
 };
 
 export default dict;

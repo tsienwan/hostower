@@ -29,6 +29,7 @@ const dict: Record<string, string> = {
   "接口协议": "介面協定",
   "大多数网关和自己部署的服务（vLLM、Ollama、LiteLLM 等）选 OpenAI Chat Completions。": "大多數閘道和自己部署的服務（vLLM、Ollama、LiteLLM 等）選 OpenAI Chat Completions。",
   "作为默认模型；运行时还可以在 dsh 里切换。": "作為預設模型；執行時還可以在 dsh 裡切換。",
+  "配置写进这个实例的数据卷，保存后就生效（OpenClaw 会重启一次容器）；API Key 不会出现在命令和审计里。订阅登录的凭据和别的设置不动。": "設定寫進這個實例的資料卷，儲存後就生效（OpenClaw 會重新啟動一次容器）；API Key 不會出現在命令和稽核裡。訂閱登入的憑證和別的設定不動。",
 };
 
 export default dict;

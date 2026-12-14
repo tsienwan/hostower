@@ -1,7 +1,7 @@
 // “已安装”这一栏：各主机上的实例、启停更新卸载、自动更新，以及容器页也用的卸载和配置对话框。
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowRightLeft, ArrowUpCircle, Box, Eye, Package, Play, RefreshCw, RotateCw, Search, ExternalLink, Globe, KeyRound, Link2, Rocket, Settings2, ShieldCheck, Square, Trash2, TriangleAlert } from "lucide-react";
+import { ArrowRightLeft, ArrowUpCircle, Bot, Box, Eye, Package, Play, RefreshCw, RotateCw, Search, ExternalLink, Globe, KeyRound, Link2, Rocket, Settings2, ShieldCheck, Square, Trash2, TriangleAlert } from "lucide-react";
 import { api, isCliApp, type AIConfig, type AppAutoStatus, type AppActionName, type AppInstalled, type AppItem, type AppPlanResult, type HostApps, type Preview } from "../api";
 import { fail, useRequestFinished, useStore } from "../store";
 import { Empty, Modal, ago } from "../ui";
@@ -30,8 +30,8 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
   const [loading, setLoading] = useState(false);
   const [sel, setSel] = useState<string[]>([]);
   const [confirm, setConfirm] = useState<{ action: AppActionName; keys: string[] } | null>(null);
-  const [configuring, setConfiguring] = useState<{ host: string; instance: string } | null>(null);
-  const [sso, setSSO] = useState<{ host: string; instance: string } | null>(null);
+  const [configuring, setConfiguring] = useState<{ host: string; instance: string; ai?: boolean } | null>(null);
+  const [sso, setSSO] = useState<{ host: string; instance: string; ai?: boolean } | null>(null);
   const [guiding, setGuiding] = useState<string | null>(null);
   const [paneling, setPaneling] = useState<string | null>(null);
   const [siting, setSiting] = useState<{ host: string; port: number } | null>(null);
@@ -188,8 +188,9 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
                               : <button className="btn ghost icon sm" title={t("启动")} aria-label={t("启动")} onClick={() => run("start", [r.key])}><Play /></button>)}
                             {r.type === "compose" && !r.movedTo && <button className="btn ghost icon sm" title={t("重启")} aria-label={t("重启")} onClick={() => run("restart", [r.key])}><RotateCw /></button>}
                             {r.known && (r.type === "compose" || app?.ai) && <button className="btn ghost icon sm" title={isCliApp(r.type) ? t("配置 API Key 和模型") : t("修改设置")} aria-label={t("修改设置")} onClick={() => setConfiguring({ host: r.host, instance: r.instance })}><Settings2 /></button>}
+                            {r.known && r.type === "compose" && app?.ai && <button className="btn ghost icon sm" title={t("配置 API Key 和模型")} aria-label={t("配置 API Key 和模型")} onClick={() => setConfiguring({ host: r.host, instance: r.instance, ai: true })}><Bot /></button>}
                             {r.known && app?.sso && <button className="btn ghost icon sm" title={t("统一登录：登录要求、Passkey、接入的应用")} aria-label={t("统一登录")} onClick={() => setSSO({ host: r.host, instance: r.instance })}><ShieldCheck /></button>}
-                            {isCliApp(r.type) && app?.ai?.login && <Link className="btn ghost icon sm" title={t("订阅登录")} aria-label={t("订阅登录")} to={`/hosts/${encodeURIComponent(r.host)}/terminal?login=${encodeURIComponent(r.app)}`}><KeyRound /></Link>}
+                            {r.known && app?.ai?.login && <Link className="btn ghost icon sm" title={t("订阅登录")} aria-label={t("订阅登录")} to={loginLink(r.host, r.app, r.instance)}><KeyRound /></Link>}
                             {r.type === "compose" && r.params?.port && <button className="btn ghost icon sm" title={t("用域名访问（反向代理）")} aria-label={t("用域名访问（反向代理）")} onClick={() => setSiting({ host: r.host, port: Number(r.params!.port) })}><Globe /></button>}
                             {r.type === "compose" && !r.movedTo && hosts.length > 1 && <button className="btn ghost icon sm" title={t("迁移到另一台主机")} aria-label={t("迁移到另一台主机")} onClick={() => setMigrating(r.key)}><ArrowRightLeft /></button>}
                             {r.type === "compose" && <Link className="btn ghost icon sm" title={t("在容器页查看")} aria-label={t("在容器页查看")} to={`/containers?host=${encodeURIComponent(r.host)}`}><Box /></Link>}
@@ -204,7 +205,7 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
             </div>
           )}
       </div>
-      {configuring && <AppConfigureDialog host={configuring.host} instance={configuring.instance} onClose={() => setConfiguring(null)} />}
+      {configuring && <AppConfigureDialog host={configuring.host} instance={configuring.instance} ai={configuring.ai} onClose={() => setConfiguring(null)} />}
       {sso && <SSODialog host={sso.host} instance={sso.instance} onClose={() => setSSO(null)} />}
       {paneled && <AppPanelDialog row={paneled} title={byName.get(paneled.app)?.title ?? paneled.app} onClose={() => setPaneling(null)} onSaved={load} />}
       {(() => { const m = rows.find((r) => r.key === migrating); return m ? <AppMigrateDialog host={m.host} instance={m.instance} title={byName.get(m.app)?.title ?? m.app} onClose={() => setMigrating(null)} /> : null; })()}
@@ -298,8 +299,14 @@ export function AppUninstallDialog({ host, instance, onClose }: { host: string; 
   );
 }
 
-/** 修改应用市场实例的设置（应用页和容器页共用）：按应用自己的参数改，重新生成 compose 文件后 up -d。 */
-export function AppConfigureDialog({ host, instance, onClose }: { host: string; instance: string; onClose: () => void }) {
+/** 订阅登录的终端地址：登录命令按应用名从目录里查，容器应用的命令里还要填实例名。 */
+function loginLink(host: string, app: string, instance: string): string {
+  return `/hosts/${encodeURIComponent(host)}/terminal?login=${encodeURIComponent(app)}&instance=${encodeURIComponent(instance)}`;
+}
+
+/** 修改应用市场实例的设置（应用页和容器页共用）：按应用自己的参数改，重新生成 compose 文件后 up -d。
+ *  命令行工具改的是 API Key 和模型；容器版的 Agent 两样都有，ai 为真时改 API Key 和模型。 */
+export function AppConfigureDialog({ host, instance, ai: aiMode, onClose }: { host: string; instance: string; ai?: boolean; onClose: () => void }) {
   const t = useT();
   const nav = useNavigate();
   const owner = useStore((s) => s.boot?.user?.role === "owner");
@@ -333,11 +340,11 @@ export function AppConfigureDialog({ host, instance, onClose }: { host: string; 
     }).catch((e) => setError(e instanceof Error ? e.message : String(e)));
   }, [host, instance, t]);
 
-  const isAI = !!app && isCliApp(app.type) && !!app.ai;
+  const isAI = !!app && !!app.ai && (isCliApp(app.type) || !!aiMode);
   const body = isAI ? { host, instance, ai } : { host, instance, params: values, secrets: changeSecrets ? secrets : undefined };
   const key = JSON.stringify(body);
   useEffect(() => { setPreview(null); setPerr(""); }, [key]);
-  const params = app?.params ?? [];
+  const params = isAI ? [] : app?.params ?? []; // 配 API Key 和模型时不显示端口这些参数
   const plain = params.filter((p) => p.type !== "secret");
   const secretParams = params.filter((p) => p.type === "secret");
 
@@ -372,12 +379,14 @@ export function AppConfigureDialog({ host, instance, onClose }: { host: string; 
             <div className="grow" style={{ minWidth: 0 }}>
               <div style={{ fontWeight: 600 }}>{app.title} <span className="muted mono" style={{ fontWeight: 400 }}>{instance} · {host}</span></div>
               <div className="hint">{isAI
-                ? t("配置写进主机上只有登录账号可读的文件，下次运行时生效；API Key 不会出现在命令和审计里。不碰你自己的配置目录。")
+                ? app.type === "compose"
+                  ? t("配置写进这个实例的数据卷，保存后就生效（OpenClaw 会重启一次容器）；API Key 不会出现在命令和审计里。订阅登录的凭据和别的设置不动。")
+                  : t("配置写进主机上只有登录账号可读的文件，下次运行时生效；API Key 不会出现在命令和审计里。不碰你自己的配置目录。")
                 : t("按新设置重新生成 compose 文件，只重建设置变了的容器；数据目录不动，仍由应用市场管理。")}</div>
             </div>
           </div>
           {isAI && app.ai && <AIConfigForm ai={app.ai} value={ai} onChange={setAI} known={known} current={rec.config} onKnown={setKnown}
-            login={app.ai.login ? `/hosts/${encodeURIComponent(host)}/terminal?login=${encodeURIComponent(app.name)}` : undefined} />}
+            login={app.ai.login ? loginLink(host, app.name, instance) : undefined} />}
           {!isAI && rec.version !== app.version && <div className="note"><ArrowUpCircle /><span>{t("目录里的版本较新：保存设置会同时更新到 {v}（先拉取新镜像）。", { v: app.version })}</span></div>}
           {!isAI && plain.length === 0 && <div className="muted">{t("这个应用没有可以修改的参数。")}</div>}
           <div className="form-grid">

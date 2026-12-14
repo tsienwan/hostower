@@ -29,6 +29,7 @@ const dict: Record<string, string> = {
   "接口协议": "API プロトコル",
   "大多数网关和自己部署的服务（vLLM、Ollama、LiteLLM 等）选 OpenAI Chat Completions。": "ほとんどのゲートウェイやセルフホストのサーバー（vLLM、Ollama、LiteLLM など）は OpenAI Chat Completions を選びます。",
   "作为默认模型；运行时还可以在 dsh 里切换。": "既定のモデルになります。実行中に dsh で切り替えることもできます。",
+  "配置写进这个实例的数据卷，保存后就生效（OpenClaw 会重启一次容器）；API Key 不会出现在命令和审计里。订阅登录的凭据和别的设置不动。": "設定はこのインスタンスのデータボリュームに書き込まれ、保存するとすぐに有効になります（OpenClaw はコンテナーを 1 回再起動します）。API キーはコマンドや監査に現れません。サブスクリプションログインの資格情報やほかの設定には触れません。",
 };
 
 export default dict;

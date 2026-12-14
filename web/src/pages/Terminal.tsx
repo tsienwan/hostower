@@ -31,16 +31,24 @@ export function TerminalPage() {
   const t = useT();
   const { name = "" } = useParams();
   // ?login=<应用名>：订阅登录。登录命令按应用名从内置目录里查（不接受地址栏里写的任意命令），连上后预先填进终端，回车由人来按。
+  // 容器应用的命令里有 {instance}：换成 ?instance= 给的实例名，只接受实例名允许的字符。
   const [sp] = useSearchParams();
   const loginApp = sp.get("login") ?? "";
+  const loginInstance = sp.get("instance") ?? "";
   const [login, setLogin] = useState<{ title: string; command: string; hint?: string } | null>(null);
   useEffect(() => {
     if (!loginApp) return;
     api.apps().then((c) => {
       const a = c.apps.find((x) => x.name === loginApp);
-      if (a?.ai?.login) setLogin({ title: a.title, command: a.ai.login, hint: a.ai.loginHint });
+      if (!a?.ai?.login) return;
+      let command = a.ai.login;
+      if (command.includes("{instance}")) {
+        if (!/^[a-z0-9][a-z0-9-]{0,30}$/.test(loginInstance)) return;
+        command = command.replaceAll("{instance}", loginInstance);
+      }
+      setLogin({ title: a.title, command, hint: a.ai.loginHint });
     }).catch(() => {});
-  }, [loginApp]);
+  }, [loginApp, loginInstance]);
   const loginRef = useRef<string>("");
   loginRef.current = login?.command ?? "";
   const host = useStore((s) => s.hosts.find((h) => h.name === name));

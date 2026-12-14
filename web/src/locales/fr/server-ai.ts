@@ -39,6 +39,7 @@ const dict: Record<string, string> = {
   "接 OpenAI 兼容网关或自己部署的模型服务：选协议、填地址和模型名": "Pour les passerelles compatibles OpenAI ou les serveurs auto-hébergés : choisissez le protocole, puis l’adresse et le nom du modèle",
   "第三方提供商要填模型名（作为默认模型）": "Les fournisseurs tiers exigent un nom de modèle (utilisé par défaut)",
   "请选择接口协议": "Choisissez un protocole d’API",
+  "容器应用装好后再在“已安装”里配置模型和 API Key": "Pour les applications en conteneur, configurez le modèle et la clé API dans « Installées » une fois l'installation terminée",
 };
 
 export default dict;
