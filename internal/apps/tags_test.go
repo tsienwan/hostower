@@ -20,6 +20,14 @@ func TestNewerTags(t *testing.T) {
 	if same, major := NewerTags("v4.1.0", tags); same != "" || major != "" {
 		t.Errorf("已经是最新：得到 %q %q", same, major)
 	}
+	// 仓库中途从日期版本换成语义化版本：旧的 v2026.9.24 不算 v1.0.3 的新大版本；日期版本之间照常比。
+	mixed := []string{"v2026.9.24", "v2026.8.1", "v1.0.3", "v1.0.4", "v2.0.0"}
+	if same, major := NewerTags("v1.0.3", mixed); same != "v1.0.4" || major != "v2.0.0" {
+		t.Errorf("换过编号方式的仓库：%q %q", same, major)
+	}
+	if same, major := NewerTags("v2026.8.1", mixed); same != "v2026.9.24" || major != "" {
+		t.Errorf("日期版本之间：%q %q", same, major)
+	}
 	if same, major := NewerTags("lts", tags); same != "" || major != "" {
 		t.Error("不是 x.y.z 写法时不比较")
 	}

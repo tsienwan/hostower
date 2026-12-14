@@ -43,12 +43,17 @@ func (v semver) less(o semver) bool {
 	return v.patch < o.patch
 }
 
+// dated 表示这是按日期编的版本：第一段是年份。
+func (v semver) dated() bool { return v.major >= 1900 }
+
 func (v semver) String() string {
 	return v.prefix + strconv.Itoa(v.major) + "." + strconv.Itoa(v.minor) + "." + strconv.Itoa(v.patch)
 }
 
 // NewerTags 在标签列表里找比 current 新的版本：同一大版本内最新的（可以直接升级），和更高大版本里最新的（只提示）。
 // 只认和 current 同一种写法的标签（带不带 v 前缀一致）；预发布版本（-rc、-beta）不算。current 不是 x.y.z 写法时返回空。
+// 按日期编的版本（第一段是年份，比如 v2026.9.24）和语义化版本不是同一种写法：有的仓库中途换过编号方式，
+// 旧的日期版本数字更大，但并不比 v1.0.3 新。
 func NewerTags(current string, tags []string) (sameMajor, newerMajor string) {
 	cur, ok := parseSemverTag(current)
 	if !ok {
@@ -57,7 +62,7 @@ func NewerTags(current string, tags []string) (sameMajor, newerMajor string) {
 	bestSame, bestNext := cur, cur
 	for _, t := range tags {
 		v, ok := parseSemverTag(t)
-		if !ok || v.prefix != cur.prefix {
+		if !ok || v.prefix != cur.prefix || v.dated() != cur.dated() {
 			continue
 		}
 		if v.major == cur.major && bestSame.less(v) {
