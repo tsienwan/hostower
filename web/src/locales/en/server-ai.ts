@@ -18,7 +18,7 @@ const dict: Record<string, string> = {
   "终端里会打印一个链接：在你自己的浏览器里打开、登录 Claude，再把页面上显示的代码粘贴回终端。": "The terminal prints a link: open it in your own browser, sign in to Claude, then paste the code shown on the page back into the terminal.",
   "在“已安装”里点“配置”填 API Key 或选供应商；用 ChatGPT 订阅就点“订阅登录”。然后在主机的终端里运行 codex。": "Under Installed, click Configure to set an API key or provider; with a ChatGPT subscription click Subscription sign-in. Then run codex in a terminal on the host.",
   "在“已安装”里点“配置”选模型供应商（DeepSeek、Kimi、智谱等）并填 API Key；用 Claude 订阅就点“订阅登录”。然后在主机的终端里运行 claude。": "Under Installed, click Configure to pick a model provider (DeepSeek, Kimi, Zhipu…) and set an API key; with a Claude subscription click Subscription sign-in. Then run claude in a terminal on the host.",
-  "在“已安装”里点“配置”选模型提供商（DeepSeek 或第三方）、填 API Key，然后在主机的终端里运行 dsh。": "Under Installed, click Configure to choose a model provider (DeepSeek or a third party) and set its API key, then run dsh in a terminal on the host.",
+  "在“已安装”里点“配置”选模型提供商（DeepSeek 或第三方）、填 API Key，然后在主机的终端里进入项目目录，运行 dsh headless \"要做的事\"；要用网页界面就运行 dsh web --no-open。": "Under Installed, click Configure to choose a model provider (DeepSeek or a third party) and set its API key, then go to your project directory in a terminal on the host and run dsh headless \"your task\"; for the web UI run dsh web --no-open.",
   "这个应用没有可以配置的模型和 API Key": "This app has no model or API key to configure",
   "不认识的模型供应商": "Unknown model provider",
   "接口地址要是 https:// 开头的完整地址": "The endpoint must be a full https:// address",

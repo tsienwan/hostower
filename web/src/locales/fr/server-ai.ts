@@ -18,7 +18,7 @@ const dict: Record<string, string> = {
   "终端里会打印一个链接：在你自己的浏览器里打开、登录 Claude，再把页面上显示的代码粘贴回终端。": "Le terminal affiche un lien : ouvrez-le dans votre navigateur, connectez-vous à Claude, puis collez dans le terminal le code affiché.",
   "在“已安装”里点“配置”填 API Key 或选供应商；用 ChatGPT 订阅就点“订阅登录”。然后在主机的终端里运行 codex。": "Dans Installées, cliquez sur Configurer pour définir une clé d’API ou un fournisseur ; avec un abonnement ChatGPT, utilisez Connexion par abonnement. Lancez ensuite codex dans un terminal de l’hôte.",
   "在“已安装”里点“配置”选模型供应商（DeepSeek、Kimi、智谱等）并填 API Key；用 Claude 订阅就点“订阅登录”。然后在主机的终端里运行 claude。": "Dans Installées, cliquez sur Configurer pour choisir un fournisseur (DeepSeek, Kimi, Zhipu…) et une clé d’API ; avec un abonnement Claude, utilisez Connexion par abonnement. Lancez ensuite claude dans un terminal de l’hôte.",
-  "在“已安装”里点“配置”选模型提供商（DeepSeek 或第三方）、填 API Key，然后在主机的终端里运行 dsh。": "Dans Installées, cliquez sur Configurer pour choisir un fournisseur de modèles (DeepSeek ou tiers) et saisir sa clé d’API, puis lancez dsh dans un terminal sur l’hôte.",
+  "在“已安装”里点“配置”选模型提供商（DeepSeek 或第三方）、填 API Key，然后在主机的终端里进入项目目录，运行 dsh headless \"要做的事\"；要用网页界面就运行 dsh web --no-open。": "Dans « Installées », cliquez sur « Configurer » pour choisir un fournisseur de modèles (DeepSeek ou un tiers) et saisir sa clé API, puis allez dans le répertoire de votre projet dans un terminal sur l'hôte et exécutez dsh headless \"votre tâche\" ; pour l'interface web, exécutez dsh web --no-open.",
   "这个应用没有可以配置的模型和 API Key": "Cette application n’a ni modèle ni clé d’API à configurer",
   "不认识的模型供应商": "Fournisseur inconnu",
   "接口地址要是 https:// 开头的完整地址": "L’adresse doit être une URL complète en https://",
