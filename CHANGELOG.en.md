@@ -4,6 +4,19 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.17.0
+
+### New features
+
+- The container versions of OpenClaw and Hermes Agent can now be given a model under **Installed**: click **Configure API key and model**, pick a model provider and enter the API key and model, the same as for the two that install into the login account. The configuration is written into the instance's own data volume and the API key never appears in commands or the audit log; OpenClaw restarts its container once after saving, and Hermes Agent picks it up immediately.
+- **Subscription sign-in** works for the container versions too: to use a subscription (such as ChatGPT) instead of an API key, click it to open a terminal with the sign-in command already filled in, then authorise in your own browser as prompted. The getting-started guide now describes the API-key route and the subscription route separately; after a subscription sign-in OpenClaw still needs a default model chosen.
+
+### Fixes
+
+- The hint for the Hermes Agent (Docker) API key said "at least 8 characters", but the API does not start with fewer than 16. The hint and guide are corrected; for an instance that already uses a short key, switch to a longer one under **Edit settings**.
+- Hermes Agent (Docker) no longer reports "upstream major v2026.9.24 available": that is an old tag from before upstream changed its version numbering and is not newer than the current version.
+- When the action buttons on a row under **Installed** do not fit, they now wrap instead of needing a horizontal scroll to reach the last few.
+
 ## v0.16.1
 
 ### Fixes
