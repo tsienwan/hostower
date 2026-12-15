@@ -519,6 +519,24 @@ L2 gemini -p 'x' --yolo
 L2 gemini -p 'x' -y
 L2 gemini -p 'x' --approval-mode yolo
 L2 claude -p "$TASK"
+# Antigravity CLI（agy）：非交互运行时不指定模式就是 auto（自己改文件、自己跑命令），所以只有明写着 plan 或 accept-edits 的才算照常运行；
+# 没写模式、写了 auto、带着能改模式的 --settings，都按高危处理。子命令（看模型、登录这些）不运行助手。
+L1 cd /srv/app && PATH="$HOME/.local/bin:$PATH" agy -p 'explain this repo' --mode plan
+L1 cd /srv/app && PATH="$HOME/.local/bin:$PATH" agy -p 'fix the failing test' --mode accept-edits
+L1 agy -p 'x' --mode=plan
+L1 agy models
+L2 agy -p 'x'
+L2 agy
+L2 agy -p 'models'
+L2 agy -p 'x' --mode auto
+L2 agy -p 'x' --mode=auto
+L2 agy -p 'x' --mode plan --mode auto
+L2 agy -p 'x' --mode
+L2 agy -p 'x' --mode plan --settings '{"agentMode":"auto"}'
+L2 agy -p 'x' --mode plan --settings=/tmp/s.json
+L2 agy -p 'x' --mode plan --dangerously-skip-permissions
+L2 antigravity -p 'x'
+L2 agy -p "$TASK" --mode plan
 # command / builtin 只是换个方式调用同一个程序：要看里面的命令（command -v、-V 是只读查询）
 L0 command -V docker
 L3 command rm -rf /

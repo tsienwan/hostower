@@ -39,6 +39,10 @@ const dict: Record<string, string> = {
   "Hermes Agent 带着文件或终端工具运行：它没有只读模式，能改这个账号够得着的任何文件":
     "Hermes Agent läuft mit Datei- oder Terminal-Werkzeugen: Es hat keinen Nur-Lese-Modus und kann jede Datei ändern, die dieses Konto erreicht",
   "终端里会列出登录方式：用方向键选一个（OpenAI · Codex login 是用 ChatGPT 账号），按提示在你自己的浏览器里打开链接、输入代码。登录后还要选默认模型，见上手指南。": "Das Terminal listet die Anmeldemethoden auf: Wählen Sie eine mit den Pfeiltasten (OpenAI · Codex login verwendet Ihr ChatGPT-Konto), öffnen Sie dann den Link in Ihrem eigenen Browser und geben Sie den Code wie angezeigt ein. Nach der Anmeldung müssen Sie noch ein Standardmodell wählen; siehe Einstiegsanleitung.",
+  "Antigravity CLI 带着临时设置运行，无法确认它不会自己改文件、执行命令":
+    "Antigravity CLI läuft mit Sitzungseinstellungen; es lässt sich nicht bestätigen, dass es nicht von sich aus Dateien ändert oder Befehle ausführt",
+  "Antigravity CLI 没有指定 plan 或 accept-edits 模式：它默认自己改文件、执行命令，不再确认":
+    "Antigravity CLI wurde weder der Modus plan noch accept-edits vorgegeben: Standardmäßig ändert es von sich aus Dateien und führt Befehle aus, ohne nachzufragen",
 };
 
 export default dict;

@@ -267,7 +267,7 @@ func builtin(e *Engine, v *Verdict, c *command, depth int) (Level, string, strin
 			return L2, "service.critical", "影响远程连接或防火墙的服务"
 		}
 		return L1, "builtin.change", "变更服务状态"
-	case "claude", "codex", "gemini", "dsh", "aider", "opencode", "qwen", "openclaw", "hermes":
+	case "claude", "codex", "gemini", "agy", "antigravity", "dsh", "aider", "opencode", "qwen", "openclaw", "hermes":
 		return ruleAIAgent(c)
 	case "npx", "bunx", "pnpx":
 		// 临时下载运行一个包：要是带着让 AI 助手跳过权限确认的开关，按高危处理；别的照旧（往下走）。
@@ -612,6 +612,8 @@ func ruleAIAgent(c *command) (Level, string, string) {
 //   - openclaw agent exec：默认能执行命令。只带一份 --config-override、里面的 tools.deny 含 group:runtime（整组禁掉命令执行）才算受限；
 //     不带 exec 的 openclaw agent 走网关，用的是网关的配置，看不出限制。
 //   - hermes chat / hermes -z：文件工具读写不分，也限制不到工作目录里。--toolsets 里只有联网查询这类工具集的才算受限。
+//   - agy（Antigravity CLI）：非交互运行时不指定模式就是 auto，自己改文件、自己在沙箱里跑命令。只有明写着一个 --mode、
+//     值是 plan 或 accept-edits，并且没带 --settings（它能把模式改回去）的才算受限。
 //
 // 其他子命令（看版本、改配置、管 MCP）不运行助手，不归这里管。
 func agentUnconfined(c *command) (Level, string, string) {
@@ -635,6 +637,30 @@ func agentUnconfined(c *command) (Level, string, string) {
 			}
 		}
 		return L2, "agent.unconfined", "OpenClaw 没有禁用命令执行就运行，等于让它在主机上随意执行命令"
+	case "agy", "antigravity":
+		// 子命令只能写在最前面；写在别处的同名词是提示词，不能当成子命令。
+		if len(c.args) > 0 && set("acp agent agents changelog conversations help install login logout mcp mic-serve models plugin plugins remote-control update usage --help --version")[c.args[0].text] {
+			return L0, "", ""
+		}
+		var modes []string
+		for i, a := range c.args {
+			switch {
+			case a.text == "--settings" || strings.HasPrefix(a.text, "--settings="):
+				return L2, "agent.unconfined", "Antigravity CLI 带着临时设置运行，无法确认它不会自己改文件、执行命令"
+			case a.text == "--mode":
+				next := ""
+				if i+1 < len(c.args) {
+					next = c.args[i+1].text
+				}
+				modes = append(modes, next)
+			case strings.HasPrefix(a.text, "--mode="):
+				modes = append(modes, strings.TrimPrefix(a.text, "--mode="))
+			}
+		}
+		if len(modes) == 1 && (modes[0] == "plan" || modes[0] == "accept-edits") {
+			return L0, "", ""
+		}
+		return L2, "agent.unconfined", "Antigravity CLI 没有指定 plan 或 accept-edits 模式：它默认自己改文件、执行命令，不再确认"
 	case "hermes":
 		if c.has("V", "version") || c.has("h", "help") {
 			return L0, "", ""
