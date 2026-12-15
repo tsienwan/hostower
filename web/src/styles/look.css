@@ -171,6 +171,9 @@ h1, h2, h3, .brand-name, .stat-value, .metric-val { letter-spacing: -0.022em; }
 .agent-face { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: #fff; font-size: 11.5px; font-weight: 700; flex: none; line-height: 1; text-align: center; font-variant-numeric: normal; letter-spacing: 0; text-box: trim-both cap alphabetic; }
 .agent-face.sm { width: 20px; height: 20px; font-size: 10.5px; }
 .agent-face.xs { width: 14px; height: 14px; font-size: 8.5px; margin-right: 4px; }
+/* 官方图标：和应用目录一样放在白底上，深浅两种主题下都看得清。 */
+.agent-face.logo { background: #fff; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08); }
+.agent-face.logo img, .agent-face.logo svg { display: block; width: 68%; height: 68%; object-fit: contain; }
 .agent-task { padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--r-sm); display: flex; flex-direction: column; gap: 8px; }
 .agent-task.running { border-color: color-mix(in srgb, #A855F7 45%, var(--border)); }
 .agent-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }

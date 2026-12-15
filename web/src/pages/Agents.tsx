@@ -1,10 +1,10 @@
 // Agent 协作：把同一个任务派给多台主机上的 AI 编程助手，并排看结果，再让其中一个汇总；
 // 上面的协作图实时画出塔台和各台主机之间正在发生的事（下发命令、分发文件、助手在思考、助手经由哪台网关调模型）。
 // 这一页没有自己的执行通道：派发和汇总都是请求，判级、审批、审计照常；图上的东西全部来自已有的数据。
-import { useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Bot, Check, ChevronDown, ChevronUp, Columns3, Eye, Play, Sigma, TriangleAlert } from "lucide-react";
-import { api, type AppInstalled, type HostApps, type HostEnv, type Preview, type Req } from "../api";
+import { api, type AppInstalled, type AppItem, type HostApps, type HostEnv, type Preview, type Req } from "../api";
 import { backAfterApproval, fail, useOutput, useStore } from "../store";
 import { Empty, LevelBadge, Modal, ago } from "../ui";
 import { PreviewPanel } from "../shared";
@@ -23,6 +23,27 @@ const agents: { id: AgentID; title: string; app?: string; letter: string; color:
   { id: "hermes", title: "Hermes Agent", app: "hermes-agent", letter: "H", color: "#8E6FD8", summary: false, task: true, unconfined: true },
   { id: "dsh", title: "DeepSeek Harness", app: "deepseek-harness", letter: "D", color: "#5786FE", summary: false, task: false },
 ];
+/** 应用名 → 目录里的官方图标（data: 地址）。目录还没取到时是空的，头像先显示字母。 */
+const Logos = createContext<Record<string, string>>({});
+
+/** 助手的头像：白底上放官方图标；目录里没有图标的退回彩色底加字母。 */
+function AgentFace({ id, size }: { id: AgentID; size?: "sm" | "xs" }) {
+  const logos = useContext(Logos);
+  const a = agents.find((g) => g.id === id)!;
+  const cls = "agent-face" + (size ? " " + size : "");
+  // Gemini CLI 不在应用目录里，图形内联在这里（Simple Icons 的 Google Gemini，CC0）。
+  if (id === "gemini") {
+    return (
+      <span className={cls + " logo"} aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="#8E75B2"><path d="M11.04 19.32Q12 21.51 12 24q0-2.49.93-4.68.96-2.19 2.58-3.81t3.81-2.55Q21.51 12 24 12q-2.49 0-4.68-.93a12.3 12.3 0 0 1-3.81-2.58 12.3 12.3 0 0 1-2.58-3.81Q12 2.49 12 0q0 2.49-.96 4.68-.93 2.19-2.55 3.81a12.3 12.3 0 0 1-3.81 2.58Q2.49 12 0 12q2.49 0 4.68.96 2.19.93 3.81 2.55t2.55 3.81" /></svg>
+      </span>
+    );
+  }
+  const logo = a.app ? logos[a.app] : undefined;
+  if (logo) return <span className={cls + " logo"} aria-hidden="true"><img src={logo} alt="" /></span>;
+  return <span className={cls} style={{ background: a.color }} aria-hidden="true">{a.letter}</span>;
+}
+
 const gateways: Record<string, { short: string; title: string }> = {
   litellm: { short: "LL", title: "LiteLLM" }, "new-api": { short: "NA", title: "New API" }, ollama: { short: "OL", title: "Ollama" },
 };
@@ -301,7 +322,7 @@ function TaskForm({ crews }: { crews: Record<string, HostCrew> }) {
         <div className="agent-picks" role="radiogroup" aria-label={t("AI 编程助手")}>
           {agents.filter((a) => a.task).map((a) => (
             <button key={a.id} role="radio" aria-checked={agent === a.id} className={"agent-pick" + (agent === a.id ? " on" : "")} onClick={() => setAgent(a.id)}>
-              <span className="agent-face" style={{ background: a.color }}>{a.letter}</span>{a.title}
+              <AgentFace id={a.id} />{a.title}
             </button>
           ))}
         </div>
@@ -367,7 +388,7 @@ function TaskCard({ r }: { r: Req }) {
   return (
     <div className={"agent-task" + (r.state === "running" ? " running" : "")}>
       <div className="row wrap" style={{ gap: 8 }}>
-        {meta && <span className="agent-face sm" style={{ background: meta.color }}>{meta.letter}</span>}
+        {meta && <AgentFace id={meta.id} size="sm" />}
         <Link to={`/requests/${r.id}`} className="ellipsis grow" style={{ fontWeight: 560, minWidth: 0 }}>{ts(r.intent)}</Link>
         <LevelBadge level={r.level} />
         <span className="muted" style={{ fontSize: 12 }}>{ago(r.createdAt)}</span>
@@ -459,7 +480,7 @@ function CrewTable({ crews, loading }: { crews: Record<string, HostCrew>; loadin
               return (
                 <tr key={h.name}>
                   <td className="mono"><Link to={`/hosts/${encodeURIComponent(h.name)}?tab=env`}>{h.name}</Link></td>
-                  <td>{c?.agents.length ? <div className="row wrap" style={{ gap: 4 }}>{c.agents.map((a) => { const m = agents.find((g) => g.id === a.id)!; return <span key={a.id} className="badge neutral"><span className="agent-face xs" style={{ background: m.color }}>{m.letter}</span>{m.title}{a.version ? " " + a.version : ""}</span>; })}</div> : <span className="muted">{loading && !c ? t("加载中…") : t("没有")}</span>}</td>
+                  <td>{c?.agents.length ? <div className="row wrap" style={{ gap: 4 }}>{c.agents.map((a) => { const m = agents.find((g) => g.id === a.id)!; return <span key={a.id} className="badge neutral"><AgentFace id={m.id} size="xs" />{m.title}{a.version ? " " + a.version : ""}</span>; })}</div> : <span className="muted">{loading && !c ? t("加载中…") : t("没有")}</span>}</td>
                   <td>{c?.agents.filter((a) => a.provider || a.model).map((a) => <div key={a.id} className="muted" style={{ fontSize: 12.5 }}>{agents.find((g) => g.id === a.id)!.title}{t("：")}{[a.provider, a.model].filter(Boolean).join(" · ")}{a.baseUrl && <span className="mono"> → {a.baseUrl}</span>}</div>)}</td>
                   <td>{c?.gateways.length ? c.gateways.map((g) => <span key={g.instance} className={"badge " + (g.running ? "ok" : "neutral")} style={{ marginRight: 4 }}>{gateways[g.app]?.title ?? g.app}{g.port ? ":" + g.port : ""}</span>) : <span className="muted">—</span>}</td>
                   <td className="num" style={{ textAlign: "right" }}>{mine.length || <span className="muted">0</span>}</td>
@@ -488,6 +509,15 @@ export function AgentsPage() {
     api.appsInstalledAll(names.split(",")).then((r) => { if (on) setInstalled(remember("apps:installed", r)); }).catch(() => {}).finally(() => on && setLoading(false));
     return () => { on = false; };
   }, [names]);
+  // 助手的官方图标跟着应用目录来（和“应用”页共用一份缓存）；取不到就显示字母。
+  const [catalog, setCatalog] = useState<AppItem[] | null>(() => cached<AppItem[]>("apps:catalog") ?? null);
+  useEffect(() => {
+    if (catalog) return;
+    let on = true;
+    api.apps().then((r) => { if (on) setCatalog(remember("apps:catalog", r.apps)); }).catch(() => {});
+    return () => { on = false; };
+  }, [catalog]);
+  const logos = useMemo(() => Object.fromEntries((catalog ?? []).filter((a) => a.logo).map((a) => [a.name, a.logo!])), [catalog]);
   // 只跟着主机名单和“已安装”变：主机的指标每隔几秒推一次，不必每次都重算。
   const crews = useMemo(() => {
     const m: Record<string, HostCrew> = {};
@@ -501,7 +531,7 @@ export function AgentsPage() {
   const tasks = requests.filter(isAgentReq).slice(0, 12);
   const [showAll, setShowAll] = useState(false);
   return (
-    <>
+    <Logos.Provider value={logos}>
       <div className="topbar"><h1>{t("Agent 协作")}</h1></div>
       <div className="content">
         <div className="page">
@@ -520,6 +550,6 @@ export function AgentsPage() {
           <CrewTable crews={crews} loading={loading} />
         </div>
       </div>
-    </>
+    </Logos.Provider>
   );
 }
