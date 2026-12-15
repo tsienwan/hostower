@@ -393,3 +393,80 @@ func TestAIConfigAgentContainers(t *testing.T) {
 		t.Error("没有 configure 的容器应用不该能配置模型")
 	}
 }
+
+// 密钥管理工具（1Password、Bitwarden Secrets Manager）：发布包是 zip；程序留在实例目录里，~/.local/bin 里是读令牌的启动脚本；
+// 令牌从标准输入写进 secret.env，命令里只有应用密钥的名字。
+func TestAIConfigVault(t *testing.T) {
+	c := catalog(t)
+	e := risk.New()
+	for name, env := range map[string]string{"1password-cli": "OP_SERVICE_ACCOUNT_TOKEN", "bitwarden-secrets": "BWS_ACCESS_TOKEN"} {
+		a, rec := aiRec(c, name, nil)
+		if a.AI == nil || !a.AI.Vault || a.AI.Login != "" {
+			t.Fatalf("%s 应是只配访问令牌的工具：%+v", name, a.AI)
+		}
+		bin := a.Bins()[0]
+		in, err := a.PlanInstall(name, nil, nil, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, s := range []string{`unzip -o -q "$f" ` + bin + ` -d "$a"`, `sha512sum`, `mv -f "$a/` + bin + `" "$a/bin/` + bin + `"`, `hostower-app ` + name, `exec "$a/bin/` + bin + `" "$@"`, `"$a/bin/` + bin + `" --version`} {
+			if !strings.Contains(in.Command, s) {
+				t.Errorf("%s 的安装命令里缺少 %q：\n%s", name, s, in.Command)
+			}
+		}
+		prov := a.AI.Providers[0].ID
+		p, err := a.PlanAIConfig(rec, AIConfig{Provider: prov, Secret: "vault-token"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if p.KeyEnv != env || p.KeyRef != "app/vault-token" || !p.Dotenv {
+			t.Errorf("%s 的令牌送法不对：%+v", name, p)
+		}
+		for _, s := range []string{`cat > "$a/secret.env"`, `> "$a/config.env"`, `exec "$a/bin/` + bin + `" "$@"`, `> "$a/config.json"`} {
+			if !strings.Contains(p.Command, s) {
+				t.Errorf("%s 的配置命令里缺少 %q：\n%s", name, s, p.Command)
+			}
+		}
+		if got := e.Classify(p.Command).Level; got != risk.L1 {
+			t.Errorf("%s 的配置命令应是 L1，得到 %s：%+v", name, got, e.Classify(p.Command).Findings)
+		}
+		// 没给令牌、填了模型：都拒绝。
+		if _, err := a.PlanAIConfig(rec, AIConfig{Provider: prov}); err == nil {
+			t.Errorf("%s：没选令牌应拒绝", name)
+		}
+		if _, err := a.PlanAIConfig(rec, AIConfig{Provider: prov, Secret: "vault-token", Model: "gpt-x"}); err == nil {
+			t.Errorf("%s：没有模型可以配置", name)
+		}
+		// 卸载：程序和令牌一起清空。
+		un, err := a.PlanUninstall(rec)
+		if err != nil || !strings.Contains(un, `/bin/`+bin+`"`) || !strings.Contains(un, `/secret.env"`) {
+			t.Errorf("%s 卸载时应清空程序和令牌：%v\n%s", name, err, un)
+		}
+	}
+	// Bitwarden 的服务器地址：欧盟云是预置的，自己部署的要填 https 地址；写进 config.env。
+	a, rec := aiRec(c, "bitwarden-secrets", nil)
+	p, err := a.PlanAIConfig(rec, AIConfig{Provider: "eu", Secret: "k"})
+	if err != nil || !strings.Contains(p.Command, `BWS_SERVER_URL=`) || !strings.Contains(p.Command, `vault.bitwarden.eu`) { // hygiene:allow 供应商公开的接口地址
+		t.Errorf("欧盟云应写服务器地址：%v\n%s", err, p.Command)
+	}
+	p, err = a.PlanAIConfig(rec, AIConfig{Provider: "custom", BaseURL: "https://vault.example.com", Secret: "k"})
+	if err != nil || !strings.Contains(p.Command, `https://vault.example.com`) {
+		t.Errorf("自己部署的应写服务器地址：%v", err)
+	}
+	if _, err := a.PlanAIConfig(rec, AIConfig{Provider: "custom", Secret: "k"}); err == nil {
+		t.Error("自己部署的没填地址应拒绝")
+	}
+	if p, _ := a.PlanAIConfig(rec, AIConfig{Provider: "us", Secret: "k"}); p == nil || strings.Contains(p.Command, "BWS_SERVER_URL") {
+		t.Error("默认的云不写服务器地址")
+	}
+	// 不带配置的单个程序（Antigravity）照旧直接放进 ~/.local/bin，用 tar 解包。
+	g, _ := c.Get("antigravity-cli")
+	in, _ := g.PlanInstall("antigravity-cli", nil, nil, "")
+	if !strings.Contains(in.Command, `tar -xzf`) || !strings.Contains(in.Command, `mv -f "$a/antigravity" "$b"`) || strings.Contains(in.Command, "hostower-app") {
+		t.Errorf("没有配置的单个程序不应包启动脚本：\n%s", in.Command)
+	}
+	// 密码库的命令行只装不配。
+	if w, _ := c.Get("bitwarden-cli"); w == nil || w.AI != nil || w.Type != TypeNpm {
+		t.Error("bitwarden-cli 应是不带配置的 npm 工具")
+	}
+}

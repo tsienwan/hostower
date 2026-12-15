@@ -30,6 +30,11 @@ const dict: Record<string, string> = {
   "大多数网关和自己部署的服务（vLLM、Ollama、LiteLLM 等）选 OpenAI Chat Completions。": "La plupart des passerelles et des serveurs auto-hébergés (vLLM, Ollama, LiteLLM, etc.) utilisent OpenAI Chat Completions.",
   "作为默认模型；运行时还可以在 dsh 里切换。": "Utilisé comme modèle par défaut ; vous pouvez en changer dans dsh.",
   "配置写进这个实例的数据卷，保存后就生效（OpenClaw 会重启一次容器）；API Key 不会出现在命令和审计里。订阅登录的凭据和别的设置不动。": "La configuration est écrite dans le volume de données de cette instance et prend effet dès l'enregistrement (OpenClaw redémarre son conteneur une fois) ; la clé API n'apparaît ni dans les commandes ni dans l'audit. Les identifiants de connexion par abonnement et les autres réglages ne sont pas modifiés.",
+  "访问令牌": "Jeton d’accès",
+  "配置访问令牌": "Configurer le jeton d’accès",
+  "装好后直接配置访问令牌，开箱即用": "Configurer le jeton d’accès dès l’installation, prêt à l’emploi",
+  "令牌存在塔台的凭据库里，执行时才写进主机上只有登录账号可读的文件；命令和审计里只有名字。": "Le jeton est conservé dans le coffre de la tour et écrit à l’exécution dans un fichier de l’hôte lisible par le seul compte de connexion ; commandes et audit n’en montrent que le nom.",
+  "令牌写进主机上只有登录账号可读的文件，下次运行时生效；它不会出现在命令和审计里。这台主机上用同一个账号运行的程序都能用它，所以只给这个令牌需要的权限。": "Le jeton est écrit dans un fichier de l’hôte lisible par le seul compte de connexion et prend effet à la prochaine exécution ; il n’apparaît ni dans les commandes ni dans l’audit. Tout programme exécuté sous le même compte sur cet hôte peut l’utiliser : ne donnez à ce jeton que les droits nécessaires.",
 };
 
 export default dict;

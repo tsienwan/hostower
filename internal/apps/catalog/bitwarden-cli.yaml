@@ -1,0 +1,23 @@
+apiVersion: hostower/v1
+kind: App
+name: bitwarden-cli
+version: 2026.11.2
+title: Bitwarden CLI
+category: 运维
+icon: shield
+summary: Bitwarden 密码库的命令行（bw）：在主机上读写你自己的密码库，也能连 Vaultwarden。
+description: 装进登录账号自己的目录（~/.hostower/npm），不用 sudo；系统里的 Node.js 不够新时自动装一份校验过的 Node.js。密码库要用主密码解锁，适合你自己在终端里用；要让 AI 助手无人值守地取密钥，装 Bitwarden Secrets Manager CLI。
+homepage: https://bitwarden.com/help/cli # hygiene:allow 项目的官方文档
+type: npm
+npm:
+  package: "@bitwarden/cli"
+  version: 2026.11.2
+  bins: [bw]
+  node: 22
+guide:
+  steps:
+    - 自己部署的（包括 Vaultwarden）先指定服务器：`bw config server https://你的地址`；用 bitwarden.eu 的账号写 `bw config server https://vault.bitwarden.eu`。
+    - 登录：`bw login`（按提示输入邮箱、主密码和两步验证码）。也可以用个人 API Key：先设置环境变量 `BW_CLIENTID`、`BW_CLIENTSECRET`，再运行 `bw login --apikey`。
+    - 解锁：`bw unlock` 会要主密码并打印一行 `export BW_SESSION="…"`，在当前终端里执行它；之后 `bw list items --search 名字`、`bw get password 条目名` 就能用。
+    - 解锁得到的会话只在这个终端里有效；用完运行 `bw lock`。不要把主密码写进文件交给 AI 助手：要让它自己取密钥，用 Bitwarden Secrets Manager CLI 或 1Password CLI 的令牌方式。
+notes: 在主机的终端里运行 bw login 登录、bw unlock 解锁；自己部署的先运行 bw config server 指定地址。

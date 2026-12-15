@@ -261,6 +261,15 @@ Apps mit Web-Panel (OpenList, Lumibox, 3x-ui, Uptime Kuma, Portainer, LiteLLM, O
 
 Die Panel-Adresse darf keinen Benutzernamen, kein Passwort und nichts nach `?` oder `#` enthalten – im Link der Schaltfläche landen also nie Zugangsdaten.
 
+### Wie können KI-Agenten auf einem Host Geheimnisse nutzen, ohne dass sie in Dateien stehen?
+
+Der App-Katalog enthält die Kommandozeilen von drei Geheimnisverwaltungen:
+
+- **1Password CLI (`op`)** und **Bitwarden Secrets Manager CLI (`bws`)**: gedacht für KI-Agenten und Skripte. Nach der Installation unter **Installiert** auf **Zugriffstoken einstellen** klicken und das Token eines 1Password-Dienstkontos oder eines Bitwarden-Maschinenkontos eintragen (es wird als App-Geheimnis gespeichert und erst bei der Ausführung in eine nur für das Login-Konto lesbare Datei auf dem Host geschrieben). Danach liefert `op read "op://Tresor/Eintrag/Feld"` bzw. `bws secret get GEHEIMNIS-ID` auf diesem Host den Wert ohne Anmeldung; sagen Sie dem Agenten „Geheimnisse mit diesem Befehl holen, nie in Dateien schreiben oder ausgeben“.
+- **Bitwarden CLI (`bw`)**: liest und bearbeitet Ihren eigenen Passwort-Tresor und funktioniert auch mit Vaultwarden. Er wird mit dem Master-Passwort entsperrt und passt daher für die eigene Nutzung im Terminal, nicht für unbeaufsichtigten Betrieb.
+
+Jedes Programm, das auf diesem Host unter demselben Konto läuft, kann das Token verwenden und alles lesen, was es sehen darf. Geben Sie dem Dienstkonto (Maschinenkonto) nur die nötigen Tresore (Projekte) mit Lesezugriff und widerrufen Sie es in 1Password oder Bitwarden, wenn Sie es nicht mehr brauchen. `op` und `bws` werden als zip veröffentlicht; auf dem Host muss `unzip` vorhanden sein.
+
 ### Was bedeuten „Eingeschränkt“ und „Nicht erreichbar“ auf der Seite „Umgebung“?
 
 **Umgebung** auf der Host-Seite und **Apps → Umgebung** senden von diesem Host aus eine Reihe rein lesender Anfragen und werten aus, wie die einzelnen Dienste antworten:

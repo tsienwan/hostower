@@ -261,6 +261,15 @@ Apps with a web panel (OpenList, Lumibox, 3x-ui, Uptime Kuma, Portainer, LiteLLM
 
 The panel address can't contain a user name, password or anything after `?` or `#`, so no credentials ever end up in the button's link.
 
+### How do I let AI agents on a host use secrets without writing them into files?
+
+The app catalog has the command-line tools of three secret managers:
+
+- **1Password CLI (`op`)** and **Bitwarden Secrets Manager CLI (`bws`)**: meant for AI agents and scripts. After installing, click **Configure access token** under **Installed** and enter the token of a 1Password service account or a Bitwarden machine account (saved as an app secret and written, only at run time, to a host file readable only by the login account). From then on, running `op read "op://vault/item/field"` or `bws secret get SECRET_ID` on that host returns the value with no sign-in; tell the agent to “fetch secrets with this command and never write them to files or print them”.
+- **Bitwarden CLI (`bw`)**: reads and writes your own password vault, and also works with Vaultwarden. It is unlocked with your master password, so it suits your own use in a terminal, not unattended use.
+
+Any program running as the same account on that host can use the token and read everything it can see. Give the service account (machine account) only the vaults (projects) it needs, with read-only access, and revoke it in 1Password or Bitwarden when you no longer use it. `op` and `bws` are published as zip files, so the host needs `unzip`.
+
 ### What do “Restricted” and “Unreachable” mean on the “Environment” page?
 
 **Environment** on the host page and **Apps → Environment** send a batch of read-only requests from this host and look at how each service answers:

@@ -40,6 +40,14 @@ const dict: Record<string, string> = {
   "第三方提供商要填模型名（作为默认模型）": "Drittanbieter brauchen einen Modellnamen (wird als Standardmodell verwendet)",
   "请选择接口协议": "Wählen Sie ein API-Protokoll",
   "容器应用装好后再在“已安装”里配置模型和 API Key": "Bei Container-Apps richten Sie Modell und API-Schlüssel nach der Installation unter „Installiert“ ein",
+  "1Password 服务账号": "1Password-Dienstkonto",
+  "Bitwarden 云（bitwarden.com）": "Bitwarden-Cloud (bitwarden.com)",
+  "Bitwarden 云（bitwarden.eu）": "Bitwarden-Cloud (bitwarden.eu)",
+  "自己部署的 Bitwarden": "Selbst gehostetes Bitwarden",
+  "在 1Password 里建一个服务账号，只给它要用到的保险库，把它的令牌存成应用密钥": "In 1Password ein Dienstkonto anlegen, ihm nur die benötigten Tresore geben und sein Token als App-Geheimnis speichern",
+  "在 Secrets Manager 里建一个机器账号，只给它要用到的项目，把它的访问令牌存成应用密钥": "Im Secrets Manager ein Maschinenkonto anlegen, ihm nur die benötigten Projekte geben und sein Zugriffstoken als App-Geheimnis speichern",
+  "这个工具没有模型可以配置": "Dieses Werkzeug hat kein Modell zum Einstellen",
+  "需要访问令牌：请选择一个应用密钥": "Ein Zugriffstoken ist nötig: ein App-Geheimnis wählen",
 };
 
 export default dict;

@@ -170,7 +170,7 @@ export function InstallDialog({ app, initialHost, onClose }: { app: AppItem; ini
       )}
       {isCliApp(app.type) ? (app.ai && (
         <>
-          <label className="check"><input type="checkbox" checked={withAI} onChange={(e) => setWithAI(e.target.checked)} />{t("装好后直接配置（API Key、模型供应商），开箱即用")}</label>
+          <label className="check"><input type="checkbox" checked={withAI} onChange={(e) => setWithAI(e.target.checked)} />{app.ai.vault ? t("装好后直接配置访问令牌，开箱即用") : t("装好后直接配置（API Key、模型供应商），开箱即用")}</label>
           {withAI && <AIConfigForm ai={app.ai} value={ai} onChange={setAI} known={known} onKnown={setKnown} />}
           {!withAI && app.ai.login && <span className="hint">{t("也可以装好后在“已安装”里配置，或者用订阅登录。")}</span>}
         </>)

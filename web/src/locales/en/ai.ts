@@ -30,6 +30,11 @@ const dict: Record<string, string> = {
   "大多数网关和自己部署的服务（vLLM、Ollama、LiteLLM 等）选 OpenAI Chat Completions。": "Most gateways and self-hosted servers (vLLM, Ollama, LiteLLM, etc.) use OpenAI Chat Completions.",
   "作为默认模型；运行时还可以在 dsh 里切换。": "Used as the default model; you can still switch in dsh.",
   "配置写进这个实例的数据卷，保存后就生效（OpenClaw 会重启一次容器）；API Key 不会出现在命令和审计里。订阅登录的凭据和别的设置不动。": "The configuration is written into this instance's data volume and takes effect once saved (OpenClaw restarts its container once); the API key never appears in commands or the audit log. Subscription sign-in credentials and other settings are left alone.",
+  "访问令牌": "Access token",
+  "配置访问令牌": "Configure access token",
+  "装好后直接配置访问令牌，开箱即用": "Configure the access token right after installing, ready to use",
+  "令牌存在塔台的凭据库里，执行时才写进主机上只有登录账号可读的文件；命令和审计里只有名字。": "The token is kept in the tower's credential store and written to a host file readable only by the login account at run time; commands and the audit log only show its name.",
+  "令牌写进主机上只有登录账号可读的文件，下次运行时生效；它不会出现在命令和审计里。这台主机上用同一个账号运行的程序都能用它，所以只给这个令牌需要的权限。": "The token is written to a host file readable only by the login account and takes effect on the next run; it never appears in commands or the audit log. Any program running as the same account on this host can use it, so give the token only the access it needs.",
 };
 
 export default dict;

@@ -609,7 +609,7 @@ export interface AppItem {
   /** 统一登录服务（Authelia）：“已安装”里多一个“统一登录”的设置。 */
   sso?: boolean;
   /** AI 命令行工具的配置方式：供应商预置、订阅登录命令。 */
-  ai?: { kind: string; login?: string; loginHint?: string; providers: AIProvider[] };
+  ai?: { kind: string; login?: string; loginHint?: string; providers: AIProvider[]; vault?: boolean };
   /** 升级说明；blockFrom 里的旧版本不能原地升级。 */
   upgrade?: { note?: string; blockFrom?: string[] };
   /** 项目主页或文档。 */

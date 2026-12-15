@@ -261,6 +261,15 @@ Les applications dotées d'un panneau web (OpenList, Lumibox, 3x-ui, Uptime Kuma
 
 L'adresse du panneau ne peut contenir ni identifiant, ni mot de passe, ni rien après `?` ou `#` : aucun identifiant ne se retrouve jamais dans le lien du bouton.
 
+### Comment laisser les agents IA d'un hôte utiliser des secrets sans les écrire dans des fichiers ?
+
+Le catalogue d'applications propose la ligne de commande de trois gestionnaires de secrets :
+
+- **1Password CLI (`op`)** et **Bitwarden Secrets Manager CLI (`bws`)** : destinés aux agents IA et aux scripts. Après l'installation, cliquez sur **Configurer le jeton d’accès** dans **Installées** et saisissez le jeton d'un compte de service 1Password ou d'un compte machine Bitwarden (enregistré comme secret d'application et écrit, à l'exécution seulement, dans un fichier de l'hôte lisible par le seul compte de connexion). Ensuite, `op read "op://coffre/élément/champ"` ou `bws secret get ID_DU_SECRET` lancé sur cet hôte renvoie la valeur sans connexion ; dites à l'agent de « récupérer les secrets avec cette commande, sans jamais les écrire dans un fichier ni les afficher ».
+- **Bitwarden CLI (`bw`)** : lit et modifie votre propre coffre de mots de passe, et fonctionne aussi avec Vaultwarden. Il se déverrouille avec votre mot de passe principal : il convient à un usage personnel dans un terminal, pas à un usage sans surveillance.
+
+Tout programme exécuté sous le même compte sur cet hôte peut utiliser le jeton et lire tout ce qu'il permet de voir. Ne donnez au compte de service (compte machine) que les coffres (projets) nécessaires, en lecture seule, et révoquez-le dans 1Password ou Bitwarden quand vous ne l'utilisez plus. `op` et `bws` sont publiés sous forme de fichiers zip : l'hôte doit disposer de `unzip`.
+
 ### Que signifient « Restreint » et « Injoignable » sur la page « Environnement » ?
 
 **Environnement**, sur la page de l'hôte, et **Applications → Environnement** envoient depuis cet hôte une série de requêtes en lecture seule et observent la réponse de chaque service :

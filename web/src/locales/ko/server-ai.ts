@@ -40,6 +40,14 @@ const dict: Record<string, string> = {
   "第三方提供商要填模型名（作为默认模型）": "서드파티 공급자는 모델 이름이 필요합니다(기본 모델로 사용)",
   "请选择接口协议": "API 프로토콜을 선택하세요",
   "容器应用装好后再在“已安装”里配置模型和 API Key": "컨테이너 앱은 설치가 끝난 뒤 \"설치됨\"에서 모델과 API 키를 설정하세요",
+  "1Password 服务账号": "1Password 서비스 계정",
+  "Bitwarden 云（bitwarden.com）": "Bitwarden 클라우드(bitwarden.com)",
+  "Bitwarden 云（bitwarden.eu）": "Bitwarden 클라우드(bitwarden.eu)",
+  "自己部署的 Bitwarden": "직접 호스팅하는 Bitwarden",
+  "在 1Password 里建一个服务账号，只给它要用到的保险库，把它的令牌存成应用密钥": "1Password에서 서비스 계정을 만들고 사용할 보관함만 허용한 뒤, 그 토큰을 앱 시크릿으로 저장하세요",
+  "在 Secrets Manager 里建一个机器账号，只给它要用到的项目，把它的访问令牌存成应用密钥": "Secrets Manager에서 머신 계정을 만들고 사용할 프로젝트만 허용한 뒤, 그 액세스 토큰을 앱 시크릿으로 저장하세요",
+  "这个工具没有模型可以配置": "이 도구에는 설정할 모델이 없습니다",
+  "需要访问令牌：请选择一个应用密钥": "액세스 토큰이 필요합니다. 앱 시크릿을 선택하세요",
 };
 
 export default dict;

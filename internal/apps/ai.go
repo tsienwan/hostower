@@ -105,6 +105,23 @@ var aiProviders = map[string][]Provider{
 	},
 }
 
+// 密钥管理工具（1Password、Bitwarden Secrets Manager）的命令行：没有模型，要配的是访问令牌（和服务器地址）。
+// 做法和上面一样：令牌写进 secret.env，启动脚本运行时带上，所以这台主机上的 AI 助手直接运行 op、bws 就能取值，
+// 自己的环境里不用有令牌。
+func init() {
+	aiProviders["op"] = []Provider{
+		{ID: "service-account", Title: "1Password 服务账号", KeyEnv: "OP_SERVICE_ACCOUNT_TOKEN", Key: "required", Note: "在 1Password 里建一个服务账号，只给它要用到的保险库，把它的令牌存成应用密钥"},
+	}
+	aiProviders["bws"] = []Provider{
+		{ID: "us", Title: "Bitwarden 云（bitwarden.com）", KeyEnv: "BWS_ACCESS_TOKEN", Key: "required", Note: "在 Secrets Manager 里建一个机器账号，只给它要用到的项目，把它的访问令牌存成应用密钥"},
+		{ID: "eu", Title: "Bitwarden 云（bitwarden.eu）", BaseURL: "https://vault.bitwarden.eu", KeyEnv: "BWS_ACCESS_TOKEN", Key: "required"}, // hygiene:allow 供应商公开的接口地址
+		{ID: "custom", Title: "自己部署的 Bitwarden", KeyEnv: "BWS_ACCESS_TOKEN", Key: "required", Custom: true},
+	}
+}
+
+// vaultKinds 是密钥管理工具的配置方式：值是服务器地址用的变量名（空表示这个工具不认服务器地址）。
+var vaultKinds = map[string]string{"op": "", "bws": "BWS_SERVER_URL"}
+
 // OpenClaw 和 Hermes Agent 是通用的 Agent 框架，配置写在它们自己的目录里（~/.openclaw、~/.hermes），
 // 网关进程、消息通道也都读那里，所以不另起目录、不包启动脚本：设置用它们自己的配置命令合并进去（别的设置不动），
 // API Key 合并进它们自己的 .env（只有登录账号可读），同样从标准输入来。
@@ -160,6 +177,8 @@ var agentContainers = map[string]struct {
 type AIView struct {
 	Configure
 	Providers []Provider `json:"providers"`
+	// Vault 为真表示这是密钥管理工具：没有模型，要配的是访问令牌。
+	Vault bool `json:"vault,omitempty"`
 }
 
 // AIConfig 是一次配置。Secret 是应用密钥的名字：空表示 API Key 不变。
@@ -192,7 +211,8 @@ func (a *App) aiView() *AIView {
 	if a.Configure == nil {
 		return nil
 	}
-	return &AIView{Configure: *a.Configure, Providers: aiProviders[a.Configure.Kind]}
+	_, vault := vaultKinds[a.Configure.Kind]
+	return &AIView{Configure: *a.Configure, Providers: aiProviders[a.Configure.Kind], Vault: vault}
 }
 
 func findProvider(kind, id string) (Provider, bool) {
@@ -243,6 +263,9 @@ func (a *App) PlanAIConfig(rec Record, c AIConfig) (*AIPlan, error) {
 		}
 		base = c.BaseURL
 	}
+	if _, vault := vaultKinds[kind]; vault && (c.Model != "" || c.SmallModel != "") {
+		return nil, errors.New("这个工具没有模型可以配置")
+	}
 	for _, m := range []string{c.Model, c.SmallModel} {
 		if m != "" && !aiModelRe.MatchString(m) {
 			return nil, fmt.Errorf("模型名 %q 的格式不对", m)
@@ -288,7 +311,7 @@ func (a *App) PlanAIConfig(rec Record, c AIConfig) (*AIPlan, error) {
 		}
 	case "openclaw":
 		keyEnv = agentKeyEnv
-	case "hermes":
+	case "hermes", "op", "bws":
 		keyEnv = p.KeyEnv
 	}
 	keepKey := false
@@ -299,6 +322,9 @@ func (a *App) PlanAIConfig(rec Record, c AIConfig) (*AIPlan, error) {
 		plan.KeyEnv, plan.KeyRef, plan.Dotenv = keyEnv, "app/"+c.Secret, dotenv
 		plan.Params["secret"], plan.Params["key_env"] = c.Secret, keyEnv
 	case p.Key == "required" && !sameKey:
+		if _, vault := vaultKinds[kind]; vault {
+			return nil, errors.New("需要访问令牌：请选择一个应用密钥")
+		}
 		return nil, errors.New("这个供应商需要 API Key：请选择一个应用密钥")
 	case sameKey:
 		keepKey = true // 沿用主机上已有的 Key
@@ -328,6 +354,10 @@ func (a *App) PlanAIConfig(rec Record, c AIConfig) (*AIPlan, error) {
 		env = append(env, `DSH_HOME="$HOME/.hostower/apps/`+inst+`/home"`, envFileLine("DSH_TELEMETRY_DISABLED", "1"))
 		if base != "" && !dshRoute {
 			env = append(env, envFileLine("DEEPSEEK_BASE_URL", base))
+		}
+	case "op", "bws":
+		if v := vaultKinds[kind]; v != "" && base != "" {
+			env = append(env, envFileLine(v, base))
 		}
 	}
 	if p.Custom && len(p.APIs) > 0 {
@@ -425,7 +455,11 @@ func (a *App) PlanAIConfig(rec Record, c AIConfig) (*AIPlan, error) {
 		w(`CODEX_HOME="$a/home" PATH="$P" "$HOME/.hostower/npm/bin/codex" login --with-api-key || exit 1; `)
 	}
 	// 启动脚本：老版本装的脚本不读配置，这里一并改成新的。
-	w(wrapperScript(inst, rec.Bins))
+	binDir := npmBinDir
+	if a.Type == TypeBinary {
+		binDir = `$a/bin`
+	}
+	w(wrapperScript(inst, rec.Bins, binDir))
 	cfg, _ := json.Marshal(struct {
 		Instance string            `json:"instance"`
 		Config   map[string]string `json:"config"`
@@ -558,9 +592,13 @@ func yamlString(s string) string {
 // tomlString 把校验过的值写成 TOML 字符串（值里没有引号和反斜杠，前面的校验保证了）。
 func tomlString(s string) string { return `"` + s + `"` }
 
+// npmBinDir 是 npm 装的命令所在的目录。
+const npmBinDir = `$HOME/.hostower/npm/bin`
+
 // wrapperScript 渲染（覆盖）命令行工具的启动脚本：读 config.env、secret.env，用装时选的 Node.js，再运行真正的程序。
 // 脚本内容是固定的，不含任何配置值；不是 Hostower 装的同名文件不动。
-func wrapperScript(inst string, bins []string) string {
+// dir 是真正的程序所在的目录（脚本里可以用 $a 指实例目录）。
+func wrapperScript(inst string, bins []string, dir string) string {
 	var b strings.Builder
 	for _, bin := range bins {
 		if !binRe.MatchString(bin) {
@@ -572,7 +610,7 @@ func wrapperScript(inst string, bins []string) string {
 			`a="$HOME/.hostower/apps/` + inst + `"`,
 			`set -a; [ -r "$a/config.env" ] && . "$a/config.env"; [ -r "$a/secret.env" ] && . "$a/secret.env"; set +a`,
 			`nb=; [ -r "$a/nodebin" ] && read -r nb < "$a/nodebin"; [ -n "$nb" ] && PATH="$nb:$PATH"`,
-			`exec "$HOME/.hostower/npm/bin/` + bin + `" "$@"`,
+			`exec "` + dir + `/` + bin + `" "$@"`,
 		}
 		f := `"$HOME/.local/bin/` + bin + `"`
 		b.WriteString(`mkdir -p "$HOME/.local/bin"; if [ ! -e ` + f + ` ] || grep -q 'hostower-app ` + inst + `' ` + f + ` 2>/dev/null; then printf '%s\n'`)

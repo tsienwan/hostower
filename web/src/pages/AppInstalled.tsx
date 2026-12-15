@@ -187,7 +187,7 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
                               ? <button className="btn ghost icon sm" title={t("停止")} aria-label={t("停止")} onClick={() => run("stop", [r.key])}><Square /></button>
                               : <button className="btn ghost icon sm" title={t("启动")} aria-label={t("启动")} onClick={() => run("start", [r.key])}><Play /></button>)}
                             {r.type === "compose" && !r.movedTo && <button className="btn ghost icon sm" title={t("重启")} aria-label={t("重启")} onClick={() => run("restart", [r.key])}><RotateCw /></button>}
-                            {r.known && (r.type === "compose" || app?.ai) && <button className="btn ghost icon sm" title={isCliApp(r.type) ? t("配置 API Key 和模型") : t("修改设置")} aria-label={t("修改设置")} onClick={() => setConfiguring({ host: r.host, instance: r.instance })}><Settings2 /></button>}
+                            {r.known && (r.type === "compose" || app?.ai) && <button className="btn ghost icon sm" title={app?.ai?.vault ? t("配置访问令牌") : isCliApp(r.type) ? t("配置 API Key 和模型") : t("修改设置")} aria-label={t("修改设置")} onClick={() => setConfiguring({ host: r.host, instance: r.instance })}><Settings2 /></button>}
                             {r.known && r.type === "compose" && app?.ai && <button className="btn ghost icon sm" title={t("配置 API Key 和模型")} aria-label={t("配置 API Key 和模型")} onClick={() => setConfiguring({ host: r.host, instance: r.instance, ai: true })}><Bot /></button>}
                             {r.known && app?.sso && <button className="btn ghost icon sm" title={t("统一登录：登录要求、Passkey、接入的应用")} aria-label={t("统一登录")} onClick={() => setSSO({ host: r.host, instance: r.instance })}><ShieldCheck /></button>}
                             {r.known && app?.ai?.login && <Link className="btn ghost icon sm" title={t("订阅登录")} aria-label={t("订阅登录")} to={loginLink(r.host, r.app, r.instance)}><KeyRound /></Link>}
@@ -381,7 +381,9 @@ export function AppConfigureDialog({ host, instance, ai: aiMode, onClose }: { ho
               <div className="hint">{isAI
                 ? app.type === "compose"
                   ? t("配置写进这个实例的数据卷，保存后就生效（OpenClaw 会重启一次容器）；API Key 不会出现在命令和审计里。订阅登录的凭据和别的设置不动。")
-                  : t("配置写进主机上只有登录账号可读的文件，下次运行时生效；API Key 不会出现在命令和审计里。不碰你自己的配置目录。")
+                  : app.ai?.vault
+                    ? t("令牌写进主机上只有登录账号可读的文件，下次运行时生效；它不会出现在命令和审计里。这台主机上用同一个账号运行的程序都能用它，所以只给这个令牌需要的权限。")
+                    : t("配置写进主机上只有登录账号可读的文件，下次运行时生效；API Key 不会出现在命令和审计里。不碰你自己的配置目录。")
                 : t("按新设置重新生成 compose 文件，只重建设置变了的容器；数据目录不动，仍由应用市场管理。")}</div>
             </div>
           </div>

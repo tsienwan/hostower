@@ -134,8 +134,9 @@ type Script struct {
 	Uninstall []string `yaml:"uninstall" json:"-"`
 }
 
-// Binary 描述一个上游直接发布单个程序的命令行工具：每个平台一个固定版本的压缩包，地址和 SHA-512 都写在目录里，
+// Binary 描述一个上游直接发布单个程序的命令行工具：每个平台一个固定版本的压缩包（tar.gz 或 zip），地址和 SHA-512 都写在目录里，
 // 所以只能装目录里的版本。程序放进 ~/.local/bin/<bins[0]>；上游的程序自己会在后台更新时，那是它自己的行为。
+// 清单里有 configure 的（要带访问令牌运行）：程序留在实例目录的 bin 里，~/.local/bin 里放读配置的启动脚本。
 type Binary struct {
 	Bins []string `yaml:"bins" json:"bins"`
 	// Member 是压缩包里那个程序的文件名。
@@ -205,8 +206,8 @@ var (
 	scriptHomeRe = regexp.MustCompile(`^\.?[A-Za-z0-9_-]+(/[A-Za-z0-9._-]+)*$`)
 	sha256Re     = regexp.MustCompile(`^[0-9a-f]{64}$`)
 	sha512Re     = regexp.MustCompile(`^[0-9a-f]{128}$`)
-	// 单个程序的发布包：https 地址、tar.gz，只能是不需要引号的写法。
-	binaryURLRe    = regexp.MustCompile(`^https://[A-Za-z0-9.-]+/[A-Za-z0-9._/-]+\.tar\.gz$`)
+	// 单个程序的发布包：https 地址、tar.gz 或 zip，只能是不需要引号的写法。
+	binaryURLRe    = regexp.MustCompile(`^https://[A-Za-z0-9.-]+/[A-Za-z0-9._/-]+\.(tar\.gz|zip)$`)
 	binaryMemberRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
 	scriptLibRe    = regexp.MustCompile(`^lib[a-z0-9_+-]+\.so(\.[0-9]+)*$`)
 	// VersionRe 是 npm 工具能换成的版本：具体版本号或 latest。
@@ -425,7 +426,7 @@ func Parse(data []byte) (*App, error) {
 		seen := map[string]bool{}
 		for _, b := range bn.Builds {
 			if !binaryPlatforms[b.Platform] || seen[b.Platform] || !binaryURLRe.MatchString(b.URL) || !sha512Re.MatchString(b.SHA512) {
-				return nil, fmt.Errorf("平台 %q 的发布包要有不重复的平台名、https 的 tar.gz 地址和 SHA-512", b.Platform)
+				return nil, fmt.Errorf("平台 %q 的发布包要有不重复的平台名、https 的 tar.gz 或 zip 地址和 SHA-512", b.Platform)
 			}
 			seen[b.Platform] = true
 		}
@@ -883,7 +884,7 @@ func npmInstall(a *App, inst, version string, rec Record) string {
 	// 标准输入可能带着 API Key（安装时顺带配置）：npm 和它的安装脚本一律不读标准输入。
 	w(`PATH="$P" npm install -g --prefix "$d/npm" --no-fund --no-audit ` + snippet.Quote(a.Npm.Package+"@"+version) + ` </dev/null || exit 1; `)
 	w(`mkdir -p "$d/apps/` + inst + `" || exit 1; printf '%s\n' "$nb" > "$d/apps/` + inst + `/nodebin"; `)
-	w(wrapperScript(inst, a.Npm.Bins))
+	w(wrapperScript(inst, a.Npm.Bins, npmBinDir))
 	// 记下实际装上的版本（装的是 latest 时尤其要紧：检测更新靠它）。
 	rec.Version = "@@VERSION@@"
 	format := strings.ReplaceAll(strings.ReplaceAll(recordJSON(rec), "%", "%%"), "@@VERSION@@", "%s") + `\n`
@@ -935,7 +936,7 @@ func binaryInstall(a *App, inst string, rec Record) string {
 	var b strings.Builder
 	w := func(s string) { b.WriteString(s) }
 	w(`umask 022; d="$HOME/.hostower"; a="$d/apps/` + inst + `"; b="$HOME/.local/bin/` + bn.Bins[0] + `"; `)
-	w(`for c in curl tar sha512sum; do command -v "$c" >/dev/null 2>&1 || { echo "hostower: 需要 $c 才能安装"; exit 3; }; done; `)
+	w(`for c in curl sha512sum; do command -v "$c" >/dev/null 2>&1 || { echo "hostower: 需要 $c 才能安装"; exit 3; }; done; `)
 	w(`if [ -e "$b" ] && [ ! -d "$a" ]; then echo 'hostower: 这台主机上已经有一份不是 Hostower 装的 ` + a.Title + `（~/.local/bin/` + bn.Bins[0] + `），没有动它'; exit 3; fi; `)
 	w(`case "$(uname -m)" in x86_64|amd64) m=linux-amd64;; aarch64|arm64) m=linux-arm64;; *) echo 'hostower: 不支持这种 CPU 架构'; exit 3;; esac; `)
 	w(`if [ -e /lib/ld-musl-x86_64.so.1 ] || [ -e /lib/ld-musl-aarch64.so.1 ]; then m="$m-musl"; fi; `)
@@ -944,14 +945,24 @@ func binaryInstall(a *App, inst string, rec Record) string {
 		w(x.Platform + `) u=` + x.URL + `; h=` + x.SHA512 + `;; `)
 	}
 	w(`*) echo "hostower: ` + a.Title + ` 没有 $m 平台的版本"; exit 3;; esac; `)
-	w(`mkdir -p "$d/cache" "$a" "$HOME/.local/bin" || exit 1; f="$d/cache/` + inst + `.tar.gz"; `)
+	w(`mkdir -p "$d/cache" "$a" "$HOME/.local/bin" || exit 1; f="$d/cache/` + inst + `.pkg"; `)
 	w(`curl -fsSL -m 600 -o "$f" "$u" || { echo 'hostower: 下载失败'; exit 3; }; `)
 	w(`[ "$(sha512sum "$f" | cut -d ' ' -f 1)" = "$h" ] || { echo 'hostower: 发布包校验失败'; exit 3; }; `)
-	w(`tar -xzf "$f" -C "$a" ` + bn.Member + ` || exit 3; : > "$f"; `)
-	w(`chmod 755 "$a/` + bn.Member + `" && mv -f "$a/` + bn.Member + `" "$b" || exit 1; `)
+	// 按地址的后缀解包：只解出那一个程序。
+	w(`case "$u" in *.zip) command -v unzip >/dev/null 2>&1 || { echo 'hostower: 需要 unzip 才能安装'; exit 3; }; unzip -o -q "$f" ` + bn.Member + ` -d "$a" || exit 3;; `)
+	w(`*) command -v tar >/dev/null 2>&1 || { echo 'hostower: 需要 tar 才能安装'; exit 3; }; tar -xzf "$f" -C "$a" ` + bn.Member + ` || exit 3;; esac; : > "$f"; `)
+	run := `"$b"`
+	if a.Configure != nil {
+		// 要带访问令牌运行的工具：程序留在实例目录里，~/.local/bin 里是读 config.env、secret.env 的启动脚本。
+		run = `"$a/bin/` + bn.Bins[0] + `"`
+		w(`mkdir -p "$a/bin" && chmod 755 "$a/` + bn.Member + `" && mv -f "$a/` + bn.Member + `" ` + run + ` || exit 1; `)
+		w(wrapperScript(inst, bn.Bins, `$a/bin`))
+	} else {
+		w(`chmod 755 "$a/` + bn.Member + `" && mv -f "$a/` + bn.Member + `" "$b" || exit 1; `)
+	}
 	rec.Version = "@@VERSION@@"
 	format := strings.ReplaceAll(strings.ReplaceAll(recordJSON(rec), "%", "%%"), "@@VERSION@@", "%s") + `\n`
-	w(`iv="$("$b" --version 2>/dev/null </dev/null | grep -o '[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*' | head -n 1)"; `)
+	w(`iv="$(` + run + ` --version 2>/dev/null </dev/null | grep -o '[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*' | head -n 1)"; `)
 	w(`[ -n "$iv" ] || iv=` + snippet.Quote(a.Version) + `; `)
 	w(`printf ` + snippet.Quote(format) + ` "$iv" > "$a/app.json"; `)
 	w(`echo "hostower: 已安装 ` + a.Title + ` $iv"; `)
@@ -968,6 +979,10 @@ func (a *App) PlanUninstall(rec Record) (string, error) {
 	if a.Type == TypeBinary {
 		bin := a.Binary.Bins[0]
 		c := `d="$HOME/.hostower"; f="$HOME/.local/bin/` + bin + `"; [ ! -e "$f" ] || { : > "$f"; mv -f "$f" "$d/apps/` + rec.Instance + `/` + bin + `.removed"; }; `
+		if a.Configure != nil {
+			// 程序在实例目录里，访问令牌在 secret.env 里：一起清空。
+			c += `for x in "$d/apps/` + rec.Instance + `/bin/` + bin + `" "$d/apps/` + rec.Instance + `/secret.env"; do [ ! -e "$x" ] || : > "$x"; done; `
+		}
 		c += `mv -f "$d/apps/` + rec.Instance + `/app.json" "$d/apps/` + rec.Instance + `/removed.json"`
 		return c, nil
 	}

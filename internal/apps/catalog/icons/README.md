@@ -1,6 +1,6 @@
 # 应用图标
 
-这里的图标来自 [Simple Icons](https://github.com/simple-icons/simple-icons) 16.38.0、16.39.0（CC0-1.0），
+这里的图标来自 [Simple Icons](https://github.com/simple-icons/simple-icons) 16.38.0、16.39.0、16.41.0（CC0-1.0），
 填上了各自品牌的主色，编进可执行文件，页面上用 `data:` 地址显示，不从任何外部地址加载。
 
 | 文件 | 品牌 | 颜色 |
@@ -15,6 +15,8 @@
 | ollama.svg | Ollama | #000000 |
 | n8n.svg | n8n | #FF91AC |
 | new-api.svg | New API | #A39AE6 |
+| 1password-cli.svg | 1Password | #145FE4 |
+| bitwarden-secrets.svg、bitwarden-cli.svg | Bitwarden | #175DDC |
 
 下面三个图标取自各项目自己的仓库，按仓库的许可使用：
 

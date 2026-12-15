@@ -30,6 +30,11 @@ const dict: Record<string, string> = {
   "大多数网关和自己部署的服务（vLLM、Ollama、LiteLLM 等）选 OpenAI Chat Completions。": "Die meisten Gateways und selbst betriebenen Server (vLLM, Ollama, LiteLLM usw.) nutzen OpenAI Chat Completions.",
   "作为默认模型；运行时还可以在 dsh 里切换。": "Wird als Standardmodell verwendet; in dsh können Sie weiterhin wechseln.",
   "配置写进这个实例的数据卷，保存后就生效（OpenClaw 会重启一次容器）；API Key 不会出现在命令和审计里。订阅登录的凭据和别的设置不动。": "Die Konfiguration wird in das Daten-Volume dieser Instanz geschrieben und gilt, sobald sie gespeichert ist (OpenClaw startet seinen Container einmal neu); der API-Schlüssel erscheint weder in Befehlen noch im Audit. Anmeldedaten aus der Abo-Anmeldung und andere Einstellungen bleiben unberührt.",
+  "访问令牌": "Zugriffstoken",
+  "配置访问令牌": "Zugriffstoken einstellen",
+  "装好后直接配置访问令牌，开箱即用": "Zugriffstoken gleich nach der Installation einstellen, sofort einsatzbereit",
+  "令牌存在塔台的凭据库里，执行时才写进主机上只有登录账号可读的文件；命令和审计里只有名字。": "Das Token liegt im Zugangsdatenspeicher des Towers und wird erst bei der Ausführung in eine nur für das Login-Konto lesbare Datei auf dem Host geschrieben; Befehle und Audit zeigen nur den Namen.",
+  "令牌写进主机上只有登录账号可读的文件，下次运行时生效；它不会出现在命令和审计里。这台主机上用同一个账号运行的程序都能用它，所以只给这个令牌需要的权限。": "Das Token wird in eine nur für das Login-Konto lesbare Datei auf dem Host geschrieben und gilt ab dem nächsten Start; in Befehlen und im Audit taucht es nicht auf. Jedes Programm, das auf diesem Host unter demselben Konto läuft, kann es verwenden – geben Sie dem Token daher nur die nötigen Rechte.",
 };
 
 export default dict;
