@@ -18,7 +18,7 @@ import (
 	"github.com/tsienwan/hostower/internal/snippet"
 )
 
-// Agent 任务：把同一个任务交给若干台主机上的 AI 编程助手（Claude Code、Codex、Gemini CLI、OpenClaw、Hermes Agent）各自去做，
+// Agent 任务：把同一个任务交给若干台主机上的 AI 编程助手（Claude Code、Codex、Antigravity CLI、OpenClaw、Hermes Agent）各自去做，
 // 再让其中一台上的助手把各台的结果汇总。都没有自己的执行通道：
 //   - 派发是一个多主机的命令请求（每台主机上运行一次非交互的助手），判级、审批、审计照常；
 //   - 汇总是一个单主机的命令请求，各台的输出先暂存成一个文件，从标准输入送给助手（和上传文件同一条路）。
@@ -55,12 +55,14 @@ var agentSpecs = map[string]agentSpec{
 		}
 		return agentPath + "codex exec --skip-git-repo-check --sandbox " + mode + " " + snippet.Quote(p)
 	}},
-	"gemini": {title: "Gemini CLI", summary: true, run: func(p string, write bool) string {
-		c := agentPath + "gemini -p " + snippet.Quote(p)
+	// agy 非交互运行时不指定模式就是 auto（自己改文件、自己跑命令），所以两种情况都明写模式：
+	// 只读用 plan（只调查、出方案），允许修改用 accept-edits（只放开工作目录里的修改，命令仍要确认，非交互时就是拒绝）。
+	"agy": {title: "Antigravity CLI", run: func(p string, write bool) string {
+		mode := "plan"
 		if write {
-			c += " --approval-mode auto_edit"
+			mode = "accept-edits"
 		}
-		return c
+		return agentPath + "agy -p " + snippet.Quote(p) + " --mode " + mode
 	}},
 	"openclaw": {title: "OpenClaw", run: func(p string, write bool) string {
 		deny := `["group:runtime","write","edit","apply_patch"]`

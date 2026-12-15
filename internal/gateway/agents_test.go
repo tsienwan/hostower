@@ -52,6 +52,18 @@ func TestAgentTaskAndSummary(t *testing.T) {
 		t.Fatalf("允许改文件时应该带 acceptEdits：%s", w.Body.String())
 	}
 
+	// Antigravity CLI 不写模式就是 auto（自己改文件、跑命令），所以只读和允许修改都要明写模式，等级才是变更而不是高危。
+	for mode, write := range map[string]bool{"--mode plan": false, "--mode accept-edits": true} {
+		w = call(task, map[string]any{"agent": "agy", "hosts": []string{"web-1"}, "dir": "/srv/app", "prompt": "看看", "write": write, "preview": true})
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &pv) != nil || pv.Level != risk.L1 || !strings.Contains(pv.Targets[0].Command, "agy -p ") || !strings.HasSuffix(pv.Targets[0].Command, mode) {
+			t.Fatalf("Antigravity CLI（write=%v）：%d %s", write, w.Code, w.Body.String())
+		}
+	}
+	// Gemini CLI 已经换成 Antigravity CLI，不再能派。
+	if w := call(task, map[string]any{"agent": "gemini", "hosts": []string{"web-1"}, "dir": "/srv/app", "prompt": "看看", "preview": true}); w.Code == 200 {
+		t.Fatal("gemini 不应该还能派任务")
+	}
+
 	// 提交、批准、执行完。
 	w = call(task, map[string]any{"agent": "claude", "hosts": []string{"web-1", "web-2"}, "dir": "/srv/app", "prompt": "看看这台主机的负载"})
 	var res struct{ Requests []*kernel.Request }

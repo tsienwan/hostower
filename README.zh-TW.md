@@ -42,7 +42,7 @@
 | 操作 | 執行命令並串流輸出；批次、輪流、預演、遇錯停止；參數化 Snippet；互動終端機（按高風險核准、全程錄製）；檔案瀏覽、搜尋、預覽、編輯、上傳、下載；把檔案分發到多台主機，按檔名規則從多台主機收集檔案 |
 | 容器與應用 | 容器和映像檔管理、按映像檔部署或更新、映像檔倉庫登入；應用目錄（Docker Compose 應用和 npm 命令列工具，含 OpenList、LiteLLM、Open WebUI、Ollama 等），安裝好後給出存取位址、初始帳號和上手步驟；偵測每台主機的出口 IP（IPv4 和 IPv6 分開）類型和風險分數、AI 服務把它當成哪個區和風險控管訊號、能不能用 OpenAI、Claude、Gemini 等模型介面、Google、YouTube、Netflix 等網站能不能開啟和在哪個區、安裝了哪些 AI 命令列工具；沒有 Docker 時可以從頁面上發起安裝 |
 | 網路 | 防火牆（ufw / firewalld，不把自己鎖在外面）；Caddy 或 Nginx 站台（反向代理、靜態目錄、跳轉，自動 HTTPS），安裝、解除安裝和使用指南；憑證續期；Fail2ban；Tailscale 和 WireGuard 的安裝、組網和解除安裝，一鍵連接兩台主機，測 IPv4、IPv6 哪條線路更好，連好後把主機改為經隧道連線 |
-| Agent 協作 | 把同一個任務派給多台主機上的 Claude Code、Codex CLI、Gemini CLI、OpenClaw、Hermes Agent，並排比較結果，再讓其中一個彙整；協作圖即時顯示下發的操作、正在思考的助手和經由閘道的模型呼叫 |
+| Agent 協作 | 把同一個任務派給多台主機上的 Claude Code、Codex CLI、Antigravity CLI、OpenClaw、Hermes Agent，並排比較結果，再讓其中一個彙整；協作圖即時顯示下發的操作、正在思考的助手和經由閘道的模型呼叫 |
 | MCP 入口 | Claude Code、Codex、OpenClaw、Hermes Agent 這類 AI 助手用所有者簽發的權杖透過 MCP 連進來：列主機、看指標、預估等級、提交指令、查結果；請求照常判級，L1、L2 由人在網頁上核准，AI 不能核准 |
 | 憑據 | SSH 憑據、映像檔倉庫、應用密鑰集中保存，以信封加密；任何地方都只出現 `ref:<名稱>` |
 | 稽核 | 雜湊鏈、資料庫觸發器防竄改、JSONL 檔案副本、離線驗證；可選的封存後清理 |

@@ -847,7 +847,7 @@ var SimAgentDelay = 1100 * time.Millisecond
 
 // simAgentRun 报告一条命令是不是在非交互地运行某个 AI 编程助手（gateway 的 agentSpecs 渲染的那几种写法）。
 func simAgentRun(cmd string) bool {
-	for _, m := range []string{" claude -p ", " codex exec ", " gemini -p ", " openclaw agent exec ", " hermes chat "} {
+	for _, m := range []string{" claude -p ", " codex exec ", " agy -p ", " openclaw agent exec ", " hermes chat "} {
 		if strings.Contains(cmd, m) {
 			return true
 		}

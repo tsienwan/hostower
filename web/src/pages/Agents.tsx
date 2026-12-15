@@ -13,12 +13,12 @@ import { ts, useT } from "../i18n";
 import { HostPicker } from "./FileSync";
 import { afterSubmit } from "../quick";
 
-type AgentID = "claude" | "codex" | "gemini" | "dsh" | "openclaw" | "hermes";
+type AgentID = "claude" | "codex" | "agy" | "dsh" | "openclaw" | "hermes";
 // unconfined：没有只读模式的助手（文件工具读写不分、限制不到工作目录里），派给它的任务固定按高危审批。
 const agents: { id: AgentID; title: string; app?: string; letter: string; color: string; summary: boolean; task: boolean; unconfined?: boolean }[] = [
   { id: "claude", title: "Claude Code", app: "claude-code", letter: "C", color: "#D97757", summary: true, task: true },
   { id: "codex", title: "Codex CLI", app: "codex", letter: "X", color: "#10A37F", summary: false, task: true },
-  { id: "gemini", title: "Gemini CLI", letter: "G", color: "#4E87F6", summary: true, task: true },
+  { id: "agy", title: "Antigravity CLI", app: "antigravity-cli", letter: "A", color: "#4E87F6", summary: false, task: true },
   { id: "openclaw", title: "OpenClaw", app: "openclaw", letter: "O", color: "#E5484D", summary: false, task: true },
   { id: "hermes", title: "Hermes Agent", app: "hermes-agent", letter: "H", color: "#8E6FD8", summary: false, task: true, unconfined: true },
   { id: "dsh", title: "DeepSeek Harness", app: "deepseek-harness", letter: "D", color: "#5786FE", summary: false, task: false },
@@ -31,14 +31,6 @@ function AgentFace({ id, size }: { id: AgentID; size?: "sm" | "xs" }) {
   const logos = useContext(Logos);
   const a = agents.find((g) => g.id === id)!;
   const cls = "agent-face" + (size ? " " + size : "");
-  // Gemini CLI 不在应用目录里，图形内联在这里（Simple Icons 的 Google Gemini，CC0）。
-  if (id === "gemini") {
-    return (
-      <span className={cls + " logo"} aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="#8E75B2"><path d="M11.04 19.32Q12 21.51 12 24q0-2.49.93-4.68.96-2.19 2.58-3.81t3.81-2.55Q21.51 12 24 12q-2.49 0-4.68-.93a12.3 12.3 0 0 1-3.81-2.58 12.3 12.3 0 0 1-2.58-3.81Q12 2.49 12 0q0 2.49-.96 4.68-.93 2.19-2.55 3.81a12.3 12.3 0 0 1-3.81 2.58Q2.49 12 0 12q2.49 0 4.68.96 2.19.93 3.81 2.55t2.55 3.81" /></svg>
-      </span>
-    );
-  }
   const logo = a.app ? logos[a.app] : undefined;
   if (logo) return <span className={cls + " logo"} aria-hidden="true"><img src={logo} alt="" /></span>;
   return <span className={cls} style={{ background: a.color }} aria-hidden="true">{a.letter}</span>;
@@ -76,7 +68,7 @@ function bareHost(addr: string) {
   return a;
 }
 
-// Agent 任务和汇总请求的来源标记（agent:claude、agent-summary:gemini）。用户自己的 Snippet 也可能叫 agent-xxx，所以要整段匹配。
+// Agent 任务和汇总请求的来源标记（agent:claude、agent-summary:claude）。用户自己的 Snippet 也可能叫 agent-xxx，所以要整段匹配。
 const agentRe = /^agent(-summary)?:(\w+)$/;
 const isAgentReq = (r: Req) => agentRe.test(r.snippet ?? "");
 
