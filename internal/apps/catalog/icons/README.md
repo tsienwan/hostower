@@ -19,14 +19,13 @@
 | bitwarden-secrets.svg、bitwarden-cli.svg | Bitwarden | #175DDC |
 | authelia.svg | Authelia | #113155 |
 
-下面五个图标取自各项目自己的仓库，按仓库的许可使用：
+下面四个图标取自各项目自己的仓库，按仓库的许可使用：
 
 | 文件 | 来源 | 许可 | 改动 |
 | --- | --- | --- | --- |
 | openclaw.svg | openclaw/openclaw 的 `apps/linux/src-tauri/icons/icon.svg` | MIT | 渐变换成纯色 #E03E3E（目录的图标不允许 `url(`） |
 | hermes-agent.svg | NousResearch/hermes-agent 的 `assets/icon-master.svg` | MIT | 原图 116 KB，按 256 像素重新描成一条简化的路径，去掉白色圆角底 |
 | litellm.svg | BerriAI/litellm 的 `litellm/proxy/logo_monogram.png` | MIT | 原图是 256 像素的位图（目录的图标不允许内嵌位图）：把蓝色的部分描成一条路径，填上原图的蓝色 #0117BE |
-| 3x-ui.svg | MHSanaei/3x-ui 的 `docs/public/icon.png` | GPL-3.0 | 原图是带发光和条纹的立体字位图（目录的图标不允许内嵌位图）：缩到 128 像素后按明暗描成深浅两层绿色的路径，去掉发光，条纹和渐变没有保留 |
 | lumibox.svg | tsienwan/lumibox 的 `web/public/favicon.svg` | AGPL-3.0 | 四处渐变换成纯色，去掉发光滤镜（目录的图标不允许 `url(`） |
 
 `openclaw-docker.svg`、`hermes-docker.svg` 是 `openclaw.svg`、`hermes-agent.svg` 的原样副本，给容器版的清单用（图标按应用名取）。
@@ -42,8 +41,11 @@
 这些图标和名称是各自所有者的商标，在这里只用来标明是哪个应用，不表示所有者认可或赞助本项目。
 **`openlist.svg` 不在本项目的 AGPL 之下**：它取自 OpenListTeam/Logo 的 `logo.svg`（作者 @ubnm，高清重制 @meethuhu），
 按 CC BY-NC-SA 4.0 使用，改动后的这个文件也沿用同一份许可。
-改动：把样式表里的颜色变量换成直接写的填充色（#38bdf8、#99f6e4），缩小后放在深色圆角底上（浅色的图形在白底上看不清）。
+改动：把样式表里的颜色变量换成直接写的填充色（#38bdf8、#99f6e4），图形没有动。
 这份许可不允许商用：要把本项目用于商业用途的人，需要删掉这个文件（页面会退回清单里 `icon` 指定的通用图标）或向作者取得授权。
+
+`3x-ui.svg` 是本项目自己设计的，不是官方图标的副本：3x-ui 的官方图标（MHSanaei/3x-ui 的 `docs/public/icon.png`）是带发光和条纹的立体字位图，
+目录的图标不允许内嵌位图。这里只沿用“绿色的 3X”这个主题，字形是另画的：棱角分明、转角切了小斜角的“3”和两条斜杠拼成的“X”，墨色（#0F172A）的字，“X”从左上到右下的那一笔是薄荷色（#2DD4BF）。
 
 目录里的应用现在都有图标；清单里的 `icon` 是图标文件不在时用的通用图标。
 Simple Icons 里名为 Hermes 的是一家快递公司，AList 是 OpenList 分叉之前的原项目，都不能拿来用。
