@@ -4,6 +4,13 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.18.1
+
+### Improvements
+
+- LiteLLM, Open WebUI and Authelia now show their official icons in the app catalog instead of generic ones.
+- On the **Agent collaboration** page the agents' letter avatars are replaced by their official icons: in the agent choice when dispatching a task, in recent tasks and in the host table.
+
 ## v0.18.0
 
 ### New features
