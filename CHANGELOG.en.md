@@ -4,6 +4,13 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.19.1
+
+### Improvements
+
+- The 3x-ui icon in the app catalog is redesigned: a dark "3X" with one stroke of the X in mint and crisp edges, replacing the version traced from the official bitmap.
+- The OpenList icon drops its dark backing square and shows the official mark directly.
+
 ## v0.19.0
 
 ### New features
