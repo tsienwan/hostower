@@ -4,6 +4,20 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.18.0
+
+### New features
+
+- The app catalog adds three secret-manager tools, so an AI agent on a host can fetch a secret when it needs one instead of having it written into a file the agent can read:
+  - 1Password CLI (`op`): give it a service account token, then read a value with `op read "op://vault/item/field"` or pass secrets to one command with `op run`.
+  - Bitwarden Secrets Manager CLI (`bws`): give it a machine account access token, then read a value with `bws secret get` or pass secrets to one command with `bws run`; choose the US region, the EU region or your own server.
+  - Bitwarden CLI (`bw`): reads and writes your own password vault and can connect to a self-hosted server; it needs the master password to unlock, so it is installed without configuration.
+- `op` and `bws` can be configured at install time or with **Configure access token** under **Installed**: the token is stored as an app secret and written to a file on the host that only the login account can read, and never appears in commands or the audit log; after that, running `op` or `bws` carries the token. Any program running as the same account on that host can use the token, so grant it only the vaults or projects it needs, read-only where possible; the FAQ has a new entry on this.
+
+### Improvements
+
+- Apps of the "single program" type can now be installed from a zip archive as well as a tar.gz. Apps that ship as a zip need `unzip` on the host, and the install says so clearly when it is missing.
+
 ## v0.17.0
 
 ### New features
