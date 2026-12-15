@@ -4,6 +4,24 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.19.0
+
+### New features
+
+- On the **Agent collaboration** page, Gemini CLI is replaced by Antigravity CLI (`agy`) when dispatching tasks, matching the one the app catalog installs. Read-only tasks use its plan mode, and ticking **Allow changes to files in the working directory** uses its accept-edits mode. It cannot be used to summarize. Plan mode is its own convention (it investigates with read-only tools and proposes a plan), not an enforced sandbox; the FAQ says so.
+
+### Security
+
+- A hand-typed command such as `agy -p …` that does not state `--mode plan` or `--mode accept-edits` is now rated high risk (L2): run non-interactively it defaults to auto mode, changing files and running commands on its own without asking. Such commands used to be rated as an ordinary change (L1). Commands that pass `--settings` are rated high risk too.
+
+### Improvements
+
+- 3x-ui and OpenList now show their official icons in the app catalog, so every app in the catalog has one. The OpenList icon is used under CC BY-NC-SA 4.0 (no commercial use) and is not covered by this project's AGPL; the details are in `internal/apps/catalog/icons/README.md`.
+
+### Fixes
+
+- The getting-started guide for Antigravity CLI said that setting the `GEMINI_API_KEY` environment variable was enough to use an API key, but with only the variable set it still asks you to sign in. The guide is corrected: first put `{"modelProvider":"gemini"}` in `~/.gemini/antigravity-cli/settings.json`, then set the variable.
+
 ## v0.18.1
 
 ### Improvements

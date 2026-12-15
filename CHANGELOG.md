@@ -4,6 +4,24 @@
 
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。每个版本按“用户能感知到的变化”分组记录，最新的在最上面。
 
+## v0.19.0
+
+### 新功能
+
+- “Agent 协作”页派任务时的 Gemini CLI 换成 Antigravity CLI（`agy`），和应用目录里装的那个一致。只读任务用它的 plan 模式，勾选“允许修改工作目录里的文件”时用 accept-edits 模式。它不能用来汇总。plan 模式是它自己的约定（只用只读的工具调查、给出方案），不是一道强制的沙箱，常见问题里写了。
+
+### 安全
+
+- 手敲 `agy -p …` 这类命令时，没有写明 `--mode plan` 或 `--mode accept-edits` 的按高危（L2）判级：它非交互运行时默认是 auto 模式，会自己改文件、执行命令，不再确认。以前这类命令只按普通变更（L1）处理。带 `--settings` 的也按高危处理。
+
+### 改进
+
+- 应用目录里 3x-ui 和 OpenList 换成各自的官方图标，目录里的应用现在都有图标了。OpenList 的图标按 CC BY-NC-SA 4.0 使用（不允许商用），不在本项目的 AGPL 之下，说明写在 `internal/apps/catalog/icons/README.md` 里。
+
+### 修正
+
+- Antigravity CLI 的上手指南说设置环境变量 `GEMINI_API_KEY` 就能用 API Key，实际只设环境变量它照样要求登录。指南已改正：先在 `~/.gemini/antigravity-cli/settings.json` 里写上 `{"modelProvider":"gemini"}`，再设置环境变量。
+
 ## v0.18.1
 
 ### 改进
