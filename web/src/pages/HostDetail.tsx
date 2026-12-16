@@ -16,6 +16,7 @@ import { BinaryPreview, TextPreview, previewKind, textKinds, type PreviewKind } 
 import { Empty, LevelBadge, Pager, lastOnly, poll, SortTh, Sparkline, StateBadge, TrendChart, Usage, ago, bytes, stamp, rate, uptime, usePaged, useSort, useSteadyOrder, type Series } from "../ui";
 import { lang, ts, useT } from "../i18n";
 import { afterSubmit } from "../quick";
+import { MaintCard } from "../HostMaint";
 
 // days 是这个范围覆盖多少天：超过 15 分钟级数据的保留时长的范围不显示。
 const ranges = [
@@ -152,6 +153,8 @@ export function HostDetail() {
                   <Fact label={t("最近采样")}>{ago(st.lastSeen)}</Fact>
                 </div>
               </div>
+
+              <MaintCard host={host.name} online={!!st.online} local={host.source === "builtin"} />
 
               {st.hardware && <HardwareCard hw={st.hardware} memKB={st.memKB} swapKB={st.swapKB} />}
 

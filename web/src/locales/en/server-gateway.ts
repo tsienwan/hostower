@@ -1,5 +1,21 @@
 // 服务端文案的英文词典：网关、装配、认证、清单、Snippet、凭据、存储。键是服务端发出的中文原文；带 {a} 的是模板。
 const dict: Record<string, string> = {
+  "升级系统软件包":
+    "Upgrade system packages",
+  "重启主机":
+    "Restart host",
+  "修复主机名解析":
+    "Fix hostname resolution",
+  "请求格式不对":
+    "Malformed request",
+  "不认识这台主机的包管理器，请在主机上手动升级":
+    "Unrecognized package manager on this host; upgrade it manually on the host",
+  "主机名已经能解析了":
+    "The hostname already resolves",
+  "查不到主机名":
+    "Couldn't find the hostname",
+  "登录账号不是 root，也不能免密 sudo":
+    "The login account isn't root and has no passwordless sudo",
   "把登录账号加进 docker 组":
     "Add the login account to the docker group",
   "登录账号已经能用 Docker 了":

@@ -1,5 +1,67 @@
 // Dictionnaire français：主机详情页（pages/HostDetail.tsx）。
 const dict: Record<string, string> = {
+  "sudo 每次都会提示 unable to resolve host，还会多等一会儿":
+    "sudo affiche « unable to resolve host » à chaque fois et attend un peu plus",
+  "{n} 个可升级":
+    "{n} à mettre à jour",
+  "不在 docker 组里":
+    "Hors du groupe docker",
+  "不能免密 sudo":
+    "Pas de sudo sans mot de passe",
+  "不认识这台主机的包管理器（目前支持 apt 和 dnf）":
+    "Gestionnaire de paquets non reconnu sur cet hôte (apt et dnf sont pris en charge)",
+  "不需要重启":
+    "Pas de redémarrage requis",
+  "主机离线，检查不了":
+    "Hôte hors ligne : vérification impossible",
+  "修复":
+    "Corriger",
+  "修复会把它加进 /etc/hosts（127.0.1.1）。":
+    "La correction l’ajoute à /etc/hosts (127.0.1.1).",
+  "其中 {n} 个安全更新":
+    "dont {n} de sécurité",
+  "升级":
+    "Mettre à jour",
+  "升级、重启这类操作需要 root 或免密 sudo":
+    "Mettre à jour et redémarrer exigent root ou sudo sans mot de passe",
+  "去容器页处理":
+    "Corriger depuis la page Conteneurs",
+  "在 docker 组里":
+    "Dans le groupe docker",
+  "批准后一分钟开始重启，期间这台主机上的服务会中断，大约一两分钟后恢复。":
+    "Le redémarrage commence une minute après l’approbation. Les services de cet hôte seront interrompus et reviendront d’ici une à deux minutes.",
+  "提交重启请求":
+    "Soumettre la demande de redémarrage",
+  "检查中…":
+    "Vérification…",
+  "由这些包要求：{pkgs}":
+    "Demandé par : {pkgs}",
+  "登录账号":
+    "Compte de connexion",
+  "登录账号不是 root、也不能免密 sudo，这里的操作做不了。":
+    "Le compte de connexion n’est pas root et n’a pas sudo sans mot de passe : ces actions sont indisponibles.",
+  "看看是哪些":
+    "Voir lesquels",
+  "系统更新":
+    "Mises à jour système",
+  "系统维护":
+    "Maintenance",
+  "系统要求重启":
+    "Redémarrage requis",
+  "能免密 sudo":
+    "sudo sans mot de passe",
+  "能解析":
+    "Résolu",
+  "解析不了":
+    "Non résolu",
+  "账号权限、主机名、系统更新和重启；操作都会生成请求，批准后才执行":
+    "Droits du compte, nom d’hôte, mises à jour et redémarrages ; chaque action crée une demande exécutée seulement après approbation",
+  "软件源信息 {when} 更新；升级时会先刷新。":
+    "Listes de paquets mises à jour {when} ; la mise à jour les rafraîchit d’abord.",
+  "这是 Hostower 自己所在的主机：重启期间面板打不开，大约一两分钟后恢复。批准后一分钟开始重启。":
+    "C’est l’hôte sur lequel tourne Hostower : le panneau sera inaccessible pendant le redémarrage et reviendra d’ici une à deux minutes. Le redémarrage commence une minute après l’approbation.",
+  "重启 {host}":
+    "Redémarrer {host}",
   // 登录记录
   "登录记录": "Connexions",
   "现在登录着 {n} 个会话": "{n} session(s) ouverte(s) en ce moment",

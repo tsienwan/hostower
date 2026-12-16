@@ -701,6 +701,17 @@ Dans l'onglet Réseau de l'hôte, cliquez sur « Activer les certificats de cour
 - Prérequis : OpenSSH 8.2 ou plus récent sur l'hôte, un compte de connexion root ou disposant de sudo sans mot de passe, et une horloge exacte. L'hôte sur lequel tourne le panneau ne passe pas par SSH et ne peut pas l'utiliser.
 - Pour désactiver, cliquez sur « Désactiver les certificats de courte durée ». Le panneau ne désactive réellement qu'après une connexion réussie avec la clé.
 
+### Comment mettre à jour les paquets système ou redémarrer un hôte depuis le panneau ?
+
+La carte **Maintenance** de l'**Aperçu** de l'hôte vérifie l'hôte avec une commande en lecture seule, sans avoir à se connecter au serveur :
+
+- **Compte de connexion** : s'il est root, s'il a sudo sans mot de passe, s'il est dans le groupe docker.
+- **Nom d'hôte** : s'il se résout. Sinon, sudo affiche `unable to resolve host` à chaque fois. **[Corriger]** l'ajoute à `/etc/hosts` (`127.0.1.1`) ; la demande est L1.
+- **Mises à jour système** : combien de paquets peuvent être mis à jour et combien sont des mises à jour de sécurité ; la liste peut être dépliée. **[Mettre à jour]** rafraîchit les listes de paquets puis met tout à jour (apt `full-upgrade`, dnf `upgrade`), en gardant les fichiers de configuration actuels de l'hôte s'ils ont changé ; la demande est L1. apt et dnf sont pris en charge.
+- **Redémarrage** : si le système demande un redémarrage et quels paquets l'ont demandé (`/run/reboot-required` sur Debian et Ubuntu). **[Redémarrer]** soumet une demande L2 ; le redémarrage commence une minute après l'approbation (`shutdown -r +1`).
+
+Toutes ces actions exigent que le compte de connexion soit root ou ait sudo sans mot de passe. Chacune crée une demande, et l'approbation montre la commande exacte. Sur un hôte à sensibilité **élevée**, le niveau monte encore d'un cran.
+
 ### Comment sauvegarder le panneau, ou le déplacer vers une autre machine ?
 
 Sur le serveur, lancez `hostower backup` et saisissez deux fois une phrase secrète à l'invite (10 caractères au minimum ; la saisie n'est pas affichée) :

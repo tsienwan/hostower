@@ -1,5 +1,67 @@
 // 英文词典：主机详情页（pages/HostDetail.tsx）。
 const dict: Record<string, string> = {
+  "sudo 每次都会提示 unable to resolve host，还会多等一会儿":
+    "sudo warns \"unable to resolve host\" every time and waits a little longer",
+  "{n} 个可升级":
+    "{n} upgradable",
+  "不在 docker 组里":
+    "Not in docker group",
+  "不能免密 sudo":
+    "No passwordless sudo",
+  "不认识这台主机的包管理器（目前支持 apt 和 dnf）":
+    "Unrecognized package manager on this host (apt and dnf are supported)",
+  "不需要重启":
+    "No restart needed",
+  "主机离线，检查不了":
+    "Host is offline; can't check",
+  "修复":
+    "Fix",
+  "修复会把它加进 /etc/hosts（127.0.1.1）。":
+    "Fixing adds it to /etc/hosts (127.0.1.1).",
+  "其中 {n} 个安全更新":
+    "{n} security",
+  "升级":
+    "Upgrade",
+  "升级、重启这类操作需要 root 或免密 sudo":
+    "Upgrading and restarting need root or passwordless sudo",
+  "去容器页处理":
+    "Fix it on the Containers page",
+  "在 docker 组里":
+    "In docker group",
+  "批准后一分钟开始重启，期间这台主机上的服务会中断，大约一两分钟后恢复。":
+    "The restart begins one minute after approval. Services on this host will be interrupted and should be back in a minute or two.",
+  "提交重启请求":
+    "Submit restart request",
+  "检查中…":
+    "Checking…",
+  "由这些包要求：{pkgs}":
+    "Requested by: {pkgs}",
+  "登录账号":
+    "Login account",
+  "登录账号不是 root、也不能免密 sudo，这里的操作做不了。":
+    "The login account isn't root and has no passwordless sudo, so these actions aren't available.",
+  "看看是哪些":
+    "Show packages",
+  "系统更新":
+    "System updates",
+  "系统维护":
+    "Maintenance",
+  "系统要求重启":
+    "Restart required",
+  "能免密 sudo":
+    "Passwordless sudo",
+  "能解析":
+    "Resolves",
+  "解析不了":
+    "Doesn't resolve",
+  "账号权限、主机名、系统更新和重启；操作都会生成请求，批准后才执行":
+    "Account permissions, hostname, system updates and restarts; every action creates a request that runs only after approval",
+  "软件源信息 {when} 更新；升级时会先刷新。":
+    "Package lists updated {when}; upgrading refreshes them first.",
+  "这是 Hostower 自己所在的主机：重启期间面板打不开，大约一两分钟后恢复。批准后一分钟开始重启。":
+    "This is the host Hostower itself runs on: the panel will be unreachable during the restart and should be back in a minute or two. The restart begins one minute after approval.",
+  "重启 {host}":
+    "Restart {host}",
   // 登录记录
   "登录记录": "Logins",
   "现在登录着 {n} 个会话": "{n} session(s) logged in now",

@@ -1,5 +1,67 @@
 // Deutsches Wörterbuch: Host-Detailseite (pages/HostDetail.tsx).
 const dict: Record<string, string> = {
+  "sudo 每次都会提示 unable to resolve host，还会多等一会儿":
+    "sudo meldet jedes Mal „unable to resolve host“ und wartet etwas länger",
+  "{n} 个可升级":
+    "{n} aktualisierbar",
+  "不在 docker 组里":
+    "Nicht in Gruppe docker",
+  "不能免密 sudo":
+    "Kein sudo ohne Passwort",
+  "不认识这台主机的包管理器（目前支持 apt 和 dnf）":
+    "Paketverwaltung auf diesem Host nicht erkannt (unterstützt: apt und dnf)",
+  "不需要重启":
+    "Kein Neustart nötig",
+  "主机离线，检查不了":
+    "Host ist offline, keine Prüfung möglich",
+  "修复":
+    "Beheben",
+  "修复会把它加进 /etc/hosts（127.0.1.1）。":
+    "Beim Beheben wird er in /etc/hosts (127.0.1.1) eingetragen.",
+  "其中 {n} 个安全更新":
+    "davon {n} Sicherheitsupdates",
+  "升级":
+    "Aktualisieren",
+  "升级、重启这类操作需要 root 或免密 sudo":
+    "Aktualisieren und Neustarten brauchen root oder sudo ohne Passwort",
+  "去容器页处理":
+    "Auf der Seite Container beheben",
+  "在 docker 组里":
+    "In Gruppe docker",
+  "批准后一分钟开始重启，期间这台主机上的服务会中断，大约一两分钟后恢复。":
+    "Der Neustart beginnt eine Minute nach der Freigabe. Dienste auf diesem Host sind so lange unterbrochen und nach etwa ein bis zwei Minuten wieder da.",
+  "提交重启请求":
+    "Neustart-Anfrage stellen",
+  "检查中…":
+    "Wird geprüft…",
+  "由这些包要求：{pkgs}":
+    "Angefordert von: {pkgs}",
+  "登录账号":
+    "Anmeldekonto",
+  "登录账号不是 root、也不能免密 sudo，这里的操作做不了。":
+    "Das Anmeldekonto ist nicht root und hat kein sudo ohne Passwort, daher sind diese Aktionen nicht verfügbar.",
+  "看看是哪些":
+    "Pakete anzeigen",
+  "系统更新":
+    "Systemupdates",
+  "系统维护":
+    "Wartung",
+  "系统要求重启":
+    "Neustart erforderlich",
+  "能免密 sudo":
+    "sudo ohne Passwort",
+  "能解析":
+    "Auflösbar",
+  "解析不了":
+    "Nicht auflösbar",
+  "账号权限、主机名、系统更新和重启；操作都会生成请求，批准后才执行":
+    "Kontorechte, Hostname, Systemupdates und Neustarts; jede Aktion erzeugt eine Anfrage, die erst nach Freigabe läuft",
+  "软件源信息 {when} 更新；升级时会先刷新。":
+    "Paketlisten aktualisiert {when}; beim Aktualisieren werden sie zuerst aufgefrischt.",
+  "这是 Hostower 自己所在的主机：重启期间面板打不开，大约一两分钟后恢复。批准后一分钟开始重启。":
+    "Auf diesem Host läuft Hostower selbst: Während des Neustarts ist das Panel nicht erreichbar und nach etwa ein bis zwei Minuten wieder da. Der Neustart beginnt eine Minute nach der Freigabe.",
+  "重启 {host}":
+    "{host} neu starten",
   // 登录记录
   "登录记录": "Anmeldungen",
   "现在登录着 {n} 个会话": "{n} Sitzung(en) derzeit angemeldet",

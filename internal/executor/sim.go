@@ -257,6 +257,26 @@ func (s *Sim) canned(h inventory.Host, sh *simHost, command string) ([]string, i
 		return lines, code
 	}
 	switch {
+	case strings.HasPrefix(cmd, "printf 'user '; id -un; "):
+		// 系统维护检查（hostmaint.StatusCommand）：一部分模拟主机有可升级的包、要求重启，个别主机名解析不了。
+		out := []string{"user root", "root", "hostname " + h.Name, "pm apt", "lists " + strconv.FormatInt(time.Now().Add(-26*time.Hour).Unix(), 10)}
+		if h.HasTag("docker") {
+			out = append(out, "docker")
+		}
+		if sh.seed > 0.15 {
+			out = append(out, "resolves")
+		}
+		if sh.seed > 0.5 {
+			out = append(out, "reboot", "reboot-pkg linux-image-amd64", "reboot-pkg dbus")
+		}
+		if sh.seed > 0.3 {
+			out = append(out,
+				"up openssl/trixie-security 3.5.4-1~deb13u2 amd64 [upgradable from: 3.5.4-1~deb13u1]",
+				"up libssl3t64/trixie-security 3.5.4-1~deb13u2 amd64 [upgradable from: 3.5.4-1~deb13u1]",
+				"up curl/trixie-updates 8.14.1-2+deb13u2 amd64 [upgradable from: 8.14.1-2+deb13u1]",
+				"up tzdata/trixie-updates 2026c-0+deb13u1 all [upgradable from: 2026a-0+deb13u1]")
+		}
+		return out, 0
 	case strings.HasPrefix(cmd, "if command -v docker >/dev/null 2>&1; then echo docker; fi;"):
 		// Docker 检查（apps.DockerStatusCommand）：带 docker 标签的模拟主机算装好了；其余是一台能装的 Debian。
 		out := []string{"root", "user root", "has apt-get", "has systemctl", "has curl", "arch amd64", "os ID=debian", "os VERSION_CODENAME=bookworm"}

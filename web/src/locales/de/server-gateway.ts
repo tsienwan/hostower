@@ -1,5 +1,21 @@
 // Deutsches Wörterbuch für Servermeldungen: Gateway, App, Authentifizierung, Inventar, Snippets, Zugangsdaten, Speicher. Die Schlüssel sind die chinesischen Originaltexte des Servers; Schlüssel mit {a} sind Vorlagen.
 const dict: Record<string, string> = {
+  "升级系统软件包":
+    "Systempakete aktualisieren",
+  "重启主机":
+    "Host neu starten",
+  "修复主机名解析":
+    "Hostname-Auflösung beheben",
+  "请求格式不对":
+    "Anfrage hat das falsche Format",
+  "不认识这台主机的包管理器，请在主机上手动升级":
+    "Paketverwaltung nicht erkannt: Bitte manuell auf dem Host aktualisieren",
+  "主机名已经能解析了":
+    "Der Hostname ist bereits auflösbar",
+  "查不到主机名":
+    "Hostname nicht ermittelbar",
+  "登录账号不是 root，也不能免密 sudo":
+    "Das Anmeldekonto ist nicht root und hat kein sudo ohne Passwort",
   "把登录账号加进 docker 组":
     "Anmeldekonto zur Gruppe docker hinzufügen",
   "登录账号已经能用 Docker 了":

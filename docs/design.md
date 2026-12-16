@@ -187,6 +187,7 @@ Snippet 是参数化的操作模板：
 主机详情的“网络”页（`internal/netcfg`）：一段只读的检测脚本（L0）看系统、防火墙、Caddy / Nginx 和它们的站点、certbot 的证书、Fail2ban 的状态和被封的 IP、对外监听的端口和 Docker 发布的端口；改动都渲染成命令走审批。
 
 - 防火墙用主机上已经在用的那个（ufw 或 firewalld），都没有时按系统推荐一键安装（Debian/Ubuntu 用 ufw，RHEL 系用 firewalld）；两个同时启用时不动手，只提示。改防火墙是 L2。
+- 系统维护（主机页）：一条固定的只读命令（`hostmaint.StatusCommand`，L0）报告登录账号的权限、主机名能不能解析、可升级的软件包（apt、dnf）和系统是否要求重启；升级（L1）、修复主机名（L1）、一分钟后重启（`shutdown -r +1`，L2）按检查结果拼出命令，作为普通请求提交。
 - 不把自己锁在外面：启用前先放行 SSH 端口（和面板对外的端口、勾选的正在监听的端口），最后才启用，任何一步失败都不启用；SSH 和面板的端口不能关。
 - 需要 root 的命令写成“是 root 就直接运行，否则 sudo -n”两个完整分支，判级引擎看得到实际要做什么（不用变量拼命令名）。
 - 站点用 Caddy 或 Nginx（系统软件源安装，每台主机只装一个，两个都要 80/443）。站点有反向代理（转发到 127.0.0.1 的端口）、静态目录（只能在 /var/www、/srv、/opt、/home 下，不能是隐藏目录）、跳转三种。每个站点一个文件（Caddy 在 `/etc/caddy/sites.d`，主配置里加一行 import；Nginx 是 `/etc/nginx/conf.d/hostower-*.conf`），第一行是标记，检测脚本只读标记，所以只列出 Hostower 加的站点。文件内容用带引号的 heredoc 写进命令里，审批摘要覆盖写入的全部内容；写完先 `caddy validate` / `nginx -t`，通过才重载，不通过把文件改名成 `.rejected` 撤下。删除是改名成 `.removed`。写站点是 L1。

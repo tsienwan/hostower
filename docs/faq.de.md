@@ -701,6 +701,17 @@ Klicken Sie im Tab „Netzwerk“ des Hosts auf der Karte „SSH-Anmeldung“ au
 - Voraussetzungen: OpenSSH 8.2 oder neuer auf dem Host, ein Anmeldekonto, das root ist oder sudo ohne Passwort hat, und eine genaue Uhr. Der Host, auf dem das Panel selbst läuft, nutzt kein SSH und kann dies nicht verwenden.
 - Zum Ausschalten klicken Sie auf „Kurzlebige Zertifikate ausschalten“. Das Panel schaltet erst wirklich ab, nachdem eine Anmeldung mit dem Schlüssel gelungen ist.
 
+### Wie aktualisiere ich Systempakete oder starte einen Host über das Panel neu?
+
+Die Karte **Wartung** in der **Übersicht** des Hosts prüft den Host mit einem schreibgeschützten Befehl, ohne dass Sie sich am Server anmelden müssen:
+
+- **Anmeldekonto**: ob es root ist, sudo ohne Passwort hat und in der Gruppe docker ist.
+- **Hostname**: ob er auflösbar ist. Wenn nicht, meldet sudo jedes Mal `unable to resolve host`. **[Beheben]** trägt ihn in `/etc/hosts` (`127.0.1.1`) ein; die Anfrage ist L1.
+- **Systemupdates**: wie viele Pakete aktualisiert werden können und wie viele davon Sicherheitsupdates sind; die Liste lässt sich aufklappen. **[Aktualisieren]** frischt die Paketlisten auf und aktualisiert dann alles (apt `full-upgrade`, dnf `upgrade`) und behält dabei geänderte Konfigurationsdateien des Hosts bei; die Anfrage ist L1. Unterstützt werden apt und dnf.
+- **Neustart**: ob das System einen Neustart verlangt und welche Pakete ihn verlangt haben (`/run/reboot-required` unter Debian und Ubuntu). **[Neustart]** stellt eine L2-Anfrage; der Neustart beginnt eine Minute nach der Freigabe (`shutdown -r +1`).
+
+Alle Aktionen setzen voraus, dass das Anmeldekonto root ist oder sudo ohne Passwort hat. Jede erzeugt eine Anfrage, und bei der Freigabe sehen Sie den genauen Befehl. Bei Hosts mit Sensibilität **Hoch** steigt die Stufe um eine weitere.
+
 ### Wie sichere ich das Panel oder ziehe es auf eine andere Maschine um?
 
 Führen Sie auf dem Server `hostower backup` aus und geben Sie auf Nachfrage zweimal eine Passphrase ein (mindestens 10 Zeichen; die Eingabe wird nicht angezeigt):

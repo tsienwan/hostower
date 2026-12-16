@@ -1,5 +1,21 @@
 // Dictionnaire français des messages du serveur：网关、装配、认证、清单、Snippet、凭据、存储。键是服务端发出的中文原文；带 {a} 的是模板。
 const dict: Record<string, string> = {
+  "升级系统软件包":
+    "Mettre à jour les paquets système",
+  "重启主机":
+    "Redémarrer l’hôte",
+  "修复主机名解析":
+    "Corriger la résolution du nom d’hôte",
+  "请求格式不对":
+    "Requête mal formée",
+  "不认识这台主机的包管理器，请在主机上手动升级":
+    "Gestionnaire de paquets non reconnu : mettez à jour manuellement sur l’hôte",
+  "主机名已经能解析了":
+    "Le nom d’hôte est déjà résolu",
+  "查不到主机名":
+    "Nom d’hôte introuvable",
+  "登录账号不是 root，也不能免密 sudo":
+    "Le compte de connexion n’est pas root et n’a pas sudo sans mot de passe",
   "把登录账号加进 docker 组":
     "Ajouter le compte de connexion au groupe docker",
   "登录账号已经能用 Docker 了":

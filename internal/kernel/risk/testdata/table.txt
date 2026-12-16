@@ -716,3 +716,7 @@ L2 sh -c "echo 'TrustedUserCAKeys /etc/ssh/hostower_user_ca.pub' > /etc/ssh/sshd
 L1 sshd -t
 L2 rm -f /etc/ssh/sshd_config.d/60-hostower-ca.conf /etc/ssh/hostower_user_ca.pub
 L0 grep -qF 'AAAAC3NzaC1lZDI1NTE5' ~/.ssh/authorized_keys
+L1 sudo -n env DEBIAN_FRONTEND=noninteractive apt-get update -q && sudo -n env DEBIAN_FRONTEND=noninteractive apt-get -y -q -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
+L1 dnf -y -q upgrade
+L2 sudo -n shutdown -r +1 'Hostower: 系统维护重启'
+L1 printf '127.0.1.1 %s\n' 'web-1' | sudo -n tee -a /etc/hosts >/dev/null

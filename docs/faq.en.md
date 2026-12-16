@@ -701,6 +701,17 @@ On the host's Network tab, click "Turn on short-lived certificates" on the "SSH 
 - Requirements: OpenSSH 8.2 or newer on the host, a login account that is root or has passwordless sudo, and an accurate host clock. The host the panel itself runs on does not go through SSH and cannot use this.
 - To turn it off, click "Turn off short-lived certificates". The panel only really turns it off after a login with the key has succeeded.
 
+### How do I upgrade system packages or restart a host from the panel?
+
+The **Maintenance** card on the host's **Overview** checks the host with a read-only command, so you don't need to log in to the server:
+
+- **Login account**: whether it is root, has passwordless sudo, and is in the docker group.
+- **Hostname**: whether it resolves. If it doesn't, sudo warns `unable to resolve host` every time. **[Fix]** adds it to `/etc/hosts` (`127.0.1.1`); the request is L1.
+- **System updates**: how many packages can be upgraded and how many of them are security updates; you can expand the list. **[Upgrade]** refreshes the package lists and then upgrades everything (apt `full-upgrade`, dnf `upgrade`), keeping the host's current configuration files when they changed; the request is L1. apt and dnf are supported.
+- **Restart**: whether the system asks for a restart and which packages asked for it (`/run/reboot-required` on Debian and Ubuntu). **[Restart]** submits an L2 request; the restart begins one minute after approval (`shutdown -r +1`).
+
+All of these need the login account to be root or have passwordless sudo. Each creates a request, and the approval shows the exact command. On hosts with **High** sensitivity the level goes up one more step.
+
 ### How do I back up the panel, or move it to another machine?
 
 On the server, run `hostower backup` and enter a passphrase twice when prompted (at least 10 characters; it is not echoed):

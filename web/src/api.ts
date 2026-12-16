@@ -54,6 +54,11 @@ export type ReqState = "pending" | "running" | "done" | "failed" | "denied" | "r
 export interface Actor { id: string; name: string; kind: string; entry: string }
 
 /** 一台主机上 Docker 的情况（只读检查的结果）。 */
+export type HostMaintAction = "upgrade" | "reboot" | "fix-hostname";
+export interface HostMaint {
+  user: string; root: boolean; sudo: boolean; docker: boolean; inGroup: boolean; hostname: string; resolves: boolean;
+  reboot: boolean; rebootPkgs?: string[]; pm?: "apt" | "dnf"; lists?: number; upgrades: { name: string; version?: string; security?: boolean }[]; security: number;
+}
 export interface DockerStatus { docker: boolean; compose: boolean; root: boolean; sudo: boolean; user?: string; inGroup: boolean; distro?: string; os?: string }
 
 /** 主机的档位：AI 发起的请求按它放行。 */
@@ -291,6 +296,8 @@ export const api = {
   hostDocker: (name: string) => call<{ status: DockerStatus; ready: boolean; blocked?: string }>("GET", `/hosts/${encodeURIComponent(name)}/docker`),
   installDocker: (name: string) => call<Req>("POST", `/hosts/${encodeURIComponent(name)}/docker`, {}),
   dockerGroup: (name: string) => call<Req>("POST", `/hosts/${encodeURIComponent(name)}/docker/group`, {}),
+  hostMaint: (name: string) => call<HostMaint>("GET", `/hosts/${encodeURIComponent(name)}/maint`),
+  hostMaintAction: (name: string, action: HostMaintAction) => call<Req>("POST", `/hosts/${encodeURIComponent(name)}/maint`, { action }),
   hostReconnect: (name: string) => call<{ ok: boolean }>("POST", `/hosts/${encodeURIComponent(name)}/reconnect`, {}),
   searchFiles: (host: string, path: string, word: string) => call<{ paths: string[]; truncated: boolean }>("GET", "/files/search" + q({ host, path, q: word })),
   downloadURL: (host: string, path: string) => "/api/v1/files/download" + q({ host, path }),
