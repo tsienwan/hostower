@@ -640,7 +640,7 @@ export interface AIConfig { provider: string; baseUrl?: string; model?: string; 
 /** 应用怎么装：compose 是容器应用；npm 和 script（上游自己的安装脚本）都是装进登录账号目录的命令行工具。 */
 export type AppType = "compose" | "npm" | "script" | "binary";
 export const isCliApp = (t: AppType) => t !== "compose";
-export interface AppRecord { app: string; version: string; type: AppType; instance: string; params?: Record<string, string>; bins?: string[]; envs?: string[]; config?: Record<string, string>;
+export interface AppRecord { app: string; version: string; type: AppType; instance: string; params?: Record<string, string>; tags?: Record<string, string>; bins?: string[]; envs?: string[]; config?: Record<string, string>;
   /** 这个实例已经迁到了哪台主机（迁走以后这里的不再启动、不再更新）。 */
   movedTo?: string }
 export interface AppInstalled extends AppRecord { containers: { name: string; state: string; status: string; ports: string }[]; update?: string; blocked?: string; rebuilt?: boolean; upstream?: string; newer?: string; known: boolean; guide?: AppGuide; panel?: AppPanel }

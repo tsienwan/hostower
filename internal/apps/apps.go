@@ -513,6 +513,11 @@ func (a *App) Values(in map[string]string) (map[string]string, error) {
 // 容器名不用 compose 默认的“项目名-服务名-序号”（实例名和服务名常常一样，会变成 3x-ui-3x-ui-1）：
 // 只有一个服务时就叫实例名，多个服务时叫“实例名-服务名”。
 func (a *App) render(values map[string]string, instance string) (string, error) {
+	return a.renderTags(values, instance, nil)
+}
+
+// renderTags 和 render 一样，另外把 tags 里记的镜像换成对应的标签（见 Record.Tags）。
+func (a *App) renderTags(values map[string]string, instance string, tags map[string]string) (string, error) {
 	tpl, err := template.New(a.Name).Option("missingkey=error").Funcs(template.FuncMap{"parent": ParentDomain}).Parse(a.Compose)
 	if err != nil {
 		return "", fmt.Errorf("compose 模板：%w", err)
@@ -549,6 +554,12 @@ func (a *App) render(values map[string]string, instance string) (string, error) 
 		img := mapGet(svc, "image")
 		if img == nil || !imageTagRe.MatchString(img.Value) || strings.HasSuffix(img.Value, ":latest") {
 			return "", fmt.Errorf("服务 %s：镜像要写明版本标签", name)
+		}
+		if t := withTag(img.Value, tags); t != img.Value {
+			if !imageTagRe.MatchString(t) || strings.HasSuffix(t, ":latest") {
+				return "", fmt.Errorf("服务 %s：换过的镜像标签不合法", name)
+			}
+			img.Value = t
 		}
 		if mapGet(svc, "labels") != nil || mapGet(svc, "container_name") != nil {
 			return "", fmt.Errorf("服务 %s：labels 和 container_name 由 Hostower 管理，清单里不要写", name)
@@ -648,6 +659,7 @@ type Install struct {
 	Compose  string            // 容器应用最终写进主机的 compose 文件
 	Secrets  map[string]string // 变量名 → 应用密钥名
 	Version  string            // 实际装的版本
+	Tags     map[string]string // 容器应用换过的上游新标签（见 Record.Tags）
 }
 
 // Record 是写在主机上的 app.json。
@@ -662,6 +674,9 @@ type Record struct {
 	Envs []string `json:"envs,omitempty"`
 	// Config 是 AI 命令行工具的配置（供应商、接口地址、模型、用的哪个应用密钥），记在实例目录的 config.json 里。
 	Config map[string]string `json:"config,omitempty"`
+	// Tags 是按上游新版本换过的镜像标签（镜像名 → 标签，比如 nousresearch/hermes-agent → v1.0.4）：
+	// 目录还没收录的、同一大版本里的新版本。目录收录了同样新或更新的版本以后就不再需要，下次更新或改设置时去掉。
+	Tags map[string]string `json:"tags,omitempty"`
 	// MovedTo 非空表示这个实例已经迁到了另一台主机（面板里那台主机的名字）：这里的容器停着、数据原样留着，等人确认后清理。
 	MovedTo string `json:"movedTo,omitempty"`
 }
@@ -751,10 +766,12 @@ func (a *App) PlanInstall(instance string, values, secrets map[string]string, ve
 // PlanUpdate 把一个已安装的实例更新到目录里的版本（命令行工具可以指定版本）。
 // 容器应用沿用主机上记下的参数重新生成 compose 文件，拉取新镜像后重建容器；.env 里的密钥不动。
 func (a *App) PlanUpdate(rec Record, version string) (*Install, error) {
-	return a.planUpdate(rec, version, nil)
+	return a.planUpdate(rec, version, nil, nil)
 }
 
-func (a *App) planUpdate(rec Record, version string, removeOld []ImageInUse) (*Install, error) {
+// planUpdate 里的 upstream 是容器应用要换到的上游新标签（镜像名 → 标签，见 Registry.UpstreamTags）；
+// 为空时只更新到目录里的版本、重新拉取同一个标签。
+func (a *App) planUpdate(rec Record, version string, upstream map[string]string, removeOld []ImageInUse) (*Install, error) {
 	if rec.App != a.Name || rec.Type != a.Type {
 		return nil, errors.New("实例和应用对不上")
 	}
@@ -771,7 +788,14 @@ func (a *App) planUpdate(rec Record, version string, removeOld []ImageInUse) (*I
 	if err != nil {
 		return nil, fmt.Errorf("主机上记下的参数在新版本里不合法（%w），请重新安装", err)
 	}
-	return a.planCompose(rec, values, nil, true, removeOld)
+	tags := map[string]string{}
+	for k, v := range rec.Tags {
+		tags[k] = v
+	}
+	for k, v := range upstream {
+		tags[k] = v
+	}
+	return a.planCompose(rec, values, nil, true, a.keepTags(tags), removeOld)
 }
 
 // PlanConfigure 修改一个容器应用实例的设置：按新的参数重新生成 compose 文件，再 docker compose up -d
@@ -800,17 +824,19 @@ func (a *App) PlanConfigure(rec Record, params, secrets map[string]string) (*Ins
 	if err != nil {
 		return nil, err
 	}
-	return a.planCompose(rec, values, secrets, a.Version != rec.Version, nil)
+	return a.planCompose(rec, values, secrets, a.Version != rec.Version, a.keepTags(rec.Tags), nil)
 }
 
 // planCompose 重新生成一个容器应用实例的 compose 文件并让它生效。
 // removeOld 不为空时，新容器起来之后按新的 compose 删掉不再用的旧镜像（见 OldImages）。
-func (a *App) planCompose(rec Record, values, secrets map[string]string, pull bool, removeOld []ImageInUse) (*Install, error) {
+// tags 是这个实例要用的上游新标签（已经按目录筛过，见 keepTags），记进 app.json。
+func (a *App) planCompose(rec Record, values, secrets map[string]string, pull bool, tags map[string]string, removeOld []ImageInUse) (*Install, error) {
 	if !InstanceRe.MatchString(rec.Instance) {
 		return nil, errors.New("实例名不合法")
 	}
 	in := &Install{Instance: rec.Instance, Version: a.Version, Secrets: map[string]string{}}
-	nrec := Record{App: a.Name, Type: a.Type, Instance: rec.Instance, Version: a.Version, Params: values}
+	nrec := Record{App: a.Name, Type: a.Type, Instance: rec.Instance, Version: a.Version, Params: values, Tags: tags}
+	in.Tags = tags
 	for _, p := range a.Params {
 		if p.Type != "secret" {
 			continue
@@ -826,7 +852,7 @@ func (a *App) planCompose(rec Record, values, secrets map[string]string, pull bo
 		}
 		nrec.Envs = append(nrec.Envs, p.Env)
 	}
-	compose, err := a.render(values, rec.Instance)
+	compose, err := a.renderTags(values, rec.Instance, tags)
 	if err != nil {
 		return nil, err
 	}

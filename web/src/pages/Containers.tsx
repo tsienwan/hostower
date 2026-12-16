@@ -365,7 +365,7 @@ function ContainerTable({ host, containers, self, stats, onLogs, onAct, onEdit, 
                     const info = app ? appInfo[app] : undefined;
                     const news = updates[c.Names];
                     const composeProject = !app && /(?:^|,)com\.docker\.compose\.project=/.test(c.Labels ?? "");
-                    const canUpdate = app ? !!(info?.update || info?.rebuilt) : !!(news?.rebuilt || news?.newer);
+                    const canUpdate = app ? !!(info?.update || info?.rebuilt || info?.newer) : !!(news?.rebuilt || news?.newer);
                     return (
                       <tr key={c.ID}>
                         <td>
@@ -375,8 +375,9 @@ function ContainerTable({ host, containers, self, stats, onLogs, onAct, onEdit, 
                               {app && <AppBadge instance={app} />}
                               {self?.id === c.ID && <span className="badge neutral" title={t("这是面板自己的容器。面板自动更新只换数据目录里的程序，不换镜像，所以下面的镜像标签可能还是旧版本；这里显示的是实际运行的版本。")}>{t("实际版本 {v}", { v: self.version })}</span>}
                               {app && info?.update && <span className="badge accent" title={t("由应用市场更新")}><ArrowUpCircle />{t("可更新到 {v}", { v: info.update })}</span>}
+                              {app && info?.newer && !info?.update && <span className="badge accent" title={t("上游在同一大版本里发布了新版本，目录还没收录：更新会换成新的镜像标签、按原来的设置重建容器，数据不动。")}><ArrowUpCircle />{t("可更新到 {v}", { v: info.newer })}</span>}
                               {!app && news?.newer && <span className="badge accent" title={t("仓库里有同一大版本内更新的版本，更新会换成新标签重新部署，原来的设置不变。")}><ArrowUpCircle />{t("有新版本 {v}", { v: news.newer })}</span>}
-                              {(app ? info?.rebuilt && !info?.update : news?.rebuilt) && <span className="badge accent" title={t("同一个镜像标签在仓库里有了新的构建（通常是小版本或安全修复），更新会重新拉取并重建容器。")}><ArrowUpCircle />{t("镜像有新构建")}</span>}
+                              {(app ? info?.rebuilt && !info?.update && !info?.newer : news?.rebuilt) && <span className="badge accent" title={t("同一个镜像标签在仓库里有了新的构建（通常是小版本或安全修复），更新会重新拉取并重建容器。")}><ArrowUpCircle />{t("镜像有新构建")}</span>}
                               {(app ? info?.upstream : news?.upstream) && <span className="badge neutral" title={t("镜像仓库里已经有这个大版本，但目录还没收录：要先确认能不能原地升级，Hostower 不会自动换过去。")}>{t("上游有新大版本 {v}", { v: (app ? info?.upstream : news?.upstream) ?? "" })}</span>}
                             </span>
                             <small className="mono ellipsis" title={c.Image}>{c.Image}</small>
@@ -402,7 +403,7 @@ function ContainerTable({ host, containers, self, stats, onLogs, onAct, onEdit, 
                               : <button className="btn ghost icon sm" title={t("启动")} aria-label={t("启动")} onClick={() => onAct({ action: "start", name: c.Names })}><Play /></button>}
                             <button className="btn ghost icon sm" title={t("重启")} aria-label={t("重启")} onClick={() => onAct({ action: "restart", name: c.Names })}><RotateCw /></button>
                             {canUpdate && (app
-                              ? <button className="btn ghost icon sm" title={info?.update ? t("更新到 {v}", { v: info.update }) : t("拉取新构建并重建容器")} aria-label={t("更新")} onClick={() => onUpdateApp(app)}><ArrowUpCircle /></button>
+                              ? <button className="btn ghost icon sm" title={info?.update || info?.newer ? t("更新到 {v}", { v: (info.update || info.newer)! }) : t("拉取新构建并重建容器")} aria-label={t("更新")} onClick={() => onUpdateApp(app)}><ArrowUpCircle /></button>
                               : composeProject
                                 ? <button className="btn ghost icon sm" disabled title={t("这个容器由你自己的 Compose 项目管理：在它的 compose 目录里执行 docker compose pull && docker compose up -d 更新，在这里重建会让它脱离 Compose。")} aria-label={t("更新")}><ArrowUpCircle /></button>
                                 : <button className="btn ghost icon sm" title={news?.newer ? t("更新到 {v}：换成新标签，按原来的设置重建容器", { v: news.newer }) : t("更新：拉取新镜像，按原来的设置重建容器")} aria-label={t("更新")}

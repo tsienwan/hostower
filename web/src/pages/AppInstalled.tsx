@@ -53,7 +53,7 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
   // 有面板、又没设过面板地址的实例：查它所在主机上的站点，有反向代理到应用端口的就让“打开面板”用站点地址。
   const sites = usePanelSites([...new Set(rows.filter((r) => panelEntry(r) && !r.panel).map((r) => r.host))]);
   // 已经迁走的实例留在旧主机上只是备查：不再提示更新。
-  const updates = rows.filter((r) => (r.update || r.rebuilt) && !r.movedTo);
+  const updates = rows.filter((r) => (r.update || r.rebuilt || r.newer) && !r.movedTo);
   // 要打开哪个实例的上手指南：地址里带着 ?host=…&app=…（从请求详情页跳过来，或者这一页上刚装好）。
   // 数据到了（装好后会重新查一遍）以后打开，只打开一次。
   const [want, setWant] = useState<{ host: string; app: string } | null>(null);
@@ -151,9 +151,10 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
                         <td className="mono">{r.host}</td>
                         <td>
                           <span className="mono">{r.version}</span>
+                          {r.tags && Object.keys(r.tags).length > 0 && <span className="muted mono" title={t("按上游的新版本换过镜像标签；目录收录更新的版本后会回到按目录更新。")}> · {Object.values(r.tags).join(", ")}</span>}
                           {r.update && !r.movedTo && <span className="badge accent" style={{ marginLeft: 6 }} title={app?.upgrade?.note ? ts(app.upgrade.note) : undefined}><ArrowUpCircle />{t("可更新到 {v}", { v: r.update })}</span>}
-                          {r.rebuilt && !r.movedTo && <span className="badge accent" style={{ marginLeft: 6 }} title={t("同一个镜像标签在仓库里有了新的构建（通常是小版本或安全修复），更新会重新拉取并重建容器。")}><ArrowUpCircle />{t("镜像有新构建")}</span>}
-                          {r.newer && <span className="badge neutral" style={{ marginLeft: 6 }} title={t("镜像仓库里已经有这个版本，但目录还没收录：等 Hostower 的下一个版本收录后，这里就能一键更新。急用的话可以在容器页按镜像更新。")}>{t("上游有新版本 {v}", { v: r.newer })}</span>}
+                          {r.rebuilt && !r.newer && !r.movedTo && <span className="badge accent" style={{ marginLeft: 6 }} title={t("同一个镜像标签在仓库里有了新的构建（通常是小版本或安全修复），更新会重新拉取并重建容器。")}><ArrowUpCircle />{t("镜像有新构建")}</span>}
+                          {r.newer && !r.update && !r.movedTo && <span className="badge accent" style={{ marginLeft: 6 }} title={t("上游在同一大版本里发布了新版本，目录还没收录：更新会换成新的镜像标签、按原来的设置重建容器，数据不动。")}><ArrowUpCircle />{t("可更新到 {v}", { v: r.newer })}</span>}
                           {r.upstream && <span className="badge neutral" style={{ marginLeft: 6 }} title={t("镜像仓库里已经有这个大版本，但目录还没收录：要先确认能不能原地升级，Hostower 不会自动换过去。")}>{t("上游有新大版本 {v}", { v: r.upstream })}</span>}
                           {r.blocked && <span className="badge warn" style={{ marginLeft: 6 }} title={app?.upgrade?.note ? ts(app.upgrade.note) : undefined}><TriangleAlert />{t("新大版本 {v} 要手动迁移", { v: r.blocked })}</span>}
                         </td>
@@ -182,7 +183,7 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
                             })()}
                             {panelEntry(r) && <button className="btn ghost icon sm" title={t("面板地址：反向代理、SSH 隧道、改过的端口和路径")} aria-label={t("面板地址")} onClick={() => setPaneling(r.key)}><Link2 /></button>}
                             {r.guide && <button className="btn sm" title={t("上手指南：访问地址、初始账号、接下来几步")} onClick={() => setGuiding(r.key)}><Rocket />{t("上手指南")}</button>}
-                            {(r.update || r.rebuilt) && !r.movedTo && <button className="btn ghost icon sm" title={r.update ? t("更新到 {v}", { v: r.update }) : t("拉取新构建并重建容器")} aria-label={t("更新")} onClick={() => run("update", [r.key])}><ArrowUpCircle /></button>}
+                            {(r.update || r.rebuilt || r.newer) && !r.movedTo && <button className="btn ghost icon sm" title={r.update || r.newer ? t("更新到 {v}", { v: (r.update || r.newer)! }) : t("拉取新构建并重建容器")} aria-label={t("更新")} onClick={() => run("update", [r.key])}><ArrowUpCircle /></button>}
                             {r.type === "compose" && !r.movedTo && (running > 0
                               ? <button className="btn ghost icon sm" title={t("停止")} aria-label={t("停止")} onClick={() => run("stop", [r.key])}><Square /></button>
                               : <button className="btn ghost icon sm" title={t("启动")} aria-label={t("启动")} onClick={() => run("start", [r.key])}><Play /></button>)}

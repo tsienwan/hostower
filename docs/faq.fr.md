@@ -370,6 +370,7 @@ La page Conteneurs lit la liste des étiquettes depuis le registre :
 
 - S'il existe une version plus récente dans la même version majeure, elle affiche **Nouvelle version vX** ; la mise à jour passe à la nouvelle étiquette et recrée le conteneur avec les mêmes paramètres.
 - Une version majeure plus récente est seulement signalée, jamais appliquée automatiquement : les mises à niveau majeures peuvent contenir des changements incompatibles, lisez donc d'abord les notes de version.
+- Les applications conteneur installées depuis le catalogue fonctionnent de la même façon : quand le catalogue fixe une version et que l'amont publie une version plus récente dans la même version majeure, **Installées** affiche **Mise à jour vers vX**, et la mise à jour passe à la nouvelle étiquette (l'approbation montre le nouveau fichier compose). Si les demandes de mise à jour automatiques sont activées, cette demande est aussi soumise pour vous. L'étiquette choisie est mémorisée pour l'instance : la modification des paramètres et la migration la conservent ; dès que le catalogue inclut la même version ou une plus récente, la mise à jour suivante suit de nouveau le catalogue.
 
 La fenêtre de mise à jour propose « Supprimer l'ancienne image après une mise à jour réussie » : l'ancienne image n'est supprimée qu'après le démarrage du nouveau conteneur, et si un autre conteneur l'utilise encore, Docker refuse sans effet sur la mise à jour. Ce navigateur retient votre choix. Pour revenir en arrière après suppression, retéléchargez l'ancienne version.
 

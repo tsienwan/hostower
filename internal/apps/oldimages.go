@@ -92,6 +92,7 @@ func removeImagesSuffix(imgs []string) string {
 }
 
 // PlanUpdateRemoveOld 和 PlanUpdate 一样，另外在更新成功后删除旧镜像（只对容器应用；old 是更新前各容器实际用的镜像）。
-func (a *App) PlanUpdateRemoveOld(rec Record, version string, old []ImageInUse) (*Install, error) {
-	return a.planUpdate(rec, version, old)
+// upstream 是要换到的上游新标签（见 Registry.UpstreamTags），为空时只更新到目录里的版本。
+func (a *App) PlanUpdateRemoveOld(rec Record, version string, upstream map[string]string, old []ImageInUse) (*Install, error) {
+	return a.planUpdate(rec, version, upstream, old)
 }

@@ -370,6 +370,7 @@ Die Seite **Container** liest die Tag-Liste aus der Registry:
 
 - Gibt es innerhalb derselben Hauptversion eine neuere Version, wird **Neue Version vX** angezeigt; beim Aktualisieren wird auf den neuen Tag gewechselt und der Container mit denselben Einstellungen neu erstellt.
 - Eine neuere Hauptversion wird nur erwähnt, nie automatisch übernommen: Upgrades auf eine neue Hauptversion können inkompatible Änderungen enthalten, lesen Sie daher zuerst die Versionshinweise.
+- Container-Apps aus dem Katalog funktionieren genauso: Wenn der Katalog eine feste Version vorgibt und Upstream in derselben Hauptversion eine neuere veröffentlicht, zeigt **Installiert** **Aktualisierbar auf vX**, und beim Aktualisieren wird auf den neuen Tag gewechselt (bei der Freigabe ist die neue Compose-Datei zu sehen). Sind automatische Update-Anfragen eingeschaltet, wird auch diese Anfrage für Sie gestellt. Der gewechselte Tag wird für die Instanz gespeichert, sodass Einstellungsänderungen und Migrationen ihn beibehalten; sobald der Katalog dieselbe oder eine neuere Version enthält, folgt das nächste Update wieder dem Katalog.
 
 Im Update-Dialog lässt sich „Altes Image nach erfolgreichem Update löschen“ ankreuzen: Das alte Image wird erst gelöscht, nachdem der neue Container läuft; verwendet es noch ein anderer Container, lehnt Docker das Löschen ab, ohne das Update zu beeinträchtigen. Dieser Browser merkt sich die Wahl. Für ein Zurücksetzen nach dem Löschen muss die alte Version erneut gezogen werden.
 

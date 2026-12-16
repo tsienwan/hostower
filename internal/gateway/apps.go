@@ -58,7 +58,8 @@ type installedView struct {
 	Remote string `json:"-"`
 	// Upstream 是上游出现、但目录还没收录的大版本标签，只提示，不提供一键更新。
 	Upstream string `json:"upstream,omitempty"`
-	// Newer 是同一大版本里上游已经发布、但目录还没收录的版本（固定版本标签，比如 v3.11.0 → v3.12.0），只提示。
+	// Newer 是同一大版本里上游已经发布、但目录还没收录的版本（固定版本标签，比如 v3.11.0 → v3.12.0）：
+	// 更新时换成这个标签（见 apps.Registry.UpstreamTags），自动发起更新也会发起。
 	Newer string `json:"newer,omitempty"`
 	// Guide 是按这个实例的参数渲染好的上手指南（访问入口、初始账号、接下来几步）。
 	Guide *apps.GuideView `json:"guide,omitempty"`
@@ -115,7 +116,7 @@ func (s *Server) installedOnOpts(ctx context.Context, a kernel.Actor, hosts []st
 						}
 					} else if x.Version == app.Version && app.Type == apps.TypeCompose {
 						// 版本和目录一样：看镜像仓库里同一个标签有没有新构建、上游有没有新版本（同一大版本里的或新的大版本）。
-						n := s.appRegistry.CheckImages(ctx, app.Images(), digests)
+						n := s.appRegistry.CheckImages(ctx, app.ImagesFor(x.Record), digests)
 						v.Rebuilt, v.Remote, v.Upstream, v.Newer = n.Rebuilt, n.Remote, n.Major, n.Newer
 					}
 				}
@@ -465,13 +466,23 @@ func (s *Server) planAppAction(ctx context.Context, a kernel.Actor, action, vers
 						return nil, errors.New(inst + "：" + err.Error())
 					}
 				}
-				p, err := app.PlanUpdateRemoveOld(*rec, v, old)
+				// 容器应用已经是目录里的版本时，看上游同一大版本里有没有新标签：有就换过去。
+				// 查不到（仓库连不上）时照常按目录更新，只是不换标签。
+				var upstream map[string]string
+				if rec.Type == apps.TypeCompose && apps.Compare(app.Version, rec.Version) <= 0 {
+					upstream, _ = s.appRegistry.UpstreamTags(ctx, app.ImagesFor(*rec))
+				}
+				p, err := app.PlanUpdateRemoveOld(*rec, v, upstream, old)
 				if err != nil {
 					return nil, errors.New(inst + "：" + err.Error())
 				}
 				removing = removing || len(apps.OldImages(old, p.Compose)) > 0
 				c = p.Command
-				names[inst+" → "+p.Version] = true
+				label := p.Version
+				if len(p.Tags) > 0 {
+					label = strings.Join(sortedValues(p.Tags), ", ")
+				}
+				names[inst+" → "+label] = true
 			} else {
 				pkg := ""
 				if known && app.Npm != nil {
@@ -731,4 +742,18 @@ func (s *Server) attachAIKey(pt *plannedTarget, inst string, ap *apps.AIPlan) er
 	}
 	pt.group += "ai:" + ap.KeyEnv + "=" + ap.KeyRef + ";"
 	return nil
+}
+
+// sortedValues 按键排序后返回 map 的值（给请求说明用，顺序固定）。
+func sortedValues(m map[string]string) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	out := make([]string, len(keys))
+	for i, k := range keys {
+		out[i] = m[k]
+	}
+	return out
 }

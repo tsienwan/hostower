@@ -41,7 +41,7 @@ func TestUpdateRemoveOld(t *testing.T) {
 		{Ref: "redis:6.2-alpine", ID: idOld},             // 换了标签：删旧标签
 		{Ref: "redis:6.2-alpine", ID: idOld},             // 重复的只删一次
 	}
-	up, err := r.PlanUpdateRemoveOld(rec, "", old)
+	up, err := r.PlanUpdateRemoveOld(rec, "", nil, old)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +59,7 @@ func TestUpdateRemoveOld(t *testing.T) {
 	if got := risk.New().Classify(up.Command).Level; got != risk.L1 {
 		t.Errorf("更新并删除旧镜像应是 L1，得到 %s", got)
 	}
-	if same, _ := r.PlanUpdateRemoveOld(rec, "", nil); same.Command != plain.Command {
+	if same, _ := r.PlanUpdateRemoveOld(rec, "", nil, nil); same.Command != plain.Command {
 		t.Error("没有旧镜像时命令应和普通更新一样")
 	}
 }

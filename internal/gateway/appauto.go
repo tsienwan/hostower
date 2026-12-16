@@ -168,11 +168,15 @@ func (s *Server) autoUpdateCheck(ctx context.Context) (int, error) {
 				continue
 			}
 			for _, x := range ha.Installed {
-				if (x.Update == "" && !x.Rebuilt) || !x.Known || x.MovedTo != "" {
+				if (x.Update == "" && !x.Rebuilt && x.Newer == "") || !x.Known || x.MovedTo != "" {
 					continue
 				}
 				key := ha.Host + "/" + x.Instance + "@" + x.Update
-				if x.Update == "" {
+				switch {
+				case x.Update != "":
+				case x.Newer != "":
+					key = ha.Host + "/" + x.Instance + "@" + x.Version + "^" + x.Newer // 同一个上游新版本只发起一次
+				default:
 					key = ha.Host + "/" + x.Instance + "@" + x.Version + "#" + x.Remote // 同一个新构建只发起一次
 				}
 				aa.mu.Lock()

@@ -1,9 +1,9 @@
 // fr 词典：应用市场（pages/Apps.tsx）。
 const dict: Record<string, string> = {
-  "镜像仓库里已经有这个版本，但目录还没收录：等 Hostower 的下一个版本收录后，这里就能一键更新。急用的话可以在容器页按镜像更新。":
-    "Le registre d’images a déjà cette version, mais le catalogue ne l’inclut pas encore : une fois ajoutée dans la prochaine version de Hostower, vous pourrez mettre à jour ici en un clic. En cas d’urgence, mettez à jour par image depuis la page Conteneurs.",
-  "上游有新版本 {v}":
-    "Nouvelle version en amont : {v}",
+  "上游在同一大版本里发布了新版本，目录还没收录：更新会换成新的镜像标签、按原来的设置重建容器，数据不动。":
+    "L’amont a publié une version plus récente dans la même version majeure, pas encore dans le catalogue : la mise à jour passe au nouveau tag d’image et recrée le conteneur avec les mêmes réglages. Les données sont conservées.",
+  "按上游的新版本换过镜像标签；目录收录更新的版本后会回到按目录更新。":
+    "Tag d’image passé à une version amont plus récente ; quand le catalogue inclura une version plus récente, les mises à jour suivront de nouveau le catalogue.",
   "应用": "Applications",
   "应用目录": "Catalogue",
   "已安装": "Installées",
