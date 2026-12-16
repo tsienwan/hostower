@@ -1,7 +1,7 @@
 // “已安装”这一栏：各主机上的实例、启停更新卸载、自动更新，以及容器页也用的卸载和配置对话框。
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowRightLeft, ArrowUpCircle, Bot, Box, Eye, Package, Play, RefreshCw, RotateCw, Search, ExternalLink, Globe, KeyRound, Link2, Rocket, Settings2, ShieldCheck, Square, Trash2, TriangleAlert } from "lucide-react";
+import { ArrowRightLeft, ArrowUpCircle, Bot, Box, Ellipsis, Eye, Package, Play, RefreshCw, RotateCw, Search, ExternalLink, Globe, KeyRound, Link2, Rocket, Settings2, ShieldCheck, Square, Trash2, TriangleAlert } from "lucide-react";
 import { api, isCliApp, type AIConfig, type AppAutoStatus, type AppActionName, type AppInstalled, type AppItem, type AppPlanResult, type HostApps, type Preview } from "../api";
 import { fail, useRequestFinished, useStore } from "../store";
 import { Empty, Modal, ago } from "../ui";
@@ -130,7 +130,7 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
               <table className="table app-table">
                 <thead><tr>
                   <th style={{ width: 32 }}><input type="checkbox" aria-label={t("全选")} checked={sel.length === rows.length} onChange={(e) => setSel(e.target.checked ? rows.map((r) => r.key) : [])} /></th>
-                  <th>{t("应用")}</th><th>{t("主机")}</th><th>{t("版本")}</th><th>{t("状态")}</th><th className="act">{t("操作")}</th>
+                  <th>{t("应用")}</th><th>{t("主机")}</th><th>{t("版本")}</th><th>{t("状态")}</th><th className="act" colSpan={6}>{t("操作")}</th>
                 </tr></thead>
                 <tbody>
                   {rows.map((r) => {
@@ -164,39 +164,56 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
                             : <span className={"badge " + (running === r.containers.length ? "ok" : running === 0 ? "neutral" : "warn")}>
                                 {running === r.containers.length ? t("运行中") : running === 0 ? t("已停止") : t("{a}/{b} 运行中", { a: running, b: r.containers.length })}</span>}
                           {r.movedTo && <span className="badge neutral" style={{ marginLeft: 6 }} title={t("这个实例已经迁到 {host}：这里的不再启动、不再更新，数据原样留着。确认新主机上没问题以后，可以卸载并删除数据。", { host: r.movedTo })}><ArrowRightLeft />{t("已迁到 {host}", { host: r.movedTo })}</span>}
-                          {r.containers[0]?.ports && <div className="muted mono" style={{ fontSize: 12, marginTop: 2 }}>{r.containers[0].ports}</div>}
+                          {r.containers[0]?.ports && <div className="muted mono app-ports" style={{ fontSize: 12, marginTop: 2 }}>{r.containers[0].ports}</div>}
                           {running > 0 && !panelEntry(r) && r.guide?.open.filter((o) => !o.local).slice(0, 1).map((o) => {
                             const url = guideUrl(hosts.find((h) => h.name === r.host), o);
                             return <a key={url} className="mono app-open" href={url} target="_blank" rel="noopener noreferrer"><ExternalLink />{t("打开")}</a>;
                           })}
                         </td>
-                        <td className="act">
-                          <div className="row act-row">
-                            {(() => {
-                              const pe = panelEntry(r);
-                              if (!pe) return null;
-                              const l = panelLink(hosts.find((h) => h.name === r.host), pe, r.panel, r.panel ? undefined : siteUrls(sites[r.host] ?? [], pe.port, pe.path)[0]);
-                              if (!l.url) return <button className="btn sm" title={t("这个应用只在主机本机（127.0.0.1）监听：先设置面板地址（反向代理的域名或 SSH 隧道）")} onClick={() => setPaneling(r.key)}><ExternalLink />{t("打开面板")}</button>;
-                              return <a className={"btn sm" + (running > 0 ? "" : " disabled")} href={l.url} target="_blank" rel="noopener noreferrer"
-                                title={running === 0 ? t("应用已停止") : l.ssh ? t("经由 SSH 隧道：先在自己电脑上运行 {cmd}", { cmd: l.ssh }) : l.url}
-                                onClick={(e) => { if (running === 0) e.preventDefault(); }} aria-disabled={running === 0}><ExternalLink />{t("打开面板")}</a>;
-                            })()}
-                            {panelEntry(r) && <button className="btn ghost icon sm" title={t("面板地址：反向代理、SSH 隧道、改过的端口和路径")} aria-label={t("面板地址")} onClick={() => setPaneling(r.key)}><Link2 /></button>}
-                            {r.guide && <button className="btn sm" title={t("上手指南：访问地址、初始账号、接下来几步")} onClick={() => setGuiding(r.key)}><Rocket />{t("上手指南")}</button>}
-                            {(r.update || r.rebuilt || r.newer) && !r.movedTo && <button className="btn ghost icon sm" title={r.update || r.newer ? t("更新到 {v}", { v: (r.update || r.newer)! }) : t("拉取新构建并重建容器")} aria-label={t("更新")} onClick={() => run("update", [r.key])}><ArrowUpCircle /></button>}
-                            {r.type === "compose" && !r.movedTo && (running > 0
-                              ? <button className="btn ghost icon sm" title={t("停止")} aria-label={t("停止")} onClick={() => run("stop", [r.key])}><Square /></button>
-                              : <button className="btn ghost icon sm" title={t("启动")} aria-label={t("启动")} onClick={() => run("start", [r.key])}><Play /></button>)}
-                            {r.type === "compose" && !r.movedTo && <button className="btn ghost icon sm" title={t("重启")} aria-label={t("重启")} onClick={() => run("restart", [r.key])}><RotateCw /></button>}
-                            {r.known && (r.type === "compose" || app?.ai) && <button className="btn ghost icon sm" title={app?.ai?.vault ? t("配置访问令牌") : isCliApp(r.type) ? t("配置 API Key 和模型") : t("修改设置")} aria-label={t("修改设置")} onClick={() => setConfiguring({ host: r.host, instance: r.instance })}><Settings2 /></button>}
-                            {r.known && r.type === "compose" && app?.ai && <button className="btn ghost icon sm" title={t("配置 API Key 和模型")} aria-label={t("配置 API Key 和模型")} onClick={() => setConfiguring({ host: r.host, instance: r.instance, ai: true })}><Bot /></button>}
-                            {r.known && app?.sso && <button className="btn ghost icon sm" title={t("统一登录：登录要求、Passkey、接入的应用")} aria-label={t("统一登录")} onClick={() => setSSO({ host: r.host, instance: r.instance })}><ShieldCheck /></button>}
-                            {r.known && app?.ai?.login && <Link className="btn ghost icon sm" title={t("订阅登录")} aria-label={t("订阅登录")} to={loginLink(r.host, r.app, r.instance)}><KeyRound /></Link>}
-                            {r.type === "compose" && r.params?.port && <button className="btn ghost icon sm" title={t("用域名访问（反向代理）")} aria-label={t("用域名访问（反向代理）")} onClick={() => setSiting({ host: r.host, port: Number(r.params!.port) })}><Globe /></button>}
-                            {r.type === "compose" && !r.movedTo && hosts.length > 1 && <button className="btn ghost icon sm" title={t("迁移到另一台主机")} aria-label={t("迁移到另一台主机")} onClick={() => setMigrating(r.key)}><ArrowRightLeft /></button>}
-                            {r.type === "compose" && <Link className="btn ghost icon sm" title={t("在容器页查看")} aria-label={t("在容器页查看")} to={`/containers?host=${encodeURIComponent(r.host)}`}><Box /></Link>}
-                            <button className="btn ghost icon sm" title={t("卸载")} aria-label={t("卸载")} onClick={() => ask("uninstall", [r.key])}><Trash2 /></button>
-                          </div>
+                        {/* 操作分成固定的几格，每格一个单元格：每一行同一种按钮落在同一列，缺的那格留空。
+                            常用的放外面（打开面板、上手指南、更新、启停、重启），其余收进“更多”菜单，菜单里每项都有文字。 */}
+                        <td className="act-slot">
+                          {(() => {
+                            const pe = panelEntry(r);
+                            if (!pe) return null;
+                            const l = panelLink(hosts.find((h) => h.name === r.host), pe, r.panel, r.panel ? undefined : siteUrls(sites[r.host] ?? [], pe.port, pe.path)[0]);
+                            if (!l.url) return <button className="btn sm" title={t("这个应用只在主机本机（127.0.0.1）监听：先设置面板地址（反向代理的域名或 SSH 隧道）")} aria-label={t("打开面板")} onClick={() => setPaneling(r.key)}><ExternalLink /><span className="act-label">{t("打开面板")}</span></button>;
+                            return <a className={"btn sm" + (running > 0 ? "" : " disabled")} href={l.url} target="_blank" rel="noopener noreferrer"
+                              title={running === 0 ? t("应用已停止") : l.ssh ? t("经由 SSH 隧道：先在自己电脑上运行 {cmd}", { cmd: l.ssh }) : l.url}
+                              onClick={(e) => { if (running === 0) e.preventDefault(); }} aria-disabled={running === 0} aria-label={t("打开面板")}><ExternalLink /><span className="act-label">{t("打开面板")}</span></a>;
+                          })()}
+                        </td>
+                        <td className="act-slot">
+                          {r.guide && <button className="btn sm" title={t("上手指南：访问地址、初始账号、接下来几步")} aria-label={t("上手指南")} onClick={() => setGuiding(r.key)}><Rocket /><span className="act-label">{t("上手指南")}</span></button>}
+                        </td>
+                        <td className="act-slot act-opt">
+                          {(r.update || r.rebuilt || r.newer) && !r.movedTo && <button className="btn ghost icon sm act-update" title={r.update || r.newer ? t("更新到 {v}", { v: (r.update || r.newer)! }) : t("拉取新构建并重建容器")} aria-label={t("更新")} onClick={() => run("update", [r.key])}><ArrowUpCircle /></button>}
+                        </td>
+                        <td className="act-slot act-opt">
+                          {r.type === "compose" && !r.movedTo && (running > 0
+                            ? <button className="btn ghost icon sm" title={t("停止")} aria-label={t("停止")} onClick={() => run("stop", [r.key])}><Square /></button>
+                            : <button className="btn ghost icon sm" title={t("启动")} aria-label={t("启动")} onClick={() => run("start", [r.key])}><Play /></button>)}
+                        </td>
+                        <td className="act-slot act-opt">
+                          {r.type === "compose" && !r.movedTo && <button className="btn ghost icon sm" title={t("重启")} aria-label={t("重启")} onClick={() => run("restart", [r.key])}><RotateCw /></button>}
+                        </td>
+                        <td className="act-slot act-last">
+                          <MoreMenu label={t("更多操作")} items={[
+                            (r.update || r.rebuilt || r.newer) && !r.movedTo && { icon: <ArrowUpCircle />, label: t("更新"), narrow: true, onClick: () => run("update", [r.key]) },
+                            r.type === "compose" && !r.movedTo && (running > 0
+                              ? { icon: <Square />, label: t("停止"), narrow: true, onClick: () => run("stop", [r.key]) }
+                              : { icon: <Play />, label: t("启动"), narrow: true, onClick: () => run("start", [r.key]) }),
+                            r.type === "compose" && !r.movedTo && { icon: <RotateCw />, label: t("重启"), narrow: true, onClick: () => run("restart", [r.key]) },
+                            panelEntry(r) && { icon: <Link2 />, label: t("面板地址"), title: t("面板地址：反向代理、SSH 隧道、改过的端口和路径"), onClick: () => setPaneling(r.key) },
+                            r.known && (r.type === "compose" || app?.ai) && { icon: <Settings2 />, label: app?.ai?.vault ? t("配置访问令牌") : isCliApp(r.type) ? t("配置 API Key 和模型") : t("修改设置"), onClick: () => setConfiguring({ host: r.host, instance: r.instance }) },
+                            r.known && r.type === "compose" && app?.ai && { icon: <Bot />, label: t("配置 API Key 和模型"), onClick: () => setConfiguring({ host: r.host, instance: r.instance, ai: true }) },
+                            r.known && app?.sso && { icon: <ShieldCheck />, label: t("统一登录"), title: t("统一登录：登录要求、Passkey、接入的应用"), onClick: () => setSSO({ host: r.host, instance: r.instance }) },
+                            r.known && app?.ai?.login && { icon: <KeyRound />, label: t("订阅登录"), onClick: () => nav(loginLink(r.host, r.app, r.instance)) },
+                            r.type === "compose" && r.params?.port && { icon: <Globe />, label: t("用域名访问（反向代理）"), onClick: () => setSiting({ host: r.host, port: Number(r.params!.port) }) },
+                            r.type === "compose" && !r.movedTo && hosts.length > 1 && { icon: <ArrowRightLeft />, label: t("迁移到另一台主机"), onClick: () => setMigrating(r.key) },
+                            r.type === "compose" && { icon: <Box />, label: t("在容器页查看"), onClick: () => nav(`/containers?host=${encodeURIComponent(r.host)}`) },
+                            { icon: <Trash2 />, label: t("卸载"), danger: true, onClick: () => ask("uninstall", [r.key]) },
+                          ]} />
                         </td>
                       </tr>
                     );
@@ -423,5 +440,51 @@ export function AppConfigureDialog({ host, instance, ai: aiMode, onClose }: { ho
         </>
       )}
     </Modal>
+  );
+}
+
+// narrow：外面已经有按钮的操作，只在表格窄到把那几格藏起来时才出现在菜单里。
+type MenuItem = { icon: ReactNode; label: string; title?: string; danger?: boolean; narrow?: boolean; onClick: () => void };
+
+/**
+ * 一行的“更多”菜单：不常用的操作收在这里，每项都有文字。
+ * 菜单用固定定位按按钮的位置摆放，不会被表格的滚动容器裁掉；放不下时朝上开。
+ */
+function MoreMenu({ label, items }: { label: string; items: (MenuItem | false | null | undefined | "" | 0)[] }) {
+  const [pos, setPos] = useState<{ top?: number; bottom?: number; right: number } | null>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const list = items.filter(Boolean) as MenuItem[];
+  useEffect(() => {
+    if (!pos) return;
+    const close = (e: Event) => { if (!box.current?.contains(e.target as Node) && !btn.current?.contains(e.target as Node)) setPos(null); };
+    const key = (e: KeyboardEvent) => e.key === "Escape" && setPos(null);
+    const away = () => setPos(null);
+    window.addEventListener("pointerdown", close);
+    window.addEventListener("keydown", key);
+    window.addEventListener("scroll", away, true);
+    window.addEventListener("resize", away);
+    return () => { window.removeEventListener("pointerdown", close); window.removeEventListener("keydown", key); window.removeEventListener("scroll", away, true); window.removeEventListener("resize", away); };
+  }, [pos]);
+  const toggle = () => {
+    if (pos) return setPos(null);
+    const r = btn.current!.getBoundingClientRect();
+    const right = window.innerWidth - r.right;
+    setPos(window.innerHeight - r.bottom < 40 + list.length * 34 ? { bottom: window.innerHeight - r.top + 6, right } : { top: r.bottom + 6, right });
+  };
+  return (
+    <>
+      <button ref={btn} className="btn ghost icon sm" title={label} aria-label={label} aria-haspopup="menu" aria-expanded={!!pos} onClick={toggle}><Ellipsis /></button>
+      {pos && (
+        <div ref={box} className="menu row-menu" role="menu" aria-label={label} style={{ position: "fixed", top: pos.top, bottom: pos.bottom, right: pos.right, left: "auto" }}>
+          {list.map((it) => (
+            <button key={it.label} role="menuitem" className={"menu-item" + (it.danger ? " danger" : "") + (it.narrow ? " narrow-only" : "")} title={it.title}
+              onClick={() => { setPos(null); it.onClick(); }}>
+              {it.icon}<span>{it.label}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </>
   );
 }

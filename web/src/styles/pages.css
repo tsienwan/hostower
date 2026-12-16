@@ -176,9 +176,28 @@
 .app-details summary { cursor: pointer; color: var(--text-2); font-size: 13px; }
 .app-details pre { max-height: 260px; overflow: auto; white-space: pre-wrap; word-break: break-all; }
 .app-table td { vertical-align: middle; }
-/* 已安装的应用一行的按钮多（容器版的 Agent 有十几个）：放不下就换行，不撑出横向滚动条。 */
-.app-table td.act { white-space: normal; }
-.app-table .act-row { flex-wrap: wrap; justify-content: flex-end; row-gap: 4px; }
+/* 已安装的操作：每格一个单元格，表格自己让每一行的同一种按钮对齐成一列；格子之间只留很小的间距。 */
+.app-table th.act { text-align: right; }
+.app-table td.act-slot { width: 1px; padding-left: 2px; padding-right: 2px; white-space: nowrap; text-align: right; }
+.app-table td.act-slot.act-last { padding-right: 16px; }
+.app-table td.act-slot:empty::after { content: ""; display: inline-block; width: 28px; }
+.app-table .act-update { color: var(--accent); }
+/* 表格变窄时“打开面板”“上手指南”只留图标（悬停仍有说明），不出横向滚动条。 */
+.table-wrap:has(> .app-table) { container-type: inline-size; }
+@container (max-width: 1180px) {
+  .app-table .act-label { display: none; }
+  .app-table td.act-slot .btn.sm:has(.act-label) { width: 28px; padding: 0; justify-content: center; }
+}
+.app-table .menu-item.narrow-only { display: none; }
+/* 再窄：更新、启停、重启三格也收进“更多”菜单。 */
+@container (max-width: 860px) {
+  .app-table td.act-opt { display: none; }
+  .app-table .menu-item.narrow-only { display: flex; }
+}
+.app-table .app-ports { overflow-wrap: anywhere; }
+.row-menu { z-index: 60; }
+.menu-item.danger { color: var(--crit); }
+.menu-item.danger:hover { color: var(--crit); }
 .app-open { display: inline-flex; align-items: center; gap: 4px; margin-top: 3px; font-size: 12px; }
 .app-open svg { width: 12px; height: 12px; }
 
