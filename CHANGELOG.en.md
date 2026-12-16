@@ -4,6 +4,13 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.21.2
+
+### Improvements
+
+- After the enhanced collector is replaced with a new version, the new one takes over within seconds. Before, it waited for the old collector's once-a-minute self-check and then another minute for the sampling script, showing "Built-in script" on the process card in between. Now the collector checks every 5 seconds whether it has been replaced and exits if so, and the sampling script starts the new one right away. Collectors from v0.21.1 and earlier still take a while this one time; from this version on it is fast.
+- The **Collector auto-update** switch has its own card: **Settings → Security → Enhanced collector**. On hosts with the collector installed, the process card has an **Auto-update settings** button that jumps straight there.
+
 ## v0.21.1
 
 ### Improvements
