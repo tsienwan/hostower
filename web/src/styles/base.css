@@ -436,6 +436,12 @@ button.tag:hover, a.tag:hover { color: var(--text); border-color: var(--border-s
 .cell-2 { display: flex; flex-direction: column; min-width: 0; }
 .cell-2 small { font-size: 12px; color: var(--text-3); }
 .cell-2 > span { white-space: nowrap; }
+/* 系统图标：单色、跟着文字颜色走（颜色只表达状态）。表格里占一个固定宽度的格子，认不出系统时留空，文字照样对齐。 */
+.os-icon { width: 16px; height: 16px; flex: none; fill: currentColor; color: var(--text-2); }
+.os-cell { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.os-cell > .cell-2 { flex: 1; }
+.os-inline { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.os-inline .os-icon { width: 14px; height: 14px; }
 
 .mobile-head { display: none; }
 .progress { height: 4px; border-radius: 2px; background: var(--hover); overflow: hidden; }

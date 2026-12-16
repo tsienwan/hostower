@@ -17,6 +17,7 @@ import { Empty, LevelBadge, Pager, lastOnly, poll, SortTh, Sparkline, StateBadge
 import { lang, ts, useT } from "../i18n";
 import { afterSubmit } from "../quick";
 import { MaintCard } from "../HostMaint";
+import { OsIcon } from "../osicon";
 
 // days 是这个范围覆盖多少天：超过 15 分钟级数据的保留时长的范围不显示。
 const ranges = [
@@ -139,7 +140,7 @@ export function HostDetail() {
               <div className="card">
                 <div className="facts">
                   <Fact label={t("地址")}><span className="mono">{host.addr}</span></Fact>
-                  <Fact label={t("系统@@操作系统")}>{/* 读不到发行版名字时（比如 Docker Desktop 的虚拟机），和总览一样退到内核版本 */}<span title={st.os ?? st.kernel}>{st.os ?? st.kernel ?? "—"}</span></Fact>
+                  <Fact label={t("系统@@操作系统")}>{/* 读不到发行版名字时（比如 Docker Desktop 的虚拟机），和总览一样退到内核版本 */}<span className="os-inline" title={st.os ?? st.kernel}><OsIcon os={st.os} />{st.os ?? st.kernel ?? "—"}</span></Fact>
                   <Fact label={t("内核")}><span className="mono">{st.kernel?.replace(/^Linux /, "") ?? "—"}</span></Fact>
                   <Fact label={t("已运行")}>{uptime(st.uptimeSec)}</Fact>
                   <Fact label={t("规格")}>{st.ncpu ? t("{n} 核 · {mem} 内存", { n: st.ncpu, mem: bytes((st.memKB ?? 0) * 1024) }) : "—"}</Fact>

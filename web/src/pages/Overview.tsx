@@ -10,6 +10,7 @@ import { HostForm } from "../HostForm";
 import { Tip } from "../controls";
 import { NetCell, TrafficRanking } from "./Traffic";
 import { ts, useT } from "../i18n";
+import { OsIcon } from "../osicon";
 
 const tone = (v?: number) => (v === undefined ? "" : v >= 90 ? "crit" : v >= 75 ? "warn" : "");
 
@@ -182,9 +183,13 @@ export function Overview() {
                           ) : (
                             <>
                               <td className="hide-sm">
-                                <div className="cell-2">
-                                  <span className="ellipsis" title={st.os ?? st.kernel}>{st.os ?? st.kernel ?? "—"}</span>
-                                  <small className="ellipsis" title={st.kernel}>{t("已运行 {time}", { time: uptime(st.uptimeSec) })}</small>
+                                {/* 图标在左边占两行的高度，认不出系统时也占住位置，各行的文字对齐。 */}
+                                <div className="os-cell">
+                                  <OsIcon os={st.os} reserve />
+                                  <div className="cell-2">
+                                    <span className="ellipsis" title={st.os ?? st.kernel}>{st.os ?? st.kernel ?? "—"}</span>
+                                    <small className="ellipsis" title={st.kernel}>{t("已运行 {time}", { time: uptime(st.uptimeSec) })}</small>
+                                  </div>
                                 </div>
                               </td>
                               <td className="hide-sm">

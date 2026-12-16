@@ -162,9 +162,9 @@
 /* 总览的主机表：按比例分配宽度，宽屏下各列一起变宽，不会有的挤成一团、有的空出一大片。 */
 @media (min-width: 761px) {
   .host-table { table-layout: fixed; min-width: 980px; }
-  .host-table th:nth-child(1) { width: 16%; }
-  .host-table th:nth-child(2) { width: 16%; }
-  .host-table th:nth-child(3) { width: 11%; }
+  .host-table th:nth-child(1) { width: 15%; }
+  .host-table th:nth-child(2) { width: 18%; } /* 系统名前面有图标 */
+  .host-table th:nth-child(3) { width: 10%; }
   .host-table th:nth-child(4) { width: 12%; }
   .host-table th:nth-child(5) { width: 14%; }
   .host-table th:nth-child(6) { width: 14%; }
