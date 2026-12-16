@@ -1,5 +1,11 @@
 // Deutsches Wörterbuch: pages/Requests.tsx (Genehmigungen, Aktivität, Anfragedetails).
 const dict: Record<string, string> = {
+  "它只在面板内存里，这个请求一结束（执行完、拒绝或过期）就丢掉，不出现在请求和审计里。":
+    " Sie liegt nur im Speicher des Panels und wird verworfen, sobald diese Anfrage endet (ausgeführt, abgelehnt oder abgelaufen); sie erscheint weder in Anfragen noch im Audit.",
+  "接入新主机：用提交时当场填的密码登录这一次。":
+    "Neuen Host einbinden: meldet sich dieses eine Mal mit dem beim Absenden eingegebenen Passwort an.",
+  "接入新主机：用提交时当场填的私钥登录这一次。":
+    "Neuen Host einbinden: meldet sich dieses eine Mal mit dem beim Absenden eingegebenen privaten Schlüssel an.",
   "（没有输出）": "(keine Ausgabe)",
   "写入 {path}": "{path} schreiben",
   "{host} 等 {n} 台": "{host} und weitere ({n} Hosts)",

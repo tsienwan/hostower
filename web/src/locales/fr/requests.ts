@@ -1,5 +1,11 @@
 // Dictionnaire français：pages/Requests.tsx（审批、活动、请求详情）。
 const dict: Record<string, string> = {
+  "它只在面板内存里，这个请求一结束（执行完、拒绝或过期）就丢掉，不出现在请求和审计里。":
+    " Il ne réside que dans la mémoire du panneau et est supprimé dès la fin de cette demande (terminée, refusée ou expirée) ; il n’apparaît ni dans les demandes ni dans l’audit.",
+  "接入新主机：用提交时当场填的密码登录这一次。":
+    "Intégration d’un nouvel hôte : connexion unique avec le mot de passe saisi lors de l’envoi.",
+  "接入新主机：用提交时当场填的私钥登录这一次。":
+    "Intégration d’un nouvel hôte : connexion unique avec la clé privée saisie lors de l’envoi.",
   "（没有输出）": "(aucune sortie)",
   "写入 {path}": "Écrire {path}",
   "{host} 等 {n} 台": "{host} et autres ({n} hôtes)",

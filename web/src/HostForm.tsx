@@ -1,11 +1,13 @@
 // 在页面上新增或编辑主机。配置文件里声明的主机是只读的，要改就改文件。
 import { useEffect, useMemo, useState } from "react";
-import { TriangleAlert } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { KeyRound, TriangleAlert } from "lucide-react";
 import { api, type Host } from "./api";
 import { fail, refreshHosts, toast, useStore } from "./store";
 import { Modal } from "./ui";
 import { Select, TagInput } from "./controls";
 import { useT } from "./i18n";
+import { afterSubmit } from "./quick";
 
 export function HostForm({ host, onClose }: { host?: Host; onClose: () => void }) {
   const t = useT();
@@ -23,6 +25,14 @@ export function HostForm({ host, onClose }: { host?: Host; onClose: () => void }
   const [secrets, setSecrets] = useState<string[]>([]);
   const [secretsReady, setSecretsReady] = useState(true);
   const [busy, setBusy] = useState(false);
+  // 新增时可以“用 root 接入”：当场填一次 root 的密码或私钥，面板建好专用账号后改用它，这份凭据不保存。
+  const [onboard, setOnboard] = useState(false);
+  const [rootUser, setRootUser] = useState("root");
+  const [useKey, setUseKey] = useState(false);
+  const [password, setPassword] = useState("");
+  const [privateKey, setPrivateKey] = useState("");
+  const [passphrase, setPassphrase] = useState("");
+  const nav = useNavigate();
 
   useEffect(() => {
     api.system().then((s) => { setExecutors(s.executors); setSecretsReady(s.secretsAvailable); }).catch(fail);
@@ -37,11 +47,22 @@ export function HostForm({ host, onClose }: { host?: Host; onClose: () => void }
   }, [all]);
 
   const ssh = executor === "ssh";
-  const valid = name.trim() && addr.trim() && (!ssh || credential);
+  const canOnboard = !editing && (executor === "ssh" || executor === "sim");
+  const rooted = canOnboard && onboard;
+  const valid = name.trim() && addr.trim() && (rooted ? rootUser.trim() && (useKey ? privateKey.trim() : password) : (!ssh || credential));
 
   const save = async () => {
     setBusy(true);
     try {
+      if (rooted) {
+        const login = useKey ? { user: rootUser.trim(), privateKey, passphrase } : { user: rootUser.trim(), password };
+        const r = await api.onboardHost({ name: name.trim(), addr: addr.trim(), executor, tags, sensitivity, ...login });
+        setPassword(""); setPrivateKey(""); setPassphrase("");
+        await refreshHosts();
+        onClose();
+        await afterSubmit(nav, r.requests);
+        return;
+      }
       const body = { name: name.trim(), addr: addr.trim(), executor, credential: ssh ? credential : "", tags, sensitivity };
       if (editing) await api.updateHost(body); else await api.createHost(body);
       await refreshHosts();
@@ -52,7 +73,7 @@ export function HostForm({ host, onClose }: { host?: Host; onClose: () => void }
 
   return (
     <Modal title={editing ? t("编辑主机 {name}", { name: host!.name }) : t("添加主机")} onClose={onClose}
-      footer={<><button className="btn" onClick={onClose}>{t("取消")}</button><button className="btn primary" disabled={busy || !valid} onClick={save}>{editing ? t("保存") : t("添加")}</button></>}>
+      footer={<><button className="btn" onClick={onClose}>{t("取消")}</button><button className="btn primary" disabled={busy || !valid} onClick={save}>{editing ? t("保存") : rooted ? t("提交接入请求") : t("添加")}</button></>}>
       <div className="form-grid">
         <div className="field">
           <label htmlFor="h-name">{t("名称")}</label>
@@ -75,7 +96,51 @@ export function HostForm({ host, onClose }: { host?: Host; onClose: () => void }
         </div>
       </div>
       {builtin && ssh && <div className="hint">{t("经 SSH 连回这台机器：地址只能是 127.0.0.1 或 localhost（可以带端口）。选一条能免密 sudo 的账号的凭据，就能管防火墙和站点；随时可以改回本机直连。")}</div>}
-      {ssh && (
+      {canOnboard && (
+        <div className="field">
+          <label>{t("登录方式")}</label>
+          <div className="seg" role="radiogroup" aria-label={t("登录方式")}>
+            <button role="radio" aria-checked={!onboard} className={!onboard ? "on" : ""} onClick={() => setOnboard(false)}>{t("选一条已有的凭据")}</button>
+            <button role="radio" aria-checked={onboard} className={onboard ? "on" : ""} onClick={() => setOnboard(true)}>{t("用 root 接入新服务器")}</button>
+          </div>
+        </div>
+      )}
+      {rooted && (
+        <>
+          <div className="note"><KeyRound /><span>{t("面板用这里填的 root 密码或私钥登录一次：建专用账号 hostower（免密 sudo）、写入面板为它新生成的密钥，之后就用这个账号连接。填的内容只用这一次，不保存；提交后要你在网页上当场验证并批准，10 分钟内没批准就作废。")}</span></div>
+          <div className="form-grid">
+            <div className="field">
+              <label htmlFor="h-root">{t("登录用户名")}</label>
+              <input id="h-root" className="input mono" value={rootUser} onChange={(e) => setRootUser(e.target.value)} spellCheck={false} autoComplete="off" />
+            </div>
+            <div className="field">
+              <label>{t("凭据类型")}</label>
+              <div className="seg" role="radiogroup" aria-label={t("凭据类型")}>
+                <button role="radio" aria-checked={!useKey} className={!useKey ? "on" : ""} onClick={() => setUseKey(false)}>{t("密码")}</button>
+                <button role="radio" aria-checked={useKey} className={useKey ? "on" : ""} onClick={() => setUseKey(true)}>{t("私钥")}</button>
+              </div>
+            </div>
+          </div>
+          {useKey ? (
+            <>
+              <div className="field">
+                <label htmlFor="h-key">{t("私钥")}</label>
+                <textarea id="h-key" className="input mono" rows={5} value={privateKey} onChange={(e) => setPrivateKey(e.target.value)} spellCheck={false} autoComplete="off" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----" />
+              </div>
+              <div className="field">
+                <label htmlFor="h-pass">{t("私钥口令（没有就留空）")}</label>
+                <input id="h-pass" className="input" type="password" value={passphrase} onChange={(e) => setPassphrase(e.target.value)} autoComplete="off" />
+              </div>
+            </>
+          ) : (
+            <div className="field">
+              <label htmlFor="h-pw">{t("密码")}</label>
+              <input id="h-pw" className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="off" />
+            </div>
+          )}
+        </>
+      )}
+      {ssh && !rooted && (
         <div className="field">
           <label htmlFor="h-cred">{t("SSH 凭据")}</label>
           <Select id="h-cred" mono value={credential} onChange={setCredential}

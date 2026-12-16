@@ -72,6 +72,8 @@ type Kernel struct {
 	reqs    map[string]*Request
 	order   []string // 按创建时间升序
 	cancels map[string]context.CancelFunc
+	// onetime 是接入请求的一次性凭据（见 onboard.go），只在内存里，请求结束就删。
+	onetime map[string]*executor.OneTimeAuth
 
 	subMu sync.Mutex
 	subs  map[chan Event]struct{}
@@ -87,7 +89,7 @@ func New(cfg Config, db *sql.DB, engine *risk.Engine, log *audit.Log, execs exec
 	}
 	k := &Kernel{
 		cfg: cfg, db: db, engine: engine, audit: log, execs: execs,
-		reqs: map[string]*Request{}, cancels: map[string]context.CancelFunc{},
+		reqs: map[string]*Request{}, cancels: map[string]context.CancelFunc{}, onetime: map[string]*executor.OneTimeAuth{},
 		subs: map[chan Event]struct{}{},
 	}
 	k.inv.Store(inv)
@@ -226,6 +228,10 @@ func clone(r *Request, withOutput bool) *Request {
 
 // changed 保存并广播请求的最新状态。调用方持有 k.mu。
 func (k *Kernel) changed(r *Request) {
+	if r.State.terminal() {
+		// 接入请求一结束（执行完、拒绝、取消、过期），一次性凭据就丢掉，不能再用。
+		delete(k.onetime, r.ID)
+	}
 	k.save(r)
 	k.Publish(Event{Type: "request", Data: clone(r, false)})
 }
@@ -442,6 +448,10 @@ func (k *Kernel) admit(ctx context.Context, r *Request) (*Request, error) {
 		Reasons: reasons(all), Snippet: r.Snippet,
 		Detail: map[string]any{"hosts": hosts, "digest": r.Digest, "kind": r.Kind},
 	}
+	if r.OneTime != "" {
+		// 只记“用了一次性凭据”和它的类型，不记内容。
+		entry.Detail["oneTime"] = r.OneTime
+	}
 	entry.Type = "request.submitted"
 	seq, err := k.audit.Append(ctx, entry)
 	if err != nil {
@@ -485,7 +495,11 @@ func (k *Kernel) admit(ctx context.Context, r *Request) (*Request, error) {
 		k.start(r)
 	default:
 		r.State = StatePending
-		exp := time.Now().Add(k.cfg.PendingTTL)
+		ttl := k.cfg.PendingTTL
+		if r.ttl > 0 && r.ttl < ttl {
+			ttl = r.ttl
+		}
+		exp := time.Now().Add(ttl)
 		r.ExpiresAt = &exp
 		k.changed(r)
 	}

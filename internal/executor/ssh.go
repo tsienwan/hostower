@@ -132,13 +132,17 @@ func (s *SSH) dial(ctx context.Context, h inventory.Host) (*ssh.Client, error) {
 }
 
 func (s *SSH) handshake(ctx context.Context, h inventory.Host, user string, signer ssh.Signer) (*ssh.Client, error) {
+	return s.handshakeAuth(ctx, h, user, ssh.PublicKeys(signer))
+}
+
+func (s *SSH) handshakeAuth(ctx context.Context, h inventory.Host, user string, auth ...ssh.AuthMethod) (*ssh.Client, error) {
 	addr := h.Addr
 	if _, _, err := net.SplitHostPort(addr); err != nil {
 		addr = net.JoinHostPort(addr, "22")
 	}
 	cfg := &ssh.ClientConfig{
 		User:            user,
-		Auth:            []ssh.AuthMethod{ssh.PublicKeys(signer)},
+		Auth:            auth,
 		HostKeyCallback: s.hostKeyCallback(h.Name),
 		Timeout:         10 * time.Second,
 	}
@@ -264,6 +268,9 @@ func (s *SSH) Exec(ctx context.Context, h inventory.Host, command string, out io
 
 // ExecStdin 执行命令，并把 stdin 的内容流式送进它的标准输入。
 func (s *SSH) ExecStdin(ctx context.Context, h inventory.Host, command string, stdin io.Reader, out io.Writer) (int, error) {
+	if a := oneTimeAuth(ctx); a != nil {
+		return s.execOneTime(ctx, h, a, command, stdin, out)
+	}
 	sess, client, err := s.session(ctx, h)
 	if err != nil {
 		return -1, err
@@ -271,6 +278,11 @@ func (s *SSH) ExecStdin(ctx context.Context, h inventory.Host, command string, s
 	defer sess.Close()
 	s.hold(h, client, 1)
 	defer s.hold(h, client, -1)
+	return runSession(ctx, sess, command, stdin, out)
+}
+
+// runSession 在一个会话里执行命令，等它结束；ctx 取消时杀掉。
+func runSession(ctx context.Context, sess *ssh.Session, command string, stdin io.Reader, out io.Writer) (int, error) {
 	if stdin != nil {
 		sess.Stdin = stdin
 	}

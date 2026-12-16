@@ -81,6 +81,16 @@ Hostower détient « les clés de tous les hôtes » ; chaque hôte a donc besoi
 
 C'est une règle stricte : le nom d'utilisateur `root` est refusé d'emblée.
 
+### Mon nouveau serveur n'a qu'un mot de passe ou une clé root. Puis-je l'intégrer depuis le panneau ?
+
+Oui. Dans **Ajouter un hôte**, choisissez **Intégrer un nouveau serveur avec root** comme **méthode de connexion** et saisissez l'adresse et le mot de passe root (ou la clé privée). Hostower :
+
+1. génère une nouvelle clé pour cet hôte et l'enregistre comme identifiant `ssh/<nom d'hôte>`, avec l'utilisateur `hostower` ;
+2. ajoute l'hôte et soumet une demande d'intégration (risque élevé, L2) : création du compte `hostower`, installation de la clé publique, sudo sans mot de passe (vérifié d'abord avec `visudo`), ajout du nom d'hôte à `/etc/hosts`, et ajout du compte au groupe docker s'il existe ;
+3. après votre vérification et votre approbation sur la page web, se connecte **une seule fois** avec l'identifiant root pour l'exécuter, puis se connecte ensuite en `hostower`.
+
+Le mot de passe ou la clé root saisis ne servent qu'à cette demande : ils ne résident que dans la mémoire du panneau et sont supprimés une fois la demande exécutée, refusée ou non approuvée sous 10 minutes. Ils ne sont jamais écrits dans la base, les journaux ni l'audit (l'audit indique seulement qu'un identifiant à usage unique a servi, et s'il s'agissait d'un mot de passe ou d'une clé). Pour recommencer, saisissez-les à nouveau. La connexion SSH de root n'est pas modifiée ; à vous de décider s'il faut la désactiver.
+
 ### Comment créer un compte dédié pour Hostower ?
 
 Sur l'hôte géré, en root :

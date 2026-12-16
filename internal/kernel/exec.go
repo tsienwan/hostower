@@ -233,6 +233,14 @@ func (k *Kernel) runTarget(ctx context.Context, r *Request, t *Target) bool {
 			timeout = time.Duration(t.TimeoutSec) * time.Second
 		}
 		cctx, cancel := context.WithTimeout(ctx, timeout)
+		if r.OneTime != "" {
+			// 接入请求：只用一次性凭据登录，取不到（超时丢掉了，或者面板重启过）就失败，不退回主机平时的凭据。
+			if a := k.oneTimeFor(r.ID); a != nil {
+				cctx = executor.WithOneTimeAuth(cctx, a)
+			} else {
+				err = errors.New("一次性凭据已经丢弃（超时或面板重启过），请重新接入")
+			}
+		}
 		w := &capture{k: k, r: r, t: t, max: k.cfg.MaxOutput}
 		// 标准输入：普通请求是整个请求共用的那一份；分步请求按步骤给（见 plan.go）。
 		var in io.ReadCloser
@@ -243,7 +251,9 @@ func (k *Kernel) runTarget(ctx context.Context, r *Request, t *Target) bool {
 		case r.Input != nil:
 			in, ierr = k.openInput(r.Input)
 		}
-		if ierr != nil {
+		if err != nil {
+			// 上面已经失败了（接入请求没有一次性凭据），不执行。
+		} else if ierr != nil {
 			err = ierr
 		} else if in == nil {
 			code, err = ex.Exec(cctx, h, t.Command, w)

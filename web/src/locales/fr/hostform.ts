@@ -1,5 +1,19 @@
 // Dictionnaire français：HostForm.tsx（新增、编辑主机）。
 const dict: Record<string, string> = {
+  "凭据类型":
+    "Type d’identifiant",
+  "提交接入请求":
+    "Soumettre la demande d’intégration",
+  "用 root 接入新服务器":
+    "Intégrer un nouveau serveur avec root",
+  "私钥":
+    "Clé privée",
+  "私钥口令（没有就留空）":
+    "Phrase de passe de la clé (vide s’il n’y en a pas)",
+  "选一条已有的凭据":
+    "Choisir un identifiant existant",
+  "面板用这里填的 root 密码或私钥登录一次：建专用账号 hostower（免密 sudo）、写入面板为它新生成的密钥，之后就用这个账号连接。填的内容只用这一次，不保存；提交后要你在网页上当场验证并批准，10 分钟内没批准就作废。":
+    "Le panneau se connecte une seule fois avec le mot de passe root ou la clé saisis ici : il crée un compte dédié hostower (sudo sans mot de passe), installe une clé que le panneau génère pour lui, puis se connecte avec ce compte. Ce que vous saisissez ne sert qu’une fois et n’est jamais enregistré ; après envoi, vous devez vérifier votre identité et approuver sur la page web, et la demande expire faute d’approbation sous 10 minutes.",
   "本机直连": "Local (sans SSH)",
   "经 SSH 连回这台机器：地址只能是 127.0.0.1 或 localhost（可以带端口）。选一条能免密 sudo 的账号的凭据，就能管防火墙和站点；随时可以改回本机直连。":
     "Connexion à cette même machine via SSH : l’adresse doit être 127.0.0.1 ou localhost (port autorisé). Choisissez l’identifiant d’un compte avec sudo sans mot de passe pour gérer le pare-feu et les sites ; vous pouvez revenir à tout moment à la connexion locale.",

@@ -75,6 +75,8 @@ export interface Req {
   targets: Target[];
   file?: { path: string; content?: string; old?: string; oldExists: boolean };
   input?: { kind: "secret" | "upload" | "envfile"; label: string; size?: number; sha256?: string; env?: { env: string; ref: string }[] };
+  /** 新主机接入请求：执行时用所有者当场填的一次性凭据（只有类型，没有内容）。 */
+  oneTime?: "password" | "key";
   terminal?: { attachedAt: string; closedAt?: string; bytes: number; recording: string; truncated?: boolean };
   state: ReqState; createdAt: string; expiresAt?: string; decidedAt?: string; finishedAt?: string;
   /** policy/tiers 非空表示按主机的档位放行（by 是“策略批准”）。 */
@@ -259,6 +261,8 @@ export interface SelfStatus {
   procBytes: number; goroutines: number; dbBytes: number; goVersion: string;
 }
 
+export interface OneTimeLogin { user: string; password?: string; privateKey?: string; passphrase?: string }
+
 export interface HostBody { name: string; addr: string; executor: string; credential: string; tags: string[]; sensitivity: string }
 
 export const api = {
@@ -271,6 +275,8 @@ export const api = {
   deleteHostTraffic: (name: string) => call("DELETE", `/hosts/${encodeURIComponent(name)}/traffic`),
   trafficRanking: () => call<{ hosts: HostTraffic[] }>("GET", "/traffic"),
   createHost: (b: HostBody) => call("POST", "/hosts", b),
+  /** 用 root 接入新主机：密码或私钥只用这一次，不保存。返回等批准的接入请求。 */
+  onboardHost: (b: Omit<HostBody, "credential"> & OneTimeLogin) => call<{ requests: Req[] }>("POST", "/hosts/onboard", b),
   updateHost: (b: HostBody) => call("PUT", "/hosts/" + encodeURIComponent(b.name), b),
   deleteHost: (name: string) => call("DELETE", "/hosts/" + encodeURIComponent(name)),
   select: (selector: string) => call<{ hosts: string[] }>("GET", "/select" + q({ selector })),

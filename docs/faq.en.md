@@ -81,6 +81,16 @@ Hostower holds "the keys to every host", so each host needs one more gate that H
 
 This is a hard rule: a user name of `root` is rejected outright.
 
+### My new server only has a root password or key. Can I onboard it from the panel?
+
+Yes. In **Add host**, set **Sign-in method** to **Onboard a new server with root** and enter the address and root's password (or private key). Hostower then:
+
+1. generates a new key for this host and stores it as credential `ssh/<host name>` with login user `hostower`;
+2. adds the host and submits an onboarding request (high risk, L2): create the account `hostower`, install the new key's public key, set up passwordless sudo (checked with `visudo` first), add the host name to `/etc/hosts`, and add the account to the docker group if there is one;
+3. after you verify and approve on the web page, signs in with the root credential **this once** to run it, and from then on connects as `hostower`.
+
+The root password or key you enter is used for this one request only: it lives only in the panel's memory and is discarded once the request runs, is denied, or isn't approved within 10 minutes. It is never written to the database, logs or audit (the audit only records that a one-time credential was used and whether it was a password or a key). To retry, enter it again. root's SSH login is left unchanged; whether to disable it is up to you.
+
 ### How do I create a dedicated account for Hostower?
 
 On the managed host, as root:

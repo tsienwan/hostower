@@ -1,5 +1,41 @@
 // Dictionnaire français des messages du serveur：网关、装配、认证、清单、Snippet、凭据、存储。键是服务端发出的中文原文；带 {a} 的是模板。
 const dict: Record<string, string> = {
+  "接入 {a}：建专用账号 hostower":
+    "Intégrer {a} : créer le compte dédié hostower",
+  "一次性凭据已经丢弃（超时或面板重启过），请重新接入":
+    "L’identifiant à usage unique a été supprimé (délai dépassé ou panneau redémarré) ; recommencez l’intégration",
+  "用一次性凭据登录失败：{a}":
+    "Échec de la connexion avec l’identifiant à usage unique : {a}",
+  "凭据 {a} 已经存在：换一个主机名，或者先在凭据页删掉它":
+    "L’identifiant {a} existe déjà : choisissez un autre nom d’hôte ou supprimez-le d’abord dans la page Identifiants",
+  "只有所有者能在网页上接入主机":
+    "Seul le propriétaire peut intégrer des hôtes, depuis la page web",
+  "只有用 SSH 连接的主机能这样接入":
+    "Seuls les hôtes connectés en SSH peuvent être intégrés ainsi",
+  "没有登录凭据":
+    "Aucun identifiant de connexion",
+  "公钥格式不对":
+    "Clé publique mal formée",
+  "登录用户名不合法":
+    "Nom d’utilisateur de connexion invalide",
+  "密码和私钥填一个":
+    "Saisissez un mot de passe ou une clé privée",
+  "密码或私钥太长":
+    "Mot de passe ou clé privée trop long",
+  "私钥无法解析（需要 PEM 或 OpenSSH 格式；有口令的要一起填上）":
+    "Impossible de lire la clé privée (format PEM ou OpenSSH ; ajoutez la phrase de passe s’il y en a une)",
+  "一次性凭据里的私钥无法解析":
+    "Impossible de lire la clé privée de l’identifiant à usage unique",
+  "专用账号的名字不合法":
+    "Nom du compte dédié invalide",
+  "这个凭据名是系统自己用的":
+    "Ce nom d’identifiant est réservé au système",
+  "一次性凭据不能序列化":
+    "Un identifiant à usage unique ne peut pas être sérialisé",
+  "接入要用 root 登录":
+    "L’intégration exige une connexion en root",
+  "设置 sudo 失败（主机上要有 sudo 和 visudo）":
+    "Échec de la configuration de sudo (l’hôte doit avoir sudo et visudo)",
   "升级系统软件包":
     "Mettre à jour les paquets système",
   "重启主机":

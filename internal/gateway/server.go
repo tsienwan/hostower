@@ -207,6 +207,7 @@ func (s *Server) Handler() http.Handler {
 	priv("DELETE /api/v1/hosts/{name}/traffic", s.deleteHostTraffic)
 	priv("GET /api/v1/traffic", s.trafficRanking)
 	priv("POST /api/v1/hosts", s.createHost)
+	priv("POST /api/v1/hosts/onboard", s.onboardHost)
 	priv("PUT /api/v1/hosts/{name}", s.updateHost)
 	priv("DELETE /api/v1/hosts/{name}", s.deleteHost)
 	priv("POST /api/v1/hosts/{name}/agent", s.hostAgent)

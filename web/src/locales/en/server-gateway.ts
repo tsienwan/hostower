@@ -1,5 +1,41 @@
 // 服务端文案的英文词典：网关、装配、认证、清单、Snippet、凭据、存储。键是服务端发出的中文原文；带 {a} 的是模板。
 const dict: Record<string, string> = {
+  "接入 {a}：建专用账号 hostower":
+    "Onboard {a}: create dedicated account hostower",
+  "一次性凭据已经丢弃（超时或面板重启过），请重新接入":
+    "The one-time credential has been discarded (timed out or the panel restarted); please onboard again",
+  "用一次性凭据登录失败：{a}":
+    "Sign-in with the one-time credential failed: {a}",
+  "凭据 {a} 已经存在：换一个主机名，或者先在凭据页删掉它":
+    "Credential {a} already exists: use another host name, or delete it on the Credentials page first",
+  "只有所有者能在网页上接入主机":
+    "Only the owner can onboard hosts, on the web page",
+  "只有用 SSH 连接的主机能这样接入":
+    "Only hosts connected over SSH can be onboarded this way",
+  "没有登录凭据":
+    "No login credential",
+  "公钥格式不对":
+    "Malformed public key",
+  "登录用户名不合法":
+    "Invalid login user name",
+  "密码和私钥填一个":
+    "Enter either a password or a private key",
+  "密码或私钥太长":
+    "Password or private key too long",
+  "私钥无法解析（需要 PEM 或 OpenSSH 格式；有口令的要一起填上）":
+    "Couldn't parse the private key (PEM or OpenSSH format; include the passphrase if it has one)",
+  "一次性凭据里的私钥无法解析":
+    "Couldn't parse the private key in the one-time credential",
+  "专用账号的名字不合法":
+    "Invalid dedicated account name",
+  "这个凭据名是系统自己用的":
+    "This credential name is reserved by the system",
+  "一次性凭据不能序列化":
+    "One-time credentials cannot be serialized",
+  "接入要用 root 登录":
+    "Onboarding requires signing in as root",
+  "设置 sudo 失败（主机上要有 sudo 和 visudo）":
+    "Setting up sudo failed (the host needs sudo and visudo)",
   "升级系统软件包":
     "Upgrade system packages",
   "重启主机":

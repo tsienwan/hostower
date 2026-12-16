@@ -81,6 +81,16 @@ Hostower hält „die Schlüssel zu allen Hosts“, deshalb braucht jeder Host e
 
 Das ist eine feste Regel: Der Benutzername `root` wird sofort abgelehnt.
 
+### Mein neuer Server hat nur ein root-Passwort oder einen root-Schlüssel. Kann ich ihn direkt im Panel einbinden?
+
+Ja. Wählen Sie unter **Host hinzufügen** als **Anmeldeart** **Neuen Server mit root einbinden** und geben Sie Adresse und root-Passwort (oder privaten Schlüssel) ein. Hostower
+
+1. erzeugt einen neuen Schlüssel für diesen Host und speichert ihn als Zugangsdaten `ssh/<Hostname>` mit Anmeldename `hostower`;
+2. fügt den Host hinzu und stellt eine Einbindungsanfrage (hohes Risiko, L2): Konto `hostower` anlegen, den öffentlichen Schlüssel hinterlegen, sudo ohne Passwort einrichten (zuerst mit `visudo` geprüft), den Hostnamen in `/etc/hosts` eintragen und das Konto in die Gruppe docker aufnehmen, falls es sie gibt;
+3. meldet sich nach Ihrer Bestätigung und Freigabe auf der Webseite **dieses eine Mal** mit den root-Zugangsdaten an und verbindet sich danach als `hostower`.
+
+Das eingegebene root-Passwort bzw. der Schlüssel gilt nur für diese eine Anfrage: Er liegt nur im Speicher des Panels und wird verworfen, sobald die Anfrage ausgeführt, abgelehnt oder nicht innerhalb von 10 Minuten freigegeben wurde. Er wird nie in Datenbank, Logs oder Audit geschrieben (das Audit vermerkt nur, dass einmalige Zugangsdaten verwendet wurden und ob Passwort oder Schlüssel). Für einen neuen Versuch geben Sie ihn erneut ein. Die SSH-Anmeldung von root bleibt unverändert; ob Sie sie abschalten, entscheiden Sie.
+
 ### Wie lege ich ein eigenes Konto für Hostower an?
 
 Auf dem verwalteten Host, als root:

@@ -51,6 +51,8 @@ type CertAdmin interface {
 	EnsureCA() (line string, err error)
 	// HostKeyLine 返回这台主机凭据里那把密钥的公钥（一行）。只有公钥，私钥不离开执行器。
 	HostKeyLine(h inventory.Host) (string, error)
+	// NewHostCredential 给新接入的主机生成一把密钥、存成凭据，返回公钥（见 onetime.go）。
+	NewHostCredential(name, user string) (string, error)
 	CertHost(host string) (CertHost, bool, error)
 	SetCertHost(host, state, by string) error
 	AuthState(host string) AuthState

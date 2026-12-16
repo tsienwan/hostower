@@ -121,6 +121,14 @@ func (s *Sim) Exec(ctx context.Context, h inventory.Host, command string, out io
 	if err := s.offline(h); err != nil {
 		return -1, err
 	}
+	if a := oneTimeAuth(ctx); a != nil || strings.Contains(command, "/etc/sudoers.d/90-hostower") {
+		// 新主机接入：模拟主机上只核对确实带着一次性凭据（真的 SSH 执行器会用它单独登录一次）。
+		if a == nil || a.Validate() != nil {
+			return -1, fmt.Errorf("连接 %s 失败：接入要用一次性凭据登录", h.Addr)
+		}
+		fmt.Fprintf(out, "[sim] 用一次性凭据（%s）以 %s 登录 %s\nhostower: 专用账号 hostower 已经准备好\n", a.Kind(), a.User, h.Name)
+		return 0, nil
+	}
 	s.mu.Lock()
 	sh := s.host(h)
 	s.mu.Unlock()

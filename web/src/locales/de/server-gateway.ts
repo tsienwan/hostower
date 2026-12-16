@@ -1,5 +1,41 @@
 // Deutsches Wörterbuch für Servermeldungen: Gateway, App, Authentifizierung, Inventar, Snippets, Zugangsdaten, Speicher. Die Schlüssel sind die chinesischen Originaltexte des Servers; Schlüssel mit {a} sind Vorlagen.
 const dict: Record<string, string> = {
+  "接入 {a}：建专用账号 hostower":
+    "{a} einbinden: eigenes Konto hostower anlegen",
+  "一次性凭据已经丢弃（超时或面板重启过），请重新接入":
+    "Die einmaligen Zugangsdaten wurden verworfen (Zeit abgelaufen oder Panel neu gestartet); bitte erneut einbinden",
+  "用一次性凭据登录失败：{a}":
+    "Anmeldung mit den einmaligen Zugangsdaten fehlgeschlagen: {a}",
+  "凭据 {a} 已经存在：换一个主机名，或者先在凭据页删掉它":
+    "Zugangsdaten {a} gibt es schon: anderen Hostnamen wählen oder sie zuerst auf der Seite Zugangsdaten löschen",
+  "只有所有者能在网页上接入主机":
+    "Nur der Eigentümer kann Hosts einbinden, und nur auf der Webseite",
+  "只有用 SSH 连接的主机能这样接入":
+    "Nur über SSH verbundene Hosts lassen sich so einbinden",
+  "没有登录凭据":
+    "Keine Anmeldedaten",
+  "公钥格式不对":
+    "Öffentlicher Schlüssel hat das falsche Format",
+  "登录用户名不合法":
+    "Ungültiger Anmeldename",
+  "密码和私钥填一个":
+    "Entweder Passwort oder privaten Schlüssel angeben",
+  "密码或私钥太长":
+    "Passwort oder privater Schlüssel zu lang",
+  "私钥无法解析（需要 PEM 或 OpenSSH 格式；有口令的要一起填上）":
+    "Privater Schlüssel nicht lesbar (PEM- oder OpenSSH-Format; ggf. Passphrase mit angeben)",
+  "一次性凭据里的私钥无法解析":
+    "Privater Schlüssel der einmaligen Zugangsdaten nicht lesbar",
+  "专用账号的名字不合法":
+    "Ungültiger Name für das eigene Konto",
+  "这个凭据名是系统自己用的":
+    "Dieser Name ist für das System reserviert",
+  "一次性凭据不能序列化":
+    "Einmalige Zugangsdaten können nicht serialisiert werden",
+  "接入要用 root 登录":
+    "Zum Einbinden ist eine Anmeldung als root nötig",
+  "设置 sudo 失败（主机上要有 sudo 和 visudo）":
+    "Einrichten von sudo fehlgeschlagen (der Host braucht sudo und visudo)",
   "升级系统软件包":
     "Systempakete aktualisieren",
   "重启主机":

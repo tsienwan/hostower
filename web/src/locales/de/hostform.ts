@@ -1,5 +1,19 @@
 // Deutsches Wörterbuch: HostForm.tsx – Hosts hinzufügen und bearbeiten.
 const dict: Record<string, string> = {
+  "凭据类型":
+    "Art der Zugangsdaten",
+  "提交接入请求":
+    "Einbindungsanfrage stellen",
+  "用 root 接入新服务器":
+    "Neuen Server mit root einbinden",
+  "私钥":
+    "Privater Schlüssel",
+  "私钥口令（没有就留空）":
+    "Passphrase des Schlüssels (leer lassen, falls keine)",
+  "选一条已有的凭据":
+    "Vorhandene Zugangsdaten wählen",
+  "面板用这里填的 root 密码或私钥登录一次：建专用账号 hostower（免密 sudo）、写入面板为它新生成的密钥，之后就用这个账号连接。填的内容只用这一次，不保存；提交后要你在网页上当场验证并批准，10 分钟内没批准就作废。":
+    "Das Panel meldet sich einmal mit dem hier eingegebenen root-Passwort oder Schlüssel an: Es legt das eigene Konto hostower (sudo ohne Passwort) an, hinterlegt einen vom Panel neu erzeugten Schlüssel und verbindet sich danach mit diesem Konto. Die Eingabe wird nur dieses eine Mal verwendet und nie gespeichert; nach dem Absenden müssen Sie sich auf der Webseite bestätigen und freigeben, ohne Freigabe innerhalb von 10 Minuten verfällt die Anfrage.",
   "本机直连": "Lokal (ohne SSH)",
   "经 SSH 连回这台机器：地址只能是 127.0.0.1 或 localhost（可以带端口）。选一条能免密 sudo 的账号的凭据，就能管防火墙和站点；随时可以改回本机直连。":
     "Verbindet sich per SSH zurück zu diesem Rechner: Die Adresse muss 127.0.0.1 oder localhost sein (Port erlaubt). Mit den Zugangsdaten eines Kontos mit passwortlosem sudo lassen sich Firewall und Sites verwalten; die Umstellung zurück auf Lokal ist jederzeit möglich.",

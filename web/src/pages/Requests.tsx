@@ -229,6 +229,12 @@ export function RequestDetail() {
                       </div>
                     ))
                   )}
+                  {r.oneTime && (
+                    <div className="note">
+                      <KeyRound />
+                      <span>{r.oneTime === "key" ? t("接入新主机：用提交时当场填的私钥登录这一次。") : t("接入新主机：用提交时当场填的密码登录这一次。")}{t("它只在面板内存里，这个请求一结束（执行完、拒绝或过期）就丢掉，不出现在请求和审计里。")}</span>
+                    </div>
+                  )}
                   {r.input && (
                     <div className="note">
                       <KeyRound />

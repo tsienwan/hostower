@@ -149,6 +149,12 @@ type Request struct {
 	DeniedBy   string     `json:"deniedBy,omitempty"`
 	DenyReason string     `json:"denyReason,omitempty"`
 	AuditSeq   int64      `json:"auditSeq,omitempty"`
+	// OneTime 非空表示这是新主机接入请求，执行时用所有者当场填的一次性凭据（password 或 key）。
+	// 这里只记类型，凭据本身只在内核内存里（Kernel.onetime），请求结束就丢掉。
+	OneTime string `json:"oneTime,omitempty"`
+
+	// ttl 非零时代替默认的等待批准时限（接入请求用）。不持久化。
+	ttl time.Duration
 }
 
 // Proof 是批准时提交的证明。

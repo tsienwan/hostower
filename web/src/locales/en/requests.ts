@@ -1,5 +1,11 @@
 // 英文词典：pages/Requests.tsx（审批、活动、请求详情）。
 const dict: Record<string, string> = {
+  "它只在面板内存里，这个请求一结束（执行完、拒绝或过期）就丢掉，不出现在请求和审计里。":
+    " It lives only in the panel's memory and is discarded as soon as this request ends (completed, denied or expired); it never appears in requests or the audit log.",
+  "接入新主机：用提交时当场填的密码登录这一次。":
+    "Onboarding a new host: signs in this once with the password entered when submitting.",
+  "接入新主机：用提交时当场填的私钥登录这一次。":
+    "Onboarding a new host: signs in this once with the private key entered when submitting.",
   "（没有输出）": "(no output)",
   "写入 {path}": "Write {path}",
   "{host} 等 {n} 台": "{host} and others ({n} hosts)",
