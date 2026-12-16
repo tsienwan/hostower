@@ -1,5 +1,7 @@
 // Dictionnaire français：主机详情页（pages/HostDetail.tsx）。
 const dict: Record<string, string> = {
+  "自动更新设置": "Mise à jour automatique",
+  "面板更新以后要不要自动把这里的采集程序换成新版、不用再批准": "Remplacer automatiquement ce collecteur par la nouvelle version après une mise à jour du panneau, sans approbation",
   "从清单里删除主机 {name}？塔台不再管理它，不会动主机本身。按这个名字记下的公钥、档位、流量配额、面板地址和监控历史会一起清掉，以后同名的新主机从头开始；请求历史和审计保留。":
     "Retirer l'hôte {name} de l'inventaire ? Hostower cesse de le gérer, sans toucher à l'hôte lui-même. La clé SSH, le mode d'approbation, le quota de trafic, les adresses de panneau et l'historique de supervision enregistrés sous ce nom sont aussi effacés : un nouvel hôte du même nom repart de zéro. L'historique des demandes et l'audit sont conservés.",
   "sudo 每次都会提示 unable to resolve host，还会多等一会儿":

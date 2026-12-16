@@ -1,5 +1,7 @@
 // 英文词典：主机详情页（pages/HostDetail.tsx）。
 const dict: Record<string, string> = {
+  "自动更新设置": "Auto-update settings",
+  "面板更新以后要不要自动把这里的采集程序换成新版、不用再批准": "Whether to replace this collector with the new version automatically after a panel update, without approval",
   "从清单里删除主机 {name}？塔台不再管理它，不会动主机本身。按这个名字记下的公钥、档位、流量配额、面板地址和监控历史会一起清掉，以后同名的新主机从头开始；请求历史和审计保留。":
     "Remove host {name} from the inventory? Hostower stops managing it; the host itself is not touched. The SSH key, approval mode, traffic quota, panel addresses and metrics history recorded under this name are cleared too, so a new host with the same name starts fresh. Request history and the audit log are kept.",
   "sudo 每次都会提示 unable to resolve host，还会多等一会儿":

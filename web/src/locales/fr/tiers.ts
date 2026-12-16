@@ -1,5 +1,7 @@
 // fr 词典：主机的档位和 L3 的批准（设置页、审批页）。
 const dict: Record<string, string> = {
+  "只有所有者能改这个开关。": "Seul le propriétaire peut modifier ce réglage.",
+  "增强采集程序": "Collecteur avancé",
   "增强采集自动更新":
     "Mise à jour auto du collecteur",
   "{by} 于 {at} 打开":

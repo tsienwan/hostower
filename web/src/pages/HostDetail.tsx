@@ -632,6 +632,7 @@ function ProcessCard({ host, executor, agent, procs, online }: { host: string; e
         <span className="grow" />
         {agent && jobBtn}
         {agent && !job && outdated && bundled && <button className="btn sm" disabled={busy} onClick={() => act("install")}><Download />{t("更新到 {v}", { v: version ?? "" })}</button>}
+        {agent && <Link className="btn ghost sm" to="/settings?tab=security#agent-auto" title={t("面板更新以后要不要自动把这里的采集程序换成新版、不用再批准")}>{t("自动更新设置")}</Link>}
         {agent && !job && <button className="btn ghost sm" disabled={busy} onClick={() => act("remove")} title={t("删掉主机上的采集程序，回到内置脚本")}>{t("卸载")}</button>}
       </div>
       {!open ? null : agent ? (

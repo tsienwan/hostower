@@ -1,6 +1,6 @@
 // 主机的档位：让 AI（MCP 入口）提交的请求少等人批。所有人能看，只有所有者能在当场验证后改。
-import { useCallback, useEffect, useState } from "react";
-import { Gauge, TriangleAlert, Zap } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Cpu, Gauge, TriangleAlert, Zap } from "lucide-react";
 import { api, type HostTier, type Tier, type TierInfo } from "../api";
 import { askConfirm } from "../dialogs";
 import { fail, toast } from "../store";
@@ -101,23 +101,52 @@ export function TierSettings({ owner }: { owner: boolean }) {
             </tbody>
           </table>
         </div>
-        <div className="row" style={{ alignItems: "flex-start", gap: 20, borderTop: "1px solid var(--border)", paddingTop: 12 }}>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div className="setting-name">{t("增强采集自动更新")}</div>
-            <div className="setting-desc">{t("面板更新以后，把主机上旧版的增强采集程序直接换成面板自带的版本，不用再批准。只放行这一种请求：命令固定、程序是面板自己带着的那一份（内核会核对摘要）、只更新原本就装着的主机。关着时照样发起更新请求，等你批准。在审计里记为“增强采集自动更新”。")}</div>
-            {info.agentAuto.on && info.agentAuto.by && <div className="setting-desc" style={{ marginTop: 6 }}>{t("{by} 于 {at} 打开", { by: info.agentAuto.by, at: stamp(info.agentAuto.at!) })}</div>}
-          </div>
-          <button role="switch" aria-checked={info.agentAuto.on} aria-label={t("增强采集自动更新")} className={"switch" + (info.agentAuto.on ? " on" : "")} disabled={!owner || busy}
-            onClick={async () => {
-              setBusy(true);
-              try {
-                const r = await withVerify(() => api.setAgentAuto(!info.agentAuto.on));
-                setInfo(r);
-                toast(r.agentAuto.on ? t("已打开增强采集自动更新") : t("已关闭增强采集自动更新"));
-              } catch (e) { if (!(e instanceof VerifyCancelled)) fail(e); } finally { setBusy(false); }
-            }}><span /></button>
-        </div>
         {!owner && <span className="hint">{t("只有所有者能改档位。")}</span>}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * 增强采集程序的自动更新开关。单独一张卡片，主机页的进程卡片直接链到这里（#agent-auto）。
+ * 开关只有所有者能在当场验证后改；放行的判断在内核里（kernel/agentauto.go）。
+ */
+export function AgentAutoSettings({ owner }: { owner: boolean }) {
+  const t = useT();
+  const [info, setInfo] = useState<TierInfo | null>(null);
+  const [busy, setBusy] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => { api.tiers().then(setInfo).catch(fail); }, []);
+  // 从主机页点过来时滚到这张卡片。上面的卡片各自异步加载、会把它往下推，所以等一会儿再对准一次。
+  useEffect(() => {
+    if (!info || location.hash !== "#agent-auto") return;
+    const go = () => ref.current?.scrollIntoView({ block: "center", behavior: "instant" });
+    go();
+    const ids = [300, 900].map((ms) => setTimeout(go, ms));
+    return () => ids.forEach(clearTimeout);
+  }, [info]);
+  if (!info) return null;
+  return (
+    <div className="card" id="agent-auto" ref={ref}>
+      <div className="card-head"><Cpu size={16} /><h2>{t("增强采集程序")}</h2></div>
+      <div className="card-body col" style={{ gap: 12 }}>
+    <div className="row" style={{ alignItems: "flex-start", gap: 20 }}>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div className="setting-name">{t("增强采集自动更新")}</div>
+        <div className="setting-desc">{t("面板更新以后，把主机上旧版的增强采集程序直接换成面板自带的版本，不用再批准。只放行这一种请求：命令固定、程序是面板自己带着的那一份（内核会核对摘要）、只更新原本就装着的主机。关着时照样发起更新请求，等你批准。在审计里记为“增强采集自动更新”。")}</div>
+        {info.agentAuto.on && info.agentAuto.by && <div className="setting-desc" style={{ marginTop: 6 }}>{t("{by} 于 {at} 打开", { by: info.agentAuto.by, at: stamp(info.agentAuto.at!) })}</div>}
+      </div>
+      <button role="switch" aria-checked={info.agentAuto.on} aria-label={t("增强采集自动更新")} className={"switch" + (info.agentAuto.on ? " on" : "")} disabled={!owner || busy}
+        onClick={async () => {
+          setBusy(true);
+          try {
+            const r = await withVerify(() => api.setAgentAuto(!info.agentAuto.on));
+            setInfo(r);
+            toast(r.agentAuto.on ? t("已打开增强采集自动更新") : t("已关闭增强采集自动更新"));
+          } catch (e) { if (!(e instanceof VerifyCancelled)) fail(e); } finally { setBusy(false); }
+        }}><span /></button>
+    </div>
+        {!owner && <span className="hint">{t("只有所有者能改这个开关。")}</span>}
       </div>
     </div>
   );

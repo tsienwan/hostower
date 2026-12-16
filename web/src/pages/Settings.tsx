@@ -14,7 +14,7 @@ import { OIDCSettings } from "./OIDC";
 import { MCPSettings } from "./MCP";
 import { MetricsTokenSettings } from "./MetricsToken";
 import { AuditForwardSettings } from "./AuditForward";
-import { OwnActionSettings, TierSettings } from "./Tiers";
+import { AgentAutoSettings, OwnActionSettings, TierSettings } from "./Tiers";
 import { LoginSecurity } from "./Security";
 import { langSetting, languages, setLang, setTimeZone, systemTimeZone, timeZoneOffset, timeZoneSetting, timeZones, ts, useT, type LangMode } from "../i18n";
 
@@ -103,6 +103,7 @@ export function SettingsPage() {
                 <AuditForwardSettings owner={boot.user?.role === "owner"} />
                 <OwnActionSettings />
                 <TierSettings owner={boot.user?.role === "owner"} />
+                <AgentAutoSettings owner={boot.user?.role === "owner"} />
 
                 <div className="card">
                   <div className="card-head"><h2>{t("紧急开关")}</h2></div>
