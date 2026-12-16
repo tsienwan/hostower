@@ -1,5 +1,17 @@
 // Deutsches Wörterbuch für Servermeldungen: Gateway, App, Authentifizierung, Inventar, Snippets, Zugangsdaten, Speicher. Die Schlüssel sind die chinesischen Originaltexte des Servers; Schlüssel mit {a} sind Vorlagen.
 const dict: Record<string, string> = {
+  "把登录账号加进 docker 组":
+    "Anmeldekonto zur Gruppe docker hinzufügen",
+  "登录账号已经能用 Docker 了":
+    "Das Anmeldekonto kann Docker bereits verwenden",
+  "登录账号不能免密 sudo：请用 root 在主机上把它加进 docker 组":
+    "Das Anmeldekonto hat kein sudo ohne Passwort: Fügen Sie es als root auf dem Host zur Gruppe docker hinzu",
+  "查不到登录账号的名字":
+    "Name des Anmeldekontos nicht ermittelbar",
+  "面板自己所在的主机加组后要重启 Hostower，请在主机上执行页面给出的命令":
+    "Der Host des Panels selbst braucht nach dem Gruppenbeitritt einen Neustart von Hostower: Führen Sie den auf der Seite angezeigten Befehl auf dem Host aus",
+  "服务 {a}：换过的镜像标签不合法":
+    "Dienst {a}: Das gewechselte Image-Tag ist ungültig",
   "指标令牌无效": "Ungültiges Metrik-Token",
   "签发失败": "Ausstellen fehlgeschlagen",
   "停用失败": "Deaktivieren fehlgeschlagen",

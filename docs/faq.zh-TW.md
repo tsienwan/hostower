@@ -211,7 +211,7 @@ visudo -c
 
 主機上沒有安裝 Docker，或者 Docker 有了但缺少 `docker compose` 外掛程式。現在安裝應用的對話框和容器頁都會先檢查：缺少的話會提示，並提供 **［安裝 Docker］** 按鈕。
 
-- 點按鈕會產生一個請求（L1）。審核時能看到為這台主機組好的每一步命令，核准後才會執行。
+- 點按鈕會產生一個請求（L1；登入帳號不是 root、用免密碼 sudo 安裝時，會順帶把它加進 docker 群組，這時是 L2，裝完自動重新連線）。審核時能看到為這台主機組好的每一步命令，核准後才會執行。
 - Debian、Ubuntu、Raspbian、CentOS 系（Rocky、AlmaLinux、RHEL）和 Fedora 從 Docker 官方套件庫安裝；Alpine、Arch、openSUSE 用系統內建的套件庫。不會用「下載指令碼直接執行」的方式（`curl … | sh`）。
 - 已經有 Docker、只缺 Compose 時，只安裝 Compose 外掛程式。
 - 需要帳號是 root，或者能免密碼 sudo（見上一節），否則不會出現按鈕。
@@ -219,7 +219,11 @@ visudo -c
 
 ### 裝好 Docker 後容器頁提示 `permission denied … docker.sock`
 
-登入帳號不在 `docker` 群組裡。Hostower 不會替自己加入這個群組：加入 docker 群組就等於拿到了 root 權限，這一步只能由人在主機上操作。
+登入帳號不在 `docker` 群組裡。
+
+**帳號能免密碼 sudo 時，直接在面板裡加**：容器頁會出現 **［加進 docker 群組］** 按鈕。它會產生一個請求（`sudo -n usermod -aG docker <帳號>`，L2，要在網頁上批准），執行完 Hostower 自動重新連線這台主機，新的群組馬上生效。docker 群組等同 root 權限，但這樣的帳號本來就能以 root 執行任何指令，沒有多給權限。用面板安裝 Docker 時，這類帳號會順帶加進 docker 群組，裝完就能用。
+
+**帳號不能免密碼 sudo 時**，Hostower 不替它加入：那等於給面板自己提權，只能由人在主機上操作。
 
 1. 在主機上用 root 執行（容器頁上可以直接複製這條命令）：
 

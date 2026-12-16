@@ -54,7 +54,7 @@ export type ReqState = "pending" | "running" | "done" | "failed" | "denied" | "r
 export interface Actor { id: string; name: string; kind: string; entry: string }
 
 /** 一台主机上 Docker 的情况（只读检查的结果）。 */
-export interface DockerStatus { docker: boolean; compose: boolean; root: boolean; sudo: boolean; distro?: string; os?: string }
+export interface DockerStatus { docker: boolean; compose: boolean; root: boolean; sudo: boolean; user?: string; inGroup: boolean; distro?: string; os?: string }
 
 /** 主机的档位：AI 发起的请求按它放行。 */
 export type Tier = "ask" | "auto" | "full";
@@ -290,6 +290,7 @@ export const api = {
   hostAgent: (name: string, action: "install" | "remove") => call<Req>("POST", `/hosts/${encodeURIComponent(name)}/agent`, { action }),
   hostDocker: (name: string) => call<{ status: DockerStatus; ready: boolean; blocked?: string }>("GET", `/hosts/${encodeURIComponent(name)}/docker`),
   installDocker: (name: string) => call<Req>("POST", `/hosts/${encodeURIComponent(name)}/docker`, {}),
+  dockerGroup: (name: string) => call<Req>("POST", `/hosts/${encodeURIComponent(name)}/docker/group`, {}),
   hostReconnect: (name: string) => call<{ ok: boolean }>("POST", `/hosts/${encodeURIComponent(name)}/reconnect`, {}),
   searchFiles: (host: string, path: string, word: string) => call<{ paths: string[]; truncated: boolean }>("GET", "/files/search" + q({ host, path, q: word })),
   downloadURL: (host: string, path: string) => "/api/v1/files/download" + q({ host, path }),
@@ -348,7 +349,7 @@ export const api = {
   secrets: () => call<{ secrets: { name: string; updatedAt: string }[]; available: boolean; autoKey?: boolean }>("GET", "/secrets"),
   putSSHSecret: (b: { name: string; user: string; privateKey: string; passphrase: string }) => call("PUT", "/secrets/ssh", b),
   deleteSecret: (name: string) => call("DELETE", "/secrets" + q({ name })),
-  containers: (host: string) => call<{ available: boolean; message?: string; fix?: "docker-group"; user?: string; local?: boolean; containers: Container[]; images: Image[] }>("GET", "/containers" + q({ host })),
+  containers: (host: string) => call<{ available: boolean; message?: string; fix?: "docker-group"; user?: string; local?: boolean; canFix?: boolean; containers: Container[]; images: Image[] }>("GET", "/containers" + q({ host })),
   containerInspect: (host: string, name: string) => call<ContainerDetail>("GET", "/containers/inspect" + q({ host, name })),
   containerLogs: (host: string, name: string) => call<{ logs: string }>("GET", "/containers/logs" + q({ host, name })),
   containerUpdates: (host: string) => call<{ containers: Record<string, ImageNews> }>("GET", "/containers/updates" + q({ host })),

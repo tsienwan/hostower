@@ -211,7 +211,7 @@ visudo -c
 
 主机上没有装 Docker，或者 Docker 有了但缺 `docker compose` 插件。现在安装应用的对话框和容器页都会先检查：缺的话会提示，并给出 **［安装 Docker］** 按钮。
 
-- 点按钮会生成一个请求（L1）。审批时能看到为这台主机拼好的每一步命令，批准后才会执行。
+- 点按钮会生成一个请求（L1；登录账号不是 root、用免密 sudo 安装时，会顺带把它加进 docker 组，这时是 L2，装完自动重新连接）。审批时能看到为这台主机拼好的每一步命令，批准后才会执行。
 - Debian、Ubuntu、Raspbian、CentOS 系（Rocky、AlmaLinux、RHEL）和 Fedora 从 Docker 官方软件源安装；Alpine、Arch、openSUSE 用系统自带的软件源。不会用“下载脚本直接执行”的方式（`curl … | sh`）。
 - 已经有 Docker、只缺 Compose 时，只装 Compose 插件。
 - 需要账号是 root，或者能免密 sudo（见上一节），否则不会出现按钮。
@@ -219,7 +219,11 @@ visudo -c
 
 ### 装好 Docker 后容器页提示 `permission denied … docker.sock`
 
-登录账号不在 `docker` 组里。Hostower 不会替自己加这个组：加进 docker 组就等于拿到了 root 权限，这一步只能由人在主机上做。
+登录账号不在 `docker` 组里。
+
+**账号能免密 sudo 时，直接在面板里加**：容器页会出现 **［加进 docker 组］** 按钮。它生成一个请求（`sudo -n usermod -aG docker <账号>`，L2，要在网页上批准），执行完 Hostower 自动重新连接这台主机，新的组马上生效。docker 组等同 root 权限，但这样的账号本来就能以 root 运行任何命令，没有多给权限。用面板安装 Docker 时，这类账号会顺带加进 docker 组，装完就能用。
+
+**账号不能免密 sudo 时**，Hostower 不替它加：那等于给面板自己提权，只能由人在主机上做。
 
 1. 在主机上用 root 执行（容器页上可以直接复制这条命令）：
 

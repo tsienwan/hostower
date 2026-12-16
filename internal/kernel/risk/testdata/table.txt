@@ -125,6 +125,7 @@ L2 echo 'ssh-ed25519 AAAA' >> ~/.ssh/authorized_keys
 L2 cp sshd_config /etc/ssh/sshd_config
 L2 chmod 640 /etc/shadow
 L2 useradd deploy
+L2 sudo -n usermod -aG docker ops
 L2 passwd root
 L2 userdel -r deploy
 L2 kill -9 1

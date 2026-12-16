@@ -259,7 +259,7 @@ func (s *Sim) canned(h inventory.Host, sh *simHost, command string) ([]string, i
 	switch {
 	case strings.HasPrefix(cmd, "if command -v docker >/dev/null 2>&1; then echo docker; fi;"):
 		// Docker 检查（apps.DockerStatusCommand）：带 docker 标签的模拟主机算装好了；其余是一台能装的 Debian。
-		out := []string{"root", "has apt-get", "has systemctl", "has curl", "arch amd64", "os ID=debian", "os VERSION_CODENAME=bookworm"}
+		out := []string{"root", "user root", "has apt-get", "has systemctl", "has curl", "arch amd64", "os ID=debian", "os VERSION_CODENAME=bookworm"}
 		if h.HasTag("docker") {
 			out = append([]string{"docker", "compose"}, out...)
 		}

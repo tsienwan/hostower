@@ -1,5 +1,15 @@
 // Dictionnaire français：容器页（pages/Containers.tsx）。
 const dict: Record<string, string> = {
+  "Hostower 在这台主机上用的账号是 {user}，它不在 docker 组里。这个账号能免密 sudo，可以直接让 Hostower 把它加进去：":
+    "Hostower utilise le compte {user} sur cet hôte, et il n’est pas dans le groupe docker. Ce compte a sudo sans mot de passe : Hostower peut l’y ajouter pour vous :",
+  "会生成一个请求（高危，要在网页上批准），执行完自动重新连接，新的组马上生效。docker 组等同 root 权限，不过这个账号本来就能免密 sudo，没有多给权限；面板里启停、部署容器照样要你审批。":
+    "Une demande est créée (risque élevé, approuvée sur le web). Une fois exécutée, Hostower se reconnecte automatiquement et le nouveau groupe prend effet aussitôt. Le groupe docker équivaut à root, mais ce compte a déjà sudo sans mot de passe : aucun pouvoir supplémentaire n’est accordé ; démarrer, arrêter et déployer des conteneurs dans le panneau demande toujours votre approbation.",
+  "加进 docker 组":
+    "Ajouter au groupe docker",
+  "正在执行…":
+    "Exécution…",
+  "登录账号 {user} 会顺带加进 docker 组（所以这个请求是高危，要在网页上批准）；装完 Hostower 会自动重新连接，新的组马上生效。":
+    "Le compte de connexion {user} est aussi ajouté au groupe docker (cette demande est donc à risque élevé et s’approuve sur le web). Après l’installation, Hostower se reconnecte automatiquement et le nouveau groupe prend effet aussitôt.",
   "（没有输出）": "(aucune sortie)",
   "搜索镜像名、标签或编号": "Rechercher un nom, une étiquette ou un ID",
   "搜索镜像": "Rechercher des images",

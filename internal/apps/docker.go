@@ -12,13 +12,17 @@ import (
 // 软件来自 Docker 官方的软件源（Debian、Ubuntu、CentOS 系、Fedora）或系统自带的软件源（Alpine、Arch、openSUSE），
 // 不下载脚本来执行。
 //
-// 不是 root 的账号用 sudo -n（需要免密 sudo）。装好之后不把账号加进 docker 组：那等于给面板自己提权，
-// 只能由人在主机上做（容器页会给出命令）。
+// 不是 root 的账号用 sudo -n（需要免密 sudo）。这样的账号装好 Docker 后还要加进 docker 组才能用：
+// 安装命令顺带加上（usermod，L2），已经装好的主机在容器页单独发起（DockerGroupCommand）。
+// docker 组等同 root，但只对已经能免密 sudo 的账号这样做——它本来就能以 root 运行任何命令，加组没有多给权限；
+// 不能免密 sudo 的账号，面板不替它加，页面给出命令让人在主机上执行。
 
 // DockerStatusCommand 是检查 Docker 情况用的固定只读命令。每行一项：
-// docker、compose（各自装了才有）、root 或 sudo（能不能以 root 运行）、has <命令>、arch <dpkg 架构>、os <os-release 里的一行>。
+// docker、compose（各自装了才有）、root 或 sudo（能不能以 root 运行）、user <登录账号>、in-docker-group（已经在 docker 组里）、
+// has <命令>、arch <dpkg 架构>、os <os-release 里的一行>。
 const DockerStatusCommand = `if command -v docker >/dev/null 2>&1; then echo docker; fi; if docker compose version >/dev/null 2>&1; then echo compose; fi; ` +
 	`if [ "$(id -u)" = 0 ]; then echo root; elif sudo -n true 2>/dev/null; then echo sudo; fi; ` +
+	`printf 'user '; id -un; case " $(id -Gn) " in *" docker "*) echo in-docker-group;; esac; ` +
 	`for c in apt-get dnf yum apk pacman zypper systemctl rc-service curl; do if command -v "$c" >/dev/null 2>&1; then echo "has $c"; fi; done; ` +
 	`if command -v dpkg >/dev/null 2>&1; then echo "arch $(dpkg --print-architecture)"; fi; ` +
 	`while IFS= read -r l || [ -n "$l" ]; do case $l in ID=*|ID_LIKE=*|VERSION_CODENAME=*|UBUNTU_CODENAME=*) echo "os $l";; esac; done </etc/os-release`
@@ -29,6 +33,9 @@ type DockerStatus struct {
 	Compose bool `json:"compose"` // 有 docker compose（v2）
 	Root    bool `json:"root"`    // 登录账号就是 root
 	Sudo    bool `json:"sudo"`    // 能免密 sudo
+	// User 是登录账号的名字；InGroup 表示它已经在 docker 组里（root 不需要）。
+	User    string `json:"user,omitempty"`
+	InGroup bool   `json:"inGroup"`
 	// Distro 是认出来的系统（debian、ubuntu、centos、fedora、alpine、arch、opensuse…）；空表示不认识，装不了。
 	Distro string `json:"distro,omitempty"`
 	// OS 是 os-release 里的 ID，给页面显示用。
@@ -60,6 +67,12 @@ func ParseDockerStatus(out string) DockerStatus {
 			s.Root = true
 		case line == "sudo":
 			s.Sudo = true
+		case line == "in-docker-group":
+			s.InGroup = true
+		case strings.HasPrefix(line, "user "):
+			if u := strings.TrimSpace(strings.TrimPrefix(line, "user ")); unixUserRe.MatchString(u) {
+				s.User = u
+			}
 		case strings.HasPrefix(line, "has "):
 			s.has[strings.TrimPrefix(line, "has ")] = true
 		case strings.HasPrefix(line, "arch "):
@@ -204,6 +217,30 @@ func DockerInstallCommand(s DockerStatus) (string, error) {
 			add(S+"rc-update add docker default", S+"rc-service docker start")
 		}
 	}
+	// 用 sudo 的账号顺带加进 docker 组，装完就能用（要重新登录才生效，页面会自动重新连接）。
+	if !s.Root && !s.InGroup && s.User != "" {
+		add(S + "usermod -aG docker " + s.User)
+	}
 	add("docker compose version")
 	return strings.Join(steps, " && "), nil
 }
+
+// NeedsGroup 表示 Docker 已经装好，但登录账号不在 docker 组里、用不了。
+func (s DockerStatus) NeedsGroup() bool { return s.Docker && !s.Root && !s.InGroup }
+
+// DockerGroupCommand 把登录账号加进 docker 组（L2）。只对能免密 sudo 的账号：它本来就能以 root 运行任何命令。
+func DockerGroupCommand(s DockerStatus) (string, error) {
+	if !s.NeedsGroup() {
+		return "", errors.New("登录账号已经能用 Docker 了")
+	}
+	if !s.Sudo {
+		return "", errors.New("登录账号不能免密 sudo：请用 root 在主机上把它加进 docker 组")
+	}
+	if s.User == "" {
+		return "", errors.New("查不到登录账号的名字")
+	}
+	return "sudo -n usermod -aG docker " + s.User, nil
+}
+
+// unixUserRe 是 Linux 账号名的写法。
+var unixUserRe = regexp.MustCompile(`^[a-z_][a-z0-9_.-]{0,31}$`)

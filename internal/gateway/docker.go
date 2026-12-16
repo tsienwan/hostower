@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/tsienwan/hostower/internal/apps"
+	"github.com/tsienwan/hostower/internal/inventory"
 	"github.com/tsienwan/hostower/internal/kernel"
 )
 
@@ -56,6 +57,33 @@ func (s *Server) hostDockerInstall(w http.ResponseWriter, r *http.Request) {
 	}
 	req, err := s.Kernel.SubmitCommand(r.Context(), actor(sessionOf(r)), kernel.CommandSpec{
 		Hosts: []string{name}, Commands: map[string]string{name: cmd}, Intent: intent,
+	})
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, 200, req)
+}
+
+// hostDockerGroup 生成“把登录账号加进 docker 组”的请求（L2）。只对能免密 sudo 的账号；
+// 面板自己所在的主机不行：那要重启 Hostower 才生效，页面给出命令。
+func (s *Server) hostDockerGroup(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("name")
+	if name == inventory.LocalName {
+		writeErr(w, 400, "面板自己所在的主机加组后要重启 Hostower，请在主机上执行页面给出的命令")
+		return
+	}
+	st, ok := s.dockerStatus(w, r)
+	if !ok {
+		return
+	}
+	cmd, err := apps.DockerGroupCommand(st)
+	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	req, err := s.Kernel.SubmitCommand(r.Context(), actor(sessionOf(r)), kernel.CommandSpec{
+		Hosts: []string{name}, Commands: map[string]string{name: cmd}, Intent: "把登录账号加进 docker 组",
 	})
 	if err != nil {
 		fail(w, err)

@@ -211,7 +211,7 @@ visudo -c
 
 The host has no Docker, or it has Docker without the `docker compose` plugin. The app install dialog and the Containers page now check first and, if something is missing, show a note with an **Install Docker** button.
 
-- The button creates a request (L1). When approving, you see every command assembled for this specific host; nothing runs until you approve.
+- The button creates a request (L1; when the login account isn't root and installs with passwordless sudo, it is also added to the docker group, which makes it L2, and Hostower reconnects automatically afterwards). When approving, you see every command assembled for this specific host; nothing runs until you approve.
 - Debian, Ubuntu, Raspbian, the CentOS family (Rocky, AlmaLinux, RHEL) and Fedora install from Docker's official repositories; Alpine, Arch and openSUSE use their own repositories. It never downloads and runs a script (`curl … | sh`).
 - If Docker is present and only Compose is missing, only the Compose plugin is installed.
 - The account must be root or have passwordless sudo (see the previous section); otherwise there is no button.
@@ -219,7 +219,11 @@ The host has no Docker, or it has Docker without the `docker compose` plugin. Th
 
 ### After installing Docker, the Containers page reports `permission denied … docker.sock`
 
-The login account is not in the `docker` group. Hostower does not add itself to that group: membership is equivalent to root, so only a person on the host should grant it.
+The login account is not in the `docker` group.
+
+**If the account has passwordless sudo, add it from the panel**: the Containers page shows an **[Add to docker group]** button. It creates a request (`sudo -n usermod -aG docker <account>`, L2, approved on the web); after it runs, Hostower reconnects to the host automatically and the new group takes effect right away. The docker group is equivalent to root, but such an account can already run anything as root, so no extra power is granted. When you install Docker from the panel, such an account is added to the docker group at the same time and can use Docker right after.
+
+**If the account has no passwordless sudo**, Hostower does not add it: that would be the panel granting itself more power, so only a person on the host should do it.
 
 1. On the host, as root (you can copy the command from the Containers page):
 

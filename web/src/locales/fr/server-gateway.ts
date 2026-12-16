@@ -1,5 +1,17 @@
 // Dictionnaire français des messages du serveur：网关、装配、认证、清单、Snippet、凭据、存储。键是服务端发出的中文原文；带 {a} 的是模板。
 const dict: Record<string, string> = {
+  "把登录账号加进 docker 组":
+    "Ajouter le compte de connexion au groupe docker",
+  "登录账号已经能用 Docker 了":
+    "Le compte de connexion peut déjà utiliser Docker",
+  "登录账号不能免密 sudo：请用 root 在主机上把它加进 docker 组":
+    "Le compte de connexion n’a pas sudo sans mot de passe : ajoutez-le au groupe docker en root sur l’hôte",
+  "查不到登录账号的名字":
+    "Nom du compte de connexion introuvable",
+  "面板自己所在的主机加组后要重启 Hostower，请在主机上执行页面给出的命令":
+    "L’hôte du panneau lui-même doit redémarrer Hostower après l’ajout au groupe : exécutez sur l’hôte la commande affichée sur la page",
+  "服务 {a}：换过的镜像标签不合法":
+    "Service {a} : l’étiquette d’image choisie n’est pas valide",
   "指标令牌无效": "Jeton de métriques invalide",
   "签发失败": "Échec de l'émission",
   "停用失败": "Échec de la désactivation",

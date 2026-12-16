@@ -211,7 +211,7 @@ visudo -c
 
 L'hôte n'a pas Docker, ou il a Docker sans le plugin `docker compose`. La boîte de dialogue d'installation d'application et la page Conteneurs vérifient désormais au préalable et, s'il manque quelque chose, affichent une note avec un bouton **Installer Docker**.
 
-- Le bouton crée une demande (L1). Lors de l'approbation, vous voyez chaque commande assemblée pour cet hôte précis ; rien ne s'exécute avant votre approbation.
+- Le bouton crée une demande (L1 ; quand le compte de connexion n'est pas root et installe avec sudo sans mot de passe, il est aussi ajouté au groupe docker, ce qui la rend L2, et Hostower se reconnecte automatiquement ensuite). Lors de l'approbation, vous voyez chaque commande assemblée pour cet hôte précis ; rien ne s'exécute avant votre approbation.
 - Debian, Ubuntu, Raspbian, la famille CentOS (Rocky, AlmaLinux, RHEL) et Fedora installent depuis les dépôts officiels de Docker ; Alpine, Arch et openSUSE utilisent leurs propres dépôts. Aucun script n'est jamais téléchargé puis exécuté (`curl … | sh`).
 - Si Docker est présent et que seul Compose manque, seul le plugin Compose est installé.
 - Le compte doit être root ou disposer de sudo sans mot de passe (voir la section précédente) ; sinon, le bouton n'apparaît pas.
@@ -219,7 +219,11 @@ L'hôte n'a pas Docker, ou il a Docker sans le plugin `docker compose`. La boît
 
 ### Après l'installation de Docker, la page Conteneurs affiche `permission denied … docker.sock`
 
-Le compte de connexion n'est pas dans le groupe `docker`. Hostower ne s'ajoute pas lui-même à ce groupe : en faire partie équivaut à être root, seule une personne sur l'hôte doit donc l'accorder.
+Le compte de connexion n'est pas dans le groupe `docker`.
+
+**Si le compte a sudo sans mot de passe, ajoutez-le depuis le panneau** : la page Conteneurs affiche un bouton **[Ajouter au groupe docker]**. Il crée une demande (`sudo -n usermod -aG docker <compte>`, L2, approuvée sur le web) ; une fois exécutée, Hostower se reconnecte automatiquement à l'hôte et le nouveau groupe prend effet aussitôt. Le groupe docker équivaut à root, mais un tel compte peut déjà tout exécuter en root : aucun pouvoir supplémentaire n'est accordé. Quand vous installez Docker depuis le panneau, un tel compte est ajouté au groupe docker en même temps et peut utiliser Docker tout de suite.
+
+**Si le compte n'a pas sudo sans mot de passe**, Hostower ne l'ajoute pas : ce serait le panneau qui s'accorde plus de pouvoir, seule une personne sur l'hôte doit donc le faire.
 
 1. Sur l'hôte, en root (vous pouvez copier la commande depuis la page Conteneurs) :
 

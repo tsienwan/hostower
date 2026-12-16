@@ -1,5 +1,17 @@
 // 服务端文案的英文词典：网关、装配、认证、清单、Snippet、凭据、存储。键是服务端发出的中文原文；带 {a} 的是模板。
 const dict: Record<string, string> = {
+  "把登录账号加进 docker 组":
+    "Add the login account to the docker group",
+  "登录账号已经能用 Docker 了":
+    "The login account can already use Docker",
+  "登录账号不能免密 sudo：请用 root 在主机上把它加进 docker 组":
+    "The login account has no passwordless sudo: add it to the docker group as root on the host",
+  "查不到登录账号的名字":
+    "Couldn't find the login account's name",
+  "面板自己所在的主机加组后要重启 Hostower，请在主机上执行页面给出的命令":
+    "The panel's own host needs a Hostower restart after joining the group: run the command shown on the page on the host",
+  "服务 {a}：换过的镜像标签不合法":
+    "Service {a}: the switched image tag is invalid",
   "指标令牌无效": "Invalid metrics token",
   "签发失败": "Failed to issue",
   "停用失败": "Failed to disable",

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/tsienwan/hostower/internal/apps"
 	"github.com/tsienwan/hostower/internal/inventory"
 	"io"
 	"net/http"
@@ -32,7 +33,6 @@ var (
 	volumeRe   = regexp.MustCompile(`^(/[^:\x00]*|[a-zA-Z0-9][a-zA-Z0-9_.-]*):/[^:\x00]*(:ro|:rw)?$`)
 	registryRe = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,62}$`)
 	serverRe   = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9.:-]{0,254}$`)
-	unixUserRe = regexp.MustCompile(`^[a-z_][a-z0-9_.-]{0,31}$`)
 )
 
 func jsonLines(out string) []map[string]any {
@@ -80,13 +80,18 @@ func (s *Server) containers(w http.ResponseWriter, r *http.Request) {
 	}
 	if code != 0 {
 		resp := map[string]any{"available": false, "message": strings.TrimSpace(out), "containers": []any{}, "images": []any{}}
-		// 账号没有权限访问 docker.sock：查出是哪个账号（只读查询），页面上给出加进 docker 组的命令。
-		// 面板自己不做这一步——那是给自己提权（docker 组等同 root），只能由人在主机上执行。
+		// 账号没有权限访问 docker.sock：查出是哪个账号、能不能免密 sudo（只读查询）。
+		// 能免密 sudo 的远程主机，页面上可以直接发起“加进 docker 组”的请求（L2，见 apps.DockerGroupCommand）；
+		// 不能的，给出命令让人用 root 在主机上执行。
 		if strings.Contains(out, "permission denied") && strings.Contains(out, "docker.sock") {
-			if u, c, err := s.Kernel.Query(r.Context(), a, host, "id -un"); err == nil && c == 0 && unixUserRe.MatchString(strings.TrimSpace(u)) {
-				resp["fix"] = "docker-group"
-				resp["user"] = strings.TrimSpace(u)
-				resp["local"] = host == inventory.LocalName
+			if so, _, err := s.Kernel.Query(r.Context(), a, host, apps.DockerStatusCommand); err == nil {
+				if st := apps.ParseDockerStatus(so); st.User != "" {
+					resp["fix"] = "docker-group"
+					resp["user"] = st.User
+					resp["local"] = host == inventory.LocalName
+					_, gerr := apps.DockerGroupCommand(st)
+					resp["canFix"] = gerr == nil && host != inventory.LocalName
+				}
 			}
 		}
 		writeJSON(w, 200, resp)

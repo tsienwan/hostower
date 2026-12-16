@@ -1,12 +1,12 @@
 // 容器管理。这一页没有自己的执行通道：列表是只读查询，其余每个动作都生成一个请求，
 // 走和手敲命令相同的判级与审批。
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { DockerSetup } from "../DockerSetup";
+import { DockerSetup, groupIntents, pendingFor, useReconnectAfter } from "../DockerSetup";
 import { askConfirm } from "../dialogs";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowUpCircle, Box, Copy, Download, FileText, Info, Pencil, Search, KeyRound, Layers, LogIn, Play, Plus, RefreshCw, RotateCw, Square, SquareCheck, Trash2, TriangleAlert, Upload } from "lucide-react";
+import { ArrowUpCircle, Box, Copy, Download, FileText, Info, Pencil, Search, KeyRound, Layers, LogIn, Play, Plus, RefreshCw, RotateCw, ShieldAlert, Square, SquareCheck, Trash2, TriangleAlert, Upload, UserPlus } from "lucide-react";
 import { api, type AppInstalled, type Container, type ImageNews, type ContainerAction, type ContainerDetail, type ContainerStat, type Image, type Registry } from "../api";
-import { fail, onHost, toast, useRequestFinished, useStore } from "../store";
+import { backAfterApproval, fail, onHost, toast, useRequestFinished, useStore } from "../store";
 import { Empty, Modal, Pager, SortTh, Sparkline, bytes, usePaged, useSort } from "../ui";
 import { Select } from "../controls";
 import { cached, remember } from "../cache";
@@ -17,7 +17,7 @@ import { AppBadge, appInstanceOf } from "./AppShared";
 import { afterSubmit } from "../quick";
 
 type Dialog = null | "pull" | "deploy" | "upload" | "registries" | { logs: string } | { app: string; uninstall?: boolean };
-type ContainersData = { available: boolean; message?: string; fix?: "docker-group"; user?: string; local?: boolean; containers: Container[]; images: Image[]; self?: { id: string; version: string } };
+type ContainersData = { available: boolean; message?: string; fix?: "docker-group"; user?: string; local?: boolean; canFix?: boolean; containers: Container[]; images: Image[]; self?: { id: string; version: string } };
 
 /** docker 输出的大小（如 76.6MB）换成字节数，用来排序。 */
 function sizeOf(text: string): number | undefined {
@@ -93,7 +93,7 @@ export function Containers() {
           {data && !data.available && (
             <div className="card"><Empty icon={<Box />} title={t("这台主机上用不了 Docker")}>
               {data.message ? <span className="mono">{ts(data.message)}</span> : t("没有找到 docker 命令，或者当前账号没有权限访问它。")}
-              {data.fix === "docker-group" && data.user && <DockerFix host={host} user={data.user} local={!!data.local} onReconnected={load} />}
+              {data.fix === "docker-group" && data.user && <DockerFix host={host} user={data.user} local={!!data.local} canFix={!!data.canFix} onReconnected={load} />}
             </Empty>
             {data.fix !== "docker-group" && <div className="docker-setup-wrap"><DockerSetup host={host} /></div>}
             </div>
@@ -756,10 +756,28 @@ function LogsDialog({ host, name, onClose }: { host: string; name: string; onClo
 }
 
 /** 账号没有权限访问 Docker 时的修复办法：把它加进 docker 组。面板不替你做（那是给自己提权），只给出命令。 */
-function DockerFix({ host, user, local, onReconnected }: { host: string; user: string; local: boolean; onReconnected: () => void }) {
+function DockerFix({ host, user, local, canFix, onReconnected }: { host: string; user: string; local: boolean; canFix: boolean; onReconnected: () => void }) {
   const t = useT();
+  const nav = useNavigate();
   const owner = useStore((s) => s.boot?.user?.role === "owner");
+  const reqs = useStore((s) => s.requests);
   const [busy, setBusy] = useState(false);
+  const pending = pendingFor(reqs, host, groupIntents);
+  // 加组的请求执行成功后自动重新连接，新的组马上生效。
+  useReconnectAfter(host, groupIntents, onReconnected);
+  const addGroup = async () => {
+    setBusy(true);
+    try { await afterSubmit(nav, [await api.dockerGroup(host)]); } catch (e) { fail(e); } finally { setBusy(false); }
+  };
+  if (canFix) return (
+    <div className="docker-fix">
+      <span>{t("Hostower 在这台主机上用的账号是 {user}，它不在 docker 组里。这个账号能免密 sudo，可以直接让 Hostower 把它加进去：", { user })}</span>
+      <span className="hint">{t("会生成一个请求（高危，要在网页上批准），执行完自动重新连接，新的组马上生效。docker 组等同 root 权限，不过这个账号本来就能免密 sudo，没有多给权限；面板里启停、部署容器照样要你审批。")}</span>
+      {pending
+        ? <Link className="btn sm" style={{ alignSelf: "flex-start" }} to={`/requests/${pending.id}`} state={backAfterApproval}>{pending.state === "pending" ? <ShieldAlert /> : <RefreshCw className="spin" />}{pending.state === "pending" ? t("等待批准") : t("正在执行…")}</Link>
+        : <button className="btn sm primary" style={{ alignSelf: "flex-start" }} disabled={busy} onClick={addGroup}><UserPlus />{t("加进 docker 组")}</button>}
+    </div>
+  );
   // 远程主机：重新登录一次就能拿到新的组，不用重启 Hostower。
   const reconnect = async () => {
     setBusy(true);
