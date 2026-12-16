@@ -72,6 +72,10 @@ const StreamProbeCommand = `i=0; while :; do if [ $((i % 12)) -eq 0 ] && [ -x ~/
 // AgentInstallCommand 把从标准输入送来的采集程序放到固定位置（先写临时文件再改名）。它是一次变更，走审批。
 const AgentInstallCommand = `mkdir -p ~/.hostower/bin && cat > ~/.hostower/bin/hostower-agent.new && chmod 755 ~/.hostower/bin/hostower-agent.new && mv -f ~/.hostower/bin/hostower-agent.new ~/.hostower/bin/hostower-agent`
 
+// AgentUpdateCommand 只在主机上已经装着采集程序时才替换它（没装就退出，什么也不做）。
+// 面板自动更新采集程序只用它，内核据此决定能不能免批准执行（见 kernel/agentauto.go）。
+const AgentUpdateCommand = "test -x ~/.hostower/bin/hostower-agent && " + AgentInstallCommand
+
 // AgentRemoveCommand 删掉采集程序。
 const AgentRemoveCommand = `rm -f ~/.hostower/bin/hostower-agent`
 

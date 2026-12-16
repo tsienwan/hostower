@@ -42,19 +42,28 @@ func (s *Server) loadAgentAuto() {
 }
 
 // RunAgentUpdates 是后台循环：启动后三分钟查一次，之后每 6 小时查一次。
+// 所有者打开“增强采集自动更新”时（内核发出 agentAuto 事件）马上再查一次。
+// 发起的请求能不能免批准执行由内核决定（kernel/agentauto.go），这里只管提出。
 func (s *Server) RunAgentUpdates(ctx context.Context) {
 	t := time.NewTimer(agentAutoFirst)
 	defer t.Stop()
+	events, cancel := s.Kernel.Subscribe()
+	defer cancel()
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-t.C:
+		case ev := <-events:
+			if d, _ := ev.Data.(map[string]any); ev.Type != "system" || d["agentAuto"] != true {
+				continue
+			}
+			t.Stop()
 		}
 		if n, err := s.agentUpdateCheck(ctx, time.Now()); err != nil {
 			s.Log.Warn("增强采集自动更新检查失败", "err", err)
 		} else if n > 0 {
-			s.Log.Info("已发起增强采集程序的更新请求，等待批准", "requests", n)
+			s.Log.Info("已发起增强采集程序的更新请求", "requests", n, "auto", s.Kernel.AgentAuto().On)
 		}
 		t.Reset(agentAutoEvery)
 	}
@@ -145,7 +154,7 @@ func (s *Server) agentUpdateCheck(ctx context.Context, now time.Time) (int, erro
 		spec := kernel.CommandSpec{Hosts: hosts, Commands: map[string]string{}, Input: input,
 			Intent: "把增强采集程序更新到 " + s.Version + "（" + strings.Join(hosts, "、") + "，linux/" + arch + "）"}
 		for _, h := range hosts {
-			spec.Commands[h] = executor.AgentInstallCommand
+			spec.Commands[h] = executor.AgentUpdateCommand
 		}
 		req, err := s.Kernel.SubmitCommand(ctx, agentAutoActor, spec)
 		if err != nil {

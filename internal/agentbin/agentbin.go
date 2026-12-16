@@ -15,6 +15,9 @@ import (
 //go:embed all:dist
 var dist embed.FS
 
+// Arches 是支持的处理器架构（Go 的架构名）。
+var Arches = []string{"amd64", "arm64"}
+
 // Arch 把 uname -m 的输出换成 Go 的架构名；不支持的返回空。
 func Arch(uname string) string {
 	switch strings.TrimSpace(uname) {

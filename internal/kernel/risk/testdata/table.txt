@@ -259,6 +259,7 @@ L1 ~/.hostower/bin/hostower-agent stream --anything
 L1 ~/.hostower/bin/hostower-agent install
 L1 /tmp/hostower-agent stream
 L1 mkdir -p ~/.hostower/bin && cat > ~/.hostower/bin/hostower-agent.new && chmod 755 ~/.hostower/bin/hostower-agent.new && mv -f ~/.hostower/bin/hostower-agent.new ~/.hostower/bin/hostower-agent
+L1 test -x ~/.hostower/bin/hostower-agent && mkdir -p ~/.hostower/bin && cat > ~/.hostower/bin/hostower-agent.new && chmod 755 ~/.hostower/bin/hostower-agent.new && mv -f ~/.hostower/bin/hostower-agent.new ~/.hostower/bin/hostower-agent
 L2 rm -f ~/.hostower/bin/hostower-agent
 L0 find '/srv/my dir' -xdev -maxdepth 6 -iname '*nginx*' 2>/dev/null | head -n 200
 L1 cat > '/opt/app/release 2.tar.gz'

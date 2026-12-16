@@ -1,5 +1,15 @@
 // en 词典：主机的档位和 L3 的批准（设置页、审批页）。
 const dict: Record<string, string> = {
+  "增强采集自动更新":
+    "Collector auto-update",
+  "{by} 于 {at} 打开":
+    "Turned on by {by} at {at}",
+  "已打开增强采集自动更新":
+    "Collector auto-update turned on",
+  "已关闭增强采集自动更新":
+    "Collector auto-update turned off",
+  "面板更新以后，把主机上旧版的增强采集程序直接换成面板自带的版本，不用再批准。只放行这一种请求：命令固定、程序是面板自己带着的那一份（内核会核对摘要）、只更新原本就装着的主机。关着时照样发起更新请求，等你批准。在审计里记为“增强采集自动更新”。":
+    "After a panel update, replace the old enhanced collector on your hosts with the panel's own version without asking for approval. Only this one kind of request is let through: a fixed command, the program the panel ships with (the kernel checks its digest), and only on hosts that already have it. When off, update requests are still submitted and wait for your approval. Recorded in the audit log as \"Collector auto-update\".",
   "主机的档位":
     "Host approval modes",
   "默认档位":

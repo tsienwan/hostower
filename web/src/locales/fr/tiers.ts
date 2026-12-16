@@ -1,5 +1,15 @@
 // fr 词典：主机的档位和 L3 的批准（设置页、审批页）。
 const dict: Record<string, string> = {
+  "增强采集自动更新":
+    "Mise à jour auto du collecteur",
+  "{by} 于 {at} 打开":
+    "Activé par {by} le {at}",
+  "已打开增强采集自动更新":
+    "Mise à jour auto du collecteur activée",
+  "已关闭增强采集自动更新":
+    "Mise à jour auto du collecteur désactivée",
+  "面板更新以后，把主机上旧版的增强采集程序直接换成面板自带的版本，不用再批准。只放行这一种请求：命令固定、程序是面板自己带着的那一份（内核会核对摘要）、只更新原本就装着的主机。关着时照样发起更新请求，等你批准。在审计里记为“增强采集自动更新”。":
+    "Après une mise à jour du panneau, remplace l'ancien collecteur avancé de vos hôtes par la version fournie avec le panneau, sans approbation. Seul ce type de demande passe : commande fixe, programme fourni par le panneau (le noyau vérifie son empreinte), uniquement sur les hôtes où il est déjà installé. Désactivé, les demandes de mise à jour sont quand même soumises et attendent votre approbation. Consigné dans l'audit sous « Mise à jour auto du collecteur ».",
   "主机的档位":
     "Modes d'approbation des hôtes",
   "默认档位":

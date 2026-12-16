@@ -66,7 +66,7 @@ export type Tier = "ask" | "auto" | "full";
 export interface TierSetting { tier: Tier; by?: string; at?: string }
 /** source：host 单独设的 | default 跟随默认 | local 面板所在的主机，没单独设过时固定按审批。 */
 export interface HostTier extends TierSetting { source: "host" | "default" | "local" }
-export interface TierInfo { default: TierSetting; hosts: (HostTier & { name: string })[] }
+export interface TierInfo { default: TierSetting; hosts: (HostTier & { name: string })[]; agentAuto: { on: boolean; by?: string; at?: string } }
 
 export interface Req {
   id: string; kind: "command" | "file.write" | "terminal" | "plan"; intent: string; actor: Actor; snippet?: string;
@@ -287,6 +287,7 @@ export const api = {
   approve: (id: string, digest: string, typed: string) => call<Req>("POST", `/requests/${id}/approve`, { digest, typed }),
   tiers: () => call<TierInfo>("GET", "/tiers"),
   setDefaultTier: (tier: Tier) => call<TierInfo>("PUT", "/tiers/default", { tier }),
+  setAgentAuto: (on: boolean) => call<TierInfo>("PUT", "/tiers/agent-auto", { on }),
   setHostTier: (name: string, tier: Tier | "") => call<TierInfo>("PUT", `/hosts/${encodeURIComponent(name)}/tier`, { tier }),
   deny: (id: string, reason: string) => call<Req>("POST", `/requests/${id}/deny`, { reason }),
   cancel: (id: string) => call<Req>("POST", `/requests/${id}/cancel`),

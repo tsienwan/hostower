@@ -1,5 +1,13 @@
 // 服务端文案的英文词典：内核、判级、审计、执行器、指标。键是服务端发出的中文原文；带 {a} 的是模板。
 const dict: Record<string, string> = {
+  "打开增强采集自动更新：面板更新采集程序时不再等人批准":
+    "Collector auto-update turned on: the panel no longer waits for approval when updating the collector",
+  "关闭增强采集自动更新":
+    "Collector auto-update turned off",
+  "按增强采集自动更新放行":
+    "Released by collector auto-update",
+  "增强采集自动更新由 {a} 于 {b} UTC 打开":
+    "Collector auto-update was turned on by {a} at {b} UTC",
   // ---------- 内核：错误 ----------
   "管理员已暂停全部执行": "An administrator has paused all execution",
   "请求不存在": "Request does not exist",

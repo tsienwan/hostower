@@ -1,5 +1,13 @@
 // Deutsches Wörterbuch für Servermeldungen: Kernel, Einstufung, Audit, Executor, Messwerte. Die Schlüssel sind die chinesischen Originaltexte des Servers; Schlüssel mit {a} sind Vorlagen.
 const dict: Record<string, string> = {
+  "打开增强采集自动更新：面板更新采集程序时不再等人批准":
+    "Collector-Auto-Update eingeschaltet: Das Panel wartet beim Aktualisieren des Collectors nicht mehr auf Genehmigung",
+  "关闭增强采集自动更新":
+    "Collector-Auto-Update ausgeschaltet",
+  "按增强采集自动更新放行":
+    "Durch Collector-Auto-Update freigegeben",
+  "增强采集自动更新由 {a} 于 {b} UTC 打开":
+    "Collector-Auto-Update wurde von {a} am {b} UTC eingeschaltet",
   // ---------- Kernel: Fehler ----------
   "管理员已暂停全部执行": "Ein Administrator hat alle Ausführungen pausiert",
   "请求不存在": "Anfrage existiert nicht",

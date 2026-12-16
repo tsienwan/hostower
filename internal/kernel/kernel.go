@@ -62,6 +62,8 @@ type Kernel struct {
 	auditRoutine atomic.Bool
 	// 主机的档位（见 tier.go）：所有者的设置，决定 AI 发起的哪些请求能按策略放行。
 	tierMu      sync.RWMutex
+	agentAuto   atomic.Pointer[AgentAutoSetting]
+	agentAutoMu sync.Mutex
 	tierDefault TierSetting
 	tierHosts   map[string]TierSetting
 	// 定时任务（见 schedule.go）。
@@ -101,6 +103,7 @@ func New(cfg Config, db *sql.DB, engine *risk.Engine, log *audit.Log, execs exec
 	if err := db.QueryRow("SELECT value FROM settings WHERE key = 'audit.routine'").Scan(&routine); err == nil && routine == "1" {
 		k.auditRoutine.Store(true)
 	}
+	k.loadAgentAuto()
 	if err := k.loadTiers(); err != nil {
 		return nil, err
 	}
@@ -481,6 +484,19 @@ func (k *Kernel) admit(ctx context.Context, r *Request) (*Request, error) {
 				now := time.Now()
 				r.DecidedAt = &now
 				r.Approvals = append(r.Approvals, Approval{By: ScheduleApprover, At: now, Policy: text, Prior: prior})
+				byPolicy = true
+			}
+		}
+	}
+
+	// 按“增强采集自动更新”放行：先写 approval.agent，写不进审计就照常等人批。
+	if !byPolicy {
+		if text, ok := k.agentRelease(r); ok {
+			if _, err := k.audit.Append(ctx, audit.Entry{Type: "approval.agent", Actor: r.Actor.Name, Approver: AgentApprover, Entry: r.Actor.Entry,
+				RequestID: r.ID, Level: r.Level.String(), Message: "按增强采集自动更新放行", Detail: map[string]any{"digest": r.Digest, "sha256": r.Input.SHA256, "policy": text}}); err == nil {
+				now := time.Now()
+				r.DecidedAt = &now
+				r.Approvals = append(r.Approvals, Approval{By: AgentApprover, At: now, Policy: text})
 				byPolicy = true
 			}
 		}

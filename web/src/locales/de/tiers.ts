@@ -1,5 +1,15 @@
 // de 词典：主机的档位和 L3 的批准（设置页、审批页）。
 const dict: Record<string, string> = {
+  "增强采集自动更新":
+    "Collector-Auto-Update",
+  "{by} 于 {at} 打开":
+    "Eingeschaltet von {by} am {at}",
+  "已打开增强采集自动更新":
+    "Collector-Auto-Update eingeschaltet",
+  "已关闭增强采集自动更新":
+    "Collector-Auto-Update ausgeschaltet",
+  "面板更新以后，把主机上旧版的增强采集程序直接换成面板自带的版本，不用再批准。只放行这一种请求：命令固定、程序是面板自己带着的那一份（内核会核对摘要）、只更新原本就装着的主机。关着时照样发起更新请求，等你批准。在审计里记为“增强采集自动更新”。":
+    "Nach einem Panel-Update wird der alte erweiterte Collector auf Ihren Hosts ohne Genehmigung durch die mitgelieferte Version des Panels ersetzt. Nur diese eine Art von Anfrage wird durchgelassen: fester Befehl, das vom Panel mitgebrachte Programm (der Kernel prüft den Hash), nur auf Hosts, auf denen er bereits installiert ist. Ausgeschaltet werden Update-Anfragen weiterhin gestellt und warten auf Ihre Genehmigung. Im Audit als „Collector-Auto-Update“ vermerkt.",
   "主机的档位":
     "Freigabemodi der Hosts",
   "默认档位":

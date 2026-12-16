@@ -1,5 +1,13 @@
 // Dictionnaire français des messages du serveur：内核、判级、审计、执行器、指标。键是服务端发出的中文原文；带 {a} 的是模板。
 const dict: Record<string, string> = {
+  "打开增强采集自动更新：面板更新采集程序时不再等人批准":
+    "Mise à jour auto du collecteur activée : le panneau n'attend plus d'approbation pour mettre à jour le collecteur",
+  "关闭增强采集自动更新":
+    "Mise à jour auto du collecteur désactivée",
+  "按增强采集自动更新放行":
+    "Autorisé par la mise à jour auto du collecteur",
+  "增强采集自动更新由 {a} 于 {b} UTC 打开":
+    "Mise à jour auto du collecteur activée par {a} le {b} UTC",
   // ---------- 内核：错误 ----------
   "管理员已暂停全部执行": "Un administrateur a suspendu toutes les exécutions",
   "请求不存在": "La demande n'existe pas",
