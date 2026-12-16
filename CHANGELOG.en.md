@@ -4,6 +4,17 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.22.0
+
+### New features
+
+- The “More” menu of an app under Installed now has “Publish under another host's domain”: pick an entry host and a domain, and the panel checks for a WireGuard or Tailscale tunnel between the two hosts and for Caddy on the entry host, then builds one request approved once: the app's listen address is changed to its tunnel address (so the panel port is no longer open to the internet), and a reverse-proxy site is added on the entry host. If the site step fails, the listen address is changed back. Afterwards “Open panel” uses the domain automatically.
+- When port 443 is routed by Nginx by domain (`stream` + `ssl_preread`) and the map already sends domains to the local Caddy, adding a site recognizes it: the site is placed on Caddy's port, and the same request adds one line for the domain to the map; removing the site deletes only that line. A backup is taken first and restored if `nginx -t` fails, and lines you wrote are left alone.
+
+### Improvements
+
+- Adding a site that forwards to a WireGuard peer's tunnel address no longer warns that “this hop is plain HTTP”; it now explains that the hop is encrypted by WireGuard.
+
 ## v0.21.3
 
 ### Fixes
