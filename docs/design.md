@@ -572,7 +572,7 @@ Claude Code、Codex、OpenClaw、Hermes Agent 这类支持 MCP 的 AI 助手可�
 | --- | --- |
 | 后端 | Go（标准库为主）；`golang.org/x/crypto/ssh`、`pkg/sftp`、`mvdan.cc/sh`（判级的语法树）、`modernc.org/sqlite`（纯 Go）、`go-webauthn/webauthn`、`coder/websocket`、`gopkg.in/yaml.v3` |
 | 接口 | `/api/v1` 下的 HTTP/JSON；实时事件和终端走 WebSocket |
-| 前端 | React、TypeScript、Vite；`react-router-dom`、`lucide-react` 图标、xterm.js 终端、pdf.js（PDF 预览）、react-markdown（Markdown 预览）、fflate（解压 Office 文档）；simple-icons（主机系统的发行版图标，CC0，只打包用到的几十个，单色显示；它没有的 Windows、Amazon Linux、Oracle Linux、openEuler、龙蜥、麒麟、统信等用自制的单色图标，不仿制商标图形）；Inter、Geist Mono、思源黑体随包 |
+| 前端 | React、TypeScript、Vite；`react-router-dom`、`lucide-react` 图标、xterm.js 终端、pdf.js（PDF 预览）、react-markdown（Markdown 预览）、fflate（解压 Office 文档）；simple-icons（主机系统的发行版图标，CC0，只打包用到的几十个，单色显示；它没有的 Windows、Amazon Linux、openEuler、龙蜥、麒麟、统信、OpenCloudOS 等，用各自官网上的官方标志描成单色图形放在 `web/src/osicon-traced.ts`，官网上找不到自己标志的 Oracle Linux、TencentOS、Alibaba Cloud Linux 用 Linux 的企鹅）；Inter、Geist Mono、思源黑体随包 |
 | 存储 | SQLite（WAL）；审计另有 JSONL 文件副本 |
 | 加密 | 标准库 AEAD 做信封加密；ed25519 做发布签名 |
 | 发布 | 多架构容器镜像（默认版、宿主机版）；签名的可执行文件，末尾带构建封签（程序启动时自我校验，界面显示“官方构建”和发布公钥指纹） |
