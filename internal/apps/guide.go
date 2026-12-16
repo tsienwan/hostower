@@ -37,6 +37,8 @@ type GuideLink struct {
 	Panel bool `yaml:"panel"`
 	// InApp 说明端口或路径是在应用自己的页面里改的（Hostower 看不到）：页面提示改过以后在“面板地址”里填上。
 	InApp string `yaml:"inApp"`
+	// If 是可选的条件（比如 {{ eq .webapp "on" }}）：渲染出来不是 true 时不显示这个入口，用于安装时可以不开的端口。
+	If string `yaml:"if"`
 }
 
 // GuideReveal 是一条从主机上读初始账号的只读命令。
@@ -132,6 +134,15 @@ func (a *App) GuideFor(rec Record) (*GuideView, error) {
 	}
 	v := &GuideView{Open: []OpenView{}, Steps: []string{}}
 	for _, l := range g.Open {
+		if l.If != "" {
+			on, err := guideText(a.Name, l.If, vals)
+			if err != nil {
+				return nil, err
+			}
+			if strings.TrimSpace(on) != "true" {
+				continue
+			}
+		}
 		port, err := guideText(a.Name, l.Port, vals)
 		if err != nil {
 			return nil, err
@@ -161,6 +172,10 @@ func (a *App) GuideFor(rec Record) (*GuideView, error) {
 		t, err := guideText(a.Name, s, vals)
 		if err != nil {
 			return nil, err
+		}
+		// 步骤里可以用 {{ if }} 按安装参数取舍；整条渲染成空的就不显示。
+		if strings.TrimSpace(t) == "" {
+			continue
 		}
 		v.Steps = append(v.Steps, t)
 	}

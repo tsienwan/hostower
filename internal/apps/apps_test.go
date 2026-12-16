@@ -451,3 +451,47 @@ func TestAgentContainers(t *testing.T) {
 		}
 	}
 }
+
+// Hermes 的网页端默认不开：不开时不发布端口、不设登录、指南里没有这个入口；开了要发布端口、设好登录，入口是网页面板。
+// 老实例记的参数里没有 webapp，按默认的不开处理，升级不用重新选密钥。
+func TestHermesWebapp(t *testing.T) {
+	a, _ := catalog(t).Get("hermes-docker")
+	for _, on := range []bool{false, true} {
+		in := map[string]string{"bind": "127.0.0.1", "port": "8642"}
+		if on {
+			in["webapp"], in["webapp_port"] = "on", "9130"
+		}
+		v, err := a.Values(in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s, err := a.render(v, "hermes")
+		if err != nil {
+			t.Fatal(err)
+		}
+		has := func(x string) bool { return strings.Contains(s, x) }
+		if has("127.0.0.1:9130:9120") != on || has("HERMES_DASHBOARD_BASIC_AUTH_PASSWORD: ${HERMES_API_KEY}") != on {
+			t.Errorf("网页端 %v 时 compose 不对：\n%s", on, s)
+		}
+		if want := map[bool]string{false: "webapp.enabled false", true: "webapp.enabled true"}[on]; !has(want) {
+			t.Errorf("网页端 %v 时没有设 %s：\n%s", on, want, s)
+		}
+		g, err := a.GuideFor(Record{App: a.Name, Type: a.Type, Instance: "hermes", Params: in})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if web := len(g.Open) == 2 && g.Open[0].Panel && g.Open[0].Port == "9130"; web != on || (!on && len(g.Open) != 1) {
+			t.Errorf("网页端 %v 时指南的入口不对：%+v", on, g.Open)
+		}
+		for _, s := range g.Steps {
+			if strings.TrimSpace(s) == "" || strings.Contains(s, "admin") != on && strings.HasPrefix(s, "网页端") {
+				t.Errorf("网页端 %v 时指南的步骤不对：%q", on, s)
+			}
+		}
+	}
+	old := Record{App: a.Name, Type: TypeCompose, Instance: "hermes", Version: "1.0.3-1", Envs: []string{"HERMES_API_KEY"}, Params: map[string]string{"bind": "127.0.0.1", "port": "8642"}}
+	in, err := a.PlanUpdate(old, "")
+	if err != nil || strings.Contains(in.Compose, "9120:9120") || !strings.Contains(in.Compose, "webapp.enabled false") {
+		t.Errorf("老实例应该能直接升级，网页端保持不开：%v", err)
+	}
+}
