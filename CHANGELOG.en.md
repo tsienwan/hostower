@@ -4,6 +4,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.21.3
+
+### Fixes
+
+- When creating a WireGuard interface, the suggested tunnel address could land in Docker's default range (starting with 172.17–172.31) and clash with container networks on the host, because it followed the subnet of any known interface, including ones configured by hand with other tools. It now only follows interfaces Hostower created outside Docker's range and otherwise uses the default 10.x subnet; the dialog warns if you type an address in Docker's range.
+
 ## v0.21.2
 
 ### Improvements
