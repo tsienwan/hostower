@@ -394,6 +394,7 @@ export const api = {
   hostWireGuard: (host: string, b: WGBody) => call<AppPlanResult>("POST", `/hosts/${encodeURIComponent(host)}/wireguard`, b),
   hostNetLog: (host: string, q: { kind: "access" | "error" | "fail2ban"; server?: string; address?: string }) => call<{ text: string }>("GET", `/hosts/${encodeURIComponent(host)}/netlog?${new URLSearchParams(Object.entries(q).filter((e): e is [string, string] => !!e[1]))}`),
   appConfigure: (b: { host: string; instance: string; params?: Record<string, string>; secrets?: Record<string, string>; ai?: AIConfig; preview?: boolean }) => call<AppPlanResult>("POST", "/apps/configure", b),
+  appExpose: (b: AppExposeBody) => call<{ check?: AppExposeCheck; request?: Req }>("POST", "/apps/expose", b),
   appMigrate: (b: AppMigrateBody) => call<{ check?: AppMigrateCheck; request?: Req }>("POST", "/apps/migrate", b),
   appSSO: (b: { host: string; instance: string; config: SSOConfig; preview?: boolean }) => call<AppPlanResult>("POST", "/apps/sso", b),
   appAuto: () => call<AppAutoStatus>("GET", "/apps/autoupdate"),
@@ -673,6 +674,12 @@ export interface AppMigrateCheck {
   blockers: string[]; warnings: string[];
   level?: Level; steps?: { title: string; host: string; command: string; undo?: string; level: Level }[];
 }
+/** 用另一台主机的域名公开一个应用：检查和预览的结果（和服务端的 exposeView 对应）。 */
+export interface AppExposeCheck {
+  tunnel: string; via: "wireguard" | "tailscale"; port: number; bind: string; server: string; sni: boolean; url: string;
+  level?: Level; steps?: { title: string; host: string; command: string; undo?: string; level: Level }[];
+}
+export interface AppExposeBody { host: string; instance: string; entry: string; domain: string; mode: "check" | "preview" | "submit" }
 export interface AppMigrateBody { from: string; instance: string; to: string; addr?: string; items?: string[]; secrets?: Record<string, string>; ack?: boolean; mode: "check" | "preview" | "submit" }
 export interface HostApps { host: string; installed: AppInstalled[]; error?: string }
 export interface AppInstallTarget { host: string; instance: string; params: Record<string, string>; secrets: Record<string, string>; version?: string; ai?: AIConfig }
@@ -690,13 +697,18 @@ export interface NetPort { port: number; proto: "tcp" | "udp" }
 export type SiteServer = "caddy" | "nginx";
 export type SiteKind = "proxy" | "static" | "redirect";
 export type SiteTLS = "auto" | "internal" | "le" | "custom" | "http";
-export interface NetSite { server: SiteServer; address: string; kind: SiteKind; target: string; tls: SiteTLS; maxBody?: number; hsts?: boolean; keepHttp?: boolean; perm?: boolean; auth?: string; bypass?: string[] }
+export interface SNIRoute { port: number; caddy: number; file: string; names: string[] }
+export interface NetSite { server: SiteServer; address: string; kind: SiteKind; target: string; tls: SiteTLS; maxBody?: number; hsts?: boolean; keepHttp?: boolean; perm?: boolean; auth?: string; bypass?: string[];
+  /** 经 nginx 按域名分流对外时，外面访问用的域名（不带端口）。 */
+  public?: string }
 /** “添加站点”的表单，和服务端的 netcfg.SiteRequest 对应。 */
 export interface SiteForm {
   server: SiteServer; address: string; kind: SiteKind; port: number; upstream: string; dir: string; url: string; tls: SiteTLS;
   email: string; agree: boolean; cert: string; key: string; maxBody: number; hsts: boolean; keepHttp: boolean; perm: boolean;
   /** 需要先经统一登录（Authelia）：它所在的地址（空表示本机）和端口，以及不用登录的路径前缀。 */
   auth: boolean; authUpstream: string; authPort: number; bypass: string[];
+  /** 443 由 nginx 按域名分流给 Caddy：站点放在 Caddy 的端口上，并把域名加进分流表。 */
+  viaSni?: boolean;
 }
 /** 统一登录（Authelia）的设置，和服务端的 apps.SSOConfig 对应。 */
 export interface SSOClient { id: string; name: string; redirects: string[]; auth: "none" | "client_secret_basic" | "client_secret_post"; secret?: string }
@@ -741,6 +753,8 @@ export interface NetworkView {
     /** 这台主机网卡上的公网地址（IPv4 在前）。 */
     publicAddrs: string[] | null;
     sites: NetSite[];
+    /** 443 由 nginx 按域名分流、其中一路转给本机 Caddy 时：分流的端口、Caddy 的端口、分流表所在的文件、已经转给 Caddy 的域名。 */
+    sniRoute?: SNIRoute;
     listen: { port: number; addr: string; proc?: string }[];
     docker: { container: string; port: number; proto: string }[];
   };

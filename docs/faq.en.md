@@ -456,6 +456,8 @@ Two programs cannot listen on the same port. Either move the Xray inbound to ano
 
 They can also share 443: Xray owns 443, routes by the domain name in the TLS handshake (SNI), and passes connections that are not for it on to Caddy. A common setup points the `dest` or fallback of VLESS + Reality to `127.0.0.1:8443` and gives the site the address `app.example.com:8443`. Routing only looks at the name in the handshake and decrypts nothing, so the two do not interfere. But when Xray is down the website is down too, and Caddy cannot use 443 to obtain certificates (an address with a port can still get one over port 80). All of this is set in Xray's configuration; Hostower does not change it for you.
 
+If port 443 is routed by Nginx by domain (`stream` with `ssl_preread`, with a `map $ssl_preread_server_name …` in the config) and the map already sends some domains to the local Caddy's port (for example `127.0.0.1:8443`), Hostower recognizes it when you add a site: the domain site is placed on that Caddy port automatically, and the same request adds one line for the domain to the map (ending with a `# hostower` marker). A backup is taken first and restored if `nginx -t` or the reload fails; removing the site deletes only that line. Lines you wrote and the rest of the config are left alone; if the domain is already in the map and goes elsewhere, nothing is changed and you're asked to edit it yourself first.
+
 ### I want a host with a good route to be the entry point for a service on another host
 
 Say host A has the better route and host B has the storage, and you want browsers to connect to A while A forwards to an app on B:

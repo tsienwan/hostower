@@ -1,5 +1,7 @@
 // en 词典：主机的“网络”页：防火墙、站点。
 const dict: Record<string, string> = {
+  "{port} 端口由 nginx 按域名分流，{file} 里已经把 {domain} 转给这台主机 Caddy 的 {caddy} 端口：站点会放在 {caddy} 上，分流表不用改。外面照常用 https://{domain} 访问。": "Port {port} is routed by nginx by domain, and {file} already sends {domain} to Caddy's port {caddy} on this host: the site goes on {caddy} and the routing map is left as is. It's reached as usual at https://{domain}.",
+  "{port} 端口由 nginx 按域名分流，已有 {n} 个域名转给这台主机 Caddy 的 {caddy} 端口。站点会放在 {caddy} 上，并在 {file} 的分流表里加一行 {domain}（只加这一行，改之前留备份，nginx -t 不通过就放回）；撤下站点时一起删掉这一行。外面照常用 https://{domain} 访问。": "Port {port} is routed by nginx by domain; {n} domains already go to Caddy's port {caddy} on this host. The site goes on {caddy}, and one line for {domain} is added to the routing map in {file} (only that line; a backup is kept first and restored if nginx -t fails). Removing the site removes that line too. It's reached as usual at https://{domain}.",
   "流量会先到这台主机，再经 WireGuard 转到 {addr}：上传和下载都算这台主机的流量。两台主机之间这一段是加密的，那台主机的端口不用对公网开放；它上面的服务要监听在隧道地址上（或 0.0.0.0），不能只监听 127.0.0.1。": "Traffic reaches this host first and then goes over WireGuard to {addr}: uploads and downloads count toward this host's traffic. The hop between the two hosts is encrypted, so that host's port doesn't need to be open to the internet; its service must listen on the tunnel address (or 0.0.0.0), not only on 127.0.0.1.",
   "用域名访问（反向代理）": "Access by domain (reverse proxy)",
   "实际要执行的命令": "Command to be run",

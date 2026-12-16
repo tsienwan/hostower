@@ -56,6 +56,7 @@ const DetectCommand = `echo '== os'; cat /etc/os-release 2>/dev/null; ` +
 	`echo '== client'; echo "${SSH_CONNECTION%% *}"; ` +
 	`echo '== addrs'; ip -o addr show scope global 2>/dev/null; ` +
 	`echo '== sshd'; grep -is '^[[:space:]]*port[[:space:]]' /etc/ssh/sshd_config; ` +
+	sniDetect +
 	`echo '== listen'; ss -Htlnp 2>/dev/null; ` +
 	`echo '== docker'; docker ps --format '{{.Names}}	{{.Ports}}' 2>/dev/null; ` +
 	`echo '== end'`
@@ -144,6 +145,10 @@ type Status struct {
 	SSHPort  int          `json:"sshPort"`
 	Listen   []Listen     `json:"listen"`
 	Docker   []DockerPort `json:"docker"`
+	// SNI 是 /etc/nginx 里按域名分流的表（主人自己写的配置，只在面板内部用，不发给页面）。
+	SNI []SNIMap `json:"-"`
+	// SNIRoute 不为空表示 443 由 nginx 按域名分流、其中一路转给本机的 Caddy：加站点时可以走这条路。
+	SNIRoute *SNIRoute `json:"sniRoute,omitempty"`
 }
 
 var (
@@ -305,6 +310,8 @@ func Parse(out string, sshPort int) Status {
 		st.Listen = append(st.Listen, li)
 	}
 	sort.Slice(st.Listen, func(i, j int) bool { return st.Listen[i].Port < st.Listen[j].Port })
+	st.SNI = parseSNI(sec["sni"])
+	st.summarizeSNI()
 	dseen := map[string]bool{}
 	for _, l := range sec["docker"] {
 		name, ports, _ := strings.Cut(l, "\t")

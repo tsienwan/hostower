@@ -470,6 +470,12 @@ L1 { if [ "$(id -u)" = 0 ]; then systemctl reload-or-restart caddy; else sudo -n
 L1 systemctl start nginx
 L1 { if [ "$(id -u)" = 0 ]; then systemctl start caddy; else sudo -n systemctl start caddy; fi; } || { if [ "$(id -u)" = 0 ]; then journalctl -u caddy -n 20 --no-pager; else sudo -n journalctl -u caddy -n 20 --no-pager; fi; echo 'hostower: 启动 Caddy 失败，原因见上面的日志'; exit 1; }; echo 'hostower: Caddy 已启动'
 L1 { if [ "$(id -u)" = 0 ]; then systemctl reload-or-restart nginx; else sudo -n systemctl reload-or-restart nginx; fi; } || { if [ "$(id -u)" = 0 ]; then journalctl -u nginx -n 20 --no-pager; else sudo -n journalctl -u nginx -n 20 --no-pager; fi; echo 'hostower: 重载 Nginx 失败，原因见上面的日志'; exit 1; }; echo ok
+# 按域名分流（stream + ssl_preread）的表：Hostower 只加、删带标记的那一行，改前备份、nginx -t 不过就放回
+L0 grep -Hns '' /etc/nginx/*.conf /etc/nginx/*/*.conf 2>/dev/null | awk -F: '$1!=f{if(h)printf "%s",b; f=$1; b="-- " f "\n"; h=0} {sub(/^[^:]*:/,""); b=b $0 "\n"; if($0~/ssl_preread_server_name/)h=1} END{if(h)printf "%s",b}'
+L1 cp -p /etc/nginx/stream.d/edge.conf /etc/nginx/stream.d/edge.conf.hostower-prev
+L1 sed -i '12a\    app.example.com  127.0.0.1:8443;  # hostower' /etc/nginx/stream.d/edge.conf
+L1 sed -i '/^[[:space:]]*app\.example\.com[[:space:]].*# hostower[[:space:]]*$/d' /etc/nginx/stream.d/edge.conf
+L1 mv -f /etc/nginx/stream.d/edge.conf.hostower-prev /etc/nginx/stream.d/edge.conf
 L0 tail -n 200 /var/log/nginx/hostower-app.example.com.access.log
 L0 sudo -n tail -n 200 /var/log/nginx/hostower-app.example.com.error.log
 

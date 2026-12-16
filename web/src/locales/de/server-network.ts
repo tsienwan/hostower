@@ -1,5 +1,11 @@
 // de 词典：防火墙和站点的服务端文字。
 const dict: Record<string, string> = {
+  "经 nginx 分流对外时，地址只能是不带端口的域名": "Bei Veröffentlichung über die nginx-Verteilung muss die Adresse eine Domain ohne Port sein",
+  "经 nginx 分流对外的站点只能用 Caddy": "Über die nginx-Verteilung veröffentlichte Sites müssen Caddy verwenden",
+  "经 nginx 分流对外的站点要用 HTTPS": "Über die nginx-Verteilung veröffentlichte Sites müssen HTTPS verwenden",
+  "这台主机的 443 不是由 nginx 按域名分流给 Caddy 的，刷新网络页再看看": "Port 443 dieses Hosts wird nicht von nginx per Domain an Caddy verteilt; Netzwerkseite neu laden und erneut prüfen",
+  "{a} 的分流表里已经有 {b}（转给 {c}），先在那里改掉它": "Die Verteilungstabelle in {a} enthält bereits {b} (an {c}); ändern Sie es zuerst dort",
+  "在 {a} 上添加站点 {b} → {c}（经 nginx 分流表转给 Caddy 的 {d}）": "Site {b} → {c} auf {a} anlegen (per nginx-Verteilung an {d} von Caddy)",
   "在 {a} 上启用防火墙 {b}（放行 {c}）": "Firewall {b} auf {a} einschalten ({c} freigeben)",
   "在 {a} 的防火墙上放行 {b}": "{b} in der Firewall von {a} freigeben",
   "在 {a} 的防火墙上关闭 {b}": "{b} in der Firewall von {a} schließen",

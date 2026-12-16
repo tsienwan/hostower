@@ -79,7 +79,7 @@ export function SiteDialog({ host, data, port: preset, edit, onClose }: { host: 
   const sparePort = [8443, 2053, 2083, 2087, 2096, 9443, 10443].find((p) => !st.listen.some((l) => l.port === p)) ?? 8443;
   const taken443 = st.listen.some((l) => l.port === 443 && l.proc && l.proc !== f.server);
   // “对外端口”一栏：一打开就显示默认值；443 被别的程序占着时直接填上一个空闲的。地址里自己写了端口的，以地址里的为准。
-  const [pubText, setPubText] = useState(() => String(taken443 ? sparePort : 443));
+  const [pubText, setPubText] = useState(() => String(taken443 && !(st.sniRoute && f.server === "caddy") ? sparePort : 443));
   const typed = f.address.trim().toLowerCase();
   const typedPort = /:(\d+)$/.exec(typed)?.[1] ?? "";
   const pub = Number(typedPort || pubText) || 0;
@@ -103,13 +103,17 @@ export function SiteDialog({ host, data, port: preset, edit, onClose }: { host: 
   const ready = !!addr && target && authReady && (tls !== "le" || f.agree) && (tls !== "custom" || (!!f.cert.trim() && !!f.key.trim()));
   // 站点要监听的端口：地址里写了就是它，否则 HTTPS 是 443、只用 HTTP 是 80。看得到是别的程序占着它时直接说明白。
   const sitePort = pub || (tls === "http" ? 80 : 443);
-  const holder = st.listen.find((l) => l.port === sitePort && l.proc && l.proc !== f.server);
+  // 443 由 nginx 按域名分流、其中一路转给本机 Caddy：域名站点放在 Caddy 的端口上，并把域名加进分流表，外面照常从 443 访问。
+  const sni = st.sniRoute;
+  const viaSni = !edit && !!sni && f.server === "caddy" && !!typed && !ip && !typedPort && sitePort === sni.port && tls !== "http";
+  const sniKnown = viaSni && sni!.names.includes(typed);
+  const holder = viaSni ? undefined : st.listen.find((l) => l.port === sitePort && l.proc && l.proc !== f.server);
   const setPub = (v: string) => { if (typedPort) set({ address: typed.slice(0, -typedPort.length - 1) }); setPubText(v); };
   const suggested = typed && sitePort !== sparePort ? `${typedPort ? typed.slice(0, -typedPort.length - 1) : typed}:${sparePort}` : "";
-  const busy443 = !holder && tls !== "http" && !hasPort && st.listen.some((l) => l.port === 443) && !st.sites.some((x) => x.server === f.server && x.tls !== "http") && !(f.server === "caddy" && st.caddy.active);
+  const busy443 = !holder && !viaSni && tls !== "http" && !hasPort && st.listen.some((l) => l.port === 443) && !st.sites.some((x) => x.server === f.server && x.tls !== "http") && !(f.server === "caddy" && st.caddy.active);
   // 修改时只能选不换对外端口的 HTTPS 方式（地址里没写端口时，只用 HTTP 是 80、HTTPS 是 443）。
   const samePort = (v: SiteTLS) => !edit || !!typedPort || (v === "http") === (edit.tls === "http");
-  const send = (preview: boolean) => api.hostSites(host, { action: edit ? "update" : "add", ...f, address: edit ? edit.address : addr, tls, dir: f.dir.trim(), url: f.url.trim(), cert: f.cert.trim(), key: f.key.trim(), email: f.email.trim(),
+  const send = (preview: boolean) => api.hostSites(host, { action: edit ? "update" : "add", ...f, address: edit ? edit.address : viaSni ? typed : addr, viaSni, tls, dir: f.dir.trim(), url: f.url.trim(), cert: f.cert.trim(), key: f.key.trim(), email: f.email.trim(),
     auth, authUpstream: authWhere === "local" ? "" : f.authUpstream.trim(), bypass: auth ? bypassText.split("\n").map((x) => x.trim()).filter(Boolean) : [], keepHttp: f.keepHttp && !auth, preview });
   return (
     <PlanDialog title={edit ? t("修改站点 {addr}", { addr: edit.address }) : t("在 {host} 上添加站点", { host })} onClose={onClose} ready={ready} send={send}>
@@ -207,6 +211,9 @@ export function SiteDialog({ host, data, port: preset, edit, onClose }: { host: 
       {remote && viaTS && <div className="note"><TriangleAlert /><span>{t("流量会先到这台主机，再经 Tailscale 转到 {addr}：上传和下载都算这台主机的流量。两台主机之间这一段是加密的，那台主机的端口不用对公网开放；它上面的服务不能只监听 127.0.0.1。", { addr: remote })}</span></div>}
       {remote && viaWG && <div className="note"><TriangleAlert /><span>{t("流量会先到这台主机，再经 WireGuard 转到 {addr}：上传和下载都算这台主机的流量。两台主机之间这一段是加密的，那台主机的端口不用对公网开放；它上面的服务要监听在隧道地址上（或 0.0.0.0），不能只监听 127.0.0.1。", { addr: remote })}</span></div>}
       {remote && !viaTS && !viaWG && <div className="note warn"><TriangleAlert /><span>{t("流量会先到这台主机，再转到 {addr}：上传和下载都算这台主机的流量。两台主机之间这一段是明文 HTTP；那台主机上的服务不能只监听 127.0.0.1，端口要让这台主机连得上，建议在那台主机的防火墙里只对这台主机的 IP 放行。", { addr: remote })}</span></div>}
+      {viaSni && <div className="note"><span>{sniKnown
+        ? t("{port} 端口由 nginx 按域名分流，{file} 里已经把 {domain} 转给这台主机 Caddy 的 {caddy} 端口：站点会放在 {caddy} 上，分流表不用改。外面照常用 https://{domain} 访问。", { port: sni!.port, file: sni!.file, domain: typed, caddy: sni!.caddy })
+        : t("{port} 端口由 nginx 按域名分流，已有 {n} 个域名转给这台主机 Caddy 的 {caddy} 端口。站点会放在 {caddy} 上，并在 {file} 的分流表里加一行 {domain}（只加这一行，改之前留备份，nginx -t 不通过就放回）；撤下站点时一起删掉这一行。外面照常用 https://{domain} 访问。", { port: sni!.port, n: sni!.names.length, file: sni!.file, domain: typed, caddy: sni!.caddy })}</span></div>}
       {holder && <div className="note crit"><TriangleAlert /><span>{t("{port} 端口已经被 {proc} 占用，这样添加会失败。把“对外端口”换成别的（比如 {example}），或者先把那个程序改到别的端口。", { port: sitePort, proc: holder.proc!, example: sparePort })}
         {suggested && !edit && <><br /><button type="button" className="btn sm" style={{ marginTop: 6 }} onClick={() => setPub(String(sparePort))}>{t("改用 {address}", { address: suggested })}</button></>}</span></div>}
       {busy443 && <div className="note warn"><TriangleAlert /><span>{t("443 端口已经有程序在监听（比如 3x-ui 的 Xray）：HTTPS 站点可能起不来。")}</span></div>}

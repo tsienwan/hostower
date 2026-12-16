@@ -14,7 +14,7 @@ import (
 // ---------- 站点：Caddy 或 Nginx ----------
 //
 // 每个站点一个文件，第一行是标记（# hostower-site <地址> <目标> 选项…），检测脚本只读这一行，
-// 所以页面上只列出 Hostower 添加的站点，主机上原有的配置不受影响。
+// 所以页面上只列出 Hostower 添加的站点，主机上原有的配置不受影响（唯一的例外是 Nginx 按域名分流的表，只加删带标记的一行，见 sni.go）。
 // 写文件用带引号的 heredoc：内容原样写进去，不做任何展开；它是命令的一部分，审批摘要覆盖了写入的全部内容。
 // 写完先校验（caddy validate / nginx -t），通过才重载；校验不过就把这个文件改名撤下，配置回到原样。
 
@@ -46,6 +46,8 @@ type Site struct {
 	Auth string `json:"auth,omitempty"`
 	// Bypass 是不用登录的路径前缀：订阅链接、WebDAV、分享链接这类给客户端或别人用的地址。
 	Bypass []string `json:"bypass,omitempty"`
+	// Public 是经 nginx 按域名分流对外的地址（不带端口）：站点写在 Caddy 的端口上，外面从 443 用这个域名访问。只在检测时填。
+	Public string `json:"public,omitempty"`
 }
 
 // SiteRequest 是“添加站点”的表单。
@@ -73,6 +75,8 @@ type SiteRequest struct {
 	AuthUpstream string   `json:"authUpstream"`
 	AuthPort     int      `json:"authPort"`
 	Bypass       []string `json:"bypass"`
+	// ViaSNI 为真时，443 由 nginx 按域名分流到本机 Caddy：站点放在 Caddy 的端口上，并把域名加进分流表（见 sni.go）。
+	ViaSNI bool `json:"viaSni"`
 }
 
 // bypassRe 是不用登录的路径前缀：以 / 开头，只有不需要转义的字符。它会原样写进站点配置。
@@ -739,6 +743,10 @@ func SiteAddCommand(st Status, req SiteRequest) (string, Site, error) {
 	if !st.CanRoot() {
 		return "", Site{}, st.rootErr("改不了站点配置")
 	}
+	m, name, addLine, err := st.viaSNI(&req)
+	if err != nil {
+		return "", Site{}, err
+	}
 	s, err := st.normalize(req, false)
 	if err != nil {
 		return "", Site{}, err
@@ -751,6 +759,14 @@ func SiteAddCommand(st Status, req SiteRequest) (string, Site, error) {
 		cmd = caddySiteAdd(s, req, false)
 	} else if cmd, err = nginxSiteAdd(st, s, req, nil); err != nil {
 		return "", Site{}, err
+	}
+	if addLine {
+		// 分流表加不上就把刚加的 Caddy 站点也撤下，主机回到原样。
+		file := SiteFile("caddy", s.Address)
+		cmd += sniAddCommand(m, name, "127.0.0.1:"+strconv.Itoa(sitePort(s)), siteUndo(file, false)+"; "+asRoot("systemctl reload-or-restart caddy")+"; ")
+	}
+	if m != nil {
+		s.Public = name
 	}
 	what := s.Target
 	if s.Kind == "redirect" {
@@ -819,8 +835,16 @@ func SiteRemoveCommand(st Status, addr string) (string, error) {
 		return "", st.rootErr("改不了站点配置")
 	}
 	file := SiteFile(s.Server, s.Address)
-	return step("mv -f "+file+" "+file+".removed", "撤下站点失败") + reload(s.Server) +
-		`echo ` + snippet.Quote("hostower: 站点 "+s.Address+" 已撤下"), nil
+	cmd := step("mv -f "+file+" "+file+".removed", "撤下站点失败") + reload(s.Server)
+	// 经分流表对外的站点：分流表里那一行是 Hostower 加的就一起删掉（主人自己写的不动）。
+	if s.Public != "" {
+		if m, _, ok := st.sniRoute(443); ok {
+			if e, ok := m.entry(s.Public); ok && e.Ours {
+				cmd += sniRemoveCommand(m, s.Public)
+			}
+		}
+	}
+	return cmd + `echo ` + snippet.Quote("hostower: 站点 "+s.Address+" 已撤下"), nil
 }
 
 // bring 运行一条让反向代理起来的 systemctl 命令；失败时先把服务最近的日志打出来，

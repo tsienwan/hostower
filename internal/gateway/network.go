@@ -187,6 +187,9 @@ func (s *Server) hostSites(w http.ResponseWriter, r *http.Request) {
 		default:
 			intent = "在 " + name + " 上添加站点 " + site.Address + " → " + site.Target
 		}
+		if site.Public != "" {
+			intent = "在 " + name + " 上添加站点 " + site.Public + " → " + site.Target + "（经 nginx 分流表转给 Caddy 的 " + site.Address + "）"
+		}
 	case "update":
 		var site netcfg.Site
 		cmd, site, err = netcfg.SiteUpdateCommand(st, in.SiteRequest)
