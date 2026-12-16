@@ -1,5 +1,7 @@
 // Deutsches Wörterbuch für Servermeldungen: Gateway, App, Authentifizierung, Inventar, Snippets, Zugangsdaten, Speicher. Die Schlüssel sind die chinesischen Originaltexte des Servers; Schlüssel mit {a} sind Vorlagen.
 const dict: Record<string, string> = {
+  "定时任务“{a}”还指向主机 {b}，先改掉或删掉这些任务":
+    "Der geplante Auftrag „{a}“ zielt noch auf Host {b}; ändern oder löschen Sie ihn zuerst",
   "把增强采集程序更新到 {a}（{b}，linux/{c}）":
     "Erweiterten Collector auf {a} aktualisieren ({b}, linux/{c})",
   "增强采集自动更新":

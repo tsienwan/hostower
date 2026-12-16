@@ -1,5 +1,7 @@
 // Deutsches Wörterbuch: Host-Detailseite (pages/HostDetail.tsx).
 const dict: Record<string, string> = {
+  "从清单里删除主机 {name}？塔台不再管理它，不会动主机本身。按这个名字记下的公钥、档位、流量配额、面板地址和监控历史会一起清掉，以后同名的新主机从头开始；请求历史和审计保留。":
+    "Host {name} aus dem Inventar entfernen? Hostower verwaltet ihn dann nicht mehr; der Host selbst bleibt unberührt. Der SSH-Schlüssel, Freigabemodus, das Traffic-Kontingent, Panel-Adressen und der Monitoring-Verlauf unter diesem Namen werden ebenfalls gelöscht, ein neuer Host mit demselben Namen beginnt neu. Anfrageverlauf und Audit bleiben erhalten.",
   "sudo 每次都会提示 unable to resolve host，还会多等一会儿":
     "sudo meldet jedes Mal „unable to resolve host“ und wartet etwas länger",
   "{n} 个可升级":
@@ -177,7 +179,6 @@ const dict: Record<string, string> = {
   "出站": "Ausgehend",
 
   // Kopfleiste
-  "从清单里删除主机 {name}？这只是让塔台不再管理它，不会动主机本身。": "Host {name} aus dem Inventar entfernen? Der Tower verwaltet ihn dann nur nicht mehr; der Host selbst bleibt unberührt.",
   "主机已删除": "Host entfernt",
   "总览": "Übersicht",
   "清单里没有这台主机": "Dieser Host ist nicht im Inventar",

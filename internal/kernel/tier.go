@@ -256,3 +256,30 @@ func policyText(basis map[string]HostTier) string {
 	}
 	return strings.Join(parts, "；")
 }
+
+// ForgetHostTier 清除一台已经删掉的主机的档位设定，免得以后同名的新主机接着用旧主机的档位。
+// 只对已经不在清单里的主机有效，所以它改不了任何现有主机的档位；清除也写审计。没设过时什么也不做。
+func (k *Kernel) ForgetHostTier(ctx context.Context, by Actor, host string) (bool, error) {
+	if err := k.checkTierActor(by); err != nil {
+		return false, err
+	}
+	if _, ok := k.Inventory().Host(host); ok {
+		return false, errors.New("主机 " + host + " 还在清单里")
+	}
+	k.tierMu.Lock()
+	defer k.tierMu.Unlock()
+	prev, had := k.tierHosts[host]
+	if !had {
+		return false, nil
+	}
+	if _, err := k.audit.Append(ctx, audit.Entry{Type: "system.tier", Actor: by.Name, Entry: by.Entry,
+		Message: "主机 " + host + " 已删除，清除它的档位（" + tierName(prev.Tier) + "）", Detail: map[string]any{"scope": "host", "host": host, "tier": "", "previous": prev.Tier, "deleted": true}}); err != nil {
+		return false, err
+	}
+	if _, err := k.db.Exec(`DELETE FROM settings WHERE key = ?`, tierHostPrefix+host); err != nil {
+		return false, err
+	}
+	delete(k.tierHosts, host)
+	k.Publish(Event{Type: "system", Data: map[string]any{"tiers": true}})
+	return true, nil
+}

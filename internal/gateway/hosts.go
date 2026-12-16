@@ -106,11 +106,23 @@ func (s *Server) deleteHost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name := r.PathValue("name")
+	// 还有定时任务指向它时不让删：同名的新主机接入以后，这些任务会换到新机器上跑。
+	if used := s.schedulesUsing(name); len(used) > 0 {
+		writeErr(w, 400, "定时任务“"+strings.Join(used, "”、“")+"”还指向主机 "+name+"，先改掉或删掉这些任务")
+		return
+	}
 	if err := s.DeleteHost(name); err != nil {
 		writeErr(w, 400, err.Error())
 		return
 	}
-	s.audit(r, audit.Entry{Type: "inventory.host.deleted", Host: name})
+	// 清掉按主机名记下的东西，以后同名的新主机从头开始。
+	cleared := s.forgetHost(r.Context(), name)
+	if had, err := s.Kernel.ForgetHostTier(r.Context(), actor(sessionOf(r)), name); err != nil {
+		s.Log.Warn("清除已删除主机的档位失败", "host", name, "err", err)
+	} else if had {
+		cleared = append(cleared, "档位")
+	}
+	s.audit(r, audit.Entry{Type: "inventory.host.deleted", Host: name, Detail: map[string]any{"cleared": cleared}})
 	writeJSON(w, 200, map[string]any{"ok": true})
 }
 

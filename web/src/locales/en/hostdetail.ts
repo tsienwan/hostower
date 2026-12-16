@@ -1,5 +1,7 @@
 // 英文词典：主机详情页（pages/HostDetail.tsx）。
 const dict: Record<string, string> = {
+  "从清单里删除主机 {name}？塔台不再管理它，不会动主机本身。按这个名字记下的公钥、档位、流量配额、面板地址和监控历史会一起清掉，以后同名的新主机从头开始；请求历史和审计保留。":
+    "Remove host {name} from the inventory? Hostower stops managing it; the host itself is not touched. The SSH key, approval mode, traffic quota, panel addresses and metrics history recorded under this name are cleared too, so a new host with the same name starts fresh. Request history and the audit log are kept.",
   "sudo 每次都会提示 unable to resolve host，还会多等一会儿":
     "sudo warns \"unable to resolve host\" every time and waits a little longer",
   "{n} 个可升级":
@@ -177,7 +179,6 @@ const dict: Record<string, string> = {
   "出站": "Outbound",
 
   // 顶栏
-  "从清单里删除主机 {name}？这只是让塔台不再管理它，不会动主机本身。": "Remove host {name} from the inventory? The tower just stops managing it; the host itself is not touched.",
   "主机已删除": "Host removed",
   "总览": "Overview",
   "清单里没有这台主机": "This host is not in the inventory",

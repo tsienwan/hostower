@@ -168,6 +168,10 @@ Hostower records a host's key on first connection and refuses to connect if it c
 hostower hostkey forget web-1
 ```
 
+### After deleting a host, can I give its name to another machine?
+
+Yes. When you delete a host from its detail page, everything recorded under its name is cleared too: the pinned SSH host key, SSH short-lived certificate state, approval mode, traffic quota and statistics, alert records, app panel addresses, metrics history and speed test results. A new machine connected under the same name starts fresh: it is not rejected for a mismatched host key and does not inherit the old machine's settings. Request history and the audit log are kept (the audit log is append-only), so the old machine's entries still carry the name. A host that scheduled tasks still target cannot be deleted; change or delete those tasks first so they don't move to the new machine.
+
 ---
 
 ## sudo

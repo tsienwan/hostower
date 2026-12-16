@@ -81,7 +81,7 @@ export function HostDetail() {
   }, [name, range]);
 
   const remove = async () => {
-    if (!(await askConfirm(t("从清单里删除主机 {name}？这只是让塔台不再管理它，不会动主机本身。", { name })))) return;
+    if (!(await askConfirm(t("从清单里删除主机 {name}？塔台不再管理它，不会动主机本身。按这个名字记下的公钥、档位、流量配额、面板地址和监控历史会一起清掉，以后同名的新主机从头开始；请求历史和审计保留。", { name })))) return;
     try {
       await api.deleteHost(name);
       await refreshHosts();

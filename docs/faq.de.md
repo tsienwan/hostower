@@ -168,6 +168,10 @@ Hostower speichert den Schlüssel eines Hosts bei der ersten Verbindung und verw
 hostower hostkey forget web-1
 ```
 
+### Kann ich nach dem Löschen eines Hosts seinen Namen für eine andere Maschine verwenden?
+
+Ja. Wenn Sie einen Host auf seiner Detailseite löschen, wird alles, was unter seinem Namen gespeichert ist, mitgelöscht: der festgehaltene SSH-Hostschlüssel, der Status der Anmeldung mit kurzlebigen SSH-Zertifikaten, der Freigabemodus, Traffic-Kontingent und -Statistik, Hinweisprotokolle, Panel-Adressen von Apps, der Monitoring-Verlauf und Speedtest-Ergebnisse. Eine neue Maschine unter demselben Namen beginnt neu: Sie wird nicht wegen eines abweichenden Schlüssels abgelehnt und übernimmt keine Einstellungen der alten. Anfrageverlauf und Audit bleiben erhalten (das Audit wird nur ergänzt), Einträge der alten Maschine tragen also weiter diesen Namen. Ein Host, auf den noch geplante Aufträge zielen, lässt sich nicht löschen; ändern oder löschen Sie diese Aufträge zuerst, damit sie nicht auf der neuen Maschine laufen.
+
 ---
 
 ## sudo

@@ -168,6 +168,10 @@ Hostower enregistre la clé d'un hôte lors de la première connexion et refuse 
 hostower hostkey forget web-1
 ```
 
+### Après avoir supprimé un hôte, puis-je donner son nom à une autre machine ?
+
+Oui. Quand vous supprimez un hôte depuis sa page de détail, tout ce qui est enregistré sous son nom est aussi effacé : la clé d'hôte SSH épinglée, l'état de la connexion par certificat SSH court, le mode d'approbation, le quota et les statistiques de trafic, les enregistrements d'alertes, les adresses de panneau des applications, l'historique de supervision et les résultats de test de débit. Une nouvelle machine connectée sous le même nom repart de zéro : elle n'est pas refusée pour une clé différente et n'hérite pas des réglages de l'ancienne. L'historique des demandes et l'audit sont conservés (l'audit est en ajout seul), les entrées de l'ancienne machine portent donc toujours ce nom. Un hôte encore ciblé par des tâches planifiées ne peut pas être supprimé ; modifiez ou supprimez d'abord ces tâches pour qu'elles ne passent pas à la nouvelle machine.
+
 ---
 
 ## sudo

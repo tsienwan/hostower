@@ -165,3 +165,42 @@ func TestAgentAutoRelease(t *testing.T) {
 		}
 	}
 }
+
+// 删除主机后清除它的档位；主机还在清单里时清不了，别人也清不了。
+func TestForgetHostTier(t *testing.T) {
+	k, _ := setup(t)
+	ctx := context.Background()
+	if err := k.SetHostTier(ctx, owner3, "web-1", kernel.TierFull); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := k.ForgetHostTier(ctx, owner3, "web-1"); err == nil {
+		t.Fatal("主机还在时不应能清除")
+	}
+	inv, _ := inventory.Parse([]byte(`
+apiVersion: hostower/v1
+kind: Inventory
+hosts:
+  web-2: {addr: 192.0.2.11, executor: sim}
+`))
+	k.SetInventory(inv)
+	if _, err := k.ForgetHostTier(ctx, ai, "web-1"); !errors.Is(err, kernel.ErrTierOwner) {
+		t.Fatalf("AI 不应能清除: %v", err)
+	}
+	if had, err := k.ForgetHostTier(ctx, owner3, "web-1"); err != nil || !had {
+		t.Fatalf("应清除: %v %v", had, err)
+	}
+	// 同名的新主机接入后跟随默认。
+	k.SetInventory(mustInv(t, testInventory))
+	if h, _ := k.Inventory().Host("web-1"); k.TierOf(h).Source != "default" {
+		t.Fatalf("新主机应跟随默认: %+v", k.TierOf(h))
+	}
+}
+
+func mustInv(t *testing.T, s string) *inventory.Inventory {
+	t.Helper()
+	inv, err := inventory.Parse([]byte(s))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return inv
+}

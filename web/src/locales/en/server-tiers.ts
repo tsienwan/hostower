@@ -1,5 +1,7 @@
 // en 词典：主机档位的服务端文字（错误、审计说明）。
 const dict: Record<string, string> = {
+  "主机 {a} 已删除，清除它的档位（{b!}）":
+    "Host {a} was deleted; its approval mode ({b!}) was cleared",
   "档位只有所有者能在网页上修改":
     "Only the owner can change modes, on the web page",
   "档位只能是审批、自动、完全放开之一":
