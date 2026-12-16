@@ -42,14 +42,21 @@ function knownIfaces(self: string, own: WGIface[]): WGIface[] {
   return out;
 }
 
-/** 建议一个隧道地址：和已知网卡同一个 /24，取第一个没人用的；都不知道就用默认网段的 .1。 */
-function suggestAddr(known: WGIface[]): string {
+/** 172.17～172.31 开头的 /16 是 Docker 默认分给网桥的网段：隧道放在这里会和容器网络的路由打架。 */
+const dockerNet = (o: number[]) => o[0] === 172 && o[1] >= 17 && o[1] <= 31;
+
+/**
+ * 建议一个隧道地址：和 Hostower 建的已知网卡同一个 /24，取第一个没人用的；都没有就用默认网段的 .1。
+ * 只跟着 Hostower 自己建的网卡走：手动配置的网卡（别的 VPN 工具建的）地址只用来避开，不当成网段；
+ * 落在 Docker 默认网段里的也不跟。给某块网卡加对端时传 follow 让它跟着那块网卡自己的网段。
+ */
+function suggestAddr(known: WGIface[], follow = (i: WGIface, o: number[]) => i.managed && !dockerNet(o)): string {
   const used = new Set<string>();
   let base: number[] | null = null;
   for (const i of known) {
     const a = v4(i.address);
     if (!a) continue;
-    base ??= a.o.slice(0, 3);
+    if (follow(i, a.o)) base ??= a.o.slice(0, 3);
     used.add(a.o.join("."));
     for (const p of i.peers) for (const x of p.allowedIps) { const b = v4(x); if (b) used.add(b.o.join(".")); }
   }
@@ -92,6 +99,7 @@ function CreateDialog({ host, st, Plan, onClose }: { host: string; st: NetworkVi
           <input id="wg-port" className="input mono" inputMode="numeric" value={port || ""} onChange={(e) => setPort(Number(e.target.value.replace(/\D/g, "")) || 0)} /></div>
       </div>
       <span className="hint">{t("隧道地址用私有网段，几台主机用同一个网段里不同的地址（例如这台 .1、下一台 .2）。已经看过的主机的网卡会被避开。")}</span>
+      {(() => { const a = v4(address); return a && dockerNet(a.o); })() && <div className="note warn"><TriangleAlert /><span>{t("这个地址在 Docker 默认使用的网段里（172.17～172.31 开头），可能和这台主机上的容器网络冲突，建议换成 10 开头的私有地址。")}</span></div>}
       {fw ? <Check checked={openPort} onChange={setOpenPort}>{t("在防火墙（{tool}）上放行 {port}/udp", { tool: st.firewall.tool, port: port || "—" })}</Check>
         : <div className="hint">{t("这台主机没有启用 ufw 或 firewalld，不用另外放行。")}</div>}
       <div className="note"><TriangleAlert /><span>{t("云服务商的安全组（防火墙）也要放行这个 UDP 端口，否则对方连不进来。只由这台主机去连别人时可以不放行。")}</span></div>
@@ -104,7 +112,7 @@ function CreateDialog({ host, st, Plan, onClose }: { host: string; st: NetworkVi
 function PeerDialog({ host, iface, edit, Plan, onClose }: { host: string; iface: WGIface; edit?: WGPeer; Plan: Plan; onClose: () => void }) {
   const t = useT();
   const [p, setP] = useState(() => ({
-    name: edit?.name ?? "", publicKey: edit?.publicKey ?? "", allowed: (edit?.allowedIps ?? [suggestAddr(knownIfaces(host, [iface])).replace(/\/24$/, "/32")]).join(", "),
+    name: edit?.name ?? "", publicKey: edit?.publicKey ?? "", allowed: (edit?.allowedIps ?? [suggestAddr(knownIfaces(host, [iface]), (i) => i === iface).replace(/\/24$/, "/32")]).join(", "),
     endpoint: edit?.endpoint ?? "", keepalive: edit?.keepalive ?? 25,
   }));
   const set = (x: Partial<typeof p>) => setP((o) => ({ ...o, ...x }));
@@ -352,7 +360,7 @@ function ClientTemplate({ host, iface }: { host: string; iface: WGIface }) {
     const m = a.bits >= 32 ? [...a.o] : a.o.map((x, i) => (i * 8 >= a.bits ? 0 : i * 8 + 8 <= a.bits ? x : x & (0xff << (8 - (a.bits - i * 8))) & 0xff));
     return `${m.join(".")}/${a.bits}`;
   }, [iface.address]);
-  const tpl = `[Interface]\nPrivateKey = ${t("<客户端自己生成的私钥，不要发给任何人>")}\nAddress = ${t("<给它的隧道地址，例如 {ex}>", { ex: suggestAddr([iface]).replace(/\/24$/, "/32") })}\n\n[Peer]\nPublicKey = ${iface.publicKey || t("<网卡运行后才有>")}\nEndpoint = ${pub}:${iface.port}\nAllowedIPs = ${net}\nPersistentKeepalive = 25`;
+  const tpl = `[Interface]\nPrivateKey = ${t("<客户端自己生成的私钥，不要发给任何人>")}\nAddress = ${t("<给它的隧道地址，例如 {ex}>", { ex: suggestAddr([iface], () => true).replace(/\/24$/, "/32") })}\n\n[Peer]\nPublicKey = ${iface.publicKey || t("<网卡运行后才有>")}\nEndpoint = ${pub}:${iface.port}\nAllowedIPs = ${net}\nPersistentKeepalive = 25`;
   return <CopyCode code={tpl} />;
 }
 

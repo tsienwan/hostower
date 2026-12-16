@@ -1,5 +1,6 @@
 // fr 词典：WireGuard 卡片，以及 Tailscale 卡片的卸载和使用指南。
 const dict: Record<string, string> = {
+  "这个地址在 Docker 默认使用的网段里（172.17～172.31 开头），可能和这台主机上的容器网络冲突，建议换成 10 开头的私有地址。": "Cette adresse est dans la plage utilisée par défaut par Docker (commençant par 172.17–172.31) et peut entrer en conflit avec les réseaux de conteneurs de cet hôte. Préférez une adresse privée commençant par 10.",
   "在 {host} 上新建 WireGuard 网卡":
     "Créer une interface WireGuard sur {host}",
   "在 {host} 上安装 WireGuard 并新建网卡":
