@@ -4,6 +4,22 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.21.0
+
+### New features
+
+- The enhanced collector can follow panel updates: three minutes after the panel starts (and every 6 hours after that), online hosts with an older collector are grouped by CPU architecture into one update request; approve it once and they all update. A denied version is not asked again; expired or failed requests are retried after a day. The owner can also turn on **Collector auto-update** under **Settings → Security → Host approval modes** (on-the-spot verification, off by default); these updates then run right away and are recorded in the audit log as "Collector auto-update". Only this one kind of request is let through: a fixed command that only replaces an existing collector, and the program sent must be the one bundled with the panel (the kernel rechecks its digest).
+- An app's listen address can be the host's Tailscale / WireGuard address: the port is reachable only through the tunnel, not from the internet. The getting-started guide and **Open panel** use that address.
+- The host list and host details show a distribution icon before the system name. Systems that simple-icons lacks (Amazon Linux, openEuler, Anolis, Kylin, UOS, OpenCloudOS, CloudLinux, Clear Linux, Flatcar, Photon OS and others) use the official logo from their own website; Windows is the four-pane window; Oracle Linux, TencentOS and Alibaba Cloud Linux, which have no logo of their own, use the Linux penguin. All icons are monochrome.
+
+### Improvements
+
+- Deleting a host also clears what was recorded under its name: the pinned SSH host key, approval mode, traffic quota and statistics, alert records, app panel addresses, metrics history and speed test results. A different machine connected later under the same name starts fresh and is not rejected for a mismatched host key. A host that scheduled tasks still target cannot be deleted. Request history and the audit log are kept.
+- Request page: once a request starts running, progress is at the top and the actual commands are collapsed at the bottom.
+- The activity and approval lists show what each operation is for; the command is on its detail page.
+- When the overview's host list gets narrow, it shows less in order of importance (first used/total, then tags, the CPU sparkline and the network column) instead of cutting content in half; system names are shortened and uptime is shown in days.
+- The network speed in the overview's **This machine** card is split into inbound and outbound columns.
+
 ## v0.20.0
 
 ### New features
