@@ -4,6 +4,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.21.1
+
+### Improvements
+
+- Actions in **Installed** line up in columns: open panel, getting started, update, start/stop and restart each have a fixed slot that stays empty when it doesn't apply, so the same button sits in the same place on every row. Panel address, settings, single sign-on, domain access, migrate, view in containers and uninstall move into a **More** menu at the end of the row, each with a label. When the table gets narrow, the text buttons shrink to icons first, then update, start/stop and restart move into the menu too, so there is no horizontal scrolling.
+
 ## v0.21.0
 
 ### New features
