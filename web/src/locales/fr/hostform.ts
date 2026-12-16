@@ -1,5 +1,7 @@
 // Dictionnaire français：HostForm.tsx（新增、编辑主机）。
 const dict: Record<string, string> = {
+  "主机登录方式":
+    "Connexion à l’hôte",
   "凭据类型":
     "Type d’identifiant",
   "提交接入请求":

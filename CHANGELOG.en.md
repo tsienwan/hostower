@@ -4,6 +4,21 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.20.0
+
+### New features
+
+- New servers can be onboarded from the panel with root: in **Add host**, choose **Onboard a new server with root** and enter root's password or private key once. The panel generates a new key for the host and submits an onboarding request (high risk, L2) that creates the dedicated account `hostower`, installs the new public key, sets up passwordless sudo, fixes hostname resolution and adds the account to the docker group if there is one. Once approved, it signs in with that root credential this one time, and connects as `hostower` from then on. The credential lives only in memory and is discarded as soon as the request ends (run, denied, cancelled or not approved within 10 minutes); it is never written to the database, logs or audit.
+- The host overview has a new **Maintenance** card: whether the login account is root, has passwordless sudo and is in the docker group; whether the hostname resolves; how many packages can be upgraded (apt, dnf, with security updates marked); and whether the system asks for a restart and which packages asked. You can fix the hostname (L1), upgrade all packages (L1) or restart in one minute (L2); each is submitted as a request and runs after approval.
+- Container apps from the app catalog can update straight to a newer upstream release within the same major version: **Installed** and the Containers page show "Update to x available", and updating (or auto-update) switches to the new tag without waiting for a new Hostower release.
+- A login account with passwordless sudo can be added to the docker group from the panel: when the Containers page reports no permission on docker.sock, click **Add to docker group**; the panel reconnects automatically after approval. Installing Docker also adds it.
+- Hermes Agent (Docker) can turn on its built-in web UI at install (the **Web UI** parameter, off by default): user name `admin`, password is the API key, and **Open panel** opens it. Existing instances update without choosing the key again and keep the web UI off; turn it on by changing settings under **Installed**. The image is updated to v1.0.4.
+
+### Improvements
+
+- The process card on the host page can be collapsed and starts collapsed; whether it is expanded is remembered in this browser.
+- Added an `apple-touch-icon`, so the icon in Safari favorites and on the iOS home screen is no longer blurry.
+
 ## v0.19.1
 
 ### Improvements

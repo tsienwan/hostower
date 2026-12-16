@@ -1,5 +1,7 @@
 // 한국어 사전：HostForm.tsx（新增、编辑主机）。
 const dict: Record<string, string> = {
+  "主机登录方式":
+    "호스트 로그인 방식",
   "凭据类型":
     "자격 증명 종류",
   "提交接入请求":

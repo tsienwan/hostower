@@ -1,5 +1,7 @@
 // 繁體中文詞典：HostForm.tsx（新增、編輯主機）。
 const dict: Record<string, string> = {
+  "主机登录方式":
+    "主機登入方式",
   "凭据类型":
     "憑據類型",
   "提交接入请求":

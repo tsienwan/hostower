@@ -83,7 +83,7 @@ This is a hard rule: a user name of `root` is rejected outright.
 
 ### My new server only has a root password or key. Can I onboard it from the panel?
 
-Yes. In **Add host**, set **Sign-in method** to **Onboard a new server with root** and enter the address and root's password (or private key). Hostower then:
+Yes. In **Add host**, set **Host sign-in** to **Onboard a new server with root** and enter the address and root's password (or private key). Hostower then:
 
 1. generates a new key for this host and stores it as credential `ssh/<host name>` with login user `hostower`;
 2. adds the host and submits an onboarding request (high risk, L2): create the account `hostower`, install the new key's public key, set up passwordless sudo (checked with `visudo` first), add the host name to `/etc/hosts`, and add the account to the docker group if there is one;

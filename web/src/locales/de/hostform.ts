@@ -1,5 +1,7 @@
 // Deutsches Wörterbuch: HostForm.tsx – Hosts hinzufügen und bearbeiten.
 const dict: Record<string, string> = {
+  "主机登录方式":
+    "Anmeldung am Host",
   "凭据类型":
     "Art der Zugangsdaten",
   "提交接入请求":

@@ -83,7 +83,7 @@ C'est une règle stricte : le nom d'utilisateur `root` est refusé d'emblée.
 
 ### Mon nouveau serveur n'a qu'un mot de passe ou une clé root. Puis-je l'intégrer depuis le panneau ?
 
-Oui. Dans **Ajouter un hôte**, choisissez **Intégrer un nouveau serveur avec root** comme **méthode de connexion** et saisissez l'adresse et le mot de passe root (ou la clé privée). Hostower :
+Oui. Dans **Ajouter un hôte**, choisissez **Intégrer un nouveau serveur avec root** dans **Connexion à l'hôte** et saisissez l'adresse et le mot de passe root (ou la clé privée). Hostower :
 
 1. génère une nouvelle clé pour cet hôte et l'enregistre comme identifiant `ssh/<nom d'hôte>`, avec l'utilisateur `hostower` ;
 2. ajoute l'hôte et soumet une demande d'intégration (risque élevé, L2) : création du compte `hostower`, installation de la clé publique, sudo sans mot de passe (vérifié d'abord avec `visudo`), ajout du nom d'hôte à `/etc/hosts`, et ajout du compte au groupe docker s'il existe ;

@@ -98,8 +98,8 @@ export function HostForm({ host, onClose }: { host?: Host; onClose: () => void }
       {builtin && ssh && <div className="hint">{t("经 SSH 连回这台机器：地址只能是 127.0.0.1 或 localhost（可以带端口）。选一条能免密 sudo 的账号的凭据，就能管防火墙和站点；随时可以改回本机直连。")}</div>}
       {canOnboard && (
         <div className="field">
-          <label>{t("登录方式")}</label>
-          <div className="seg" role="radiogroup" aria-label={t("登录方式")}>
+          <label>{t("主机登录方式")}</label>
+          <div className="seg" role="radiogroup" aria-label={t("主机登录方式")}>
             <button role="radio" aria-checked={!onboard} className={!onboard ? "on" : ""} onClick={() => setOnboard(false)}>{t("选一条已有的凭据")}</button>
             <button role="radio" aria-checked={onboard} className={onboard ? "on" : ""} onClick={() => setOnboard(true)}>{t("用 root 接入新服务器")}</button>
           </div>

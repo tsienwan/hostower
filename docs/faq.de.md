@@ -83,7 +83,7 @@ Das ist eine feste Regel: Der Benutzername `root` wird sofort abgelehnt.
 
 ### Mein neuer Server hat nur ein root-Passwort oder einen root-Schlüssel. Kann ich ihn direkt im Panel einbinden?
 
-Ja. Wählen Sie unter **Host hinzufügen** als **Anmeldeart** **Neuen Server mit root einbinden** und geben Sie Adresse und root-Passwort (oder privaten Schlüssel) ein. Hostower
+Ja. Wählen Sie in **Host hinzufügen** unter **Anmeldung am Host** die Option **Neuen Server mit root einbinden** und geben Sie Adresse und root-Passwort (oder privaten Schlüssel) ein. Hostower
 
 1. erzeugt einen neuen Schlüssel für diesen Host und speichert ihn als Zugangsdaten `ssh/<Hostname>` mit Anmeldename `hostower`;
 2. fügt den Host hinzu und stellt eine Einbindungsanfrage (hohes Risiko, L2): Konto `hostower` anlegen, den öffentlichen Schlüssel hinterlegen, sudo ohne Passwort einrichten (zuerst mit `visudo` geprüft), den Hostnamen in `/etc/hosts` eintragen und das Konto in die Gruppe docker aufnehmen, falls es sie gibt;

@@ -1,5 +1,7 @@
 // HostForm.tsx：新增、编辑主机。
 const dict: Record<string, string> = {
+  "主机登录方式":
+    "Host sign-in",
   "凭据类型":
     "Credential type",
   "提交接入请求":
