@@ -1,5 +1,6 @@
 // fr 词典：主机的“网络”页：防火墙、站点。
 const dict: Record<string, string> = {
+  "流量会先到这台主机，再经 WireGuard 转到 {addr}：上传和下载都算这台主机的流量。两台主机之间这一段是加密的，那台主机的端口不用对公网开放；它上面的服务要监听在隧道地址上（或 0.0.0.0），不能只监听 127.0.0.1。": "Le trafic arrive d’abord sur cet hôte puis passe par WireGuard jusqu’à {addr} : les envois et téléchargements comptent dans le trafic de cet hôte. Le tronçon entre les deux hôtes est chiffré, le port de l’autre hôte n’a donc pas besoin d’être ouvert sur Internet ; son service doit écouter sur l’adresse du tunnel (ou 0.0.0.0), pas seulement sur 127.0.0.1.",
   "用域名访问（反向代理）": "Accès par domaine (proxy inverse)",
   "实际要执行的命令": "Commande qui sera exécutée",
   "登录账号不是 root，也没有 sudo：改不了防火墙和 Caddy。给它配置免密 sudo，或者用 root 连接这台主机。": "Le compte de connexion n’est pas root et n’a pas sudo : impossible de modifier le pare-feu et Caddy. Donnez-lui sudo sans mot de passe, ou connectez-vous en root.",

@@ -1,5 +1,6 @@
 // de 词典：主机的“网络”页：防火墙、站点。
 const dict: Record<string, string> = {
+  "流量会先到这台主机，再经 WireGuard 转到 {addr}：上传和下载都算这台主机的流量。两台主机之间这一段是加密的，那台主机的端口不用对公网开放；它上面的服务要监听在隧道地址上（或 0.0.0.0），不能只监听 127.0.0.1。": "Der Verkehr kommt zuerst auf diesem Host an und geht dann über WireGuard zu {addr}: Uploads und Downloads zählen zum Verkehr dieses Hosts. Der Abschnitt zwischen den beiden Hosts ist verschlüsselt, der Port des anderen Hosts muss also nicht im Internet offen sein; sein Dienst muss auf der Tunneladresse (oder 0.0.0.0) lauschen, nicht nur auf 127.0.0.1.",
   "用域名访问（反向代理）": "Per Domain erreichbar machen (Reverse-Proxy)",
   "实际要执行的命令": "Auszuführender Befehl",
   "登录账号不是 root，也没有 sudo：改不了防火墙和 Caddy。给它配置免密 sudo，或者用 root 连接这台主机。": "Das Login-Konto ist nicht root und hat kein sudo: Firewall und Caddy lassen sich nicht ändern. Passwortloses sudo einrichten oder als root verbinden.",

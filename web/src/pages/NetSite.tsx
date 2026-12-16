@@ -73,6 +73,8 @@ export function SiteDialog({ host, data, port: preset, edit, onClose }: { host: 
   const [bypassText, setBypassText] = useState(() => f.bypass.join("\n"));
   const remote = f.kind === "proxy" && where !== "local" ? f.upstream.trim() : "";
   const viaTS = inTailnet(remote);
+  // 转到这台主机 WireGuard 对端的隧道地址（对端“允许的地址”里正好是它）时，两台之间这一段也是加密的。
+  const viaWG = !!remote && st.wireguard.ifaces.some((i) => i.up && i.peers.some((p) => p.allowedIps.some((a) => a.replace(/\/(32|128)$/, "") === remote)));
   // 给一个现成的端口：常见的备用 HTTPS 端口里第一个没人在监听的。
   const sparePort = [8443, 2053, 2083, 2087, 2096, 9443, 10443].find((p) => !st.listen.some((l) => l.port === p)) ?? 8443;
   const taken443 = st.listen.some((l) => l.port === 443 && l.proc && l.proc !== f.server);
@@ -203,7 +205,8 @@ export function SiteDialog({ host, data, port: preset, edit, onClose }: { host: 
       {auth && <div className="note"><TriangleAlert /><span>{t("这个站点的域名要和 Authelia 登录页的域名在同一个上一级域名下（比如都在 example.com 下），登录状态才能通用。用户信息（Remote-User 等）会转给后面的应用；客户端自己带的同名请求头会被去掉。")}</span></div>}
       {remote && viaTS && st.tailscale.state !== "Running" && <div className="note crit"><TriangleAlert /><span>{t("{addr} 是 Tailscale 的内网地址，而这台主机还没有连上 Tailscale 网络，转发不过去：先在这一页的 Tailscale 卡片里加入网络。", { addr: remote })}</span></div>}
       {remote && viaTS && <div className="note"><TriangleAlert /><span>{t("流量会先到这台主机，再经 Tailscale 转到 {addr}：上传和下载都算这台主机的流量。两台主机之间这一段是加密的，那台主机的端口不用对公网开放；它上面的服务不能只监听 127.0.0.1。", { addr: remote })}</span></div>}
-      {remote && !viaTS && <div className="note warn"><TriangleAlert /><span>{t("流量会先到这台主机，再转到 {addr}：上传和下载都算这台主机的流量。两台主机之间这一段是明文 HTTP；那台主机上的服务不能只监听 127.0.0.1，端口要让这台主机连得上，建议在那台主机的防火墙里只对这台主机的 IP 放行。", { addr: remote })}</span></div>}
+      {remote && viaWG && <div className="note"><TriangleAlert /><span>{t("流量会先到这台主机，再经 WireGuard 转到 {addr}：上传和下载都算这台主机的流量。两台主机之间这一段是加密的，那台主机的端口不用对公网开放；它上面的服务要监听在隧道地址上（或 0.0.0.0），不能只监听 127.0.0.1。", { addr: remote })}</span></div>}
+      {remote && !viaTS && !viaWG && <div className="note warn"><TriangleAlert /><span>{t("流量会先到这台主机，再转到 {addr}：上传和下载都算这台主机的流量。两台主机之间这一段是明文 HTTP；那台主机上的服务不能只监听 127.0.0.1，端口要让这台主机连得上，建议在那台主机的防火墙里只对这台主机的 IP 放行。", { addr: remote })}</span></div>}
       {holder && <div className="note crit"><TriangleAlert /><span>{t("{port} 端口已经被 {proc} 占用，这样添加会失败。把“对外端口”换成别的（比如 {example}），或者先把那个程序改到别的端口。", { port: sitePort, proc: holder.proc!, example: sparePort })}
         {suggested && !edit && <><br /><button type="button" className="btn sm" style={{ marginTop: 6 }} onClick={() => setPub(String(sparePort))}>{t("改用 {address}", { address: suggested })}</button></>}</span></div>}
       {busy443 && <div className="note warn"><TriangleAlert /><span>{t("443 端口已经有程序在监听（比如 3x-ui 的 Xray）：HTTPS 站点可能起不来。")}</span></div>}
