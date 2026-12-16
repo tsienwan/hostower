@@ -91,7 +91,8 @@ func stream() {
 	defer tick.Stop()
 	for i := 0; ; i++ {
 		slow := i%slowEach == 0
-		if slow && i > 0 && me.changed() {
+		// 每一轮都看一眼自己有没有被换掉（只是一次 stat）：换了就马上退出，脚本会接着运行新的那个。
+		if i > 0 && me.changed() {
 			return
 		}
 		var b bytes.Buffer
