@@ -11,8 +11,7 @@ type: compose
 params:
   - name: bind
     title: 监听地址
-    type: enum
-    options: ["127.0.0.1", "0.0.0.0"]
+    type: bind
     default: 127.0.0.1
     hint: 建议只在本机监听，用 SSH 隧道访问。
   - name: port

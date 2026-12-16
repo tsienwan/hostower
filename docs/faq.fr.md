@@ -461,6 +461,8 @@ Par exemple, l'hôte A a la meilleure route et l'hôte B le stockage : les navig
 
 Le tronçon de A vers B passe alors par un tunnel chiffré et le port de B n'a pas à être ouvert sur Internet. Trois points à retenir : l'application sur B ne doit pas écouter uniquement sur `127.0.0.1` ; envois et téléchargements comptent dans le trafic de A ; installer un tunnel, rejoindre le réseau, modifier ses réglages et se déconnecter sont des opérations à haut risque qui demandent une nouvelle vérification lors de l'approbation.
 
+Pour une application conteneur installée depuis le catalogue sur B, la meilleure adresse d'écoute est l'adresse de tunnel de B (à l'installation ou dans **Modifier les réglages**, la liste déroulante propose les adresses Tailscale et WireGuard de B) : le port n'est alors joignable que par le tunnel, pas depuis Internet, sans réglage de pare-feu supplémentaire. Quand vous choisissez une adresse de tunnel, Hostower active aussi `net.ipv4.ip_nonlocal_bind` sur B (écrit dans `/etc/sysctl.d`), car au démarrage l'interface du tunnel monte souvent après Docker et, sans cela, le conteneur ne démarre pas faute de pouvoir se lier à cette adresse ; cette étape exige que le compte de connexion soit root ou dispose de sudo sans mot de passe. Si vous choisissez `0.0.0.0`, sachez que les ports publiés par Docker contournent les pare-feu de l'hôte comme ufw : bloquez-les dans le groupe de sécurité de votre fournisseur cloud.
+
 Sans tunnel, vous pouvez saisir directement l'adresse publique de B, mais ce tronçon est en HTTP non chiffré et le port de B ne devrait être autorisé que pour l'IP de A.
 
 ### Puis-je ouvrir le panneau Hostower depuis plusieurs adresses ?
@@ -476,7 +478,7 @@ Oui. Par exemple `https://panel.example.com` va directement à l'hôte qui exéc
 Installez **Authelia** (connexion unifiée) depuis le catalogue d’applications, puis :
 
 1. À l’installation, saisissez le domaine de la page de connexion (par exemple `auth.example.com`), un nom d’utilisateur et une adresse e-mail, et choisissez un secret d’application comme mot de passe. Les sites qui l’utilisent doivent être sous son domaine parent (`example.com`) pour partager l’état de connexion.
-2. Dans l’onglet Réseau, ajoutez un site en proxy inverse (HTTPS) pour le domaine de connexion, vers le port d’Authelia. Si l’entrée et Authelia sont sur des hôtes différents, visez l’adresse Tailscale de cet hôte et réglez l’adresse d’écoute d’Authelia sur `0.0.0.0`.
+2. Dans l’onglet Réseau, ajoutez un site en proxy inverse (HTTPS) pour le domaine de connexion, vers le port d’Authelia. Si l’entrée et Authelia sont sur des hôtes différents, visez l’adresse Tailscale de cet hôte et réglez l’adresse d’écoute d’Authelia sur l’adresse Tailscale de cet hôte (proposée dans la liste déroulante ; le port n’est alors joignable que par le tunnel).
 3. Ouvrez la page de connexion, connectez-vous avec nom d’utilisateur et mot de passe, puis ajoutez des codes à usage unique et une passkey dans ses « Paramètres ». Le code de vérification demandé alors n’est pas envoyé par e-mail : voir la question suivante pour le lire.
 4. Dans « Installées », cliquez sur « Connexion unifiée » sur la ligne d’Authelia : choisissez l’exigence de connexion (deux étapes par défaut : mot de passe et code à usage unique, ou mot de passe et passkey ; une étape est aussi possible), si une passkey seule suffit, et enregistrez les applications connectées.
 

@@ -1,5 +1,7 @@
 // 英文词典：应用的上手指南（pages/AppGuide.tsx）、主机的环境检测（pages/HostEnv.tsx）和请求页的返回入口。
 const dict: Record<string, string> = {
+  "这个应用只在隧道地址 {addr} 上监听：在加入了同一个 Tailscale 网络（或连着 WireGuard）的设备上能打开上面的地址；要从公网用域名访问，在另一台主机的“网络”页加一个反向代理站点，转发到这个地址。":
+    "This app listens only on the tunnel address {addr}: the address above opens on devices in the same Tailscale network (or connected over WireGuard). To reach it by domain from the internet, add a reverse proxy site on another host's Network page that forwards to this address.",
   "{app} 上手指南": "Getting started with {app}",
   "官方文档": "Official docs",
   "知道了": "Got it",

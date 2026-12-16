@@ -2,7 +2,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Activity, Bot, Box, Check, Database, Network, Package, Plus, KeyRound, Shield, Sparkles, SquareTerminal } from "lucide-react";
-import { api, type AIConfig, type AppItem, type AppParam } from "../api";
+import { api, type AIConfig, type AppItem, type AppParam, type NetworkView } from "../api";
+import { cached, remember } from "../cache";
 import { fail, toast, useStore } from "../store";
 import { Combo, Select } from "../controls";
 import { stamp } from "../ui";
@@ -27,7 +28,47 @@ export function fill(text: string, values: Record<string, string>) {
 
 export const typeLabel = { compose: "容器应用", npm: "命令行工具", script: "命令行工具", binary: "命令行工具" } as const;
 
-export function ParamInput({ p, id, value, onChange }: { p: AppParam; id: string; value: string; onChange: (v: string) => void }) {
+/**
+ * 一台主机现在的隧道地址（Tailscale 已连上的 100.x、正在运行的 WireGuard 网卡地址）：监听地址可以选它们。
+ * 先用网络页留下的缓存，没有就读一次这台主机的网络状态（只读）。
+ */
+export function useTunnelAddrs(host?: string): { addr: string; label: string }[] {
+  const [view, setView] = useState<NetworkView | undefined>(() => host ? cached<NetworkView>("net:" + host) : undefined);
+  useEffect(() => {
+    if (!host) { setView(undefined); return; }
+    const c = cached<NetworkView>("net:" + host);
+    setView(c);
+    if (c) return;
+    let on = true;
+    api.hostNetwork(host).then((r) => { if (on) setView(remember("net:" + host, r)); }).catch(() => {});
+    return () => { on = false; };
+  }, [host]);
+  const st = view?.status;
+  const out: { addr: string; label: string }[] = [];
+  if (st?.tailscale?.state === "Running") for (const ip of st.tailscale.ips) if (/^100\.\d+\.\d+\.\d+$/.test(ip)) out.push({ addr: ip, label: "Tailscale" });
+  for (const i of st?.wireguard?.ifaces ?? []) {
+    const a = i.address.replace(/\/\d+$/, "");
+    if (i.up && /^\d+\.\d+\.\d+\.\d+$/.test(a)) out.push({ addr: a, label: "WireGuard " + i.name });
+  }
+  return out;
+}
+
+/** 监听地址：只在本机、所有网卡，或者这台主机的一个隧道地址。 */
+function BindInput({ id, host, value, onChange }: { id: string; host?: string; value: string; onChange: (v: string) => void }) {
+  const t = useT();
+  const tunnels = useTunnelAddrs(host);
+  const opts = [
+    { value: "127.0.0.1", label: "127.0.0.1", hint: t("只在本机") },
+    { value: "0.0.0.0", label: "0.0.0.0", hint: t("所有网卡，包括公网") },
+    ...tunnels.map((x) => ({ value: x.addr, label: x.addr, hint: t("只在隧道里（{via}）", { via: x.label }) })),
+  ];
+  // 装好以后隧道断了、地址暂时读不到：照样显示现在设的值，不偷偷换掉。
+  if (value && !opts.some((o) => o.value === value)) opts.push({ value, label: value, hint: t("隧道地址（现在读不到）") });
+  return <Select id={id} mono value={value} onChange={onChange} options={opts} />;
+}
+
+export function ParamInput({ p, id, value, onChange, host }: { p: AppParam; id: string; value: string; onChange: (v: string) => void; host?: string }) {
+  if (p.type === "bind") return <BindInput id={id} host={host} value={value} onChange={onChange} />;
   return p.type === "enum"
     ? <Select id={id} mono value={value} onChange={onChange} options={(p.options ?? []).map((o) => ({ value: o, label: o }))} />
     : <input id={id} className="input mono" value={value} onChange={(e) => onChange(e.target.value)} spellCheck={false} inputMode={p.type === "port" ? "numeric" : undefined} />;

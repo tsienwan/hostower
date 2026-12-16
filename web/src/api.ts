@@ -616,7 +616,7 @@ export interface AuditArchiveView {
 }
 
 // ---------- 应用市场 ----------
-export interface AppParam { name: string; title: string; type: "port" | "string" | "enum" | "secret"; default?: string; options?: string[]; hint?: string; env?: string; optional?: boolean }
+export interface AppParam { name: string; title: string; type: "port" | "string" | "enum" | "secret" | "bind"; default?: string; options?: string[]; hint?: string; env?: string; optional?: boolean }
 export interface AppItem {
   name: string; version: string; title: string; category: string; icon: string; logo?: string; summary: string; description: string; preview?: boolean;
   type: AppType; params: AppParam[] | null; npm?: { package: string; version: string; bins: string[]; node: number }; script?: { bins: string[]; home: string }; binary?: { bins: string[] }; notes?: string; permissions: Finding[];
@@ -631,7 +631,7 @@ export interface AppItem {
 }
 /** 按一个实例的参数渲染好的上手指南。local 表示只在主机本机监听。 */
 export interface AppGuide {
-  open: { title: string; scheme: "http" | "https"; port: string; path: string; local?: boolean; panel?: boolean; inApp?: string }[];
+  open: { title: string; scheme: "http" | "https"; port: string; path: string; local?: boolean; addr?: string; panel?: boolean; inApp?: string }[];
   account?: string; steps: string[]; reveal?: { title: string; hint?: string; auto?: boolean };
 }
 /** 文件收集：一台主机上匹配规则的文件；size 是 -1 表示主机给不出大小。 */

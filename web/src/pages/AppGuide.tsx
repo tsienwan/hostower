@@ -2,7 +2,7 @@
 // 内容来自应用清单（服务端按这个实例的参数渲染好），远端读回来的东西一律按纯文本显示。
 import { Fragment, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { BookOpen, Copy, ExternalLink, Eye, Globe, Info, KeyRound, TriangleAlert } from "lucide-react";
+import { BookOpen, Copy, ExternalLink, Eye, Globe, Info, KeyRound, Network, TriangleAlert } from "lucide-react";
 import { api, type AppGuide, type AppItem, type Host } from "../api";
 import { fail, toast, useStore } from "../store";
 import { Modal } from "../ui";
@@ -20,7 +20,7 @@ export function browserHost(h?: Host): string {
 }
 
 export function guideUrl(h: Host | undefined, o: AppGuide["open"][number]): string {
-  return `${o.scheme}://${browserHost(h)}:${o.port}${o.path}`;
+  return `${o.scheme}://${o.addr || browserHost(h)}:${o.port}${o.path}`;
 }
 
 function copy(text: string, done: string) {
@@ -87,7 +87,12 @@ export function AppGuideDialog({ host, instance, app, guide, onClose }: { host: 
                 {t("，或者在“修改设置”里把监听地址改成 0.0.0.0。")}
               </span></div>
             )}
-            {guide.open.some((o) => !o.local) && (
+            {guide.open.some((o) => o.addr) && (
+              <div className="note"><Network /><span>
+                {t("这个应用只在隧道地址 {addr} 上监听：在加入了同一个 Tailscale 网络（或连着 WireGuard）的设备上能打开上面的地址；要从公网用域名访问，在另一台主机的“网络”页加一个反向代理站点，转发到这个地址。", { addr: guide.open.find((o) => o.addr)!.addr! })}
+              </span></div>
+            )}
+            {guide.open.some((o) => !o.local && !o.addr) && (
               <div className="hint">{t("打不开时先看主机防火墙和云服务商的安全组有没有放行这个端口（主机页的“网络”里可以放行）。")}</div>
             )}
           </section>

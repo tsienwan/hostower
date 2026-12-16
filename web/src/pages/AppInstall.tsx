@@ -10,7 +10,7 @@ import { PreviewPanel } from "../shared";
 import { DockerSetup } from "../DockerSetup";
 import { ts, useT } from "../i18n";
 import { afterSubmit } from "../quick";
-import { AIConfigForm, AppIcon, fill } from "./AppShared";
+import { AIConfigForm, AppIcon, ParamInput, fill } from "./AppShared";
 
 // ---------- 安装 ----------
 
@@ -102,10 +102,9 @@ export function InstallDialog({ app, initialHost, onClose }: { app: AppItem; ini
   const plain = params.filter((p) => p.type !== "secret");
   const secretParams = params.filter((p) => p.type === "secret");
 
-  const paramInput = (p: AppParam, value: string, onChange: (v: string) => void, id: string) =>
-    p.type === "enum"
-      ? <Select id={id} mono value={value} onChange={onChange} options={(p.options ?? []).map((o) => ({ value: o, label: o }))} />
-      : <input id={id} className="input mono" value={value} onChange={(e) => onChange(e.target.value)} spellCheck={false} inputMode={p.type === "port" ? "numeric" : undefined} />;
+  // 监听地址可以选主机的隧道地址：每台主机不一样，所以只在装到一台、或者每台分别设置时列出来。
+  const paramInput = (p: AppParam, value: string, onChange: (v: string) => void, id: string, host?: string) =>
+    <ParamInput p={p} id={id} host={host} value={value} onChange={onChange} />;
   const secretInput = (_p: AppParam, value: string, onChange: (v: string) => void, id: string) =>
     <Select id={id} mono value={value} placeholder={t("选择密钥")} onChange={onChange} options={known.map((k) => ({ value: k, label: k }))} />;
 
@@ -188,7 +187,7 @@ export function InstallDialog({ app, initialHost, onClose }: { app: AppItem; ini
               </div>
               {plain.map((p) => (
                 <div key={p.name} className="field"><label htmlFor={"app-p-" + p.name}>{ts(p.title)}</label>
-                  {paramInput(p, common.params[p.name] ?? "", (v) => setCommon({ ...common, params: { ...common.params, [p.name]: v } }), "app-p-" + p.name)}
+                  {paramInput(p, common.params[p.name] ?? "", (v) => setCommon({ ...common, params: { ...common.params, [p.name]: v } }), "app-p-" + p.name, picked.length === 1 ? picked[0] : undefined)}
                   {p.hint && <span className="hint">{ts(p.hint)}</span>}
                 </div>
               ))}
@@ -213,7 +212,7 @@ export function InstallDialog({ app, initialHost, onClose }: { app: AppItem; ini
                       <tr key={h}>
                         <td className="mono">{h}</td>
                         <td><input className="input mono" aria-label={t("实例名")} value={r.instance} onChange={(e) => updateRow(h, (x) => ({ ...x, instance: e.target.value }))} spellCheck={false} /></td>
-                        {plain.map((p) => <td key={p.name}>{paramInput(p, r.params[p.name] ?? "", (v) => updateRow(h, (x) => ({ ...x, params: { ...x.params, [p.name]: v } })), `app-${h}-${p.name}`)}</td>)}
+                        {plain.map((p) => <td key={p.name}>{paramInput(p, r.params[p.name] ?? "", (v) => updateRow(h, (x) => ({ ...x, params: { ...x.params, [p.name]: v } })), `app-${h}-${p.name}`, h)}</td>)}
                         {secretParams.map((p) => <td key={p.name}>{secretInput(p, r.secrets[p.name] ?? "", (v) => updateRow(h, (x) => ({ ...x, secrets: { ...x.secrets, [p.name]: v } })), `app-${h}-s-${p.name}`)}</td>)}
                       </tr>
                     );

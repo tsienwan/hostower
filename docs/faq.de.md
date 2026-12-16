@@ -461,6 +461,8 @@ Angenommen, Host A hat die bessere Route und Host B den Speicherplatz: Browser s
 
 Die Strecke von A nach B läuft dann durch einen verschlüsselten Tunnel, und der Port von B muss nicht ins Internet geöffnet werden. Drei Punkte sind zu beachten: Die App auf B darf nicht nur auf `127.0.0.1` lauschen; Uploads und Downloads zählen beide zum Traffic von A; Installation eines Tunnels, Beitritt, Änderungen der Einstellungen und Trennen sind Vorgänge mit hohem Risiko, die bei der Genehmigung eine erneute Verifizierung erfordern.
 
+Für eine Container-App aus dem App-Katalog auf B ist die beste Listen-Adresse die Tunneladresse von B (bei der Installation oder unter **Einstellungen ändern** listet die Auswahl die Tailscale- und WireGuard-Adressen von B auf): Der Port ist dann nur durch den Tunnel erreichbar, nicht aus dem Internet, ohne zusätzliche Firewall-Regeln. Wählen Sie eine Tunneladresse, schaltet Hostower auf B zusätzlich `net.ipv4.ip_nonlocal_bind` ein (in `/etc/sysctl.d` geschrieben), denn beim Booten kommt die Tunnelschnittstelle oft erst nach Docker hoch, und ohne diese Einstellung startet der Container nicht, weil er sich nicht an die Adresse binden kann; dafür muss das Anmeldekonto root sein oder sudo ohne Passwort haben. Wählen Sie stattdessen `0.0.0.0`, umgehen von Docker veröffentlichte Ports Host-Firewalls wie ufw – sperren Sie sie dann in der Sicherheitsgruppe Ihres Cloud-Anbieters.
+
 Ohne Tunnel können Sie direkt die öffentliche Adresse von B eintragen, aber diese Strecke ist unverschlüsseltes HTTP, und der Port von B sollte nur für die IP von A freigegeben sein.
 
 ### Kann ich das Hostower-Panel unter mehreren Adressen öffnen?
@@ -476,7 +478,7 @@ Ja. Zum Beispiel führt `https://panel.example.com` direkt zum Host mit dem Pane
 Installieren Sie **Authelia** (einheitliche Anmeldung) aus dem App-Katalog, dann:
 
 1. Geben Sie bei der Installation die Domain der Anmeldeseite (zum Beispiel `auth.example.com`), einen Benutzernamen und eine E-Mail an und wählen Sie ein App-Secret als Passwort. Seiten, die es nutzen, müssen unter der übergeordneten Domain (`example.com`) liegen, damit der Anmeldestatus gilt.
-2. Legen Sie im Tab Netzwerk eine Reverse-Proxy-Seite (HTTPS) für die Anmeldedomain an, die auf den Port von Authelia weiterleitet. Liegen Einstieg und Authelia auf verschiedenen Hosts, leiten Sie auf die Tailscale-Adresse dieses Hosts weiter und setzen die Listen-Adresse von Authelia auf `0.0.0.0`.
+2. Legen Sie im Tab Netzwerk eine Reverse-Proxy-Seite (HTTPS) für die Anmeldedomain an, die auf den Port von Authelia weiterleitet. Liegen Einstieg und Authelia auf verschiedenen Hosts, leiten Sie auf die Tailscale-Adresse dieses Hosts weiter und setzen die Listen-Adresse von Authelia auf die Tailscale-Adresse dieses Hosts (in der Auswahl wählbar; der Port ist dann nur durch den Tunnel erreichbar).
 3. Öffnen Sie die Anmeldeseite, melden Sie sich mit Benutzername und Passwort an und richten Sie unter deren „Einstellungen“ Einmalcodes und eine Passkey ein. Der dabei verlangte Bestätigungscode kommt nicht per Mail, sondern wird in eine Datei geschrieben; wie Sie ihn lesen, steht in der nächsten Frage.
 4. Klicken Sie unter „Installiert“ in der Zeile von Authelia auf „Einheitliche Anmeldung“: Wählen Sie die Anmeldeanforderung (standardmäßig zwei Schritte: Passwort plus Einmalcode oder Passwort plus Passkey; ein Schritt ist auch möglich), ob eine Passkey allein genügt, und tragen Sie die angebundenen Apps ein.
 

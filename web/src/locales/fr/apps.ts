@@ -1,5 +1,13 @@
 // fr 词典：应用市场（pages/Apps.tsx）。
 const dict: Record<string, string> = {
+  "只在本机":
+    "cet hôte uniquement",
+  "所有网卡，包括公网":
+    "toutes les interfaces, y compris publiques",
+  "只在隧道里（{via}）":
+    "tunnel uniquement ({via})",
+  "隧道地址（现在读不到）":
+    "adresse de tunnel (illisible pour l’instant)",
   "上游在同一大版本里发布了新版本，目录还没收录：更新会换成新的镜像标签、按原来的设置重建容器，数据不动。":
     "L’amont a publié une version plus récente dans la même version majeure, pas encore dans le catalogue : la mise à jour passe au nouveau tag d’image et recrée le conteneur avec les mêmes réglages. Les données sont conservées.",
   "按上游的新版本换过镜像标签；目录收录更新的版本后会回到按目录更新。":

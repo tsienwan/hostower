@@ -20,6 +20,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net/netip"
 	"regexp"
 	"sort"
 	"strconv"
@@ -178,7 +179,7 @@ func (a *App) Bins() []string {
 type Param struct {
 	Name    string   `yaml:"name" json:"name"`
 	Title   string   `yaml:"title" json:"title"`
-	Type    string   `yaml:"type" json:"type"` // port | string | enum | secret
+	Type    string   `yaml:"type" json:"type"` // port | string | enum | secret | bind
 	Default string   `yaml:"default" json:"default,omitempty"`
 	Pattern string   `yaml:"pattern" json:"-"`
 	Options []string `yaml:"options" json:"options,omitempty"`
@@ -334,6 +335,10 @@ func Parse(data []byte) (*App, error) {
 			if p.Default != "" && !validPort(p.Default) {
 				return nil, fmt.Errorf("参数 %s 的默认端口不合法", p.Name)
 			}
+		case "bind":
+			if len(p.Options) > 0 || (p.Default != BindLocal && p.Default != BindAll) {
+				return nil, fmt.Errorf("参数 %s：监听地址的默认值只能是 %s 或 %s，不能另写选项", p.Name, BindLocal, BindAll)
+			}
 		case "enum":
 			if len(p.Options) == 0 || p.Default != "" && !contains(p.Options, p.Default) {
 				return nil, fmt.Errorf("参数 %s 需要选项", p.Name)
@@ -476,6 +481,63 @@ func (a *App) defaults() map[string]string {
 	return v
 }
 
+// 监听地址（type: bind）可以取的值：只在本机、所有网卡，或者一个具体的内网地址（隧道地址）。
+const (
+	BindLocal = "127.0.0.1"
+	BindAll   = "0.0.0.0"
+)
+
+// bindNets 是可以单独监听的内网网段：Tailscale 用的 100.64.0.0/10，以及 WireGuard 常用的私有网段。 // hygiene:allow（标准的 CGNAT 网段）
+// 公网地址不放行：要对公网开放就选 0.0.0.0，免得以为“只监听这一个地址”更安全。
+var bindNets = func() []netip.Prefix {
+	var out []netip.Prefix
+	for _, c := range []string{"100.64.0.0/10", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"} { // hygiene:allow（标准的私有和 CGNAT 网段，不是真实主机）
+		out = append(out, netip.MustParsePrefix(c))
+	}
+	return out
+}()
+
+// ValidBind 判断监听地址合不合法。
+func ValidBind(v string) bool {
+	if v == BindLocal || v == BindAll {
+		return true
+	}
+	ip, err := netip.ParseAddr(v)
+	if err != nil || !ip.Is4() || ip.String() != v {
+		return false
+	}
+	for _, n := range bindNets {
+		if n.Contains(ip) {
+			return true
+		}
+	}
+	return false
+}
+
+// tunnelBind 是不是监听在一个具体的内网地址上（而不是 127.0.0.1 或 0.0.0.0）。
+func tunnelBind(v string) bool { return v != BindLocal && v != BindAll }
+
+// nonlocalBind：监听在隧道地址上时，先打开 net.ipv4.ip_nonlocal_bind（写进 /etc/sysctl.d，重启后也在）。
+// 开机时 Tailscale、WireGuard 的网卡往往比 Docker 晚起来，那时这个地址还不存在，
+// Docker 绑不上端口，容器就起不来，而且不会再自动重试；打开以后可以先绑上，网卡起来就能收到连接。
+// 已经打开了就什么都不做。要 root 或免密 sudo。
+func (a *App) nonlocalBind(values map[string]string) string {
+	need := false
+	for _, p := range a.Params {
+		if p.Type == "bind" && tunnelBind(values[p.Name]) {
+			need = true
+		}
+	}
+	if !need {
+		return ""
+	}
+	const conf = "/etc/sysctl.d/60-hostower-nonlocal-bind.conf"
+	line := snippet.Quote(`net.ipv4.ip_nonlocal_bind = 1\n`)
+	return `if [ "$(cat /proc/sys/net/ipv4/ip_nonlocal_bind 2>/dev/null)" != 1 ]; then { if [ "$(id -u)" = 0 ]; then printf ` + line + ` > ` + conf +
+		` && sysctl -q -w net.ipv4.ip_nonlocal_bind=1; else printf ` + line + ` | sudo -n tee ` + conf + ` >/dev/null && sudo -n sysctl -q -w net.ipv4.ip_nonlocal_bind=1; fi; } || { echo ` +
+		snippet.Quote("hostower: 监听隧道地址要先打开 net.ipv4.ip_nonlocal_bind（开机时隧道网卡比 Docker 晚起来也能监听），需要 root 或免密 sudo") + `; exit 3; }; fi; `
+}
+
 // Values 校验安装时填的参数（不含密钥）。缺省的用默认值。
 func (a *App) Values(in map[string]string) (map[string]string, error) {
 	out := map[string]string{}
@@ -495,6 +557,10 @@ func (a *App) Values(in map[string]string) (map[string]string, error) {
 		case "enum":
 			if !contains(p.Options, v) {
 				return nil, fmt.Errorf("%s：不是可选的值", p.Title)
+			}
+		case "bind":
+			if !ValidBind(v) {
+				return nil, fmt.Errorf("%s：只能是 127.0.0.1、0.0.0.0，或者这台主机在 Tailscale / WireGuard 里的内网 IPv4 地址", p.Title)
 			}
 		case "string":
 			if v == "" && p.Optional {
@@ -716,6 +782,7 @@ func (a *App) PlanInstall(instance string, values, secrets map[string]string, ve
 		dir := instanceDir(instance)
 		var b strings.Builder
 		b.WriteString("docker compose version >/dev/null 2>&1 || { echo 'hostower: 这台主机没有 Docker Compose v2（docker compose 命令）'; exit 3; }; ")
+		b.WriteString(a.nonlocalBind(values))
 		b.WriteString("umask 077 && mkdir -p " + dir + " && cd " + dir + " && ")
 		if len(in.Secrets) > 0 {
 			b.WriteString("cat > .env && ")
@@ -860,6 +927,7 @@ func (a *App) planCompose(rec Record, values, secrets map[string]string, pull bo
 	dir, p := instanceDir(rec.Instance), " -p "+rec.Instance
 	var b strings.Builder
 	b.WriteString("docker compose version >/dev/null 2>&1 || { echo 'hostower: 这台主机没有 Docker Compose v2（docker compose 命令）'; exit 3; }; ")
+	b.WriteString(a.nonlocalBind(values))
 	b.WriteString("umask 077 && cd " + dir + " && ")
 	if len(in.Secrets) > 0 {
 		b.WriteString("cat > .env && ")

@@ -395,7 +395,7 @@ export function AppConfigureDialog({ host, instance, ai: aiMode, onClose }: { ho
           <div className="form-grid">
             {plain.map((p) => (
               <div key={p.name} className="field"><label htmlFor={"cfg-" + p.name}>{ts(p.title)}</label>
-                <ParamInput p={p} id={"cfg-" + p.name} value={values[p.name] ?? ""} onChange={(v) => setValues({ ...values, [p.name]: v })} />
+                <ParamInput p={p} id={"cfg-" + p.name} host={host} value={values[p.name] ?? ""} onChange={(v) => setValues({ ...values, [p.name]: v })} />
                 {p.hint && <span className="hint">{ts(p.hint)}</span>}
               </div>
             ))}

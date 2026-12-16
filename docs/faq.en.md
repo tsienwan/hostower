@@ -461,6 +461,8 @@ Say host A has the better route and host B has the storage, and you want browser
 
 The hop from A to B then runs through an encrypted tunnel and B's port does not have to be open to the internet. Three things to keep in mind: the app on B must not listen only on `127.0.0.1`; uploads and downloads both count against A's traffic; installing a tunnel, joining, changing its settings and disconnecting are all high-risk operations that require re-verification on approval.
 
+For a container app installed from the app catalog on B, the best listen address is B's tunnel address (when installing or under **Change settings**, the drop-down lists B's Tailscale and WireGuard addresses): the port is then reachable only through the tunnel, not from the internet, with no extra firewall setup. When you pick a tunnel address, Hostower also turns on `net.ipv4.ip_nonlocal_bind` on B (written to `/etc/sysctl.d`), because at boot the tunnel interface often comes up after Docker, and without it the container fails to start because it can't bind to that address; this step needs the login account to be root or have passwordless sudo. If you pick `0.0.0.0` instead, note that ports published by Docker bypass host firewalls such as ufw, so block them in your cloud provider's security group.
+
 Without a tunnel you can enter B's public address directly, but that hop is plain HTTP and B's port should be allowed only from A's IP.
 
 ### Can I open the Hostower panel from more than one address?
@@ -476,7 +478,7 @@ Yes. For example `https://panel.example.com` goes straight to the host running t
 Install **Authelia** (unified sign-in) from the app catalog, then:
 
 1. At install time, enter the sign-in page's domain (for example `auth.example.com`), a username and an email, and choose an app secret as the password. Sites that use it must be under its parent domain (`example.com`) for the sign-in state to carry over.
-2. On the Network tab, add a reverse-proxy site (HTTPS) for the sign-in domain that forwards to Authelia's port. If the entry point and Authelia are on different hosts, forward to that host's Tailscale address and set Authelia's listen address to `0.0.0.0`.
+2. On the Network tab, add a reverse-proxy site (HTTPS) for the sign-in domain that forwards to Authelia's port. If the entry point and Authelia are on different hosts, forward to that host's Tailscale address and set Authelia's listen address to that host's Tailscale address (pick it from the drop-down; the port is then reachable only through the tunnel).
 3. Open the sign-in page, sign in with username and password, and add a one-time code app and a passkey under its “Settings”. The verification code asked for while adding them is not emailed; see the next question for how to read it.
 4. In “Installed”, click “Unified sign-in” on the Authelia row: choose the sign-in requirement (two steps by default: password plus one-time code, or password plus passkey; one step is also possible), whether a passkey alone may sign in, and register the connected apps.
 

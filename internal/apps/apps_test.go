@@ -495,3 +495,56 @@ func TestHermesWebapp(t *testing.T) {
 		t.Errorf("老实例应该能直接升级，网页端保持不开：%v", err)
 	}
 }
+
+// 监听地址可以是一个隧道地址：只放行内网网段；选了它，安装和更新都会先打开 ip_nonlocal_bind，
+// 上手指南和面板按钮用这个地址打开。
+func TestTunnelBind(t *testing.T) {
+	c := catalog(t)
+	a, _ := c.Get("uptime-kuma")
+	for v, ok := range map[string]bool{
+		"127.0.0.1": true, "0.0.0.0": true, "100.101.102.103": true, "10.8.0.2": true, "172.20.0.1": true, "192.168.50.2": true, // hygiene:allow（内网网段的测试地址）
+		"192.0.2.1": false, "203.0.113.9": false, "100.128.0.1": false, "::1": false, "fd7a:115c:a1e0::1": false, "10.8.0.02": false, "10.8.0.2;id": false, "localhost": false, // hygiene:allow（内网网段的测试地址）
+	} {
+		if _, err := a.Values(map[string]string{"bind": v}); (err == nil) != ok {
+			t.Errorf("监听地址 %q：期望合法=%v，得到 %v", v, ok, err)
+		}
+	}
+	plain, _ := a.Values(nil)
+	in, err := a.PlanInstall("kuma", plain, nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(in.Command, "ip_nonlocal_bind") {
+		t.Error("监听 127.0.0.1 时不该改内核参数")
+	}
+	values, err := a.Values(map[string]string{"bind": "100.101.102.103"}) // hygiene:allow（内网网段的测试地址）
+	if err != nil {
+		t.Fatal(err)
+	}
+	in, err = a.PlanInstall("kuma", values, nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(in.Compose, `100.101.102.103:3001:3001`) || !strings.Contains(in.Command, "net.ipv4.ip_nonlocal_bind=1") || // hygiene:allow（内网网段的测试地址）
+		strings.Index(in.Command, "ip_nonlocal_bind") > strings.Index(in.Command, "docker compose -p") {
+		t.Errorf("隧道地址的安装命令不对：\n%s", in.Command)
+	}
+	if v := risk.New().Classify(in.Command); v.Level > risk.L1 {
+		t.Errorf("监听隧道地址的安装应是 L1，得到 %v：%+v", v.Level, v.Findings)
+	}
+	rec := Record{App: a.Name, Type: a.Type, Instance: "kuma", Version: a.Version, Params: values}
+	up, err := a.PlanConfigure(rec, map[string]string{"port": "3002"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(up.Command, "net.ipv4.ip_nonlocal_bind=1") || !strings.Contains(up.Compose, "100.101.102.103:3002:3001") { // hygiene:allow（内网网段的测试地址）
+		t.Errorf("修改设置时也要保留隧道地址并打开 ip_nonlocal_bind：\n%s", up.Command)
+	}
+	g, err := a.GuideFor(rec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(g.Open) == 0 || g.Open[0].Addr != "100.101.102.103" || g.Open[0].Local { // hygiene:allow（内网网段的测试地址）
+		t.Errorf("上手指南的地址不对：%+v", g.Open)
+	}
+}

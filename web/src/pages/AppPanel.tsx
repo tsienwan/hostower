@@ -52,7 +52,7 @@ export function panelLink(h: Host | undefined, o: Entry, p?: AppPanel, site?: st
     return { url: `http://localhost:${local}${path}`, ssh: `ssh -N -L ${local}:127.0.0.1:${port} ${sshTarget(h)}` };
   }
   if (o.local) return { url: "" };
-  return { url: `${o.scheme}://${browserHost(h)}:${port}${path}` };
+  return { url: `${o.scheme}://${o.addr || browserHost(h)}:${port}${path}` };
 }
 
 /** 网络页里反向代理到这个端口的站点：可以直接拿来当面板地址。走 HTTPS 的排在前面。 */

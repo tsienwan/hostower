@@ -19,10 +19,9 @@ params:
     hint: 例如 auth.example.com。要接入的站点都要在它的上一级域名（example.com）下面，登录状态才能通用。这个域名要在“网络”页加一个反向代理站点指过来。
   - name: bind
     title: 监听地址
-    type: enum
-    options: ["127.0.0.1", "0.0.0.0"]
+    type: bind
     default: 127.0.0.1
-    hint: 反向代理和它在同一台主机上时用 127.0.0.1；入口在别的主机上（经 Tailscale 转过来）时用 0.0.0.0，并且只对内网放行这个端口。
+    hint: 反向代理和它在同一台主机上时用 127.0.0.1；入口在别的主机上（经 Tailscale 或 WireGuard 转过来）时选这台主机的隧道地址，端口只在隧道里能连到。
   - name: port
     title: 端口
     type: port

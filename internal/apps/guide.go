@@ -80,6 +80,8 @@ type OpenView struct {
 	Path   string `json:"path"`
 	// Local 表示只在主机本机监听：要配反向代理或 SSH 隧道才能从外面打开。
 	Local bool `json:"local,omitempty"`
+	// Addr 是只监听在一个隧道地址上时的那个地址：浏览器要经隧道用它打开，不能用主机的公网地址。
+	Addr string `json:"addr,omitempty"`
 	// Panel 表示这是应用的网页面板（“打开面板”按钮用它）。
 	Panel bool   `json:"panel,omitempty"`
 	InApp string `json:"inApp,omitempty"`
@@ -163,7 +165,7 @@ func (a *App) GuideFor(rec Record) (*GuideView, error) {
 			path = "/"
 		}
 		v.Open = append(v.Open, OpenView{Title: l.Title, Scheme: scheme, Port: port, Path: path,
-			Local: bind == "127.0.0.1" || bind == "localhost" || bind == "::1", Panel: l.Panel, InApp: l.InApp})
+			Local: bind == "127.0.0.1" || bind == "localhost" || bind == "::1", Addr: tunnelAddr(bind), Panel: l.Panel, InApp: l.InApp})
 	}
 	if v.Account, err = guideText(a.Name, g.Account, vals); err != nil {
 		return nil, err
@@ -276,4 +278,12 @@ func (a *App) checkGuide() error {
 		}
 	}
 	return nil
+}
+
+// tunnelAddr：监听地址是一个具体的内网地址时返回它，否则返回空。
+func tunnelAddr(bind string) string {
+	if bind != "" && bind != BindLocal && bind != BindAll && ValidBind(bind) {
+		return bind
+	}
+	return ""
 }

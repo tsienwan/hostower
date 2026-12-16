@@ -12,8 +12,7 @@ type: compose
 params:
   - name: bind
     title: 监听地址
-    type: enum
-    options: ["127.0.0.1", "0.0.0.0"]
+    type: bind
     default: 127.0.0.1
     hint: 接口没有认证：对外开放等于谁都能用这台主机跑模型，对外开放前先用防火墙限制来源。
   - name: port

@@ -1,5 +1,13 @@
 // en 词典：应用市场（pages/Apps.tsx）。
 const dict: Record<string, string> = {
+  "只在本机":
+    "this host only",
+  "所有网卡，包括公网":
+    "all interfaces, including public",
+  "只在隧道里（{via}）":
+    "tunnel only ({via})",
+  "隧道地址（现在读不到）":
+    "tunnel address (can't be read right now)",
   "上游在同一大版本里发布了新版本，目录还没收录：更新会换成新的镜像标签、按原来的设置重建容器，数据不动。":
     "Upstream released a newer version in the same major version that the catalog doesn't include yet: updating switches to the new image tag and rebuilds the container with the same settings. Data is kept.",
   "按上游的新版本换过镜像标签；目录收录更新的版本后会回到按目录更新。":

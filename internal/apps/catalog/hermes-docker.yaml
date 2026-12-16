@@ -12,8 +12,7 @@ type: compose
 params:
   - name: bind
     title: 监听地址
-    type: enum
-    options: ["127.0.0.1", "0.0.0.0"]
+    type: bind
     default: 127.0.0.1
     hint: 拿到接口密钥的人能让它执行命令，建议只在本机监听，对外用反向代理加 HTTPS。
   - name: port

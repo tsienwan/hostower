@@ -10,8 +10,7 @@ const dict: Record<string, string> = {
     "Domaine de la page de connexion",
   "例如 auth.example.com。要接入的站点都要在它的上一级域名（example.com）下面，登录状态才能通用。这个域名要在“网络”页加一个反向代理站点指过来。":
     "Par exemple auth.example.com. Les sites qui l’utilisent doivent être sous son domaine parent (example.com) pour partager l’état de connexion. Ajoutez un site en proxy inverse pour ce domaine dans l’onglet Réseau.",
-  "反向代理和它在同一台主机上时用 127.0.0.1；入口在别的主机上（经 Tailscale 转过来）时用 0.0.0.0，并且只对内网放行这个端口。":
-    "Utilisez 127.0.0.1 si le proxy inverse est sur le même hôte ; 0.0.0.0 si l’entrée est un autre hôte (relais via Tailscale), en n’ouvrant ce port qu’au réseau interne.",
+  "反向代理和它在同一台主机上时用 127.0.0.1；入口在别的主机上（经 Tailscale 或 WireGuard 转过来）时选这台主机的隧道地址，端口只在隧道里能连到。": "Utilisez 127.0.0.1 quand le proxy inverse est sur le même hôte ; quand l’entrée est sur un autre hôte (transfert par Tailscale ou WireGuard), choisissez l’adresse de tunnel de cet hôte : le port n’est joignable que par le tunnel.",
   "邮箱":
     "E-mail",
   "用来识别你；面板用 Authelia 登录时，“允许的账号”填这个邮箱。不会往这里发邮件。":

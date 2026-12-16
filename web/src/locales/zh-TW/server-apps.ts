@@ -1,5 +1,7 @@
 // zh-TW 词典：应用市场的服务端文字（internal/apps、gateway/apps.go、判级理由、内置应用清单）。
 const dict: Record<string, string> = {
+  "{a}：只能是 127.0.0.1、0.0.0.0，或者这台主机在 Tailscale / WireGuard 里的内网 IPv4 地址":
+    "{a}：只能是 127.0.0.1、0.0.0.0，或者這台主機在 Tailscale / WireGuard 裡的內網 IPv4 位址",
   "3.12 带的新 Xray 内核拒绝走向 100.64.0.0/10（包括 Tailscale 的地址）、198.18.0.0/15 这类地址又没加密的 VLESS 或 Trojan 出站：Xray 模板里有这种出站时内核起不来，升级前先给它加上加密，或者改指到私有地址。升级后所有管理员要重新登录一次。": // hygiene:allow 上游说明里的网段
     "3.12 帶的新 Xray 核心拒絕走向 100.64.0.0/10（包括 Tailscale 的位址）、198.18.0.0/15 這類位址又沒加密的 VLESS 或 Trojan 出站：Xray 範本裡有這種出站時核心起不來，升級前先給它加上加密，或者改指到私有位址。升級後所有管理員要重新登入一次。", // hygiene:allow 上游说明里的网段
   "应用自动更新": "應用自動更新",
