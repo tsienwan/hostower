@@ -33,8 +33,11 @@ function RequestTable({ rows, back }: { rows: Req[]; back?: boolean }) {
             <tr key={r.id} className="click" onClick={() => nav(`/requests/${r.id}`, back ? { state: backAfterApproval } : undefined)}>
               <td><LevelBadge level={r.level} /></td>
               <td className="req-action">
-                <div className="mono ellipsis">{summary(r)}</div>
-                {(r.intent || r.snippet) && <div className="muted ellipsis" style={{ fontSize: 12 }}>{[ts(r.intent), r.snippet && `Snippet ${r.snippet}`].filter(Boolean).join(" · ")}</div>}
+                {/* 有意图（应用安装、主机维护、AI 写的说明……）就只显示意图，具体命令点进去看；
+                    没写意图的（手敲的命令）命令本身就是内容。 */}
+                {r.intent
+                  ? <><div className="ellipsis">{ts(r.intent)}</div>{r.kind === "file.write" && r.file?.path && <div className="muted mono ellipsis" style={{ fontSize: 12 }}>{r.file.path}</div>}</>
+                  : <div className="mono ellipsis">{summary(r)}</div>}
               </td>
               <td className="mono dim" style={{ whiteSpace: "nowrap" }}>{hostsLabel(r)}</td>
               <td className="hide-sm dim">{ts(r.actor.name)}</td>
