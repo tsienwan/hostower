@@ -8,11 +8,12 @@ import { Empty, Modal, ago } from "../ui";
 import { Select } from "../controls";
 import { PreviewPanel } from "../shared";
 import { AppMigrateDialog } from "./AppMigrate";
+import { AppExposeDialog } from "./AppExpose";
 import { cached, remember } from "../cache";
 import { ts, useT } from "../i18n";
 import { rememberRemoveOld, rememberedRemoveOld } from "../removeOld";
 import { AppGuideDialog, guideUrl } from "./AppGuide";
-import { AppPanelDialog, panelEntry, panelLink, siteUrls, usePanelSites } from "./AppPanel";
+import { AppPanelDialog, panelEntry, panelLink, panelSite, usePanelSites } from "./AppPanel";
 import { SSODialog } from "./SSO";
 import { AppSiteDialog } from "./NetSite";
 import { afterSubmit } from "../quick";
@@ -36,6 +37,7 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
   const [paneling, setPaneling] = useState<string | null>(null);
   const [siting, setSiting] = useState<{ host: string; port: number } | null>(null);
   const [migrating, setMigrating] = useState<string | null>(null);
+  const [exposing, setExposing] = useState<string | null>(null);
   const [sp, setSp] = useSearchParams();
   const names = hosts.map((h) => h.name).join(",");
 
@@ -51,7 +53,9 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
   const rows = (data ?? []).flatMap((h) => h.installed.map((x) => ({ ...x, host: h.host, key: h.host + "/" + x.instance })));
   const errors = (data ?? []).filter((h) => h.error);
   // 有面板、又没设过面板地址的实例：查它所在主机上的站点，有反向代理到应用端口的就让“打开面板”用站点地址。
-  const sites = usePanelSites([...new Set(rows.filter((r) => panelEntry(r) && !r.panel).map((r) => r.host))]);
+  // 面板只在隧道地址上监听的实例，可能是经别的主机的域名公开的：那就把所有主机的站点都查一遍。
+  const followRows = rows.filter((r) => panelEntry(r) && !r.panel);
+  const sites = usePanelSites(followRows.some((r) => panelEntry(r)!.addr) ? hosts.map((h) => h.name) : [...new Set(followRows.map((r) => r.host))]);
   // 已经迁走的实例留在旧主机上只是备查：不再提示更新。
   const updates = rows.filter((r) => (r.update || r.rebuilt || r.newer) && !r.movedTo);
   // 要打开哪个实例的上手指南：地址里带着 ?host=…&app=…（从请求详情页跳过来，或者这一页上刚装好）。
@@ -176,7 +180,7 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
                           {(() => {
                             const pe = panelEntry(r);
                             if (!pe) return null;
-                            const l = panelLink(hosts.find((h) => h.name === r.host), pe, r.panel, r.panel ? undefined : siteUrls(sites[r.host] ?? [], pe.port, pe.path)[0]);
+                            const l = panelLink(hosts.find((h) => h.name === r.host), pe, r.panel, r.panel ? undefined : panelSite(sites, r.host, pe));
                             if (!l.url) return <button className="btn sm" title={t("这个应用只在主机本机（127.0.0.1）监听：先设置面板地址（反向代理的域名或 SSH 隧道）")} aria-label={t("打开面板")} onClick={() => setPaneling(r.key)}><ExternalLink /><span className="act-label">{t("打开面板")}</span></button>;
                             return <a className={"btn sm" + (running > 0 ? "" : " disabled")} href={l.url} target="_blank" rel="noopener noreferrer"
                               title={running === 0 ? t("应用已停止") : l.ssh ? t("经由 SSH 隧道：先在自己电脑上运行 {cmd}", { cmd: l.ssh }) : l.url}
@@ -210,6 +214,7 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
                             r.known && app?.sso && { icon: <ShieldCheck />, label: t("统一登录"), title: t("统一登录：登录要求、Passkey、接入的应用"), onClick: () => setSSO({ host: r.host, instance: r.instance }) },
                             r.known && app?.ai?.login && { icon: <KeyRound />, label: t("订阅登录"), onClick: () => nav(loginLink(r.host, r.app, r.instance)) },
                             r.type === "compose" && r.params?.port && { icon: <Globe />, label: t("用域名访问（反向代理）"), onClick: () => setSiting({ host: r.host, port: Number(r.params!.port) }) },
+                            r.known && r.type === "compose" && !r.movedTo && hosts.length > 1 && panelEntry(r) && app?.params?.some((p) => p.type === "bind") && { icon: <Globe />, label: t("用另一台主机的域名公开"), onClick: () => setExposing(r.key) },
                             r.type === "compose" && !r.movedTo && hosts.length > 1 && { icon: <ArrowRightLeft />, label: t("迁移到另一台主机"), onClick: () => setMigrating(r.key) },
                             r.type === "compose" && { icon: <Box />, label: t("在容器页查看"), onClick: () => nav(`/containers?host=${encodeURIComponent(r.host)}`) },
                             { icon: <Trash2 />, label: t("卸载"), danger: true, onClick: () => ask("uninstall", [r.key]) },
@@ -226,6 +231,7 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
       {configuring && <AppConfigureDialog host={configuring.host} instance={configuring.instance} ai={configuring.ai} onClose={() => setConfiguring(null)} />}
       {sso && <SSODialog host={sso.host} instance={sso.instance} onClose={() => setSSO(null)} />}
       {paneled && <AppPanelDialog row={paneled} title={byName.get(paneled.app)?.title ?? paneled.app} onClose={() => setPaneling(null)} onSaved={load} />}
+      {(() => { const m = rows.find((r) => r.key === exposing); return m ? <AppExposeDialog host={m.host} instance={m.instance} title={byName.get(m.app)?.title ?? m.app} onClose={() => setExposing(null)} /> : null; })()}
       {(() => { const m = rows.find((r) => r.key === migrating); return m ? <AppMigrateDialog host={m.host} instance={m.instance} title={byName.get(m.app)?.title ?? m.app} onClose={() => setMigrating(null)} /> : null; })()}
       {siting && <AppSiteDialog host={siting.host} port={siting.port} onClose={() => setSiting(null)} />}
       {guided?.guide && <AppGuideDialog host={guided.host} instance={guided.instance} app={byName.get(guided.app)} guide={guided.guide} onClose={() => setGuiding(null)} />}

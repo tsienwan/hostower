@@ -1,5 +1,18 @@
 // Deutsches Wörterbuch für Servertexte: App-Migration (internal/apps/migrate.go, gateway/appmigrate.go) und schrittweise Anfragen (internal/kernel/plan.go).
 const dict: Record<string, string> = {
+  "请选一台别的主机当入口": "Wählen Sie einen anderen Host als Eingang",
+  "域名只能是不带端口的域名，比如 app.example.com": "Die Domain muss ohne Port angegeben werden, z. B. app.example.com",
+  "{a}：只有目录里的容器应用能这样公开": "{a}: Nur Container-Apps aus dem Katalog lassen sich so veröffentlichen",
+  "{a} 有新版本 {b}：先更新，再公开": "{a} hat eine neue Version {b}: zuerst aktualisieren, dann veröffentlichen",
+  "{a} 不能改监听地址，不能这样公开": "{a} kann seine Lauschadresse nicht ändern und lässt sich so nicht veröffentlichen",
+  "{a} 没有网页面板": "{a} hat kein Web-Panel",
+  "{a} 没有开网页面板（先在“修改设置”里打开它）": "Das Web-Panel von {a} ist aus (zuerst unter „Einstellungen ändern“ einschalten)",
+  "{a} 和 {b} 之间还没有隧道：先在“网络”页用 WireGuard 或 Tailscale 把两台主机连起来": "Zwischen {a} und {b} gibt es noch keinen Tunnel: Verbinden Sie zuerst beide Hosts auf der Netzwerkseite mit WireGuard oder Tailscale",
+  "{a} 上还没有装 Caddy：先在它的“网络”页装上（证书由 Caddy 自动申请）": "Auf {a} ist Caddy noch nicht installiert: zuerst auf dessen Netzwerkseite installieren (Caddy bezieht das Zertifikat automatisch)",
+  "改监听地址不应该需要密钥": "Das Ändern der Lauschadresse sollte kein Secret erfordern",
+  "经 {a} 的 {b} 公开 {c} 上的应用 {d}": "App {d} auf {c} unter {b} über {a} veröffentlichen",
+  "把 {a} 的监听地址改成隧道地址 {b}": "Lauschadresse von {a} auf Tunneladresse {b} ändern",
+  "在 {a} 上添加站点 {b}，经隧道转到 {c}": "Site {b} auf {a} anlegen, Weiterleitung an {c} durch den Tunnel",
   "旧主机上的检查没有跑完": "Die Prüfungen auf dem alten Host wurden nicht abgeschlossen",
   "旧主机上读不到这个应用的 compose.yaml": "Die compose.yaml dieser App konnte auf dem alten Host nicht gelesen werden",
   "这个应用的 compose.yaml 里有一行和面板用的分隔标记相同，没法迁移": "Eine Zeile in der compose.yaml dieser App ist identisch mit dem Trennzeichen, das das Panel verwendet; Migration nicht möglich",

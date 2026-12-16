@@ -471,6 +471,8 @@ For a container app installed from the app catalog on B, the best listen address
 
 Without a tunnel you can enter B's public address directly, but that hop is plain HTTP and B's port should be allowed only from A's IP.
 
+For container apps from the app market this can be done in one go: in Installed, open that app's “More” menu, choose “Publish under another host's domain”, pick the entry host and enter the domain. The panel first checks that the two hosts are tunnelled and that the entry host has Caddy, then builds one multi-step request approved once: change the app's listen address to its tunnel address (skipped if it already is), and add a reverse-proxy site on the entry host (if Nginx routes 443 by domain, the domain is added to its map too; see the previous entry). If the site step fails, the listen address is changed back. Afterwards “Open panel” uses the domain automatically.
+
 ### Can I open the Hostower panel from more than one address?
 
 Yes. For example `https://panel.example.com` goes straight to the host running the panel, and `https://cn.panel.example.com` is relayed through another host with a better route (see the previous question). Add them under "Settings → Panel → Alternate addresses", one per line, up to 10. Saving requires verification, and the change takes effect after a restart. You can also use the `HOSTOWER_ALT_URLS` environment variable (separated by spaces or commas).

@@ -1,5 +1,18 @@
 // 服务端文案的英文词典：应用迁移（internal/apps/migrate.go、gateway/appmigrate.go）和分步请求（internal/kernel/plan.go）。
 const dict: Record<string, string> = {
+  "请选一台别的主机当入口": "Pick a different host as the entry",
+  "域名只能是不带端口的域名，比如 app.example.com": "The domain must be a domain without a port, like app.example.com",
+  "{a}：只有目录里的容器应用能这样公开": "{a}: only container apps from the catalog can be published this way",
+  "{a} 有新版本 {b}：先更新，再公开": "{a} has a new version {b}: update it first, then publish",
+  "{a} 不能改监听地址，不能这样公开": "{a} can't change its listen address, so it can't be published this way",
+  "{a} 没有网页面板": "{a} has no web panel",
+  "{a} 没有开网页面板（先在“修改设置”里打开它）": "{a}'s web panel is turned off (turn it on in “Edit settings” first)",
+  "{a} 和 {b} 之间还没有隧道：先在“网络”页用 WireGuard 或 Tailscale 把两台主机连起来": "There's no tunnel between {a} and {b} yet: connect the two hosts with WireGuard or Tailscale on the Network page first",
+  "{a} 上还没有装 Caddy：先在它的“网络”页装上（证书由 Caddy 自动申请）": "Caddy isn't installed on {a} yet: install it on its Network page first (Caddy obtains the certificate automatically)",
+  "改监听地址不应该需要密钥": "Changing the listen address shouldn't need a secret",
+  "经 {a} 的 {b} 公开 {c} 上的应用 {d}": "Publish app {d} on {c} at {b} via {a}",
+  "把 {a} 的监听地址改成隧道地址 {b}": "Change {a}'s listen address to tunnel address {b}",
+  "在 {a} 上添加站点 {b}，经隧道转到 {c}": "Add site {b} on {a}, forwarding to {c} through the tunnel",
   "旧主机上的检查没有跑完": "The checks on the old host did not finish",
   "旧主机上读不到这个应用的 compose.yaml": "Could not read this app's compose.yaml on the old host",
   "这个应用的 compose.yaml 里有一行和面板用的分隔标记相同，没法迁移": "A line in this app's compose.yaml is identical to the separator Hostower uses, so it can't be migrated",

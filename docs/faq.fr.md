@@ -471,6 +471,8 @@ Pour une application conteneur installée depuis le catalogue sur B, la meilleur
 
 Sans tunnel, vous pouvez saisir directement l'adresse publique de B, mais ce tronçon est en HTTP non chiffré et le port de B ne devrait être autorisé que pour l'IP de A.
 
+Pour les applications conteneur du catalogue, tout se fait en une fois : dans Installées, ouvrez le menu « Plus » de l'application, choisissez « Publier sous le domaine d'un autre hôte », sélectionnez l'hôte d'entrée et saisissez le domaine. Le panneau vérifie d'abord que les deux hôtes sont reliés par un tunnel et que l'hôte d'entrée a Caddy, puis prépare une demande en plusieurs étapes approuvée une seule fois : passer l'adresse d'écoute de l'application sur son adresse de tunnel (ignoré si c'est déjà le cas) et ajouter un site proxy inverse sur l'hôte d'entrée (si Nginx répartit le 443 par domaine, le domaine est aussi ajouté à sa table ; voir l'entrée précédente). Si l'étape du site échoue, l'adresse d'écoute est rétablie. Ensuite, « Ouvrir le panneau » utilise automatiquement ce domaine.
+
 ### Puis-je ouvrir le panneau Hostower depuis plusieurs adresses ?
 
 Oui. Par exemple `https://panel.example.com` va directement à l'hôte qui exécute le panneau, et `https://cn.panel.example.com` passe par un autre hôte mieux connecté (voir la question précédente). Ajoutez-les dans « Paramètres → Panneau → Adresses alternatives », une par ligne, 10 au maximum. L'enregistrement exige une vérification, et le changement prend effet après un redémarrage. Vous pouvez aussi utiliser la variable d'environnement `HOSTOWER_ALT_URLS` (séparées par des espaces ou des virgules).

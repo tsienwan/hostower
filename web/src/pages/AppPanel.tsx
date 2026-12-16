@@ -55,12 +55,17 @@ export function panelLink(h: Host | undefined, o: Entry, p?: AppPanel, site?: st
   return { url: `${o.scheme}://${o.addr || browserHost(h)}:${port}${path}` };
 }
 
-/** 网络页里反向代理到这个端口的站点：可以直接拿来当面板地址。走 HTTPS 的排在前面。 */
-export function siteUrls(sites: NetSite[], port: string, path: string): string[] {
+/**
+ * 网络页里反向代理到这个端口的站点：可以直接拿来当面板地址。走 HTTPS 的排在前面。
+ * targets 是算数的转发目标：同一台主机上是 127.0.0.1（和应用监听的隧道地址），别的主机上只认隧道地址。
+ * 经 nginx 按域名分流对外的站点用不带端口的对外地址。
+ */
+export function siteUrls(sites: NetSite[], port: string, path: string, addrs: string[] = ["127.0.0.1"]): string[] {
   const out: string[] = [];
+  const targets = addrs.map((a) => `${a}:${port}`);
   for (const s of [...sites].sort((a, b) => Number(a.tls === "http") - Number(b.tls === "http"))) {
-    if (s.kind !== "proxy" || s.target !== `127.0.0.1:${port}`) continue;
-    let a = s.address.trim();
+    if (s.kind !== "proxy" || !targets.includes(s.target)) continue;
+    let a = (s.public || s.address).trim();
     if (!a || a.startsWith(":")) continue;
     if (!/^https?:\/\//.test(a)) a = (s.tls === "http" ? "http://" : "https://") + a;
     out.push(a.replace(/\/+$/, "") + (path || "/"));
@@ -72,6 +77,18 @@ export function siteUrls(sites: NetSite[], port: string, path: string): string[]
  * 这几台主机上由 Hostower 添加的站点，给“打开面板”自动跟随用：先用内存里上次查到的，再各查一次。
  * 查不到（主机连不上、没有权限）就当没有站点，按钮照原来的地址。
  */
+/** 一个应用实例的面板该跟到哪个站点：先看本机的站点；面板只在隧道地址上监听时，再看别的主机上经隧道转过来的站点。 */
+export function panelSite(sites: Record<string, NetSite[]>, host: string, pe: Entry): string | undefined {
+  const own = siteUrls(sites[host] ?? [], pe.port, pe.path, pe.addr ? ["127.0.0.1", pe.addr] : ["127.0.0.1"])[0];
+  if (own || !pe.addr) return own;
+  for (const h of Object.keys(sites).sort()) {
+    if (h === host) continue;
+    const u = siteUrls(sites[h], pe.port, pe.path, [pe.addr])[0];
+    if (u) return u;
+  }
+  return undefined;
+}
+
 export function usePanelSites(hosts: string[]): Record<string, NetSite[]> {
   const key = [...hosts].sort().join(",");
   const seen = (list: string[]) => Object.fromEntries(list.flatMap((h) => { const v = cached<NetworkView>("net:" + h); return v ? [[h, v.status?.sites ?? []]] : []; }));

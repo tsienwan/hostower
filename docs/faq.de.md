@@ -471,6 +471,8 @@ Für eine Container-App aus dem App-Katalog auf B ist die beste Listen-Adresse d
 
 Ohne Tunnel können Sie direkt die öffentliche Adresse von B eintragen, aber diese Strecke ist unverschlüsseltes HTTP, und der Port von B sollte nur für die IP von A freigegeben sein.
 
+Für Container-Apps aus dem App-Markt geht das in einem Schritt: Unter Installiert im Menü „Mehr“ der App „Über die Domain eines anderen Hosts veröffentlichen“ wählen, Eingangshost auswählen und Domain eintragen. Das Panel prüft zuerst, ob die beiden Hosts per Tunnel verbunden sind und der Eingangshost Caddy hat, und erstellt dann eine mehrstufige Anfrage, die einmal genehmigt wird: Die Lauschadresse der App wird auf ihre Tunneladresse gesetzt (entfällt, wenn sie es schon ist), und auf dem Eingangshost wird eine Reverse-Proxy-Site angelegt (verteilt Nginx Port 443 nach Domain, wird die Domain auch in dessen Tabelle eingetragen; siehe vorigen Eintrag). Schlägt der Site-Schritt fehl, wird die Lauschadresse zurückgesetzt. Danach verwendet „Panel öffnen“ automatisch diese Domain.
+
 ### Kann ich das Hostower-Panel unter mehreren Adressen öffnen?
 
 Ja. Zum Beispiel führt `https://panel.example.com` direkt zum Host mit dem Panel, und `https://cn.panel.example.com` läuft über einen anderen Host mit besserer Anbindung (siehe die vorige Frage). Tragen Sie sie unter „Einstellungen → Panel → Alternativadressen“ ein, eine pro Zeile, höchstens 10. Das Speichern erfordert eine Verifizierung, die Änderung wirkt nach einem Neustart. Alternativ geht die Umgebungsvariable `HOSTOWER_ALT_URLS` (durch Leerzeichen oder Kommas getrennt).
