@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
-import { Activity, ArrowLeft, Ban, Check, ChevronRight, Fingerprint, KeyRound, Rocket, ShieldAlert, ShieldCheck, ShieldX, Square, TriangleAlert, Undo2 } from "lucide-react";
+import { Activity, ArrowLeft, Ban, Check, ChevronDown, ChevronRight, Fingerprint, KeyRound, Rocket, ShieldAlert, ShieldCheck, ShieldX, Square, TriangleAlert, Undo2 } from "lucide-react";
 import { api, ApiError, targetKey, type Finding, type HostTier, type Req, type Target } from "../api";
 import { tierNames } from "./Tiers";
 import { MigrateProgress } from "./AppMigrate";
@@ -136,6 +136,7 @@ export function RequestDetail() {
   const [full, setFull] = useState<Req | null>(null);
   const [missing, setMissing] = useState(false);
   const [selected, setSelected] = useState("");
+  const [contentOpen, setContentOpen] = useState<boolean | null>(null);
 
   const loc = useLocation();
   // 完整内容（含输出和文件）取一次；之后的状态变化来自实时事件。
@@ -167,37 +168,17 @@ export function RequestDetail() {
   const started = r.state !== "pending" && r.state !== "rejected" && r.state !== "denied" && r.state !== "expired";
   const actorKinds: Record<string, string> = { human: t("人"), ai: "AI", token: t("API 令牌"), plugin: t("插件"), system: t("系统") };
 
-  return (
-    <>
-      <div className="topbar">
-        <BackButton />
-        <Link to="/activity" className="crumb">{t("活动")}</Link>
-        <ChevronRight size={14} className="crumb-sep" />
-        <h1 className="mono">{r.id}</h1>
-        <LevelBadge level={r.level} label />
-        <StateBadge state={r.state} />
-        <span className="grow" />
-        {r.state === "running" && <button className="btn danger" onClick={() => api.cancel(r.id).catch(fail)}><Square />{t("停止")}</button>}
-      </div>
-      <div className="content">
-        <div className="page">
-          {r.state === "pending" && <ApprovalCard r={r} />}
-          {r.state === "rejected" && (
-            <div className="card rejected">
-              <div className="card-head"><ShieldX size={16} style={{ color: "var(--crit)" }} /><h2>{t("内核拒绝了这个操作")}</h2></div>
-              <div className="card-body dim">{t("它被判为 L3（禁止）。没有任何角色或入口能放行；这次尝试已经写入审计{ref}。", { ref: r.auditSeq ? t("（#{seq}）", { seq: r.auditSeq }) : "" })}</div>
-            </div>
-          )}
-          {r.state === "denied" && (
-            <div className="note"><Ban /><span>{r.denyReason ? t("{who} 拒绝了这个操作：{reason}", { who: r.deniedBy ?? "", reason: r.denyReason }) : t("{who} 拒绝了这个操作。", { who: r.deniedBy ?? "" })}</span></div>
-          )}
-
-          <div className="split">
-            <div className="col" style={{ gap: 16 }}>
-              {/* 迁移：两台主机之间正在发生什么，放在最上面。 */}
-              {plan && started && r.snippet?.startsWith("app-migrate:") && <MigrateProgress r={r} />}
+  // 已经开始执行的请求，大家关心的是进度和结果：实际命令收起来放到下面，要核对时再点开。
+  // 还没批准时它是要核对的内容，默认展开、放在最上面。
+  const showContent = contentOpen ?? !started;
+  const contentCard = (
               <div className="card">
-                <div className="card-head"><h2>{r.kind === "file.write" ? t("文件改动") : r.kind === "terminal" ? t("操作") : plan ? t("步骤") : t("实际命令")}</h2><span className="muted">{r.kind === "file.write" ? r.file?.path : r.kind === "terminal" ? "" : plan ? t("按顺序执行；有一步失败，就把已经做了的按相反的顺序回滚") : t("渲染之后、将在主机上运行的内容")}</span></div>
+                <div className="card-head">
+                  <button className="card-toggle" aria-expanded={showContent} onClick={() => setContentOpen(!showContent)} title={showContent ? t("收起") : t("展开")}>
+                    {showContent ? <ChevronDown /> : <ChevronRight />}<h2>{r.kind === "file.write" ? t("文件改动") : r.kind === "terminal" ? t("操作") : plan ? t("步骤") : t("实际命令")}</h2>
+                  </button>
+                  <span className="muted">{r.kind === "file.write" ? r.file?.path : r.kind === "terminal" ? "" : plan ? t("按顺序执行；有一步失败，就把已经做了的按相反的顺序回滚") : t("渲染之后、将在主机上运行的内容")}</span></div>
+                {showContent && (
                 <div className="card-body col" style={{ gap: 12 }}>
                   {r.kind === "file.write" && r.file ? (
                     <Diff oldText={r.file.oldExists ? b64text(r.file.old) : ""} newText={b64text(r.file.content)} isNew={!r.file.oldExists} />
@@ -254,7 +235,42 @@ export function RequestDetail() {
                     ))}
                   </div>
                 </div>
+                )}
               </div>
+  );
+
+  return (
+    <>
+      <div className="topbar">
+        <BackButton />
+        <Link to="/activity" className="crumb">{t("活动")}</Link>
+        <ChevronRight size={14} className="crumb-sep" />
+        <h1 className="mono">{r.id}</h1>
+        <LevelBadge level={r.level} label />
+        <StateBadge state={r.state} />
+        <span className="grow" />
+        {r.state === "running" && <button className="btn danger" onClick={() => api.cancel(r.id).catch(fail)}><Square />{t("停止")}</button>}
+      </div>
+      <div className="content">
+        <div className="page">
+          {r.state === "pending" && <ApprovalCard r={r} />}
+          {r.state === "rejected" && (
+            <div className="card rejected">
+              <div className="card-head"><ShieldX size={16} style={{ color: "var(--crit)" }} /><h2>{t("内核拒绝了这个操作")}</h2></div>
+              <div className="card-body dim">{t("它被判为 L3（禁止）。没有任何角色或入口能放行；这次尝试已经写入审计{ref}。", { ref: r.auditSeq ? t("（#{seq}）", { seq: r.auditSeq }) : "" })}</div>
+            </div>
+          )}
+          {r.state === "denied" && (
+            <div className="note"><Ban /><span>{r.denyReason ? t("{who} 拒绝了这个操作：{reason}", { who: r.deniedBy ?? "", reason: r.denyReason }) : t("{who} 拒绝了这个操作。", { who: r.deniedBy ?? "" })}</span></div>
+          )}
+
+          <div className="split">
+            <div className="col" style={{ gap: 16 }}>
+              {/* 迁移：两台主机之间正在发生什么，放在最上面。 */}
+              {plan && started && r.snippet?.startsWith("app-migrate:") && <MigrateProgress r={r} />}
+              {/* 安装进度同样放在最上面。 */}
+              {r.kind !== "terminal" && started && r.snippet?.startsWith("app:") && <InstallProgress id={r.id} target={current} />}
+              {!started && contentCard}
 
               {r.kind === "terminal" && started && (
                 <div className="card">
@@ -292,7 +308,6 @@ export function RequestDetail() {
                   ))}
                 </span></div>
               )}
-              {r.kind !== "terminal" && started && r.snippet?.startsWith("app:") && <InstallProgress id={r.id} target={current} />}
               {r.kind !== "terminal" && started && (
                 <div className={"card" + (r.state === "running" ? " is-running" : "")}>
                   <div className="card-head">
@@ -342,6 +357,7 @@ export function RequestDetail() {
                   </div>
                 </div>
               )}
+              {started && contentCard}
             </div>
 
             <div className="col" style={{ gap: 16 }}>
