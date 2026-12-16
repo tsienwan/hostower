@@ -87,6 +87,10 @@
 
 .self-facts .fact { border-bottom: 0; padding: 14px 18px; }
 .self-facts .fact dd { overflow: visible; }
+.self-net { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.self-net > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.self-net small { font-size: 12px; }
+.self-net b { font-size: 13px; white-space: nowrap; }
 @media (max-width: 1180px) { .self-facts .fact:nth-child(-n + 2) { border-bottom: 1px solid var(--border); } }
 
 /* 主机单元格：状态点在最左，名称和地址在右侧上下排。 */

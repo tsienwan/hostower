@@ -305,7 +305,11 @@ function SelfCard() {
         <div className="fact">
           <dt>{self.container ? t("网络（这个容器）") : t("网络")}</dt>
           <dd>{self.system ? (
-            <span className="num" style={{ fontSize: 13 }}><span className="muted">↓ </span>{rate(l?.rx)}　<span className="muted">↑ </span>{rate(l?.tx)}</span>
+            // 入站、出站各占一半，方向和数字分两行，和旁边内存、磁盘的“数字 + 说明”对齐，不挤成一串。
+            <div className="self-net">
+              <div><small className="muted">↓ {t("入站")}</small><b className="num">{rate(l?.rx)}</b></div>
+              <div><small className="muted">↑ {t("出站")}</small><b className="num">{rate(l?.tx)}</b></div>
+            </div>
           ) : <span className="muted">—</span>}</dd>
         </div>
       </div>
