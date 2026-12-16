@@ -308,3 +308,8 @@
   .maint-pkgs { padding-left: 0; }
 }
 .tag.crit { background: var(--crit-soft); color: var(--crit); border-color: transparent; }
+
+/* 可折叠卡片的标题：整个标题连同箭头都能点。 */
+.card-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; font: inherit; }
+.card-toggle svg { width: 16px; height: 16px; color: var(--text-2); flex: none; }
+.card-toggle:hover svg { color: var(--text); }

@@ -615,10 +615,15 @@ function ProcessCard({ host, executor, agent, procs, online }: { host: string; e
   // 条的长度按列表里最大的那个算，只用来比较进程之间的高低；具体数值看旁边的数字。
   const maxCpu = Math.max(1, ...procs.map((p) => p.cpu));
   const maxMem = Math.max(1, ...procs.map((p) => p.memBytes));
+  // 进程表很长：默认收起，展开与否记在这个浏览器里。
+  const [open, setOpen] = useState(() => { try { return localStorage.getItem("hostower.procs.open") === "1"; } catch { return false; } });
+  const toggle = () => setOpen((v) => { try { localStorage.setItem("hostower.procs.open", v ? "0" : "1"); } catch { /* 存不下就只管这一次 */ } return !v; });
   return (
     <div className="card">
       <div className="card-head wrap">
-        <h2>{t("进程")}</h2>
+        <button className="card-toggle" aria-expanded={open} onClick={toggle} title={open ? t("收起") : t("展开")}>
+          {open ? <ChevronDown /> : <ChevronRight />}<h2>{t("进程")}</h2>
+        </button>
         {agent
           ? <span className={"badge " + (outdated ? "warn" : "ok")} title={t("这台主机上装了增强采集程序：CPU、内存、磁盘、网络、温度和容器占用也都由它采集，仍通过同一条 SSH 连接")}>{t("增强采集 {v}", { v: agent })}</span>
           : <span className="badge neutral" title={t("用的是内置的只读脚本，主机上没有安装任何东西")}>{t("内置脚本")}</span>}
@@ -628,7 +633,7 @@ function ProcessCard({ host, executor, agent, procs, online }: { host: string; e
         {agent && !job && outdated && bundled && <button className="btn sm" disabled={busy} onClick={() => act("install")}><Download />{t("更新到 {v}", { v: version ?? "" })}</button>}
         {agent && !job && <button className="btn ghost sm" disabled={busy} onClick={() => act("remove")} title={t("删掉主机上的采集程序，回到内置脚本")}>{t("卸载")}</button>}
       </div>
-      {agent ? (
+      {!open ? null : agent ? (
         procs.length === 0 ? <div className="empty sm"><span>{t("正在收集数据…")}</span></div> : (
           <div className="table-wrap">
             <table className="table proc-table" {...steady.hover}>
