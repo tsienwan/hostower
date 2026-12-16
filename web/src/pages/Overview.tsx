@@ -3,7 +3,8 @@ import { Link, useNavigate } from "react-router-dom";
 import { Cpu, Info, Link2, Plus, Search, Server, ShieldAlert, ShieldCheck, SquareTerminal, TriangleAlert } from "lucide-react";
 import { api, type Host, type SelfStatus, type VerifyResult } from "../api";
 import { useStore } from "../store";
-import { SortTh, useSort, Empty, Sparkline, Usage, bytes, pctText, lastOnly, poll, rate, uptime } from "../ui";
+import { SortTh, useSort, Empty, Sparkline, Usage, bytes, pctText, lastOnly, poll, rate, uptime, uptimeShort } from "../ui";
+import { shortOs } from "../osicon";
 import { CountUp } from "../fx";
 import { cached, remember } from "../cache";
 import { HostForm } from "../HostForm";
@@ -145,7 +146,7 @@ export function Overview() {
             ) : shown.length === 0 ? (
               <Empty icon={<Search />} title={t("没有匹配的主机")} />
             ) : (
-              <div className="table-wrap">
+              <div className="table-wrap host-wrap">
                 <table className="table host-table">
                   <thead>
                     <tr>
@@ -187,15 +188,17 @@ export function Overview() {
                                 <div className="os-cell">
                                   <OsIcon os={st.os} reserve />
                                   <div className="cell-2">
-                                    <span className="ellipsis" title={st.os ?? st.kernel}>{st.os ?? st.kernel ?? "—"}</span>
-                                    <small className="ellipsis" title={st.kernel}>{t("已运行 {time}", { time: uptime(st.uptimeSec) })}</small>
+                                    {/* 列表里用短名字和粗略的运行时间，完整的放在悬停提示和主机详情里。 */}
+                                    <span className="ellipsis" title={st.os ?? st.kernel}>{shortOs(st.os) ?? st.kernel ?? "—"}</span>
+                                    <small className="ellipsis" title={(st.kernel ?? "") + (st.uptimeSec ? " · " + t("已运行 {time}", { time: uptime(st.uptimeSec) }) : "")}>{t("已运行 {time}", { time: uptimeShort(st.uptimeSec) })}</small>
                                   </div>
                                 </div>
                               </td>
                               <td className="hide-sm">
                                 <div className="row" style={{ gap: 4 }}>
-                                  {h.tags.slice(0, 3).map((tag) => <span key={tag} className="tag">{tag}</span>)}
-                                  {h.tags.length > 3 && <span className="muted" title={h.tags.slice(3).join(" ")}>+{h.tags.length - 3}</span>}
+                                  {/* 只放两个，其余折成“+n”（悬停看全部），不然一格放不下。 */}
+                                  {h.tags.slice(0, 2).map((tag) => <span key={tag} className="tag">{tag}</span>)}
+                                  {h.tags.length > 2 && <span className="muted" title={h.tags.join(" ")}>+{h.tags.length - 2}</span>}
                                 </div>
                               </td>
                               <td>

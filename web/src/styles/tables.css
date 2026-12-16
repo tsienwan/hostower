@@ -161,19 +161,59 @@
 
 /* 总览的主机表：按比例分配宽度，宽屏下各列一起变宽，不会有的挤成一团、有的空出一大片。 */
 @media (min-width: 761px) {
-  .host-table { table-layout: fixed; min-width: 980px; }
-  .host-table th:nth-child(1) { width: 15%; }
-  .host-table th:nth-child(2) { width: 18%; } /* 系统名前面有图标 */
-  .host-table th:nth-child(3) { width: 10%; }
-  .host-table th:nth-child(4) { width: 12%; }
-  .host-table th:nth-child(5) { width: 14%; }
-  .host-table th:nth-child(6) { width: 14%; }
+  .host-table { table-layout: fixed; }
+  .host-table th:nth-child(1) { width: 14%; }
+  .host-table th:nth-child(2) { width: 16%; } /* 系统名前面有图标 */
+  .host-table th:nth-child(3) { width: 11%; }
+  .host-table th:nth-child(4) { width: 14%; } /* 放得下 84px 的小曲线和百分比 */
+  .host-table th:nth-child(5) { width: 13%; }
+  .host-table th:nth-child(6) { width: 13%; }
   /* 网络一格的速率不换行，要放得下“↓ 999 KB/s  ↑ 999 KB/s” */
-  .host-table th:nth-child(7) { width: 17%; }
+  .host-table th:nth-child(7) { width: 19%; }
   .host-table .net-cell { min-width: 0; max-width: 240px; }
   .host-table td { overflow: hidden; }
   .host-table .usage { min-width: 0; max-width: 240px; }
   .host-table .cpu-cell { max-width: 200px; }
+}
+/* 卡片变窄时不让内容被截断：按重要程度一步步少显示一点（详细数字在悬停提示和主机详情里都有）。
+   按卡片本身的宽度判断，侧栏展开收起都对得上。 */
+.host-wrap { container-type: inline-size; }
+@container (max-width: 1250px) {
+  .host-table .usage-top span { display: none; }
+}
+/* 每一步都重新分配剩下各列的宽度（加起来是 100%），不然藏掉的列留下一块空白，别的列照样挤。 */
+@container (max-width: 1350px) {
+  .host-table th:nth-child(3), .host-table td:nth-child(3):not([colspan]) { display: none; }
+  .host-table th:nth-child(1) { width: 18%; }
+  .host-table th:nth-child(2) { width: 19%; }
+  .host-table th:nth-child(4) { width: 14%; }
+  .host-table th:nth-child(5) { width: 13%; }
+  .host-table th:nth-child(6) { width: 13%; }
+  .host-table th:nth-child(7) { width: 23%; }
+  /* “高敏感”只留图标（悬停有说明），给主机名和地址让出地方。 */
+  .host-table .host-cell .badge { font-size: 0; gap: 0; padding: 0 5px; }
+}
+@container (max-width: 1000px) {
+  .host-table .cpu-cell svg { display: none; }
+  .host-table th:nth-child(1) { width: 20%; }
+  .host-table th:nth-child(2) { width: 21%; }
+  .host-table th:nth-child(4) { width: 8%; }
+  .host-table th:nth-child(7) { width: 25%; }
+}
+@container (max-width: 860px) {
+  .host-table th:nth-child(7), .host-table td:nth-child(7) { display: none; }
+  .host-table th:nth-child(1) { width: 27%; }
+  .host-table th:nth-child(2) { width: 27%; }
+  .host-table th:nth-child(4) { width: 10%; }
+  .host-table th:nth-child(5) { width: 18%; }
+  .host-table th:nth-child(6) { width: 18%; }
+}
+@container (max-width: 600px) {
+  .host-table th:nth-child(2), .host-table td:nth-child(2):not([colspan]) { display: none; }
+  .host-table th:nth-child(1) { width: 40%; }
+  .host-table th:nth-child(4) { width: 14%; }
+  .host-table th:nth-child(5) { width: 23%; }
+  .host-table th:nth-child(6) { width: 23%; }
 }
 /* 手机上只剩主机、CPU、内存三列：按内容自动分宽度。 */
 @media (max-width: 760px) {

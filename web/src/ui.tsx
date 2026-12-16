@@ -223,6 +223,15 @@ export function uptime(sec?: number): string {
   return t("{m} 分", { m });
 }
 
+/** 粗略的运行时间（列表里用）：超过一天只说天数，超过一小时只说小时。 */
+export function uptimeShort(sec?: number): string {
+  if (!sec) return "—";
+  const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60);
+  if (d > 0) return t("{d} 天", { d });
+  if (h > 0) return t("{h} 小时", { h });
+  return t("{m} 分", { m });
+}
+
 /** 完整时间：年-月-日 时:分:秒，按“设置”里选的时区显示。 */
 export function stamp(ts: string | number): string {
   return formatStamp(ts);

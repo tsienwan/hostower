@@ -38,6 +38,8 @@ const dict: Record<string, string> = {
   "{n} 天前": "vor {n} T.",
   "{d} 天 {h} 小时 {m} 分": "{d} T. {h} h {m} min",
   "{h} 小时 {m} 分": "{h} h {m} min",
+  "{d} 天": "{d} T.",
+  "{h} 小时": "{h} h",
   "{m} 分": "{m} min",
 };
 

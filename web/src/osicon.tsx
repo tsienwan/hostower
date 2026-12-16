@@ -63,3 +63,13 @@ export function OsIcon({ os, reserve }: { os?: string; reserve?: boolean }) {
     </svg>
   );
 }
+
+/**
+ * 列表里用的短系统名：去掉“GNU/Linux”、括号里的代号和“LTS”这类后缀，保留发行版和版本号。
+ * 比如 “Debian GNU/Linux 12 (bookworm)” → “Debian 12”，“Ubuntu 24.04.1 LTS” → “Ubuntu 24.04.1”。
+ */
+export function shortOs(os?: string): string | undefined {
+  if (!os) return os;
+  const s = os.replace(/\s*\([^)]*\)/g, "").replace(/\bGNU\/Linux\b/g, "").replace(/\s+LTS\b/g, "").replace(/\s{2,}/g, " ").trim();
+  return s || os;
+}
