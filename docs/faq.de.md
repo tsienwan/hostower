@@ -588,6 +588,10 @@ Es meldet sich zuerst ab und entfernt das Gerät damit aus dem Tailscale-Netz; s
 
 Sobald die Anfrage genehmigt und erfolgreich ausgeführt wurde, verbindet Hostower die Messwerterfassung des Hosts sofort neu, sodass **Erweiterter Collector &lt;Version&gt;** und die Prozessrangliste meist innerhalb von Sekunden erscheinen. Während des Wartens zeigt die Schaltfläche **Wartet auf Genehmigung**, dann **Wird installiert…** und dann **Erfassungsmodus wird umgestellt…**, sodass sie nicht doppelt abgeschickt werden kann. Die Deinstallation funktioniert genauso.
 
+### Wird der erweiterte Collector auf meinen Hosts mit dem Panel aktualisiert?
+
+Die Anfrage wird automatisch gestellt, genehmigen müssen Sie sie. Drei Minuten nach dem Start des Panels (danach alle 6 Stunden) sucht es Online-Hosts, deren Collector-Version von der des Panels abweicht, und fasst sie je CPU-Architektur zu einer Update-Anfrage zusammen (L1, gestellt von „Collector-Auto-Update“); einmal unter **Genehmigungen** genehmigen, und alle werden aktualisiert. Es genehmigt selbst nie etwas. Jeder Host wird pro Version nur einmal angefragt: Abgelehnte Anfragen werden nicht wiederholt, abgelaufene oder fehlgeschlagene nach einem Tag erneut gestellt. Hosts, die gerade offline waren, kommen in der nächsten Runde nach ihrer Rückkehr dazu. Sie können auch selbst über **Auf … aktualisieren** in der Prozesskarte der Hostseite aktualisieren.
+
 ---
 
 ## Traffic-Kontingente

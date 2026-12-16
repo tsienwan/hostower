@@ -114,6 +114,7 @@ type Server struct {
 	// appModels 查公开的模型目录（配置 AI 工具时的模型候选）。
 	appModels *apps.ModelCatalog
 	appAuto   *appAuto
+	agentAuto *appAuto // 增强采集程序的自动更新：沿用应用自动更新的“发起过什么”记录
 }
 
 const cookieName = "hostower_session"
@@ -136,6 +137,7 @@ func New(o Options) (*Server, error) {
 	s.appRegistry = apps.NewRegistry()
 	s.appModels = apps.NewModelCatalog()
 	s.loadAppAuto()
+	s.loadAgentAuto()
 	return s, nil
 }
 

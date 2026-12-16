@@ -588,6 +588,10 @@ Elle ferme d'abord la session, ce qui retire l'appareil du réseau Tailscale ; s
 
 Une fois la demande approuvée et exécutée avec succès, Hostower reconnecte immédiatement l'échantillonnage de l'hôte, si bien que **Collecteur avancé &lt;version&gt;** et le classement des processus apparaissent généralement en quelques secondes. Pendant l'attente, le bouton affiche **En attente d'approbation**, puis **Installation…**, puis **Changement du mode de collecte…**, pour éviter une double soumission. La désinstallation fonctionne de la même façon.
 
+### Le collecteur avancé de mes hôtes se met-il à jour avec le panneau ?
+
+La demande est soumise automatiquement, mais c'est vous qui l'approuvez. Trois minutes après le démarrage du panneau (puis toutes les 6 heures), il cherche les hôtes en ligne dont la version du collecteur avancé diffère de celle du panneau et les regroupe par architecture en une seule demande de mise à jour (L1, soumise par « Mise à jour auto du collecteur ») ; approuvez-la une fois dans **Approbations** et tous sont mis à jour. Il n'approuve jamais rien lui-même. Chaque hôte et chaque version ne sont soumis qu'une fois : refusée, la demande n'est plus reproposée ; expirée ou échouée, elle l'est un jour plus tard. Les hôtes hors ligne à ce moment-là sont pris en compte au tour suivant leur retour. Vous pouvez aussi mettre à jour vous-même avec **Mettre à jour vers …** sur la carte des processus de la page de l'hôte.
+
 ---
 
 ## Quotas de trafic

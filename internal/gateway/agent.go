@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -49,33 +50,14 @@ func (s *Server) hostAgent(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		arch := agentbin.Arch(out)
-		data, sum, ok := agentbin.Get(arch)
-		if !ok {
-			if arch == "" {
-				writeErr(w, 400, "不支持这台主机的处理器架构："+strings.TrimSpace(out))
-			} else {
-				writeErr(w, 400, "这个构建里没有带采集程序（构建前要先运行 go run ./tools/buildagent）")
-			}
+		input, err := s.stageAgent(arch, strings.TrimSpace(out))
+		if err != nil {
+			writeErr(w, 400, err.Error())
 			return
 		}
-		// 和上传文件走同一个暂存区：请求的摘要绑定这份文件的大小和 SHA-256。
-		b := make([]byte, 16)
-		rand.Read(b)
-		info := uploadInfo{ID: hex.EncodeToString(b), Name: "hostower-agent " + s.Version + " linux/" + arch, Size: int64(len(data)), SHA256: sum}
-		p, _ := s.Kernel.UploadPath(info.ID)
-		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
-			writeErr(w, 500, "无法创建上传目录")
-			return
-		}
-		if err := os.WriteFile(p, data, 0o600); err != nil {
-			writeErr(w, 500, "无法暂存采集程序")
-			return
-		}
-		meta, _ := json.Marshal(info)
-		os.WriteFile(p+".json", meta, 0o600)
 		spec.Commands[name] = executor.AgentInstallCommand
 		spec.Intent = "安装增强采集程序 " + s.Version + "（linux/" + arch + "）"
-		spec.Input = &kernel.Input{Kind: "upload", Label: info.Name, Upload: info.ID, Size: info.Size, SHA256: info.SHA256}
+		spec.Input = input
 	default:
 		writeErr(w, 400, "未知的操作")
 		return
@@ -86,4 +68,30 @@ func (s *Server) hostAgent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, req)
+}
+
+// stageAgent 把这个构建自带的、对应处理器架构的采集程序放进上传暂存区，返回送进标准输入的那份引用：
+// 请求的摘要绑定它的大小和 SHA-256。raw 是 uname -m 的原始输出，只用来报错。
+func (s *Server) stageAgent(arch, raw string) (*kernel.Input, error) {
+	data, sum, ok := agentbin.Get(arch)
+	if !ok {
+		if arch == "" {
+			return nil, errors.New("不支持这台主机的处理器架构：" + raw)
+		}
+		return nil, errors.New("这个构建里没有带采集程序（构建前要先运行 go run ./tools/buildagent）")
+	}
+	// 和上传文件走同一个暂存区。
+	b := make([]byte, 16)
+	rand.Read(b)
+	info := uploadInfo{ID: hex.EncodeToString(b), Name: "hostower-agent " + s.Version + " linux/" + arch, Size: int64(len(data)), SHA256: sum}
+	p, _ := s.Kernel.UploadPath(info.ID)
+	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+		return nil, errors.New("无法创建上传目录")
+	}
+	if err := os.WriteFile(p, data, 0o600); err != nil {
+		return nil, errors.New("无法暂存采集程序")
+	}
+	meta, _ := json.Marshal(info)
+	os.WriteFile(p+".json", meta, 0o600)
+	return &kernel.Input{Kind: "upload", Label: info.Name, Upload: info.ID, Size: info.Size, SHA256: info.SHA256}, nil
 }

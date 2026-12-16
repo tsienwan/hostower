@@ -1,5 +1,9 @@
 // Dictionnaire français des messages du serveur：网关、装配、认证、清单、Snippet、凭据、存储。键是服务端发出的中文原文；带 {a} 的是模板。
 const dict: Record<string, string> = {
+  "把增强采集程序更新到 {a}（{b}，linux/{c}）":
+    "Mettre à jour le collecteur avancé en {a} ({b}, linux/{c})",
+  "增强采集自动更新":
+    "Mise à jour auto du collecteur",
   "接入 {a}：建专用账号 hostower":
     "Intégrer {a} : créer le compte dédié hostower",
   "一次性凭据已经丢弃（超时或面板重启过），请重新接入":

@@ -588,6 +588,10 @@ It signs out first, removing the device from the Tailscale network; if Tailscale
 
 Once the request is approved and succeeds, Hostower immediately reconnects the host's sampling, so **Enhanced collector &lt;version&gt;** and the process ranking usually appear within seconds. While waiting, the button shows **Awaiting approval**, then **Installing…**, then **Switching collection mode…**, so it can't be submitted twice. Uninstalling works the same way.
 
+### Does the enhanced collector on my hosts update when the panel updates?
+
+It submits the update, but you approve it. Three minutes after the panel starts (and every 6 hours after that), it looks for online hosts whose enhanced collector version differs from the panel's, and groups them by CPU architecture into one update request (L1, submitted by "Collector auto-update"); approve it once under **Approvals** and they all update. It never approves anything itself. Each host and version is submitted only once: if you deny it, it is not asked again; expired or failed requests are retried after a day. Hosts that were offline are picked up in the next round after they come back. You can also update yourself with **Update to …** on the process card of the host page.
+
 ---
 
 ## Traffic quotas

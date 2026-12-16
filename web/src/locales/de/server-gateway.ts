@@ -1,5 +1,9 @@
 // Deutsches Wörterbuch für Servermeldungen: Gateway, App, Authentifizierung, Inventar, Snippets, Zugangsdaten, Speicher. Die Schlüssel sind die chinesischen Originaltexte des Servers; Schlüssel mit {a} sind Vorlagen.
 const dict: Record<string, string> = {
+  "把增强采集程序更新到 {a}（{b}，linux/{c}）":
+    "Erweiterten Collector auf {a} aktualisieren ({b}, linux/{c})",
+  "增强采集自动更新":
+    "Collector-Auto-Update",
   "接入 {a}：建专用账号 hostower":
     "{a} einbinden: eigenes Konto hostower anlegen",
   "一次性凭据已经丢弃（超时或面板重启过），请重新接入":
