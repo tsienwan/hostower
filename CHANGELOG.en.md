@@ -4,6 +4,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.22.1
+
+### Improvements
+
+- Redrew the icon used on the iOS Home Screen and in Safari Favorites: it is now a 512×512 high-resolution image with a bolder, fuller design, so it no longer looks blurry. If you already added the panel to your Home Screen, remove it and add it again to get the new icon.
+
 ## v0.22.0
 
 ### New features
