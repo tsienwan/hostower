@@ -4,6 +4,17 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.23.0
+
+### New features
+
+- The site list now marks “Nothing listening”: when a reverse proxy forwards to an address and port on this host where nothing is listening (so it would show 502), a hint appears next to the target explaining the usual causes and how to fix it.
+- “Publish under another host's domain” now also switches sites on the app's host that forwarded to the app (for example to `127.0.0.1`) to the tunnel address, in the same request and with rollback, so the original domain no longer breaks after publishing.
+- If the app has a “Public URL” setting (Lumibox, for example), you can tick an option to change it to the new domain while publishing: such apps accept only one public URL, and passkeys, login and share links are built from it.
+- When “Edit settings” changes the listen address or port, the preview lists the sites that would stop working.
+- When adding a site and the firewall doesn't allow the ports it needs yet (such as 80 and 443), you can tick “Also allow” to do it in the same request.
+- Before adding a site, the panel looks up the domain and warns if it doesn't resolve to this host or has no DNS record yet.
+
 ## v0.22.4
 
 ### Fixes
