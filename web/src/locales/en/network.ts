@@ -233,6 +233,12 @@ const dict: Record<string, string> = {
   "从 ~/.ssh/authorized_keys 里删掉面板原来那把密钥，别的公钥不动。之后面板只能用短期证书登录这台主机。": "Removes the panel's old key from ~/.ssh/authorized_keys and leaves other public keys alone. After that the panel can only log in to this host with short-lived certificates.",
   "移除之后，面板的签发密钥就是登录这台主机的唯一凭据。它在数据目录的凭据库里，备份数据目录时会一起备份；丢了它，或者恢复到没有它的旧备份，就只能从主机的控制台进去把密钥加回去。": "After removal, the panel's signing key is the only credential for this host. It lives in the credential store in the data directory and is included when you back that directory up; if you lose it, or restore an older backup without it, you will have to use the host's console to add a key back.",
   "把面板原来那把密钥加回 ~/.ssh/authorized_keys。已经在里面就不会重复加。": "Adds the panel's old key back to ~/.ssh/authorized_keys. Nothing is added twice if it is already there.",
+  "这台主机上没有程序在 {addr} 监听，打开这个站点会显示 502。常见原因：应用停了，或者改过监听地址或端口（比如改成只听隧道地址）。点“修改站点”把转发目标改到应用现在监听的地址。容器关掉了 userland-proxy 时这里可能误报。": "Nothing on this host is listening on {addr}, so opening this site shows 502. Usually the app is stopped, or its listen address or port changed (for example to the tunnel address only). Use “Edit site” to point it at the address the app listens on now. This can be a false alarm if containers run without userland-proxy.",
+  "没有程序在监听": "Nothing listening",
+  "这台主机的防火墙（{tool}）还没放行 {ports}：外面连不上这个站点，证书也申请不下来。": "This host's firewall ({tool}) doesn't allow {ports} yet: the site won't be reachable from outside and the certificate can't be issued.",
+  "同时在防火墙上放行 {ports}（和添加站点在同一个请求里，改防火墙要按高危批准）": "Also allow {ports} in the firewall (in the same request as adding the site; firewall changes need high-risk approval)",
+  "{domain} 还没有解析记录：先在域名服务商那里加一条指向这台主机的 A 记录，再添加站点，否则证书申请不下来。": "{domain} has no DNS record yet: add an A record pointing to this host at your DNS provider first, then add the site, or the certificate can't be issued.",
+  "{domain} 现在解析到 {addrs}，不是这台主机的地址（{mine}）：证书可能申请不下来，访问也到不了这里。刚改的解析要等一会儿才生效；主机在 NAT 或 CDN 后面时这条提醒可能不准。": "{domain} currently resolves to {addrs}, not this host's address ({mine}): the certificate may fail and visitors won't reach this host. A DNS change you just made can take a while to apply; behind NAT or a CDN this warning may be wrong.",
 };
 
 export default dict;

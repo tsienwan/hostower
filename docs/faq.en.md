@@ -444,11 +444,19 @@ When it fails, the site is served over HTTP for now and other sites are unaffect
 
 Once fixed, remove the site and add it again.
 
+When you add a site, the panel first looks up where the domain resolves (from the panel's side) and warns you if it isn't this host's address (this can be a false alarm behind NAT or a CDN). If the firewall (ufw or firewalld) doesn't allow the ports the site needs yet (80 and 443 for an HTTPS site that obtains a certificate), the dialog offers “Also allow”, merged into the same request as adding the site (firewall changes are high-risk, so approving asks you to verify again). Cloud security groups are outside the panel's reach; open them yourself.
+
 ### The Sites card says “Caddy · Not running”
 
 When it is installed but the service is not running, no site on this host can be reached and no certificate is requested. Click “Start Caddy” next to it (the same goes for Nginx); it runs after approval. Adding or removing a site also starts the service if it is not running.
 
 If the start fails, the request output includes the service's recent log. The most common cause is another program holding port 80 or 443, such as a Caddy, Nginx or container you set up yourself on the host. Stop whatever holds the port, then click start again.
+
+### A site shows 502 and the list says “Nothing listening”
+
+When a reverse-proxy site forwards to an address and port on this host and nothing was listening there at detection time, the site list on the Network page marks it next to the target. Usually the app is stopped, or its listen address or port changed: for example, after changing the listen address from `127.0.0.1` to a tunnel address, a site forwarding to `127.0.0.1` can no longer connect. Click “Edit site” and set “Forward to” to the address the app listens on now (for a tunnel address, choose “Another address…” and type it). If containers run with Docker's userland-proxy turned off, this mark can be a false alarm.
+
+When you change the listen address or port in “Edit settings”, the preview lists the sites that would break. With “Publish under another host's domain”, those sites are switched to the tunnel address in the same request (and switched back on rollback); sites using an existing certificate can't be changed automatically and you're told to change them yourself.
 
 ### Port 443 is already used by 3x-ui (Xray)
 
@@ -471,7 +479,7 @@ For a container app installed from the app catalog on B, the best listen address
 
 Without a tunnel you can enter B's public address directly, but that hop is plain HTTP and B's port should be allowed only from A's IP.
 
-For container apps from the app market this can be done in one go: in Installed, open that app's “More” menu, choose “Publish under another host's domain”, pick the entry host and enter the domain. The panel first checks that the two hosts are tunnelled and that the entry host has Caddy, then builds one multi-step request approved once: change the app's listen address to its tunnel address (skipped if it already is), and add a reverse-proxy site on the entry host (if Nginx routes 443 by domain, the domain is added to its map too; see the previous entry). If the site step fails, the listen address is changed back. Afterwards “Open panel” uses the domain automatically.
+For container apps from the app market this can be done in one go: in Installed, open that app's “More” menu, choose “Publish under another host's domain”, pick the entry host and enter the domain. The panel first checks that the two hosts are tunnelled and that the entry host has Caddy, then builds one multi-step request approved once: change the app's listen address to its tunnel address (skipped if it already is), and add a reverse-proxy site on the entry host (if Nginx routes 443 by domain, the domain is added to its map too; see the previous entry). If the site step fails, the listen address is changed back. Afterwards “Open panel” uses the domain automatically. Sites on the app's host that forwarded to this app (for example to `127.0.0.1`) are switched to the tunnel address in the same request, so they don't break when the listen address changes. If the app has a “Public URL” setting (Lumibox, for example), you can tick an option to change it to the new domain as well: such apps accept only one public URL, and passkeys, login cookies and share links are all built from it, so they don't work from any other address.
 
 ### Can I open the Hostower panel from more than one address?
 

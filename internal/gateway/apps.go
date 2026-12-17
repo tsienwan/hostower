@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"sort"
 	"strconv"
@@ -13,6 +14,7 @@ import (
 	"github.com/tsienwan/hostower/internal/apps"
 	"github.com/tsienwan/hostower/internal/kernel"
 	"github.com/tsienwan/hostower/internal/kernel/risk"
+	"github.com/tsienwan/hostower/internal/netcfg"
 )
 
 // 应用市场没有自己的执行通道：目录是编进可执行文件的清单，“已安装”是内核的只读查询，
@@ -297,6 +299,11 @@ func (s *Server) appInstall(w http.ResponseWriter, r *http.Request) {
 
 // submitPlan 预览或提交渲染好的命令。标准输入相同的主机并成一个请求。
 func (s *Server) submitPlan(w http.ResponseWriter, r *http.Request, plan []plannedTarget, preview bool, st kernel.Strategy, intent func(n int) string, source string) {
+	s.submitPlanNotes(w, r, plan, preview, st, intent, source, nil)
+}
+
+// submitPlanNotes 同 submitPlan；预览时把 notes（提交之前要知道的事，比如改完会连不上的站点）一起给页面。
+func (s *Server) submitPlanNotes(w http.ResponseWriter, r *http.Request, plan []plannedTarget, preview bool, st kernel.Strategy, intent func(n int) string, source string, notes []string) {
 	if preview {
 		type target struct {
 			Host     string         `json:"host"`
@@ -318,7 +325,11 @@ func (s *Server) submitPlan(w http.ResponseWriter, r *http.Request, plan []plann
 			lvl = risk.Max(lvl, l)
 			out = append(out, target{Host: p.host, Command: p.command, Compose: p.compose, Level: l, Findings: fs})
 		}
-		writeJSON(w, 200, map[string]any{"level": lvl, "targets": out, "requests": len(groups(plan))})
+		resp := map[string]any{"level": lvl, "targets": out, "requests": len(groups(plan))}
+		if len(notes) > 0 {
+			resp["notes"] = notes
+		}
+		writeJSON(w, 200, resp)
 		return
 	}
 	reqs, err := s.submitPlanned(r.Context(), actor(sessionOf(r)), plan, st, intent, source)
@@ -643,7 +654,9 @@ func (s *Server) appConfigure(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, 400, err.Error())
 			return
 		}
-	} else {
+	}
+	var notes []string
+	if !(apps.IsCLI(rec.Type) || (in.AI != nil && a.Configure != nil)) {
 		p, err := a.PlanConfigure(*rec, in.Params, in.Secrets)
 		if err != nil {
 			writeErr(w, 400, err.Error())
@@ -654,9 +667,73 @@ func (s *Server) appConfigure(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, 400, err.Error())
 			return
 		}
+		if in.Preview {
+			notes = s.configureSiteNotes(r.Context(), actor(sessionOf(r)), in.Host, a, *rec, in.Params)
+		}
 	}
 	intent := func(int) string { return "修改应用实例 " + in.Instance + " 的设置" }
-	s.submitPlan(w, r, []plannedTarget{pt}, in.Preview, kernel.Strategy{}, intent, "app:"+a.Name+"@"+a.Version)
+	s.submitPlanNotes(w, r, []plannedTarget{pt}, in.Preview, kernel.Strategy{}, intent, "app:"+a.Name+"@"+a.Version, notes)
+}
+
+// configureSiteNotes 在“修改设置”改了应用的监听地址或端口时，查这台主机上转发到它的站点：改完以后连不上的列出来，
+// 告诉人去网络页改成转发到哪里。只是提醒，不改站点（要一起改，用“用另一台主机的域名公开”这类会排进同一个请求的操作）。
+func (s *Server) configureSiteNotes(ctx context.Context, a kernel.Actor, host string, app *apps.App, rec apps.Record, params map[string]string) []string {
+	next := rec
+	next.Params = map[string]string{}
+	for k, v := range rec.Params {
+		next.Params[k] = v
+	}
+	changed := false
+	for k, v := range params {
+		if next.Params[k] != v {
+			next.Params[k], changed = v, true
+		}
+	}
+	if !changed {
+		return nil
+	}
+	og, err1 := app.GuideFor(rec)
+	ng, err2 := app.GuideFor(next)
+	if err1 != nil || err2 != nil || og == nil || ng == nil || len(og.Open) != len(ng.Open) {
+		return nil
+	}
+	var st *netcfg.Status
+	var notes []string
+	for i, o := range og.Open {
+		n := ng.Open[i]
+		op, _ := strconv.Atoi(o.Port)
+		np, _ := strconv.Atoi(n.Port)
+		ob, nb := openBind(o), openBind(n)
+		if op <= 0 || (ob == nb && op == np) {
+			continue
+		}
+		if st == nil {
+			_, got, err := s.detect(ctx, a, host)
+			if err != nil {
+				return nil
+			}
+			st = &got
+		}
+		to := nb
+		if to == apps.BindAll {
+			to = apps.BindLocal
+		}
+		for _, site := range st.Unreachable(op, nb, np) {
+			notes = append(notes, "站点 "+site.Address+" 转发到 "+site.Target+"，改完以后连不上：到“网络”页把它改成转发到 "+net.JoinHostPort(to, strconv.Itoa(np)))
+		}
+	}
+	return notes
+}
+
+// openBind 是上手指南里一个地址的监听地址：只听本机、只听一个隧道地址，或者所有地址。
+func openBind(o apps.OpenView) string {
+	switch {
+	case o.Local:
+		return apps.BindLocal
+	case o.Addr != "":
+		return o.Addr
+	}
+	return apps.BindAll
 }
 
 // ---------- 统一登录（Authelia）的设置 ----------

@@ -4,6 +4,7 @@ import { Eye, RefreshCw, TriangleAlert } from "lucide-react";
 import { api, type AppExposeBody, type AppExposeCheck } from "../api";
 import { fail, useStore } from "../store";
 import { Select } from "../controls";
+import { Check } from "./NetShared";
 import { LevelBadge, Modal } from "../ui";
 import { afterSubmit } from "../quick";
 import { ts, useT } from "../i18n";
@@ -26,6 +27,7 @@ export function AppExposeDialog({ host, instance, title, onClose }: { host: stri
   const [error, setError] = useState("");
   const [preview, setPreview] = useState<AppExposeCheck | null>(null);
   const [busy, setBusy] = useState(false);
+  const [setURL, setSetURL] = useState(true);
   const seq = useRef(0);
   const d = domain.trim().toLowerCase();
   const domainOk = domainRe.test(d);
@@ -40,9 +42,9 @@ export function AppExposeDialog({ host, instance, title, onClose }: { host: stri
       .catch((e) => { if (n === seq.current) setError(e instanceof Error ? e.message : String(e)); })
       .finally(() => { if (n === seq.current) setChecking(false); });
   }, [host, instance, entry]);
-  useEffect(() => { setPreview(null); }, [d]);
+  useEffect(() => { setPreview(null); }, [d, setURL]);
 
-  const body = (mode: AppExposeBody["mode"]): AppExposeBody => ({ host, instance, entry, domain: d, mode });
+  const body = (mode: AppExposeBody["mode"]): AppExposeBody => ({ host, instance, entry, domain: d, mode, publicUrl: !!check?.public && setURL });
   const doPreview = async () => {
     setBusy(true); setError("");
     try {
@@ -88,10 +90,17 @@ export function AppExposeDialog({ host, instance, title, onClose }: { host: stri
             <li>{check.bind === check.tunnel
               ? t("{name} 已经只在隧道地址 {addr} 上监听，不用改。", { name: title, addr: check.tunnel })
               : t("{name} 的监听地址从 {from} 改成隧道地址 {addr}（会重建一次容器，数据不受影响）。", { name: title, from: check.bind, addr: check.tunnel })}</li>
+            {check.retarget?.map((s) => <li key={s}>{t("{host} 上的站点 {site} 原来转发到 {from}，监听地址改了以后会连不上：一起改成转发到 {addr}。", { host, site: s, from: `${check.bind}:${check.port}`, addr: `${check.tunnel}:${check.port}` })}</li>)}
             <li>{t("在 {entry} 上用 Caddy 添加站点 {domain}，经 {via} 转到 {addr}。", { entry, domain: d || "app.example.com", via, addr: `${check.tunnel}:${check.port}` })}</li>
             {check.sni && <li>{t("{entry} 的 443 端口由 nginx 按域名分流：站点放在 Caddy 的端口上，并在分流表里加一行这个域名。", { entry })}</li>}
             <li>{t("完成后“打开面板”会自动用 {url}。", { url: "https://" + (d || "app.example.com") })}</li>
           </ul>
+          {!!check.manual?.length && <div className="note warn"><TriangleAlert /><span>{t("{host} 上这些站点改完以后会连不上，要自己到网络页把转发目标改成 {addr}：", { host, addr: `${check.tunnel}:${check.port}` })}{check.manual.map((m) => <span key={m}><br />{ts(m)}</span>)}</span></div>}
+          {check.public && <div className="field"><label>{t("对外地址")}</label>
+            <Check checked={setURL} onChange={setSetURL}>{t("同时把 {name} 的对外地址改成 {url}", { name: title, url: "https://" + (d || "app.example.com") })}</Check>
+            <span className="hint">{check.public.current
+              ? t("现在是 {url}。这个应用只认一个对外地址：Passkey、登录 Cookie 和分享链接都按它生成，从别的地址打开时这些会用不了。不改的话，新域名只能打开页面。", { url: check.public.current })
+              : t("这个应用只认一个对外地址：Passkey、登录 Cookie 和分享链接都按它生成，从别的地址打开时这些会用不了。")}</span></div>}
 
           <div className="section-title">{t("步骤预览")}</div>
           {!preview ? <div className="muted" style={{ fontSize: 12.5 }}>{t("点“预览”，看每一步在哪台主机上执行什么命令、风险等级是多少。预览没有任何副作用。")}</div> : (

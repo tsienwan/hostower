@@ -8,7 +8,7 @@ import { Modal } from "../ui";
 import { Select } from "../controls";
 import { cached, remember } from "../cache";
 import { ts, useT } from "../i18n";
-import { Check, PlanDialog, hostOnly, inTailnet, numIn } from "./NetShared";
+import { Check, PlanDialog, hostOnly, inTailnet, numIn, portOpen } from "./NetShared";
 
 /** 站点卡片里的使用指南：选哪个、怎么加站点、证书、怎么卸载。 */
 export function SiteGuide({ nginx }: { nginx: boolean }) {
@@ -113,7 +113,23 @@ export function SiteDialog({ host, data, port: preset, edit, onClose }: { host: 
   const busy443 = !holder && !viaSni && tls !== "http" && !hasPort && st.listen.some((l) => l.port === 443) && !st.sites.some((x) => x.server === f.server && x.tls !== "http") && !(f.server === "caddy" && st.caddy.active);
   // 修改时只能选不换对外端口的 HTTPS 方式（地址里没写端口时，只用 HTTP 是 80、HTTPS 是 443）。
   const samePort = (v: SiteTLS) => !edit || !!typedPort || (v === "http") === (edit.tls === "http");
-  const send = (preview: boolean) => api.hostSites(host, { action: edit ? "update" : "add", ...f, address: edit ? edit.address : viaSni ? typed : addr, viaSni, tls, dir: f.dir.trim(), url: f.url.trim(), cert: f.cert.trim(), key: f.key.trim(), email: f.email.trim(),
+  // 防火墙还没放行站点要用的端口（申请证书的 HTTPS 站点在 443 上时还要 80）：给一个“同时放行”，和添加站点并成一个请求。
+  const fwNeed = edit || viaSni || !sitePort ? [] : ((tls === "auto" || tls === "le") && sitePort === 443 ? [80, 443] : [sitePort]).filter((p) => !portOpen(st.firewall, p));
+  const [openFw, setOpenFw] = useState(true);
+  // 添加前在面板这边查一下域名解析到哪里：不是这台主机的地址时提醒（主机在 NAT 后面时可能误报，只是提醒）。
+  const myAddrs = [...new Set([...(st.publicAddrs ?? []), hostOnly(useStore((s) => s.hosts).find((h) => h.name === host)?.addr ?? "")])].filter(Boolean);
+  const [dns, setDns] = useState<{ name: string; addrs?: string[]; error?: string } | null>(null);
+  const dnsName = !edit && typed && !ip && !typedPort ? typed : "";
+  useEffect(() => {
+    if (!dnsName || !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(dnsName)) { setDns(null); return; }
+    const timer = setTimeout(() => {
+      api.dnsLookup(dnsName).then((r) => setDns({ name: dnsName, addrs: r.addrs }), (e) => setDns({ name: dnsName, error: e instanceof Error ? e.message : String(e) }));
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [dnsName]);
+  const dnsNow = dns && dns.name === dnsName ? dns : null;
+  const dnsElsewhere = !!dnsNow?.addrs?.length && !!myAddrs.length && !dnsNow.addrs.some((a) => myAddrs.includes(a));
+  const send = (preview: boolean) => api.hostSites(host, { action: edit ? "update" : "add", ...f, address: edit ? edit.address : viaSni ? typed : addr, viaSni, tls, openFirewall: fwNeed.length > 0 && openFw, dir: f.dir.trim(), url: f.url.trim(), cert: f.cert.trim(), key: f.key.trim(), email: f.email.trim(),
     auth, authUpstream: authWhere === "local" ? "" : f.authUpstream.trim(), bypass: auth ? bypassText.split("\n").map((x) => x.trim()).filter(Boolean) : [], keepHttp: f.keepHttp && !auth, preview });
   return (
     <PlanDialog title={edit ? t("修改站点 {addr}", { addr: edit.address }) : t("在 {host} 上添加站点", { host })} onClose={onClose} ready={ready} send={send}>
@@ -216,6 +232,11 @@ export function SiteDialog({ host, data, port: preset, edit, onClose }: { host: 
         : t("{port} 端口由 nginx 按域名分流，已有 {n} 个域名转给这台主机 Caddy 的 {caddy} 端口。站点会放在 {caddy} 上，并在 {file} 的分流表里加一行 {domain}（只加这一行，改之前留备份，nginx -t 不通过就放回）；撤下站点时一起删掉这一行。外面照常用 https://{domain} 访问。", { port: sni!.port, n: sni!.names.length, file: sni!.file, domain: typed, caddy: sni!.caddy })}</span></div>}
       {holder && <div className="note crit"><TriangleAlert /><span>{t("{port} 端口已经被 {proc} 占用，这样添加会失败。把“对外端口”换成别的（比如 {example}），或者先把那个程序改到别的端口。", { port: sitePort, proc: holder.proc!, example: sparePort })}
         {suggested && !edit && <><br /><button type="button" className="btn sm" style={{ marginTop: 6 }} onClick={() => setPub(String(sparePort))}>{t("改用 {address}", { address: suggested })}</button></>}</span></div>}
+      {fwNeed.length > 0 && <div className="note warn"><TriangleAlert /><span>
+        {t("这台主机的防火墙（{tool}）还没放行 {ports}：外面连不上这个站点，证书也申请不下来。", { tool: st.firewall.tool, ports: fwNeed.map((p) => p + "/tcp").join("、") })}
+        <br /><Check checked={openFw} onChange={setOpenFw}>{t("同时在防火墙上放行 {ports}（和添加站点在同一个请求里，改防火墙要按高危批准）", { ports: fwNeed.map((p) => p + "/tcp").join("、") })}</Check></span></div>}
+      {dnsNow?.addrs && dnsNow.addrs.length === 0 && <div className="note warn"><TriangleAlert /><span>{t("{domain} 还没有解析记录：先在域名服务商那里加一条指向这台主机的 A 记录，再添加站点，否则证书申请不下来。", { domain: dnsNow.name })}</span></div>}
+      {dnsElsewhere && <div className="note warn"><TriangleAlert /><span>{t("{domain} 现在解析到 {addrs}，不是这台主机的地址（{mine}）：证书可能申请不下来，访问也到不了这里。刚改的解析要等一会儿才生效；主机在 NAT 或 CDN 后面时这条提醒可能不准。", { domain: dnsNow!.name, addrs: dnsNow!.addrs!.join("、"), mine: myAddrs.join("、") })}</span></div>}
       {busy443 && <div className="note warn"><TriangleAlert /><span>{t("443 端口已经有程序在监听（比如 3x-ui 的 Xray）：HTTPS 站点可能起不来。")}</span></div>}
       {edit && tls === "custom" && <div className="note"><span>{t("证书和私钥的路径要重新填一遍：Hostower 不记它们。")}</span></div>}
       <p className="hint">{edit

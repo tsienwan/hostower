@@ -233,6 +233,12 @@ const dict: Record<string, string> = {
   "从 ~/.ssh/authorized_keys 里删掉面板原来那把密钥，别的公钥不动。之后面板只能用短期证书登录这台主机。": "Retire l'ancienne clé du panneau de ~/.ssh/authorized_keys sans toucher aux autres clés publiques. Le panneau ne pourra ensuite se connecter à cet hôte qu'avec des certificats de courte durée.",
   "移除之后，面板的签发密钥就是登录这台主机的唯一凭据。它在数据目录的凭据库里，备份数据目录时会一起备份；丢了它，或者恢复到没有它的旧备份，就只能从主机的控制台进去把密钥加回去。": "Après le retrait, la clé de signature du panneau est le seul moyen de se connecter à cet hôte. Elle se trouve dans le coffre d'identifiants du répertoire de données et est sauvegardée avec lui ; si vous la perdez, ou si vous restaurez une ancienne sauvegarde qui ne la contient pas, il faudra passer par la console de l'hôte pour remettre une clé.",
   "把面板原来那把密钥加回 ~/.ssh/authorized_keys。已经在里面就不会重复加。": "Remet l'ancienne clé du panneau dans ~/.ssh/authorized_keys. Rien n'est ajouté en double si elle y est déjà.",
+  "这台主机上没有程序在 {addr} 监听，打开这个站点会显示 502。常见原因：应用停了，或者改过监听地址或端口（比如改成只听隧道地址）。点“修改站点”把转发目标改到应用现在监听的地址。容器关掉了 userland-proxy 时这里可能误报。": "Aucun programme n'écoute sur {addr} sur cet hôte : ouvrir ce site affichera une erreur 502. En général l'application est arrêtée, ou son adresse ou son port d'écoute a changé (par exemple uniquement l'adresse du tunnel). Utilisez « Modifier le site » pour viser l'adresse sur laquelle l'application écoute maintenant. Peut être une fausse alerte si les conteneurs tournent sans userland-proxy.",
+  "没有程序在监听": "Rien n'écoute",
+  "这台主机的防火墙（{tool}）还没放行 {ports}：外面连不上这个站点，证书也申请不下来。": "Le pare-feu de cet hôte ({tool}) n'autorise pas encore {ports} : le site sera injoignable de l'extérieur et le certificat ne pourra pas être obtenu.",
+  "同时在防火墙上放行 {ports}（和添加站点在同一个请求里，改防火墙要按高危批准）": "Autoriser aussi {ports} dans le pare-feu (dans la même demande que l'ajout du site ; modifier le pare-feu demande une approbation à risque élevé)",
+  "{domain} 还没有解析记录：先在域名服务商那里加一条指向这台主机的 A 记录，再添加站点，否则证书申请不下来。": "{domain} n'a pas encore d'enregistrement DNS : ajoutez d'abord chez votre fournisseur DNS un enregistrement A vers cet hôte, puis ajoutez le site, sinon le certificat ne pourra pas être obtenu.",
+  "{domain} 现在解析到 {addrs}，不是这台主机的地址（{mine}）：证书可能申请不下来，访问也到不了这里。刚改的解析要等一会儿才生效；主机在 NAT 或 CDN 后面时这条提醒可能不准。": "{domain} pointe actuellement vers {addrs}, pas vers l'adresse de cet hôte ({mine}) : le certificat risque d'échouer et les visiteurs n'arriveront pas ici. Un changement DNS récent peut mettre un moment à s'appliquer ; derrière un NAT ou un CDN, cet avertissement peut être faux.",
 };
 
 export default dict;

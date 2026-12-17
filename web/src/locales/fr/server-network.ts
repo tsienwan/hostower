@@ -112,6 +112,13 @@ const dict: Record<string, string> = {
   "面板还没有签发密钥": "Le panneau n'a pas encore de clé de signature",
   "生成 SSH 短期证书的签发密钥": "Générer la clé de signature des certificats SSH de courte durée",
   "开启 {a} 的 SSH 短期证书登录": "Activer les certificats SSH de courte durée pour {a}",
+  "只有反向代理站点能改转发目标": "Seuls les sites en proxy inverse peuvent changer de cible",
+  "站点 {a} 用的是已有证书，Hostower 不记证书路径：请在网络页手动修改它的转发目标": "Le site {a} utilise un certificat existant et Hostower n'en garde pas les chemins : modifiez sa cible à la main dans la page Réseau",
+  "站点 {a} 的统一登录地址读不懂：请在网络页手动修改": "Impossible de lire l'adresse d'authentification unique du site {a} : modifiez-le à la main dans la page Réseau",
+  "站点 {a} 转发到 {b}，改完以后连不上：到“网络”页把它改成转发到 {c}": "Le site {a} renvoie vers {b} et ne fonctionnera plus après ce changement : faites-le pointer vers {c} dans la page Réseau",
+  "只能查不带端口的域名": "Seul un domaine sans port peut être recherché",
+  "查不到 {a} 的解析（面板这边的 DNS 出错了）": "Impossible de résoudre {a} (erreur DNS côté panneau)",
+  "{a!}；同一个请求里先在防火墙上放行 {b}，外面才连得上这个站点": "{a!} ; dans la même demande, autoriser d'abord {b} dans le pare-feu pour que le site soit joignable de l'extérieur",
 };
 
 export default dict;

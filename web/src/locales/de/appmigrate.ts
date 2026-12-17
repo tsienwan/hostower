@@ -127,6 +127,12 @@ const dict: Record<string, string> = {
   "停旧应用": "Alte App stoppen",
   "传数据": "Daten übertragen",
   "收尾": "Abschluss",
+  "{host} 上的站点 {site} 原来转发到 {from}，监听地址改了以后会连不上：一起改成转发到 {addr}。": "Die Site {site} auf {host} leitet an {from} weiter und würde nach der Änderung der Listen-Adresse nicht mehr funktionieren: Sie wird ebenfalls auf {addr} umgestellt.",
+  "{host} 上这些站点改完以后会连不上，要自己到网络页把转发目标改成 {addr}：": "Diese Sites auf {host} funktionieren nach der Änderung nicht mehr; richte sie selbst auf der Netzwerkseite auf {addr} aus:",
+  "对外地址": "Öffentliche URL",
+  "同时把 {name} 的对外地址改成 {url}": "Auch die öffentliche URL von {name} auf {url} ändern",
+  "现在是 {url}。这个应用只认一个对外地址：Passkey、登录 Cookie 和分享链接都按它生成，从别的地址打开时这些会用不了。不改的话，新域名只能打开页面。": "Derzeit {url}. Diese App akzeptiert nur eine öffentliche URL: Passkeys, Login-Cookies und Freigabelinks basieren darauf und funktionieren von keiner anderen Adresse aus. Ohne Änderung öffnet die neue Domain nur die Seiten.",
+  "这个应用只认一个对外地址：Passkey、登录 Cookie 和分享链接都按它生成，从别的地址打开时这些会用不了。": "Diese App akzeptiert nur eine öffentliche URL: Passkeys, Login-Cookies und Freigabelinks basieren darauf und funktionieren von keiner anderen Adresse aus.",
 };
 
 export default dict;

@@ -292,6 +292,25 @@ func simPort(record string) string {
 	return "80"
 }
 
+// appListens 是模拟主机上在运行的容器应用占着的监听地址（ss -Htlnp 的写法），按实例的监听地址和端口参数。
+func (sh *simHost) appListens() []string {
+	var out []string
+	for _, n := range sortedNames(sh.apps) {
+		a := sh.apps[n]
+		if a.stopped || len(a.services) == 0 {
+			continue
+		}
+		var r struct{ Params map[string]string }
+		json.Unmarshal([]byte(a.record), &r)
+		bind := r.Params["bind"]
+		if bind == "" {
+			bind = "127.0.0.1"
+		}
+		out = append(out, "LISTEN 0 4096 "+bind+":"+simPort(a.record)+` 0.0.0.0:* users:(("docker-proxy",pid=1,fd=4))`)
+	}
+	return out
+}
+
 func itoa(n int) string {
 	b, _ := json.Marshal(n)
 	return string(b)

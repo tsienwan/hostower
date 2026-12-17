@@ -444,11 +444,19 @@ Schlägt es fehl, wird die Site vorerst per HTTP ausgeliefert, andere Sites blei
 
 Danach die Site entfernen und neu anlegen.
 
+Beim Hinzufügen einer Site prüft das Panel zuerst von seiner Seite aus, wohin die Domain aufgelöst wird, und warnt, wenn es nicht die Adresse dieses Hosts ist (hinter NAT oder einem CDN kann das ein Fehlalarm sein). Lässt die Firewall (ufw oder firewalld) die Ports, die die Site braucht, noch nicht zu (80 und 443 bei einer HTTPS-Site mit Zertifikat), bietet der Dialog „Auch freigeben“ an, zusammengefasst in derselben Anfrage wie das Hinzufügen der Site (Firewall-Änderungen sind hohes Risiko, beim Freigeben wird die Identität erneut bestätigt). Sicherheitsgruppen des Cloud-Anbieters erreicht das Panel nicht; öffne sie selbst.
+
 ### Die Karte „Sites“ zeigt „Caddy · Läuft nicht“
 
 Ist er installiert, aber der Dienst läuft nicht, ist keine Site auf diesem Host erreichbar und es wird kein Zertifikat angefordert. Klicken Sie daneben auf „Caddy starten“ (für Nginx gilt dasselbe); nach der Genehmigung wird es ausgeführt. Auch beim Hinzufügen oder Entfernen einer Site wird der Dienst gestartet, falls er nicht läuft.
 
 Schlägt der Start fehl, enthält die Ausgabe der Anfrage das aktuelle Log des Dienstes. Häufigste Ursache ist ein anderes Programm, das Port 80 oder 443 belegt, etwa ein selbst eingerichteter Caddy, Nginx oder Container auf dem Host. Beenden Sie, was den Port belegt, und starten Sie erneut.
+
+### Eine Site zeigt 502 und die Liste sagt „Niemand lauscht“
+
+Leitet eine Reverse-Proxy-Site an eine Adresse und einen Port auf diesem Host weiter und lauschte dort bei der Erkennung kein Programm, markiert die Site-Liste auf der Netzwerkseite das neben dem Ziel. Meist ist die App gestoppt oder ihre Listen-Adresse bzw. ihr Port hat sich geändert: Wechselt die Listen-Adresse zum Beispiel von `127.0.0.1` auf eine Tunneladresse, kann eine Site, die an `127.0.0.1` weiterleitet, keine Verbindung mehr aufbauen. Klicke auf „Site bearbeiten“ und stelle „Weiterleiten an“ auf die Adresse, auf der die App jetzt lauscht (für eine Tunneladresse „Andere Adresse…“ wählen und eintragen). Laufen Container mit abgeschaltetem userland-proxy von Docker, kann diese Markierung ein Fehlalarm sein.
+
+Änderst du Listen-Adresse oder Port unter „Einstellungen ändern“, listet die Vorschau zuerst die Sites, die danach nicht mehr funktionieren. Mit „Über die Domain eines anderen Hosts veröffentlichen“ werden diese Sites in derselben Anfrage auf die Tunneladresse umgestellt (und beim Zurückrollen zurückgestellt); Sites mit einem vorhandenen Zertifikat lassen sich nicht automatisch ändern, du wirst gebeten, sie selbst anzupassen.
 
 ### Port 443 wird schon von 3x-ui (Xray) belegt
 
@@ -471,7 +479,7 @@ Für eine Container-App aus dem App-Katalog auf B ist die beste Listen-Adresse d
 
 Ohne Tunnel können Sie direkt die öffentliche Adresse von B eintragen, aber diese Strecke ist unverschlüsseltes HTTP, und der Port von B sollte nur für die IP von A freigegeben sein.
 
-Für Container-Apps aus dem App-Markt geht das in einem Schritt: Unter Installiert im Menü „Mehr“ der App „Über die Domain eines anderen Hosts veröffentlichen“ wählen, Eingangshost auswählen und Domain eintragen. Das Panel prüft zuerst, ob die beiden Hosts per Tunnel verbunden sind und der Eingangshost Caddy hat, und erstellt dann eine mehrstufige Anfrage, die einmal genehmigt wird: Die Lauschadresse der App wird auf ihre Tunneladresse gesetzt (entfällt, wenn sie es schon ist), und auf dem Eingangshost wird eine Reverse-Proxy-Site angelegt (verteilt Nginx Port 443 nach Domain, wird die Domain auch in dessen Tabelle eingetragen; siehe vorigen Eintrag). Schlägt der Site-Schritt fehl, wird die Lauschadresse zurückgesetzt. Danach verwendet „Panel öffnen“ automatisch diese Domain.
+Für Container-Apps aus dem App-Markt geht das in einem Schritt: Unter Installiert im Menü „Mehr“ der App „Über die Domain eines anderen Hosts veröffentlichen“ wählen, Eingangshost auswählen und Domain eintragen. Das Panel prüft zuerst, ob die beiden Hosts per Tunnel verbunden sind und der Eingangshost Caddy hat, und erstellt dann eine mehrstufige Anfrage, die einmal genehmigt wird: Die Lauschadresse der App wird auf ihre Tunneladresse gesetzt (entfällt, wenn sie es schon ist), und auf dem Eingangshost wird eine Reverse-Proxy-Site angelegt (verteilt Nginx Port 443 nach Domain, wird die Domain auch in dessen Tabelle eingetragen; siehe vorigen Eintrag). Schlägt der Site-Schritt fehl, wird die Lauschadresse zurückgesetzt. Danach verwendet „Panel öffnen“ automatisch diese Domain. Sites auf dem Host der App, die an diese App weiterleiteten (zum Beispiel an `127.0.0.1`), werden in derselben Anfrage auf die Tunneladresse umgestellt und funktionieren daher weiter, wenn sich die Listen-Adresse ändert. Hat die App eine Einstellung „Öffentliche URL“ (etwa Lumibox), kannst du ankreuzen, sie ebenfalls auf die neue Domain zu ändern: Solche Apps akzeptieren nur eine öffentliche URL, und Passkeys, Login-Cookies und Freigabelinks basieren darauf, funktionieren also von keiner anderen Adresse aus.
 
 ### Kann ich das Hostower-Panel unter mehreren Adressen öffnen?
 

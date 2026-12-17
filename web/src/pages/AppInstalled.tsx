@@ -440,6 +440,7 @@ export function AppConfigureDialog({ host, instance, ai: aiMode, onClose }: { ho
           )}
           <div className="section-title">{t("判级预览")}</div>
           {!preview && !perr ? <div className="muted" style={{ fontSize: 12.5 }}>{t("点“预览”，看每台主机上实际要执行的命令和风险等级。预览没有任何副作用。")}</div> : <PreviewPanel preview={pv} error={perr} />}
+          {!!preview?.notes?.length && <div className="note warn"><TriangleAlert /><span>{preview.notes.map((n, i) => <span key={i}>{i > 0 && <br />}{ts(n)}</span>)}</span></div>}
           {preview?.targets && (
             <details className="app-details"><summary>{t("每台主机上的命令和 compose 文件")}</summary><pre className="code" style={{ marginTop: 8 }}>{preview.targets[0].command}</pre></details>
           )}

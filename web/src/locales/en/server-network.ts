@@ -112,6 +112,13 @@ const dict: Record<string, string> = {
   "面板还没有签发密钥": "The panel has no signing key yet",
   "生成 SSH 短期证书的签发密钥": "Generate the signing key for short-lived SSH certificates",
   "开启 {a} 的 SSH 短期证书登录": "Turn on short-lived SSH certificates for {a}",
+  "只有反向代理站点能改转发目标": "Only reverse-proxy sites can change their target",
+  "站点 {a} 用的是已有证书，Hostower 不记证书路径：请在网络页手动修改它的转发目标": "Site {a} uses an existing certificate and Hostower doesn't store certificate paths: change its target manually on the Network page",
+  "站点 {a} 的统一登录地址读不懂：请在网络页手动修改": "Can't read the single sign-on address of site {a}: change it manually on the Network page",
+  "站点 {a} 转发到 {b}，改完以后连不上：到“网络”页把它改成转发到 {c}": "Site {a} forwards to {b} and will break after this change: point it at {c} on the Network page",
+  "只能查不带端口的域名": "Only a domain without a port can be looked up",
+  "查不到 {a} 的解析（面板这边的 DNS 出错了）": "Couldn't look up {a} (DNS failed on the panel side)",
+  "{a!}；同一个请求里先在防火墙上放行 {b}，外面才连得上这个站点": "{a!}; first allow {b} in the firewall in the same request so the site is reachable from outside",
 };
 
 export default dict;

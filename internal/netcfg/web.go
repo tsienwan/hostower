@@ -48,6 +48,8 @@ type Site struct {
 	Bypass []string `json:"bypass,omitempty"`
 	// Public 是经 nginx 按域名分流对外的地址（不带端口）：站点写在 Caddy 的端口上，外面从 443 用这个域名访问。只在检测时填。
 	Public string `json:"public,omitempty"`
+	// Down 表示反向代理转发到这台主机上的地址:端口，却没有程序在那里监听：打开会 502。只在检测时填（见 reach.go）。
+	Down bool `json:"down,omitempty"`
 }
 
 // SiteRequest 是“添加站点”的表单。
@@ -77,6 +79,8 @@ type SiteRequest struct {
 	Bypass       []string `json:"bypass"`
 	// ViaSNI 为真时，443 由 nginx 按域名分流到本机 Caddy：站点放在 Caddy 的端口上，并把域名加进分流表（见 sni.go）。
 	ViaSNI bool `json:"viaSni"`
+	// OpenFirewall 为真时，防火墙还没放行站点要用的端口（见 FirewallNeed）就在同一个请求里先放行。只用于添加站点。
+	OpenFirewall bool `json:"openFirewall"`
 }
 
 // bypassRe 是不用登录的路径前缀：以 / 开头，只有不需要转义的字符。它会原样写进站点配置。
@@ -760,13 +764,17 @@ func SiteAddCommand(st Status, req SiteRequest) (string, Site, error) {
 	} else if cmd, err = nginxSiteAdd(st, s, req, nil); err != nil {
 		return "", Site{}, err
 	}
+	if m != nil {
+		s.Public = name
+	}
+	if req.OpenFirewall {
+		// 先放行再写站点：证书要从 80、443 申请，端口不通时站点加上了也用不了。
+		cmd = firewallAllow(st, st.FirewallNeed(s)) + cmd
+	}
 	if addLine {
 		// 分流表加不上就把刚加的 Caddy 站点也撤下，主机回到原样。
 		file := SiteFile("caddy", s.Address)
 		cmd += sniAddCommand(m, name, "127.0.0.1:"+strconv.Itoa(sitePort(s)), siteUndo(file, false)+"; "+asRoot("systemctl reload-or-restart caddy")+"; ")
-	}
-	if m != nil {
-		s.Public = name
 	}
 	what := s.Target
 	if s.Kind == "redirect" {

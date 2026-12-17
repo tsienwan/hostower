@@ -233,6 +233,12 @@ const dict: Record<string, string> = {
   "从 ~/.ssh/authorized_keys 里删掉面板原来那把密钥，别的公钥不动。之后面板只能用短期证书登录这台主机。": "Entfernt den alten Schlüssel des Panels aus ~/.ssh/authorized_keys und lässt andere öffentliche Schlüssel unberührt. Danach kann sich das Panel an diesem Host nur noch mit kurzlebigen Zertifikaten anmelden.",
   "移除之后，面板的签发密钥就是登录这台主机的唯一凭据。它在数据目录的凭据库里，备份数据目录时会一起备份；丢了它，或者恢复到没有它的旧备份，就只能从主机的控制台进去把密钥加回去。": "Nach dem Entfernen ist der Signaturschlüssel des Panels der einzige Zugang zu diesem Host. Er liegt im Zugangsdatenspeicher im Datenverzeichnis und wird mit diesem gesichert; geht er verloren oder wird eine ältere Sicherung ohne ihn wiederhergestellt, müssen Sie über die Konsole des Hosts wieder einen Schlüssel hinzufügen.",
   "把面板原来那把密钥加回 ~/.ssh/authorized_keys。已经在里面就不会重复加。": "Fügt den alten Schlüssel des Panels wieder zu ~/.ssh/authorized_keys hinzu. Steht er schon dort, wird er nicht doppelt eingetragen.",
+  "这台主机上没有程序在 {addr} 监听，打开这个站点会显示 502。常见原因：应用停了，或者改过监听地址或端口（比如改成只听隧道地址）。点“修改站点”把转发目标改到应用现在监听的地址。容器关掉了 userland-proxy 时这里可能误报。": "Auf diesem Host lauscht kein Programm auf {addr}, daher zeigt diese Site 502. Meist ist die App gestoppt oder ihre Listen-Adresse bzw. ihr Port hat sich geändert (etwa nur noch die Tunneladresse). Richte die Site über „Site bearbeiten“ auf die Adresse, auf der die App jetzt lauscht. Ohne userland-proxy bei Containern kann das ein Fehlalarm sein.",
+  "没有程序在监听": "Niemand lauscht",
+  "这台主机的防火墙（{tool}）还没放行 {ports}：外面连不上这个站点，证书也申请不下来。": "Die Firewall dieses Hosts ({tool}) lässt {ports} noch nicht zu: Die Site ist von außen nicht erreichbar und das Zertifikat kann nicht ausgestellt werden.",
+  "同时在防火墙上放行 {ports}（和添加站点在同一个请求里，改防火墙要按高危批准）": "{ports} auch in der Firewall freigeben (in derselben Anfrage wie das Hinzufügen der Site; Firewall-Änderungen brauchen eine Freigabe als hohes Risiko)",
+  "{domain} 还没有解析记录：先在域名服务商那里加一条指向这台主机的 A 记录，再添加站点，否则证书申请不下来。": "{domain} hat noch keinen DNS-Eintrag: Lege zuerst bei deinem DNS-Anbieter einen A-Eintrag auf diesen Host an und füge dann die Site hinzu, sonst kann das Zertifikat nicht ausgestellt werden.",
+  "{domain} 现在解析到 {addrs}，不是这台主机的地址（{mine}）：证书可能申请不下来，访问也到不了这里。刚改的解析要等一会儿才生效；主机在 NAT 或 CDN 后面时这条提醒可能不准。": "{domain} zeigt derzeit auf {addrs}, nicht auf die Adresse dieses Hosts ({mine}): Das Zertifikat schlägt eventuell fehl und Besucher landen nicht hier. Eine gerade geänderte DNS-Einstellung braucht etwas, bis sie greift; hinter NAT oder einem CDN kann diese Warnung falsch sein.",
 };
 
 export default dict;

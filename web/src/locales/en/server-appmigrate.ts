@@ -61,6 +61,9 @@ const dict: Record<string, string> = {
   "把应用 {a}（{b}）从 {c} 迁到 {d}": "Migrate app {a} ({b}) from {c} to {d}",
   "提交分步请求": "Submit a step-by-step request",
   "这个实例已经迁到 {a}，这里的不能再启动或更新": "This instance has been migrated to {a}; the one here can no longer be started or updated",
+  "把 {a} 的监听地址改成隧道地址 {b}，对外地址改成 {c}": "Change {a}'s listen address to tunnel address {b} and its public URL to {c}",
+  "把 {a} 的对外地址改成 {b}": "Change {a}'s public URL to {b}",
+  "把 {a} 上的站点 {b} 改成转发到 {c}": "Point site {b} on {a} at {c}",
 };
 
 export default dict;

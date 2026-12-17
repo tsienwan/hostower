@@ -291,7 +291,15 @@ func netLog(cmd string) ([]string, bool) {
 // netCommand 处理“网络”页生成的命令；不是这类命令时 ok 为 false。
 func (s *Sim) netCommand(h inventory.Host, sh *simHost, cmd string) (lines []string, code int, ok bool) {
 	if cmd == netcfg.DetectCommand {
-		return sh.net().detect(h), 0, true
+		out := sh.net().detect(h)
+		// 应用市场装的、在运行的容器应用也在听它的端口：插在 docker 段前面（listen 段的末尾）。
+		for i, l := range out {
+			if l == "== docker" {
+				out = append(out[:i:i], append(sh.appListens(), out[i:]...)...)
+				break
+			}
+		}
+		return out, 0, true
 	}
 	if cmd == netcfg.LoginsCommand {
 		return simLogins(), 0, true

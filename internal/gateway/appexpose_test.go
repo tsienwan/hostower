@@ -80,10 +80,10 @@ func TestAppExposeFlow(t *testing.T) {
 			}
 			runApproved(t, s, h, cmd)
 		}
-		if h == "web-2" && !st.Caddy.Installed {
+		if !st.Caddy.Installed {
 			cmd, err := netcfg.CaddyInstallCommand(st)
 			if err != nil {
-				t.Skipf("web-2 的模拟系统不支持一键装 Caddy：%v", err)
+				t.Skipf("%s 的模拟系统不支持一键装 Caddy：%v", h, err)
 			}
 			runApproved(t, s, h, cmd)
 		}
@@ -96,16 +96,29 @@ func TestAppExposeFlow(t *testing.T) {
 	if spec != nil || view.Via != "tailscale" || view.Tunnel == "" || view.Server != "caddy" || view.Port == 0 {
 		t.Fatalf("检查结果不对：%+v", view)
 	}
+	// web-1 上原来有个转发到 127.0.0.1 的站点：改监听地址以后它会连不上，公开时要一起改。
+	_, st1, _ := s.detect(ctx, testOwner, "web-1")
+	cmd, _, err := netcfg.SiteAddCommand(st1, netcfg.SiteRequest{Address: "kuma.example.com", Kind: "proxy", Port: view.Port, TLS: "auto"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	runApproved(t, s, "web-1", cmd)
+	body.Mode = "check"
+	if view, _, _ = s.planExpose(ctx, testOwner, body); len(view.Retarget) != 1 || view.Retarget[0] != "kuma.example.com" {
+		t.Fatalf("检查结果应列出要一起改的站点：%+v", view)
+	}
 	body.Mode = "preview"
 	view, spec, err = s.planExpose(ctx, testOwner, body)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(spec.Steps) != 2 || spec.Steps[0].Host != "web-1" || spec.Steps[1].Host != "web-2" || spec.Steps[0].Undo == "" || spec.Steps[1].Undo == "" {
-		t.Fatalf("应有两步：改监听地址、加站点，各带回滚：%+v", spec.Steps)
+	if len(spec.Steps) != 3 || spec.Steps[0].Host != "web-1" || spec.Steps[1].Host != "web-1" || spec.Steps[2].Host != "web-2" ||
+		spec.Steps[0].Undo == "" || spec.Steps[1].Undo == "" || spec.Steps[2].Undo == "" {
+		t.Fatalf("应有三步：改监听地址、改本机站点、加站点，各带回滚：%+v", spec.Steps)
 	}
-	if !strings.Contains(spec.Steps[1].Command, "reverse_proxy "+view.Tunnel+":") || !strings.Contains(spec.Steps[0].Command, view.Tunnel+":") {
-		t.Errorf("站点应经隧道转到应用，应用应监听隧道地址")
+	if !strings.Contains(spec.Steps[2].Command, "reverse_proxy "+view.Tunnel+":") || !strings.Contains(spec.Steps[0].Command, view.Tunnel+":") ||
+		!strings.Contains(spec.Steps[1].Command, "reverse_proxy "+view.Tunnel+":") || !strings.Contains(spec.Steps[1].Undo, "reverse_proxy 127.0.0.1:") {
+		t.Errorf("站点应经隧道转到应用，应用应监听隧道地址，本机站点改到隧道地址、回滚时改回 127.0.0.1")
 	}
 	if view.Level > 1 {
 		t.Errorf("公开应用的等级应不高于 L1，得到 %s", view.Level)
@@ -122,6 +135,12 @@ func TestAppExposeFlow(t *testing.T) {
 	waitState(t, s, r.ID, kernel.StateDone)
 	if iv := installedOf(t, s, "web-1", inst); iv == nil || iv.Params["bind"] != view.Tunnel {
 		t.Errorf("应用应改成监听隧道地址：%+v", iv)
+	}
+	_, st1, _ = s.detect(ctx, testOwner, "web-1")
+	for _, x := range st1.Sites {
+		if x.Address == "kuma.example.com" && (!strings.HasPrefix(x.Target, view.Tunnel+":") || x.Down) {
+			t.Errorf("web-1 上的站点应改成转发到隧道地址，并且连得上：%+v", x)
+		}
 	}
 	_, st, _ := s.detect(ctx, testOwner, "web-2")
 	found := false

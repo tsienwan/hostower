@@ -140,11 +140,13 @@ type Status struct {
 	// PublicAddrs 是这台主机网卡上的公网地址（IPv4 和 IPv6，不含私有、隧道和容器网卡的地址）。主机在 NAT 后面时没有 IPv4。
 	PublicAddrs []string `json:"publicAddrs"`
 	// ClientIP 是这台主机看到的 Hostower 的来源地址（SSH_CONNECTION 的第一段）；本机执行时为空。
-	ClientIP string       `json:"clientIp"`
-	Sites    []Site       `json:"sites"`
-	SSHPort  int          `json:"sshPort"`
-	Listen   []Listen     `json:"listen"`
-	Docker   []DockerPort `json:"docker"`
+	ClientIP string   `json:"clientIp"`
+	Sites    []Site   `json:"sites"`
+	SSHPort  int      `json:"sshPort"`
+	Listen   []Listen `json:"listen"`
+	// Bound 是所有在监听的 TCP 地址（包括只听回环地址的），只在面板内部用来判断站点的转发目标有没有人在听。
+	Bound  []Listen     `json:"-"`
+	Docker []DockerPort `json:"docker"`
 	// SNI 是 /etc/nginx 里按域名分流的表（主人自己写的配置，只在面板内部用，不发给页面）。
 	SNI []SNIMap `json:"-"`
 	// SNIRoute 不为空表示 443 由 nginx 按域名分流、其中一路转给本机的 Caddy：加站点时可以走这条路。
@@ -293,7 +295,11 @@ func Parse(out string, sshPort int) Status {
 		}
 		host, port, err := net.SplitHostPort(f[3])
 		n, perr := strconv.Atoi(port)
-		if err != nil || perr != nil || seen[n] {
+		if err != nil || perr != nil {
+			continue
+		}
+		st.Bound = append(st.Bound, Listen{Port: n, Addr: f[3]})
+		if seen[n] {
 			continue
 		}
 		if ip := net.ParseIP(strings.Trim(host, "[]")); ip != nil && ip.IsLoopback() {
@@ -312,6 +318,7 @@ func Parse(out string, sshPort int) Status {
 	sort.Slice(st.Listen, func(i, j int) bool { return st.Listen[i].Port < st.Listen[j].Port })
 	st.SNI = parseSNI(sec["sni"])
 	st.summarizeSNI()
+	st.markDown()
 	dseen := map[string]bool{}
 	for _, l := range sec["docker"] {
 		name, ports, _ := strings.Cut(l, "\t")

@@ -394,6 +394,7 @@ export const api = {
   hostWireGuard: (host: string, b: WGBody) => call<AppPlanResult>("POST", `/hosts/${encodeURIComponent(host)}/wireguard`, b),
   hostNetLog: (host: string, q: { kind: "access" | "error" | "fail2ban"; server?: string; address?: string }) => call<{ text: string }>("GET", `/hosts/${encodeURIComponent(host)}/netlog?${new URLSearchParams(Object.entries(q).filter((e): e is [string, string] => !!e[1]))}`),
   appConfigure: (b: { host: string; instance: string; params?: Record<string, string>; secrets?: Record<string, string>; ai?: AIConfig; preview?: boolean }) => call<AppPlanResult>("POST", "/apps/configure", b),
+  dnsLookup: (name: string) => call<{ addrs: string[] }>("POST", "/dns", { name }),
   appExpose: (b: AppExposeBody) => call<{ check?: AppExposeCheck; request?: Req }>("POST", "/apps/expose", b),
   appMigrate: (b: AppMigrateBody) => call<{ check?: AppMigrateCheck; request?: Req }>("POST", "/apps/migrate", b),
   appSSO: (b: { host: string; instance: string; config: SSOConfig; preview?: boolean }) => call<AppPlanResult>("POST", "/apps/sso", b),
@@ -678,8 +679,12 @@ export interface AppMigrateCheck {
 export interface AppExposeCheck {
   tunnel: string; via: "wireguard" | "tailscale"; port: number; bind: string; server: string; sni: boolean; url: string;
   level?: Level; steps?: { title: string; host: string; command: string; undo?: string; level: Level }[];
+  /** 应用主机上会一起改成转发到隧道地址的站点；manual 是会连不上、却没法自动改的（每条是原因）。 */
+  retarget?: string[]; manual?: string[];
+  /** 应用有“对外地址”参数时：它现在的值。 */
+  public?: { current: string };
 }
-export interface AppExposeBody { host: string; instance: string; entry: string; domain: string; mode: "check" | "preview" | "submit" }
+export interface AppExposeBody { host: string; instance: string; entry: string; domain: string; mode: "check" | "preview" | "submit"; publicUrl?: boolean }
 export interface AppMigrateBody { from: string; instance: string; to: string; addr?: string; items?: string[]; secrets?: Record<string, string>; ack?: boolean; mode: "check" | "preview" | "submit" }
 export interface HostApps { host: string; installed: AppInstalled[]; error?: string }
 export interface AppInstallTarget { host: string; instance: string; params: Record<string, string>; secrets: Record<string, string>; version?: string; ai?: AIConfig }
@@ -690,6 +695,8 @@ export interface AppAutoStatus { enabled: boolean; running: boolean; intervalHou
 export interface AppPlanResult {
   level?: Level; targets?: { host: string; command: string; compose?: string; level: Level; findings: Finding[] }[];
   requests?: Req[] | number; error?: string;
+  /** 预览时提交之前要知道的事（比如改完以后会连不上的站点）。 */
+  notes?: string[];
 }
 
 // ---------- 主机的网络入口 ----------
@@ -700,7 +707,9 @@ export type SiteTLS = "auto" | "internal" | "le" | "custom" | "http";
 export interface SNIRoute { port: number; caddy: number; file: string; names: string[] }
 export interface NetSite { server: SiteServer; address: string; kind: SiteKind; target: string; tls: SiteTLS; maxBody?: number; hsts?: boolean; keepHttp?: boolean; perm?: boolean; auth?: string; bypass?: string[];
   /** 经 nginx 按域名分流对外时，外面访问用的域名（不带端口）。 */
-  public?: string }
+  public?: string;
+  /** 转发到这台主机上的地址:端口，却没有程序在那里监听（打开会 502）。 */
+  down?: boolean }
 /** “添加站点”的表单，和服务端的 netcfg.SiteRequest 对应。 */
 export interface SiteForm {
   server: SiteServer; address: string; kind: SiteKind; port: number; upstream: string; dir: string; url: string; tls: SiteTLS;
@@ -709,6 +718,8 @@ export interface SiteForm {
   auth: boolean; authUpstream: string; authPort: number; bypass: string[];
   /** 443 由 nginx 按域名分流给 Caddy：站点放在 Caddy 的端口上，并把域名加进分流表。 */
   viaSni?: boolean;
+  /** 防火墙还没放行站点要用的端口时，在同一个请求里先放行。 */
+  openFirewall?: boolean;
 }
 /** 统一登录（Authelia）的设置，和服务端的 apps.SSOConfig 对应。 */
 export interface SSOClient { id: string; name: string; redirects: string[]; auth: "none" | "client_secret_basic" | "client_secret_post"; secret?: string }

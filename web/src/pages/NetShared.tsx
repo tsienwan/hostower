@@ -117,6 +117,26 @@ export function Check({ checked, onChange, children }: { checked: boolean; onCha
 export const numIn = (v: string) => Number(v.replace(/\D/g, "")) || 0;
 
 /** 主机清单里的地址去掉账号和端口，只留主机部分；本机、IPv6 和空地址不算（转发目标只收 IPv4 和主机名）。 */
+/**
+ * 防火墙有没有放行 TCP 端口 port（没启用防火墙算放行）。规则是检测时读到的原样写法：80、80/tcp、80,443/tcp、8000:8100/tcp、http、https。
+ * 和服务端的 netcfg.portOpen 一致：添加站点时“同时放行”要不要显示，看的就是它。
+ */
+export function portOpen(fw: { tool: string; rules: string[] }, port: number): boolean {
+  if (fw.tool !== "ufw" && fw.tool !== "firewalld") return true;
+  const svc = port === 80 ? "http" : port === 443 ? "https" : "";
+  return fw.rules.some((raw) => {
+    const r = raw.toLowerCase();
+    if (svc && r === svc) return true;
+    const [ports, proto] = r.split("/");
+    if (proto && proto !== "tcp") return false;
+    return ports.split(",").some((p) => {
+      const [lo, hi] = p.split(/[:-]/);
+      const a = Number(lo), b = hi === undefined ? a : Number(hi);
+      return Number.isInteger(a) && Number.isInteger(b) && lo !== "" && a <= port && port <= b;
+    });
+  });
+}
+
 export function hostOnly(addr: string): string {
   let a = addr.trim().slice(addr.lastIndexOf("@") + 1);
   if ((a.match(/:/g) ?? []).length > 1 || a.startsWith("[")) return "";

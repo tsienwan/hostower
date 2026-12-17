@@ -444,11 +444,19 @@ En cas d'échec, le site est servi en HTTP en attendant, sans toucher aux autres
 
 Une fois le problème réglé, retirez le site puis ajoutez-le de nouveau.
 
+Quand vous ajoutez un site, le panneau vérifie d'abord, de son côté, vers où pointe le domaine et vous avertit si ce n'est pas l'adresse de cet hôte (fausse alerte possible derrière un NAT ou un CDN). Si le pare-feu (ufw ou firewalld) n'autorise pas encore les ports nécessaires au site (80 et 443 pour un site HTTPS qui obtient un certificat), la fenêtre propose « Autoriser aussi », regroupé dans la même demande que l'ajout du site (modifier le pare-feu est à risque élevé : l'approbation redemande une vérification). Les groupes de sécurité du fournisseur cloud échappent au panneau : ouvrez-les vous-même.
+
 ### La carte Sites affiche « Caddy · Non démarré »
 
 Quand il est installé mais que le service ne tourne pas, aucun site de cet hôte n'est joignable et aucun certificat n'est demandé. Cliquez sur « Démarrer Caddy » à côté (même chose pour Nginx) ; l'action s'exécute après approbation. L'ajout ou le retrait d'un site démarre aussi le service s'il ne tourne pas.
 
 Si le démarrage échoue, la sortie de la demande contient le journal récent du service. La cause la plus fréquente est un autre programme qui occupe le port 80 ou 443, par exemple un Caddy, un Nginx ou un conteneur que vous avez installé vous-même sur l'hôte. Arrêtez ce qui occupe le port, puis relancez le démarrage.
+
+### Un site affiche 502 et la liste indique « Rien n'écoute »
+
+Quand un site en proxy inverse renvoie vers une adresse et un port de cet hôte et qu'aucun programme n'y écoutait lors de la détection, la liste des sites de la page Réseau le signale à côté de la cible. En général l'application est arrêtée, ou son adresse ou son port d'écoute a changé : par exemple, après être passé de `127.0.0.1` à une adresse de tunnel, un site qui renvoie vers `127.0.0.1` ne peut plus se connecter. Cliquez sur « Modifier le site » et réglez « Rediriger vers » sur l'adresse où l'application écoute maintenant (pour une adresse de tunnel, choisissez « Autre adresse… » et saisissez-la). Si les conteneurs tournent avec le userland-proxy de Docker désactivé, ce signal peut être une fausse alerte.
+
+Quand vous changez l'adresse ou le port d'écoute dans « Modifier les paramètres », l'aperçu liste d'abord les sites qui ne fonctionneraient plus. Avec « Publier sous le domaine d'un autre hôte », ces sites sont basculés vers l'adresse du tunnel dans la même demande (et rétablis en cas de retour arrière) ; les sites avec un certificat existant ne peuvent pas être modifiés automatiquement, on vous demande de le faire vous-même.
 
 ### Le port 443 est déjà utilisé par 3x-ui (Xray)
 
@@ -471,7 +479,7 @@ Pour une application conteneur installée depuis le catalogue sur B, la meilleur
 
 Sans tunnel, vous pouvez saisir directement l'adresse publique de B, mais ce tronçon est en HTTP non chiffré et le port de B ne devrait être autorisé que pour l'IP de A.
 
-Pour les applications conteneur du catalogue, tout se fait en une fois : dans Installées, ouvrez le menu « Plus » de l'application, choisissez « Publier sous le domaine d'un autre hôte », sélectionnez l'hôte d'entrée et saisissez le domaine. Le panneau vérifie d'abord que les deux hôtes sont reliés par un tunnel et que l'hôte d'entrée a Caddy, puis prépare une demande en plusieurs étapes approuvée une seule fois : passer l'adresse d'écoute de l'application sur son adresse de tunnel (ignoré si c'est déjà le cas) et ajouter un site proxy inverse sur l'hôte d'entrée (si Nginx répartit le 443 par domaine, le domaine est aussi ajouté à sa table ; voir l'entrée précédente). Si l'étape du site échoue, l'adresse d'écoute est rétablie. Ensuite, « Ouvrir le panneau » utilise automatiquement ce domaine.
+Pour les applications conteneur du catalogue, tout se fait en une fois : dans Installées, ouvrez le menu « Plus » de l'application, choisissez « Publier sous le domaine d'un autre hôte », sélectionnez l'hôte d'entrée et saisissez le domaine. Le panneau vérifie d'abord que les deux hôtes sont reliés par un tunnel et que l'hôte d'entrée a Caddy, puis prépare une demande en plusieurs étapes approuvée une seule fois : passer l'adresse d'écoute de l'application sur son adresse de tunnel (ignoré si c'est déjà le cas) et ajouter un site proxy inverse sur l'hôte d'entrée (si Nginx répartit le 443 par domaine, le domaine est aussi ajouté à sa table ; voir l'entrée précédente). Si l'étape du site échoue, l'adresse d'écoute est rétablie. Ensuite, « Ouvrir le panneau » utilise automatiquement ce domaine. Les sites de l'hôte de l'application qui renvoyaient vers elle (par exemple vers `127.0.0.1`) sont basculés vers l'adresse du tunnel dans la même demande : ils ne cassent pas quand l'adresse d'écoute change. Si l'application a un réglage « URL publique » (Lumibox, par exemple), vous pouvez cocher une option pour le passer aussi au nouveau domaine : ces applications n'acceptent qu'une URL publique, et passkeys, cookies de connexion et liens de partage en dépendent, donc ils ne fonctionnent pas depuis une autre adresse.
 
 ### Puis-je ouvrir le panneau Hostower depuis plusieurs adresses ?
 

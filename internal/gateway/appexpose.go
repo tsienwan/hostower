@@ -20,8 +20,10 @@ import (
 // 应用装在一台主机上（比如它的公网流量很贵，或者 443 不空），想经另一台主机（入口主机）的域名从公网打开它的网页面板。
 // 两台主机之间先要有隧道（WireGuard 或 Tailscale）。面板把要做的事排成一个分步请求，批准一次：
 //  1. 把应用的监听地址改成它在隧道里的地址（已经是了就跳过），面板端口不对公网开放；
-//  2. 在入口主机上加一个反向代理站点，经隧道转到这个地址；443 由 nginx 按域名分流给 Caddy 时，顺带把域名加进分流表。
-// 后一步失败时，前一步按回滚命令改回原来的监听地址。“打开面板”会自动跟到这个站点（见页面的 usePanelSites）。
+//  2. 应用主机上原来转发到这个端口的站点（比如转发到 127.0.0.1 的），监听地址改了就连不上：一起改成转发到隧道地址；
+//  3. 在入口主机上加一个反向代理站点，经隧道转到这个地址；443 由 nginx 按域名分流给 Caddy 时，顺带把域名加进分流表。
+// 后面的步骤失败时，前面的按回滚命令改回去。“打开面板”会自动跟到这个站点（见页面的 usePanelSites）。
+// 应用有“对外地址”参数（public_url）时，可以在第 1 步顺带把它改成新域名：这类应用只认一个对外地址（Passkey、分享链接都用它）。
 
 type appExposeBody struct {
 	Host     string `json:"host"`
@@ -29,7 +31,12 @@ type appExposeBody struct {
 	Entry    string `json:"entry"`  // 入口主机
 	Domain   string `json:"domain"` // 公开用的域名（不带端口）
 	Mode     string `json:"mode"`   // check | preview | submit
+	// PublicURL 为真时，顺带把应用的对外地址（public_url 参数）改成 https://域名。
+	PublicURL bool `json:"publicUrl"`
 }
+
+// publicParam 是应用记“对外地址”的参数名：Passkey、安全 Cookie、分享链接都按它生成。
+const publicParam = "public_url"
 
 // exposeView 是检查和预览的结果。
 type exposeView struct {
@@ -42,6 +49,13 @@ type exposeView struct {
 	URL    string            `json:"url"`    // 公开以后的地址
 	Level  risk.Level        `json:"level"`
 	Steps  []migrateStepView `json:"steps,omitempty"`
+	// Retarget 是应用主机上会一起改成转发到隧道地址的站点；Manual 是会连不上、却没法自动改的站点（附原因）。
+	Retarget []string `json:"retarget,omitempty"`
+	Manual   []string `json:"manual,omitempty"`
+	// Public 不为空表示应用有“对外地址”参数：Current 是现在的值（可能为空）。
+	Public *struct {
+		Current string `json:"current"`
+	} `json:"public,omitempty"`
 }
 
 // tunnelBetween 找应用主机在通往入口主机的隧道里的地址：先看 WireGuard（两边各有一块运行中的网卡、互相是对方的对端），
@@ -165,6 +179,33 @@ func (s *Server) planExpose(ctx context.Context, a kernel.Actor, in appExposeBod
 	if domain == "" {
 		view.URL = ""
 	}
+	for _, p := range app.Params {
+		if p.Name == publicParam {
+			view.Public = &struct {
+				Current string `json:"current"`
+			}{Current: rec.Params[publicParam]}
+		}
+	}
+	// 应用主机上转发到这个端口、监听地址改成隧道地址以后就连不上的站点：能还原的一起改，还原不了的列出来让人自己改。
+	type retarget struct {
+		site      netcfg.Site
+		cmd, undo string
+	}
+	var moves []retarget
+	for _, site := range ast.Unreachable(port, tunnel, port) {
+		old, oldPort, _ := net.SplitHostPort(site.Target)
+		op, _ := strconv.Atoi(oldPort)
+		cmd, _, err := netcfg.RetargetCommand(ast, site.Address, tunnel, port)
+		if err == nil {
+			var undo string
+			if undo, _, err = netcfg.RetargetCommand(ast, site.Address, old, op); err == nil {
+				moves = append(moves, retarget{site, cmd, undo})
+				view.Retarget = append(view.Retarget, site.Address)
+				continue
+			}
+		}
+		view.Manual = append(view.Manual, err.Error())
+	}
 	if in.Mode == "check" {
 		return view, nil, nil
 	}
@@ -187,19 +228,38 @@ func (s *Server) planExpose(ctx context.Context, a kernel.Actor, in appExposeBod
 
 	title := app.Title
 	spec := &kernel.PlanSpec{Intent: "经 " + in.Entry + " 的 " + domain + " 公开 " + in.Host + " 上的应用 " + title, Snippet: "app-expose:" + app.Name + "@" + app.Version}
+	set, back := map[string]string{}, map[string]string{}
+	pub := "https://" + domain
 	if view.Bind != tunnel {
-		p, err := app.PlanConfigure(*rec, map[string]string{bindParam: tunnel}, nil)
+		set[bindParam], back[bindParam] = tunnel, view.Bind
+	}
+	if in.PublicURL && view.Public != nil && view.Public.Current != pub {
+		set[publicParam], back[publicParam] = pub, view.Public.Current
+	}
+	stepTitle := "把 " + title + " 的监听地址改成隧道地址 " + tunnel
+	switch _, b := set[bindParam]; {
+	case b && set[publicParam] != "":
+		stepTitle += "，对外地址改成 " + pub
+	case !b:
+		stepTitle = "把 " + title + " 的对外地址改成 " + pub
+	}
+	if len(set) > 0 {
+		p, err := app.PlanConfigure(*rec, set, nil)
 		if err != nil {
 			return nil, nil, err
 		}
-		back, err := app.PlanConfigure(*rec, map[string]string{bindParam: view.Bind}, nil)
+		b, err := app.PlanConfigure(*rec, back, nil)
 		if err != nil {
 			return nil, nil, err
 		}
-		if len(p.Secrets) > 0 || len(back.Secrets) > 0 {
+		if len(p.Secrets) > 0 || len(b.Secrets) > 0 {
 			return nil, nil, errors.New("改监听地址不应该需要密钥")
 		}
-		spec.Steps = append(spec.Steps, kernel.PlanStep{Title: "把 " + title + " 的监听地址改成隧道地址 " + tunnel, Host: in.Host, Command: p.Command, Undo: back.Command})
+		spec.Steps = append(spec.Steps, kernel.PlanStep{Title: stepTitle, Host: in.Host, Command: p.Command, Undo: b.Command})
+	}
+	for _, m := range moves {
+		spec.Steps = append(spec.Steps, kernel.PlanStep{Title: "把 " + in.Host + " 上的站点 " + m.site.Address + " 改成转发到 " + net.JoinHostPort(tunnel, strconv.Itoa(port)),
+			Host: in.Host, Command: m.cmd, Undo: m.undo})
 	}
 	spec.Steps = append(spec.Steps, kernel.PlanStep{Title: "在 " + in.Entry + " 上添加站点 " + domain + "，经隧道转到 " + net.JoinHostPort(tunnel, strconv.Itoa(port)), Host: in.Entry, Command: siteCmd, Undo: undoSite})
 	inv := s.Kernel.Inventory()

@@ -174,7 +174,9 @@ export function NetworkPanel({ host }: { host: string }) {
                         title={front ? t("443 端口由 {proc} 占用，按域名转到这个站点，所以从 {url} 打开", { proc: front, url: href }) : undefined}>{s.address} <ExternalLink size={12} /></a>
                         {st.caddy.installed && st.nginx.installed && <span className="muted" style={{ marginLeft: 6, fontSize: 12 }}>{s.server === "nginx" ? "Nginx" : "Caddy"}</span>}</td>
                       <td>{kindLabel(t, s.kind)}</td>
-                      <td className="mono">{s.target}</td>
+                      <td className="mono">{s.target}{s.down && <span className="badge warn" style={{ marginLeft: 6 }}
+                        title={t("这台主机上没有程序在 {addr} 监听，打开这个站点会显示 502。常见原因：应用停了，或者改过监听地址或端口（比如改成只听隧道地址）。点“修改站点”把转发目标改到应用现在监听的地址。容器关掉了 userland-proxy 时这里可能误报。", { addr: s.target })}>
+                        <TriangleAlert />{t("没有程序在监听")}</span>}</td>
                       <td><TLSBadge site={s} />{s.auth && <span className="badge ok" style={{ marginLeft: 6 }} title={t("先经统一登录（Authelia {addr}）", { addr: s.auth })}><ShieldCheck />{t("需要登录")}</span>}</td>
                       <td className="act">
                         <button className="btn ghost icon sm" title={t("修改站点")} aria-label={t("修改站点")} disabled={!canRoot} onClick={() => setDialog({ editSite: s })}><Pencil /></button>

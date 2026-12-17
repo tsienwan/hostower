@@ -2,11 +2,13 @@ package gateway
 
 import (
 	"context"
+	"errors"
 	"net"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/tsienwan/hostower/internal/inventory"
 	"github.com/tsienwan/hostower/internal/kernel"
@@ -189,6 +191,14 @@ func (s *Server) hostSites(w http.ResponseWriter, r *http.Request) {
 		}
 		if site.Public != "" {
 			intent = "在 " + name + " 上添加站点 " + site.Public + " → " + site.Target + "（经 nginx 分流表转给 Caddy 的 " + site.Address + "）"
+		}
+		if need := st.FirewallNeed(site); err == nil && in.OpenFirewall && len(need) > 0 {
+			ports := make([]string, len(need))
+			for i, p := range need {
+				ports[i] = p.String()
+			}
+			// 写成后缀、固定文字够长：页面翻译时这个模板比“添加站点”那几条更具体，先匹配上。
+			intent += "；同一个请求里先在防火墙上放行 " + strings.Join(ports, "、") + "，外面才连得上这个站点"
 		}
 	case "update":
 		var site netcfg.Site
@@ -488,4 +498,38 @@ func (s *Server) hostNetLog(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, map[string]any{"text": out})
+}
+
+type dnsBody struct {
+	Name string `json:"name"`
+}
+
+// dnsLookup 在面板这边查一个域名解析到哪些地址：添加站点前对一下是不是这台主机，免得证书申请失败才发现。
+// 只查 DNS，不碰任何主机。
+func (s *Server) dnsLookup(w http.ResponseWriter, r *http.Request) {
+	var in dnsBody
+	if !readJSON(w, r, &in) {
+		return
+	}
+	name := strings.ToLower(strings.TrimSpace(in.Name))
+	if ip, err := netcfg.ValidAddress(name); err != nil || ip || strings.Contains(name, ":") {
+		writeErr(w, 400, "只能查不带端口的域名")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
+	defer cancel()
+	ips, err := net.DefaultResolver.LookupIPAddr(ctx, name)
+	addrs := []string{}
+	for _, ip := range ips {
+		addrs = append(addrs, ip.IP.String())
+	}
+	var dnsErr *net.DNSError
+	switch {
+	case err == nil:
+	case errors.As(err, &dnsErr) && dnsErr.IsNotFound:
+	default:
+		writeErr(w, 502, "查不到 "+name+" 的解析（面板这边的 DNS 出错了）")
+		return
+	}
+	writeJSON(w, 200, map[string]any{"addrs": addrs})
 }
