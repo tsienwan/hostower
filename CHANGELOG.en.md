@@ -4,6 +4,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.22.3
+
+### Fixes
+
+- After upgrading to v0.22.1, the icon in Safari Favorites and on the iOS Home Screen could still be the old one: Safari caches icons by their address and does not refresh them even after website data is cleared. The icon now has a new address; remove the favorite or Home Screen bookmark and add it again to get the new icon.
+
 ## v0.22.2
 
 ### Improvements
