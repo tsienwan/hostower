@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -74,10 +75,20 @@ func (s *Server) saveSetting(key, value string) error {
 func (s *Server) RunAppUpdates(ctx context.Context) {
 	t := time.NewTimer(appAutoFirst)
 	defer t.Stop()
+	events, unsubscribe := s.Kernel.Subscribe()
+	defer unsubscribe()
 	for {
 		select {
 		case <-ctx.Done():
 			return
+		case ev := <-events:
+			// 人手动更新（或做了别的改动）之后，还在等批准的自动更新请求可能已经用不着了：撤回它，免得批准一个已经完成的更新。
+			if r, _ := ev.Data.(*kernel.Request); ev.Type == "request" && s.touchesPendingAuto(r) {
+				if n := s.withdrawStale(ctx); n > 0 {
+					s.Log.Info("撤回了用不着的自动更新请求", "requests", n)
+				}
+			}
+			continue
 		case <-t.C:
 		case <-s.appAuto.kick:
 			if !t.Stop() {
@@ -106,6 +117,7 @@ func (s *Server) autoUpdateOnce(ctx context.Context) {
 	}
 	aa.running = true
 	aa.mu.Unlock()
+	s.withdrawStale(ctx)
 	submitted, err := s.autoUpdateCheck(ctx)
 	aa.mu.Lock()
 	defer aa.mu.Unlock()
@@ -142,6 +154,116 @@ func (aa *appAuto) shouldSend(k *kernel.Kernel, key string, now time.Time) bool 
 	return now.Sub(prev.At) >= appAutoRetry
 }
 
+// autoKey 是“这个实例的这个新版本”的记录键；没有可以自动发起的更新时 ok 为 false。
+func autoKey(host string, x installedView) (string, bool) {
+	if (x.Update == "" && !x.Rebuilt && x.Newer == "") || !x.Known || x.MovedTo != "" {
+		return "", false
+	}
+	switch {
+	case x.Update != "":
+		return host + "/" + x.Instance + "@" + x.Update, true
+	case x.Newer != "":
+		return host + "/" + x.Instance + "@" + x.Version + "^" + x.Newer, true // 同一个上游新版本只发起一次
+	default:
+		return host + "/" + x.Instance + "@" + x.Version + "#" + x.Remote, true // 同一个新构建只发起一次
+	}
+}
+
+// keyHost 取出记录键里的主机名。
+func keyHost(key string) string {
+	host, _, _ := strings.Cut(key, "/")
+	return host
+}
+
+// pendingAuto 列出还在等批准的自动更新请求：请求 → 它覆盖的记录键。
+func (s *Server) pendingAuto() map[string][]string {
+	aa := s.appAuto
+	aa.mu.Lock()
+	defer aa.mu.Unlock()
+	out := map[string][]string{}
+	for key, v := range aa.sent {
+		if r, err := s.Kernel.Get(v.Req); err == nil && r.State == kernel.StatePending {
+			out[v.Req] = append(out[v.Req], key)
+		}
+	}
+	return out
+}
+
+// withdrawStale 撤回已经用不着的自动更新请求：它要更新的实例已经被人手动更新过（或者卸载了、换了版本）。
+// 只撤回涉及的每台主机都查得到、并且每个实例都不再需要这次更新的请求；撤回以“应用自动更新”的身份取消，照常写审计。
+// 它只取消自己发起、还在等批准的请求，不批准、不执行任何东西。返回撤回了几个。
+func (s *Server) withdrawStale(ctx context.Context) int {
+	pending := s.pendingAuto()
+	if len(pending) == 0 {
+		return 0
+	}
+	seen := map[string]bool{}
+	var hosts []string
+	for _, keys := range pending {
+		for _, key := range keys {
+			if h := keyHost(key); !seen[h] {
+				seen[h] = true
+				hosts = append(hosts, h)
+			}
+		}
+	}
+	sort.Strings(hosts)
+	current := map[string]bool{}
+	failed := map[string]bool{}
+	for start := 0; start < len(hosts); start += maxAppTargets {
+		end := min(start+maxAppTargets, len(hosts))
+		for _, ha := range s.installedOn(ctx, appAutoActor, hosts[start:end]) {
+			if ha.Error != "" {
+				failed[ha.Host] = true
+				continue
+			}
+			for _, x := range ha.Installed {
+				if key, ok := autoKey(ha.Host, x); ok {
+					current[key] = true
+				}
+			}
+		}
+	}
+	n := 0
+	for id, keys := range pending {
+		stale := true
+		for _, key := range keys {
+			if failed[keyHost(key)] || current[key] {
+				stale = false
+				break
+			}
+		}
+		if !stale {
+			continue
+		}
+		if _, err := s.Kernel.Cancel(ctx, id, appAutoActor); err != nil {
+			s.Log.Warn("撤回用不着的自动更新请求失败", "request", id, "err", err)
+			continue
+		}
+		n++
+	}
+	return n
+}
+
+// touchesPendingAuto 判断一个刚执行成功的请求是不是动过还有自动更新请求在等批准的主机。
+func (s *Server) touchesPendingAuto(r *kernel.Request) bool {
+	if r == nil || r.State != kernel.StateDone || r.Actor.ID == appAutoActor.ID {
+		return false
+	}
+	hosts := map[string]bool{}
+	for _, keys := range s.pendingAuto() {
+		for _, key := range keys {
+			hosts[keyHost(key)] = true
+		}
+	}
+	for _, t := range r.Targets {
+		if hosts[t.Host] {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *Server) autoUpdateCheck(ctx context.Context) (int, error) {
 	var hosts []string
 	for _, h := range s.Kernel.Inventory().Hosts() {
@@ -168,16 +290,9 @@ func (s *Server) autoUpdateCheck(ctx context.Context) (int, error) {
 				continue
 			}
 			for _, x := range ha.Installed {
-				if (x.Update == "" && !x.Rebuilt && x.Newer == "") || !x.Known || x.MovedTo != "" {
+				key, ok := autoKey(ha.Host, x)
+				if !ok {
 					continue
-				}
-				key := ha.Host + "/" + x.Instance + "@" + x.Update
-				switch {
-				case x.Update != "":
-				case x.Newer != "":
-					key = ha.Host + "/" + x.Instance + "@" + x.Version + "^" + x.Newer // 同一个上游新版本只发起一次
-				default:
-					key = ha.Host + "/" + x.Instance + "@" + x.Version + "#" + x.Remote // 同一个新构建只发起一次
 				}
 				aa.mu.Lock()
 				send := aa.shouldSend(s.Kernel, key, now)

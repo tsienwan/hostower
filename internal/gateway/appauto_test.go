@@ -185,3 +185,54 @@ func TestAppAutoUpdate(t *testing.T) {
 		t.Fatalf("同一个新构建在等批准时不应重复提交，提交了 %d 个", n)
 	}
 }
+
+// 人手动更新之后，还在等批准的自动更新请求用不着了：撤回它，不留一个“已经完成”的更新等人批准。
+func TestAppAutoWithdrawStale(t *testing.T) {
+	s := appSetup(t)
+	ctx := context.Background()
+	installOld(t, s, "web-1")
+	if n, err := s.autoUpdateCheck(ctx); err != nil || n != 1 {
+		t.Fatalf("应提交 1 个自动更新请求，得到 %d %v", n, err)
+	}
+	var auto *kernel.Request
+	for _, r := range s.Kernel.List(10) {
+		if r.Actor.ID == appAutoActor.ID {
+			auto = r
+		}
+	}
+	if auto == nil || auto.State != kernel.StatePending {
+		t.Fatalf("自动更新请求不对：%+v", auto)
+	}
+	// 还需要更新：不撤回。
+	if n := s.withdrawStale(ctx); n != 0 {
+		t.Fatalf("实例还没更新，不应撤回，撤回了 %d 个", n)
+	}
+	// 人自己点了更新并批准执行。
+	redis, _ := s.apps.Get("redis")
+	p, err := s.planAppAction(ctx, testOwner, actUpdate, redis.Version, []appTarget{{Host: "web-1", Instance: "cache"}}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reqs, err := s.submitPlanned(ctx, testOwner, p.plan, kernel.Strategy{}, p.intent, "")
+	if err != nil || len(reqs) != 1 {
+		t.Fatalf("手动更新提交失败：%v", err)
+	}
+	r := reqs[0]
+	if _, err := s.Kernel.Approve(ctx, r.ID, testOwner, kernel.Proof{Digest: r.Digest, Reauthed: true, Typed: r.Confirm}); err != nil {
+		t.Fatal(err)
+	}
+	done := waitState(t, s, r.ID, kernel.StateDone)
+	if !s.touchesPendingAuto(done) {
+		t.Fatal("手动更新动过有自动更新请求在等的主机，应触发检查")
+	}
+	if n := s.withdrawStale(ctx); n != 1 {
+		t.Fatalf("实例已经更新过，应撤回 1 个，撤回了 %d 个", n)
+	}
+	if got, _ := s.Kernel.Get(auto.ID); got.State != kernel.StateCancelled {
+		t.Fatalf("自动更新请求应被取消，现在是 %s", got.State)
+	}
+	// 撤回之后也不会再提交。
+	if n, _ := s.autoUpdateCheck(ctx); n != 0 {
+		t.Fatalf("已经是新版本，不应再提交，提交了 %d 个", n)
+	}
+}
