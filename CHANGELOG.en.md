@@ -4,6 +4,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.22.4
+
+### Fixes
+
+- The panel only had an SVG site icon, which Safari on iOS 18 and earlier does not support, so Favorites could keep showing an old icon; `/favicon.ico` also returned a web page. A real `favicon.ico` and PNG site icons are now included.
+
 ## v0.22.3
 
 ### Fixes
