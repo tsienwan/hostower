@@ -4,6 +4,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.22.2
+
+### Improvements
+
+- The logo in the top-left corner and the browser tab icon now use the same new design as the iOS Home Screen icon. In the light theme it has a dark tower, a bright yellow lamp and bright blue waves, so it no longer looks dull.
+
 ## v0.22.1
 
 ### Improvements
