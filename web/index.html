@@ -4,6 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="dark light" />
+    <!-- 网站图标：认 SVG 的浏览器用 favicon.svg（跟着深浅模式变色）；iOS 18 及更早的 Safari 不认 SVG，
+         用 PNG 和 favicon.ico（带底板的那版，深浅模式下都看得清）。都由 web/icons/ 的原稿生成。 -->
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <!-- Safari 的收藏、iOS 的主屏幕要一张不透明的 PNG：没有它就把小图标放大，会发糊。
          原稿在 web/icons/，给的是 512×512，系统按需要缩小。

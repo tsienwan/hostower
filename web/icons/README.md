@@ -1,6 +1,13 @@
 # 图标原稿
 
-`apple-touch-icon.svg` 是 iOS 主屏幕和 Safari 收藏用的图标原稿，`web/public/touch-icon-512.png`（页面里声明的）和 `web/public/apple-touch-icon.png`（没声明时 Safari 去根目录找的兜底）由它生成，两个文件内容一样：
+`apple-touch-icon.svg` 是 iOS 主屏幕和 Safari 收藏用的图标原稿，这些文件都由它生成：
+
+- `web/public/touch-icon-512.png`：页面里声明的主屏幕图标；`web/public/apple-touch-icon.png` 内容一样，是没读到声明时 Safari 去根目录找的兜底。
+- `web/public/favicon-32.png`、`favicon-192.png`、`favicon.ico`：给不认 SVG 的浏览器用的网站图标。
+
+`web/public/favicon.svg` 是另一份手写的矢量图标（没有底板、跟着深浅模式变色），图形和原稿一致。
+
+生成方法：
 先按 1024×1024 渲染，再缩成 512×512 的不透明 PNG（iOS 会自己缩小并加圆角，给大图才不会发糊）。
 
 ```sh
@@ -9,6 +16,15 @@ msedge --headless=new --hide-scrollbars --allow-file-access-from-files --window-
 # 缩到 512×512、去掉透明通道
 python -c "from PIL import Image; Image.open('icon1024.png').convert('RGB').resize((512,512), Image.LANCZOS).save('web/public/touch-icon-512.png', optimize=True)"
 cp web/public/touch-icon-512.png web/public/apple-touch-icon.png
+# 不认 SVG 的浏览器（iOS 18 及更早的 Safari）用的网站图标：同一张图裁成圆角、透明底
+python -c "
+from PIL import Image, ImageDraw
+im = Image.open('icon1024.png').convert('RGBA')
+m = Image.new('L', im.size, 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, 1023, 1023), radius=225, fill=255); im.putalpha(m)
+im.resize((32, 32), Image.LANCZOS).save('web/public/favicon-32.png', optimize=True)
+im.resize((192, 192), Image.LANCZOS).save('web/public/favicon-192.png', optimize=True)
+im.resize((256, 256), Image.LANCZOS).save('web/public/favicon.ico', sizes=[(16, 16), (32, 32), (48, 48)])
+"
 ```
 
 改图形时注意：
