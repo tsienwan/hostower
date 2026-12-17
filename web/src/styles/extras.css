@@ -83,7 +83,17 @@
 @media (max-width: 1180px) { .sticky-col { position: static; max-height: none; } }
 
 .brand { gap: 11px; }
-.logo { color: var(--text); }
+.logo {
+  /* 标志自己的配色：和 iOS 主屏幕图标、标签页图标一致，不跟着主题的强调色走 */
+  color: #f5f5f7;
+  --logo-lamp: #ffd60a; --logo-beam: #ffd60a; --logo-beam-a: 0.75;
+  --logo-wave1: #2997ff; --logo-wave1-a: 0.55; --logo-sea: #0a84ff;
+}
+:root[data-theme="light"] .logo {
+  color: #1d1d1f;
+  --logo-lamp: #ffcc00; --logo-beam: #ffb800; --logo-beam-a: 0.6;
+  --logo-wave1: #5ea8ff; --logo-wave1-a: 1;
+}
 
 .self-facts .fact { border-bottom: 0; padding: 14px 18px; }
 .self-facts .fact dd { overflow: visible; }

@@ -2,11 +2,11 @@
   <!-- 和页面左上角的标志是同一幅图：灯塔、光束和海浪，没有底框。颜色跟着浏览器的深浅模式走。
        iOS 主屏幕用的带底板的版本在 web/icons/apple-touch-icon.svg。 -->
   <style>
-    .tower { fill: #1d1d1f; stroke: #1d1d1f } .lamp { fill: #b8860b } .beam { stop-color: #b8860b }
-    .wave1 { stroke: #0066cc } .wave2 { stroke: #0071e3 } .band { fill: #0071e3 }
+    .tower { fill: #1d1d1f; stroke: #1d1d1f } .lamp { fill: #ffcc00 } .beam { stop-color: #ffb800 }
+    .wave1 { stroke: #5ea8ff; opacity: 1 } .wave2 { stroke: #0a84ff } .band { fill: #0a84ff }
     @media (prefers-color-scheme: dark) {
       .tower { fill: #f5f5f7; stroke: #f5f5f7 } .lamp { fill: #ffd60a } .beam { stop-color: #ffd60a }
-      .wave1 { stroke: #2997ff } .wave2 { stroke: #0a84ff } .band { fill: #0a84ff }
+      .wave1 { stroke: #2997ff; opacity: .55 } .wave2 { stroke: #0a84ff } .band { fill: #0a84ff }
     }
   </style>
   <defs>
@@ -20,7 +20,7 @@
   </defs>
   <path d="M58 26.5 96 14.3v30.7z" fill="url(#br)"/>
   <path d="M42 26.5 4 17.9v23.6z" fill="url(#bl)"/>
-  <path class="wave1" d="M13 70c6.2-4.6 12.3-4.6 18.5 0s12.3 4.6 18.5 0 12.3-4.6 18.5 0 12.3 4.6 18.5 0" fill="none" stroke-width="5.5" stroke-linecap="round" opacity=".55"/>
+  <path class="wave1" d="M13 70c6.2-4.6 12.3-4.6 18.5 0s12.3 4.6 18.5 0 12.3-4.6 18.5 0 12.3 4.6 18.5 0" fill="none" stroke-width="5.5" stroke-linecap="round"/>
   <path class="tower" d="M37 23.5 50 12.5l13 11z" stroke-width="1.5" stroke-linejoin="round"/>
   <circle class="tower" cx="50" cy="10.6" r="2.3" stroke-width="0"/>
   <rect class="tower" x="35.5" y="34" width="29" height="5" rx="2.5" stroke-width="0"/>

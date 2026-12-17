@@ -94,7 +94,7 @@ export function CountUp({ value }: { value: number }) {
 }
 
 /** 项目标志：海上的灯塔。页面里用的是没有底板的版本——直接画在页面背景上，
- *  塔身用文字颜色（随明暗主题变化），灯、光束和海浪用主题里的强调色。
+ *  配色写在 styles/extras.css 的 .logo 里：深色主题下塔身是白的，浅色主题下是深色的。
  *  和 iOS 主屏幕图标（web/icons/apple-touch-icon.svg）、浏览器标签页图标（public/favicon.svg）是同一个图形。 */
 export function Logo({ size = 28 }: { size?: number }) {
   // 同一页面上可能有两个标志，渐变和裁剪的 id 不能重复
@@ -104,29 +104,29 @@ export function Logo({ size = 28 }: { size?: number }) {
     <svg className="logo" width={size} height={size} viewBox="6 4 88 88" role="img" aria-label="Hostower" style={{ flex: "none", display: "block" }}>
       <defs>
         <linearGradient id={beamR} x1="58" y1="0" x2="92" y2="0" gradientUnits="userSpaceOnUse">
-          <stop offset="0" style={{ stopColor: "var(--warn)", stopOpacity: 0.75 }} />
-          <stop offset="1" style={{ stopColor: "var(--warn)", stopOpacity: 0 }} />
+          <stop offset="0" style={{ stopColor: "var(--logo-beam)", stopOpacity: "var(--logo-beam-a)" }} />
+          <stop offset="1" style={{ stopColor: "var(--logo-beam)", stopOpacity: 0 }} />
         </linearGradient>
         <linearGradient id={beamL} x1="42" y1="0" x2="8" y2="0" gradientUnits="userSpaceOnUse">
-          <stop offset="0" style={{ stopColor: "var(--warn)", stopOpacity: 0.45 }} />
-          <stop offset="1" style={{ stopColor: "var(--warn)", stopOpacity: 0 }} />
+          <stop offset="0" style={{ stopColor: "var(--logo-beam)", stopOpacity: "calc(var(--logo-beam-a) * 0.6)" }} />
+          <stop offset="1" style={{ stopColor: "var(--logo-beam)", stopOpacity: 0 }} />
         </linearGradient>
         <clipPath id={sea}><path d="M8 80c7-5.4 14-5.4 21 0s14 5.4 21 0 14-5.4 21 0 14 5.4 21 0V0H8z" /></clipPath>
       </defs>
       <path d="M58 26.5 96 14.3v30.7z" fill={`url(#${beamR})`} />
       <path d="M42 26.5 4 17.9v23.6z" fill={`url(#${beamL})`} />
-      <path d="M13 70c6.2-4.6 12.3-4.6 18.5 0s12.3 4.6 18.5 0 12.3-4.6 18.5 0 12.3 4.6 18.5 0" fill="none" stroke="var(--accent)" strokeWidth="5.5" strokeLinecap="round" opacity=".55" />
+      <path d="M13 70c6.2-4.6 12.3-4.6 18.5 0s12.3 4.6 18.5 0 12.3-4.6 18.5 0 12.3 4.6 18.5 0" fill="none" stroke="var(--logo-wave1)" strokeWidth="5.5" strokeLinecap="round" style={{ opacity: "var(--logo-wave1-a)" }} />
       <g fill="currentColor">
         <path d="M37 23.5 50 12.5l13 11z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
         <circle cx="50" cy="10.6" r="2.3" />
         <rect x="35.5" y="34" width="29" height="5" rx="2.5" />
       </g>
-      <rect x="40" y="23.5" width="20" height="11" rx="1" fill="var(--warn)" />
+      <rect x="40" y="23.5" width="20" height="11" rx="1" fill="var(--logo-lamp)" />
       <g clipPath={`url(#${sea})`}>
         <path d="M40 39h20l5.2 47H34.8z" fill="currentColor" />
-        <path d="M38.6 51.5h22.8l.7 6H37.9z" fill="var(--primary)" />
+        <path d="M38.6 51.5h22.8l.7 6H37.9z" fill="var(--logo-sea)" />
       </g>
-      <path d="M8 80c7-5.4 14-5.4 21 0s14 5.4 21 0 14-5.4 21 0 14 5.4 21 0" fill="none" stroke="var(--primary)" strokeWidth="7" strokeLinecap="round" />
+      <path d="M8 80c7-5.4 14-5.4 21 0s14 5.4 21 0 14-5.4 21 0 14 5.4 21 0" fill="none" stroke="var(--logo-sea)" strokeWidth="7" strokeLinecap="round" />
     </svg>
   );
 }
