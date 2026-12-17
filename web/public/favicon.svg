@@ -1,18 +1,33 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <!-- 和页面左上角的标志是同一幅图：灯塔、光束和海浪，没有底框。颜色跟着浏览器的深浅模式走。 -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="6 4 88 88">
+  <!-- 和页面左上角的标志是同一幅图：灯塔、光束和海浪，没有底框。颜色跟着浏览器的深浅模式走。
+       iOS 主屏幕用的带底板的版本在 web/icons/apple-touch-icon.svg。 -->
   <style>
-    .tower { fill: #1d1d1f } .beam, .lamp { fill: #b8860b } .wave1 { stroke: #0066cc } .wave2 { stroke: #0071e3 }
+    .tower { fill: #1d1d1f; stroke: #1d1d1f } .lamp { fill: #b8860b } .beam { stop-color: #b8860b }
+    .wave1 { stroke: #0066cc } .wave2 { stroke: #0071e3 } .band { fill: #0071e3 }
     @media (prefers-color-scheme: dark) {
-      .tower { fill: #f5f5f7 } .beam, .lamp { fill: #ffd60a } .wave1 { stroke: #2997ff } .wave2 { stroke: #0a84ff }
+      .tower { fill: #f5f5f7; stroke: #f5f5f7 } .lamp { fill: #ffd60a } .beam { stop-color: #ffd60a }
+      .wave1 { stroke: #2997ff } .wave2 { stroke: #0a84ff } .band { fill: #0a84ff }
     }
   </style>
-  <path class="beam" d="M39 21 62 11v20z" opacity=".45"/>
-  <path class="wave1" d="M9 47.5c5-4 9-4 14 0s9 4 14 0 9-4 14 0" fill="none" stroke-width="4" stroke-linecap="round" opacity=".55"/>
-  <g class="tower">
-    <path d="M24 17 32 9l8 8z"/>
-    <rect x="22.5" y="25" width="19" height="3.6" rx="1.8"/>
-    <path d="M26 28.6h12L41.4 50H22.6z"/>
+  <defs>
+    <linearGradient id="br" x1="58" y1="0" x2="92" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" class="beam" stop-opacity=".75"/><stop offset="1" class="beam" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="bl" x1="42" y1="0" x2="8" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" class="beam" stop-opacity=".45"/><stop offset="1" class="beam" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="sea"><path d="M8 80c7-5.4 14-5.4 21 0s14 5.4 21 0 14-5.4 21 0 14 5.4 21 0V0H8z"/></clipPath>
+  </defs>
+  <path d="M58 26.5 96 14.3v30.7z" fill="url(#br)"/>
+  <path d="M42 26.5 4 17.9v23.6z" fill="url(#bl)"/>
+  <path class="wave1" d="M13 70c6.2-4.6 12.3-4.6 18.5 0s12.3 4.6 18.5 0 12.3-4.6 18.5 0 12.3 4.6 18.5 0" fill="none" stroke-width="5.5" stroke-linecap="round" opacity=".55"/>
+  <path class="tower" d="M37 23.5 50 12.5l13 11z" stroke-width="1.5" stroke-linejoin="round"/>
+  <circle class="tower" cx="50" cy="10.6" r="2.3" stroke-width="0"/>
+  <rect class="tower" x="35.5" y="34" width="29" height="5" rx="2.5" stroke-width="0"/>
+  <rect class="lamp" x="40" y="23.5" width="20" height="11" rx="1"/>
+  <g clip-path="url(#sea)">
+    <path class="tower" d="M40 39h20l5.2 47H34.8z" stroke-width="0"/>
+    <path class="band" d="M38.6 51.5h22.8l.7 6H37.9z"/>
   </g>
-  <rect class="lamp" x="25.5" y="17" width="13" height="8"/>
-  <path class="wave2" d="M5 54.5c6-5 11-5 17 0s11 5 17 0 11-5 18 0" fill="none" stroke-width="5" stroke-linecap="round"/>
+  <path class="wave2" d="M8 80c7-5.4 14-5.4 21 0s14 5.4 21 0 14-5.4 21 0 14 5.4 21 0" fill="none" stroke-width="7" stroke-linecap="round"/>
 </svg>

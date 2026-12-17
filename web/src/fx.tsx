@@ -1,5 +1,5 @@
 // 小部件：背景层、主题切换、语言切换、标志、数字滚动。
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Check, Languages, Monitor, Moon, Sun } from "lucide-react";
 import type { Host } from "./api";
 import { setThemeMode, useThemeMode, type ThemeMode } from "./theme";
@@ -94,20 +94,39 @@ export function CountUp({ value }: { value: number }) {
 }
 
 /** 项目标志：海上的灯塔。页面里用的是没有底板的版本——直接画在页面背景上，
- *  塔身用文字颜色（随明暗主题变化），灯和海浪用主题里的强调色。
- *  浏览器标签页图标（public/favicon.svg）是同一个图形加上深色方块底。 */
+ *  塔身用文字颜色（随明暗主题变化），灯、光束和海浪用主题里的强调色。
+ *  和 iOS 主屏幕图标（web/icons/apple-touch-icon.svg）、浏览器标签页图标（public/favicon.svg）是同一个图形。 */
 export function Logo({ size = 28 }: { size?: number }) {
+  // 同一页面上可能有两个标志，渐变和裁剪的 id 不能重复
+  const id = useId().replace(/:/g, "");
+  const sea = `${id}-sea`, beamR = `${id}-br`, beamL = `${id}-bl`;
   return (
-    <svg className="logo" width={size} height={size} viewBox="0 0 64 64" role="img" aria-label="Hostower" style={{ flex: "none", display: "block" }}>
-      <path d="M39 21 62 11v20z" fill="var(--warn)" opacity=".45" />
-      <path d="M9 47.5c5-4 9-4 14 0s9 4 14 0 9-4 14 0" fill="none" stroke="var(--accent)" strokeWidth="4" strokeLinecap="round" opacity=".55" />
+    <svg className="logo" width={size} height={size} viewBox="6 4 88 88" role="img" aria-label="Hostower" style={{ flex: "none", display: "block" }}>
+      <defs>
+        <linearGradient id={beamR} x1="58" y1="0" x2="92" y2="0" gradientUnits="userSpaceOnUse">
+          <stop offset="0" style={{ stopColor: "var(--warn)", stopOpacity: 0.75 }} />
+          <stop offset="1" style={{ stopColor: "var(--warn)", stopOpacity: 0 }} />
+        </linearGradient>
+        <linearGradient id={beamL} x1="42" y1="0" x2="8" y2="0" gradientUnits="userSpaceOnUse">
+          <stop offset="0" style={{ stopColor: "var(--warn)", stopOpacity: 0.45 }} />
+          <stop offset="1" style={{ stopColor: "var(--warn)", stopOpacity: 0 }} />
+        </linearGradient>
+        <clipPath id={sea}><path d="M8 80c7-5.4 14-5.4 21 0s14 5.4 21 0 14-5.4 21 0 14 5.4 21 0V0H8z" /></clipPath>
+      </defs>
+      <path d="M58 26.5 96 14.3v30.7z" fill={`url(#${beamR})`} />
+      <path d="M42 26.5 4 17.9v23.6z" fill={`url(#${beamL})`} />
+      <path d="M13 70c6.2-4.6 12.3-4.6 18.5 0s12.3 4.6 18.5 0 12.3-4.6 18.5 0 12.3 4.6 18.5 0" fill="none" stroke="var(--accent)" strokeWidth="5.5" strokeLinecap="round" opacity=".55" />
       <g fill="currentColor">
-        <path d="M24 17 32 9l8 8z" />
-        <rect x="22.5" y="25" width="19" height="3.6" rx="1.8" />
-        <path d="M26 28.6h12L41.4 50H22.6z" />
+        <path d="M37 23.5 50 12.5l13 11z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+        <circle cx="50" cy="10.6" r="2.3" />
+        <rect x="35.5" y="34" width="29" height="5" rx="2.5" />
       </g>
-      <rect x="25.5" y="17" width="13" height="8" fill="var(--warn)" />
-      <path d="M5 54.5c6-5 11-5 17 0s11 5 17 0 11-5 18 0" fill="none" stroke="var(--primary)" strokeWidth="5" strokeLinecap="round" />
+      <rect x="40" y="23.5" width="20" height="11" rx="1" fill="var(--warn)" />
+      <g clipPath={`url(#${sea})`}>
+        <path d="M40 39h20l5.2 47H34.8z" fill="currentColor" />
+        <path d="M38.6 51.5h22.8l.7 6H37.9z" fill="var(--primary)" />
+      </g>
+      <path d="M8 80c7-5.4 14-5.4 21 0s14 5.4 21 0 14-5.4 21 0 14 5.4 21 0" fill="none" stroke="var(--primary)" strokeWidth="7" strokeLinecap="round" />
     </svg>
   );
 }
