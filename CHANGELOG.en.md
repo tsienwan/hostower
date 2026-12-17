@@ -4,6 +4,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.23.1
+
+### Fixes
+
+- With automatic update requests on, updating an app yourself (**Update** or **Update all**) now withdraws the automatic request for the same update that was still waiting for approval, so a finished update is no longer left waiting for you to approve it.
+
 ## v0.23.0
 
 ### New features
