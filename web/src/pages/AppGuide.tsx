@@ -58,7 +58,7 @@ export function AppGuideDialog({ host, instance, app, guide, onClose }: { host: 
   }, []);
 
   return (
-    <Modal wide title={t("{app} 上手指南", { app: app?.title ?? instance })} onClose={onClose}
+    <Modal wide title={t("{app} 上手指南", { app: ts(app?.title) || instance })} onClose={onClose}
       footer={<>
         {app?.homepage && <a className="btn" href={app.homepage} target="_blank" rel="noopener noreferrer"><BookOpen />{t("官方文档")}</a>}
         <span className="grow" />

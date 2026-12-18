@@ -46,7 +46,7 @@ export function TerminalPage() {
         if (!/^[a-z0-9][a-z0-9-]{0,30}$/.test(loginInstance)) return;
         command = command.replaceAll("{instance}", loginInstance);
       }
-      setLogin({ title: a.title, command, hint: a.ai.loginHint });
+      setLogin({ title: ts(a.title), command, hint: a.ai.loginHint });
     }).catch(() => {});
   }, [loginApp, loginInstance]);
   const loginRef = useRef<string>("");

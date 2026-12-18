@@ -109,7 +109,7 @@ export function InstallDialog({ app, initialHost, onClose }: { app: AppItem; ini
     <Select id={id} mono value={value} placeholder={t("选择密钥")} onChange={onChange} options={known.map((k) => ({ value: k, label: k }))} />;
 
   return (
-    <Modal wide="xl" title={t("安装 {app}", { app: app.title })} onClose={onClose}
+    <Modal wide="xl" title={t("安装 {app}", { app: ts(app.title) })} onClose={onClose}
       footer={<>
         <button className="btn" onClick={onClose}>{t("取消")}</button>
         <button className="btn" onClick={doPreview} disabled={busy || picked.length === 0}><Eye />{t("预览")}</button>

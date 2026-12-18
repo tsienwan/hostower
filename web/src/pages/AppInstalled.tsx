@@ -170,7 +170,7 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
                           <div className="row" style={{ gap: 10 }}>
                             <AppIcon app={app} size={28} />
                             <div style={{ minWidth: 0 }}>
-                              <div style={{ fontWeight: 560 }}>{app?.title ?? r.app}</div>
+                              <div style={{ fontWeight: 560 }}>{ts(app?.title) || r.app}</div>
                               <div className="muted mono" style={{ fontSize: 12 }}>{r.instance}</div>
                             </div>
                           </div>
@@ -254,9 +254,9 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
       </div>
       {configuring && <AppConfigureDialog host={configuring.host} instance={configuring.instance} ai={configuring.ai} onClose={() => setConfiguring(null)} />}
       {sso && <SSODialog host={sso.host} instance={sso.instance} onClose={() => setSSO(null)} />}
-      {paneled && <AppPanelDialog row={paneled} title={byName.get(paneled.app)?.title ?? paneled.app} onClose={() => setPaneling(null)} onSaved={load} />}
-      {(() => { const m = rows.find((r) => r.key === exposing); return m ? <AppExposeDialog host={m.host} instance={m.instance} title={byName.get(m.app)?.title ?? m.app} onClose={() => setExposing(null)} /> : null; })()}
-      {(() => { const m = rows.find((r) => r.key === migrating); return m ? <AppMigrateDialog host={m.host} instance={m.instance} title={byName.get(m.app)?.title ?? m.app} onClose={() => setMigrating(null)} /> : null; })()}
+      {paneled && <AppPanelDialog row={paneled} title={ts(byName.get(paneled.app)?.title) || paneled.app} onClose={() => setPaneling(null)} onSaved={load} />}
+      {(() => { const m = rows.find((r) => r.key === exposing); return m ? <AppExposeDialog host={m.host} instance={m.instance} title={ts(byName.get(m.app)?.title) || m.app} onClose={() => setExposing(null)} /> : null; })()}
+      {(() => { const m = rows.find((r) => r.key === migrating); return m ? <AppMigrateDialog host={m.host} instance={m.instance} title={ts(byName.get(m.app)?.title) || m.app} onClose={() => setMigrating(null)} /> : null; })()}
       {siting && <AppSiteDialog host={siting.host} port={siting.port} onClose={() => setSiting(null)} />}
       {guided?.guide && <AppGuideDialog host={guided.host} instance={guided.instance} app={byName.get(guided.app)} guide={guided.guide} onClose={() => setGuiding(null)} />}
       {confirm && (
@@ -412,7 +412,7 @@ export function AppConfigureDialog({ host, instance, ai: aiMode, onClose }: { ho
   const pv: Preview | null = preview?.targets ? { level: preview.level!, targets: preview.targets } : null;
 
   return (
-    <Modal wide title={isAI ? t("配置 {name}", { name: app?.title ?? instance }) : t("修改 {name} 的设置", { name: instance })} onClose={onClose}
+    <Modal wide title={isAI ? t("配置 {name}", { name: ts(app?.title) || instance }) : t("修改 {name} 的设置", { name: instance })} onClose={onClose}
       footer={<>
         <button className="btn" onClick={onClose}>{t("取消")}</button>
         <button className="btn" onClick={doPreview} disabled={busy || !app}><Eye />{t("预览")}</button>
@@ -425,7 +425,7 @@ export function AppConfigureDialog({ host, instance, ai: aiMode, onClose }: { ho
           <div className="row" style={{ gap: 12 }}>
             <AppIcon app={app} size={36} />
             <div className="grow" style={{ minWidth: 0 }}>
-              <div style={{ fontWeight: 600 }}>{app.title} <span className="muted mono" style={{ fontWeight: 400 }}>{instance} · {host}</span></div>
+              <div style={{ fontWeight: 600 }}>{ts(app.title)} <span className="muted mono" style={{ fontWeight: 400 }}>{instance} · {host}</span></div>
               <div className="hint">{isAI
                 ? app.type === "compose"
                   ? t("配置写进这个实例的数据卷，保存后就生效（OpenClaw 会重启一次容器）；API Key 不会出现在命令和审计里。订阅登录的凭据和别的设置不动。")

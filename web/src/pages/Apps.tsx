@@ -86,7 +86,7 @@ function Catalog({ apps, categories, onInstall }: { apps: AppItem[] | null; cate
   const [cat, setCat] = useState("");
   const [query, setQuery] = useState("");
   const shown = (apps ?? []).filter((a) => (!cat || a.category === cat) &&
-    (!query.trim() || [a.name, a.title, ts(a.summary)].some((x) => x.toLowerCase().includes(query.trim().toLowerCase()))));
+    (!query.trim() || [a.name, a.title, ts(a.title), ts(a.summary)].some((x) => x.toLowerCase().includes(query.trim().toLowerCase()))));
   return (
     <>
       <div className="row wrap" style={{ gap: 8 }}>
@@ -109,7 +109,7 @@ function Catalog({ apps, categories, onInstall }: { apps: AppItem[] | null; cate
                 <div className="row" style={{ gap: 12, alignItems: "flex-start" }}>
                   <AppIcon app={a} />
                   <div className="grow" style={{ minWidth: 0 }}>
-                    <div className="app-title">{a.title}</div>
+                    <div className="app-title">{ts(a.title)}</div>
                     <div className="row wrap" style={{ gap: 4, marginTop: 4 }}>
                       <span className="badge neutral">{ts(a.category)}</span>
                       <span className="badge neutral">{t(typeLabel[a.type])}</span>
