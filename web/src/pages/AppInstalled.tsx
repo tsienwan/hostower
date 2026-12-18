@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowRightLeft, ArrowUpCircle, Bot, Box, Ellipsis, Eye, Package, Play, RefreshCw, RotateCw, Search, ExternalLink, Globe, KeyRound, Link2, Rocket, Settings2, ShieldCheck, Square, Trash2, TriangleAlert } from "lucide-react";
-import { api, isCliApp, type AIConfig, type AppAutoStatus, type AppActionName, type AppInstalled, type AppItem, type AppPlanResult, type HostApps, type Preview } from "../api";
+import { api, isCliApp, type Req, type AIConfig, type AppAutoStatus, type AppActionName, type AppInstalled, type AppItem, type AppPlanResult, type HostApps, type Preview } from "../api";
 import { fail, useRequestFinished, useStore } from "../store";
 import { Empty, Modal, ago } from "../ui";
 import { Select } from "../controls";
@@ -21,12 +21,28 @@ import { AIConfigForm, AppIcon, ParamInput } from "./AppShared";
 
 // ---------- 已安装 ----------
 
+/** 还在等批准或正在执行的更新请求涉及哪些实例（主机/实例 → 请求）。
+ * 按请求的说明认：服务器写的是“更新应用实例 a、b（2 台主机）…”，自动发起的是“更新应用实例 a → 1.2.3”。 */
+function updatingKeys(reqs: Req[]): Map<string, Req> {
+  const out = new Map<string, Req>();
+  for (const r of reqs) {
+    if ((r.state !== "pending" && r.state !== "running") || !r.intent.startsWith("更新应用实例 ")) continue;
+    const names = r.intent.slice("更新应用实例 ".length).split(/（|，| → /)[0].split("、");
+    for (const tg of r.targets) for (const n of names) if (n) out.set(tg.host + "/" + n, r);
+  }
+  return out;
+}
+
 const actionLabel: Record<AppActionName, string> = { start: "启动", stop: "停止", restart: "重启", update: "更新", uninstall: "卸载", purge: "卸载并删除数据" };
 
 export function Installed({ byName }: { byName: Map<string, AppItem> }) {
   const t = useT();
   const nav = useNavigate();
   const hosts = useStore((s) => s.hosts);
+  const reqs = useStore((s) => s.requests);
+  const updating = updatingKeys(reqs);
+  // 正在提交：防止连点提交出重复的请求。
+  const [submitting, setSubmitting] = useState(false);
   const [data, setData] = useState<HostApps[] | null>(() => cached<HostApps[]>("apps:installed") ?? null);
   const [loading, setLoading] = useState(false);
   const [sel, setSel] = useState<string[]>([]);
@@ -58,6 +74,8 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
   const sites = usePanelSites(followRows.some((r) => panelEntry(r)!.addr) ? hosts.map((h) => h.name) : [...new Set(followRows.map((r) => r.host))]);
   // 已经迁走的实例留在旧主机上只是备查：不再提示更新。
   const updates = rows.filter((r) => (r.update || r.rebuilt || r.newer) && !r.movedTo);
+  // 已经提交了更新（等批准或正在执行）的实例不再重复提交。
+  const todo = updates.filter((r) => !updating.has(r.key));
   // 要打开哪个实例的上手指南：地址里带着 ?host=…&app=…（从请求详情页跳过来，或者这一页上刚装好）。
   // 数据到了（装好后会重新查一遍）以后打开，只打开一次。
   const [want, setWant] = useState<{ host: string; app: string } | null>(null);
@@ -79,13 +97,17 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
   const setRemoveOld = (v: boolean) => { setRemoveOldState(v); rememberRemoveOld(v); };
 
   const run = async (action: AppActionName, keys: string[]) => {
+    if (submitting) return;
+    if (action === "update") keys = keys.filter((k) => !updating.has(k));
+    if (keys.length === 0) return;
+    setSubmitting(true);
     const targets = keys.map((k) => { const [host, ...rest] = k.split("/"); return { host, instance: rest.join("/") }; });
     try {
       const r = await api.appAction({ action, targets, removeOld: action === "update" && removeOld && hasCompose(keys) });
       const reqs = Array.isArray(r.requests) ? r.requests : [];
       setSel([]);
       await afterSubmit(nav, reqs);
-    } catch (e) { fail(e); }
+    } catch (e) { fail(e); } finally { setSubmitting(false); }
   };
   const ask = (action: AppActionName, keys: string[]) => (action === "uninstall" || action === "purge" ? setConfirm({ action, keys }) : run(action, keys));
   const selRows = rows.filter((r) => sel.includes(r.key));
@@ -98,7 +120,8 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
       {updates.length > 0 && (
         <div className="note"><ArrowUpCircle /><span>{t("{n} 个实例有新版本。", { n: updates.length })}
           {[...new Set(updates.filter((r) => r.update).map((r) => byName.get(r.app)?.upgrade?.note).filter(Boolean))].map((n) => <span key={n} className="hint" style={{ display: "block", marginTop: 4 }}>{ts(n!)}</span>)}</span>
-          <button className="btn sm" style={{ marginLeft: "auto" }} onClick={() => run("update", updates.map((r) => r.key))}>{t("全部更新")}</button></div>
+          <button className="btn sm" style={{ marginLeft: "auto" }} disabled={submitting || todo.length === 0} onClick={() => run("update", todo.map((r) => r.key))}>
+            {todo.length === 0 ? <><RotateCw className="spin" />{t("更新中")}</> : t("全部更新")}</button></div>
       )}
       {rows.filter((r) => r.blocked).map((r) => (
         <div key={r.key + "-blocked"} className="note warn"><TriangleAlert /><span>
@@ -120,7 +143,7 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
           {sel.length > 0 && (
             <div className="row wrap" style={{ gap: 6 }}>
               <span className="muted">{t("已选 {n} 个", { n: sel.length })}</span>
-              <button className="btn sm" onClick={() => run("update", sel)} disabled={!selRows.every((r) => r.known)}><ArrowUpCircle />{t("更新")}</button>
+              <button className="btn sm" onClick={() => run("update", sel)} disabled={submitting || !selRows.every((r) => r.known)}><ArrowUpCircle />{t("更新")}</button>
               {selCompose && <button className="btn sm" onClick={() => run("start", sel)}><Play />{t("启动")}</button>}
               {selCompose && <button className="btn sm" onClick={() => run("stop", sel)}><Square />{t("停止")}</button>}
               <button className="btn sm" onClick={() => ask("uninstall", sel)}><Trash2 />{t("卸载")}</button>
@@ -156,9 +179,10 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
                         <td>
                           <span className="mono">{r.version}</span>
                           {r.tags && Object.keys(r.tags).length > 0 && <span className="muted mono" title={t("按上游的新版本换过镜像标签；目录收录更新的版本后会回到按目录更新。")}> · {Object.values(r.tags).join(", ")}</span>}
-                          {r.update && !r.movedTo && <span className="badge accent" style={{ marginLeft: 6 }} title={app?.upgrade?.note ? ts(app.upgrade.note) : undefined}><ArrowUpCircle />{t("可更新到 {v}", { v: r.update })}</span>}
+                          {updating.has(r.key) && <Link className="badge" style={{ marginLeft: 6 }} to={`/requests/${updating.get(r.key)!.id}`}><RotateCw className={updating.get(r.key)!.state === "running" ? "spin" : ""} />{updating.get(r.key)!.state === "running" ? t("更新中") : t("等待批准")}</Link>}
+                          {r.update && !r.movedTo && !updating.has(r.key) && <span className="badge accent" style={{ marginLeft: 6 }} title={app?.upgrade?.note ? ts(app.upgrade.note) : undefined}><ArrowUpCircle />{t("可更新到 {v}", { v: r.update })}</span>}
                           {r.rebuilt && !r.newer && !r.movedTo && <span className="badge accent" style={{ marginLeft: 6 }} title={t("同一个镜像标签在仓库里有了新的构建（通常是小版本或安全修复），更新会重新拉取并重建容器。")}><ArrowUpCircle />{t("镜像有新构建")}</span>}
-                          {r.newer && !r.update && !r.movedTo && <span className="badge accent" style={{ marginLeft: 6 }} title={t("上游在同一大版本里发布了新版本，目录还没收录：更新会换成新的镜像标签、按原来的设置重建容器，数据不动。")}><ArrowUpCircle />{t("可更新到 {v}", { v: r.newer })}</span>}
+                          {r.newer && !r.update && !r.movedTo && !updating.has(r.key) && <span className="badge accent" style={{ marginLeft: 6 }} title={t("上游在同一大版本里发布了新版本，目录还没收录：更新会换成新的镜像标签、按原来的设置重建容器，数据不动。")}><ArrowUpCircle />{t("可更新到 {v}", { v: r.newer })}</span>}
                           {r.upstream && <span className="badge neutral" style={{ marginLeft: 6 }} title={t("镜像仓库里已经有这个大版本，但目录还没收录：要先确认能不能原地升级，Hostower 不会自动换过去。")}>{t("上游有新大版本 {v}", { v: r.upstream })}</span>}
                           {r.blocked && <span className="badge warn" style={{ marginLeft: 6 }} title={app?.upgrade?.note ? ts(app.upgrade.note) : undefined}><TriangleAlert />{t("新大版本 {v} 要手动迁移", { v: r.blocked })}</span>}
                         </td>
@@ -191,7 +215,7 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
                           {r.guide && <button className="btn sm" title={t("上手指南：访问地址、初始账号、接下来几步")} aria-label={t("上手指南")} onClick={() => setGuiding(r.key)}><Rocket /><span className="act-label">{t("上手指南")}</span></button>}
                         </td>
                         <td className="act-slot act-opt">
-                          {(r.update || r.rebuilt || r.newer) && !r.movedTo && <button className="btn ghost icon sm act-update" title={r.update || r.newer ? t("更新到 {v}", { v: (r.update || r.newer)! }) : t("拉取新构建并重建容器")} aria-label={t("更新")} onClick={() => run("update", [r.key])}><ArrowUpCircle /></button>}
+                          {(r.update || r.rebuilt || r.newer) && !r.movedTo && !updating.has(r.key) && <button className="btn ghost icon sm act-update" disabled={submitting} title={r.update || r.newer ? t("更新到 {v}", { v: (r.update || r.newer)! }) : t("拉取新构建并重建容器")} aria-label={t("更新")} onClick={() => run("update", [r.key])}><ArrowUpCircle /></button>}
                         </td>
                         <td className="act-slot act-opt">
                           {r.type === "compose" && !r.movedTo && (running > 0
@@ -203,7 +227,7 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
                         </td>
                         <td className="act-slot act-last">
                           <MoreMenu label={t("更多操作")} items={[
-                            (r.update || r.rebuilt || r.newer) && !r.movedTo && { icon: <ArrowUpCircle />, label: t("更新"), narrow: true, onClick: () => run("update", [r.key]) },
+                            (r.update || r.rebuilt || r.newer) && !r.movedTo && !updating.has(r.key) && { icon: <ArrowUpCircle />, label: t("更新"), narrow: true, onClick: () => run("update", [r.key]) },
                             r.type === "compose" && !r.movedTo && (running > 0
                               ? { icon: <Square />, label: t("停止"), narrow: true, onClick: () => run("stop", [r.key]) }
                               : { icon: <Play />, label: t("启动"), narrow: true, onClick: () => run("start", [r.key]) }),

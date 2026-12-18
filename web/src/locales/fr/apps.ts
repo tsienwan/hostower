@@ -1,5 +1,6 @@
 // fr 词典：应用市场（pages/Apps.tsx）。
 const dict: Record<string, string> = {
+  "更新中": "Mise à jour…",
   "更多操作": "Plus d’actions",
   "只在本机":
     "cet hôte uniquement",

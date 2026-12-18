@@ -1,5 +1,6 @@
 // ko 词典：应用市场（pages/Apps.tsx）。
 const dict: Record<string, string> = {
+  "更新中": "업데이트 중",
   "更多操作": "더 많은 작업",
   "只在本机":
     "이 호스트에서만",

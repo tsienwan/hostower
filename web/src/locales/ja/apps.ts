@@ -1,5 +1,6 @@
 // ja 词典：应用市场（pages/Apps.tsx）。
 const dict: Record<string, string> = {
+  "更新中": "更新中",
   "更多操作": "その他の操作",
   "只在本机":
     "このホストのみ",
