@@ -379,6 +379,8 @@ export const api = {
   appReveal: (host: string, instance: string) => call<{ output: string; fields?: { label: string; value: string }[] }>("GET", "/apps/reveal" + q({ host, instance })),
   setAppPanel: (host: string, instance: string, panel: AppPanel) => call<{ panel: AppPanel | null }>("PUT", "/apps/panel", { host, instance, panel }),
   hostEnv: (name: string) => call<HostEnv>("GET", `/hosts/${encodeURIComponent(name)}/env`),
+  /** 只查装了哪些命令（不测网络），比 hostEnv 轻得多。 */
+  hostTools: (name: string) => call<HostTools>("GET", `/hosts/${encodeURIComponent(name)}/tools`),
   appInstall: (b: AppInstallBody) => call<AppPlanResult>("POST", "/apps/install", b),
   appAction: (b: AppActionBody) => call<AppPlanResult>("POST", "/apps/action", b),
   hostLogins: (host: string) => call<HostLogins>("GET", `/hosts/${encodeURIComponent(host)}/logins`),
@@ -652,6 +654,7 @@ export interface EnvEgress { v4?: EnvIP; v6?: EnvIP; warp?: boolean }
 /** AI 服务把主机当成哪个区；restricted 表示在内置的不支持地区名单里。 */
 export interface EnvAIRegion { id: string; region: string; restricted?: boolean }
 export interface EnvRisk { id: string; state: "ok" | "warn" | "unknown"; code?: number }
+export interface HostTools { tools: EnvTool[]; checkedAt: number }
 export interface HostEnv { tools: EnvTool[]; services: EnvService[]; sites: EnvSite[]; egress: EnvEgress; ai?: EnvAIRegion[]; risks?: EnvRisk[]; restricted?: string[]; checkedAt: number }
 export interface AIProvider { id: string; title: string; baseUrl?: string; models?: string[]; key: "required" | "optional"; note?: string; custom?: boolean; apis?: string[] }
 export interface AIConfig { provider: string; baseUrl?: string; model?: string; smallModel?: string; secret?: string; api?: string }

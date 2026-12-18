@@ -38,3 +38,19 @@ func (s *Server) hostEnv(w http.ResponseWriter, r *http.Request) {
 	n := hostenv.ParseNet(net)
 	writeJSON(w, 200, map[string]any{"tools": hostenv.ParseTools(tools), "services": n.Services, "sites": n.Sites, "egress": n.Egress, "ai": n.AI, "risks": n.Risks, "restricted": hostenv.AIRestricted, "checkedAt": time.Now().UnixMilli()})
 }
+
+// hostTools 只查命令装没装、是哪个版本，不测网络：Agent 协作页要知道每台主机上有哪些助手，
+// 完整的环境检测每台要发二十多个网络请求，太重。和 hostEnv 一样走只读查询。
+func (s *Server) hostTools(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("name")
+	if _, ok := s.Kernel.Inventory().Host(name); !ok {
+		writeErr(w, 404, "主机不存在")
+		return
+	}
+	out, _, err := s.Kernel.Query(r.Context(), actor(sessionOf(r)), name, hostenv.ToolsCommand)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"tools": hostenv.ParseTools(out), "checkedAt": time.Now().UnixMilli()})
+}

@@ -76,6 +76,12 @@ const dict: Record<string, string> = {
   "一致": "Stimmt überein",
   "不一致": "Weicht ab",
   "IP 信息库说的位置和 AI 服务当成的区不一样时（比如 IP 在新加坡、服务当成香港），常常会被当成不支持的地区。": "Wenn der Standort laut IP-Datenbanken von der Region abweicht, in der ein KI-Dienst den Host sieht (z. B. IP in Singapur, der Dienst sieht Hongkong), wird das oft als nicht unterstützte Region behandelt.",
+  "已部署的助手": "Bereitgestellte Assistenten",
+  "正在查各台主机上装了什么…": "Prüfe, was auf den Hosts installiert ist…",
+  "还没有主机装助手。": "Noch kein Host hat einen Assistenten.",
+  "去应用目录装一个": "Einen aus dem App-Katalog installieren",
+  "没装助手：{hosts}": "Ohne Assistent: {hosts}",
+  "还没查到：{hosts}": "Noch nicht geprüft: {hosts}",
 };
 
 export default dict;

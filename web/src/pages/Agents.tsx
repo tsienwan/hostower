@@ -4,7 +4,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Bot, Check, ChevronDown, ChevronUp, Columns3, Eye, Play, Sigma, TriangleAlert } from "lucide-react";
-import { api, type AppInstalled, type AppItem, type HostApps, type HostEnv, type Preview, type Req } from "../api";
+import { api, type AppInstalled, type AppItem, type EnvTool, type HostApps, type HostEnv, type HostTools, type Preview, type Req } from "../api";
 import { backAfterApproval, fail, useOutput, useStore } from "../store";
 import { Empty, LevelBadge, Modal, ago } from "../ui";
 import { PreviewPanel } from "../shared";
@@ -46,14 +46,14 @@ interface HostCrew {
   gateways: { app: string; instance: string; port?: string; running: boolean }[];
 }
 
-function crewOf(installed: AppInstalled[] | undefined, env: HostEnv | undefined): HostCrew {
+function crewOf(installed: AppInstalled[] | undefined, tools: EnvTool[] | undefined): HostCrew {
   const crew: HostCrew = { agents: [], gateways: [] };
   for (const x of installed ?? []) {
     const a = agents.find((g) => g.app === x.app);
     if (a && !crew.agents.some((c) => c.id === a.id)) crew.agents.push({ id: a.id, version: x.version, provider: x.config?.provider, model: x.config?.model, baseUrl: x.config?.base_url });
     if (gateways[x.app]) crew.gateways.push({ app: x.app, instance: x.instance, port: x.params?.port, running: x.containers.some((c) => c.state === "running") });
   }
-  for (const tool of env?.tools ?? []) {
+  for (const tool of tools ?? []) {
     const a = agents.find((g) => g.id === tool.name);
     if (a && tool.installed && !crew.agents.some((c) => c.id === a.id)) crew.agents.push({ id: a.id, version: tool.version });
   }
@@ -302,6 +302,7 @@ function CrewMap({ crews }: { crews: Record<string, HostCrew> }) {
       </svg>
       </div>
       {hosts.length > shown.length && <div className="muted" style={{ fontSize: 12.5 }}>{t("图上只画了前 {n} 台主机。", { n: shown.length })}</div>}
+      <CrewRoster crews={crews} />
       <div className="crew-legend">
         <span><i className="lg-packet agent" />{t("Agent 任务")}</span>
         <span><i className="lg-packet file" />{t("分发文件")}</span>
@@ -311,6 +312,40 @@ function CrewMap({ crews }: { crews: Record<string, HostCrew> }) {
         <span><i className="lg-wait">?</i>{t("等待批准")}</span>
         <span><i className="lg-pet" />{t("助手（冒“…”的正在思考）")}</span>
       </div>
+    </div>
+  );
+}
+
+/** 图下面的部署清单：每种助手一行，写明装在哪几台主机上；圆点颜色和图上的小圆脸一致。 */
+function CrewRoster({ crews }: { crews: Record<string, HostCrew> }) {
+  const t = useT();
+  const hosts = useStore((s) => s.hosts);
+  const rows = agents
+    .map((a) => ({ a, on: hosts.filter((h) => crews[h.name]?.agents.some((x) => x.id === a.id)) }))
+    .filter((r) => r.on.length > 0);
+  // 离线的主机查不了命令：没看到助手不等于没装，算“还没查到”。
+  const empty = (h: (typeof hosts)[number]) => !crews[h.name] || (crews[h.name].agents.length === 0 && !h.status.online);
+  const none = hosts.filter((h) => !empty(h) && crews[h.name].agents.length === 0).map((h) => h.name);
+  const unknown = hosts.filter(empty).map((h) => h.name);
+  const version = (host: string, id: AgentID) => crews[host]?.agents.find((x) => x.id === id)?.version;
+  return (
+    <div className="crew-roster">
+      <div className="crew-roster-head">{t("已部署的助手")}</div>
+      {rows.length === 0 ? (
+        <div className="muted">{unknown.length && !none.length ? t("正在查各台主机上装了什么…") : <>{t("还没有主机装助手。")} <Link to="/apps?tab=catalog">{t("去应用目录装一个")}</Link></>}</div>
+      ) : rows.map(({ a, on }) => (
+        <div key={a.id} className="crew-roster-row">
+          <span className="crew-roster-name"><i style={{ background: a.color }} aria-hidden="true" />{a.title}</span>
+          <span className="crew-roster-hosts">
+            {on.map((h) => {
+              const v = version(h.name, a.id);
+              return <Link key={h.name} className="badge neutral mono" to={`/hosts/${encodeURIComponent(h.name)}?tab=env`} title={v ? `${a.title} ${v}` : a.title}>{h.name}</Link>;
+            })}
+          </span>
+        </div>
+      ))}
+      {rows.length > 0 && none.length > 0 && <div className="muted crew-roster-note">{t("没装助手：{hosts}", { hosts: none.join(t("、")) })}</div>}
+      {unknown.length > 0 && (rows.length > 0 || none.length > 0) && <div className="muted crew-roster-note">{t("还没查到：{hosts}", { hosts: unknown.join(t("、")) })}</div>}
     </div>
   );
 }
@@ -545,16 +580,37 @@ export function AgentsPage() {
     return () => { on = false; };
   }, [catalog]);
   const logos = useMemo(() => Object.fromEntries((catalog ?? []).filter((a) => a.logo).map((a) => [a.name, a.logo!])), [catalog]);
+  // 不是从应用市场装的助手（自己用 npm 装的 Claude Code 之类）只能在主机上查命令才知道：
+  // 打开这一页时查一遍在线的主机（只查命令、不测网络），十分钟内查过的不再查。
+  const online = hosts.filter((h) => h.status.online).map((h) => h.name).join(",");
+  const [toolsAt, setToolsAt] = useState(0);
+  useEffect(() => {
+    if (!online) return;
+    let on = true;
+    const queue = online.split(",").filter((n) => {
+      const c = cached<HostTools>("tools:" + n);
+      return !c || Date.now() - c.checkedAt > 10 * 60_000;
+    });
+    // 一次查三台，别一下子把所有主机都连一遍。
+    Promise.all([0, 1, 2].map(async () => {
+      for (let n = queue.shift(); n && on; n = queue.shift()) {
+        const name = n;
+        await api.hostTools(name).then((r) => { remember("tools:" + name, r); if (on) setToolsAt(Date.now()); }).catch(() => {});
+      }
+    }));
+    return () => { on = false; };
+  }, [online]);
   // 只跟着主机名单和“已安装”变：主机的指标每隔几秒推一次，不必每次都重算。
   const crews = useMemo(() => {
     const m: Record<string, HostCrew> = {};
     for (const name of names ? names.split(",") : []) {
       const inst = installed?.find((x) => x.host === name);
-      const env = cached<HostEnv>("env:" + name);
-      if (inst || env) m[name] = crewOf(inst?.installed, env);
+      // 刚查过的命令列表优先；没有就用“环境”页查过的结果。
+      const tools = cached<HostTools>("tools:" + name)?.tools ?? cached<HostEnv>("env:" + name)?.tools;
+      if (inst || tools) m[name] = crewOf(inst?.installed, tools);
     }
     return m;
-  }, [names, installed]);
+  }, [names, installed, toolsAt]); // eslint-disable-line react-hooks/exhaustive-deps
   const tasks = requests.filter(isAgentReq).slice(0, 12);
   const [showAll, setShowAll] = useState(false);
   return (

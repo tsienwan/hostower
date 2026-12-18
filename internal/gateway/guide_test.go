@@ -63,6 +63,29 @@ func TestAppGuideAndReveal(t *testing.T) {
 	}
 }
 
+// 只查装了哪些命令：结果和完整检测里的命令一致，不存在的主机是 404。
+func TestHostTools(t *testing.T) {
+	s := appSetup(t)
+	r := httptest.NewRequest("GET", "/api/v1/hosts/web-1/tools", nil)
+	r.SetPathValue("name", "web-1")
+	w := httptest.NewRecorder()
+	s.hostTools(w, asOwner(r))
+	var out struct{ Tools []hostenv.ToolStatus }
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &out) != nil {
+		t.Fatalf("%d %s", w.Code, w.Body.String())
+	}
+	if len(out.Tools) != len(hostenv.Tools) {
+		t.Fatalf("命令列表不完整：%+v", out.Tools)
+	}
+	r = httptest.NewRequest("GET", "/api/v1/hosts/nope/tools", nil)
+	r.SetPathValue("name", "nope")
+	w = httptest.NewRecorder()
+	s.hostTools(w, asOwner(r))
+	if w.Code != 404 {
+		t.Fatalf("不存在的主机应当是 404：%d", w.Code)
+	}
+}
+
 // 环境检测：命令、接口、出口位置都查得出来（模拟主机）。
 func TestHostEnv(t *testing.T) {
 	s := appSetup(t)
