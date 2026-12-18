@@ -4,6 +4,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.24.3
+
+### Improvements
+
+- Lumibox in the app catalog moves to 0.1.31: its egress proxy accepts a username and password and can be a public proxy; the controls under the video no longer jump as the status text changes; double-tap the sides of the picture to rewind or fast-forward, and the middle to pause or resume.
+
 ## v0.24.2
 
 ### Improvements
