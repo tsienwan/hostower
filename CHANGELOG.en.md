@@ -4,6 +4,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.24.4
+
+### New
+
+- Apps can update without approving each time: once “Auto-request updates” is on in Apps → Installed, a new “Run app updates automatically” switch appears below it. After the owner turns it on with on-the-spot verification, auto-requested L1 updates run right away and are recorded in the audit log as “Run app updates automatically”; L2 and above, and installs, updates and uninstalls you start yourself, still need approval. Auto-update requests still waiting when you turn it on are withdrawn and resubmitted.
+
 ## v0.24.3
 
 ### Improvements
