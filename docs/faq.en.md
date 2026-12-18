@@ -279,6 +279,17 @@ Apps with a web panel (OpenList, Lumibox, 3x-ui, Uptime Kuma, Portainer, LiteLLM
 
 The panel address can't contain a user name, password or anything after `?` or `#`, so no credentials ever end up in the button's link.
 
+### How do I make programs on one host go out to the internet through another (for example, an egress proxy for a cloud drive)?
+
+Under **Apps → Catalog**, install **SOCKS5 proxy** on the host that should be the exit:
+
+1. Set the listen address to that host's private address in WireGuard or Tailscale, so only hosts on that network can reach it. Don't pick 0.0.0.0.
+2. Keep the default username if you like, and pick an app secret as the password. The password goes into the proxy URL, so letters and digits are best.
+3. After installing, click **Getting started** on its row under **Installed** to see the full proxy URL, like `socks5h://proxy:password@192.0.2.10:1080`, plus a command to check that it connects.
+4. Enter that URL in the program that should use the proxy, for example the egress proxy in Lumibox's storage settings.
+
+The proxy uses an image built by Hostower itself (`ghcr.io/tsienwan/hostower-socks5`): it only accepts TCP connections with a username and password, and by default refuses to reach loopback or private addresses. Ports published by Docker bypass ufw, so a tunnel address needs no extra firewall rule. All proxied traffic counts against the exit host; keep an eye on usage if that host has a traffic quota.
+
 ### How do I let AI agents on a host use secrets without writing them into files?
 
 The app catalog has the command-line tools of three secret managers:

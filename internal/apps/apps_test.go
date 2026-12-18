@@ -311,6 +311,8 @@ func TestRenderContainerNames(t *testing.T) {
 
 // 上手指南：每个内置应用都要有；“读取初始账号”的命令交给真正的判级引擎，必须是只读的 L0。
 func TestGuides(t *testing.T) {
+	// 没有网页的容器应用：数据库和代理，用连接地址，不用访问入口。
+	noPage := map[string]bool{"postgres": true, "mariadb": true, "redis": true, "socks5-proxy": true}
 	c := catalog(t)
 	e := risk.New()
 	for _, a := range c.List() {
@@ -336,7 +338,7 @@ func TestGuides(t *testing.T) {
 				t.Errorf("%s 的上手指南里还有没填的参数或者反引号没配对：%s", a.Name, s)
 			}
 		}
-		if a.Type == TypeCompose && a.Name != "postgres" && a.Name != "mariadb" && a.Name != "redis" && len(g.Open) == 0 {
+		if a.Type == TypeCompose && !noPage[a.Name] && len(g.Open) == 0 {
 			t.Errorf("%s 是带页面的容器应用，上手指南里要有访问入口", a.Name)
 		}
 		if a.Guide.Reveal == nil {

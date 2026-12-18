@@ -279,6 +279,17 @@ Apps mit Web-Panel (OpenList, Lumibox, 3x-ui, Uptime Kuma, Portainer, LiteLLM, O
 
 Die Panel-Adresse darf keinen Benutzernamen, kein Passwort und nichts nach `?` oder `#` enthalten – im Link der Schaltfläche landen also nie Zugangsdaten.
 
+### Wie lasse ich Programme auf einem Host über einen anderen ins Internet gehen (etwa als Ausgangs-Proxy für einen Cloud-Speicher)?
+
+Installieren Sie unter **Apps → Katalog** den **SOCKS5-Proxy** auf dem Host, der als Ausgang dienen soll:
+
+1. Als Lauschadresse die private Adresse dieses Hosts in WireGuard oder Tailscale wählen; dann erreichen ihn nur Hosts in diesem Netz. Nicht 0.0.0.0 wählen.
+2. Den vorgegebenen Benutzernamen können Sie behalten; als Passwort ein App-Secret wählen. Es steht in der Proxy-URL, daher am besten nur Buchstaben und Ziffern.
+3. Nach der Installation in seiner Zeile unter **Installiert** auf **Erste Schritte** klicken: Dort stehen die vollständige Proxy-URL, etwa `socks5h://proxy:passwort@192.0.2.10:1080`, und ein Befehl zum Prüfen der Verbindung.
+4. Diese URL in das Programm eintragen, das den Proxy nutzen soll, etwa beim Ausgangs-Proxy in den Speichereinstellungen von Lumibox.
+
+Der Proxy nutzt ein von Hostower selbst gebautes Image (`ghcr.io/tsienwan/hostower-socks5`): Er nimmt nur TCP-Verbindungen mit Benutzername und Passwort an und verweigert standardmäßig Verbindungen zu Loopback- oder privaten Adressen. Von Docker veröffentlichte Ports umgehen ufw, für eine Tunneladresse ist also keine zusätzliche Firewall-Regel nötig. Der gesamte Proxy-Verkehr zählt für den Ausgangs-Host; bei einem Host mit Traffic-Kontingent den Verbrauch im Blick behalten.
+
 ### Wie können KI-Agenten auf einem Host Geheimnisse nutzen, ohne dass sie in Dateien stehen?
 
 Der App-Katalog enthält die Kommandozeilen von drei Geheimnisverwaltungen:

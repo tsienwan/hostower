@@ -279,6 +279,17 @@ Les applications dotées d'un panneau web (OpenList, Lumibox, 3x-ui, Uptime Kuma
 
 L'adresse du panneau ne peut contenir ni identifiant, ni mot de passe, ni rien après `?` ou `#` : aucun identifiant ne se retrouve jamais dans le lien du bouton.
 
+### Comment faire sortir sur Internet les programmes d'un hôte via un autre (par exemple un proxy de sortie pour un stockage en ligne) ?
+
+Dans **Applications → Catalogue**, installez **Proxy SOCKS5** sur l'hôte qui doit servir de sortie :
+
+1. Choisissez comme adresse d'écoute l'adresse privée de cet hôte dans WireGuard ou Tailscale : seuls les hôtes de ce réseau pourront s'y connecter. Ne choisissez pas 0.0.0.0.
+2. Gardez le nom d'utilisateur par défaut si vous voulez, et choisissez un secret d'application comme mot de passe. Il figure dans l'URL du proxy : mieux vaut n'utiliser que des lettres et des chiffres.
+3. Après l'installation, cliquez sur **Guide de démarrage** sur sa ligne dans **Installées** pour voir l'URL complète du proxy, du type `socks5h://proxy:motdepasse@192.0.2.10:1080`, ainsi qu'une commande pour vérifier la connexion.
+4. Saisissez cette URL dans le programme qui doit utiliser le proxy, par exemple le proxy de sortie des réglages de stockage de Lumibox.
+
+Le proxy utilise une image construite par Hostower (`ghcr.io/tsienwan/hostower-socks5`) : il n'accepte que des connexions TCP avec nom d'utilisateur et mot de passe et refuse par défaut d'atteindre les adresses de bouclage ou privées. Les ports publiés par Docker contournent ufw : aucune règle de pare-feu supplémentaire n'est nécessaire pour une adresse de tunnel. Tout le trafic passant par le proxy est compté sur l'hôte de sortie ; surveillez la consommation si cet hôte a un quota de trafic.
+
 ### Comment laisser les agents IA d'un hôte utiliser des secrets sans les écrire dans des fichiers ?
 
 Le catalogue d'applications propose la ligne de commande de trois gestionnaires de secrets :

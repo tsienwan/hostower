@@ -1,5 +1,15 @@
 // en 词典：应用市场的服务端文字（internal/apps、gateway/apps.go、判级理由、内置应用清单）。
 const dict: Record<string, string> = {
+  "SOCKS5 代理": "SOCKS5 proxy",
+  "带用户名和密码的 SOCKS5 代理，让别的主机经这台主机出网。": "SOCKS5 proxy with a username and password, so other hosts can go out to the internet through this one.",
+  "适合让另一台主机上的程序（比如网盘的出口代理）从这台主机出去：监听地址选这台主机在 WireGuard 或 Tailscale 里的内网地址，只有内网里的主机连得到。只支持用户名密码认证的 TCP 连接；默认不允许经代理连回环、内网这类地址。密码来自应用密钥，不出现在命令和审计里。经代理的流量都算在这台主机上。": "Lets programs on another host (such as a cloud drive's egress proxy) go out through this host: set the listen address to this host's private address in WireGuard or Tailscale, so only hosts on that network can reach it. Only TCP connections with username/password authentication are supported, and by default the proxy refuses to reach loopback or private addresses. The password comes from an app secret and never appears in commands or the audit log. All proxied traffic counts against this host.",
+  "给另一台主机用时选这台主机的隧道地址（WireGuard 或 Tailscale）；不要选 0.0.0.0，那样公网上谁都能来试密码。": "To serve another host, pick this host's tunnel address (WireGuard or Tailscale). Don't pick 0.0.0.0: anyone on the internet could then try passwords.",
+  "要写进代理地址，建议只用字母和数字；有 @、:、/ 这类字符时，填进地址前要按 URL 编码。": "It goes into the proxy URL, so letters and digits are best; characters such as @, : or / must be URL-encoded in the URL.",
+  "用户名 `{a}`，密码是安装时选的应用密钥。": "Username `{a}`; the password is the app secret chosen at install.",
+  "代理地址是 `socks5h://{a}:密码@{b}:{c}`（`socks5h` 表示域名也由代理这边解析）。把“密码”换成应用密钥的值，填到要用代理的程序里，比如 Lumibox 存储设置里的“出口代理”。": "The proxy URL is `socks5h://{a}:password@{b}:{c}` (`socks5h` means domain names are resolved by the proxy too). Replace “password” with the app secret's value and enter it in the program that should use the proxy, for example the “Egress proxy” in Lumibox's storage settings.",
+  "在要用代理的那台主机上检查能不能连通：`curl -sS -o /dev/null -x socks5h://{a}:密码@{b}:{c} https://example.com && echo OK`，输出 OK 就是通的。": "On the host that will use the proxy, check that it connects: `curl -sS -o /dev/null -x socks5h://{a}:password@{b}:{c} https://example.com && echo OK`. If it prints OK, it works.",
+  "监听 127.0.0.1 时只有这台主机上的程序能用；给别的主机用要在“修改设置”里把监听地址改成隧道地址。Docker 发布的端口不经过 ufw，监听隧道地址时不用另外放行。": "Listening on 127.0.0.1 makes it usable only by programs on this host; to serve another host, change the listen address to a tunnel address in “Change settings”. Ports published by Docker bypass ufw, so a tunnel address needs no extra firewall rule.",
+  "代理地址 socks5h://{a}:密码@{b}:{c}，密码是所选的应用密钥。": "Proxy URL socks5h://{a}:password@{b}:{c}; the password is the chosen app secret.",
   "{a}：只能是 127.0.0.1、0.0.0.0，或者这台主机在 Tailscale / WireGuard 里的内网 IPv4 地址":
     "{a}: must be 127.0.0.1, 0.0.0.0, or this host's private IPv4 address in Tailscale / WireGuard",
   "3.12 带的新 Xray 内核拒绝走向 100.64.0.0/10（包括 Tailscale 的地址）、198.18.0.0/15 这类地址又没加密的 VLESS 或 Trojan 出站：Xray 模板里有这种出站时内核起不来，升级前先给它加上加密，或者改指到私有地址。升级后所有管理员要重新登录一次。": // hygiene:allow 上游说明里的网段
