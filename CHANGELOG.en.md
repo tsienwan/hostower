@@ -4,6 +4,16 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.24.6
+
+### Fixes
+
+- Opening the Apps page no longer pops up a getting-started guide out of nowhere. After the page reloaded, apps installed long ago were taken for freshly installed ones, which showed up most often when coming back to the Apps page after a while.
+
+### Improvements
+
+- Lumibox in the app catalog moves to 0.1.34: the PDF toolbar's zoom and page number line up, tapped buttons no longer keep their highlight on phones, and on iPhone the page keeps clear of the rounded corners, status bar and home indicator, so bottom-sheet menus no longer lose their corners.
+
 ## v0.24.5
 
 ### Improvements
