@@ -199,3 +199,61 @@ func TestEmptyCredentials(t *testing.T) {
 		t.Fatal("没有用户名和密码不应启动")
 	}
 }
+
+// 只认来源地址：不用密码，但只有允许的地址连得上。
+func TestSourceOnly(t *testing.T) {
+	loop := netip.MustParsePrefix("127.0.0.0/8")
+	proxy, echo := start(t, &Server{SourceOnly: true, Allowed: []netip.Prefix{loop}, AllowPrivate: true})
+	h, p := hostPort(t, echo)
+	c, err := net.Dial("tcp", proxy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	c.SetDeadline(time.Now().Add(3 * time.Second))
+	r := bufio.NewReader(c)
+	c.Write([]byte{5, 1, 0})
+	b := make([]byte, 2)
+	if _, err := io.ReadFull(r, b); err != nil || b[1] != methodNoAuth {
+		t.Fatalf("允许的来源应能免认证：%v %v", b, err)
+	}
+	ip := netip.MustParseAddr(h).As4()
+	c.Write(append(append([]byte{5, 1, 0, 1}, ip[:]...), byte(p>>8), byte(p)))
+	head := make([]byte, 10)
+	if _, err := io.ReadFull(r, head); err != nil || head[1] != repSuccess {
+		t.Fatalf("应连上目标：%v %v", head, err)
+	}
+	c.Write([]byte("hi"))
+	got := make([]byte, 2)
+	if _, err := io.ReadFull(r, got); err != nil || string(got) != "hi" {
+		t.Fatalf("转发不对：%q %v", got, err)
+	}
+}
+
+func TestSourceNotAllowed(t *testing.T) {
+	other := netip.MustParsePrefix("192.0.2.0/24")
+	for _, s := range []*Server{
+		{SourceOnly: true, Allowed: []netip.Prefix{other}},
+		{User: "proxy", Password: "secret", Allowed: []netip.Prefix{other}},
+	} {
+		proxy, _ := start(t, s)
+		c, err := net.Dial("tcp", proxy)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.SetDeadline(time.Now().Add(3 * time.Second))
+		c.Write([]byte{5, 2, 0, 2})
+		if _, err := c.Read(make([]byte, 2)); err == nil {
+			t.Fatal("不在允许范围里的来源应被直接断开")
+		}
+		c.Close()
+	}
+}
+
+func TestSourceOnlyNeedsAllowed(t *testing.T) {
+	l, _ := net.Listen("tcp", "127.0.0.1:0")
+	defer l.Close()
+	if err := (&Server{SourceOnly: true}).Serve(context.Background(), l); err == nil {
+		t.Fatal("只认来源地址又没设允许的地址，不应启动")
+	}
+}

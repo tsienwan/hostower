@@ -2,7 +2,7 @@
 // 必须用 RFC 1929 的用户名和密码认证。思路参照 microsocks 和 go-socks5，只用标准库。
 //
 // 和常见实现不同的地方：
-//   - 不支持免认证，也不支持 BIND 和 UDP ASSOCIATE；
+//   - 免认证只在限定了来源地址时才能打开（SourceOnly），不支持 BIND 和 UDP ASSOCIATE；
 //   - 默认不让客户端经代理连回环、内网、链路本地这类地址（按解析出来的真实地址判断，域名绕不过去），
 //     免得代理被拿来进入隧道内网或这台主机上只对本机开放的服务；
 //   - 握手有超时，连接数有上限，日志里不出现用户名、密码和目标地址。
@@ -26,6 +26,7 @@ import (
 const (
 	version5 = 0x05
 
+	methodNoAuth       = 0x00
 	methodUserPass     = 0x02
 	methodNoAcceptable = 0xff
 
@@ -52,6 +53,11 @@ var ErrDenied = errors.New("目标地址不允许经代理访问")
 // Server 是一个 SOCKS5 代理。
 type Server struct {
 	User, Password string
+	// Allowed 非空时只接受来自这些地址的连接（按 TCP 连接的来源地址判断），别的连上来直接断开。
+	Allowed []netip.Prefix
+	// SourceOnly 为 true 时不要求用户名和密码，只认来源地址：必须同时设了 Allowed。
+	// 客户端要是提供了用户名和密码，照样核对（设了的话）。
+	SourceOnly bool
 	// AllowPrivate 为 true 时允许连回环、内网、链路本地这类地址（默认不允许）。
 	AllowPrivate bool
 	// HandshakeTimeout 是认证和读请求的时限，默认 15 秒。
@@ -90,7 +96,11 @@ func (s *Server) logf(format string, args ...any) {
 
 // Serve 在 l 上接受连接，直到 ctx 结束或 l 出错。
 func (s *Server) Serve(ctx context.Context, l net.Listener) error {
-	if s.User == "" || s.Password == "" {
+	if s.SourceOnly {
+		if len(s.Allowed) == 0 {
+			return errors.New("只认来源地址时必须设置允许连接的地址")
+		}
+	} else if s.User == "" || s.Password == "" {
 		return errors.New("必须设置用户名和密码")
 	}
 	s.init()
@@ -115,6 +125,11 @@ func (s *Server) Serve(ctx context.Context, l net.Listener) error {
 		case s.sem <- struct{}{}:
 		default:
 			s.logf("连接数到了上限 %d，断开新连接", s.MaxConns)
+			c.Close()
+			continue
+		}
+		if !s.allowed(c.RemoteAddr()) {
+			<-s.sem
 			c.Close()
 			continue
 		}
@@ -160,6 +175,24 @@ func (s *Server) handle(ctx context.Context, c net.Conn) {
 	pipe(c, target)
 }
 
+// allowed 判断来源地址在不在允许的范围里；没限定时都允许。
+func (s *Server) allowed(a net.Addr) bool {
+	if len(s.Allowed) == 0 {
+		return true
+	}
+	ap, err := netip.ParseAddrPort(a.String())
+	if err != nil {
+		return false
+	}
+	ip := ap.Addr().Unmap()
+	for _, p := range s.Allowed {
+		if p.Contains(ip) {
+			return true
+		}
+	}
+	return false
+}
+
 // auth 协商认证方式并校验用户名和密码。
 func (s *Server) auth(r *bufio.Reader, w io.Writer) error {
 	head := make([]byte, 2)
@@ -173,11 +206,18 @@ func (s *Server) auth(r *bufio.Reader, w io.Writer) error {
 	if _, err := io.ReadFull(r, methods); err != nil {
 		return err
 	}
-	ok := false
+	ok, noAuth := false, false
 	for _, m := range methods {
-		if m == methodUserPass {
-			ok = true
+		switch m {
+		case methodUserPass:
+			ok = ok || s.User != ""
+		case methodNoAuth:
+			noAuth = s.SourceOnly
 		}
+	}
+	if noAuth && !ok {
+		_, err := w.Write([]byte{version5, methodNoAuth})
+		return err
 	}
 	if !ok {
 		w.Write([]byte{version5, methodNoAcceptable})
@@ -378,7 +418,11 @@ func pipe(a, b net.Conn) {
 	wg.Wait()
 }
 
-// String 给日志用：只说监听地址，不带用户名和密码。
+// String 给日志用：说清楚认证方式和允许的来源，不带用户名和密码。
 func (s *Server) String() string {
-	return fmt.Sprintf("socks5(auth=%t, allowPrivate=%t)", s.User != "", s.AllowPrivate)
+	auth := "password"
+	if s.SourceOnly {
+		auth = "source-ip"
+	}
+	return fmt.Sprintf("socks5(auth=%s, allowed=%v, allowPrivate=%t)", auth, s.Allowed, s.AllowPrivate)
 }
