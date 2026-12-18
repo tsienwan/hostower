@@ -22,6 +22,7 @@ const dict: Record<string, string> = {
     "The new Xray core in 3.12 refuses unencrypted VLESS or Trojan outbounds that point to addresses such as 100.64.0.0/10 (including Tailscale addresses) or 198.18.0.0/15: if the Xray template has such an outbound, the core won't start. Before upgrading, add encryption to it or point it at a private address. After the upgrade every admin must sign in again once.", // hygiene:allow 上游说明里的网段
   "应用自动更新": "App auto-update",
   "证书到期检查": "Certificate expiry check",
+  "应用健康检查": "App health check",
   "自动发起更新没有打开": "Auto-request updates is not turned on",
   "所有主机都查不到已安装的应用": "Could not list installed apps on any host",
   "关闭应用自动发起更新": "Turned off app auto-update requests",

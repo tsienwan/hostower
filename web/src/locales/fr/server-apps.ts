@@ -22,6 +22,7 @@ const dict: Record<string, string> = {
     "Le nouveau cœur Xray de la 3.12 refuse les sorties VLESS ou Trojan non chiffrées vers des adresses comme 100.64.0.0/10 (y compris les adresses Tailscale) ou 198.18.0.0/15 : si le modèle Xray en contient une, le cœur ne démarre pas. Avant la mise à jour, ajoutez-y le chiffrement ou pointez-la vers une adresse privée. Après la mise à jour, chaque administrateur doit se reconnecter une fois.", // hygiene:allow 上游说明里的网段
   "应用自动更新": "Mise à jour automatique",
   "证书到期检查": "Vérification des certificats",
+  "应用健康检查": "Contrôle de santé des applications",
   "自动发起更新没有打开": "Les demandes automatiques ne sont pas activées",
   "所有主机都查不到已安装的应用": "Impossible de lister les applications installées sur un seul hôte",
   "关闭应用自动发起更新": "Demandes de mise à jour automatiques désactivées",

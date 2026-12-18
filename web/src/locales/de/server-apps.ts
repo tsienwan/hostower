@@ -22,6 +22,7 @@ const dict: Record<string, string> = {
     "Der neue Xray-Kern in 3.12 verweigert unverschlüsselte VLESS- oder Trojan-Outbounds zu Adressen wie 100.64.0.0/10 (auch Tailscale-Adressen) oder 198.18.0.0/15: Enthält die Xray-Vorlage einen solchen Outbound, startet der Kern nicht. Fügen Sie vor dem Upgrade Verschlüsselung hinzu oder richten Sie ihn auf eine private Adresse. Nach dem Upgrade muss sich jeder Admin einmal neu anmelden.", // hygiene:allow 上游说明里的网段
   "应用自动更新": "App-Auto-Update",
   "证书到期检查": "Zertifikatsprüfung",
+  "应用健康检查": "App-Health-Check",
   "自动发起更新没有打开": "Automatische Update-Anfragen sind nicht eingeschaltet",
   "所有主机都查不到已安装的应用": "Auf keinem Host ließen sich die installierten Apps abfragen",
   "关闭应用自动发起更新": "Automatische App-Update-Anfragen ausgeschaltet",

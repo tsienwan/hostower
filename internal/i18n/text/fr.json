@@ -93,5 +93,13 @@
   "配对码不对，还可以再试 {n} 次。": "Code d'appairage incorrect. Encore {n} essai(s).",
   "预计周期末": "Prévision en fin de période",
   "，{n} 还在连接": ", {n} en cours de connexion",
-  "，预计 {v}": ", prévision {v}"
+  "，预计 {v}": ", prévision {v}",
+  "应用停止运行：{app}（{host}）": "Application arrêtée : {app} ({host})",
+  "应用在反复重启：{app}（{host}）": "L'application redémarre en boucle : {app} ({host})",
+  "应用健康检查不通过：{app}（{host}）": "Contrôle de santé de l'application en échec : {app} ({host})",
+  "应用的容器不见了：{app}（{host}）": "Les conteneurs de l'application ont disparu : {app} ({host})",
+  "应用恢复正常：{app}（{host}）": "Application revenue à la normale : {app} ({host})",
+  "实例": "Instance",
+  "容器": "Conteneurs",
+  "发现时间": "Constaté le"
 }

@@ -673,6 +673,16 @@ Caddy and certbot normally renew about 30 days before expiry, so a reminder usua
 
 Reminders go to channels subscribed to "Certificate expiring". Existing channels get it ticked on upgrade; when no channel subscribes, the check does not run.
 
+### Will I be notified when an app goes down?
+
+Yes. Every 5 minutes the panel looks at the container apps installed from the app catalog on each host and sends "App not healthy" when a container crashed (exit code other than 0, or 137/143 from being stopped), keeps restarting, fails its own health check, or is gone entirely.
+It only fires after two checks in a row (about 10 minutes) show the problem, so a quick restart or an image pull will not bother you; once it recovers you get "App back to normal".
+
+Not counted as problems: apps you stopped yourself in the panel, the time while a request is running against the app (start/stop, update, settings change, uninstall), old instances already moved to another host, and command-line tools (no long-running container).
+Apps on an offline host are not checked; going offline has its own notification.
+
+Notifications go to channels subscribed to "App not healthy" and "App back to normal". Existing channels get both ticked on upgrade; when no channel subscribes, the check does not run. It only reads container states, never logs or app data.
+
 ### How do I feed the metrics into Prometheus or Grafana?
 
 Go to Settings → Security → Metrics endpoint and click Issue (you verify your identity first), then copy the token and the configuration shown below it into your Prometheus configuration file. The token is shown only once; if you lose it, reissue it and the old one stops working at once.

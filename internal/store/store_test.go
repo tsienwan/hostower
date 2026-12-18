@@ -75,7 +75,7 @@ func TestAppSnippetKinds(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// 回到 v23 再打开一次，让 v24 重新跑。
+	// 回到 v23 再打开一次，让 v24 重新跑（v25 只改通知渠道，这里没有渠道，重跑无妨）。
 	if _, err := db.Exec(fmt.Sprintf("PRAGMA user_version = %d", 23)); err != nil {
 		t.Fatal(err)
 	}

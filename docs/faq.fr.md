@@ -673,6 +673,16 @@ Caddy et certbot renouvellent normalement environ 30 jours avant l'échéance ; 
 
 Les rappels sont envoyés aux canaux abonnés à « Certificat bientôt expiré ». Les canaux existants sont cochés automatiquement lors de la mise à jour ; si aucun canal n'est abonné, la vérification n'a pas lieu.
 
+### Serai-je prévenu si une application tombe ?
+
+Oui. Toutes les 5 minutes, le panneau examine les applications conteneurisées installées depuis le catalogue sur chaque hôte et envoie « Application en panne » quand un conteneur a planté (code de sortie autre que 0, ou 137/143 lors d'un arrêt), redémarre en boucle, échoue à son propre contrôle de santé ou a complètement disparu.
+L'alerte ne part qu'après deux contrôles de suite (environ 10 minutes) montrant le problème : un redémarrage rapide ou le téléchargement d'une image ne vous dérangera pas. Une fois rétablie, vous recevez « Application rétablie ».
+
+Ne comptent pas comme des problèmes : les applications que vous avez arrêtées vous-même dans le panneau, la durée d'une requête en cours sur l'application (démarrage/arrêt, mise à jour, modification des réglages, désinstallation), les anciennes instances déjà déplacées vers un autre hôte et les outils en ligne de commande (pas de conteneur permanent).
+Les applications d'un hôte hors ligne ne sont pas contrôlées ; la mise hors ligne a sa propre notification.
+
+Les notifications vont aux canaux abonnés à « Application en panne » et « Application rétablie ». Les canaux existants sont cochés automatiquement lors de la mise à jour ; si aucun canal n'est abonné, le contrôle n'a pas lieu. Il ne lit que l'état des conteneurs, jamais les journaux ni les données des applications.
+
 ### Comment envoyer les métriques vers Prometheus ou Grafana ?
 
 Allez dans Paramètres → Sécurité → Point d'accès aux métriques et cliquez sur Émettre (après avoir vérifié votre identité), puis copiez le jeton et la configuration affichée en dessous dans le fichier de configuration de Prometheus. Le jeton n'est affiché qu'une fois ; en cas de perte, réémettez-le : l'ancien cesse aussitôt de fonctionner.

@@ -673,6 +673,16 @@ Caddy und certbot erneuern normalerweise etwa 30 Tage vor dem Ablauf. Eine Erinn
 
 Erinnerungen gehen an Kanäle, die „Zertifikat läuft bald ab“ abonniert haben. Bestehende Kanäle erhalten das Häkchen beim Upgrade automatisch; ohne abonnierten Kanal findet keine Prüfung statt.
 
+### Werde ich benachrichtigt, wenn eine App ausfällt?
+
+Ja. Alle 5 Minuten prüft das Panel die aus dem App-Katalog installierten Container-Apps auf jedem Host und meldet „App gestört“, wenn ein Container abgestürzt ist (Exit-Code weder 0 noch 137/143 vom Stoppen), ständig neu startet, seinen eigenen Health-Check nicht besteht oder ganz fehlt.
+Gemeldet wird erst, wenn zwei Prüfungen in Folge (etwa 10 Minuten) das Problem zeigen – ein kurzer Neustart oder ein Image-Download stört also nicht. Ist die App danach wieder in Ordnung, kommt „App wieder normal“.
+
+Nicht als Problem gelten: Apps, die du selbst im Panel gestoppt hast, die Zeit, in der eine Anfrage an der App läuft (Start/Stopp, Update, Einstellungen ändern, Deinstallation), alte Instanzen, die schon auf einen anderen Host umgezogen sind, und Kommandozeilen-Tools (kein dauerhafter Container).
+Apps auf einem Host, der offline ist, werden nicht geprüft; dafür gibt es eine eigene Meldung.
+
+Meldungen gehen an Kanäle, die „App gestört“ und „App wieder normal“ abonniert haben. Bestehende Kanäle erhalten beide Häkchen beim Upgrade automatisch; ohne abonnierten Kanal findet keine Prüfung statt. Gelesen wird nur der Zustand der Container, nie Logs oder App-Daten.
+
 ### Wie bringe ich die Metriken nach Prometheus oder Grafana?
 
 Gehen Sie zu Einstellungen → Sicherheit → Metrik-Endpunkt und klicken Sie auf Ausstellen (zuvor bestätigen Sie Ihre Identität). Übertragen Sie dann das Token und die darunter angezeigte Konfiguration in die Konfigurationsdatei von Prometheus. Das Token wird nur einmal angezeigt; bei Verlust stellen Sie es neu aus, das alte funktioniert dann sofort nicht mehr.

@@ -306,6 +306,11 @@ WHERE json_extract(body, '$.snippet') LIKE 'app:%' AND json_extract(body, '$.int
 UPDATE requests SET body = json_set(body, '$.snippet', 'app-sso:' || substr(json_extract(body, '$.snippet'), 5))
 WHERE json_extract(body, '$.snippet') LIKE 'app:%' AND json_extract(body, '$.intent') LIKE '修改统一登录 %';
 `,
+	// v25：应用健康检查。已有的通知渠道加上“应用不正常”“应用恢复正常”两个新事件。
+	`
+UPDATE notify_channels SET body = json_insert(json_insert(body, '$.events[#]', 'app.down'), '$.events[#]', 'app.recovered')
+WHERE json_type(body, '$.events') = 'array';
+`,
 }
 
 // SchemaVersion 是当前代码认识的结构版本。

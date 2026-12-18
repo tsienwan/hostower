@@ -93,5 +93,13 @@
   "配对码不对，还可以再试 {n} 次。": "Falscher Kopplungscode. Noch {n} Versuch(e).",
   "预计周期末": "Prognose zum Periodenende",
   "，{n} 还在连接": ", {n} verbinden sich",
-  "，预计 {v}": ", Prognose {v}"
+  "，预计 {v}": ", Prognose {v}",
+  "应用停止运行：{app}（{host}）": "App gestoppt: {app} ({host})",
+  "应用在反复重启：{app}（{host}）": "App startet ständig neu: {app} ({host})",
+  "应用健康检查不通过：{app}（{host}）": "Health-Check der App schlägt fehl: {app} ({host})",
+  "应用的容器不见了：{app}（{host}）": "Container der App fehlen: {app} ({host})",
+  "应用恢复正常：{app}（{host}）": "App wieder normal: {app} ({host})",
+  "实例": "Instanz",
+  "容器": "Container",
+  "发现时间": "Festgestellt am"
 }

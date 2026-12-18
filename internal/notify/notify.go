@@ -97,6 +97,8 @@ type Hub struct {
 	trafficSent map[string]bool
 	// resState 是资源告警（磁盘、内存、CPU）的跟踪状态，键是“主机|种类”。
 	resState map[string]*resTrack
+	// appState 是应用健康的跟踪状态，键是“主机/实例”（见 apphealth.go）。
+	appState map[string]*appTrack
 }
 
 type hostTrack struct {
