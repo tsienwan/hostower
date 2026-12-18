@@ -151,10 +151,10 @@ h1, h2, h3, .brand-name, .stat-value, .metric-val { letter-spacing: -0.022em; }
   background: color-mix(in srgb, var(--c) 9%, color-mix(in srgb, var(--surface) 80%, transparent)); border: 1px solid color-mix(in srgb, var(--c) 30%, transparent);
   backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: 0 10px 30px -18px var(--c); transition: transform 0.25s var(--ease), opacity 0.25s, box-shadow 0.25s; }
 .flow-agent:hover, .flow-agent.focus { transform: translateX(3px); box-shadow: 0 10px 34px -12px var(--c); }
-.flow-agent-icon { position: relative; display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 13px;
-  background: linear-gradient(160deg, color-mix(in srgb, var(--c) 26%, var(--surface)), color-mix(in srgb, var(--c) 8%, var(--surface))); }
-.flow-agent-icon .agent-face { width: 28px; height: 28px; font-size: 13px; }
-.flow-agent-icon::after { content: ""; position: absolute; inset: -4px; border-radius: 16px; border: 2px solid var(--c); opacity: 0; }
+/* 官方图标本身就是白色圆形，不再套一层方框；只加一圈很淡的品牌色光晕 */
+.flow-agent-icon { position: relative; display: grid; place-items: center; flex: none; width: 40px; height: 40px; }
+.flow-agent-icon .agent-face { width: 36px; height: 36px; margin: 0; font-size: 15px; box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 22%, transparent), 0 6px 16px -6px var(--c); }
+.flow-agent-icon::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; border: 2px solid var(--c); opacity: 0; }
 .flow-agent.working .flow-agent-icon::after { animation: crew-breathe 1.6s ease-in-out infinite; }
 @keyframes crew-breathe { 0%, 100% { opacity: 0.15; transform: scale(0.96); } 50% { opacity: 0.9; transform: scale(1.05); } }
 .flow-agent-text { display: grid; gap: 1px; min-width: 0; }
@@ -185,10 +185,10 @@ h1, h2, h3, .brand-name, .stat-value, .metric-val { letter-spacing: -0.022em; }
 .fh-name { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 650; color: var(--text); text-decoration: none; }
 .fh-name:hover { color: var(--primary); }
 .fh-crew { display: inline-flex; align-items: center; gap: 4px; flex: none; }
-.fh-face { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 8px; background: color-mix(in srgb, var(--c) 16%, transparent); border: 1px solid color-mix(in srgb, var(--c) 30%, transparent); }
-.fh-face .agent-face { width: 16px; height: 16px; font-size: 9px; }
-.fh-face.working { animation: face-glow 1.6s ease-in-out infinite; border-color: var(--c); }
-@keyframes face-glow { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--c) 0%, transparent); } 50% { box-shadow: 0 0 14px 1px color-mix(in srgb, var(--c) 70%, transparent); } }
+.fh-face { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; }
+.fh-face .agent-face, .fh-face .agent-face.xs { width: 20px; height: 20px; margin: 0; font-size: 9.5px; }
+.fh-face.working { animation: face-glow 1.6s ease-in-out infinite; }
+@keyframes face-glow { 0%, 100% { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--c) 40%, transparent); } 50% { box-shadow: 0 0 0 2px var(--c), 0 0 14px 1px color-mix(in srgb, var(--c) 70%, transparent); } }
 .fh-none { font-size: 11.5px; color: var(--text-3); }
 .fh-gw { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 11px; color: var(--text-2);
   background: color-mix(in srgb, #A855F7 11%, transparent); border: 1px solid color-mix(in srgb, #A855F7 24%, transparent); }
@@ -229,8 +229,8 @@ h1, h2, h3, .brand-name, .stat-value, .metric-val { letter-spacing: -0.022em; }
 /* 任务列表里的助手图标、派任务卡片 */
 .crew-icon { display: grid; place-items: center; border-radius: 16px;
   background: linear-gradient(160deg, color-mix(in srgb, var(--c) 22%, var(--surface)), color-mix(in srgb, var(--c) 6%, var(--surface))); border: 1px solid color-mix(in srgb, var(--c) 35%, transparent); }
-.crew-icon.sm { width: 28px; height: 28px; margin: 0; border-radius: 9px; flex: none; }
-.crew-icon.sm .agent-face { width: 18px; height: 18px; font-size: 10px; }
+.crew-icon.sm { width: 24px; height: 24px; margin: 0; border: 0; border-radius: 50%; background: none; flex: none; }
+.crew-icon.sm .agent-face { width: 24px; height: 24px; margin: 0; font-size: 11px; }
 .composer { border-color: color-mix(in srgb, var(--primary) 22%, var(--border)); background: radial-gradient(90% 60% at 100% 0%, color-mix(in srgb, var(--primary) 7%, transparent), transparent 70%), var(--surface); }
 .crew-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12.5px; color: var(--text-2); }
 .crew-legend span { display: inline-flex; align-items: center; gap: 6px; }
