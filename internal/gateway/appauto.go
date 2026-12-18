@@ -15,7 +15,8 @@ import (
 )
 
 // 应用自动发起更新：定时检查已安装的实例，发现新版本就以“系统”的身份提交更新请求，等人批准。
-// 它不会自己批准任何东西——L1 以上的请求总要有人批准，这条由内核保证，这里也没有办法绕开。
+// 它不会自己批准任何东西。所有者在网页上当场验证后打开“应用更新自动执行”时，内核（kernel/appauto.go）
+// 会对它发起的 L1 请求直接放行；判断全在内核里，这里只能提出请求。
 // 同一个实例的同一个新版本只发起一次：请求还在等批准或执行中就不再提交；被人拒绝过就不再提交；
 // 过期、失败、被取消的，隔一天再提交一次。
 
@@ -29,7 +30,7 @@ const (
 )
 
 // appAutoActor 是自动发起更新时的发起人。它只能发起，不能批准。
-var appAutoActor = kernel.Actor{ID: "system:app-updates", Name: "应用自动更新", Kind: kernel.System, Entry: "schedule"}
+var appAutoActor = kernel.Actor{ID: kernel.AppUpdateActorID, Name: "应用自动更新", Kind: kernel.System, Entry: "schedule"}
 
 type appAutoSent struct {
 	Req string    `json:"req"`
@@ -82,6 +83,19 @@ func (s *Server) RunAppUpdates(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case ev := <-events:
+			// 所有者刚打开“应用更新自动执行”：撤回还在等批准的自动更新请求，马上重新查一次，让它们按新开关提交。
+			if d, _ := ev.Data.(map[string]any); ev.Type == "system" && d["appAuto"] == true {
+				if n := s.withdrawPending(ctx); n > 0 {
+					s.Log.Info("撤回了等批准的自动更新请求，按新开关重新提交", "requests", n)
+				}
+				s.appAuto.mu.Lock()
+				on := s.appAuto.enabled
+				s.appAuto.mu.Unlock()
+				if on {
+					s.autoUpdateOnce(ctx)
+				}
+				continue
+			}
 			// 人手动更新（或做了别的改动）之后，还在等批准的自动更新请求可能已经用不着了：撤回它，免得批准一个已经完成的更新。
 			if r, _ := ev.Data.(*kernel.Request); ev.Type == "request" && s.touchesPendingAuto(r) {
 				if n := s.withdrawStale(ctx); n > 0 {
@@ -245,6 +259,24 @@ func (s *Server) withdrawStale(ctx context.Context) int {
 	return n
 }
 
+// withdrawPending 撤回所有还在等批准的自动更新请求，并忘掉它们，下一次检查会重新提交。返回撤回了几个。
+func (s *Server) withdrawPending(ctx context.Context) int {
+	n := 0
+	for id, keys := range s.pendingAuto() {
+		if _, err := s.Kernel.Cancel(ctx, id, appAutoActor); err != nil {
+			s.Log.Warn("撤回等批准的自动更新请求失败", "request", id, "err", err)
+			continue
+		}
+		s.appAuto.mu.Lock()
+		for _, key := range keys {
+			delete(s.appAuto.sent, key)
+		}
+		s.appAuto.mu.Unlock()
+		n++
+	}
+	return n
+}
+
 // touchesPendingAuto 判断一个刚执行成功的请求是不是动过还有自动更新请求在等批准的主机。
 func (s *Server) touchesPendingAuto(r *kernel.Request) bool {
 	if r == nil || r.State != kernel.StateDone || r.Actor.ID == appAutoActor.ID {
@@ -362,7 +394,7 @@ func (s *Server) appAutoStatus(w http.ResponseWriter, r *http.Request) {
 	aa := s.appAuto
 	aa.mu.Lock()
 	defer aa.mu.Unlock()
-	out := map[string]any{"enabled": aa.enabled, "running": aa.running, "intervalHours": int(appAutoEvery / time.Hour), "submitted": aa.submitted}
+	out := map[string]any{"enabled": aa.enabled, "running": aa.running, "intervalHours": int(appAutoEvery / time.Hour), "submitted": aa.submitted, "exec": s.Kernel.AppAuto()}
 	if !aa.lastRun.IsZero() {
 		out["lastRun"] = aa.lastRun.UnixMilli()
 	}
@@ -397,6 +429,24 @@ func (s *Server) appAutoSet(w http.ResponseWriter, r *http.Request) {
 	s.appAuto.mu.Unlock()
 	if in.Enabled && !was {
 		s.kickAppAuto()
+	}
+	s.appAutoStatus(w, r)
+}
+
+// appAutoExec 打开或关闭“应用更新自动执行”：和档位一样，只有所有者能在当场验证之后改（内核再核对一遍）。
+func (s *Server) appAutoExec(w http.ResponseWriter, r *http.Request) {
+	if !ownerOnly(w, r) || !s.requireVerified(w, r) {
+		return
+	}
+	var in struct {
+		On bool `json:"on"`
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	if err := s.Kernel.SetAppAuto(r.Context(), actor(sessionOf(r)), in.On); err != nil {
+		fail(w, err)
+		return
 	}
 	s.appAutoStatus(w, r)
 }

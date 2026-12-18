@@ -3,8 +3,9 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowRightLeft, ArrowUpCircle, Bot, Box, Ellipsis, Eye, Package, Play, RefreshCw, RotateCw, Search, ExternalLink, Globe, KeyRound, Link2, Rocket, Settings2, ShieldCheck, Square, Trash2, TriangleAlert } from "lucide-react";
 import { api, isCliApp, type Req, type AIConfig, type AppAutoStatus, type AppActionName, type AppInstalled, type AppItem, type AppPlanResult, type HostApps, type Preview } from "../api";
-import { fail, useRequestFinished, useStore } from "../store";
-import { Empty, Modal, ago } from "../ui";
+import { fail, toast, useRequestFinished, useStore } from "../store";
+import { Empty, Modal, ago, stamp } from "../ui";
+import { VerifyCancelled, withVerify } from "../verify";
 import { Select } from "../controls";
 import { PreviewPanel } from "../shared";
 import { AppMigrateDialog } from "./AppMigrate";
@@ -281,7 +282,10 @@ function UninstallDialog({ count, compose, onClose, onSubmit }: { count: number;
   );
 }
 
-/** 自动发起更新：发现新版本时以系统身份提交更新请求，照常等人批准。 */
+/**
+ * 自动发起更新：发现新版本时以系统身份提交更新请求，照常等人批准。
+ * 打开“应用更新自动执行”后，内核对其中 L1 的请求直接放行（kernel/appauto.go）；开关要当场验证。
+ */
 function AutoUpdateCard({ onChecked }: { onChecked: () => void }) {
   const t = useT();
   const owner = useStore((s) => s.boot?.user?.role === "owner");
@@ -313,7 +317,7 @@ function AutoUpdateCard({ onChecked }: { onChecked: () => void }) {
         <div className="setting-row">
           <div>
             <div className="setting-name">{t("自动发起更新")}</div>
-            <div className="setting-desc">{t("每 {n} 小时检查一次已安装的应用。发现新版本时以“应用自动更新”的身份提交更新请求，照常要你批准才会执行，不会自己更新；你拒绝过的版本不再提醒。", { n: st.intervalHours })}</div>
+            <div className="setting-desc">{t("每 {n} 小时检查一次已安装的应用。发现新版本时以“应用自动更新”的身份提交更新请求；你拒绝过的版本不再提醒。", { n: st.intervalHours })}</div>
             {st.enabled && (
               <div className="hint" style={{ marginTop: 4 }}>
                 {st.running || waitSince !== null ? t("正在检查…") : st.lastRun ? t("上次检查：{when}，提交了 {n} 个更新请求。", { when: ago(st.lastRun), n: st.submitted }) : t("还没有检查过：打开后两分钟内会查第一次。")}
@@ -327,6 +331,26 @@ function AutoUpdateCard({ onChecked }: { onChecked: () => void }) {
               disabled={!owner || busy} title={owner ? undefined : t("只有所有者能修改")} onClick={() => { const on = !st.enabled, since = st.lastRun ?? 0; act(() => api.setAppAuto(on)).then((ok) => ok && on && setWaitSince(since)); }}><span /></button>
           </div>
         </div>
+        {st.enabled && (
+          <div className="setting-row" style={{ marginTop: 12 }}>
+            <div>
+              <div className="setting-name">{t("应用更新自动执行")}</div>
+              <div className="setting-desc">{t("打开后，自动发起的更新请求只要是 L1 就直接执行，不用再批准；L2 及以上、你自己发起的安装、更新、卸载照常要批准。关着时照常等你批准。在审计里记为“应用更新自动执行”。")}</div>
+              {st.exec.on && st.exec.by && <div className="hint" style={{ marginTop: 4 }}>{t("{by} 于 {at} 打开", { by: st.exec.by, at: stamp(st.exec.at!) })}</div>}
+            </div>
+            <button role="switch" aria-checked={st.exec.on} aria-label={t("应用更新自动执行")} className={"switch" + (st.exec.on ? " on" : "")}
+              disabled={!owner || busy} title={owner ? undefined : t("只有所有者能修改")} onClick={async () => {
+                const on = !st.exec.on, since = st.lastRun ?? 0;
+                setBusy(true);
+                try {
+                  const r = await withVerify(() => api.setAppAutoExec(on));
+                  setSt(r);
+                  toast(on ? t("已打开应用更新自动执行") : t("已关闭应用更新自动执行"));
+                  if (on) setWaitSince(since);
+                } catch (e) { if (!(e instanceof VerifyCancelled)) fail(e); } finally { setBusy(false); }
+              }}><span /></button>
+          </div>
+        )}
       </div>
     </div>
   );

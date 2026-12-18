@@ -64,6 +64,8 @@ type Kernel struct {
 	tierMu      sync.RWMutex
 	agentAuto   atomic.Pointer[AgentAutoSetting]
 	agentAutoMu sync.Mutex
+	appAuto     atomic.Pointer[AppAutoSetting]
+	appAutoMu   sync.Mutex
 	tierDefault TierSetting
 	tierHosts   map[string]TierSetting
 	// 定时任务（见 schedule.go）。
@@ -104,6 +106,7 @@ func New(cfg Config, db *sql.DB, engine *risk.Engine, log *audit.Log, execs exec
 		k.auditRoutine.Store(true)
 	}
 	k.loadAgentAuto()
+	k.loadAppAuto()
 	if err := k.loadTiers(); err != nil {
 		return nil, err
 	}
@@ -497,6 +500,19 @@ func (k *Kernel) admit(ctx context.Context, r *Request) (*Request, error) {
 				now := time.Now()
 				r.DecidedAt = &now
 				r.Approvals = append(r.Approvals, Approval{By: AgentApprover, At: now, Policy: text})
+				byPolicy = true
+			}
+		}
+	}
+
+	// 按“应用更新自动执行”放行：先写 approval.app_update，写不进审计就照常等人批。
+	if !byPolicy {
+		if text, ok := k.appRelease(r); ok {
+			if _, err := k.audit.Append(ctx, audit.Entry{Type: "approval.app_update", Actor: r.Actor.Name, Approver: AppApprover, Entry: r.Actor.Entry,
+				RequestID: r.ID, Level: r.Level.String(), Message: "按应用更新自动执行放行", Detail: map[string]any{"digest": r.Digest, "policy": text}}); err == nil {
+				now := time.Now()
+				r.DecidedAt = &now
+				r.Approvals = append(r.Approvals, Approval{By: AppApprover, At: now, Policy: text})
 				byPolicy = true
 			}
 		}

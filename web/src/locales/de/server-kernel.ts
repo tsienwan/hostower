@@ -1,5 +1,10 @@
 // Deutsches Wörterbuch für Servermeldungen: Kernel, Einstufung, Audit, Executor, Messwerte. Die Schlüssel sind die chinesischen Originaltexte des Servers; Schlüssel mit {a} sind Vorlagen.
 const dict: Record<string, string> = {
+  "打开应用更新自动执行：应用自动更新发起的 L1 更新请求不再等人批准": "Automatische App-Updates aktiviert: L1-Update-Anfragen des App-Auto-Updates warten nicht mehr auf Genehmigung",
+  "关闭应用更新自动执行": "Automatische App-Updates deaktiviert",
+  "按应用更新自动执行放行": "Freigegeben durch automatische App-Updates",
+  "应用更新自动执行由 {a} 于 {b} UTC 打开": "Automatische App-Updates wurden von {a} am {b} UTC aktiviert",
+  "应用更新自动执行": "App-Updates automatisch ausführen",
   "打开增强采集自动更新：面板更新采集程序时不再等人批准":
     "Collector-Auto-Update eingeschaltet: Das Panel wartet beim Aktualisieren des Collectors nicht mehr auf Genehmigung",
   "关闭增强采集自动更新":
