@@ -4,6 +4,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.24.2
+
+### Improvements
+
+- **SOCKS5 proxy** can rely on the source address alone: with the source-ip authentication it needs no password and only lets the IP or network in “Allowed address” connect, so the proxy URL carries no credentials, which suits programs that only accept such URLs (such as Lumibox's egress proxy). With password authentication you can also limit the source address. The image moves to 1.1.0, and installed proxies show an update.
+
 ## v0.24.1
 
 ### Improvements
