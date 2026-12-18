@@ -4,6 +4,13 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.24.7
+
+### Fixes
+
+- On iPhone, iPad and Mac, button icons and labels line up: the plus in "Add host" sat a little high, while labels and status badges such as "Running" sat a little low.
+- On phones, icon-only buttons are round with the icon centered: "Open panel", "Getting started" and similar buttons on the Apps page were slightly tall with the icon off-center, and the delete button on the speed test page is no longer squeezed in tight spots.
+
 ## v0.24.6
 
 ### Fixes
