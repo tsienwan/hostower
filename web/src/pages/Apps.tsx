@@ -40,13 +40,19 @@ export function AppsPage() {
     setSp({ tab: "catalog" }, { replace: true });
   }, [wantInstall, byName]); // eslint-disable-line react-hooks/exhaustive-deps
   // 在应用页上等到安装完成（批准后回到这一页，或者别处批准的）：切到“已安装”，打开它的上手指南。
-  // 刚回到这一页时请求可能已经结束了，所以第一次也看一下刚结束不久的；每个请求只打开一次。
+  // 只认两种“刚装好”：在这一页上亲眼看着它从未结束变成结束；或者它刚结束不久（刚回到这一页时可能已经结束了）。
+  // 之前没见过的请求不算刚结束：页面重新加载、请求列表还没取回来、断线重连后整份重取时，列表里早就装好的请求都是“没见过”的，
+  // 把它们当成刚装好会让人一点开应用页就莫名弹出上手指南。每个请求只打开一次。
   const reqs = useStore((s) => s.requests);
   const seenReqs = useRef<Map<string, string> | null>(null);
   useEffect(() => {
     const prev = seenReqs.current;
     seenReqs.current = new Map(reqs.map((r) => [r.id, r.state]));
-    const fresh = (r: Req) => prev ? prev.get(r.id) !== "done" : !!r.finishedAt && Date.now() - Date.parse(r.finishedAt) < 90_000;
+    const recent = (r: Req) => !!r.finishedAt && Date.now() - Date.parse(r.finishedAt) < 90_000;
+    const fresh = (r: Req) => {
+      const was = prev?.get(r.id);
+      return was !== undefined ? was !== "done" : recent(r);
+    };
     // 意图是服务端的固定写法（internal/gateway/apps.go 的 appInstall）。
     const r = reqs.find((x) => x.state === "done" && x.snippet?.startsWith("app:") && x.intent.includes("安装应用 ") && fresh(x) && !guidedReqs.has(x.id));
     const tg = r?.targets.find((x) => x.state === "ok");
