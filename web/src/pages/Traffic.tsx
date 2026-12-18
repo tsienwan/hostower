@@ -46,7 +46,7 @@ export function NetCell({ q, rx, tx }: { q?: QuotaStatus; rx: string; tx: string
     <div className="usage net-cell" title={q ? t("本周期流量 {used} / {limit}，还剩 {days} 天", { used: quotaBytes(q.used, q), limit: quotaBytes(q.limit, q), days: q.daysLeft.toFixed(1) }) : undefined}>
       <div className="net-rates num"><span><i>↓ </i>{rx}</span><span><i>↑ </i>{tx}</span></div>
       <div className="meter-track" style={q ? undefined : { visibility: "hidden" }}>{q && <div className={`meter-fill ${tone}`} style={{ width: `${v}%` }} />}</div>
-      {q && <div className="net-quota num"><b className={tone}>{pctText(q.pct)}</b><span>{quotaBytes(q.limit, q)}</span></div>}
+      {q && <div className="net-quota num"><b className={tone}>{pctText(q.pct)}</b><span>{quotaBytes(q.used, q).replace(/ \S+$/, "")} / {quotaBytes(q.limit, q)}</span></div>}
     </div>
   );
 }
@@ -58,8 +58,10 @@ export function QuotaMini({ q }: { q: QuotaStatus }) {
   const v = Math.max(0, Math.min(100, q.pct));
   return (
     <div className="usage quota-mini" title={t("本周期流量 {used} / {limit}，还剩 {days} 天", { used: quotaBytes(q.used, q), limit: quotaBytes(q.limit, q), days: q.daysLeft.toFixed(1) })}>
-      <div className="usage-top"><b className={tone}>{pctText(q.pct)}</b><span>{quotaBytes(q.limit, q)}</span></div>
+      {/* 写出计入配额的用量：配额只算出站（或取较大值）时，它和旁边的“合计”不一样，百分比按的是它。 */}
+      <div className="usage-top"><b className={tone}>{pctText(q.pct)}</b><span>{quotaBytes(q.used, q).replace(/ \S+$/, "")} / {quotaBytes(q.limit, q)}</span></div>
       <div className="meter-track"><div className={`meter-fill ${tone}`} style={{ width: `${v}%` }} /></div>
+      <div className="quota-mode">{t("计入配额：{mode}", { mode: t(modeNames[q.mode]) })}</div>
     </div>
   );
 }

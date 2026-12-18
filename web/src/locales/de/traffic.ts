@@ -55,6 +55,7 @@ const dict: Record<string, string> = {
   "按当前速度到周期末会超出配额，每周期一次": "Beim aktuellen Tempo wird das Kontingent bis zum Periodenende überschritten; einmal pro Zeitraum",
   "设置流量配额": "Traffic-Kontingent festlegen",
   "取消流量配额": "Traffic-Kontingent entfernen",
+  "计入配额：{mode}": "Gezählt: {mode}",
 };
 
 export default dict;

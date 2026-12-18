@@ -300,6 +300,8 @@
 .quota-facts { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12.5px; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .quota-facts b { color: var(--text); font-weight: 560; margin-left: 4px; }
 .quota-mini { min-width: 96px; margin-top: 4px; }
+/* 配额按什么算（仅出站、入站 + 出站……）：写在细条下面，和旁边的“合计”对得上 */
+.quota-mini .quota-mode { margin-top: 4px; font-size: 11px; line-height: 1.3; color: var(--text-3); }
 .traffic-chart { display: flex; flex-direction: column; gap: 6px; }
 .traffic-chart svg { display: block; }
 /* 总览的流量排行：主机一列和上面主机表的一样宽，两张表的第二列从同一条线开始。 */

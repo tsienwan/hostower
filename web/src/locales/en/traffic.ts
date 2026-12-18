@@ -55,6 +55,7 @@ const dict: Record<string, string> = {
   "按当前速度到周期末会超出配额，每周期一次": "At the current rate the quota will be exceeded by the end of the period; once per period",
   "设置流量配额": "Set traffic quota",
   "取消流量配额": "Remove traffic quota",
+  "计入配额：{mode}": "Counted: {mode}",
 };
 
 export default dict;
