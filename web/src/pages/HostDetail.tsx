@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { askConfirm } from "../dialogs";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ChevronDown, ChevronRight, CornerLeftUp, Cpu, Gauge, Download, File, Folder, FolderSearch, HardDrive, MemoryStick, Pencil, RefreshCw, Search, Server, ShieldAlert, SquareTerminal, Trash2, TriangleAlert, Upload } from "lucide-react";
+import { ChevronDown, ChevronRight, CornerLeftUp, Cpu, Gauge, Download, File, Folder, FolderSearch, HardDrive, MemoryStick, Pencil, RefreshCw, Search, Server, Settings2, ShieldAlert, SquareTerminal, Trash2, TriangleAlert, Upload } from "lucide-react";
 import { api, type ContainerStat, type FileEntry, type Hardware, type ProcStat, type Req, type Retention, type Sample, type SpeedConfig } from "../api";
 import { cached, remember } from "../cache";
 import { backAfterApproval, fail, onHost, refreshHosts, toast, useRequestFinished, useStore } from "../store";
@@ -632,8 +632,13 @@ function ProcessCard({ host, executor, agent, procs, online }: { host: string; e
         <span className="grow" />
         {agent && jobBtn}
         {agent && !job && outdated && bundled && <button className="btn sm" disabled={busy} onClick={() => act("install")}><Download />{t("更新到 {v}", { v: version ?? "" })}</button>}
-        {agent && <Link className="btn ghost sm" to="/settings?tab=security#agent-auto" title={t("面板更新以后要不要自动把这里的采集程序换成新版、不用再批准")}>{t("自动更新设置")}</Link>}
-        {agent && !job && <button className="btn ghost sm" disabled={busy} onClick={() => act("remove")} title={t("删掉主机上的采集程序，回到内置脚本")}>{t("卸载")}</button>}
+        {/* 两个次要操作放在一组里，不会一个在上一行、一个被挤到下一行；手机上“自动更新设置”只留图标 */}
+        {agent && (
+          <span className="row" style={{ gap: 6, flex: "none" }}>
+            <Link className="btn ghost sm" to="/settings?tab=security#agent-auto" title={t("面板更新以后要不要自动把这里的采集程序换成新版、不用再批准")} aria-label={t("自动更新设置")}><Settings2 /><span className="hide-sm">{t("自动更新设置")}</span></Link>
+            {!job && <button className="btn ghost sm" disabled={busy} onClick={() => act("remove")} title={t("删掉主机上的采集程序，回到内置脚本")}>{t("卸载")}</button>}
+          </span>
+        )}
       </div>
       {!open ? null : agent ? (
         procs.length === 0 ? <div className="empty sm"><span>{t("正在收集数据…")}</span></div> : (
