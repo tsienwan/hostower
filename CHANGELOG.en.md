@@ -4,6 +4,18 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.24.8
+
+### New
+
+- The Agents page is now a dispatch flow: the tower, each assistant and the hosts sit in three columns joined by curves, so you can see at a glance which assistants are on which host. While something runs, sparks travel along the curves to the busy hosts; hover (or tap on a phone) an assistant or host to light up only its connections. Each host shows its status, assistants, gateways and CPU, and assistants installed outside the app catalog are recognized too.
+
+### Improvements
+
+- The quota cell in the traffic ranking shows "used / limit" and how the quota is counted (outbound only, inbound + outbound, ...), so it matches the "Total" next to it; the network cell in the overview host table shows used / limit too.
+- Narrow screens: the "Reload config file" button in Settings and the task buttons no longer get their labels cut off, the top bar wraps when space runs out, and "Auto-update settings" and "Uninstall" on the host page's process card are no longer split across two lines.
+- Lumibox in the app catalog is now 0.1.35: tapping an input on a phone no longer zooms the page in.
+
 ## v0.24.7
 
 ### Fixes
