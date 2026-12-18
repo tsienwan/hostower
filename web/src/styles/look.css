@@ -226,7 +226,7 @@ h1, h2, h3, .brand-name, .stat-value, .metric-val { letter-spacing: -0.022em; }
 .wire-glow { opacity: 0.06; } /* 不用模糊滤镜：正好水平的线外框高度为 0，带滤镜会整条不画 */
 .wire.ok .wire-line { stroke-dasharray: none; }
 .wire.waiting .wire-line { opacity: 0.7; stroke-dasharray: 4 5; }
-.wire.off .wire-line { opacity: 0.18; stroke-dasharray: 2 5; }
+.wire.off .wire-line { opacity: 0.35; stroke-dasharray: 2 5; }
 .wire.off .wire-glow { opacity: 0; }
 .wire.active .wire-line { opacity: 1; stroke-dasharray: 10 8; animation: wire-run 0.8s linear infinite; }
 .wire.active .wire-glow { opacity: 0.35; }
