@@ -228,7 +228,8 @@ function CrewFlow({ crews }: { crews: Record<string, HostCrew> }) {
         <div className="flow-col tower-col">
           <div className={"flow-tower" + (busy ? " on" : "")} data-node="tower">
             <span className="tower-ring" /><span className="tower-ring r2" />
-            <svg viewBox="0 0 64 64" className="tower-icon" aria-hidden="true">
+            {/* 塔身和海浪的中心在 (30, 29.5)，灯光往右伸出去；画布挪一下，让塔身落在正中 */}
+            <svg viewBox="-2 -2.5 64 64" className="tower-icon" aria-hidden="true">
               <path d="M39 21 62 11v20z" fill="var(--warn)" opacity=".85" className="tower-lamp" />
               <path d="M24 17 32 9l8 8z M26 19h12l3 24H23z" fill="var(--text)" />
               <path d="M9 47.5c5-4 9-4 14 0s9 4 14 0 9-4 14 0" fill="none" stroke="var(--accent)" strokeWidth="4" strokeLinecap="round" />

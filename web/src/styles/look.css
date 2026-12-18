@@ -123,7 +123,13 @@ h1, h2, h3, .brand-name, .stat-value, .metric-val { letter-spacing: -0.022em; }
 
 .flow-stage { position: relative; display: grid; grid-template-columns: 110px minmax(150px, 210px) minmax(0, 600px); justify-content: center; column-gap: clamp(48px, 9vw, 130px); align-items: center; }
 /* 手机上主机列很长：塔台和助手靠上，曲线往下展开 */
-@media (max-width: 760px) { .flow-stage { grid-template-columns: 44px 48px minmax(0, 1fr); column-gap: 34px; align-items: start; } .tower-col { margin-top: 26px; } .agent-col { margin-top: 8px; } }
+@media (max-width: 760px) {
+  /* 主机列占两行；塔台和助手都在第一行里垂直居中，彼此对齐，又都靠上 */
+  .flow-stage { grid-template-columns: 48px 48px minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: 32px; }
+  .tower-col { grid-column: 1; grid-row: 1; align-self: center; }
+  .agent-col { grid-column: 2; grid-row: 1; align-self: center; padding: 10px 0; }
+  .host-col { grid-column: 3; grid-row: 1 / span 2; align-self: start; }
+}
 .flow-wires { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 0; }
 .flow-col { position: relative; z-index: 1; display: flex; flex-direction: column; }
 .tower-col { align-items: center; gap: 10px; }
@@ -163,10 +169,12 @@ h1, h2, h3, .brand-name, .stat-value, .metric-val { letter-spacing: -0.022em; }
 .flow-agent-n { margin-left: auto; padding: 1px 7px; border-radius: 999px; font-size: 11.5px; font-weight: 650; background: color-mix(in srgb, var(--text) 8%, transparent); }
 .flow-agent.ghost { filter: grayscale(1); opacity: 0.45; }
 @media (max-width: 760px) {
-  .flow-agent { padding: 4px; border-radius: 14px; }
+  /* 手机上只剩图标：不再套胶囊的框和底色 */
+  .flow-agent { padding: 2px; border-radius: 50%; border-color: transparent; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .flow-agent:hover, .flow-agent.focus { transform: none; box-shadow: none; }
   .flow-agent-text { display: none; }
   .flow-agent-icon { width: 40px; height: 40px; }
-  .flow-agent-n { position: absolute; right: -7px; top: -7px; margin: 0; padding: 0 5px; font-size: 10.5px; background: var(--text); color: var(--bg); }
+  .flow-agent-n { position: absolute; right: -6px; top: -5px; margin: 0; padding: 0 5px; font-size: 10.5px; background: var(--text); color: var(--bg); }
 }
 
 /* 主机：一行一台，左边的圆点是曲线落脚的地方 */
