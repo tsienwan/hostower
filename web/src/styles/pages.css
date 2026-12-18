@@ -187,6 +187,13 @@
 @container (max-width: 1180px) {
   .app-table .act-label { display: none; }
   .app-table td.act-slot .btn.sm:has(.act-label) { width: 28px; padding: 0; justify-content: center; }
+  /* 文字藏起来以后它就是只有图标的按钮：图标不再为了和文字对齐往上挪。 */
+  .app-table td.act-slot .btn.sm:has(.act-label) > svg { translate: none; }
+}
+/* 手机上按钮加高到 30 像素，宽度跟着加，保持正圆；空格子也一样宽，列才对得齐。 */
+@media (max-width: 760px) {
+  .app-table td.act-slot .btn.sm:has(.act-label) { width: 30px; }
+  .app-table td.act-slot:empty::after { width: 30px; }
 }
 .app-table .menu-item.narrow-only { display: none; }
 /* 再窄：更新、启停、重启三格也收进“更多”菜单。 */

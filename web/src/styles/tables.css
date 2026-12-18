@@ -21,11 +21,23 @@
    中文字体的上下留白不对称，按正文的行高排会显得偏上；行高设为 1，交给 flex 居中。 */
 .tag, .badge, .chip, .pager-num, .btn { line-height: 1; }
 /* 量出来文字框上面比下面少 1.5 像素：把内容往下挪一点，让它在胶囊里看起来正好居中。 */
-.tag, .badge, .pager-num { padding-top: 1.5px; }
+/* 这几处微调是按面板自带的 Noto Sans SC 量的。苹果设备用系统的苹方，字形本来就居中，
+   再挪就会让字偏下、图标偏上，所以只在非苹果设备上生效（data-platform 在 main.tsx 里设）。 */
+:root:not([data-platform="apple"]) :is(.tag, .badge, .pager-num) { padding-top: 1.5px; }
 /* 按钮同理：中文字形的墨迹比行框中心偏上约 1.75 像素，图标却正好居中，两者并排时字显得比图标高。
    把文字往下挪 1 像素、图标往上挪回一点，让两者和按钮的中线对齐。只有图标的按钮不动。 */
-.btn.btn:not(.icon) { padding-top: 2px; }
-.btn.btn:not(.icon) > svg { translate: 0 -1.5px; }
+:root:not([data-platform="apple"]) .btn.btn:not(.icon) { padding-top: 2px; }
+:root:not([data-platform="apple"]) .btn.btn:not(.icon) > svg { translate: 0 -1.5px; }
+/* 只放图标的按钮是正圆，排在挤的地方也不被压扁。手机上按钮整体加高了（方便点），宽度跟着加到一样。 */
+.btn.icon { flex: none; }
+@media (max-width: 760px) {
+  .btn.icon { width: 38px; }
+  .btn.icon.sm { width: 30px; }
+  /* “图标 + 只在宽屏显示的文字”的按钮，在手机上只剩图标：同样是正圆，图标居中。 */
+  .btn:has(> svg:first-child + .hide-sm:last-child) { width: 38px; padding: 0; flex: none; }
+  .btn.sm:has(> svg:first-child + .hide-sm:last-child) { width: 30px; }
+  .btn:has(> svg:first-child + .hide-sm:last-child) > svg { translate: none; }
+}
 
 /* ---------- 文件预览 ---------- */
 .seg { display: inline-flex; padding: 2px; gap: 2px; border-radius: 9px; background: color-mix(in srgb, var(--text) 6%, transparent); }
