@@ -66,15 +66,16 @@ const dict: Record<string, string> = {
   "一致": "Concordante",
   "不一致": "Discordante",
   "IP 信息库说的位置和 AI 服务当成的区不一样时（比如 IP 在新加坡、服务当成香港），常常会被当成不支持的地区。": "Quand la localisation donnée par les bases d’IP diffère de la région perçue par un service d’IA (par exemple IP à Singapour, mais service qui voit Hong Kong), l’hôte est souvent traité comme situé dans une région non prise en charge.",
-  "未知": "Inconnu",
   "正在思考": "Réfléchit",
   "经由 {host} 的 {gateway}": "via {gateway} sur {host}",
-  "装一个": "En installer un",
   "个助手": "assistants",
-  "分布在 {crewed} 台主机上（共 {hosts} 台）": "sur {crewed} hôtes sur {hosts}",
   "没有进行中的操作": "Aucune opération en cours",
-  "离线，查不到装了哪些助手": "Hors ligne — impossible de savoir quels assistants sont installés",
-  "还没有助手": "Aucun assistant pour l’instant",
+  "台主机上有助手": "hôtes ont des assistants",
+  "塔台": "Tour",
+  "查不到": "Inconnu",
+  "没有助手": "Aucun assistant",
+  "还没装": "Non installé",
+  "鼠标停在助手或主机上，只看和它有关的连线": "Survolez un assistant ou un hôte pour ne voir que ses connexions",
 };
 
 export default dict;

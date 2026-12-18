@@ -66,15 +66,16 @@ const dict: Record<string, string> = {
   "一致": "Match",
   "不一致": "Mismatch",
   "IP 信息库说的位置和 AI 服务当成的区不一样时（比如 IP 在新加坡、服务当成香港），常常会被当成不支持的地区。": "When the location reported by IP databases differs from the region an AI service thinks the host is in (e.g. the IP is in Singapore but the service sees Hong Kong), it is often treated as an unsupported region.",
-  "未知": "Unknown",
   "正在思考": "Thinking",
   "经由 {host} 的 {gateway}": "via {gateway} on {host}",
-  "装一个": "Install one",
   "个助手": "assistants",
-  "分布在 {crewed} 台主机上（共 {hosts} 台）": "on {crewed} of {hosts} hosts",
   "没有进行中的操作": "Nothing running right now",
-  "离线，查不到装了哪些助手": "Offline — can't tell which assistants are installed",
-  "还没有助手": "No assistants yet",
+  "台主机上有助手": "hosts have assistants",
+  "塔台": "Tower",
+  "查不到": "Unknown",
+  "没有助手": "No assistants",
+  "还没装": "Not installed",
+  "鼠标停在助手或主机上，只看和它有关的连线": "Hover an assistant or host to see only its connections",
 };
 
 export default dict;

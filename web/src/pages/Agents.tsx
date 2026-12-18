@@ -1,7 +1,7 @@
 // Agent 协作：把同一个任务派给多台主机上的 AI 编程助手，并排看结果，再让其中一个汇总；
 // 上面的协作图实时画出塔台和各台主机之间正在发生的事（下发命令、分发文件、助手在思考、助手经由哪台网关调模型）。
 // 这一页没有自己的执行通道：派发和汇总都是请求，判级、审批、审计照常；图上的东西全部来自已有的数据。
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Bot, Check, ChevronDown, ChevronUp, Columns3, Eye, Network, Play, Sigma, TriangleAlert } from "lucide-react";
 import { api, type AppInstalled, type AppItem, type EnvTool, type HostApps, type HostEnv, type HostTools, type Preview, type Req } from "../api";
@@ -100,84 +100,12 @@ function modelRoute(h: { name: string }, a: HostCrew["agents"][number], hosts: {
 
 type CSSVars = React.CSSProperties & Record<`--${string}`, string | number>;
 
-/** 协作星图：塔台在中间，各家助手在内圈，主机在外圈，一起慢慢公转。
- *  连线是“塔台 → 助手 → 装了它的主机”，光点沿着连线来回跑——它们在互相传话。
- *  有操作在进行时转得更快、光点换成这次操作的颜色，塔台往外发脉冲，正在干活的助手和主机亮起来。 */
-type OrbitHost = { name: string; state: string; ids: string[] };
-function CrewOrbit({ ids, hosts, busyIds, kind }: { ids: AgentID[]; hosts: OrbitHost[]; busyIds: Set<string>; kind?: ReturnType<typeof flowKind> }) {
-  const logos = useContext(Logos);
-  // 一个助手都还没装时，把能派任务的几家画成灰色的占位。
-  const ghost = ids.length === 0;
-  const shown = ghost ? agents.filter((a) => a.task).map((a) => a.id) : ids;
-  const C = 150, R = 66, RH = 128;
-  const ring = (n: number, r: number, off = 0) => Array.from({ length: n }, (_, i) => {
-    const a = -Math.PI / 2 + off + (i * 2 * Math.PI) / Math.max(1, n);
-    return { x: +(C + Math.cos(a) * r).toFixed(1), y: +(C + Math.sin(a) * r).toFixed(1) };
-  });
-  const at = ring(shown.length, R);
-  const hat = ring(hosts.length, RH, Math.PI / Math.max(2, hosts.length));
-  // 传话的路线：塔台到每个助手；助手到装了它的每台主机。
-  const routes: { d: string; hot: boolean; c?: string }[] = [];
-  at.forEach((p, i) => routes.push({ d: `M${C},${C} L${p.x},${p.y}`, hot: busyIds.has(shown[i]) }));
-  hosts.forEach((h, j) => h.ids.forEach((id) => {
-    const i = shown.indexOf(id as AgentID);
-    if (i < 0) return;
-    routes.push({ d: `M${at[i].x},${at[i].y} L${hat[j].x},${hat[j].y}`, hot: h.state === "active", c: agents.find((g) => g.id === id)?.color });
-  }));
-  return (
-    <svg className={"orbit" + (busyIds.size || kind ? " busy" : "") + (ghost ? " ghost" : "") + (kind ? " " + kind : "")} viewBox="0 0 300 300" aria-hidden="true">
-      <defs>
-        <radialGradient id="orbit-core"><stop offset="0%" stopColor="var(--primary)" stopOpacity="0.55" /><stop offset="100%" stopColor="var(--primary)" stopOpacity="0" /></radialGradient>
-      </defs>
-      <circle cx={C} cy={C} r={R} className="orbit-ring" />
-      <circle cx={C} cy={C} r={RH} className="orbit-ring faint" />
-      {kind && [0, 1, 2].map((k) => <circle key={k} cx={C} cy={C} r="30" className="orbit-pulse" style={{ animationDelay: `${k * 0.7}s` }} />)}
-      <g className="orbit-spin">
-        {routes.map((r, i) => (
-          <g key={i} className={r.hot ? "hot" : undefined}>
-            <path id={`orbit-route-${i}`} d={r.d} className="orbit-route" style={r.c ? { stroke: `color-mix(in srgb, ${r.c} 28%, transparent)` } : undefined} />
-            {!ghost && (r.hot ? [0, 1, 2] : [0]).map((k) => (
-              <circle key={k} r={r.hot ? 2.8 : 2} className="orbit-spark" style={r.c && !kind ? { fill: r.c } : undefined}>
-                <animateMotion dur={`${(r.hot ? 1.2 : 3) + (i % 4) * 0.45}s`} begin={`${k * 0.5 + (i % 7) * 0.41}s`} repeatCount="indefinite" keyPoints={(i + k) % 2 ? "1;0" : "0;1"} keyTimes="0;1" calcMode="linear"><mpath href={`#orbit-route-${i}`} /></animateMotion>
-              </circle>
-            ))}
-          </g>
-        ))}
-        {hosts.map((h, j) => (
-          <g key={h.name} className={"orbit-host " + h.state} transform={`translate(${hat[j].x},${hat[j].y})`}>
-            <title>{h.name}</title>
-            {h.state === "active" && <circle r="6" className="orbit-host-ping" />}
-            <circle r={h.ids.length ? 5.5 : 4} className="orbit-host-dot" />
-          </g>
-        ))}
-        {shown.map((id, i) => {
-          const meta = agents.find((g) => g.id === id)!;
-          const logo = meta.app ? logos[meta.app] : undefined;
-          const p = at[i];
-          return (
-            <g key={id} className={"orbit-agent" + (busyIds.has(id) ? " working" : "")} transform={`translate(${p.x},${p.y})`}>
-              {/* 反着转，抵消公转，图标始终正着 */}
-              <g className="orbit-upright">
-                <circle r="24" className="orbit-halo" style={{ stroke: meta.color }} />
-                <circle r="18" fill={logo ? "#fff" : meta.color} className="orbit-badge" style={{ filter: `drop-shadow(0 0 8px ${meta.color})` }} />
-                {logo ? <image href={logo} x="-11" y="-11" width="22" height="22" /> : <text y="5" className="orbit-letter">{meta.letter}</text>}
-              </g>
-            </g>
-          );
-        })}
-      </g>
-      <circle cx={C} cy={C} r="44" fill="url(#orbit-core)" className="orbit-glow" />
-      <circle cx={C} cy={C} r="26" className="orbit-tower" />
-      <g transform={`translate(${C - 16},${C - 18}) scale(0.5)`}>
-        <path d="M39 21 62 11v20z" fill="var(--warn)" opacity=".8" className="orbit-lamp" />
-        <path d="M24 17 32 9l8 8z M26 19h12l3 24H23z" fill="var(--text)" />
-        <path d="M9 47.5c5-4 9-4 14 0s9 4 14 0 9-4 14 0" fill="none" stroke="var(--accent)" strokeWidth="4" strokeLinecap="round" />
-      </g>
-    </svg>
-  );
-}
-
-function CrewBoard({ crews }: { crews: Record<string, HostCrew> }) {
+/** 调度流向图：左边是塔台（这个面板），中间是各家助手，右边是主机。
+ *  曲线从塔台流向助手、再从助手流向装了它的每台主机；线的颜色是助手的品牌色，粗细跟着它装在几台主机上。
+ *  有操作在进行时，光点沿着曲线流向正在干活的主机；鼠标停在（手机上点一下）助手或主机上，只亮出和它有关的线。
+ *  节点是普通的 HTML，曲线按节点的实际位置画在下面一层 SVG 里，窄屏一样对得上。 */
+type Route = { key: string; d: string; from: string; to: string; color: string; width: number; state: string };
+function CrewFlow({ crews }: { crews: Record<string, HostCrew> }) {
   const t = useT();
   const hosts = useStore((s) => s.hosts);
   const requests = useStore((s) => s.requests);
@@ -194,101 +122,159 @@ function CrewBoard({ crews }: { crews: Record<string, HostCrew> }) {
     }
   }
   const busy = running.length > 0;
+  const stateOf = (h: (typeof hosts)[number]) => (h.status.known && !h.status.online ? "off" : flows.has(h.name) ? "active" : pending.has(h.name) ? "waiting" : h.status.online ? "ok" : "off");
   const counts = agents.map((a) => ({ a, n: hosts.filter((h) => crews[h.name]?.agents.some((x) => x.id === a.id)).length })).filter((x) => x.n > 0);
-  const crewed = hosts.filter((h) => crews[h.name]?.agents.length).length;
-  const total = counts.reduce((n, c) => n + c.n, 0);
-  // 极光的颜色跟着已经部署的助手走；一个都没有时用主色。
-  const glow = counts.length ? counts.map((c) => c.a.color) : ["var(--primary)"];
+  const ghost = counts.length === 0;
+  const column = ghost ? agents.filter((a) => a.task).map((a) => ({ a, n: 0 })) : counts;
   const working = new Set([...busyAgents.values()].flatMap((x) => [...x]));
-  const kind = running.length ? flowKind(running[0]) : undefined;
+  // 主机排序：正在干活的、等批准的、有助手的、没助手的、离线的。
+  const rank = { active: 0, waiting: 1, ok: 2, off: 4 } as Record<string, number>;
+  const rows = hosts.map((h) => ({ h, state: stateOf(h), crew: crews[h.name] }))
+    .sort((x, y) => (rank[x.state] + (x.crew?.agents.length ? 0 : 1)) - (rank[y.state] + (y.crew?.agents.length ? 0 : 1)) || x.h.name.localeCompare(y.h.name));
+  const total = counts.reduce((n, c) => n + c.n, 0);
+  const crewed = hosts.filter((h) => crews[h.name]?.agents.length).length;
+
+  const wrap = useRef<HTMLDivElement>(null);
+  const [routes, setRoutes] = useState<Route[]>([]);
+  const [focus, setFocus] = useState<string | null>(null); // "a:claude" 或 "h:api-1"
+  // 拓扑一变（主机、助手、状态）就重新量一次节点位置；尺寸变了也重新量。
+  const shape = rows.map((r) => r.h.name + ":" + r.state + ":" + (r.crew?.agents.map((a) => a.id).join("+") ?? "")).join("|") + "#" + column.map((c) => c.a.id + c.n).join(",");
+  useLayoutEffect(() => {
+    const el = wrap.current;
+    if (!el) return;
+    const calc = () => {
+      const box = el.getBoundingClientRect();
+      const at = new Map<string, DOMRect>();
+      el.querySelectorAll<HTMLElement>("[data-node]").forEach((n) => at.set(n.dataset.node!, n.getBoundingClientRect()));
+      const right = (k: string) => { const r = at.get(k)!; return [r.right - box.left, r.top + r.height / 2 - box.top]; };
+      const left = (k: string) => { const r = at.get(k)!; return [r.left - box.left, r.top + r.height / 2 - box.top]; };
+      const curve = ([x1, y1]: number[], [x2, y2]: number[]) => { const m = (x2 - x1) * 0.55; return `M${x1.toFixed(1)},${y1.toFixed(1)} C${(x1 + m).toFixed(1)},${y1.toFixed(1)} ${(x2 - m).toFixed(1)},${y2.toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}`; };
+      const out: Route[] = [];
+      if (!at.has("tower")) return;
+      for (const { a, n } of column) {
+        const k = "a:" + a.id;
+        if (!at.has(k)) continue;
+        const hot = rows.some((r) => r.state === "active" && busyAgents.get(r.h.name)?.has(a.id));
+        out.push({ key: "t-" + a.id, d: curve(right("tower"), left(k)), from: "tower", to: k, color: a.color, width: ghost ? 1 : Math.min(7, 1.5 + n * 0.6), state: hot ? "active" : ghost ? "off" : "ok" });
+      }
+      for (const { h, state, crew } of rows) {
+        const hk = "h:" + h.name;
+        if (!at.has(hk)) continue;
+        for (const x of crew?.agents ?? []) {
+          const meta = agents.find((g) => g.id === x.id);
+          const ak = "a:" + x.id;
+          if (!meta || !at.has(ak)) continue;
+          const st = state === "active" && !busyAgents.get(h.name)?.has(x.id) && busyAgents.has(h.name) ? "ok" : state;
+          out.push({ key: h.name + "-" + x.id, d: curve(right(ak), left(hk)), from: ak, to: hk, color: meta.color, width: 1.6, state: st });
+        }
+      }
+      setRoutes(out);
+    };
+    calc();
+    // 节点换了位置（比如窄屏样式让塔台和助手靠上）但外框大小没变时也要重画，所以每一列都盯着。
+    const ro = new ResizeObserver(calc);
+    ro.observe(el);
+    el.querySelectorAll(".flow-col").forEach((c) => ro.observe(c));
+    window.addEventListener("resize", calc);
+    return () => { ro.disconnect(); window.removeEventListener("resize", calc); };
+  }, [shape]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (hosts.length === 0) return <Empty icon={<Bot />} title={t("还没有主机")} />;
+  // 聚焦时和它有关的节点：助手 → 它所在的主机；主机 → 它上面的助手。
+  const lit = (k: string) => {
+    if (!focus) return true;
+    if (k === focus || k === "tower") return true;
+    return routes.some((r) => (r.from === focus && r.to === k) || (r.to === focus && r.from === k));
+  };
+  const routeLit = (r: Route) => !focus || r.from === focus || r.to === focus || (focus.startsWith("a:") && r.to === focus) || (focus.startsWith("h:") && r.from === "tower" && routes.some((x) => x.to === focus && x.from === r.to));
+  // 鼠标停上去就聚焦；触屏上点一下切换（触屏不看悬停，免得“停上去”和“点一下”互相抵消）。
+  const hover = (k: string) => ({
+    onPointerEnter: (e: React.PointerEvent) => { if (e.pointerType === "mouse") setFocus(k); },
+    onPointerLeave: (e: React.PointerEvent) => { if (e.pointerType === "mouse") setFocus(null); },
+    onPointerDown: (e: React.PointerEvent) => { if (e.pointerType !== "mouse") setFocus((f) => (f === k ? null : k)); },
+  });
   return (
-    <div className={"board" + (busy ? " busy" : "")}>
-      <div className="board-hero">
-        <div className="aurora" aria-hidden="true">
-          {[0, 1, 2].map((i) => <i key={i} style={{ "--c": glow[i % glow.length], "--i": i } as CSSVars} />)}
-        </div>
-        <div className="hero-main">
-          <div className="hero-figure"><span className="hero-num num">{total}</span><span className="hero-unit">{t("个助手")}</span></div>
-          <div className="hero-sub">{t("分布在 {crewed} 台主机上（共 {hosts} 台）", { crewed, hosts: hosts.length })}</div>
-          <div className={"hero-live" + (busy ? " on" : "")}><i />{busy ? t("{n} 个操作进行中", { n: running.length }) : t("没有进行中的操作")}</div>
-          {counts.length > 0 && (
-            <div className="hero-types">
-              {counts.map(({ a, n }) => (
-                <div key={a.id} className="type-chip" style={{ "--c": a.color } as CSSVars}>
-                  <AgentFace id={a.id} /><span>{a.title}</span><b className="num">{n}</b>
-                </div>
+    <div className={"flow" + (busy ? " busy" : "") + (focus ? " focusing" : "")}>
+      <div className="flow-head">
+        <div className="flow-stat"><b className="num">{total}</b><span>{t("个助手")}</span></div>
+        <div className="flow-stat"><b className="num">{crewed}<i>/{hosts.length}</i></b><span>{t("台主机上有助手")}</span></div>
+        <div className={"flow-live" + (busy ? " on" : "")}><i />{busy ? t("{n} 个操作进行中", { n: running.length }) : t("没有进行中的操作")}</div>
+        <span className="grow" />
+        {running.slice(0, 2).map((r) => (
+          <Link key={r.id} className="flow-op" to={`/requests/${r.id}`}><i className={"lg-packet " + flowKind(r)} /><span>{ts(r.intent)}</span></Link>
+        ))}
+      </div>
+      <div className="flow-stage" ref={wrap}>
+        <svg className="flow-wires" aria-hidden="true">
+          <defs>
+            {routes.filter((r) => r.from === "tower").map((r) => (
+              <linearGradient key={r.key} id={"fg-" + r.key} gradientUnits="objectBoundingBox" x1="0" x2="1" y1="0" y2="0">
+                <stop offset="0%" stopColor="var(--primary)" /><stop offset="100%" stopColor={r.color} />
+              </linearGradient>
+            ))}
+          </defs>
+          {routes.map((r, i) => (
+            <g key={r.key} className={"wire " + r.state + (routeLit(r) ? "" : " dim")}>
+              <path d={r.d} className="wire-glow" style={{ stroke: r.from === "tower" ? `url(#fg-${r.key})` : r.color, strokeWidth: r.width + 6 }} />
+              <path d={r.d} className="wire-line" style={{ stroke: r.from === "tower" ? `url(#fg-${r.key})` : r.color, strokeWidth: r.width }} />
+              {r.state !== "off" && (r.state === "active" ? [0, 1, 2] : [0]).map((k) => (
+                <circle key={k} r={r.state === "active" ? 3.2 : 2} className="wire-spark" style={{ fill: r.color, color: r.color }}>
+                  <animateMotion path={r.d} dur={r.state === "active" ? "1.4s" : `${4 + (i % 5) * 0.7}s`} begin={`${k * 0.47 + (r.state === "active" ? 0 : (i % 9) * 0.6)}s`} repeatCount="indefinite" />
+                </circle>
               ))}
-            </div>
-          )}
-          {running.slice(0, 3).map((r) => (
-            <Link key={r.id} className="hero-op" to={`/requests/${r.id}`}>
-              <i className={"lg-packet " + flowKind(r)} /><span className="hero-op-text">{ts(r.intent)}</span>
-              <span className="muted mono">{r.targets.filter((tg) => tg.state === "running").map((tg) => tg.host).join(t("、"))}</span>
-            </Link>
+            </g>
+          ))}
+        </svg>
+        <div className="flow-col tower-col">
+          <div className={"flow-tower" + (busy ? " on" : "")} data-node="tower">
+            <span className="tower-ring" /><span className="tower-ring r2" />
+            <svg viewBox="0 0 64 64" className="tower-icon" aria-hidden="true">
+              <path d="M39 21 62 11v20z" fill="var(--warn)" opacity=".85" className="tower-lamp" />
+              <path d="M24 17 32 9l8 8z M26 19h12l3 24H23z" fill="var(--text)" />
+              <path d="M9 47.5c5-4 9-4 14 0s9 4 14 0 9-4 14 0" fill="none" stroke="var(--accent)" strokeWidth="4" strokeLinecap="round" />
+            </svg>
+          </div>
+          <span className="flow-cap">{t("塔台")}</span>
+        </div>
+        <div className="flow-col agent-col">
+          {column.map(({ a, n }) => (
+            <button key={a.id} type="button" data-node={"a:" + a.id} className={"flow-agent" + (working.has(a.id) ? " working" : "") + (ghost ? " ghost" : "") + (lit("a:" + a.id) ? "" : " dim") + (focus === "a:" + a.id ? " focus" : "")}
+              style={{ "--c": a.color } as CSSVars} {...hover("a:" + a.id)} title={a.title}>
+              <span className="flow-agent-icon"><AgentFace id={a.id} /></span>
+              <span className="flow-agent-text"><b>{a.title}</b><small>{ghost ? t("还没装") : working.has(a.id) ? <span className="shimmer">{t("正在思考")}</span> : t("{n} 台主机", { n })}</small></span>
+              {!ghost && <span className="flow-agent-n num">{n}</span>}
+            </button>
           ))}
         </div>
-        <CrewOrbit ids={counts.map((c) => c.a.id)} busyIds={working} kind={kind}
-          hosts={hosts.map((h) => ({ name: h.name, ids: crews[h.name]?.agents.map((a) => a.id) ?? [],
-            state: h.status.known && !h.status.online ? "off" : flows.has(h.name) ? "active" : pending.has(h.name) ? "waiting" : h.status.online ? "ok" : "off" }))} />
-      </div>
-      <div className="board-grid">
-        {hosts.map((h, n) => {
-          const crew = crews[h.name];
-          const off = h.status.known && !h.status.online;
-          const waiting = pending.has(h.name);
-          const here = flows.get(h.name) ?? [];
-          const cpu = off || !h.status.online ? undefined : h.status.latest?.cpu;
-          const load = cpu === undefined ? "" : cpu >= 90 ? "crit" : cpu >= 70 ? "warn" : "";
-          const [state, label] = off ? ["off", t("离线")] : here.length ? ["active", t("执行中")] : waiting ? ["waiting", t("等待批准")] : h.status.online ? ["ok", t("在线")] : ["off", t("未知")];
-          const doing = busyAgents.get(h.name);
-          return (
-            <div key={h.name} className={"tile " + state} style={{ "--n": n } as CSSVars}>
-              <div className="tile-head">
-                <Link className="tile-name mono" to={`/hosts/${encodeURIComponent(h.name)}`}>{h.name}</Link>
+        <div className="flow-col host-col">
+          {rows.map(({ h, state, crew }) => {
+            const k = "h:" + h.name;
+            const cpu = state === "off" ? undefined : h.status.latest?.cpu;
+            const label = { off: t("离线"), active: t("执行中"), waiting: t("等待批准"), ok: t("在线") }[state];
+            const doing = busyAgents.get(h.name);
+            const gws = crew?.gateways ?? [];
+            return (
+              <div key={h.name} data-node={k} className={"flow-host " + state + (crew?.agents.length ? "" : " bare") + (lit(k) ? "" : " dim") + (focus === k ? " focus" : "")} {...hover(k)}>
+                <span className="fh-dot" aria-hidden="true" />
+                <Link className="fh-name mono" to={`/hosts/${encodeURIComponent(h.name)}`} onClick={(e) => e.stopPropagation()}>{h.name}</Link>
+                <span className="fh-crew">
+                  {crew?.agents.map((x) => {
+                    const meta = agents.find((g) => g.id === x.id);
+                    if (!meta) return null;
+                    const route = modelRoute(h, x, hosts, crews);
+                    const tip = [meta.title, x.version, x.model, route && t("经由 {host} 的 {gateway}", { host: route.host, gateway: route.gateway })].filter(Boolean).join(" · ");
+                    return <span key={x.id} className={"fh-face" + (doing?.has(x.id) ? " working" : "")} style={{ "--c": meta.color } as CSSVars} title={tip}><AgentFace id={x.id} size="xs" /></span>;
+                  })}
+                  {!crew?.agents.length && <span className="fh-none">{state === "off" || !crew ? t("查不到") : t("没有助手")}</span>}
+                </span>
+                {gws.map((g) => <span key={g.instance} className={"fh-gw hide-sm" + (g.running ? "" : " off")} title={(gateways[g.app]?.title ?? g.app) + " · " + g.instance}><Network />{gateways[g.app]?.title ?? g.app}</span>)}
                 <span className="grow" />
-                {cpu !== undefined && <span className="tile-cpu mono">CPU {Math.round(cpu)}%</span>}
-                <span className={"pill " + state}><i />{label}</span>
+                {cpu !== undefined && <span className="fh-cpu mono hide-sm" title="CPU"><i style={{ width: `${Math.min(100, Math.max(3, cpu))}%` }} className={cpu >= 90 ? "crit" : cpu >= 70 ? "warn" : ""} />{Math.round(cpu)}%</span>}
+                <span className={"fh-state " + state}>{label}</span>
               </div>
-              <div className="tile-crew">
-                {crew?.agents.length ? crew.agents.map((a) => {
-                  const meta = agents.find((g) => g.id === a.id)!;
-                  const thinking = doing?.has(a.id);
-                  const route = modelRoute(h, a, hosts, crews);
-                  return (
-                    <div key={a.id} className={"crew" + (thinking ? " thinking" : "")} title={[meta.title, a.version, a.model].filter(Boolean).join(" · ")}>
-                      <span className="crew-icon" style={{ "--c": meta.color } as CSSVars}><AgentFace id={a.id} /></span>
-                      <span className="crew-name">{meta.title}</span>
-                      <span className="crew-sub">{thinking ? <span className="shimmer">{t("正在思考")}</span> : a.version ?? ""}</span>
-                      {a.model && <span className="crew-route mono">{a.model}</span>}
-                      {route && <span className="crew-route">{t("经由 {host} 的 {gateway}", { host: route.host, gateway: route.gateway })}</span>}
-                    </div>
-                  );
-                }) : (
-                  <div className="crew-empty">
-                    {off || !crew ? t("离线，查不到装了哪些助手") : <>{t("还没有助手")}<Link to="/apps?tab=catalog">{t("装一个")}</Link></>}
-                  </div>
-                )}
-              </div>
-              {here.length > 0 && (
-                <div className="tile-ops">
-                  {here.slice(0, 2).map((f) => <Link key={f.id} className="tile-op" to={`/requests/${f.id}`}><i className={"lg-packet " + f.kind} /><span>{f.label}</span></Link>)}
-                </div>
-              )}
-              {(crew?.gateways.length ?? 0) > 0 && (
-                <div className="tile-gw">
-                  {crew!.gateways.map((g) => (
-                    <span key={g.instance} className={"gw-chip" + (g.running ? "" : " off")} title={(gateways[g.app]?.title ?? g.app) + " · " + g.instance + " · " + (g.running ? t("运行中") : t("已停止"))}>
-                      <Network />{gateways[g.app]?.title ?? g.app}{g.port ? <span className="mono">:{g.port}</span> : null}
-                    </span>
-                  ))}
-                </div>
-              )}
-              {cpu !== undefined && <div className="tile-load" aria-hidden="true"><i className={load} style={{ width: `${Math.min(100, Math.max(2, cpu))}%` }} /></div>}
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
       </div>
       <div className="crew-legend">
         <span><i className="lg-packet agent" />{t("Agent 任务")}</span>
@@ -296,6 +282,7 @@ function CrewBoard({ crews }: { crews: Record<string, HostCrew> }) {
         <span><i className="lg-packet app" />{t("安装应用")}</span>
         <span><i className="lg-packet cmd" />{t("其他命令")}</span>
         <span><Network className="lg-gw" />{t("网关")}</span>
+        <span className="hide-sm">{t("鼠标停在助手或主机上，只看和它有关的连线")}</span>
       </div>
       <div className="hint">{t("token 用量和花费在网关自己的管理界面里看：让各台主机上的助手都经由同一台 LiteLLM 或 New API，就能按密钥、按模型统计。")}</div>
     </div>
@@ -536,7 +523,7 @@ export function AgentsPage() {
       <div className="content">
         <div className="page">
           <p className="lede">{t("把同一个任务交给多台主机上的 AI 编程助手，并排比较它们的结论，再让其中一个汇总。上面的协作图实时显示塔台在给哪台主机下发什么、哪个助手正在思考、助手经由哪台网关调用模型。")}</p>
-          <CrewBoard crews={crews} />
+          <CrewFlow crews={crews} />
           <TaskForm crews={crews} />
           <div className="card timeline">
             <div className="card-head"><h2>{t("最近的 Agent 任务")}</h2><span className="muted num">{tasks.length || ""}</span></div>
