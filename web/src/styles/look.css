@@ -98,6 +98,8 @@ h1, h2, h3, .brand-name, .stat-value, .metric-val { letter-spacing: -0.022em; }
 .crew-scroll { overflow-x: auto; overscroll-behavior-x: contain; }
 /* 最大按原尺寸（1000 宽）显示、居中：宽屏上不跟着放大，图标和字保持正常大小；窄屏照常缩小，再窄就横向滚动。 */
 .crew-map { width: 100%; max-width: 1000px; min-width: 680px; margin: 0 auto; height: auto; display: block; overflow: visible; }
+/* 手机上的竖排：按容器宽度缩放，不再要求最小宽度。 */
+.crew-map.narrow { min-width: 0; max-width: 460px; }
 .crew-edge { fill: none; stroke: color-mix(in srgb, var(--text) 14%, transparent); stroke-width: 1.5; }
 .crew-edge.active { stroke: color-mix(in srgb, var(--primary) 55%, transparent); stroke-width: 2; stroke-dasharray: 6 6; animation: crew-dash 0.9s linear infinite; }
 .crew-edge.off { stroke-dasharray: 2 6; opacity: 0.5; }
@@ -349,7 +351,8 @@ h1, h2, h3, .brand-name, .stat-value, .metric-val { letter-spacing: -0.022em; }
 .side-foot { border-top: 1px solid var(--line); }
 
 /* 顶栏：半透明，内容从下面滚过时有一点毛玻璃感 */
-.topbar { height: 60px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 78%, transparent); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); z-index: 5; }
+/* 按钮多、窗口又不够宽时换到第二行，不挤掉按钮上的字，也不伸出右边。 */
+.topbar { height: auto; min-height: 60px; flex-wrap: wrap; row-gap: 8px; padding-top: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 78%, transparent); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); z-index: 5; }
 .topbar::after { display: none; }
 .topbar h1 { font-size: 20px; font-weight: 650; }
 /* 手机上顶栏放不下时换行：上面那条固定高度会把换下来的按钮挤到页面内容上，这里放开；

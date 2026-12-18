@@ -1,7 +1,7 @@
 // Agent 协作：把同一个任务派给多台主机上的 AI 编程助手，并排看结果，再让其中一个汇总；
 // 上面的协作图实时画出塔台和各台主机之间正在发生的事（下发命令、分发文件、助手在思考、助手经由哪台网关调模型）。
 // 这一页没有自己的执行通道：派发和汇总都是请求，判级、审批、审计照常；图上的东西全部来自已有的数据。
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Bot, Check, ChevronDown, ChevronUp, Columns3, Eye, Play, Sigma, TriangleAlert } from "lucide-react";
 import { api, type AppInstalled, type AppItem, type HostApps, type HostEnv, type Preview, type Req } from "../api";
@@ -94,7 +94,30 @@ function useReducedMotion() {
 
 // ---------- 协作图 ----------
 
-const W = 1000, H = 560, CX = W / 2, CY = H / 2;
+// 两种排法：宽屏是横着的椭圆；手机上换成竖着的椭圆，整张图放得下，不用左右滑动找塔台。
+const layouts = {
+  wide: { W: 1000, H: 560, rx: 390, ry: 200 },
+  narrow: { W: 420, H: 620, rx: 148, ry: 235 },
+};
+// 容器比这窄就用竖排：横排的图最窄 680 像素（look.css 的 .crew-map），再窄字就看不清了。
+const narrowBelow = 680;
+// 从椭圆顶端起，沿着椭圆走过全长的 frac（0–1）时对应的参数角（从顶端算起）。
+function arcAngle(rx: number, ry: number, frac: number) {
+  const steps = 360;
+  const seg = (k: number) => {
+    const a0 = (k * 2 * Math.PI) / steps - Math.PI / 2, a1 = ((k + 1) * 2 * Math.PI) / steps - Math.PI / 2;
+    return Math.hypot(Math.cos(a1) * rx - Math.cos(a0) * rx, Math.sin(a1) * ry - Math.sin(a0) * ry);
+  };
+  let total = 0;
+  for (let k = 0; k < steps; k++) total += seg(k);
+  let goal = total * frac, k = 0;
+  for (; k < steps; k++) {
+    const s = seg(k);
+    if (goal <= s) return ((k + goal / s) * 2 * Math.PI) / steps;
+    goal -= s;
+  }
+  return 2 * Math.PI;
+}
 // 主机画成圆：R 是圆的半径，RING 是外面那圈负载环的半径。
 const R = 26, RING = R + 6, RING_LEN = 2 * Math.PI * RING;
 // 助手排在圆的右侧、网关排在左侧（角度，度）。
@@ -106,12 +129,25 @@ function CrewMap({ crews }: { crews: Record<string, HostCrew> }) {
   const hosts = useStore((s) => s.hosts);
   const requests = useStore((s) => s.requests);
   const reduced = useReducedMotion();
+  const wrap = useRef<HTMLDivElement>(null);
+  const [narrow, setNarrow] = useState(() => window.innerWidth < narrowBelow);
+  const hasHosts = hosts.length > 0;
+  useEffect(() => {
+    const el = wrap.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setNarrow(el.clientWidth < narrowBelow));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [hasHosts]); // 没有主机时不画图，主机到了以后再开始量
+  const { W, H, rx, ry } = layouts[narrow ? "narrow" : "wide"];
+  const CX = W / 2, CY = H / 2;
   const shown = hosts.slice(0, 14);
   const n = shown.length;
   // 主机排在一个椭圆上；只有一两台时也别挤在一边。
+  // 竖排的椭圆上下两头弯得急，按角度等分会让那里的主机挤成一团，所以按弧长等分。
   const pos = (i: number) => {
-    const a = -Math.PI / 2 + (i * 2 * Math.PI) / Math.max(n, 3);
-    return { x: CX + Math.cos(a) * 390, y: CY + Math.sin(a) * 200 };
+    const a = (narrow ? arcAngle(rx, ry, i / Math.max(n, 3)) : (i * 2 * Math.PI) / Math.max(n, 3)) - Math.PI / 2;
+    return { x: CX + Math.cos(a) * rx, y: CY + Math.sin(a) * ry };
   };
   const at = new Map(shown.map((h, i) => [h.name, pos(i)]));
   const running = requests.filter((r) => r.state === "running");
@@ -145,10 +181,9 @@ function CrewMap({ crews }: { crews: Record<string, HostCrew> }) {
 
   if (n === 0) return <Empty icon={<Bot />} title={t("还没有主机")} />;
   return (
-    <div className="crew-wrap">
-      {/* 窄屏上图不缩到看不清：保持最小宽度，左右滑动看。 */}
+    <div className="crew-wrap" ref={wrap}>
       <div className="crew-scroll">
-      <svg className={"crew-map" + (reduced ? " still" : "")} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t("协作图：塔台、主机和它们之间正在发生的事")}>
+      <svg className={"crew-map" + (narrow ? " narrow" : "") + (reduced ? " still" : "")} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t("协作图：塔台、主机和它们之间正在发生的事")}>
         <defs>
           <radialGradient id="crew-glow"><stop offset="0%" stopColor="var(--primary)" stopOpacity="0.35" /><stop offset="100%" stopColor="var(--primary)" stopOpacity="0" /></radialGradient>
         </defs>
@@ -348,8 +383,8 @@ function TaskForm({ crews }: { crews: Record<string, HostCrew> }) {
           </span></div>
         )}
         {preview && <PreviewPanel preview={preview} />}
-        <div className="row">
-          <span className="muted" style={{ fontSize: 12.5 }}>{t("提交后变成一个请求，批准后才会运行；每台主机的输出实时显示在请求页上。")}</span>
+        <div className="row wrap" style={{ gap: "8px 10px" }}>
+          <span className="muted" style={{ fontSize: 12.5, flex: "1 1 240px" }}>{t("提交后变成一个请求，批准后才会运行；每台主机的输出实时显示在请求页上。")}</span>
           <span className="grow" />
           <button className="btn" disabled={!ready} onClick={check}><Eye />{t("预览判级")}</button>
           <button className="btn primary" disabled={!ready} onClick={submit}><Play />{t("提交任务")}</button>

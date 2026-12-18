@@ -77,9 +77,10 @@ export function SettingsPage() {
                       <dt>{t("许可证")}</dt><dd>GNU AGPL-3.0{boot.source && <> · <a href={boot.source} target="_blank" rel="noreferrer noopener" style={{ color: "var(--accent)" }}>{t("源代码")}</a></>}<div className="hint">{t("Hostower 名称和图标是项目的商标（™），改版后再发布请换名字和图标，见仓库里的 TRADEMARKS.md。")}</div></dd>
                       <dt>{t("清单")}</dt><dd>{sys ? t("{hosts} 台主机 · {groups} 个分组 · {snippets} 个 Snippet", { hosts: sys.hosts, groups: sys.groups, snippets: sys.snippets }) : "—"}</dd>
                     </dl>
-                    <div className="row" style={{ marginTop: 16 }}>
-                      <button className="btn sm" disabled={busy} onClick={() => act(async () => { await api.reload(); await refreshHosts(); }, t("配置已重新加载"))}><RefreshCw />{t("重新加载配置文件")}</button>
-                      <span className="muted" style={{ fontSize: 12.5 }}>{t("主机清单和 Snippet 文件改动后点这里；规则包只在启动时加载。")}</span>
+                    {/* 按钮保持完整宽度；说明放不下时换到按钮下面，不去挤按钮。 */}
+                    <div className="row wrap" style={{ marginTop: 16, gap: "8px 12px" }}>
+                      <button className="btn sm" style={{ flex: "none" }} disabled={busy} onClick={() => act(async () => { await api.reload(); await refreshHosts(); }, t("配置已重新加载"))}><RefreshCw />{t("重新加载配置文件")}</button>
+                      <span className="muted" style={{ fontSize: 12.5, flex: "1 1 240px" }}>{t("主机清单和 Snippet 文件改动后点这里；规则包只在启动时加载。")}</span>
                     </div>
                   </div>
                 </div>

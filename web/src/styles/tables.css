@@ -28,6 +28,8 @@
    把文字往下挪 1 像素、图标往上挪回一点，让两者和按钮的中线对齐。只有图标的按钮不动。 */
 :root:not([data-platform="apple"]) .btn.btn:not(.icon) { padding-top: 2px; }
 :root:not([data-platform="apple"]) .btn.btn:not(.icon) > svg { translate: 0 -1.5px; }
+/* 按钮在一行里不被挤窄：它的文字不换行，挤窄了只会被截掉。放不下时由所在的行换行。 */
+.btn { flex-shrink: 0; }
 /* 只放图标的按钮是正圆，排在挤的地方也不被压扁。手机上按钮整体加高了（方便点），宽度跟着加到一样。 */
 .btn.icon { flex: none; }
 @media (max-width: 760px) {
