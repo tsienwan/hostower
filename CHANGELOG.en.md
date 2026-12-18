@@ -4,6 +4,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.24.5
+
+### Improvements
+
+- Lumibox in the app catalog moves to 0.1.32: a new phone layout with a bottom tab bar (Files, Tasks, Shares, Me), a floating button for New and Upload, bottom-sheet menus and long-press to select; the desktop layout is unchanged.
+
 ## v0.24.4
 
 ### New
