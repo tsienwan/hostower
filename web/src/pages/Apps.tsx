@@ -53,8 +53,8 @@ export function AppsPage() {
       const was = prev?.get(r.id);
       return was !== undefined ? was !== "done" : recent(r);
     };
-    // 意图是服务端的固定写法（internal/gateway/apps.go 的 appInstall）。
-    const r = reqs.find((x) => x.state === "done" && x.snippet?.startsWith("app:") && x.intent.includes("安装应用 ") && fresh(x) && !guidedReqs.has(x.id));
+    // 来源标记“app:”只用在安装上（服务端 internal/gateway/apps.go 的 appInstall；修改设置是 app-config:、统一登录是 app-sso:）。
+    const r = reqs.find((x) => x.state === "done" && x.snippet?.startsWith("app:") && fresh(x) && !guidedReqs.has(x.id));
     const tg = r?.targets.find((x) => x.state === "ok");
     if (!r || !tg) return;
     guidedReqs.add(r.id);

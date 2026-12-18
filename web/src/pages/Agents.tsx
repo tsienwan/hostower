@@ -87,7 +87,7 @@ const isAgentReq = (r: Req) => agentRe.test(r.snippet ?? "");
 function flowKind(r: Req): "agent" | "file" | "app" | "cmd" {
   if (isAgentReq(r)) return "agent";
   if (r.input?.kind === "upload" || r.kind === "file.write") return "file";
-  if (r.snippet?.startsWith("app:")) return "app";
+  if (/^app(-config|-sso)?:/.test(r.snippet ?? "")) return "app";
   return "cmd";
 }
 

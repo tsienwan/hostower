@@ -294,6 +294,7 @@ func (s *Server) appInstall(w http.ResponseWriter, r *http.Request) {
 		}
 		return "在 " + strconv.Itoa(n) + " 台主机上安装应用 " + a.Title + "（" + version + "）"
 	}
+	// 来源标记“app:”只用在安装上（修改设置是 app-config:，统一登录是 app-sso:），页面靠它认出刚装好的应用、带人去上手指南。
 	s.submitPlan(w, r, plan, in.Preview, in.Strategy, intent, "app:"+a.Name+"@"+a.Version)
 }
 
@@ -672,7 +673,7 @@ func (s *Server) appConfigure(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	intent := func(int) string { return "修改应用实例 " + in.Instance + " 的设置" }
-	s.submitPlanNotes(w, r, []plannedTarget{pt}, in.Preview, kernel.Strategy{}, intent, "app:"+a.Name+"@"+a.Version, notes)
+	s.submitPlanNotes(w, r, []plannedTarget{pt}, in.Preview, kernel.Strategy{}, intent, "app-config:"+a.Name+"@"+a.Version, notes)
 }
 
 // configureSiteNotes 在“修改设置”改了应用的监听地址或端口时，查这台主机上转发到它的站点：改完以后连不上的列出来，
@@ -801,7 +802,7 @@ func (s *Server) appSSO(w http.ResponseWriter, r *http.Request) {
 		pt.input = input
 	}
 	intent := func(int) string { return "修改统一登录 " + in.Instance + " 的设置" }
-	s.submitPlan(w, r, []plannedTarget{pt}, in.Preview, kernel.Strategy{}, intent, "app:"+a.Name+"@"+a.Version)
+	s.submitPlan(w, r, []plannedTarget{pt}, in.Preview, kernel.Strategy{}, intent, "app-sso:"+a.Name+"@"+a.Version)
 }
 
 // attachAIKey 把 AI 工具的 API Key 接到标准输入上：写进 secret.env 的一行，或者原样交给 codex login。只有引用，没有值。

@@ -272,7 +272,7 @@ export function RequestDetail() {
               {/* 迁移：两台主机之间正在发生什么，放在最上面。 */}
               {plan && started && r.snippet?.startsWith("app-migrate:") && <MigrateProgress r={r} />}
               {/* 安装进度同样放在最上面。 */}
-              {r.kind !== "terminal" && started && r.snippet?.startsWith("app:") && <InstallProgress id={r.id} target={current} />}
+              {r.kind !== "terminal" && started && /^app(-config|-sso)?:/.test(r.snippet ?? "") && <InstallProgress id={r.id} target={current} />}
               {!started && contentCard}
 
               {r.kind === "terminal" && started && (

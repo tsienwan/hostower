@@ -56,3 +56,42 @@ func TestKeepOldListen(t *testing.T) {
 	}
 	db.Close()
 }
+
+// v24：应用的“修改设置”“修改统一登录”请求原来也记成 app:，迁移后各自换成 app-config: / app-sso:，安装的不动。
+func TestAppSnippetKinds(t *testing.T) {
+	dir := t.TempDir()
+	db, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := map[string]string{
+		"r1": `{"intent":"安装应用 Lumibox（0.1.35）","snippet":"app:lumibox@0.1.35-1"}`,
+		"r2": `{"intent":"修改应用实例 lumibox 的设置","snippet":"app:lumibox@0.1.35-1"}`,
+		"r3": `{"intent":"修改统一登录 authelia 的设置","snippet":"app:authelia@4.39.0-1"}`,
+		"r4": `{"intent":"重启 nginx","snippet":"restart-service@1"}`,
+	}
+	for id, body := range rows {
+		if _, err := db.Exec(`INSERT INTO requests (id, created_at, state, body) VALUES (?, '2026-01-01T00:00:00Z', 'done', ?)`, id, body); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// 回到 v23 再打开一次，让 v24 重新跑。
+	if _, err := db.Exec(fmt.Sprintf("PRAGMA user_version = %d", 23)); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	if db, err = Open(dir); err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	want := map[string]string{"r1": "app:lumibox@0.1.35-1", "r2": "app-config:lumibox@0.1.35-1", "r3": "app-sso:authelia@4.39.0-1", "r4": "restart-service@1"}
+	for id, w := range want {
+		var got string
+		if err := db.QueryRow(`SELECT json_extract(body, '$.snippet') FROM requests WHERE id = ?`, id).Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		if got != w {
+			t.Errorf("%s：来源标记是 %q，应该是 %q", id, got, w)
+		}
+	}
+}

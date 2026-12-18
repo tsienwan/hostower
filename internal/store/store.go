@@ -298,6 +298,14 @@ CREATE TABLE ssh_cert_hosts (
 	who   TEXT NOT NULL
 );
 `,
+	// v24：请求上的来源标记分清应用的哪种操作：“app:”只留给安装，修改设置改成“app-config:”，修改统一登录改成“app-sso:”。
+	// 之前这三种都记成“app:”，页面只好再看意图里有没有“安装应用 ”来分辨；把已有的请求按当时的意图改过来。
+	`
+UPDATE requests SET body = json_set(body, '$.snippet', 'app-config:' || substr(json_extract(body, '$.snippet'), 5))
+WHERE json_extract(body, '$.snippet') LIKE 'app:%' AND json_extract(body, '$.intent') LIKE '修改应用实例 %';
+UPDATE requests SET body = json_set(body, '$.snippet', 'app-sso:' || substr(json_extract(body, '$.snippet'), 5))
+WHERE json_extract(body, '$.snippet') LIKE 'app:%' AND json_extract(body, '$.intent') LIKE '修改统一登录 %';
+`,
 }
 
 // SchemaVersion 是当前代码认识的结构版本。
