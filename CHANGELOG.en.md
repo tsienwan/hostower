@@ -4,6 +4,16 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.24.0
+
+### New features
+
+- The app catalog now has **SOCKS5 proxy**, so programs on another host (such as Lumibox's egress proxy) can go out to the internet through this one. Set the listen address to a tunnel address so only hosts on that network can reach it; a username and password are required, and by default the proxy refuses to reach loopback or private addresses. It uses an image built by Hostower itself.
+
+### Fixes
+
+- Apps whose update has already been submitted (waiting for approval or running) are no longer updated twice: they show **Awaiting approval** or **Updating**, **Update all** only submits the rest, and the button can't be double-clicked while submitting.
+
 ## v0.23.1
 
 ### Fixes
