@@ -4,6 +4,18 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.24.9
+
+### New
+
+- Notifications when an app goes down: every 5 minutes the panel checks container apps on each host and sends "App not healthy" when a container crashed, keeps restarting, fails its health check or is gone (seen twice in a row), and "App back to normal" once it recovers. Apps you stopped yourself and apps with an operation in progress are not counted. Existing notification channels get both ticked on upgrade.
+
+### Fixes
+
+- The Agents page recognizes the container editions of Hermes and OpenClaw: before, a host with only the container edition from the app catalog showed "no assistants". They now appear with a dashed line and a box badge (they run inside the container and cannot take tasks).
+- In the Agents diagram, the line to an assistant level with the tower (such as Antigravity) no longer disappears; dashed lines for assistants not yet installed and offline hosts are brighter, so they show on phones too.
+- After changing an app's settings or single sign-on, the request page no longer says "the app is installed" and the setup guide no longer pops up: install requests are now marked explicitly by the server.
+
 ## v0.24.8
 
 ### New
