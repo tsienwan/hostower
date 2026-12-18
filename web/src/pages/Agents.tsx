@@ -115,7 +115,7 @@ type CSSVars = React.CSSProperties & Record<`--${string}`, string | number>;
  *  曲线从塔台流向助手、再从助手流向装了它的每台主机；线的颜色是助手的品牌色，粗细跟着它装在几台主机上。
  *  有操作在进行时，光点沿着曲线流向正在干活的主机；鼠标停在（手机上点一下）助手或主机上，只亮出和它有关的线。
  *  节点是普通的 HTML，曲线按节点的实际位置画在下面一层 SVG 里，窄屏一样对得上。 */
-type Route = { key: string; d: string; from: string; to: string; color: string; width: number; state: string; docker?: boolean };
+type Route = { key: string; d: string; from: string; to: string; color: string; width: number; state: string; docker?: boolean; x1: number; x2: number };
 function CrewFlow({ crews }: { crews: Record<string, HostCrew> }) {
   const t = useT();
   const hosts = useStore((s) => s.hosts);
@@ -159,6 +159,7 @@ function CrewFlow({ crews }: { crews: Record<string, HostCrew> }) {
       el.querySelectorAll<HTMLElement>("[data-node]").forEach((n) => at.set(n.dataset.node!, n.getBoundingClientRect()));
       const right = (k: string) => { const r = at.get(k)!; return [r.right - box.left, r.top + r.height / 2 - box.top]; };
       const left = (k: string) => { const r = at.get(k)!; return [r.left - box.left, r.top + r.height / 2 - box.top]; };
+      const xs = (a: number[], b: number[]) => ({ x1: a[0], x2: b[0] });
       const curve = ([x1, y1]: number[], [x2, y2]: number[]) => { const m = (x2 - x1) * 0.55; return `M${x1.toFixed(1)},${y1.toFixed(1)} C${(x1 + m).toFixed(1)},${y1.toFixed(1)} ${(x2 - m).toFixed(1)},${y2.toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}`; };
       const out: Route[] = [];
       if (!at.has("tower")) return;
@@ -166,7 +167,7 @@ function CrewFlow({ crews }: { crews: Record<string, HostCrew> }) {
         const k = "a:" + a.id;
         if (!at.has(k)) continue;
         const hot = rows.some((r) => r.state === "active" && busyAgents.get(r.h.name)?.has(a.id));
-        out.push({ key: "t-" + a.id, d: curve(right("tower"), left(k)), from: "tower", to: k, color: a.color, width: ghost ? 1 : Math.min(7, 1.5 + n * 0.6), state: hot ? "active" : ghost ? "off" : "ok" });
+        out.push({ key: "t-" + a.id, d: curve(right("tower"), left(k)), ...xs(right("tower"), left(k)), from: "tower", to: k, color: a.color, width: ghost ? 1 : Math.min(7, 1.5 + n * 0.6), state: hot ? "active" : ghost ? "off" : "ok" });
       }
       for (const { h, state, crew } of rows) {
         const hk = "h:" + h.name;
@@ -176,7 +177,7 @@ function CrewFlow({ crews }: { crews: Record<string, HostCrew> }) {
           const ak = "a:" + x.id;
           if (!meta || !at.has(ak)) continue;
           const st = state === "active" && !busyAgents.get(h.name)?.has(x.id) && busyAgents.has(h.name) ? "ok" : state;
-          out.push({ key: h.name + "-" + x.id, d: curve(right(ak), left(hk)), from: ak, to: hk, color: meta.color, width: 1.6, state: st, docker: x.docker });
+          out.push({ key: h.name + "-" + x.id, d: curve(right(ak), left(hk)), ...xs(right(ak), left(hk)), from: ak, to: hk, color: meta.color, width: 1.6, state: st, docker: x.docker });
         }
       }
       setRoutes(out);
@@ -219,7 +220,8 @@ function CrewFlow({ crews }: { crews: Record<string, HostCrew> }) {
         <svg className="flow-wires" aria-hidden="true">
           <defs>
             {routes.filter((r) => r.from === "tower").map((r) => (
-              <linearGradient key={r.key} id={"fg-" + r.key} gradientUnits="objectBoundingBox" x1="0" x2="1" y1="0" y2="0">
+              // 按实际坐标算渐变：按线的外框算时，正好水平的线外框高度为 0，浏览器会整条不画。
+              <linearGradient key={r.key} id={"fg-" + r.key} gradientUnits="userSpaceOnUse" x1={r.x1} x2={r.x2} y1="0" y2="0">
                 <stop offset="0%" stopColor="var(--primary)" /><stop offset="100%" stopColor={r.color} />
               </linearGradient>
             ))}
