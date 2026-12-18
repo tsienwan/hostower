@@ -1,12 +1,12 @@
 apiVersion: hostower/v1
 kind: App
 name: socks5-proxy
-version: 1.0.0-1
+version: 1.1.0-1
 title: SOCKS5 代理
 category: 网络
 icon: network
-summary: 带用户名和密码的 SOCKS5 代理，让别的主机经这台主机出网。
-description: 适合让另一台主机上的程序（比如网盘的出口代理）从这台主机出去：监听地址选这台主机在 WireGuard 或 Tailscale 里的内网地址，只有内网里的主机连得到。只支持用户名密码认证的 TCP 连接；默认不允许经代理连回环、内网这类地址。密码来自应用密钥，不出现在命令和审计里。经代理的流量都算在这台主机上。
+summary: SOCKS5 代理，用密码或来源地址限制谁能用，让别的主机经这台主机出网。
+description: 适合让另一台主机上的程序（比如网盘的出口代理）从这台主机出去：监听地址选这台主机在 WireGuard 或 Tailscale 里的内网地址，只有内网里的主机连得到。只转发 TCP 连接，用用户名和密码、或者只认来源地址来限制谁能用；默认不允许经代理连回环、内网这类地址。密码来自应用密钥，不出现在命令和审计里。经代理的流量都算在这台主机上。
 type: compose
 params:
   - name: bind
@@ -18,6 +18,18 @@ params:
     title: 端口
     type: port
     default: "1080"
+  - name: auth
+    title: 认证方式
+    type: enum
+    options: [password, source-ip]
+    default: password
+    hint: password 要用户名和密码；source-ip 不要密码，只让“允许连接的地址”连。Lumibox 的出口代理不接受带账号密码的地址，给它用要选 source-ip。
+  - name: allow_from
+    title: 允许连接的地址
+    type: string
+    optional: true
+    pattern: "[0-9]{1,3}(\\.[0-9]{1,3}){3}(/[0-9]{1,2})?"
+    hint: 只让这个 IP 或网段连，比如另一台主机的隧道地址 192.0.2.10，或者 192.0.2.0/24。认证方式选 source-ip 时必填；留空表示不限来源，只靠密码。
   - name: user
     title: 用户名
     type: string
@@ -27,24 +39,28 @@ params:
     title: 密码
     type: secret
     env: PROXY_PASSWORD
-    hint: 要写进代理地址，建议只用字母和数字；有 @、:、/ 这类字符时，填进地址前要按 URL 编码。
+    hint: 认证方式是 password 时用，要写进代理地址，建议只用字母和数字；选 source-ip 时也要选一个，但不会用到。
 compose: |
   services:
     socks5:
-      image: ghcr.io/tsienwan/hostower-socks5:1.0.0
+      image: ghcr.io/tsienwan/hostower-socks5:1.1.0
       restart: unless-stopped
       read_only: true
       cap_drop: [ALL]
       security_opt: ["no-new-privileges:true"]
       environment:
+        PROXY_AUTH: "{{ .auth }}"
+        ALLOWED_IPS: "{{ .allow_from }}"
         PROXY_USER: "{{ .user }}"
         PROXY_PASSWORD: ${PROXY_PASSWORD}
         PROXY_PORT: "1080"
       ports: ["{{ .bind }}:{{ .port }}:1080"]
 guide:
-  account: 用户名 `{{ .user }}`，密码是安装时选的应用密钥。
+  account: 认证方式是 password 时，用户名 `{{ .user }}`，密码是安装时选的应用密钥；是 source-ip 时不用账号密码。
   steps:
-    - 代理地址是 `socks5h://{{ .user }}:密码@{{ .bind }}:{{ .port }}`（`socks5h` 表示域名也由代理这边解析）。把“密码”换成应用密钥的值，填到要用代理的程序里，比如 Lumibox 存储设置里的“出口代理”。
-    - 在要用代理的那台主机上检查能不能连通：`curl -sS -o /dev/null -x socks5h://{{ .user }}:密码@{{ .bind }}:{{ .port }} https://example.com && echo OK`，输出 OK 就是通的。
+    - 认证方式是 password 时，代理地址是 `socks5h://{{ .user }}:密码@{{ .bind }}:{{ .port }}`（`socks5h` 表示域名也由代理这边解析），把“密码”换成应用密钥的值。
+    - 认证方式是 source-ip 时，代理地址不带账号密码：`socks5h://{{ .bind }}:{{ .port }}`，只有允许的地址连得上。Lumibox 存储设置里的“出口代理”只接受这种地址。
+    - 在要用代理的那台主机上检查能不能连通：`curl -sS -o /dev/null -x 代理地址 https://example.com && echo OK`，输出 OK 就是通的。
     - 监听 127.0.0.1 时只有这台主机上的程序能用；给别的主机用要在“修改设置”里把监听地址改成隧道地址。Docker 发布的端口不经过 ufw，监听隧道地址时不用另外放行。
-notes: 代理地址 socks5h://{{ .user }}:密码@{{ .bind }}:{{ .port }}，密码是所选的应用密钥。
+    - 来源地址按连接的真实来源判断。Docker 关了 iptables、改用用户态转发时，来源会变成 Docker 网关的地址，这时只认来源地址的方式用不了，要用 password。
+notes: 代理地址 socks5h://{{ .bind }}:{{ .port }}；认证方式是 password 时要带上用户名 {{ .user }} 和所选的应用密钥。
