@@ -4,6 +4,14 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.24.1
+
+### Improvements
+
+- The app catalog follows upstream's new versions: Antigravity CLI 1.6.0, 1Password CLI 2.44.0, Claude Code 2.1.352, Codex 0.179.0, DeepSeek Harness 0.3.0-rc.3, OpenClaw 2026.12.14 (CLI and container), Hermes Agent 1.0.6 (CLI and container), LiteLLM 1.114.0, Lumibox 0.1.29, n8n 3.6.6, New API 1.0.0-rc.53, Ollama 0.40.23 and Open WebUI 0.14.2.
+- MariaDB moves to 13.1: updating from 12.3 upgrades the data automatically on first start, with no way back to the old version, so back up data/ in the instance directory first.
+- **SOCKS5 proxy** now shows its name in the interface language and has its own icon.
+
 ## v0.24.0
 
 ### New features

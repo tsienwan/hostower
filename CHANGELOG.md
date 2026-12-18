@@ -4,6 +4,14 @@
 
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。每个版本按“用户能感知到的变化”分组记录，最新的在最上面。
 
+## v0.24.1
+
+### 改进
+
+- 应用目录跟上上游的新版本：Antigravity CLI 1.6.0、1Password CLI 2.44.0、Claude Code 2.1.352、Codex 0.179.0、DeepSeek Harness 0.3.0-rc.3、OpenClaw 2026.12.14（命令行和容器版）、Hermes Agent 1.0.6（命令行和容器版）、LiteLLM 1.114.0、Lumibox 0.1.29、n8n 3.6.6、New API 1.0.0-rc.53、Ollama 0.40.23、Open WebUI 0.14.2。
+- MariaDB 升到 13.1：从 12.3 更新时第一次启动会自动升级数据，之后不能退回旧版本，更新前先备份实例目录下的 data。
+- “SOCKS5 代理”的名字跟着界面语言显示，并有了自己的图标。
+
 ## v0.24.0
 
 ### 新功能
