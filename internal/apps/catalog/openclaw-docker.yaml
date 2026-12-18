@@ -1,7 +1,7 @@
 apiVersion: hostower/v1
 kind: App
 name: openclaw-docker
-version: 2026.12.10-1
+version: 2026.12.14-1
 title: OpenClaw (Docker)
 category: AI 工具
 icon: bot
@@ -27,7 +27,7 @@ params:
 compose: |
   services:
     gateway:
-      image: ghcr.io/openclaw/openclaw:2026.12.10
+      image: ghcr.io/openclaw/openclaw:2026.12.14
       restart: unless-stopped
       init: true
       ports: ["{{ .bind }}:{{ .port }}:{{ .port }}"]
