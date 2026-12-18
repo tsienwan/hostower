@@ -76,6 +76,9 @@ const dict: Record<string, string> = {
   "没有助手": "No assistants",
   "还没装": "Not installed",
   "鼠标停在助手或主机上，只看和它有关的连线": "Hover an assistant or host to see only its connections",
+  "容器版：在容器里常驻，派不了任务": "Container edition: runs as a service in a container, can't take tasks",
+  "容器版": "Container edition",
+  "容器版助手（派不了任务）": "Container-edition assistant (can't take tasks)",
 };
 
 export default dict;

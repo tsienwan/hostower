@@ -3,7 +3,7 @@
 // 这一页没有自己的执行通道：派发和汇总都是请求，判级、审批、审计照常；图上的东西全部来自已有的数据。
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Bot, Check, ChevronDown, ChevronUp, Columns3, Eye, Network, Play, Sigma, TriangleAlert } from "lucide-react";
+import { Bot, Box, Check, ChevronDown, ChevronUp, Columns3, Eye, Network, Play, Sigma, TriangleAlert } from "lucide-react";
 import { api, type AppInstalled, type AppItem, type EnvTool, type HostApps, type HostEnv, type HostTools, type Preview, type Req } from "../api";
 import { backAfterApproval, fail, useOutput, useStore } from "../store";
 import { Empty, LevelBadge, Modal, ago } from "../ui";
@@ -15,12 +15,13 @@ import { afterSubmit } from "../quick";
 
 type AgentID = "claude" | "codex" | "agy" | "dsh" | "openclaw" | "hermes";
 // unconfined：没有只读模式的助手（文件工具读写不分、限制不到工作目录里），派给它的任务固定按高危审批。
-const agents: { id: AgentID; title: string; app?: string; letter: string; color: string; summary: boolean; task: boolean; unconfined?: boolean }[] = [
+// docker：同一个助手的容器版应用。它在容器里常驻、碰不到主机上的文件，所以图上画出来，但派不了任务。
+const agents: { id: AgentID; title: string; app?: string; docker?: string; letter: string; color: string; summary: boolean; task: boolean; unconfined?: boolean }[] = [
   { id: "claude", title: "Claude Code", app: "claude-code", letter: "C", color: "#D97757", summary: true, task: true },
   { id: "codex", title: "Codex CLI", app: "codex", letter: "X", color: "#10A37F", summary: false, task: true },
   { id: "agy", title: "Antigravity CLI", app: "antigravity-cli", letter: "A", color: "#4E87F6", summary: false, task: true },
-  { id: "openclaw", title: "OpenClaw", app: "openclaw", letter: "O", color: "#E5484D", summary: false, task: true },
-  { id: "hermes", title: "Hermes Agent", app: "hermes-agent", letter: "H", color: "#8E6FD8", summary: false, task: true, unconfined: true },
+  { id: "openclaw", title: "OpenClaw", app: "openclaw", docker: "openclaw-docker", letter: "O", color: "#E5484D", summary: false, task: true },
+  { id: "hermes", title: "Hermes Agent", app: "hermes-agent", docker: "hermes-docker", letter: "H", color: "#8E6FD8", summary: false, task: true, unconfined: true },
   { id: "dsh", title: "DeepSeek Harness", app: "deepseek-harness", letter: "D", color: "#5786FE", summary: false, task: false },
 ];
 /** 应用名 → 目录里的官方图标（data: 地址）。目录还没取到时是空的，头像先显示字母。 */
@@ -42,20 +43,30 @@ const gateways: Record<string, { short: string; title: string }> = {
 
 /** 一台主机上的助手和网关（来自“已安装”的只读查询，再补上环境检测里看到的其他安装方式）。 */
 interface HostCrew {
-  agents: { id: AgentID; version?: string; provider?: string; model?: string; baseUrl?: string }[];
+  agents: { id: AgentID; version?: string; provider?: string; model?: string; baseUrl?: string; docker?: boolean }[];
   gateways: { app: string; instance: string; port?: string; running: boolean }[];
 }
 
 function crewOf(installed: AppInstalled[] | undefined, tools: EnvTool[] | undefined): HostCrew {
   const crew: HostCrew = { agents: [], gateways: [] };
   for (const x of installed ?? []) {
-    const a = agents.find((g) => g.app === x.app);
-    if (a && !crew.agents.some((c) => c.id === a.id)) crew.agents.push({ id: a.id, version: x.version, provider: x.config?.provider, model: x.config?.model, baseUrl: x.config?.base_url });
+    const a = agents.find((g) => g.app === x.app || g.docker === x.app);
+    if (a) {
+      const docker = a.docker === x.app;
+      const entry = { id: a.id, version: x.version, provider: x.config?.provider, model: x.config?.model, baseUrl: x.config?.base_url, docker };
+      const i = crew.agents.findIndex((c) => c.id === a.id);
+      // 同一台主机上脚本版和容器版都装了时，记脚本版（派任务用的是它）。
+      if (i < 0) crew.agents.push(entry);
+      else if (crew.agents[i].docker && !docker) crew.agents[i] = entry;
+    }
     if (gateways[x.app]) crew.gateways.push({ app: x.app, instance: x.instance, port: x.params?.port, running: x.containers.some((c) => c.state === "running") });
   }
   for (const tool of tools ?? []) {
     const a = agents.find((g) => g.id === tool.name);
-    if (a && tool.installed && !crew.agents.some((c) => c.id === a.id)) crew.agents.push({ id: a.id, version: tool.version });
+    if (!a || !tool.installed) continue;
+    const i = crew.agents.findIndex((c) => c.id === a.id);
+    if (i < 0) crew.agents.push({ id: a.id, version: tool.version });
+    else if (crew.agents[i].docker) crew.agents[i] = { id: a.id, version: tool.version }; // 主机上另有能直接运行的一份
   }
   return crew;
 }
@@ -104,7 +115,7 @@ type CSSVars = React.CSSProperties & Record<`--${string}`, string | number>;
  *  曲线从塔台流向助手、再从助手流向装了它的每台主机；线的颜色是助手的品牌色，粗细跟着它装在几台主机上。
  *  有操作在进行时，光点沿着曲线流向正在干活的主机；鼠标停在（手机上点一下）助手或主机上，只亮出和它有关的线。
  *  节点是普通的 HTML，曲线按节点的实际位置画在下面一层 SVG 里，窄屏一样对得上。 */
-type Route = { key: string; d: string; from: string; to: string; color: string; width: number; state: string };
+type Route = { key: string; d: string; from: string; to: string; color: string; width: number; state: string; docker?: boolean };
 function CrewFlow({ crews }: { crews: Record<string, HostCrew> }) {
   const t = useT();
   const hosts = useStore((s) => s.hosts);
@@ -165,7 +176,7 @@ function CrewFlow({ crews }: { crews: Record<string, HostCrew> }) {
           const ak = "a:" + x.id;
           if (!meta || !at.has(ak)) continue;
           const st = state === "active" && !busyAgents.get(h.name)?.has(x.id) && busyAgents.has(h.name) ? "ok" : state;
-          out.push({ key: h.name + "-" + x.id, d: curve(right(ak), left(hk)), from: ak, to: hk, color: meta.color, width: 1.6, state: st });
+          out.push({ key: h.name + "-" + x.id, d: curve(right(ak), left(hk)), from: ak, to: hk, color: meta.color, width: 1.6, state: st, docker: x.docker });
         }
       }
       setRoutes(out);
@@ -214,7 +225,7 @@ function CrewFlow({ crews }: { crews: Record<string, HostCrew> }) {
             ))}
           </defs>
           {routes.map((r, i) => (
-            <g key={r.key} className={"wire " + r.state + (routeLit(r) ? "" : " dim")}>
+            <g key={r.key} className={"wire " + r.state + (r.docker ? " docker" : "") + (routeLit(r) ? "" : " dim")}>
               <path d={r.d} className="wire-glow" style={{ stroke: r.from === "tower" ? `url(#fg-${r.key})` : r.color, strokeWidth: r.width + 6 }} />
               <path d={r.d} className="wire-line" style={{ stroke: r.from === "tower" ? `url(#fg-${r.key})` : r.color, strokeWidth: r.width }} />
               {r.state !== "off" && (r.state === "active" ? [0, 1, 2] : [0]).map((k) => (
@@ -263,8 +274,12 @@ function CrewFlow({ crews }: { crews: Record<string, HostCrew> }) {
                     const meta = agents.find((g) => g.id === x.id);
                     if (!meta) return null;
                     const route = modelRoute(h, x, hosts, crews);
-                    const tip = [meta.title, x.version, x.model, route && t("经由 {host} 的 {gateway}", { host: route.host, gateway: route.gateway })].filter(Boolean).join(" · ");
-                    return <span key={x.id} className={"fh-face" + (doing?.has(x.id) ? " working" : "")} style={{ "--c": meta.color } as CSSVars} title={tip}><AgentFace id={x.id} size="xs" /></span>;
+                    const tip = [meta.title, x.docker && t("容器版：在容器里常驻，派不了任务"), x.version, x.model, route && t("经由 {host} 的 {gateway}", { host: route.host, gateway: route.gateway })].filter(Boolean).join(" · ");
+                    return (
+                      <span key={x.id} className={"fh-face" + (doing?.has(x.id) ? " working" : "") + (x.docker ? " docker" : "")} style={{ "--c": meta.color } as CSSVars} title={tip}>
+                        <AgentFace id={x.id} size="xs" />{x.docker && <Box className="fh-box" aria-label={t("容器版")} />}
+                      </span>
+                    );
                   })}
                   {!crew?.agents.length && <span className="fh-none">{state === "off" || !crew ? t("查不到") : t("没有助手")}</span>}
                 </span>
@@ -283,6 +298,7 @@ function CrewFlow({ crews }: { crews: Record<string, HostCrew> }) {
         <span><i className="lg-packet app" />{t("安装应用")}</span>
         <span><i className="lg-packet cmd" />{t("其他命令")}</span>
         <span><Network className="lg-gw" />{t("网关")}</span>
+        <span><Box className="lg-box" />{t("容器版助手（派不了任务）")}</span>
         <span className="hide-sm">{t("鼠标停在助手或主机上，只看和它有关的连线")}</span>
       </div>
       <div className="hint">{t("token 用量和花费在网关自己的管理界面里看：让各台主机上的助手都经由同一台 LiteLLM 或 New API，就能按密钥、按模型统计。")}</div>
@@ -302,7 +318,7 @@ function TaskForm({ crews }: { crews: Record<string, HostCrew> }) {
   const [write, setWrite] = useState(false);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [busy, setBusy] = useState(false);
-  const missing = hosts.filter((h) => crews[h] && !crews[h].agents.some((a) => a.id === agent));
+  const missing = hosts.filter((h) => crews[h] && !crews[h].agents.some((a) => a.id === agent && !a.docker));
   const ready = hosts.length > 0 && dir.trim().startsWith("/") && prompt.trim() !== "" && !busy;
   const unconfined = !!agents.find((x) => x.id === agent)?.unconfined;
   const body = { agent, hosts, dir: dir.trim(), prompt: prompt.trim(), write: write && !unconfined };
