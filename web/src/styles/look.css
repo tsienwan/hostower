@@ -121,11 +121,11 @@ h1, h2, h3, .brand-name, .stat-value, .metric-val { letter-spacing: -0.022em; }
 .flow-op span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .flow-op i { flex: none; }
 
-.flow-stage { position: relative; display: grid; grid-template-columns: 110px minmax(150px, 210px) minmax(0, 600px); justify-content: center; column-gap: clamp(48px, 9vw, 130px); align-items: center; }
+.flow-stage { position: relative; display: grid; grid-template-columns: 96px minmax(150px, 210px) minmax(250px, 600px); justify-content: center; column-gap: clamp(36px, 6vw, 130px); align-items: center; }
 /* 手机上主机列很长：塔台和助手靠上，曲线往下展开 */
 @media (max-width: 760px) {
   /* 主机列占两行；塔台和助手都在第一行里垂直居中，彼此对齐，又都靠上 */
-  .flow-stage { grid-template-columns: 48px 48px minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: 32px; }
+  .flow-stage { grid-template-columns: 44px 44px minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: 22px; }
   .tower-col { grid-column: 1; grid-row: 1; align-self: center; }
   .agent-col { grid-column: 2; grid-row: 1; align-self: center; padding: 10px 0; }
   .host-col { grid-column: 3; grid-row: 1 / span 2; align-self: start; }
@@ -608,3 +608,29 @@ button.tag:hover { background: color-mix(in srgb, var(--text) 10%, transparent);
 .agent-intro { display: flex; align-items: center; gap: 24px; }
 .agent-intro > div { flex: 1; min-width: 0; max-width: 90ch; }
 @media (max-width: 760px) { .agent-intro { flex-direction: column; align-items: stretch; } }
+
+/* 主机行按列对齐：名字 | 助手（固定两个头像宽，多的显示 +N）| CPU | 状态。各行共用主机列的列宽（subgrid），框一样长、进度条和状态上下对齐。 */
+.host-col { display: grid; grid-template-columns: minmax(0, 1fr) 48px auto auto; row-gap: 6px; }
+.flow-host { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; column-gap: 10px; }
+.fh-main { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.fh-main .fh-gw { flex: none; }
+.fh-crew { justify-content: flex-start; width: 48px; gap: 4px; }
+.fh-more { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 999px; font-size: 10.5px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text-2);
+  background: color-mix(in srgb, var(--text) 9%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 14%, transparent) inset; --c: var(--primary); }
+.fh-more.working { color: var(--text); animation: face-glow 1.6s ease-in-out infinite; }
+.fh-cpu { justify-content: flex-end; min-width: 68px; }
+.fh-cpu:empty { min-width: 0; }
+.fh-state { text-align: right; white-space: nowrap; }
+.fh-none { white-space: nowrap; }
+.host-col:has(.fh-none) { grid-template-columns: minmax(0, 1fr) minmax(48px, auto) auto auto; }
+/* 主机列窄的时候（手机，或桌面上图很挤）：两个助手也收成“1 个 +1” */
+.crew-flow-card, .flow-stage { container-type: inline-size; container-name: flow; }
+/* 两个助手：宽的时候两个头像都显示；图窄的时候收成“1 个 +1” */
+.fh-crew.n2 .fh-more { display: none; }
+@container flow (max-width: 820px) {
+  .fh-crew.n2 .fh-2 { display: none; }
+  .fh-crew.n2 .fh-more { display: inline-grid; }
+}
+@media (max-width: 760px) { .flow-host { column-gap: 6px; padding-right: 8px; } .fh-main { gap: 7px; } }
+@media (max-width: 640px) { .host-col, .host-col:has(.fh-none) { grid-template-columns: minmax(0, 1fr) auto auto; } }
+@media (prefers-reduced-motion: reduce) { .fh-more.working { animation: none; } }

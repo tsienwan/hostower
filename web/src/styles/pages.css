@@ -341,3 +341,151 @@
 .card-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; font: inherit; }
 .card-toggle svg { width: 16px; height: 16px; color: var(--text-2); flex: none; }
 .card-toggle:hover svg { color: var(--text); }
+
+/* ---------- Agent 协作：助手团队 ---------- */
+.crew-head { flex-wrap: wrap; row-gap: 8px; }
+.crew-main { display: inline-flex; align-items: center; gap: 7px; height: 30px; max-width: 100%; padding: 0 12px; border-radius: 999px; border: 1px dashed var(--border-strong); background: transparent; color: var(--text-2); font: inherit; font-size: 12.5px; cursor: pointer; transition: border-color 0.2s, background 0.2s; }
+.crew-main:hover:not(:disabled) { border-color: var(--accent); }
+.crew-main:disabled { cursor: default; }
+.crew-main.on { border-style: solid; border-color: color-mix(in srgb, var(--warn) 45%, transparent); background: var(--warn-soft); color: var(--text); }
+.crew-main.on svg { color: var(--warn); }
+.crew-main-label { color: var(--text-3); }
+.crew-main.on .crew-main-label { color: var(--text-2); }
+.crew-main-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.crew-lede { font-size: 13px; }
+
+.crew-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+.crew-tile { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px; border-radius: 12px; background: color-mix(in srgb, var(--text) 3.5%, transparent); border: 1px solid var(--border); transition: border-color 0.2s, transform 0.2s; }
+.crew-tile:hover { border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); }
+.crew-tile-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.crew-tile-top .agent-face { width: 32px; height: 32px; font-size: 14px; }
+.crew-tile-top .agent-face.logo img { width: 20px; height: 20px; }
+.crew-tile-id { flex: 1; min-width: 0; }
+.crew-tile-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crew-tile-where { font-size: 12px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crew-tile-duty { font-size: 13px; line-height: 1.55; color: var(--text-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: calc(13px * 1.55 * 2); }
+.crew-tile-dir { font-size: 12px; color: var(--text-3); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crew-tile-dir svg { vertical-align: -2px; margin-right: 6px; }
+.crew-tile-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--border); font-size: 12.5px; }
+.crew-busy { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); }
+.crew-busy .dot { background: var(--accent); }
+
+.crew-spare { display: flex; flex-direction: column; gap: 8px; }
+.crew-spare-title { font-size: 12.5px; color: var(--text-3); }
+.crew-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.crew-chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 6px; border-radius: 999px; border: 1px dashed var(--border-strong); background: transparent; color: var(--text-2); font: inherit; font-size: 12px; cursor: pointer; transition: border-color 0.2s, color 0.2s, background 0.2s; }
+.crew-chip .agent-face.xs { width: 18px; height: 18px; margin-right: 0; }
+.crew-chip .agent-face.logo img { width: 12px; height: 12px; }
+.crew-chip svg { color: var(--text-3); }
+.crew-chip:hover:not(:disabled) { border-style: solid; border-color: var(--accent); color: var(--text); background: var(--accent-soft); }
+.crew-chip:hover:not(:disabled) svg { color: var(--accent); }
+.crew-chip:disabled { cursor: default; }
+.crew-log { display: flex; flex-direction: column; gap: 4px; }
+.crew-log .section-title { margin-bottom: 4px; }
+.crew-log-row { display: grid; grid-template-columns: auto minmax(60px, max-content) 1fr auto auto; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; color: inherit; text-decoration: none; font-size: 13px; }
+.crew-log-row:hover { background: var(--hover); }
+.crew-log-row .agent-face.xs { margin-right: 0; }
+.crew-log-who { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 160px; }
+.crew-log-task { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
+.crew-log-at { font-size: 12px; white-space: nowrap; }
+
+.crew-roles { align-self: flex-start; flex-wrap: wrap; }
+.crew-mem { display: grid; grid-template-columns: minmax(180px, 240px) 1fr; gap: 12px; min-height: 320px; }
+.crew-mem-list { display: flex; flex-direction: column; gap: 2px; overflow-y: auto; max-height: 56vh; }
+.crew-mem-list button { text-align: left; padding: 7px 10px; border: 0; border-radius: 7px; background: none; color: var(--text-2); font-size: 12px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crew-mem-list button:hover { background: var(--hover); }
+.crew-mem-list button.on { background: var(--accent-soft); color: var(--text); font-weight: 600; }
+.crew-mem-text { margin: 0; max-height: 56vh; overflow: auto; white-space: pre-wrap; word-break: break-word; }
+
+@media (max-width: 640px) {
+  .crew-grid { grid-template-columns: 1fr; }
+  .crew-tile-duty { min-height: 0; }
+  .crew-head .grow { display: none; }
+  .crew-main { width: 100%; justify-content: flex-start; }
+  .crew-log-row { grid-template-columns: auto 1fr auto; row-gap: 2px; }
+  .crew-log-who { grid-column: 2; grid-row: 1; max-width: none; }
+  .crew-log-at { grid-column: 3; grid-row: 1; justify-self: end; }
+  .crew-log-task { grid-column: 2; grid-row: 2; }
+  .crew-log-row .badge { grid-column: 3; grid-row: 2; justify-self: end; }
+  .crew-mem { grid-template-columns: 1fr; min-height: 0; }
+  .crew-mem-list { flex-direction: row; overflow-x: auto; max-height: none; }
+  .crew-mem-list button { flex: none; max-width: 70vw; }
+  .crew-mem-text { max-height: 50vh; }
+}
+.crew-dlg-head .agent-face { width: 36px; height: 36px; font-size: 15px; }
+.crew-dlg-head .agent-face.logo img { width: 22px; height: 22px; }
+
+/* ---------- Agent 协作：派任务 ---------- */
+.task-ask { position: relative; display: flex; flex-direction: column; gap: 8px; }
+.task-input { font-size: 14.5px; line-height: 1.6; min-height: 112px; resize: vertical; }
+.task-starters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--text-3); }
+.task-starter { height: 26px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--text-2); font: inherit; font-size: 12px; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: border-color 0.2s, color 0.2s; }
+.task-starter:hover { border-color: var(--accent); color: var(--text); }
+.task-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.task-pick { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border); background: transparent; color: var(--text-2); font: inherit; text-align: left; cursor: pointer; transition: border-color 0.2s, background 0.2s, box-shadow 0.2s; }
+.task-pick:hover { border-color: var(--border-strong); background: var(--surface-2); }
+.task-pick.on { border-color: var(--primary); background: var(--accent-soft); color: var(--text); box-shadow: 0 0 0 1px var(--primary) inset; }
+.task-pick .agent-face { width: 26px; height: 26px; }
+.task-pick-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.task-pick-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.task-pick-where { font-size: 11.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.task-pick-lock { color: var(--text-3); flex: none; }
+.task-pick { position: relative; padding-right: 32px; }
+.task-pick-check { position: absolute; top: 50%; right: 10px; margin-top: -9px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--primary); color: #fff; box-shadow: 0 0 0 2px var(--surface-solid, var(--surface)); transform: scale(0); opacity: 0; transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.15s; pointer-events: none; }
+.task-pick.on .task-pick-check { transform: scale(1); opacity: 1; }
+.task-pick.more { padding-right: 10px; justify-content: center; gap: 6px; border-style: dashed; color: var(--text-3); font-size: 12.5px; }
+.task-pick.more:hover { color: var(--text); }
+.task-opts { display: grid; grid-template-columns: auto 1fr; gap: 16px 24px; align-items: start; }
+.task-opts .seg { align-self: flex-start; }
+.task-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; padding-top: 4px; border-top: 1px solid var(--border); padding-top: 14px; }
+.task-foot { font-size: 12.5px; flex: 1 1 240px; }
+@media (max-width: 640px) {
+  .task-picks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .task-pick { padding: 7px 8px; gap: 8px; }
+  .task-pick .agent-face { width: 22px; height: 22px; }
+  .task-opts { grid-template-columns: 1fr; }
+  .task-actions .btn { flex: 1; justify-content: center; }
+  .task-foot { flex-basis: 100%; }
+}
+
+/* 派任务和助手团队的动效：进场依次浮现、点选弹一下、提交时按钮扫光、派出后卡片亮一圈。“减少动态效果”时全部停下。 */
+@keyframes task-in { from { opacity: 0; transform: translateY(6px) scale(0.98); } }
+@keyframes task-press { 0% { transform: scale(1); } 40% { transform: scale(0.95); } 100% { transform: scale(1); } }
+@keyframes task-sent { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 45%, transparent); } 100% { box-shadow: 0 0 0 14px transparent; } }
+@keyframes task-fly { 0% { transform: translate(0, 0); opacity: 1; } 45% { transform: translate(14px, -10px) rotate(-8deg); opacity: 0; } 46% { transform: translate(-12px, 8px); opacity: 0; } 100% { transform: translate(0, 0); opacity: 1; } }
+@keyframes task-sweep { from { background-position: -60% 0; } to { background-position: 160% 0; } }
+@keyframes task-hint { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+.task-pick { animation: task-in 0.35s ease-out both; animation-delay: calc(min(var(--i, 0), 12) * 25ms); }
+.task-pick:active { animation: task-press 0.22s ease-out; }
+.task-pick.on .agent-face { transform: scale(1.08); }
+.task-pick .agent-face { transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.task-starter { transition: border-color 0.2s, color 0.2s, transform 0.2s; }
+.task-starter:hover { transform: translateY(-1px); }
+.task-starters > svg { animation: task-hint 2.4s ease-in-out infinite; color: var(--primary); }
+.task-input { transition: border-color 0.2s, box-shadow 0.25s; }
+.task-input:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent); }
+.task-send { transition: transform 0.2s, box-shadow 0.25s, opacity 0.2s; }
+.task-send.ready:hover { transform: translateY(-1px); box-shadow: 0 6px 18px -6px var(--primary); }
+.task-send.ready:hover .send-icon { transform: translate(2px, -2px); }
+.task-send .send-icon { transition: transform 0.2s; }
+.task-composer.busy .task-send { background-image: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.28) 50%, transparent 70%); background-size: 60% 100%; background-repeat: no-repeat; animation: task-sweep 1s linear infinite; }
+.task-composer.busy .task-send .send-icon { animation: task-fly 0.9s ease-in-out infinite; }
+.task-composer.sent { animation: task-sent 1.1s ease-out; }
+.crew-grid > *, .crew-chips > * { animation: task-in 0.4s ease-out both; }
+.crew-grid > :nth-child(2), .crew-chips > :nth-child(2) { animation-delay: 40ms; }
+.crew-grid > :nth-child(3), .crew-chips > :nth-child(3) { animation-delay: 80ms; }
+.crew-grid > :nth-child(4), .crew-chips > :nth-child(4) { animation-delay: 120ms; }
+.crew-grid > :nth-child(n+5), .crew-chips > :nth-child(n+5) { animation-delay: 160ms; }
+.crew-tile { transition: border-color 0.2s, transform 0.25s, box-shadow 0.25s; }
+.crew-tile:hover { transform: translateY(-2px); box-shadow: 0 10px 24px -14px rgba(0, 0, 0, 0.6); border-color: var(--border-strong); }
+.crew-tile .agent-face { transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.crew-tile:hover .agent-face { transform: rotate(-6deg) scale(1.06); }
+.crew-main svg { transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.crew-main:hover svg { transform: translateY(-2px) rotate(-10deg); }
+.crew-chip:active, .crew-tile .btn:active { transform: scale(0.95); }
+@media (prefers-reduced-motion: reduce) {
+  .task-pick, .crew-grid > *, .crew-chips > *, .task-starters > svg, .task-composer.sent, .task-composer.busy .task-send, .task-composer.busy .task-send .send-icon, .task-pick:active { animation: none; }
+  .task-pick-check, .task-pick .agent-face, .crew-tile, .crew-tile .agent-face, .crew-main svg, .task-send, .task-starter { transition: none; }
+  .crew-tile:hover, .task-send.ready:hover, .task-starter:hover { transform: none; }
+  .crew-tile:hover .agent-face, .crew-main:hover svg, .task-send.ready:hover .send-icon { transform: none; }
+}

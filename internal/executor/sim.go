@@ -117,6 +117,9 @@ func (sh *simHost) util(t time.Time) float64 {
 	return math.Max(0.01, math.Min(0.99, u))
 }
 
+// simHome 是模拟主机上登录账号的家目录。
+const simHome = "/home/hostower"
+
 func (s *Sim) Exec(ctx context.Context, h inventory.Host, command string, out io.Writer) (int, error) {
 	if err := s.offline(h); err != nil {
 		return -1, err
@@ -133,6 +136,40 @@ func (s *Sim) Exec(ctx context.Context, h inventory.Host, command string, out io
 	sh := s.host(h)
 	s.mu.Unlock()
 
+	if rest, ok := strings.CutPrefix(command, `cd "$HOME" 2>/dev/null && ls -1dt -- `); ok {
+		// 列助手的记忆文件（面板的“记忆”）：模拟主机的家目录是 /home/hostower，没有时先放一份示例。
+		globs := strings.Fields(strings.SplitN(rest, " 2>/dev/null", 2)[0])
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		var hits []string
+		match := func() {
+			hits = hits[:0]
+			for f := range sh.files {
+				rel, ok := strings.CutPrefix(f, simHome+"/")
+				if !ok {
+					continue
+				}
+				for _, g := range globs {
+					if m, _ := path.Match(g, rel); m {
+						hits = append(hits, rel)
+						break
+					}
+				}
+			}
+		}
+		match()
+		if len(hits) == 0 && len(globs) > 0 {
+			sample := strings.ReplaceAll(globs[0], "*", "MEMORY")
+			sh.files[simHome+"/"+sample] = []byte("# 记忆（模拟）\n\n- 面板在 /srv/panel，改完跑 npm run build。\n- 所有者喜欢先说计划再动手。\n")
+			match()
+		}
+		sort.Strings(hits)
+		for _, f := range hits {
+			fmt.Fprintln(out, f)
+		}
+		fmt.Fprintln(out, "@home "+simHome)
+		return 0, nil
+	}
 	if command == StreamProbeCommand {
 		// 持续采样：每个间隔输出一轮，直到被取消。
 		for {

@@ -18,8 +18,8 @@ func TestKeepOldListen(t *testing.T) {
 		if _, err := db.Exec(prepare); err != nil {
 			t.Fatal(err)
 		}
-		// v20 加的列、v21 和 v22 加的表要先去掉，不然重跑会撞上。
-		if _, err := db.Exec("ALTER TABLE speedtests DROP COLUMN client_ip; DROP TABLE cert_alerts; DROP TABLE schedules; DROP TABLE ssh_cert_hosts; " + fmt.Sprintf("PRAGMA user_version = %d", 18)); err != nil {
+		// v20 加的列、v21 之后加的表要先去掉，不然重跑会撞上。
+		if _, err := db.Exec("ALTER TABLE speedtests DROP COLUMN client_ip; DROP TABLE cert_alerts; DROP TABLE schedules; DROP TABLE ssh_cert_hosts; DROP TABLE agent_cards; DROP TABLE agent_dispatches; " + fmt.Sprintf("PRAGMA user_version = %d", 18)); err != nil {
 			t.Fatal(err)
 		}
 		db.Close()
@@ -76,7 +76,7 @@ func TestAppSnippetKinds(t *testing.T) {
 		}
 	}
 	// 回到 v23 再打开一次，让 v24 重新跑（v25 只改通知渠道，这里没有渠道，重跑无妨）。
-	if _, err := db.Exec(fmt.Sprintf("PRAGMA user_version = %d", 23)); err != nil {
+	if _, err := db.Exec("DROP TABLE agent_cards; DROP TABLE agent_dispatches; " + fmt.Sprintf("PRAGMA user_version = %d", 23)); err != nil {
 		t.Fatal(err)
 	}
 	db.Close()

@@ -311,6 +311,21 @@ WHERE json_extract(body, '$.snippet') LIKE 'app:%' AND json_extract(body, '$.int
 UPDATE notify_channels SET body = json_insert(json_insert(body, '$.events[#]', 'app.down'), '$.events[#]', 'app.recovered')
 WHERE json_type(body, '$.events') = 'array';
 `,
+	// v26：助手卡片（每台主机上的每种 AI 助手一张：名字、职责、角色、工作目录、长期指示）和主 Agent 的派发记录。body 是带版本号的 JSON。
+	`
+CREATE TABLE agent_cards (
+	host TEXT NOT NULL,
+	kind TEXT NOT NULL,
+	body TEXT NOT NULL,
+	PRIMARY KEY (host, kind)
+) WITHOUT ROWID;
+CREATE TABLE agent_dispatches (
+	id         TEXT PRIMARY KEY,
+	created_at TEXT NOT NULL,
+	body       TEXT NOT NULL
+);
+CREATE INDEX agent_dispatches_created ON agent_dispatches (created_at);
+`,
 }
 
 // SchemaVersion 是当前代码认识的结构版本。

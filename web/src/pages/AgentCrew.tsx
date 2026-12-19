@@ -1,0 +1,288 @@
+// 助手团队：给每台主机上的 AI 编程助手登记一张卡片（名字、职责、角色、工作目录、长期指示），再指定一个主 Agent。
+// 主 Agent（一个 MCP 令牌，可以在任何能访问面板的主机上）多几样工具：看有哪些助手、看主机概况、把任务交给助手、收结果。
+// 交出去的任务照常判级、审批、审计；这一页只管设定和展示，改动都要所有者当场验证。各助手的记忆留在它自己那里，这里只读显示。
+import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { BookOpen, Crown, FolderOpen, Pencil, Plus, Trash2, Users } from "lucide-react";
+import { api, type AgentCard, type CrewDispatch, type CrewInfo, type CrewRole } from "../api";
+import { fail, toast, useStore } from "../store";
+import { Modal, StateBadge, ago, stamp } from "../ui";
+import { Select } from "../controls";
+import { askConfirm } from "../dialogs";
+import { VerifyCancelled, withVerify } from "../verify";
+import { useT } from "../i18n";
+import { AgentFace, agents, type AgentID } from "./agentmeta";
+import type { HostCrew } from "./Agents";
+
+const roles: { id: CrewRole; name: string; hint: string }[] = [
+  { id: "general", name: "通用", hint: "按主 Agent 交代的权限做事" },
+  { id: "dev", name: "开发", hint: "可以改工作目录里的文件" },
+  { id: "review", name: "审查", hint: "只读：看改动、指出问题" },
+  { id: "qa", name: "答疑", hint: "只读：回答问题、查原因" },
+];
+const roleName = (r: CrewRole) => roles.find((x) => x.id === r)?.name ?? r;
+export const title = (kind: string) => agents.find((a) => a.id === kind)?.title ?? kind;
+
+/** 一个能交任务的助手：主机上检测到的（脚本版），加上登记过、现在没检测到的。 */
+export interface Slot { host: string; kind: AgentID; card?: AgentCard; seen: boolean }
+
+/** 列出所有能交任务的助手：登记过的排前面，再按主机、种类。 */
+export function slotsOf(crews: Record<string, HostCrew>, cards: AgentCard[] | undefined): Slot[] {
+  const m = new Map<string, Slot>();
+  for (const [host, c] of Object.entries(crews)) {
+    for (const a of c.agents) {
+      const meta = agents.find((x) => x.id === a.id);
+      if (!meta?.task || a.docker) continue; // 容器版碰不到主机上的文件，派不了任务
+      m.set(host + "/" + a.id, { host, kind: a.id, seen: true });
+    }
+  }
+  for (const card of cards ?? []) {
+    const k = card.host + "/" + card.kind;
+    m.set(k, { host: card.host, kind: card.kind as AgentID, card, seen: m.has(k) });
+  }
+  return [...m.values()].sort((a, b) => Number(!!b.card) - Number(!!a.card) || a.host.localeCompare(b.host) || a.kind.localeCompare(b.kind));
+}
+
+export const readOnlyRole = (r?: CrewRole) => r === "review" || r === "qa";
+
+export function CrewTeam({ crews, info, setInfo }: { crews: Record<string, HostCrew>; info: CrewInfo | null; setInfo: (r: CrewInfo) => void }) {
+  const t = useT();
+  const owner = useStore((s) => s.boot?.user?.role === "owner");
+  const [editing, setEditing] = useState<Slot | null>(null);
+  const [memory, setMemory] = useState<Slot | null>(null);
+  const [picking, setPicking] = useState(false);
+  const slots = useMemo(() => slotsOf(crews, info?.cards), [crews, info]);
+
+  const busy = useMemo(() => {
+    const n: Record<string, number> = {};
+    for (const d of info?.dispatches ?? []) if (d.state === "pending" || d.state === "running") n[d.host + "/" + d.kind] = (n[d.host + "/" + d.kind] ?? 0) + 1;
+    return n;
+  }, [info]);
+
+  if (!info) return null;
+  const registered = slots.filter((s) => s.card).length;
+
+  return (
+    <div className="card crew">
+      <div className="card-head crew-head">
+        <Users size={16} />
+        <h2>{t("助手团队")}</h2>
+        <span className="muted num">{registered || ""}</span>
+        <div className="grow" />
+        <button className={"crew-main" + (info.main ? " on" : "")} onClick={() => owner && setPicking(true)} disabled={!owner}
+          title={owner ? t("指定或更换主 Agent") : t("只有所有者能指定主 Agent")}>
+          <Crown size={14} />
+          <span className="crew-main-label">{t("主 Agent")}</span>
+          <span className="mono crew-main-name">{info.main ? info.main.name : t("未指定")}</span>
+        </button>
+      </div>
+      <div className="card-body col" style={{ gap: 14 }}>
+        <span className="dim crew-lede">{t("给助手登记职责和角色，主 Agent 就能按职责把事情交给合适的助手，没有合适的就自己做。交出去的任务照常判级，要不要等你批准看主 Agent 的档位。")}</span>
+        {slots.length === 0 ? (
+          <span className="hint">{t("还没检测到能交任务的助手。先在“应用”里给主机装上 Claude Code、Codex 这类命令行助手。")}</span>
+        ) : (
+          <>
+            {registered > 0 && (
+              <div className="crew-grid">
+                {slots.filter((s) => s.card).map((s) => (
+                  <CrewTile key={s.host + "/" + s.kind} slot={s} owner={owner} active={busy[s.host + "/" + s.kind] ?? 0}
+                    onEdit={() => setEditing(s)} onMemory={() => setMemory(s)} />
+                ))}
+              </div>
+            )}
+            {registered < slots.length && (
+              <div className="crew-spare">
+                <span className="crew-spare-title">{registered ? t("还没登记的助手") : t("检测到这些助手，登记后主 Agent 才能把任务交给它们")}</span>
+                <div className="crew-chips">
+                  {slots.filter((s) => !s.card).map((s) => (
+                    <button key={s.host + "/" + s.kind} className="crew-chip" disabled={!owner} onClick={() => setEditing(s)}
+                      title={owner ? t("登记 {host} 上的 {agent}", { host: s.host, agent: title(s.kind) }) : title(s.kind)}>
+                      <AgentFace id={s.kind} size="xs" /><span className="mono">{s.host}</span>{owner && <Plus size={12} />}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </>
+        )}
+        {info.dispatches.length > 0 && <DispatchList list={info.dispatches} />}
+      </div>
+      {editing && <CardDialog slot={editing} onClose={() => setEditing(null)} onSaved={(r) => { setInfo(r); setEditing(null); }} />}
+      {memory && <MemoryDialog slot={memory} onClose={() => setMemory(null)} />}
+      {picking && <MainDialog info={info} onClose={() => setPicking(false)} onSaved={(r) => { setInfo(r); setPicking(false); }} />}
+    </div>
+  );
+}
+
+function CrewTile({ slot, owner, active, onEdit, onMemory }: { slot: Slot; owner: boolean; active: number; onEdit: () => void; onMemory: () => void }) {
+  const t = useT();
+  const c = slot.card;
+  return (
+    <div className="crew-tile">
+      <div className="crew-tile-top">
+        <AgentFace id={slot.kind} size="sm" />
+        <div className="crew-tile-id">
+          <div className="crew-tile-name">{c ? c.name : title(slot.kind)}</div>
+          <div className="crew-tile-where mono">{slot.host}{c && <> · {title(slot.kind)}</>}</div>
+        </div>
+        {c && <span className={"badge " + (c.role === "dev" ? "accent" : "neutral")}>{t(roleName(c.role))}</span>}
+      </div>
+      {c ? (
+        <>
+          <div className="crew-tile-duty">{c.duty || <span className="muted">{t("没写职责")}</span>}</div>
+          <div className="crew-tile-dir mono" title={c.dir}><FolderOpen size={12} />{c.dir}</div>
+        </>
+      ) : (
+        <div className="crew-tile-duty muted">{t("还没登记。登记后主 Agent 才能把任务交给它。")}</div>
+      )}
+      <div className="crew-tile-foot">
+        {active > 0 ? <span className="crew-busy"><span className="dot pulse" />{t("{n} 件进行中", { n: active })}</span>
+          : !slot.seen ? <span className="muted">{t("这台主机上没检测到")}</span> : <span />}
+        <div className="row" style={{ gap: 4 }}>
+          <button className="btn ghost sm" onClick={onMemory} title={t("查看它自己的记忆")}><BookOpen />{t("记忆")}</button>
+          {owner && <button className="btn sm" onClick={onEdit}>{c ? <><Pencil />{t("设定")}</> : <><Plus />{t("登记")}</>}</button>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function DispatchList({ list }: { list: CrewDispatch[] }) {
+  const t = useT();
+  const [all, setAll] = useState(false);
+  const shown = all ? list : list.slice(0, 5);
+  return (
+    <div className="crew-log">
+      <div className="section-title">{t("主 Agent 交出去的任务")}</div>
+      {shown.map((d) => (
+        <Link key={d.id} to={"/requests/" + d.requestId} className="crew-log-row">
+          <AgentFace id={d.kind as AgentID} size="xs" />
+          <span className="crew-log-who">{d.card}</span>
+          <span className="crew-log-task">{d.task}</span>
+          {d.state && <StateBadge state={d.state} />}
+          <span className="muted crew-log-at">{ago(d.at)}</span>
+        </Link>
+      ))}
+      {list.length > 5 && <button className="btn ghost sm" onClick={() => setAll((v) => !v)}>{all ? t("收起") : t("显示全部 {n} 个", { n: list.length })}</button>}
+    </div>
+  );
+}
+
+function CardDialog({ slot, onClose, onSaved }: { slot: Slot; onClose: () => void; onSaved: (r: CrewInfo) => void }) {
+  const t = useT();
+  const c = slot.card;
+  const [name, setName] = useState(c?.name ?? title(slot.kind));
+  const [role, setRole] = useState<CrewRole>(c?.role ?? "general");
+  const [duty, setDuty] = useState(c?.duty ?? "");
+  const [dir, setDir] = useState(c?.dir ?? "");
+  const [notes, setNotes] = useState(c?.notes ?? "");
+  const [busy, setBusy] = useState(false);
+  const run = async (go: () => Promise<CrewInfo>, done: string) => {
+    setBusy(true);
+    try { onSaved(await withVerify(go)); toast(done); } catch (e) { if (!(e instanceof VerifyCancelled)) fail(e); } finally { setBusy(false); }
+  };
+  const save = () => run(() => api.saveCrewCard({ host: slot.host, kind: slot.kind, name: name.trim(), role, duty: duty.trim(), dir: dir.trim(), notes: notes.trim() }), t("已保存"));
+  const remove = async () => {
+    if (!(await askConfirm(t("删除 {name} 的卡片？主 Agent 之后不能再把任务交给它；它自己的记忆和文件不受影响。", { name: c!.name })))) return;
+    run(() => api.deleteCrewCard(slot.host, slot.kind), t("已删除"));
+  };
+  return (
+    <Modal title={c ? t("设定 {name}", { name: c.name }) : t("登记助手")} onClose={onClose} footer={<>
+      {c && <button className="btn danger" disabled={busy} onClick={remove} style={{ marginRight: "auto" }}><Trash2 />{t("删除")}</button>}
+      <button className="btn" onClick={onClose}>{t("取消")}</button>
+      <button className="btn primary" disabled={busy || !name.trim() || !dir.trim().startsWith("/")} onClick={save}>{t("保存")}</button>
+    </>}>
+      <div className="row crew-dlg-head" style={{ gap: 12 }}>
+        <AgentFace id={slot.kind} />
+        <div className="grow" style={{ minWidth: 0 }}>
+          <div style={{ fontWeight: 600 }}>{title(slot.kind)}</div>
+          <div className="muted mono" style={{ fontSize: 12.5 }}>{slot.host}</div>
+        </div>
+      </div>
+      <div className="field">
+        <label htmlFor="crew-name">{t("名字")}</label>
+        <input id="crew-name" className="input" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />
+      </div>
+      <div className="field">
+        <label>{t("角色")}</label>
+        <div className="seg crew-roles" role="radiogroup" aria-label={t("角色")}>
+          {roles.map((r) => <button key={r.id} role="radio" aria-checked={role === r.id} className={role === r.id ? "on" : ""} onClick={() => setRole(r.id)}>{t(r.name)}</button>)}
+        </div>
+        <span className="hint">{t(roles.find((r) => r.id === role)!.hint)}</span>
+      </div>
+      <div className="field">
+        <label htmlFor="crew-duty">{t("职责")}</label>
+        <textarea id="crew-duty" className="textarea" rows={2} maxLength={300} value={duty} onChange={(e) => setDuty(e.target.value)}
+          placeholder={t("一两句话，主 Agent 靠它挑人。比如：面板的前端和样式")} />
+      </div>
+      <div className="field">
+        <label htmlFor="crew-dir">{t("工作目录")}</label>
+        <input id="crew-dir" className="input mono" value={dir} onChange={(e) => setDir(e.target.value)} placeholder="/srv/app" />
+        <span className="hint">{t("这台主机上的绝对路径。主 Agent 交任务时可以另指定。")}</span>
+      </div>
+      <div className="field">
+        <label htmlFor="crew-notes">{t("长期指示")}</label>
+        <textarea id="crew-notes" className="textarea" rows={3} maxLength={1000} value={notes} onChange={(e) => setNotes(e.target.value)}
+          placeholder={t("每次交任务都会带上。比如：改动前先说明计划；不要碰生产数据库")} />
+      </div>
+    </Modal>
+  );
+}
+
+function MainDialog({ info, onClose, onSaved }: { info: CrewInfo; onClose: () => void; onSaved: (r: CrewInfo) => void }) {
+  const t = useT();
+  const [name, setName] = useState(info.main?.name ?? "");
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    try { onSaved(await withVerify(() => api.setCrewMain(name))); toast(name ? t("主 Agent 已设为 {name}", { name }) : t("已取消主 Agent")); }
+    catch (e) { if (!(e instanceof VerifyCancelled)) fail(e); } finally { setBusy(false); }
+  };
+  return (
+    <Modal title={t("主 Agent")} onClose={onClose} footer={<>
+      <button className="btn" onClick={onClose}>{t("取消")}</button>
+      <button className="btn primary" disabled={busy || name === (info.main?.name ?? "")} onClick={save}>{t("保存")}</button>
+    </>}>
+      <span className="dim">{t("主 Agent 是一个接入了 Hostower MCP 的助手，可以在任何一台能打开面板的机器上。它能看到助手团队和主机概况，把任务交给合适的助手、收结果；同时最多 {a} 件、每小时最多 {b} 件。换人以后旧的马上失去这些工具，交出去的任务和结果新的主 Agent 都看得到。", { a: info.limits.active, b: info.limits.perHour })}</span>
+      <div className="field">
+        <label>{t("用哪个令牌")}</label>
+        <Select value={name} onChange={setName} mono options={[{ value: "", label: t("不设主 Agent") }, ...info.tokens.map((n) => ({ value: n, label: n }))]} />
+        {info.tokens.length === 0 && <span className="hint">{t("还没有 MCP 令牌。在“应用 → 已安装”里把助手连接到 Hostower，或者在“设置 → 安全 → MCP 接入”签发一个。")}</span>}
+      </div>
+      {info.main && <span className="hint">{t("现在是 {name}，{by} 于 {at} 指定", { name: info.main.name, by: info.main.by, at: stamp(info.main.at) })}</span>}
+    </Modal>
+  );
+}
+
+function MemoryDialog({ slot, onClose }: { slot: Slot; onClose: () => void }) {
+  const t = useT();
+  const [files, setFiles] = useState<string[] | null>(null);
+  const [err, setErr] = useState("");
+  const [cur, setCur] = useState("");
+  const [text, setText] = useState<string | null>(null);
+  useEffect(() => {
+    api.crewMemory(slot.host, slot.kind).then((r) => { setFiles(r.files); if (r.files[0]) setCur(r.files[0]); }).catch((e) => setErr(String(e?.message ?? e)));
+  }, [slot]);
+  useEffect(() => {
+    if (!cur) return;
+    setText(null);
+    api.readFile(slot.host, cur).then((r) => setText(r.binary ? t("（不是文本文件）") : (r.content ?? "") + (r.truncated ? "\n…" : ""))).catch((e) => setText(String(e?.message ?? e)));
+  }, [cur, slot, t]);
+  const short = (f: string) => f.replace(/^\/(home\/[^/]+|root)\//, "~/");
+  return (
+    <Modal wide title={t("{name} 的记忆", { name: slot.card?.name ?? title(slot.kind) })} onClose={onClose} footer={<button className="btn" onClick={onClose}>{t("关闭")}</button>}>
+      <span className="hint">{t("这是助手自己的记忆功能写下的文件，面板只读显示，不复制、不合并。要改就让它自己改，或者在“文件”里编辑。")}</span>
+      {err ? <div className="note warn"><span>{err}</span></div>
+        : files === null ? <span className="muted">{t("加载中…")}</span>
+        : files.length === 0 ? <span className="muted">{t("{host} 上没找到 {agent} 的记忆文件。", { host: slot.host, agent: title(slot.kind) })}</span>
+        : (
+          <div className="crew-mem">
+            <div className="crew-mem-list" role="listbox" aria-label={t("记忆文件")}>
+              {files.map((f) => <button key={f} role="option" aria-selected={f === cur} className={"mono" + (f === cur ? " on" : "")} title={f} onClick={() => setCur(f)}>{short(f)}</button>)}
+            </div>
+            <pre className="code crew-mem-text">{text ?? t("加载中…")}</pre>
+          </div>
+        )}
+    </Modal>
+  );
+}

@@ -69,6 +69,11 @@ export interface HostTier extends TierSetting { source: "agent-host" | "agent" |
 /** 放行规则表的一行：一个助手（MCP 令牌）的默认和它在每台主机上实际生效的档位。 */
 export interface AgentTierRow { name: string; default?: TierSetting; hosts: Record<string, HostTier> }
 export interface AgentTierChange { agent: string; host?: string; tier: Tier | "" }
+/** 助手卡片：一台主机上的一种 AI 编程助手，主 Agent 只能把任务交给有卡片的助手。 */
+export type CrewRole = "general" | "dev" | "review" | "qa";
+export interface AgentCard { host: string; kind: string; name: string; duty?: string; role: CrewRole; dir: string; notes?: string; by?: string; at?: string }
+export interface CrewDispatch { id: string; main: string; host: string; kind: string; card: string; task: string; write: boolean; requestId: string; at: string; state?: ReqState; level?: Level; policy?: boolean }
+export interface CrewInfo { cards: AgentCard[]; main: { name: string; by: string; at: string } | null; tokens: string[]; dispatches: CrewDispatch[]; limits: { active: number; perHour: number } }
 export interface TierInfo { default: TierSetting; hosts: (HostTier & { name: string })[]; agentAuto: { on: boolean; by?: string; at?: string }; agents: AgentTierRow[] }
 
 export interface Req {
@@ -291,6 +296,11 @@ export const api = {
   tiers: () => call<TierInfo>("GET", "/tiers"),
   setDefaultTier: (tier: Tier) => call<TierInfo>("PUT", "/tiers/default", { tier }),
   setAgentAuto: (on: boolean) => call<TierInfo>("PUT", "/tiers/agent-auto", { on }),
+  crew: () => call<CrewInfo>("GET", "/crew"),
+  saveCrewCard: (c: AgentCard) => call<CrewInfo>("PUT", "/crew/cards", c),
+  deleteCrewCard: (host: string, kind: string) => call<CrewInfo>("DELETE", `/crew/cards/${encodeURIComponent(host)}/${encodeURIComponent(kind)}`),
+  setCrewMain: (name: string) => call<CrewInfo>("PUT", "/crew/main", { name }),
+  crewMemory: (host: string, kind: string) => call<{ home: string; files: string[] }>("GET", "/crew/memory" + q({ host, kind })),
   setAgentTiers: (changes: AgentTierChange[]) => call<TierInfo>("PUT", "/tiers/agents", { changes }),
   setHostTier: (name: string, tier: Tier | "") => call<TierInfo>("PUT", `/hosts/${encodeURIComponent(name)}/tier`, { tier }),
   deny: (id: string, reason: string) => call<Req>("POST", `/requests/${id}/deny`, { reason }),

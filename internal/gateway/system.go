@@ -139,7 +139,7 @@ func (s *Server) revokeSessions(w http.ResponseWriter, r *http.Request) {
 	}
 	// MCP 令牌都吊销了：按助手设的档位一并清掉，一键接入时存下的本体也没用了。
 	for _, t := range toks {
-		s.forgetAgentTiers(r, t.Name)
+		s.forgetAgent(r, t.Name)
 	}
 	if s.Secrets == nil {
 		s.Log.Debug("没有凭据存储，不用删令牌本体")

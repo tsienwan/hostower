@@ -1,48 +1,25 @@
 // Agent 协作：把同一个任务派给多台主机上的 AI 编程助手，并排看结果，再让其中一个汇总；
 // 上面的协作图实时画出塔台和各台主机之间正在发生的事（下发命令、分发文件、助手在思考、助手经由哪台网关调模型）。
 // 这一页没有自己的执行通道：派发和汇总都是请求，判级、审批、审计照常；图上的东西全部来自已有的数据。
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Bot, Box, Check, ChevronDown, ChevronUp, Columns3, Eye, Network, Play, Sigma, TriangleAlert } from "lucide-react";
-import { api, type AppInstalled, type AppItem, type EnvTool, type HostApps, type HostEnv, type HostTools, type Preview, type Req } from "../api";
+import { Bot, Box, Check, ChevronDown, ChevronUp, Columns3, Network, Sigma, TriangleAlert } from "lucide-react";
+import { api, type AppInstalled, type AppItem, type EnvTool, type HostApps, type HostEnv, type HostTools, type Req, type CrewInfo } from "../api";
 import { backAfterApproval, fail, useOutput, useStore } from "../store";
 import { Empty, LevelBadge, Modal, ago } from "../ui";
-import { PreviewPanel } from "../shared";
 import { cached, remember } from "../cache";
 import { ts, useT } from "../i18n";
-import { HostPicker } from "./FileSync";
 import { afterSubmit } from "../quick";
-
-type AgentID = "claude" | "codex" | "agy" | "dsh" | "openclaw" | "hermes";
-// unconfined：没有只读模式的助手（文件工具读写不分、限制不到工作目录里），派给它的任务固定按高危审批。
-// docker：同一个助手的容器版应用。它在容器里常驻、碰不到主机上的文件，所以图上画出来，但派不了任务。
-const agents: { id: AgentID; title: string; app?: string; docker?: string; letter: string; color: string; summary: boolean; task: boolean; unconfined?: boolean }[] = [
-  { id: "claude", title: "Claude Code", app: "claude-code", letter: "C", color: "#D97757", summary: true, task: true },
-  { id: "codex", title: "Codex CLI", app: "codex", letter: "X", color: "#10A37F", summary: false, task: true },
-  { id: "agy", title: "Antigravity CLI", app: "antigravity-cli", letter: "A", color: "#4E87F6", summary: false, task: true },
-  { id: "openclaw", title: "OpenClaw", app: "openclaw", docker: "openclaw-docker", letter: "O", color: "#E5484D", summary: false, task: true },
-  { id: "hermes", title: "Hermes Agent", app: "hermes-agent", docker: "hermes-docker", letter: "H", color: "#8E6FD8", summary: false, task: true, unconfined: true },
-  { id: "dsh", title: "DeepSeek Harness", app: "deepseek-harness", letter: "D", color: "#5786FE", summary: false, task: false },
-];
-/** 应用名 → 目录里的官方图标（data: 地址）。目录还没取到时是空的，头像先显示字母。 */
-const Logos = createContext<Record<string, string>>({});
-
-/** 助手的头像：白底上放官方图标；目录里没有图标的退回彩色底加字母。 */
-function AgentFace({ id, size }: { id: AgentID; size?: "sm" | "xs" }) {
-  const logos = useContext(Logos);
-  const a = agents.find((g) => g.id === id)!;
-  const cls = "agent-face" + (size ? " " + size : "");
-  const logo = a.app ? logos[a.app] : undefined;
-  if (logo) return <span className={cls + " logo"} aria-hidden="true"><img src={logo} alt="" /></span>;
-  return <span className={cls} style={{ background: a.color }} aria-hidden="true">{a.letter}</span>;
-}
+import { AgentFace, Logos, agents, type AgentID } from "./agentmeta";
+import { CrewTeam } from "./AgentCrew";
+import { TaskComposer } from "./AgentTask";
 
 const gateways: Record<string, { short: string; title: string }> = {
   litellm: { short: "LL", title: "LiteLLM" }, "new-api": { short: "NA", title: "New API" }, ollama: { short: "OL", title: "Ollama" },
 };
 
 /** 一台主机上的助手和网关（来自“已安装”的只读查询，再补上环境检测里看到的其他安装方式）。 */
-interface HostCrew {
+export interface HostCrew {
   agents: { id: AgentID; version?: string; provider?: string; model?: string; baseUrl?: string; docker?: boolean }[];
   gateways: { app: string; instance: string; port?: string; running: boolean }[];
 }
@@ -116,6 +93,30 @@ type CSSVars = React.CSSProperties & Record<`--${string}`, string | number>;
  *  有操作在进行时，光点沿着曲线流向正在干活的主机；鼠标停在（手机上点一下）助手或主机上，只亮出和它有关的线。
  *  节点是普通的 HTML，曲线按节点的实际位置画在下面一层 SVG 里，窄屏一样对得上。 */
 type Route = { key: string; d: string; from: string; to: string; color: string; width: number; state: string; docker?: boolean; x1: number; x2: number };
+// 主机上的助手头像：格子宽度固定，放得下两个就都显示；多于两个（手机上多于一个）时只显示第一个，后面跟“+N”。
+function HostFaces({ list, doing, tip, empty }: { list: HostCrew["agents"]; doing?: Set<string>; tip: (x: HostCrew["agents"][number]) => string; empty: string }) {
+  const t = useT();
+  const shown = list.filter((x) => agents.some((g) => g.id === x.id));
+  if (!shown.length) return <span className="fh-crew"><span className="fh-none">{empty}</span></span>;
+  const face = (x: HostCrew["agents"][number], cls = "") => {
+    const meta = agents.find((g) => g.id === x.id)!;
+    return (
+      <span key={x.id} className={"fh-face" + cls + (doing?.has(x.id) ? " working" : "") + (x.docker ? " docker" : "")} style={{ "--c": meta.color } as CSSVars} title={tip(x)}>
+        <AgentFace id={x.id} size="xs" />{x.docker && <Box className="fh-box" aria-label={t("容器版")} />}
+      </span>
+    );
+  };
+  const rest = shown.slice(1);
+  const busy = rest.some((x) => doing?.has(x.id));
+  return (
+    <span className={"fh-crew n" + Math.min(shown.length, 3)}>
+      {face(shown[0])}
+      {shown.length === 2 && face(shown[1], " fh-2")}
+      {rest.length > 0 && <span className={"fh-more" + (busy ? " working" : "")} title={rest.map(tip).join("\n")} aria-label={t("还有 {n} 个助手", { n: rest.length })}>+{rest.length}</span>}
+    </span>
+  );
+}
+
 function CrewFlow({ crews }: { crews: Record<string, HostCrew> }) {
   const t = useT();
   const hosts = useStore((s) => s.hosts);
@@ -270,25 +271,17 @@ function CrewFlow({ crews }: { crews: Record<string, HostCrew> }) {
             const gws = crew?.gateways ?? [];
             return (
               <div key={h.name} data-node={k} className={"flow-host " + state + (crew?.agents.length ? "" : " bare") + (lit(k) ? "" : " dim") + (focus === k ? " focus" : "")} {...hover(k)}>
-                <span className="fh-dot" aria-hidden="true" />
-                <Link className="fh-name mono" to={`/hosts/${encodeURIComponent(h.name)}`} onClick={(e) => e.stopPropagation()}>{h.name}</Link>
-                <span className="fh-crew">
-                  {crew?.agents.map((x) => {
-                    const meta = agents.find((g) => g.id === x.id);
-                    if (!meta) return null;
-                    const route = modelRoute(h, x, hosts, crews);
-                    const tip = [meta.title, x.docker && t("容器版：在容器里常驻，派不了任务"), x.version, x.model, route && t("经由 {host} 的 {gateway}", { host: route.host, gateway: route.gateway })].filter(Boolean).join(" · ");
-                    return (
-                      <span key={x.id} className={"fh-face" + (doing?.has(x.id) ? " working" : "") + (x.docker ? " docker" : "")} style={{ "--c": meta.color } as CSSVars} title={tip}>
-                        <AgentFace id={x.id} size="xs" />{x.docker && <Box className="fh-box" aria-label={t("容器版")} />}
-                      </span>
-                    );
-                  })}
-                  {!crew?.agents.length && <span className="fh-none">{state === "off" || !crew ? t("查不到") : t("没有助手")}</span>}
+                <span className="fh-main">
+                  <span className="fh-dot" aria-hidden="true" />
+                  <Link className="fh-name mono" to={`/hosts/${encodeURIComponent(h.name)}`} onClick={(e) => e.stopPropagation()}>{h.name}</Link>
+                  {gws.map((g) => <span key={g.instance} className={"fh-gw hide-sm" + (g.running ? "" : " off")} title={(gateways[g.app]?.title ?? g.app) + " · " + g.instance}><Network />{gateways[g.app]?.title ?? g.app}</span>)}
                 </span>
-                {gws.map((g) => <span key={g.instance} className={"fh-gw hide-sm" + (g.running ? "" : " off")} title={(gateways[g.app]?.title ?? g.app) + " · " + g.instance}><Network />{gateways[g.app]?.title ?? g.app}</span>)}
-                <span className="grow" />
-                {cpu !== undefined && <span className="fh-cpu mono hide-sm" title="CPU"><i style={{ width: `${Math.min(100, Math.max(3, cpu))}%` }} className={cpu >= 90 ? "crit" : cpu >= 70 ? "warn" : ""} />{Math.round(cpu)}%</span>}
+                <HostFaces list={crew?.agents ?? []} doing={doing} tip={(x) => {
+                  const meta = agents.find((g) => g.id === x.id)!;
+                  const route = modelRoute(h, x, hosts, crews);
+                  return [meta.title, x.docker && t("容器版：在容器里常驻，派不了任务"), x.version, x.model, route && t("经由 {host} 的 {gateway}", { host: route.host, gateway: route.gateway })].filter(Boolean).join(" · ");
+                }} empty={state === "off" || !crew ? t("查不到") : t("没有助手")} />
+                <span className="fh-cpu mono hide-sm" title="CPU">{cpu !== undefined && <><i style={{ width: `${Math.min(100, Math.max(3, cpu))}%` }} className={cpu >= 90 ? "crit" : cpu >= 70 ? "warn" : ""} />{Math.round(cpu)}%</>}</span>
                 <span className={"fh-state " + state}>{label}</span>
               </div>
             );
@@ -310,83 +303,6 @@ function CrewFlow({ crews }: { crews: Record<string, HostCrew> }) {
 }
 
 // ---------- 派任务 ----------
-
-function TaskForm({ crews }: { crews: Record<string, HostCrew> }) {
-  const t = useT();
-  const nav = useNavigate();
-  const [agent, setAgent] = useState<AgentID>("claude");
-  const [hosts, setHosts] = useState<string[]>([]);
-  const [dir, setDir] = useState("");
-  const [prompt, setPrompt] = useState("");
-  const [write, setWrite] = useState(false);
-  const [preview, setPreview] = useState<Preview | null>(null);
-  const [busy, setBusy] = useState(false);
-  const missing = hosts.filter((h) => crews[h] && !crews[h].agents.some((a) => a.id === agent && !a.docker));
-  const ready = hosts.length > 0 && dir.trim().startsWith("/") && prompt.trim() !== "" && !busy;
-  const unconfined = !!agents.find((x) => x.id === agent)?.unconfined;
-  const body = { agent, hosts, dir: dir.trim(), prompt: prompt.trim(), write: write && !unconfined };
-  useEffect(() => { setPreview(null); }, [agent, hosts.join(","), dir, prompt, write]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const check = () => { setBusy(true); api.agentTask({ ...body, preview: true }).then((r) => setPreview(r as unknown as Preview)).catch(fail).finally(() => setBusy(false)); };
-  const submit = async () => {
-    setBusy(true);
-    try {
-      const r = await api.agentTask(body);
-      const reqs = (r as { requests?: Req[] }).requests ?? [];
-      await afterSubmit(nav, reqs.slice(0, 1), { watch: true });
-    } catch (e) { fail(e); } finally { setBusy(false); }
-  };
-  return (
-    <div className="card composer">
-      <div className="card-head"><h2>{t("派任务")}</h2><span className="muted" style={{ fontSize: 12.5 }}>{t("同一个任务交给多台主机上的助手各自去做；它们只在自己那台主机上看、自己那台主机上改")}</span></div>
-      <div className="card-body col" style={{ gap: 16 }}>
-        <div className="agent-picks" role="radiogroup" aria-label={t("AI 编程助手")}>
-          {agents.filter((a) => a.task).map((a) => (
-            <button key={a.id} role="radio" aria-checked={agent === a.id} className={"agent-pick" + (agent === a.id ? " on" : "")} onClick={() => setAgent(a.id)}>
-              <AgentFace id={a.id} />{a.title}
-            </button>
-          ))}
-        </div>
-        <div className="field">
-          <label htmlFor="ag-prompt">{t("任务")}</label>
-          <textarea id="ag-prompt" className="textarea" rows={4} maxLength={4000} placeholder={t("例如：检查这台主机上 nginx 的配置和最近的错误日志，有问题就说明原因和改法，不要改动任何文件。")} value={prompt} onChange={(e) => setPrompt(e.target.value)} />
-        </div>
-        <div className="form-grid">
-          <div className="field">
-            <label htmlFor="ag-dir">{t("工作目录")}</label>
-            <input id="ag-dir" className="input mono" placeholder="/srv/app" value={dir} onChange={(e) => setDir(e.target.value)} />
-            <span className="hint">{t("助手在这个目录里干活；它能读到的东西以登录账号的权限为准。")}</span>
-          </div>
-          <div className="field">
-            <label>{t("权限")}</label>
-            {unconfined ? (
-              <span className="hint warn-text">{t("{name} 没有只读模式：它拿到的是读写文件和联网查询的工具（不给终端），能改登录账号够得着的任何文件。这类任务固定按 L2 审批。", { name: agents.find((x) => x.id === agent)?.title ?? "" })}</span>
-            ) : (
-              <>
-                <label className="row" style={{ gap: 8, fontWeight: 400 }}><input type="checkbox" checked={write} onChange={(e) => setWrite(e.target.checked)} />{t("允许修改工作目录里的文件")}</label>
-                <span className="hint">{write ? t("只放开工作目录里的修改；执行别的命令、改别处的文件仍会被拒绝。") : t("只读：助手只能看、不能改，要它执行命令时会被拒绝。")}</span>
-              </>
-            )}
-          </div>
-        </div>
-        <HostPicker picked={hosts} onChange={setHosts} />
-        {missing.length > 0 && (
-          <div className="note warn"><TriangleAlert /><span>
-            {t("这几台主机上没看到 {agent}：{hosts}。可以先在应用目录里装上并配置好，否则那几台会执行失败。", { agent: agents.find((a) => a.id === agent)!.title, hosts: missing.join("、") })}
-            {agents.find((a) => a.id === agent)!.app && <>{" "}<Link to={`/apps?install=${agents.find((a) => a.id === agent)!.app}`}>{t("去安装")}</Link></>}
-          </span></div>
-        )}
-        {preview && <PreviewPanel preview={preview} />}
-        <div className="row wrap" style={{ gap: "8px 10px" }}>
-          <span className="muted" style={{ fontSize: 12.5, flex: "1 1 240px" }}>{t("提交后变成一个请求，批准后才会运行；每台主机的输出实时显示在请求页上。")}</span>
-          <span className="grow" />
-          <button className="btn" disabled={!ready} onClick={check}><Eye />{t("预览判级")}</button>
-          <button className="btn primary" disabled={!ready} onClick={submit}><Play />{t("提交任务")}</button>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 // ---------- 最近的任务 ----------
 
@@ -535,6 +451,8 @@ export function AgentsPage() {
     }
     return m;
   }, [names, installed, toolsAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [crewInfo, setCrewInfo] = useState<CrewInfo | null>(null);
+  useEffect(() => { api.crew().then(setCrewInfo).catch(() => {}); }, []);
   const tasks = requests.filter(isAgentReq).slice(0, 12);
   const [showAll, setShowAll] = useState(false);
   return (
@@ -544,7 +462,7 @@ export function AgentsPage() {
         <div className="page">
           <p className="lede">{t("把同一个任务交给多台主机上的 AI 编程助手，并排比较它们的结论，再让其中一个汇总。上面的协作图实时显示塔台在给哪台主机下发什么、哪个助手正在思考、助手经由哪台网关调用模型。")}</p>
           <CrewFlow crews={crews} />
-          <TaskForm crews={crews} />
+          <TaskComposer crews={crews} info={crewInfo} />
           <div className="card timeline">
             <div className="card-head"><h2>{t("最近的 Agent 任务")}</h2><span className="muted num">{tasks.length || ""}</span></div>
             {tasks.length === 0 ? <Empty icon={<Bot />} title={t("还没有 Agent 任务")}>{t("在上面派一个任务试试：先只读，看看各台主机上的助手怎么说。")}</Empty> : (
@@ -554,6 +472,7 @@ export function AgentsPage() {
               </div>
             )}
           </div>
+          <CrewTeam crews={crews} info={crewInfo} setInfo={setCrewInfo} />
         </div>
       </div>
     </Logos.Provider>

@@ -128,12 +128,16 @@ func (s *Server) mcpServe(w http.ResponseWriter, r *http.Request) {
 			"protocolVersion": ver,
 			"capabilities":    map[string]any{"tools": map[string]any{"listChanged": false}},
 			"serverInfo":      map[string]any{"name": "hostower", "version": s.Version},
-			"instructions":    mcpInstructions,
+			"instructions":    s.mcpInstructionsFor(mcpTokenOf(r)),
 		}, nil)
 	case "ping":
 		writeRPC(w, req.ID, map[string]any{}, nil)
 	case "tools/list":
-		writeRPC(w, req.ID, map[string]any{"tools": mcpTools}, nil)
+		tools := mcpTools
+		if s.isMain(mcpTokenOf(r)) {
+			tools = append(append([]mcpTool{}, mcpTools...), crewTools...)
+		}
+		writeRPC(w, req.ID, map[string]any{"tools": tools}, nil)
 	case "tools/call":
 		var p struct {
 			Name      string          `json:"name"`
@@ -232,7 +236,7 @@ func decodeArgs(raw json.RawMessage, v any) error {
 func (s *Server) mcpCall(r *http.Request, name string, args json.RawMessage) (any, *rpcError) {
 	t := mcpTokenOf(r)
 	a := mcpActor(t)
-	known := false
+	known := isCrewTool(name)
 	for _, tool := range mcpTools {
 		known = known || tool.Name == name
 	}
@@ -246,6 +250,14 @@ func (s *Server) mcpCall(r *http.Request, name string, args json.RawMessage) (an
 		return toolResult(nil, errors.New("写审计失败，没有执行")), nil
 	}
 	ctx := r.Context()
+	if isCrewTool(name) {
+		// 每次都重新核对：主 Agent 换了，旧的立即失去这些工具。
+		if !s.isMain(t) {
+			return toolResult(nil, errors.New("只有主 Agent 能用这个工具；所有者可以在 Agent 协作页指定主 Agent")), nil
+		}
+		out, err := s.crewCall(ctx, a, name, args)
+		return toolResult(out, err), nil
+	}
 	var out any
 	var err error
 	switch name {
@@ -616,6 +628,13 @@ func (s *Server) mcpTokenRevoke(w http.ResponseWriter, r *http.Request) {
 	}
 	s.forgetMCPSecret(t.ID)
 	s.audit(r, audit.Entry{Type: "mcp.token.revoked", Message: "吊销 MCP 令牌 " + t.Name, Detail: map[string]any{"id": t.ID}})
-	s.forgetAgentTiers(r, t.Name)
+	s.forgetAgent(r, t.Name)
 	writeJSON(w, 200, map[string]any{"ok": true})
+}
+
+func (s *Server) mcpInstructionsFor(t *auth.MCPToken) string {
+	if s.isMain(t) {
+		return mcpInstructions + crewInstructions
+	}
+	return mcpInstructions
 }

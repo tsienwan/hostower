@@ -48,7 +48,7 @@ func (s *Server) dropMCPToken(r *http.Request, t auth.MCPToken, why string) erro
 	s.forgetMCPSecret(t.ID)
 	s.audit(r, audit.Entry{Type: "mcp.token.revoked", Message: "吊销 MCP 令牌 " + t.Name, Detail: map[string]any{"id": t.ID, "reason": why}})
 	if why == "disconnect" {
-		s.forgetAgentTiers(r, t.Name) // 换新令牌时名称不变，档位保留
+		s.forgetAgent(r, t.Name) // 换新令牌时名称不变，档位保留
 	}
 	return nil
 }
