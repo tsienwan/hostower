@@ -506,7 +506,12 @@
 .lead-why i { font-style: normal; font-size: 11.5px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-2); }
 .lead-why i.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, transparent); }
 .lead-why i.warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, transparent); }
-@media (max-width: 760px) { .lead-pick .btn { width: 100%; justify-content: center; } }
+@media (max-width: 760px) { .lead-pick .btn, .lead-other { width: 100%; justify-content: center; } }
+.lead-other { align-self: flex-start; gap: 8px; padding-inline: 14px 12px; }
+.lead-other > svg:first-child { color: var(--muted); }
+.lead-other-go { color: var(--muted); transition: transform 0.18s ease; }
+.lead-other:hover .lead-other-go { transform: translateX(2px); }
+@media (prefers-reduced-motion: reduce) { .lead-other-go { transition: none; } }
 /* 派任务里的助手卡片：头像带一圈助手自己的颜色和状态点，悬停时浮起来，选中时头像弹一下、底色带一点它的颜色 */
 .task-picks { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
 .task-pick { --c: var(--primary); gap: 12px; padding: 10px 34px 10px 12px; border-radius: 14px; overflow: hidden; isolation: isolate;

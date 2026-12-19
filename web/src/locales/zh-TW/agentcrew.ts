@@ -88,7 +88,7 @@ const dict: Record<string, string> = {
   "还没接入 MCP": "還沒接入 MCP",
   "容器里常驻": "容器裡常駐",
   "设为主 Agent": "設為主 Agent",
-  "选别的": "選別的",
+  "选别的助手": "選別的助手",
   "还没有能当主 Agent 的助手：在“应用”里装一个 Claude Code、Codex、Hermes 或 OpenClaw，再在“已安装”里把它连接到 Hostower。": "還沒有能當主 Agent 的助手：在「應用」裡裝一個 Claude Code、Codex、Hermes 或 OpenClaw，再在「已安裝」裡把它連接到 Hostower。",
   "主 Agent {name} 还没对上是哪台主机上的哪个助手，面板没法把任务直接交给它：在下面“助手团队”的主 Agent 里选一下，或者在这里点具体的助手。": "主 Agent {name} 還沒對上是哪台主機上的哪個助手，面板沒辦法把任務直接交給它：在下面「助手團隊」的主 Agent 裡選一下，或者在這裡點具體的助手。",
   "它是哪个助手": "它是哪個助手",

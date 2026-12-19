@@ -88,7 +88,7 @@ const dict: Record<string, string> = {
   "还没接入 MCP": "Noch nicht mit MCP verbunden",
   "容器里常驻": "Läuft dauerhaft im Container",
   "设为主 Agent": "Als Haupt-Agent festlegen",
-  "选别的": "Anderen wählen",
+  "选别的助手": "Anderen Assistenten wählen",
   "还没有能当主 Agent 的助手：在“应用”里装一个 Claude Code、Codex、Hermes 或 OpenClaw，再在“已安装”里把它连接到 Hostower。": "Noch kann kein Assistent Haupt-Agent sein: Installieren Sie Claude Code, Codex, Hermes oder OpenClaw unter Apps und verbinden Sie ihn unter Installiert mit Hostower.",
   "主 Agent {name} 还没对上是哪台主机上的哪个助手，面板没法把任务直接交给它：在下面“助手团队”的主 Agent 里选一下，或者在这里点具体的助手。": "Das Panel weiß nicht, welcher Assistent auf welchem Host der Haupt-Agent {name} ist, und kann ihm Aufgaben nicht direkt übergeben. Legen Sie das unten im Team-Bereich unter Haupt-Agent fest oder wählen Sie hier einzelne Assistenten.",
   "它是哪个助手": "Welcher Assistent es ist",

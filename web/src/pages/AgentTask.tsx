@@ -5,7 +5,7 @@
 // 选中的助手按“种类 + 工作目录”分组（容器版每个单独一组），每组提交一个请求，判级、审批、审计照常。
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Box, Check, ChevronDown, Crown, Lock, Send, Sparkles, TriangleAlert } from "lucide-react";
+import { Box, Check, ChevronDown, ChevronRight, Crown, Lock, Send, Sparkles, TriangleAlert, Users } from "lucide-react";
 import { api, type CrewInfo, type Level, type Preview, type Req } from "../api";
 import { fail, toast, useStore } from "../store";
 import { VerifyCancelled, withVerify } from "../verify";
@@ -171,7 +171,7 @@ export function TaskComposer({ crews, info, setInfo }: { crews: Record<string, H
             <span className="hint">{t("还没有能当主 Agent 的助手：在“应用”里装一个 Claude Code、Codex、Hermes 或 OpenClaw，再在“已安装”里把它连接到 Hostower。")} <Link to="/apps">{t("去应用里安装")}</Link></span>
           )}
           {picks.length > 0 && !picks[0].connected && <span className="hint">{t("在“应用 → 已安装”里点它的“连接到 Hostower”，接入后回到这里指定。")}</span>}
-          {owner && <div className="row" style={{ gap: 8 }}><button className="btn ghost sm" onClick={() => setChoosing(true)}>{t("选别的")}</button></div>}
+          {owner && <button className="btn lead-other" onClick={() => setChoosing(true)}><Users />{t("选别的助手")}<ChevronRight className="lead-other-go" /></button>}
           {choosing && <MainDialog info={info} slots={slots} onClose={() => setChoosing(false)} onSaved={(r) => { setInfo(r); setChoosing(false); }} />}
         </div>
       ) : (
