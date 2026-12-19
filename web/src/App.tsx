@@ -68,12 +68,12 @@ export function App() {
 const nav = [
   // main：手机底栏上直接显示的几项；其余的收进“更多”里（底栏放不下十一个）。
   { to: "/", label: "总览", icon: LayoutGrid, end: true, main: true },
-  { to: "/run", label: "执行", icon: SquareTerminal, main: true },
+  { to: "/agents", label: "Agent 协作", icon: Bot, main: true },
   { to: "/approvals", label: "审批", icon: ShieldCheck, count: true, main: true },
   { to: "/activity", label: "活动", icon: Activity },
   { to: "/containers", label: "容器", icon: Box },
   { to: "/apps", label: "应用", icon: LayoutDashboard, main: true },
-  { to: "/agents", label: "Agent 协作", icon: Bot },
+  { to: "/run", label: "执行", icon: SquareTerminal },
   { to: "/sync", label: "文件同步", icon: FolderSync },
   { to: "/speedtest", label: "测速", icon: Gauge },
   { to: "/snippets", label: "Snippet", icon: FileCode2 },
