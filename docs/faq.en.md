@@ -394,13 +394,17 @@ Commands the assistant submits are classified as usual: read-only ones (L0) run 
 
 ### Another app needs Hermes Agent's API. Can Hostower enable it in one click?
 
-The container edition of Hermes Agent already runs its API server (an OpenAI-compatible API; the listen address, port and API key are chosen at install time). When another app (your own personal portal, say) needs to call it, that app can open Hostower's `/link/hermes?from=<its address>` page:
+Yes, for both the container edition and the command-line (script-installed) edition. When another app (your own personal portal, say) needs to call it, that app can open Hostower's `/link/agent?kind=hermes&from=<its address>` page:
 
 1. The page first shows which address is asking. Only after you click "Allow" does it accept the API key that app generated in your browser. The key arrives by cross-window message in the browser; it never goes into a URL or through that app's server.
-2. You pick the instance and the listen address (a tunnel address if that app runs on another host) and submit. The panel stores the key as the instance's app secret, then submits an ordinary "change settings" request that replaces the API key and recreates the container with the new listen address. The request is rated as usual and waits for your approval; commands and the audit log only contain a reference to the key. Recreating the container interrupts conversations in progress.
+2. You pick the instance and the listen address (a tunnel address if that app runs on another host; the command-line edition also needs a port, 8642 by default) and submit. The panel stores the key as the instance's app secret, then submits an ordinary request:
+   - Container edition: replaces the API key chosen at install time and recreates the container with the new listen address.
+   - Command-line edition: writes the API server switch, listen address, port and key into `~/.hermes/.env`, restarts its gateway, then tries the key once.
+
+   The request is rated as usual and waits for your approval; commands and the audit log only contain a reference to the key. Conversations in progress are interrupted.
 3. When it finishes, the page tells that app the result (host, instance, listen address and port, never the key).
 
-Only the owner can use this page. Script-installed Hermes Agent can't be enabled this way; configure it by hand following Hermes's documentation. So that it can exchange messages with the window that opened it, this page alone keeps `window.opener` (`Cross-Origin-Opener-Policy: unsafe-none`); every other page is unchanged.
+Only the owner can use this page. So that it can exchange messages with the window that opened it, this page alone keeps `window.opener` (`Cross-Origin-Opener-Policy: unsafe-none`); every other page is unchanged.
 
 ### The model I want is not in the list when configuring an AI tool
 

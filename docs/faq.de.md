@@ -394,13 +394,17 @@ Befehle des Assistenten werden wie gewohnt eingestuft: reine Lesebefehle (L0) la
 
 ### Eine andere App braucht die API von Hermes Agent. Kann Hostower sie mit einem Klick einschalten?
 
-Die Container-Ausgabe von Hermes Agent betreibt ihren API-Server ohnehin (eine OpenAI-kompatible API; Lauschadresse, Port und API-Schlüssel werden bei der Installation gewählt). Wenn eine andere App (etwa Ihr eigenes persönliches Portal) sie aufrufen soll, kann diese App die Seite `/link/hermes?from=<ihre Adresse>` von Hostower öffnen:
+Ja, sowohl für die Container-Ausgabe als auch für die Kommandozeilen-Edition (per Skript installiert). Wenn eine andere App (etwa Ihr eigenes persönliches Portal) sie aufrufen soll, kann diese App die Seite `/link/agent?kind=hermes&from=<ihre Adresse>` von Hostower öffnen:
 
 1. Die Seite zeigt zuerst, welche Adresse anfragt. Erst nachdem Sie auf „Zulassen“ geklickt haben, nimmt sie den API-Schlüssel an, den diese App in Ihrem Browser erzeugt hat. Der Schlüssel kommt per Nachricht zwischen Fenstern im Browser; er landet weder in einer URL noch auf dem Server dieser App.
-2. Sie wählen die Instanz und die Lauschadresse (eine Tunneladresse, wenn die App auf einem anderen Host läuft) und senden ab. Das Panel speichert den Schlüssel als App-Geheimnis der Instanz und reicht dann eine gewöhnliche Anfrage „Einstellungen ändern“ ein, die den API-Schlüssel ersetzt und den Container mit der neuen Lauschadresse neu erstellt. Die Anfrage wird wie üblich eingestuft und wartet auf Ihre Freigabe; Befehle und Audit-Log enthalten nur einen Verweis auf den Schlüssel. Das Neuerstellen des Containers unterbricht laufende Unterhaltungen.
+2. Sie wählen die Instanz und die Lauschadresse (eine Tunneladresse, wenn die App auf einem anderen Host läuft; die Kommandozeilen-Edition braucht zusätzlich einen Port, standardmäßig 8642) und senden ab. Das Panel speichert den Schlüssel als App-Geheimnis der Instanz und reicht dann eine gewöhnliche Anfrage ein:
+   - Container-Ausgabe: ersetzt den bei der Installation gewählten API-Schlüssel und erstellt den Container mit der neuen Lauschadresse neu.
+   - Kommandozeilen-Edition: schreibt API-Server-Schalter, Lauschadresse, Port und Schlüssel in `~/.hermes/.env`, startet sein Gateway neu und probiert den Schlüssel einmal aus.
+
+   Die Anfrage wird wie üblich eingestuft und wartet auf Ihre Freigabe; Befehle und Audit-Log enthalten nur einen Verweis auf den Schlüssel. Laufende Unterhaltungen werden unterbrochen.
 3. Danach teilt die Seite der App das Ergebnis mit (Host, Instanz, Lauschadresse und Port, nie den Schlüssel).
 
-Nur der Eigentümer kann diese Seite verwenden. Ein per Skript installierter Hermes Agent lässt sich so nicht einschalten; richten Sie ihn nach der Hermes-Dokumentation von Hand ein. Damit sie mit dem öffnenden Fenster Nachrichten austauschen kann, behält nur diese Seite `window.opener` (`Cross-Origin-Opener-Policy: unsafe-none`); alle anderen Seiten bleiben unverändert.
+Nur der Eigentümer kann diese Seite verwenden. Damit sie mit dem öffnenden Fenster Nachrichten austauschen kann, behält nur diese Seite `window.opener` (`Cross-Origin-Opener-Policy: unsafe-none`); alle anderen Seiten bleiben unverändert.
 
 ### Das gewünschte Modell fehlt in der Liste, wenn ich ein KI-Werkzeug konfiguriere
 

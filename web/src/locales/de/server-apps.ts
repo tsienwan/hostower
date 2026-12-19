@@ -141,6 +141,10 @@ const dict: Record<string, string> = {
   "读取 MCP 令牌失败": "MCP-Tokens konnten nicht gelesen werden",
   "吊销旧令牌失败": "Altes Token konnte nicht widerrufen werden",
   "存不下令牌": "Token konnte nicht gespeichert werden",
+  "这个应用不能这样开启接口服务": "Der API-Server dieser App lässt sich so nicht einschalten",
+  "{a}：这个应用不能这样开启接口服务": "{a}: Der API-Server dieser App lässt sich so nicht einschalten",
+  "开启 {a} 的接口服务": "API-Server von {a} einschalten",
+  "监听地址只能是 127.0.0.1、0.0.0.0，或者这台主机在 Tailscale / WireGuard 里的内网 IPv4 地址": "Die Lauschadresse kann nur 127.0.0.1, 0.0.0.0 oder die private IPv4-Adresse dieses Hosts in Tailscale / WireGuard sein",
 };
 
 export default dict;

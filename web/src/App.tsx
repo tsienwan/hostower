@@ -13,7 +13,7 @@ import { Login } from "./pages/Login";
 import { Overview } from "./pages/Overview";
 // 登录页和总览是第一屏，随主包加载；其余页面按路由拆包，点到哪页才下载哪页。
 const HostDetail = lazy(() => import("./pages/HostDetail").then((m) => ({ default: m.HostDetail })));
-const HermesLink = lazy(() => import("./pages/HermesLink"));
+const AgentLink = lazy(() => import("./pages/AgentLink"));
 const Run = lazy(() => import("./pages/Run").then((m) => ({ default: m.Run })));
 const Approvals = lazy(() => import("./pages/Requests").then((m) => ({ default: m.Approvals })));
 const ActivityPage = lazy(() => import("./pages/Requests").then((m) => ({ default: m.ActivityPage })));
@@ -242,7 +242,7 @@ function Shell() {
           <Route path="/snippets/:name" element={<Snippets />} />
           <Route path="/audit" element={<AuditPage />} />
           <Route path="/settings" element={<SettingsPage />} />
-          <Route path="/link/hermes" element={<HermesLink />} />
+          <Route path="/link/agent" element={<AgentLink />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         </Suspense>

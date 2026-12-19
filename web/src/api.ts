@@ -417,6 +417,7 @@ export const api = {
   appMigrate: (b: AppMigrateBody) => call<{ check?: AppMigrateCheck; request?: Req }>("POST", "/apps/migrate", b),
   /** 一键把 Agent 接到 Hostower 的 MCP 入口（或断开）；预览不签发令牌。 */
   appMCP: (b: { host: string; instance: string; days?: number; disconnect?: boolean; preview?: boolean }) => call<AppPlanResult>("POST", "/apps/mcp", b),
+  appAgentAPI: (b: { host: string; instance: string; bind: string; port: string; secret: string; preview?: boolean }) => call<AppPlanResult>("POST", "/apps/agentapi", b),
   appSSO: (b: { host: string; instance: string; config: SSOConfig; preview?: boolean }) => call<AppPlanResult>("POST", "/apps/sso", b),
   appAuto: () => call<AppAutoStatus>("GET", "/apps/autoupdate"),
   setAppAuto: (enabled: boolean) => call<AppAutoStatus>("PUT", "/apps/autoupdate", { enabled }),

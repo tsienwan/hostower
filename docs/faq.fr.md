@@ -394,13 +394,17 @@ Les commandes soumises par l'assistant sont classées comme d'habitude : celles 
 
 ### Une autre application a besoin de l'API de Hermes Agent. Hostower peut-il l'activer en un clic ?
 
-L'édition conteneur de Hermes Agent fait déjà tourner son serveur d'API (une API compatible OpenAI ; l'adresse d'écoute, le port et la clé d'API sont choisis à l'installation). Quand une autre application (votre propre portail personnel, par exemple) doit l'appeler, elle peut ouvrir la page `/link/hermes?from=<son adresse>` de Hostower :
+Oui, pour l'édition conteneur comme pour l'édition ligne de commande (installée par script). Quand une autre application (votre propre portail personnel, par exemple) doit l'appeler, elle peut ouvrir la page `/link/agent?kind=hermes&from=<son adresse>` de Hostower :
 
 1. La page affiche d'abord quelle adresse fait la demande. Ce n'est qu'après votre clic sur « Autoriser » qu'elle accepte la clé d'API générée par cette application dans votre navigateur. La clé arrive par message entre fenêtres dans le navigateur ; elle ne passe ni dans une URL ni par le serveur de cette application.
-2. Vous choisissez l'instance et l'adresse d'écoute (une adresse de tunnel si l'application tourne sur un autre hôte), puis vous envoyez. Le panneau enregistre la clé comme secret d'application de l'instance, puis soumet une demande ordinaire de « modification des paramètres » qui remplace la clé d'API et recrée le conteneur avec la nouvelle adresse d'écoute. La demande est évaluée comme d'habitude et attend votre approbation ; les commandes et l'audit ne contiennent qu'une référence à la clé. Recréer le conteneur interrompt les conversations en cours.
+2. Vous choisissez l'instance et l'adresse d'écoute (une adresse de tunnel si l'application tourne sur un autre hôte ; l'édition ligne de commande demande aussi un port, 8642 par défaut), puis vous envoyez. Le panneau enregistre la clé comme secret d'application de l'instance, puis soumet une demande ordinaire :
+   - Édition conteneur : remplace la clé d'API choisie à l'installation et recrée le conteneur avec la nouvelle adresse d'écoute.
+   - Édition ligne de commande : écrit l'activation du serveur d'API, l'adresse d'écoute, le port et la clé dans `~/.hermes/.env`, redémarre sa passerelle, puis essaie la clé une fois.
+
+   La demande est évaluée comme d'habitude et attend votre approbation ; les commandes et l'audit ne contiennent qu'une référence à la clé. Les conversations en cours sont interrompues.
 3. À la fin, la page communique le résultat à l'application (hôte, instance, adresse d'écoute et port, jamais la clé).
 
-Seul le propriétaire peut utiliser cette page. Un Hermes Agent installé par script ne peut pas être activé ainsi ; configurez-le à la main en suivant la documentation de Hermes. Pour pouvoir échanger des messages avec la fenêtre qui l'a ouverte, seule cette page conserve `window.opener` (`Cross-Origin-Opener-Policy: unsafe-none`) ; toutes les autres pages restent inchangées.
+Seul le propriétaire peut utiliser cette page. Pour pouvoir échanger des messages avec la fenêtre qui l'a ouverte, seule cette page conserve `window.opener` (`Cross-Origin-Opener-Policy: unsafe-none`) ; toutes les autres pages restent inchangées.
 
 ### Le modèle que je veux n'est pas dans la liste lors de la configuration d'un outil d'IA
 

@@ -349,6 +349,7 @@ func (s *Server) Handler() http.Handler {
 	priv("POST /api/v1/dns", s.dnsLookup)
 	priv("POST /api/v1/apps/sso", s.appSSO)
 	priv("POST /api/v1/apps/mcp", s.appMCP)
+	priv("POST /api/v1/apps/agentapi", s.appAgentAPI)
 	priv("GET /api/v1/apps/autoupdate", s.appAutoStatus)
 	priv("PUT /api/v1/apps/autoupdate", s.appAutoSet)
 	priv("POST /api/v1/apps/autoupdate/check", s.appAutoCheck)
@@ -384,8 +385,8 @@ func (s *Server) Handler() http.Handler {
 	return s.headers(mux)
 }
 
-// linkHermesPath 是给别的应用开启 Hermes 接口服务的页面（web/src/pages/HermesLink.tsx）。
-const linkHermesPath = "/link/hermes"
+// linkAgentPath 是给别的应用开启 Agent 接口服务的页面（web/src/pages/AgentLink.tsx）。
+const linkAgentPath = "/link/agent"
 
 // headers 给所有响应加安全头。内容安全策略禁止内联脚本和一切第三方来源。
 func (s *Server) headers(next http.Handler) http.Handler {
@@ -398,7 +399,7 @@ func (s *Server) headers(next http.Handler) http.Handler {
 		h.Set("X-Frame-Options", "DENY")
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("Cross-Origin-Opener-Policy", "same-origin")
-		if r.URL.Path == linkHermesPath {
+		if r.URL.Path == linkAgentPath {
 			// 这一页由别的应用（比如 Aleph）打开，要靠 window.opener 和它互发消息；same-origin 会切断 opener。
 			// 只对这一个地址放开，别的页面不变。页面自己核对消息来源，并先让所有者确认是谁在请求。
 			h.Set("Cross-Origin-Opener-Policy", "unsafe-none")
