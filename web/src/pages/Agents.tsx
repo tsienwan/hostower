@@ -93,7 +93,7 @@ type CSSVars = React.CSSProperties & Record<`--${string}`, string | number>;
  *  有操作在进行时，光点沿着曲线流向正在干活的主机；鼠标停在（手机上点一下）助手或主机上，只亮出和它有关的线。
  *  节点是普通的 HTML，曲线按节点的实际位置画在下面一层 SVG 里，窄屏一样对得上。 */
 type Route = { key: string; d: string; from: string; to: string; color: string; width: number; state: string; docker?: boolean; x1: number; x2: number };
-// 主机上的助手头像：格子宽度固定，放得下两个就都显示；多于两个（手机上多于一个）时只显示第一个，后面跟“+N”。
+// 主机上的助手头像：格子宽度固定，两个以内都显示；三个及以上只显示第一个，后面跟“+N”。
 function HostFaces({ list, doing, tip, empty }: { list: HostCrew["agents"]; doing?: Set<string>; tip: (x: HostCrew["agents"][number]) => string; empty: string }) {
   const t = useT();
   const shown = list.filter((x) => agents.some((g) => g.id === x.id));
@@ -112,7 +112,7 @@ function HostFaces({ list, doing, tip, empty }: { list: HostCrew["agents"]; doin
     <span className={"fh-crew n" + Math.min(shown.length, 3)}>
       {face(shown[0])}
       {shown.length === 2 && face(shown[1], " fh-2")}
-      {rest.length > 0 && <span className={"fh-more" + (busy ? " working" : "")} title={rest.map(tip).join("\n")} aria-label={t("还有 {n} 个助手", { n: rest.length })}>+{rest.length}</span>}
+      {shown.length > 2 && <span className={"fh-more" + (busy ? " working" : "")} title={rest.map(tip).join("\n")} aria-label={t("还有 {n} 个助手", { n: rest.length })}>+{rest.length}</span>}
     </span>
   );
 }
