@@ -160,7 +160,8 @@ function CrewFlow({ crews }: { crews: Record<string, HostCrew> }) {
       const right = (k: string) => { const r = at.get(k)!; return [r.right - box.left, r.top + r.height / 2 - box.top]; };
       const left = (k: string) => { const r = at.get(k)!; return [r.left - box.left, r.top + r.height / 2 - box.top]; };
       const xs = (a: number[], b: number[]) => ({ x1: a[0], x2: b[0] });
-      const curve = ([x1, y1]: number[], [x2, y2]: number[]) => { const m = (x2 - x1) * 0.55; return `M${x1.toFixed(1)},${y1.toFixed(1)} C${(x1 + m).toFixed(1)},${y1.toFixed(1)} ${(x2 - m).toFixed(1)},${y2.toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}`; };
+      // 两端正好同高时把终点挪半个像素：有的浏览器（iPhone 上的 Safari）不画外框高度为 0 的渐变线。
+      const curve = ([x1, y1]: number[], [x2, y2]: number[]) => { if (Math.abs(y2 - y1) < 0.5) y2 = y1 + 0.5; const m = (x2 - x1) * 0.55; return `M${x1.toFixed(1)},${y1.toFixed(1)} C${(x1 + m).toFixed(1)},${y1.toFixed(1)} ${(x2 - m).toFixed(1)},${y2.toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}`; };
       const out: Route[] = [];
       if (!at.has("tower")) return;
       for (const { a, n } of column) {
