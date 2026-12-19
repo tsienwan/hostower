@@ -86,7 +86,7 @@ func TestPromAuth(t *testing.T) {
 
 func TestPromText(t *testing.T) {
 	out := promText("1.2.3", map[string]metrics.Status{
-		"web-1": {Online: true, NCPU: 4, MemKB: 1024, Latest: &metrics.Sample{CPU: 12.5, Mem: 40},
+		"web-1": {Known: true, OS: `Ubuntu "24.04"`, Kernel: "Linux 6.8", Hardware: &metrics.Hardware{Arch: "x86_64"}, Online: true, NCPU: 4, MemKB: 1024, Latest: &metrics.Sample{CPU: 12.5, Mem: 40},
 			Disks:      []metrics.Disk{{Mount: `/data "x"`, Device: "/dev/sda1", TotalKB: 2, Used: 81}},
 			Containers: []metrics.ContainerStat{{Name: "app\nevil 1", CPU: 3, MemBytes: 2048}}},
 		"db-1": {Online: false, Latest: &metrics.Sample{CPU: 99}},
@@ -94,6 +94,7 @@ func TestPromText(t *testing.T) {
 	for _, want := range []string{
 		`hostower_build_info{version="1.2.3"} 1`,
 		"hostower_hosts 2",
+		`hostower_host_info{host="web-1",os="Ubuntu \"24.04\"",kernel="Linux 6.8",arch="x86_64"} 1`,
 		`hostower_host_up{host="db-1"} 0`,
 		`hostower_host_up{host="web-1"} 1`,
 		`hostower_host_cpu_percent{host="web-1"} 12.5`,
@@ -108,6 +109,9 @@ func TestPromText(t *testing.T) {
 	}
 	if strings.Contains(out, `hostower_host_cpu_percent{host="db-1"}`) {
 		t.Error("离线主机不应该输出旧的采样")
+	}
+	if strings.Contains(out, `hostower_host_info{host="db-1"`) {
+		t.Error("没采到系统信息的主机不应该输出 hostower_host_info")
 	}
 	if strings.Count(out, "# HELP hostower_host_up ") != 1 {
 		t.Error("每个指标的 HELP 只应该出现一次")

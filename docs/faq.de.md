@@ -705,7 +705,7 @@ Meldungen gehen an Kanäle, die „App gestört“ und „App wieder normal“ a
 
 Gehen Sie zu Einstellungen → Sicherheit → Metrik-Endpunkt und klicken Sie auf Ausstellen (zuvor bestätigen Sie Ihre Identität). Übertragen Sie dann das Token und die darunter angezeigte Konfiguration in die Konfigurationsdatei von Prometheus. Das Token wird nur einmal angezeigt; bei Verlust stellen Sie es neu aus, das alte funktioniert dann sofort nicht mehr.
 
-Das Token kann nur `/metrics` lesen und funktioniert an keinem anderen Endpunkt. Ausgegeben werden Messdaten, die das Panel bereits hat (Online-Status, CPU, Arbeitsspeicher, Datenträger, Netzwerk, Container-Auslastung, Datenverbrauch); das Abfragen führt auf keinem Host einen Befehl aus. Höchstens 30 Abfragen pro Minute, das reicht für das übliche Intervall von 15 Sekunden oder einer Minute.
+Das Token kann nur `/metrics` lesen und funktioniert an keinem anderen Endpunkt. Ausgegeben werden Messdaten, die das Panel bereits hat (Online-Status, Systemversion, CPU, Arbeitsspeicher, Datenträger, Netzwerk, Container-Auslastung, Datenverbrauch); das Abfragen führt auf keinem Host einen Befehl aus. Höchstens 30 Abfragen pro Minute, das reicht für das übliche Intervall von 15 Sekunden oder einer Minute.
 
 Eine 401 bedeutet, dass das Token falsch ist oder noch keines ausgestellt wurde. Eine 429 bedeutet, dass zu häufig abgefragt wird oder in kurzer Zeit oft ein falsches Token probiert wurde; warten Sie eine Minute.
 

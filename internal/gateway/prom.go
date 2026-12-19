@@ -203,6 +203,14 @@ func promText(version string, all map[string]metrics.Status) string {
 			o.add("hostower_host_traffic_used_bytes", "Traffic used in the current billing period.", q.Used, "host", n)
 			o.add("hostower_host_traffic_limit_bytes", "Traffic quota of the current billing period.", q.Limit, "host", n)
 		}
+		if st.Known && (st.OS != "" || st.Kernel != "") {
+			// 系统版本来自主机上的 /etc/os-release 和 uname，是不可信内容：只按格式转义成标签值。
+			arch := ""
+			if st.Hardware != nil {
+				arch = st.Hardware.Arch
+			}
+			o.add("hostower_host_info", "Operating system of the host; the value is always 1.", 1, "host", n, "os", st.OS, "kernel", st.Kernel, "arch", arch)
+		}
 		l := st.Latest
 		if !st.Online || l == nil {
 			continue
