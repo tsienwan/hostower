@@ -1,7 +1,7 @@
 // “已安装”这一栏：各主机上的实例、启停更新卸载、自动更新，以及容器页也用的卸载和配置对话框。
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowRightLeft, ArrowUpCircle, Bot, Box, Ellipsis, Eye, Package, Play, RefreshCw, RotateCw, Search, ExternalLink, Globe, KeyRound, Link2, Rocket, Settings2, ShieldCheck, Square, Trash2, TriangleAlert } from "lucide-react";
+import { ArrowRightLeft, ArrowUpCircle, Bot, Box, Ellipsis, Eye, Package, Play, RefreshCw, RotateCw, Search, ExternalLink, Globe, KeyRound, Link2, Plug, Rocket, Settings2, ShieldCheck, Square, Trash2, TriangleAlert } from "lucide-react";
 import { api, isCliApp, type Req, type AIConfig, type AppAutoStatus, type AppActionName, type AppInstalled, type AppItem, type AppPlanResult, type HostApps, type Preview } from "../api";
 import { fail, toast, useRequestFinished, useStore } from "../store";
 import { Empty, Modal, ago, stamp } from "../ui";
@@ -17,6 +17,7 @@ import { AppGuideDialog, guideUrl } from "./AppGuide";
 import { AppPanelDialog, panelEntry, panelLink, panelSite, usePanelSites } from "./AppPanel";
 import { SSODialog } from "./SSO";
 import { AppSiteDialog } from "./NetSite";
+import { AppMCPDialog } from "./AppMCP";
 import { afterSubmit } from "../quick";
 import { AIConfigForm, AppIcon, ParamInput } from "./AppShared";
 
@@ -41,6 +42,7 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
   const nav = useNavigate();
   const hosts = useStore((s) => s.hosts);
   const reqs = useStore((s) => s.requests);
+  const owner = useStore((s) => s.boot?.user?.role === "owner");
   const updating = updatingKeys(reqs);
   // 正在提交：防止连点提交出重复的请求。
   const [submitting, setSubmitting] = useState(false);
@@ -55,6 +57,7 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
   const [siting, setSiting] = useState<{ host: string; port: number } | null>(null);
   const [migrating, setMigrating] = useState<string | null>(null);
   const [exposing, setExposing] = useState<string | null>(null);
+  const [mcping, setMcping] = useState<string | null>(null);
   const [sp, setSp] = useSearchParams();
   const names = hosts.map((h) => h.name).join(",");
 
@@ -237,6 +240,7 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
                             r.known && (r.type === "compose" || app?.ai) && { icon: <Settings2 />, label: app?.ai?.vault ? t("配置访问令牌") : isCliApp(r.type) ? t("配置 API Key 和模型") : t("修改设置"), onClick: () => setConfiguring({ host: r.host, instance: r.instance }) },
                             r.known && r.type === "compose" && app?.ai && { icon: <Bot />, label: t("配置 API Key 和模型"), onClick: () => setConfiguring({ host: r.host, instance: r.instance, ai: true }) },
                             r.known && app?.sso && { icon: <ShieldCheck />, label: t("统一登录"), title: t("统一登录：登录要求、Passkey、接入的应用"), onClick: () => setSSO({ host: r.host, instance: r.instance }) },
+                            r.known && app?.mcp && !r.movedTo && owner && { icon: <Plug />, label: t("连接到 Hostower"), title: t("连接到 Hostower：让它通过 MCP 查看主机、提交请求"), onClick: () => setMcping(r.key) },
                             r.known && app?.ai?.login && { icon: <KeyRound />, label: t("订阅登录"), onClick: () => nav(loginLink(r.host, r.app, r.instance)) },
                             r.type === "compose" && r.params?.port && { icon: <Globe />, label: t("用域名访问（反向代理）"), onClick: () => setSiting({ host: r.host, port: Number(r.params!.port) }) },
                             r.known && r.type === "compose" && !r.movedTo && hosts.length > 1 && panelEntry(r) && app?.params?.some((p) => p.type === "bind") && { icon: <Globe />, label: t("用另一台主机的域名公开"), onClick: () => setExposing(r.key) },
@@ -258,6 +262,7 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
       {paneled && <AppPanelDialog row={paneled} title={ts(byName.get(paneled.app)?.title) || paneled.app} onClose={() => setPaneling(null)} onSaved={load} />}
       {(() => { const m = rows.find((r) => r.key === exposing); return m ? <AppExposeDialog host={m.host} instance={m.instance} title={ts(byName.get(m.app)?.title) || m.app} onClose={() => setExposing(null)} /> : null; })()}
       {(() => { const m = rows.find((r) => r.key === migrating); return m ? <AppMigrateDialog host={m.host} instance={m.instance} title={ts(byName.get(m.app)?.title) || m.app} onClose={() => setMigrating(null)} /> : null; })()}
+      {(() => { const m = rows.find((r) => r.key === mcping); return m ? <AppMCPDialog host={m.host} instance={m.instance} app={byName.get(m.app)} onClose={() => setMcping(null)} /> : null; })()}
       {siting && <AppSiteDialog host={siting.host} port={siting.port} onClose={() => setSiting(null)} />}
       {guided?.guide && <AppGuideDialog host={guided.host} instance={guided.instance} app={byName.get(guided.app)} guide={guided.guide} onClose={() => setGuiding(null)} />}
       {confirm && (

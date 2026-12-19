@@ -443,6 +443,7 @@ func (a *App) PlanAIConfig(rec Record, c AIConfig) (*AIPlan, error) {
 		w(`cat > "$a/home/config.toml" <<'` + heredocTag + `' || exit 1` + "\n")
 		w(codexTOML(p, base, c.Model))
 		w(heredocTag + "\n")
+		w(codexMCPAppend) // 接入过 Hostower 的 MCP：重写配置时补回那一段
 	}
 	if kind == "dsh" {
 		w(`cat > "$a/home/cordis.patch.yml" <<'` + heredocTag + `' || exit 1` + "\n")
@@ -608,7 +609,7 @@ func wrapperScript(inst string, bins []string, dir string) string {
 			"#!/bin/sh",
 			"# hostower-app " + inst,
 			`a="$HOME/.hostower/apps/` + inst + `"`,
-			`set -a; [ -r "$a/config.env" ] && . "$a/config.env"; [ -r "$a/secret.env" ] && . "$a/secret.env"; set +a`,
+			`set -a; [ -r "$a/config.env" ] && . "$a/config.env"; [ -r "$a/secret.env" ] && . "$a/secret.env"; [ -r "$a/mcp.env" ] && . "$a/mcp.env"; set +a`,
 			`nb=; [ -r "$a/nodebin" ] && read -r nb < "$a/nodebin"; [ -n "$nb" ] && PATH="$nb:$PATH"`,
 			`exec "` + dir + `/` + bin + `" "$@"`,
 		}

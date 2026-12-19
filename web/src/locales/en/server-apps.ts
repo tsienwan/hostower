@@ -132,6 +132,15 @@ const dict: Record<string, string> = {
   "模型目录的内容读不懂": "The model catalog returned unreadable content",
   "模型目录里没有认识的供应商": "The model catalog has no known providers",
   "模型目录返回 {a}": "The model catalog returned {a}",
+  "这个应用不能接入 Hostower 的 MCP": "This app can't be connected to Hostower's MCP",
+  "{a}：这个应用不能接入 Hostower 的 MCP": "{a}: this app can't be connected to Hostower's MCP",
+  "这台主机上的记录里没有命令名": "The record on this host has no command name",
+  "面板的访问地址不能用来接入 MCP": "The panel's access URL can't be used for MCP",
+  "把 {a} 接入 Hostower 的 MCP": "Connect {a} to Hostower's MCP",
+  "断开 {a} 和 Hostower 的 MCP": "Disconnect {a} from Hostower's MCP",
+  "读取 MCP 令牌失败": "Failed to read MCP tokens",
+  "吊销旧令牌失败": "Failed to revoke the old token",
+  "存不下令牌": "Couldn't store the token",
 };
 
 export default dict;

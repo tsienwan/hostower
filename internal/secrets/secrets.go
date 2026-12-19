@@ -86,9 +86,10 @@ func RefName(ref string) (string, error) {
 	return name, nil
 }
 
-// reservedPrefixes 是系统自己用的凭据名前缀：登录用的动态码密钥、单点登录的客户端密钥、通知渠道的密钥、审计外发的令牌、SSH 短期证书的签发密钥。
+// reservedPrefixes 是系统自己用的凭据名前缀：登录用的动态码密钥、单点登录的客户端密钥、通知渠道的密钥、审计外发的令牌、SSH 短期证书的签发密钥、
+// 一键接入时签发给 Agent 的 MCP 令牌。
 // 用户起名的凭据不能用它们（否则能覆盖掉），主机凭据也不能引用它们。
-var reservedPrefixes = []string{"auth/", "oidc/", "notify/", "audit/", "sshca/"}
+var reservedPrefixes = []string{"auth/", "oidc/", "notify/", "audit/", "sshca/", "mcp/"}
 
 // Reserved 报告这个凭据名是不是系统自己用的。
 func Reserved(name string) bool {

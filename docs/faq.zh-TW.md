@@ -342,6 +342,8 @@ Hermes Agent 自帶的 Node.js 需要系統裡的 `libatomic` 執行庫，精簡
 
 ### 怎麼讓 Claude Code、Codex 透過 MCP 連上 Hostower？AI 會不會自己核准？
 
+面板裝的 Hermes Agent、OpenClaw（腳本版和容器版）、Claude Code、Codex 不用手動設定：在「應用 → 已安裝」裡點實例的「更多操作 → 連接到 Hostower」，選權杖有效期，驗證身分後提交。面板簽發一個名為「主機.實例」的權杖（不顯示給你，存在面板的憑證裡），再提交一個普通請求：把存取位址寫進助手的設定，權杖從標準輸入寫進只有登入帳號能讀的檔案，最後試連一次。這個請求照常判級、等你核准；命令和稽核裡只有權杖的引用。同一個對話框裡能重新接入（換新權杖）或中斷（馬上撤銷權杖，再提交一個刪設定的請求）。Claude Code 的這一項登記在使用者層級設定 `~/.claude.json` 裡；容器版接入、中斷後會重啟一次容器。自己裝的助手照下面設定。
+
 1. 在「設定 → 安全 → MCP 接入」簽發一個權杖（每個助手一個，名稱會出現在請求和稽核裡）。權杖只顯示一次，先存好。
 2. 把它設定進助手。設定頁裡有填好存取位址的範例：
    - Claude Code：`claude mcp add --transport http hostower https://hostower.example.com/mcp --header "Authorization: Bearer <權杖>"`

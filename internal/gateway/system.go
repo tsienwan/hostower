@@ -136,6 +136,14 @@ func (s *Server) revokeSessions(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, "吊销失败")
 		return
 	}
+	// MCP 令牌都吊销了：一键接入时存下的本体也没用了。
+	if all, err := s.Secrets.List(); err == nil {
+		for _, m := range all {
+			if strings.HasPrefix(m.Name, "mcp/") {
+				s.Secrets.Delete(m.Name)
+			}
+		}
+	}
 	s.clearSession(w)
 	writeJSON(w, 200, map[string]any{"ok": true})
 }

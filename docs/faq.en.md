@@ -342,6 +342,8 @@ It is installed with the upstream installer script (pinned to the catalog versio
 
 ### How do I connect Claude Code or Codex to Hostower over MCP? Can the AI approve its own requests?
 
+Hermes Agent, OpenClaw (script and container editions), Claude Code and Codex installed by the panel need no manual setup: in **Apps → Installed**, open the instance's **More actions → Connect to Hostower**, choose how long the token stays valid, verify your identity and submit. The panel issues a token named `host.instance` (not shown to you; kept in the panel's credential store) and submits an ordinary request that writes the access URL into the assistant's configuration, writes the token through standard input into a file only the login account can read, and tries the connection once. The request is classified and waits for your approval as usual; commands and the audit log only carry a reference to the token. The same dialog can reconnect (new token) or disconnect (revokes the token at once, then submits a request that removes the configuration). For Claude Code the entry goes into the user-level configuration `~/.claude.json`; container editions are restarted once after connecting or disconnecting. Set up assistants you installed yourself as below.
+
 1. Issue a token under “Settings → Security → MCP access” (one per assistant; its name appears in requests and the audit log). The token is shown only once, so save it.
 2. Configure the assistant with it. The settings page shows ready-made examples with your address filled in:
    - Claude Code: `claude mcp add --transport http hostower https://hostower.example.com/mcp --header "Authorization: Bearer <token>"`

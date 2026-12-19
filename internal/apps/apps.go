@@ -77,7 +77,9 @@ type App struct {
 	// Configure 是 AI 命令行工具的配置方式（API Key、模型供应商、订阅登录），见 ai.go。
 	Configure *Configure `yaml:"configure" json:"-"`
 	AI        *AIView    `yaml:"-" json:"ai,omitempty"`
-	Notes     string     `yaml:"notes" json:"notes,omitempty"`
+	// MCP 表示能在“已安装”里一键接入 Hostower 的 MCP 入口，见 mcp.go。
+	MCP   bool   `yaml:"-" json:"mcp,omitempty"`
+	Notes string `yaml:"notes" json:"notes,omitempty"`
 	// Guide 是装好以后的上手指南（访问入口、初始账号、接下来几步），见 guide.go。
 	Guide *Guide `yaml:"guide" json:"-"`
 	// Homepage 是项目主页或文档地址，只在页面上给一个链接。
@@ -244,6 +246,7 @@ func Builtin() (*Catalog, error) {
 			a.Logo = "data:image/svg+xml;base64," + base64.StdEncoding.EncodeToString(svg)
 		}
 		a.AI = a.aiView()
+		a.MCP = a.MCPCapable()
 		if c.by[a.Name] != nil {
 			return nil, fmt.Errorf("%s：应用 %s 重复", f, a.Name)
 		}

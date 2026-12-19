@@ -132,6 +132,15 @@ const dict: Record<string, string> = {
   "模型目录的内容读不懂": "Inhalt des Modellkatalogs nicht lesbar",
   "模型目录里没有认识的供应商": "Keine bekannten Anbieter im Modellkatalog",
   "模型目录返回 {a}": "Der Modellkatalog antwortete {a}",
+  "这个应用不能接入 Hostower 的 MCP": "Diese App kann nicht mit dem MCP von Hostower verbunden werden",
+  "{a}：这个应用不能接入 Hostower 的 MCP": "{a}: Diese App kann nicht mit dem MCP von Hostower verbunden werden",
+  "这台主机上的记录里没有命令名": "Der Eintrag auf diesem Host hat keinen Befehlsnamen",
+  "面板的访问地址不能用来接入 MCP": "Die Zugriffsadresse des Panels kann nicht für MCP verwendet werden",
+  "把 {a} 接入 Hostower 的 MCP": "{a} mit dem MCP von Hostower verbinden",
+  "断开 {a} 和 Hostower 的 MCP": "{a} vom MCP von Hostower trennen",
+  "读取 MCP 令牌失败": "MCP-Tokens konnten nicht gelesen werden",
+  "吊销旧令牌失败": "Altes Token konnte nicht widerrufen werden",
+  "存不下令牌": "Token konnte nicht gespeichert werden",
 };
 
 export default dict;

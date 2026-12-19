@@ -30,6 +30,7 @@ var (
 	simAppDirRe   = regexp.MustCompile(`^cd ~/\.hostower/apps/([a-z0-9-]+) && docker compose -p [a-z0-9-]+ (start|stop|restart|down)`)
 	simScriptRe   = regexp.MustCompile(`\[ -n "\$iv" \] \|\| iv='?([0-9][^;' ]*)'?; .*echo "hostower: 已安装 (.+) \$iv"`)
 	simNpmUninsRe = regexp.MustCompile(`/apps/([a-z0-9-]+)/app\.json" "`)
+	simAppHomeRe  = regexp.MustCompile(`^umask 077; a="\$HOME/\.hostower/apps/([a-z0-9-]+)"`)
 	simConfigRe   = regexp.MustCompile(`printf '%s\\n' '(\{"instance":"([a-z0-9-]+)"[^']*\})' > "\$a/config\.json"`)
 )
 
@@ -238,6 +239,15 @@ func (s *Sim) appCommand(h inventory.Host, sh *simHost, cmd string) (lines []str
 		sh.appMap()[rec.Instance] = &simApp{record: record}
 		lines = append(lines, sh.applyConfig(cmd)...)
 		return lines, 0, true
+
+	case strings.HasPrefix(cmd, `umask 077; a="$HOME/.hostower/apps/`) && strings.Contains(cmd, "HOSTOWER_MCP_TOKEN"):
+		// 接入或断开 Hostower 的 MCP：只看实例在不在，照抄命令最后一行的说明。
+		m := simAppHomeRe.FindStringSubmatch(cmd)
+		if m == nil || sh.appMap()[m[1]] == nil {
+			return []string{"hostower: 这台主机上没有这个实例"}, 3, true
+		}
+		last := cmd[strings.LastIndex(cmd, "echo '")+6:]
+		return []string{strings.TrimSuffix(last, "'")}, 0, true
 
 	case strings.HasPrefix(cmd, `umask 077; a="$HOME/.hostower/apps/`) && strings.Contains(cmd, `config.json"`):
 		out := sh.applyConfig(cmd)

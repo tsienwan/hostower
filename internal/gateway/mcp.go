@@ -561,7 +561,17 @@ func (s *Server) mcpTokens(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, "读取失败")
 		return
 	}
-	writeJSON(w, 200, map[string]any{"tokens": list, "endpoint": s.PublicURL + "/mcp"})
+	// linked：一键接入签发的令牌（本体存在凭据里，由面板写进了某个 Agent）。
+	type tokenView struct {
+		auth.MCPToken
+		Linked bool `json:"linked,omitempty"`
+	}
+	out := make([]tokenView, len(list))
+	for i, t := range list {
+		_, err := s.Secrets.Get(mcpSecretName(t.ID))
+		out[i] = tokenView{t, err == nil}
+	}
+	writeJSON(w, 200, map[string]any{"tokens": out, "endpoint": s.PublicURL + "/mcp"})
 }
 
 // mcpTokenCreate 签发令牌。要先验证身份；令牌本体只在这一次响应里出现。
@@ -604,6 +614,7 @@ func (s *Server) mcpTokenRevoke(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, "吊销失败")
 		return
 	}
+	s.forgetMCPSecret(t.ID)
 	s.audit(r, audit.Entry{Type: "mcp.token.revoked", Message: "吊销 MCP 令牌 " + t.Name, Detail: map[string]any{"id": t.ID}})
 	writeJSON(w, 200, map[string]any{"ok": true})
 }

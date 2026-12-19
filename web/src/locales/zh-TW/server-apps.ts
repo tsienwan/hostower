@@ -132,6 +132,15 @@ const dict: Record<string, string> = {
   "模型目录的内容读不懂": "模型目錄的內容讀不懂",
   "模型目录里没有认识的供应商": "模型目錄裡沒有認識的供應商",
   "模型目录返回 {a}": "模型目錄回傳 {a}",
+  "这个应用不能接入 Hostower 的 MCP": "這個應用不能接入 Hostower 的 MCP",
+  "{a}：这个应用不能接入 Hostower 的 MCP": "{a}：這個應用不能接入 Hostower 的 MCP",
+  "这台主机上的记录里没有命令名": "這台主機上的紀錄裡沒有命令名稱",
+  "面板的访问地址不能用来接入 MCP": "面板的存取位址不能用來接入 MCP",
+  "把 {a} 接入 Hostower 的 MCP": "把 {a} 接入 Hostower 的 MCP",
+  "断开 {a} 和 Hostower 的 MCP": "中斷 {a} 和 Hostower 的 MCP",
+  "读取 MCP 令牌失败": "讀取 MCP 權杖失敗",
+  "吊销旧令牌失败": "撤銷舊權杖失敗",
+  "存不下令牌": "存不下權杖",
 };
 
 export default dict;

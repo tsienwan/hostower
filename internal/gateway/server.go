@@ -342,6 +342,7 @@ func (s *Server) Handler() http.Handler {
 	priv("POST /api/v1/apps/expose", s.appExpose)
 	priv("POST /api/v1/dns", s.dnsLookup)
 	priv("POST /api/v1/apps/sso", s.appSSO)
+	priv("POST /api/v1/apps/mcp", s.appMCP)
 	priv("GET /api/v1/apps/autoupdate", s.appAutoStatus)
 	priv("PUT /api/v1/apps/autoupdate", s.appAutoSet)
 	priv("POST /api/v1/apps/autoupdate/check", s.appAutoCheck)

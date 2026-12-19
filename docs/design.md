@@ -465,6 +465,7 @@ Claude Code、Codex、OpenClaw、Hermes Agent 这类支持 MCP 的 AI 助手可�
 
 - **传输**：MCP 的 Streamable HTTP，和面板同一个端口；每次 POST 一条 JSON-RPC 消息，回一个 JSON，不开 SSE 流，不保存会话。`GET`、`DELETE /mcp` 回 405。
 - **令牌**：所有者在“设置 → 安全 → MCP 接入”签发，签发前要验证身份；名称只能用字母、数字、点、横线、下划线，不能重复，会作为发起人名称出现在请求和审计里。令牌以 `hto_` 开头，只显示一次，库里只存 SHA-256 摘要（`mcp_tokens` 表）。有效期 7、30（默认）、90、365 天或永久，可以随时吊销；“吊销所有会话”会一起吊销。最多 20 个。
+- **一键接入**：面板装的 Hermes Agent、OpenClaw（脚本版和容器版）、Claude Code、Codex 可以在“应用 → 已安装”里“连接到 Hostower”（`POST /api/v1/apps/mcp`，只有所有者）。接入要当场验证：签发名为“主机.实例”的令牌，本体存进凭据 `mcp/<编号的十六进制>`，提交一个普通请求（来源 `app-mcp:`），执行时从标准输入把 `HOSTOWER_MCP_TOKEN` 写进助手的 `.env`（Claude Code、Codex 写进实例目录的 `mcp.env`，由面板的启动脚本读进环境），配置里只引用这个变量，最后用助手自己的命令或 `curl` 试连一次。重新接入先吊销旧令牌；断开先吊销、删掉存着的本体，再提交删配置的请求。令牌列表里一键接入签发的标为 `linked`。
 - **认证**：经过网关的同一个包装（`gateway.guard`）：请求体上限 1 MB；只认 `Authorization: Bearer`，不认 Cookie；带 Origin 头时必须是本站。每次都重新检查令牌没过期、签发人仍然是所有者。认证失败按来源限速，每个令牌每分钟最多 60 次调用。
 - **发起人**：`Kind: "ai"`、`Entry: "mcp"`、`CanApprove: false`，编号是签发人的编号，名称是令牌名称。
 - **留痕**：每次工具调用先写一条 `mcp.call`（工具名和遮蔽后的参数），写不进去就不执行；请求本身由内核照常记录；签发、吊销写 `mcp.token.created`、`mcp.token.revoked`。

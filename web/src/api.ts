@@ -399,6 +399,8 @@ export const api = {
   dnsLookup: (name: string) => call<{ addrs: string[] }>("POST", "/dns", { name }),
   appExpose: (b: AppExposeBody) => call<{ check?: AppExposeCheck; request?: Req }>("POST", "/apps/expose", b),
   appMigrate: (b: AppMigrateBody) => call<{ check?: AppMigrateCheck; request?: Req }>("POST", "/apps/migrate", b),
+  /** 一键把 Agent 接到 Hostower 的 MCP 入口（或断开）；预览不签发令牌。 */
+  appMCP: (b: { host: string; instance: string; days?: number; disconnect?: boolean; preview?: boolean }) => call<AppPlanResult>("POST", "/apps/mcp", b),
   appSSO: (b: { host: string; instance: string; config: SSOConfig; preview?: boolean }) => call<AppPlanResult>("POST", "/apps/sso", b),
   appAuto: () => call<AppAutoStatus>("GET", "/apps/autoupdate"),
   setAppAuto: (enabled: boolean) => call<AppAutoStatus>("PUT", "/apps/autoupdate", { enabled }),
@@ -515,7 +517,8 @@ async function getCredential(options: unknown): Promise<string> {
 }
 
 /** MCP 令牌（外部 AI 助手连 /mcp 用）。令牌本体只在签发时返回一次。expiresAt 没有表示永久。 */
-export type MCPToken = { id: string; userId: string; userName: string; name: string; createdAt: string; expiresAt?: string; lastUsedAt?: string };
+/** linked：一键接入签发的令牌（面板存着它，写进了某个 Agent）。 */
+export type MCPToken = { id: string; userId: string; userName: string; name: string; createdAt: string; expiresAt?: string; lastUsedAt?: string; linked?: boolean };
 
 /** 聊天命令（Telegram 机器人）的设置、绑定和运行状态。 */
 export type ChatBot = {
@@ -628,6 +631,8 @@ export interface AppItem {
   type: AppType; params: AppParam[] | null; npm?: { package: string; version: string; bins: string[]; node: number }; script?: { bins: string[]; home: string }; binary?: { bins: string[] }; notes?: string; permissions: Finding[];
   /** 统一登录服务（Authelia）：“已安装”里多一个“统一登录”的设置。 */
   sso?: boolean;
+  /** 能在“已安装”里一键接入 Hostower 的 MCP 入口。 */
+  mcp?: boolean;
   /** AI 命令行工具的配置方式：供应商预置、订阅登录命令。 */
   ai?: { kind: string; login?: string; loginHint?: string; providers: AIProvider[]; vault?: boolean };
   /** 升级说明；blockFrom 里的旧版本不能原地升级。 */
