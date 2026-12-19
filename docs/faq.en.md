@@ -404,6 +404,8 @@ Yes, for both the container edition and the command-line (script-installed) edit
    The request is rated as usual and waits for your approval; commands and the audit log only contain a reference to the key. Conversations in progress are interrupted.
 3. When it finishes, the page tells that app the result (host, instance, listen address and port, never the key).
 
+The container edition of OpenClaw can be enabled the same way (`kind=openclaw`): besides replacing the gateway token and listen address, this turns on its OpenAI-compatible chat API. After the token changes, the control UI and any other client already connected must sign in again with the new token; the new token is held by that app, and Hostower never shows it. The command-line edition of OpenClaw isn't supported yet.
+
 Only the owner can use this page. So that it can exchange messages with the window that opened it, this page alone keeps `window.opener` (`Cross-Origin-Opener-Policy: unsafe-none`); every other page is unchanged.
 
 ### The model I want is not in the list when configuring an AI tool

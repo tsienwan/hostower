@@ -21,11 +21,13 @@ import { ParamInput } from "./AppShared";
 const V = 1;
 const KEY_RE = /^[A-Za-z0-9._~-]{32,256}$/;
 const DONE: Req["state"][] = ["done", "failed", "denied", "rejected", "expired", "cancelled", "interrupted"];
-const DEFAULT_PORT = "8642";
+type AppWay = { mode: "compose" | "cli"; secret?: string; params?: Record<string, string> };
 
-/** 能开启接口服务的 Agent：每种列出对应的应用，以及它是容器版（改安装参数）还是命令行版（写 .env）。 */
-const KINDS: Record<string, { title: string; apps: Record<string, { mode: "compose" | "cli"; secret?: string }> }> = {
-  hermes: { title: "Hermes Agent", apps: { "hermes-docker": { mode: "compose", secret: "api_key" }, "hermes-agent": { mode: "cli" } } },
+/** 能开启接口服务的 Agent：每种列出对应的应用，以及它是容器版（改安装参数）还是命令行版（写 .env）。
+ *  容器版的 secret 是装接口密钥的那个安装参数，params 是一并要改的参数；port 是命令行版的默认端口。 */
+const KINDS: Record<string, { title: string; port: string; apps: Record<string, AppWay> }> = {
+  hermes: { title: "Hermes Agent", port: "8642", apps: { "hermes-docker": { mode: "compose", secret: "api_key" }, "hermes-agent": { mode: "cli" } } },
+  openclaw: { title: "OpenClaw", port: "18789", apps: { "openclaw-docker": { mode: "compose", secret: "token", params: { api: "on" } } } },
 };
 
 type Result = { ok: boolean; error?: string; host?: string; instance?: string; bind?: string; port?: string; url?: string };
@@ -42,10 +44,9 @@ export function linkOrigin(raw: string | null): string | null {
   } catch { return null; }
 }
 
-/** kind 省略时，只有一种能开启的 Agent 就用它。不认识的返回 null。 */
+/** kind 必须写明，而且是认识的；否则返回 null。 */
 export function linkKind(raw: string | null): string | null {
-  if (!raw) { const all = Object.keys(KINDS); return all.length === 1 ? all[0] : null; }
-  return Object.prototype.hasOwnProperty.call(KINDS, raw) ? raw : null;
+  return raw && Object.prototype.hasOwnProperty.call(KINDS, raw) ? raw : null;
 }
 
 /** 应用密钥名：agent-api.主机.实例，只留小写字母、数字、点、下划线、连字符。 */
@@ -53,7 +54,7 @@ export function linkSecretName(host: string, instance: string): string {
   return ("agent-api." + host + "." + instance).toLowerCase().replace(/[^a-z0-9._-]/g, "-").slice(0, 60);
 }
 
-type Slot = { host: string; rec: AppInstalled; mode: "compose" | "cli"; secret?: string };
+type Slot = { host: string; rec: AppInstalled } & AppWay;
 
 export default function AgentLinkPage() {
   const t = useT();
@@ -71,7 +72,8 @@ export default function AgentLinkPage() {
   const [slots, setSlots] = useState<Slot[] | null>(null);
   const [pick, setPick] = useState("");
   const [bind, setBind] = useState("");
-  const [port, setPort] = useState(DEFAULT_PORT);
+  const defaultPort = kind ? KINDS[kind].port : "";
+  const [port, setPort] = useState(defaultPort);
   const [busy, setBusy] = useState(false);
 
   const send = (msg: object) => { if (opener && from) opener.postMessage({ v: V, kind: kind ?? rawKind ?? "", ...msg }, from); };
@@ -104,7 +106,7 @@ export default function AgentLinkPage() {
 
   const choose = (s: Slot | undefined) => {
     setBind(s?.rec.params?.bind ?? "127.0.0.1");
-    setPort(s?.mode === "compose" ? s.rec.params?.port ?? DEFAULT_PORT : DEFAULT_PORT);
+    setPort(s?.mode === "compose" ? s.rec.params?.port ?? defaultPort : defaultPort);
   };
 
   // 列出各台主机上这种 Agent 的实例（容器版和命令行版都算）。
@@ -117,7 +119,7 @@ export default function AgentLinkPage() {
         const got: Slot[] = [];
         for (const ha of all) for (const r of ha.installed ?? []) {
           const m = KINDS[kind].apps[r.app];
-          if (m && r.known && !r.movedTo) got.push({ host: ha.host, rec: r, mode: m.mode, secret: m.secret });
+          if (m && r.known && !r.movedTo) got.push({ host: ha.host, rec: r, ...m });
         }
         setSlots(got);
         if (got.length > 0) { setPick(got[0].host + "/" + got[0].rec.instance); choose(got[0]); }
@@ -136,7 +138,7 @@ export default function AgentLinkPage() {
       const name = linkSecretName(slot.host, slot.rec.instance);
       await api.putAppSecret(name, keyRef.current);
       const r = slot.mode === "compose"
-        ? await api.appConfigure({ host: slot.host, instance: slot.rec.instance, params: { bind }, secrets: { [slot.secret ?? "api_key"]: name } })
+        ? await api.appConfigure({ host: slot.host, instance: slot.rec.instance, params: { ...slot.params, bind }, secrets: { [slot.secret ?? "api_key"]: name } })
         : await api.appAgentAPI({ host: slot.host, instance: slot.rec.instance, bind, port, secret: name });
       const reqs = Array.isArray(r.requests) ? r.requests : [];
       if (reqs.length !== 1) throw new Error(r.error || t("没有生成请求"));
@@ -196,6 +198,7 @@ export default function AgentLinkPage() {
               <input id="al-port" className="input mono" inputMode="numeric" value={port} onChange={(e) => setPort(e.target.value.trim())} aria-invalid={!portOK} />
             </div>
           )}
+          {kind === "openclaw" && <div className="note warn"><TriangleAlert /><span>{t("会换掉网关令牌：控制界面和已经连着这个网关的别的客户端都要用新令牌重新登录。新令牌在 {from} 那里，Hostower 不会显示它。", { from })}</span></div>}
           <div className="hint">{slot?.mode === "cli"
             ? t("提交后会把接口服务的设置写进 ~/.hermes/.env 并重启它的网关，正在进行的对话会中断。请求照常判级，在面板里批准后执行。")
             : t("提交后会换掉接口密钥并重建容器，正在进行的对话会中断。请求照常判级，在面板里批准后执行。")}</div>

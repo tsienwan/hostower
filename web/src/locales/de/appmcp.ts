@@ -43,6 +43,7 @@ const dict: Record<string, string> = {
   "正在查各台主机上的 {agent}…": "Suche {agent} auf Ihren Hosts…",
   "请求在一台主机上开启 {agent} 的接口服务，并换成它生成的接口密钥。": "möchte auf einem Ihrer Hosts den API-Server von {agent} einschalten und auf einen selbst erzeugten API-Schlüssel umstellen.",
   "还没有装 {agent}：先在“应用”里装一个。": "{agent} ist noch nicht installiert: Installieren Sie es zuerst unter Apps.",
+  "会换掉网关令牌：控制界面和已经连着这个网关的别的客户端都要用新令牌重新登录。新令牌在 {from} 那里，Hostower 不会显示它。": "Dabei wird das Gateway-Token ersetzt: Die Steueroberfläche und alle anderen bereits mit diesem Gateway verbundenen Clients müssen sich mit dem neuen Token neu anmelden. Das neue Token liegt bei {from}; Hostower zeigt es nie an.",
 };
 
 export default dict;

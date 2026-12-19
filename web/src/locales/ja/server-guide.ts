@@ -162,6 +162,9 @@ const dict: Record<string, string> = {
   "解锁：`bw unlock` 会要主密码并打印一行 `export BW_SESSION=\"…\"`，在当前终端里执行它；之后 `bw list items --search 名字`、`bw get password 条目名` 就能用。": "ロック解除：`bw unlock` はマスターパスワードを尋ね、`export BW_SESSION=\"…\"` という行を表示します。それを今のターミナルで実行すると、`bw list items --search 名前` や `bw get password アイテム名` が使えます。",
   "解锁得到的会话只在这个终端里有效；用完运行 `bw lock`。不要把主密码写进文件交给 AI 助手：要让它自己取密钥，用 Bitwarden Secrets Manager CLI 或 1Password CLI 的令牌方式。": "ロック解除で得たセッションはそのターミナルでだけ有効です。使い終わったら `bw lock` を実行します。マスターパスワードをファイルに書いて AI エージェントに渡さないでください。エージェント自身に取得させるなら、Bitwarden Secrets Manager CLI か 1Password CLI のトークン方式を使います。",
   "在主机的终端里运行 bw login 登录、bw unlock 解锁；自己部署的先运行 bw config server 指定地址。": "ホストのターミナルで bw login でログインし、bw unlock でロックを解除します。セルフホストの場合は先に bw config server でアドレスを指定します。",
+  "聊天接口": "チャット API",
+  "打开后网关多一个 OpenAI 兼容的聊天接口（/v1/chat/completions 和 /v1/models），调用时带网关令牌。拿到令牌的人能让它执行命令。": "有効にすると、ゲートウェイが OpenAI 互換のチャット API（/v1/chat/completions と /v1/models）も提供します。呼び出しにはゲートウェイトークンを使います。トークンを持つ人はコマンドを実行させられます。",
+  "聊天接口已打开：别的程序把它当 OpenAI 兼容接口用，地址是入口地址后面加 `/v1`，API Key 填网关令牌。": "チャット API が有効です：ほかのプログラムから OpenAI 互換 API として使えます。アドレスは入口アドレスの後ろに `/v1` を付けたもの、API キーはゲートウェイトークンです。",
 };
 
 export default dict;

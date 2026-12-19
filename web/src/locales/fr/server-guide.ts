@@ -162,6 +162,9 @@ const dict: Record<string, string> = {
   "解锁：`bw unlock` 会要主密码并打印一行 `export BW_SESSION=\"…\"`，在当前终端里执行它；之后 `bw list items --search 名字`、`bw get password 条目名` 就能用。": "Déverrouillage : `bw unlock` demande le mot de passe principal et affiche une ligne `export BW_SESSION=\"…\"` ; exécutez-la dans le terminal courant. Ensuite `bw list items --search nom` et `bw get password nom-de-l-élément` fonctionnent.",
   "解锁得到的会话只在这个终端里有效；用完运行 `bw lock`。不要把主密码写进文件交给 AI 助手：要让它自己取密钥，用 Bitwarden Secrets Manager CLI 或 1Password CLI 的令牌方式。": "La session obtenue au déverrouillage n’est valable que dans ce terminal ; lancez `bw lock` quand vous avez fini. N’écrivez pas votre mot de passe principal dans un fichier pour un agent IA : pour qu’il récupère lui-même les secrets, utilisez les jetons de Bitwarden Secrets Manager CLI ou de 1Password CLI.",
   "在主机的终端里运行 bw login 登录、bw unlock 解锁；自己部署的先运行 bw config server 指定地址。": "Dans un terminal de l’hôte, lancez bw login pour vous connecter et bw unlock pour déverrouiller ; pour un serveur auto-hébergé, lancez d’abord bw config server pour indiquer l’adresse.",
+  "聊天接口": "API de chat",
+  "打开后网关多一个 OpenAI 兼容的聊天接口（/v1/chat/completions 和 /v1/models），调用时带网关令牌。拿到令牌的人能让它执行命令。": "Activée, la passerelle sert aussi une API de chat compatible OpenAI (/v1/chat/completions et /v1/models), appelée avec le jeton de la passerelle. Quiconque possède le jeton peut lui faire exécuter des commandes.",
+  "聊天接口已打开：别的程序把它当 OpenAI 兼容接口用，地址是入口地址后面加 `/v1`，API Key 填网关令牌。": "L'API de chat est activée : d'autres programmes peuvent l'utiliser comme API compatible OpenAI ; l'adresse est l'adresse d'entrée suivie de `/v1`, et la clé d'API est le jeton de la passerelle.",
 };
 
 export default dict;

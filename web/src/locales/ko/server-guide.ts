@@ -162,6 +162,9 @@ const dict: Record<string, string> = {
   "解锁：`bw unlock` 会要主密码并打印一行 `export BW_SESSION=\"…\"`，在当前终端里执行它；之后 `bw list items --search 名字`、`bw get password 条目名` 就能用。": "잠금 해제: `bw unlock`은 마스터 비밀번호를 묻고 `export BW_SESSION=\"…\"` 한 줄을 출력합니다. 현재 터미널에서 그 줄을 실행하면 `bw list items --search 이름`, `bw get password 항목이름`을 쓸 수 있습니다.",
   "解锁得到的会话只在这个终端里有效；用完运行 `bw lock`。不要把主密码写进文件交给 AI 助手：要让它自己取密钥，用 Bitwarden Secrets Manager CLI 或 1Password CLI 的令牌方式。": "잠금 해제로 얻은 세션은 그 터미널에서만 유효합니다. 다 쓰면 `bw lock`을 실행하세요. 마스터 비밀번호를 파일에 적어 AI 에이전트에게 주지 마세요. 에이전트가 스스로 시크릿을 가져오게 하려면 Bitwarden Secrets Manager CLI나 1Password CLI의 토큰 방식을 쓰세요.",
   "在主机的终端里运行 bw login 登录、bw unlock 解锁；自己部署的先运行 bw config server 指定地址。": "호스트의 터미널에서 bw login으로 로그인하고 bw unlock으로 잠금을 해제합니다. 직접 호스팅하는 서버는 먼저 bw config server로 주소를 지정합니다.",
+  "聊天接口": "채팅 API",
+  "打开后网关多一个 OpenAI 兼容的聊天接口（/v1/chat/completions 和 /v1/models），调用时带网关令牌。拿到令牌的人能让它执行命令。": "켜면 게이트웨이가 OpenAI 호환 채팅 API(/v1/chat/completions와 /v1/models)도 제공하며, 호출할 때 게이트웨이 토큰을 씁니다. 토큰이 있으면 누구나 명령을 실행시킬 수 있습니다.",
+  "聊天接口已打开：别的程序把它当 OpenAI 兼容接口用，地址是入口地址后面加 `/v1`，API Key 填网关令牌。": "채팅 API가 켜져 있습니다. 다른 프로그램에서 OpenAI 호환 API로 쓸 수 있으며, 주소는 입구 주소 뒤에 `/v1`을 붙인 것이고 API 키는 게이트웨이 토큰입니다.",
 };
 
 export default dict;

@@ -162,6 +162,9 @@ const dict: Record<string, string> = {
   "解锁：`bw unlock` 会要主密码并打印一行 `export BW_SESSION=\"…\"`，在当前终端里执行它；之后 `bw list items --search 名字`、`bw get password 条目名` 就能用。": "Entsperren: `bw unlock` fragt nach dem Master-Passwort und gibt eine Zeile `export BW_SESSION=\"…\"` aus; führen Sie sie im aktuellen Terminal aus. Danach funktionieren `bw list items --search Name` und `bw get password Eintragsname`.",
   "解锁得到的会话只在这个终端里有效；用完运行 `bw lock`。不要把主密码写进文件交给 AI 助手：要让它自己取密钥，用 Bitwarden Secrets Manager CLI 或 1Password CLI 的令牌方式。": "Die beim Entsperren erhaltene Sitzung gilt nur in diesem Terminal; führen Sie danach `bw lock` aus. Schreiben Sie Ihr Master-Passwort nicht für einen KI-Agenten in eine Datei: Soll er Geheimnisse selbst holen, nutzen Sie die Token von Bitwarden Secrets Manager CLI oder 1Password CLI.",
   "在主机的终端里运行 bw login 登录、bw unlock 解锁；自己部署的先运行 bw config server 指定地址。": "In einem Terminal auf dem Host mit bw login anmelden und mit bw unlock entsperren; bei einem selbst gehosteten Server zuerst mit bw config server die Adresse angeben.",
+  "聊天接口": "Chat-API",
+  "打开后网关多一个 OpenAI 兼容的聊天接口（/v1/chat/completions 和 /v1/models），调用时带网关令牌。拿到令牌的人能让它执行命令。": "Eingeschaltet stellt das Gateway zusätzlich eine OpenAI-kompatible Chat-API bereit (/v1/chat/completions und /v1/models), aufgerufen mit dem Gateway-Token. Wer das Token hat, kann es Befehle ausführen lassen.",
+  "聊天接口已打开：别的程序把它当 OpenAI 兼容接口用，地址是入口地址后面加 `/v1`，API Key 填网关令牌。": "Die Chat-API ist eingeschaltet: Andere Programme können sie als OpenAI-kompatible API nutzen; die Adresse ist die Eingangsadresse gefolgt von `/v1`, der API-Schlüssel ist das Gateway-Token.",
 };
 
 export default dict;

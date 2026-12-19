@@ -420,7 +420,7 @@ func TestAgentContainers(t *testing.T) {
 		bad  []string
 	}{
 		"openclaw-docker": {
-			want: []string{`"127.0.0.1:28789:28789"`, `"--port", "28789", "--allow-unconfigured"`, `OPENCLAW_GATEWAY_PORT: "28789"`, "OPENCLAW_GATEWAY_TOKEN: ${OPENCLAW_GATEWAY_TOKEN}", "- state:/home/node/.openclaw", "- auth:/home/node/.config/openclaw"},
+			want: []string{`"127.0.0.1:28789:28789"`, "--bind lan --port 28789 --allow-unconfigured", "openclaw config unset gateway.http.endpoints.chatCompletions.enabled", `OPENCLAW_GATEWAY_PORT: "28789"`, "OPENCLAW_GATEWAY_TOKEN: ${OPENCLAW_GATEWAY_TOKEN}", "- state:/home/node/.openclaw", "- auth:/home/node/.config/openclaw"},
 			bad:  []string{"18789"},
 		},
 		"hermes-docker": {
@@ -451,6 +451,30 @@ func TestAgentContainers(t *testing.T) {
 				t.Errorf("%s 不该出现 %q：\n%s", name, b, s)
 			}
 		}
+	}
+}
+
+// OpenClaw 的聊天接口默认不开（启动时删掉开关，失败也照样启动）；开了要在启动网关之前设好，设不上就不启动。
+func TestOpenClawChatAPI(t *testing.T) {
+	a, _ := catalog(t).Get("openclaw-docker")
+	for api, want := range map[string]string{
+		"off": "openclaw config unset gateway.http.endpoints.chatCompletions.enabled >/dev/null 2>&1; exec node",
+		"on":  "openclaw config set gateway.http.endpoints.chatCompletions.enabled true --strict-json >/dev/null && exec node",
+	} {
+		v, err := a.Values(map[string]string{"api": api})
+		if err != nil {
+			t.Fatal(err)
+		}
+		s, err := a.render(v, "claw")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(strings.Join(strings.Fields(s), " "), want) {
+			t.Errorf("api=%s 缺少 %q：\n%s", api, want, s)
+		}
+	}
+	if _, err := a.Values(map[string]string{"api": "yes"}); err == nil {
+		t.Error("聊天接口只能是 on 或 off")
 	}
 }
 

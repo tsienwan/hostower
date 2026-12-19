@@ -162,6 +162,9 @@ const dict: Record<string, string> = {
   "解锁：`bw unlock` 会要主密码并打印一行 `export BW_SESSION=\"…\"`，在当前终端里执行它；之后 `bw list items --search 名字`、`bw get password 条目名` 就能用。": "解鎖：`bw unlock` 會要主密碼並印出一行 `export BW_SESSION=\"…\"`，在目前的終端機裡執行它；之後 `bw list items --search 名字`、`bw get password 項目名` 就能用。",
   "解锁得到的会话只在这个终端里有效；用完运行 `bw lock`。不要把主密码写进文件交给 AI 助手：要让它自己取密钥，用 Bitwarden Secrets Manager CLI 或 1Password CLI 的令牌方式。": "解鎖得到的工作階段只在這個終端機裡有效；用完執行 `bw lock`。不要把主密碼寫進檔案交給 AI 助手：要讓它自己取密鑰，用 Bitwarden Secrets Manager CLI 或 1Password CLI 的權杖方式。",
   "在主机的终端里运行 bw login 登录、bw unlock 解锁；自己部署的先运行 bw config server 指定地址。": "在主機的終端機裡執行 bw login 登入、bw unlock 解鎖；自己部署的先執行 bw config server 指定位址。",
+  "聊天接口": "聊天介面",
+  "打开后网关多一个 OpenAI 兼容的聊天接口（/v1/chat/completions 和 /v1/models），调用时带网关令牌。拿到令牌的人能让它执行命令。": "開啟後閘道多一個 OpenAI 相容的聊天介面（/v1/chat/completions 和 /v1/models），呼叫時帶閘道權杖。拿到權杖的人能讓它執行命令。",
+  "聊天接口已打开：别的程序把它当 OpenAI 兼容接口用，地址是入口地址后面加 `/v1`，API Key 填网关令牌。": "聊天介面已開啟：別的程式把它當 OpenAI 相容介面用，位址是入口位址後面加 `/v1`，API Key 填閘道權杖。",
 };
 
 export default dict;

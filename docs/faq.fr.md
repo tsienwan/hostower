@@ -404,6 +404,8 @@ Oui, pour l'édition conteneur comme pour l'édition ligne de commande (install�
    La demande est évaluée comme d'habitude et attend votre approbation ; les commandes et l'audit ne contiennent qu'une référence à la clé. Les conversations en cours sont interrompues.
 3. À la fin, la page communique le résultat à l'application (hôte, instance, adresse d'écoute et port, jamais la clé).
 
+L'édition conteneur d'OpenClaw peut être activée de la même façon (`kind=openclaw`) : en plus de remplacer le jeton de la passerelle et l'adresse d'écoute, cela active son API de chat compatible OpenAI. Une fois le jeton changé, l'interface de contrôle et les autres clients déjà connectés doivent se reconnecter avec le nouveau jeton ; c'est cette application qui le détient, et Hostower ne l'affiche jamais. L'édition ligne de commande d'OpenClaw n'est pas encore prise en charge.
+
 Seul le propriétaire peut utiliser cette page. Pour pouvoir échanger des messages avec la fenêtre qui l'a ouverte, seule cette page conserve `window.opener` (`Cross-Origin-Opener-Policy: unsafe-none`) ; toutes les autres pages restent inchangées.
 
 ### Le modèle que je veux n'est pas dans la liste lors de la configuration d'un outil d'IA

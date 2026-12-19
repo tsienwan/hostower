@@ -43,6 +43,7 @@ const dict: Record<string, string> = {
   "正在查各台主机上的 {agent}…": "Recherche de {agent} sur vos hôtes…",
   "请求在一台主机上开启 {agent} 的接口服务，并换成它生成的接口密钥。": "demande d'activer le serveur d'API de {agent} sur l'un de vos hôtes et de le passer à une clé d'API qu'elle a générée.",
   "还没有装 {agent}：先在“应用”里装一个。": "{agent} n'est pas encore installé : installez-le d'abord dans Applications.",
+  "会换掉网关令牌：控制界面和已经连着这个网关的别的客户端都要用新令牌重新登录。新令牌在 {from} 那里，Hostower 不会显示它。": "Cela remplace le jeton de la passerelle : l'interface de contrôle et les autres clients déjà connectés à cette passerelle devront se reconnecter avec le nouveau jeton. Le nouveau jeton est détenu par {from} ; Hostower ne l'affiche jamais.",
 };
 
 export default dict;

@@ -404,6 +404,8 @@ Ja, sowohl für die Container-Ausgabe als auch für die Kommandozeilen-Edition (
    Die Anfrage wird wie üblich eingestuft und wartet auf Ihre Freigabe; Befehle und Audit-Log enthalten nur einen Verweis auf den Schlüssel. Laufende Unterhaltungen werden unterbrochen.
 3. Danach teilt die Seite der App das Ergebnis mit (Host, Instanz, Lauschadresse und Port, nie den Schlüssel).
 
+Die Container-Ausgabe von OpenClaw lässt sich genauso einschalten (`kind=openclaw`): Neben Gateway-Token und Lauschadresse wird dabei ihre OpenAI-kompatible Chat-API eingeschaltet. Nach dem Tokenwechsel müssen sich die Steueroberfläche und andere bereits verbundene Clients mit dem neuen Token neu anmelden; das neue Token liegt bei dieser App, Hostower zeigt es nie an. Die Kommandozeilen-Edition von OpenClaw wird noch nicht unterstützt.
+
 Nur der Eigentümer kann diese Seite verwenden. Damit sie mit dem öffnenden Fenster Nachrichten austauschen kann, behält nur diese Seite `window.opener` (`Cross-Origin-Opener-Policy: unsafe-none`); alle anderen Seiten bleiben unverändert.
 
 ### Das gewünschte Modell fehlt in der Liste, wenn ich ein KI-Werkzeug konfiguriere
