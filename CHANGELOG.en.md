@@ -4,6 +4,22 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.26.0
+
+### New features
+
+- Tasks go to the main agent by default: it does the work itself or hands parts to the right assistants and sums everything up in one reply. Pick specific assistants to send a task only to them. When you set the main agent you can say which assistant on which host it is (tokens issued by one-click connect are matched automatically), so the panel knows where to hand tasks; a main agent that is not on a managed host can only be instructed where it runs.
+- While no main agent is set, the dispatch card asks you to choose one first and recommends one: assistants already connected to MCP come first, then the kind of assistant and the host's spare CPU and memory. The recommendation is only a suggestion; setting it still needs the owner's on-the-spot verification.
+- The container editions of Hermes Agent and OpenClaw can now take tasks: a task runs inside the assistant's own container, cannot reach files on the host and needs no working directory. They can also be registered as team members so the main agent can hand them tasks.
+
+### Improvements
+
+- Dispatching no longer needs the "Preview rating" step: once the form is filled in, the expected level shows next to the submit button, and the request is rated and approved in place as usual after you submit. When several assistants split a task into several requests, each one goes through in-place approval.
+- Assistant cards in the dispatch form are redesigned: the avatar carries a status dot for online, offline and working, the role shows next to the name, and hovering, selecting and working are animated.
+- Opening the Agent collaboration page no longer draws every assistant first and switches to the real picture seconds later: while hosts are still being checked, only the tower and placeholders are drawn.
+- The moving dots on the collaboration diagram fade in and out at both ends instead of jumping back to the start.
+- The mobile tab bar shortens "Agent collaboration" to "Agents", and its icon matches the size of the others.
+
 ## v0.25.0
 
 ### New features
