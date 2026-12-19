@@ -4,6 +4,25 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.25.0
+
+### New features
+
+- Main agent and agent team: on the Agent collaboration page, register a card for each assistant on your hosts (name, duty, role, working directory, standing instructions), then make one MCP-connected assistant the main agent. It can run on any machine that can reach the panel, sees the team and host overview, hands tasks to the right assistant by duty and collects the results, or does the work itself when none fits. Handed-off tasks are rated and audited as usual; whether they wait for your approval depends on the main agent's tier. At most 3 at a time and 20 per hour. When you switch, the old one loses these abilities immediately and the new one sees the dispatch history. Each assistant's memory is shown read-only; the panel doesn't copy or merge it.
+- Approval modes per assistant: on the same host, Claude Code can wait for approval while Harness runs automatically. Settings has an assistant × host table where you can select cells, rows or columns and set them in bulk.
+- Installed Claude Code, Codex, Hermes Agent and OpenClaw can connect to Hostower's MCP in one click under "Apps → Installed": the panel issues a token, writes it into the assistant's config and tests the connection; the token itself never appears in commands or the audit log.
+
+### Improvements
+
+- Dispatching a task now asks what to do first, then whom to assign it to: pick several, registered assistants show their card name, and the working directory defaults to the card's. Common tasks fill in with one click; Ctrl+Enter submits. Selecting, submitting and cards appearing are animated, and the animation stops when the system asks for reduced motion.
+- Agent collaboration moves to second place in the navigation and shows directly in the mobile tab bar; "Run" moves into "More".
+- Host rows in the Agent collaboration diagram line up in columns: equal widths, with load bars and online status aligned; with more than two assistants, the first is shown followed by "+N".
+
+### Fixes
+
+- The page shell now fills the viewport, so the bottom navigation no longer scrolls away on phones.
+- Lines level with the tower in the Agent collaboration diagram no longer occasionally disappear.
+
 ## v0.24.9
 
 ### New
