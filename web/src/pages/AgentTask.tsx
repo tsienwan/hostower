@@ -13,7 +13,7 @@ import { LevelBadge } from "../ui";
 import { afterSubmit } from "../quick";
 import { useT } from "../i18n";
 import { AgentFace, agents } from "./agentmeta";
-import { MainDialog, leadSlot, readOnlyRole, slotsOf, title, tokenNameOf, type Slot } from "./AgentCrew";
+import { MainDialog, leadSlot, readOnlyRole, roleName, slotsOf, title, tokenNameOf, type Slot } from "./AgentCrew";
 import type { HostCrew } from "./Agents";
 
 const key = (s: Slot) => s.host + "/" + s.kind;
@@ -47,6 +47,29 @@ export function TaskComposer({ crews, info, setInfo }: { crews: Record<string, H
   // 主 Agent 是哪台主机上的哪个助手：一键接入的令牌按“主机.实例”命名，据此对上。对不上（手动签发的令牌、不在面板管理的主机上）时面板没法直接把任务交给它。
   const lead = useMemo(() => { const s = leadSlot(slots, info?.main); return s?.seen ? s : undefined; }, [slots, info]);
   const picks = useMemo(() => recommendLead(slots, info?.tokens ?? [], hosts), [slots, info, hosts.map((h) => h.name + h.status.online).join()]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 每个助手现在的状态：主机在不在线、它是不是正在干活（有正在执行的 Agent 请求）。
+  const requests = useStore((s) => s.requests);
+  const working = useMemo(() => {
+    const set = new Set<string>();
+    for (const r of requests) {
+      const m = /^agent(?:-summary)?:(\w+)$/.exec(r.snippet ?? "");
+      if (!m || r.state !== "running") continue;
+      for (const tg of r.targets) if (tg.state === "running") set.add(tg.host + "/" + m[1]);
+    }
+    return set;
+  }, [requests]);
+  const offline = (host: string) => { const h = hosts.find((x) => x.name === host); return !!h && h.status.known && !h.status.online; };
+  const tint = (kind: string) => agents.find((a) => a.id === kind)?.color ?? "var(--primary)";
+  // 一格助手：头像带状态点，名字旁边是角色，下面一行是在哪台主机、是什么助手；正在干活时换成跳动的小点。
+  const face = (s: Slot) => (
+    <span className="tp-ava">
+      <AgentFace id={s.kind} size="sm" />
+      <i className={"tp-dot " + (offline(s.host) ? "off" : working.has(key(s)) ? "busy" : "ok")} />
+    </span>
+  );
+  const where = (s: Slot, named: boolean) => offline(s.host) ? <><span className="mono">{s.host}</span> · {t("离线")}</>
+    : working.has(key(s)) ? <span className="tp-working">{t("正在干活")}<span className="think-dots"><i /><i /><i /></span></span>
+    : named ? <><span className="mono">{s.host}</span> · {title(s.kind)}</> : title(s.kind);
   const [choosing, setChoosing] = useState(false);
   const [setting, setSetting] = useState(false);
   const makeLead = async (name: string, s: Slot) => {
@@ -173,11 +196,11 @@ export function TaskComposer({ crews, info, setInfo }: { crews: Record<string, H
           ) : (
             <div className="task-picks" role="group" aria-label={t("交给谁")}>
               {lead && (
-                <button className={"task-pick lead" + (toLead ? " on" : "")} aria-pressed={toLead} onClick={() => setPicked([])} title={t("主 Agent 自己做，或者再分给合适的助手，最后汇总成一份回复")}>
-                  <AgentFace id={lead.kind} size="sm" />
+                <button className={"task-pick lead" + (toLead ? " on" : "") + (working.has(key(lead)) ? " busy" : "")} style={{ "--c": tint(lead.kind), "--i": 0 } as CSSProperties} aria-pressed={toLead} onClick={() => setPicked([])} title={t("主 Agent 自己做，或者再分给合适的助手，最后汇总成一份回复")}>
+                  {face(lead)}
                   <span className="task-pick-text">
-                    <span className="task-pick-name"><Crown size={12} className="task-pick-crown" />{t("主 Agent")}</span>
-                    <span className="task-pick-where"><span className="mono">{lead.host}</span> · {title(lead.kind)}</span>
+                    <span className="task-pick-name"><Crown size={13} className="task-pick-crown" /><span className="tp-name">{t("主 Agent")}</span></span>
+                    <span className="task-pick-where">{where(lead, true)}</span>
                   </span>
                   <span className="task-pick-check" aria-hidden><Check size={11} strokeWidth={3} /></span>
                 </button>
@@ -185,14 +208,16 @@ export function TaskComposer({ crews, info, setInfo }: { crews: Record<string, H
               {shown.map((s, i) => {
                 const on = picked.includes(key(s));
                 return (
-                  <button key={key(s)} className={"task-pick" + (on ? " on" : "")} style={{ "--i": i } as CSSProperties} aria-pressed={on} onClick={() => toggle(key(s))} title={s.card?.duty || title(s.kind)}>
-                    <AgentFace id={s.kind} size="sm" />
+                  <button key={key(s)} className={"task-pick" + (on ? " on" : "") + (working.has(key(s)) ? " busy" : "") + (offline(s.host) ? " off" : "")} style={{ "--c": tint(s.kind), "--i": i + 1 } as CSSProperties} aria-pressed={on} onClick={() => toggle(key(s))} title={s.card?.duty || title(s.kind)}>
+                    {face(s)}
                     <span className="task-pick-text">
-                      <span className="task-pick-name">{s.card ? s.card.name : s.host}</span>
-                      <span className="task-pick-where">{s.card ? <><span className="mono">{s.host}</span> · {title(s.kind)}</> : title(s.kind)}</span>
+                      <span className="task-pick-name">
+                        <span className="tp-name">{s.card ? s.card.name : s.host}</span>
+                        {s.card && <span className={"tp-role " + s.card.role}>{readOnlyRole(s.card.role) && <Lock size={9} aria-hidden />}{t(roleName(s.card.role))}</span>}
+                        {s.container && <span className="tp-role box" title={t("容器版")}><Box size={9} aria-label={t("容器版")} /></span>}
+                      </span>
+                      <span className="task-pick-where">{where(s, !!s.card)}</span>
                     </span>
-                    {s.container && !on && <Box size={12} className="task-pick-lock" aria-label={t("容器版")} />}
-                    {readOnlyRole(s.card?.role) && !on && <Lock size={12} className="task-pick-lock" aria-label={t("只读")} />}
                     <span className="task-pick-check" aria-hidden><Check size={11} strokeWidth={3} /></span>
                   </button>
                 );

@@ -20,7 +20,7 @@ const roles: { id: CrewRole; name: string; hint: string }[] = [
   { id: "review", name: "审查", hint: "只读：看改动、指出问题" },
   { id: "qa", name: "答疑", hint: "只读：回答问题、查原因" },
 ];
-const roleName = (r: CrewRole) => roles.find((x) => x.id === r)?.name ?? r;
+export const roleName = (r: CrewRole) => roles.find((x) => x.id === r)?.name ?? r;
 export const title = (kind: string) => agents.find((a) => a.id === kind)?.title ?? kind;
 
 /** 一个能交任务的助手：主机上检测到的，加上登记过、现在没检测到的。

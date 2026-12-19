@@ -94,6 +94,7 @@ const dict: Record<string, string> = {
   "它是哪个助手": "Which assistant it is",
   "不在面板管理的主机上": "Not on a host this panel manages",
   "选了以后，在网页上派的任务默认交给它；不在面板管理的主机上的主 Agent，只能在它那边直接跟它说。": "Once set, tasks sent from this page go to it by default. A lead agent that isn't on a managed host can only be instructed where it runs.",
+  "正在干活": "Working",
 };
 
 export default dict;
