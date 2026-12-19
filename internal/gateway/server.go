@@ -384,6 +384,9 @@ func (s *Server) Handler() http.Handler {
 	return s.headers(mux)
 }
 
+// linkHermesPath 是给别的应用开启 Hermes 接口服务的页面（web/src/pages/HermesLink.tsx）。
+const linkHermesPath = "/link/hermes"
+
 // headers 给所有响应加安全头。内容安全策略禁止内联脚本和一切第三方来源。
 func (s *Server) headers(next http.Handler) http.Handler {
 	const csp = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; " +
@@ -395,6 +398,11 @@ func (s *Server) headers(next http.Handler) http.Handler {
 		h.Set("X-Frame-Options", "DENY")
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("Cross-Origin-Opener-Policy", "same-origin")
+		if r.URL.Path == linkHermesPath {
+			// 这一页由别的应用（比如 Aleph）打开，要靠 window.opener 和它互发消息；same-origin 会切断 opener。
+			// 只对这一个地址放开，别的页面不变。页面自己核对消息来源，并先让所有者确认是谁在请求。
+			h.Set("Cross-Origin-Opener-Policy", "unsafe-none")
+		}
 		h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
 		if s.secure {
 			h.Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")

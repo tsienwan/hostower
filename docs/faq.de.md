@@ -392,6 +392,16 @@ Befehle des Assistenten werden wie gewohnt eingestuft: reine Lesebefehle (L0) la
 - Widerrufen Sie das Token an derselben Stelle, wenn Sie es nicht mehr brauchen; „Alle Sitzungen widerrufen“ unter „Sicherheit“ widerruft auch alle MCP-Tokens.
 - Die Ausgabe von Lesebefehlen läuft über den KI-Anbieter (was wie Zugangsdaten aussieht, wird vorher maskiert). Wenn Sie das nicht möchten, stellen Sie kein Token aus. Was ein geleaktes Token kann und nicht kann, steht im [Bedrohungsmodell](threat-model.md#mcp-入口) (auf Chinesisch).
 
+### Eine andere App braucht die API von Hermes Agent. Kann Hostower sie mit einem Klick einschalten?
+
+Die Container-Ausgabe von Hermes Agent betreibt ihren API-Server ohnehin (eine OpenAI-kompatible API; Lauschadresse, Port und API-Schlüssel werden bei der Installation gewählt). Wenn eine andere App (etwa Ihr eigenes persönliches Portal) sie aufrufen soll, kann diese App die Seite `/link/hermes?from=<ihre Adresse>` von Hostower öffnen:
+
+1. Die Seite zeigt zuerst, welche Adresse anfragt. Erst nachdem Sie auf „Zulassen“ geklickt haben, nimmt sie den API-Schlüssel an, den diese App in Ihrem Browser erzeugt hat. Der Schlüssel kommt per Nachricht zwischen Fenstern im Browser; er landet weder in einer URL noch auf dem Server dieser App.
+2. Sie wählen die Instanz und die Lauschadresse (eine Tunneladresse, wenn die App auf einem anderen Host läuft) und senden ab. Das Panel speichert den Schlüssel als App-Geheimnis der Instanz und reicht dann eine gewöhnliche Anfrage „Einstellungen ändern“ ein, die den API-Schlüssel ersetzt und den Container mit der neuen Lauschadresse neu erstellt. Die Anfrage wird wie üblich eingestuft und wartet auf Ihre Freigabe; Befehle und Audit-Log enthalten nur einen Verweis auf den Schlüssel. Das Neuerstellen des Containers unterbricht laufende Unterhaltungen.
+3. Danach teilt die Seite der App das Ergebnis mit (Host, Instanz, Lauschadresse und Port, nie den Schlüssel).
+
+Nur der Eigentümer kann diese Seite verwenden. Ein per Skript installierter Hermes Agent lässt sich so nicht einschalten; richten Sie ihn nach der Hermes-Dokumentation von Hand ein. Damit sie mit dem öffnenden Fenster Nachrichten austauschen kann, behält nur diese Seite `window.opener` (`Cross-Origin-Opener-Policy: unsafe-none`); alle anderen Seiten bleiben unverändert.
+
 ### Das gewünschte Modell fehlt in der Liste, wenn ich ein KI-Werkzeug konfiguriere
 
 Geben Sie den Modellnamen einfach in das Feld **Modell** ein, so wie er in der Dokumentation des Anbieters steht. Die Liste enthält nur Vorschläge und schränkt Ihre Eingabe nicht ein.

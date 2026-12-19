@@ -392,6 +392,16 @@ Les commandes soumises par l'assistant sont classées comme d'habitude : celles 
 - Révoquez le jeton au même endroit quand vous n'en avez plus besoin ; « Révoquer toutes les sessions » dans « Sécurité » révoque aussi tous les jetons MCP.
 - La sortie des commandes en lecture seule passe par le fournisseur d'IA (ce qui ressemble à un identifiant est masqué au préalable). Si vous ne le souhaitez pas, n'émettez pas de jeton. Pour ce qu'un jeton divulgué permet ou non, voir le [modèle de menaces](threat-model.md#mcp-入口) (en chinois).
 
+### Une autre application a besoin de l'API de Hermes Agent. Hostower peut-il l'activer en un clic ?
+
+L'édition conteneur de Hermes Agent fait déjà tourner son serveur d'API (une API compatible OpenAI ; l'adresse d'écoute, le port et la clé d'API sont choisis à l'installation). Quand une autre application (votre propre portail personnel, par exemple) doit l'appeler, elle peut ouvrir la page `/link/hermes?from=<son adresse>` de Hostower :
+
+1. La page affiche d'abord quelle adresse fait la demande. Ce n'est qu'après votre clic sur « Autoriser » qu'elle accepte la clé d'API générée par cette application dans votre navigateur. La clé arrive par message entre fenêtres dans le navigateur ; elle ne passe ni dans une URL ni par le serveur de cette application.
+2. Vous choisissez l'instance et l'adresse d'écoute (une adresse de tunnel si l'application tourne sur un autre hôte), puis vous envoyez. Le panneau enregistre la clé comme secret d'application de l'instance, puis soumet une demande ordinaire de « modification des paramètres » qui remplace la clé d'API et recrée le conteneur avec la nouvelle adresse d'écoute. La demande est évaluée comme d'habitude et attend votre approbation ; les commandes et l'audit ne contiennent qu'une référence à la clé. Recréer le conteneur interrompt les conversations en cours.
+3. À la fin, la page communique le résultat à l'application (hôte, instance, adresse d'écoute et port, jamais la clé).
+
+Seul le propriétaire peut utiliser cette page. Un Hermes Agent installé par script ne peut pas être activé ainsi ; configurez-le à la main en suivant la documentation de Hermes. Pour pouvoir échanger des messages avec la fenêtre qui l'a ouverte, seule cette page conserve `window.opener` (`Cross-Origin-Opener-Policy: unsafe-none`) ; toutes les autres pages restent inchangées.
+
 ### Le modèle que je veux n'est pas dans la liste lors de la configuration d'un outil d'IA
 
 Saisissez simplement le nom du modèle dans le champ **Modèle**, tel qu'il apparaît dans la documentation du fournisseur. La liste n'est qu'un ensemble de suggestions et ne limite pas ce que vous saisissez.

@@ -392,6 +392,16 @@ Commands the assistant submits are classified as usual: read-only ones (L0) run 
 - Revoke the token in the same place when you no longer need it; “Revoke all sessions” under “Security” revokes all MCP tokens too.
 - The output of read-only commands passes through the AI provider (anything that looks like a credential is masked first). If you don't want that, don't issue a token. For what a leaked token can and cannot do, see the [threat model](threat-model.md#mcp-入口) (Chinese).
 
+### Another app needs Hermes Agent's API. Can Hostower enable it in one click?
+
+The container edition of Hermes Agent already runs its API server (an OpenAI-compatible API; the listen address, port and API key are chosen at install time). When another app (your own personal portal, say) needs to call it, that app can open Hostower's `/link/hermes?from=<its address>` page:
+
+1. The page first shows which address is asking. Only after you click "Allow" does it accept the API key that app generated in your browser. The key arrives by cross-window message in the browser; it never goes into a URL or through that app's server.
+2. You pick the instance and the listen address (a tunnel address if that app runs on another host) and submit. The panel stores the key as the instance's app secret, then submits an ordinary "change settings" request that replaces the API key and recreates the container with the new listen address. The request is rated as usual and waits for your approval; commands and the audit log only contain a reference to the key. Recreating the container interrupts conversations in progress.
+3. When it finishes, the page tells that app the result (host, instance, listen address and port, never the key).
+
+Only the owner can use this page. Script-installed Hermes Agent can't be enabled this way; configure it by hand following Hermes's documentation. So that it can exchange messages with the window that opened it, this page alone keeps `window.opener` (`Cross-Origin-Opener-Policy: unsafe-none`); every other page is unchanged.
+
 ### The model I want is not in the list when configuring an AI tool
 
 Just type the model name into the **Model** field, as given in the provider's documentation. The list is only a set of suggestions and does not restrict what you enter.
