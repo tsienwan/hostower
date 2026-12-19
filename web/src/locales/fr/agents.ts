@@ -76,9 +76,7 @@ const dict: Record<string, string> = {
   "没有助手": "Aucun assistant",
   "还没装": "Non installé",
   "鼠标停在助手或主机上，只看和它有关的连线": "Survolez un assistant ou un hôte pour ne voir que ses connexions",
-  "容器版：在容器里常驻，派不了任务": "Édition conteneur : tourne en service dans un conteneur, ne peut pas recevoir de tâches",
   "容器版": "Édition conteneur",
-  "容器版助手（派不了任务）": "Assistant en édition conteneur (pas de tâches)",
 };
 
 export default dict;

@@ -71,9 +71,10 @@ export interface AgentTierRow { name: string; default?: TierSetting; hosts: Reco
 export interface AgentTierChange { agent: string; host?: string; tier: Tier | "" }
 /** 助手卡片：一台主机上的一种 AI 编程助手，主 Agent 只能把任务交给有卡片的助手。 */
 export type CrewRole = "general" | "dev" | "review" | "qa";
-export interface AgentCard { host: string; kind: string; name: string; duty?: string; role: CrewRole; dir: string; notes?: string; by?: string; at?: string }
+/** container 非空表示容器版（这台主机上的实例名）：任务在容器里运行，不用工作目录。 */
+export interface AgentCard { host: string; kind: string; name: string; duty?: string; role: CrewRole; dir: string; container?: string; notes?: string; by?: string; at?: string }
 export interface CrewDispatch { id: string; main: string; host: string; kind: string; card: string; task: string; write: boolean; requestId: string; at: string; state?: ReqState; level?: Level; policy?: boolean }
-export interface CrewInfo { cards: AgentCard[]; main: { name: string; by: string; at: string } | null; tokens: string[]; dispatches: CrewDispatch[]; limits: { active: number; perHour: number } }
+export interface CrewInfo { cards: AgentCard[]; main: { name: string; host?: string; kind?: string; by: string; at: string } | null; tokens: string[]; dispatches: CrewDispatch[]; limits: { active: number; perHour: number } }
 export interface TierInfo { default: TierSetting; hosts: (HostTier & { name: string })[]; agentAuto: { on: boolean; by?: string; at?: string }; agents: AgentTierRow[] }
 
 export interface Req {
@@ -299,7 +300,8 @@ export const api = {
   crew: () => call<CrewInfo>("GET", "/crew"),
   saveCrewCard: (c: AgentCard) => call<CrewInfo>("PUT", "/crew/cards", c),
   deleteCrewCard: (host: string, kind: string) => call<CrewInfo>("DELETE", `/crew/cards/${encodeURIComponent(host)}/${encodeURIComponent(kind)}`),
-  setCrewMain: (name: string) => call<CrewInfo>("PUT", "/crew/main", { name }),
+  /** host、kind：它是哪台主机上的哪种助手；不在面板管理的主机上就不填。 */
+  setCrewMain: (name: string, host = "", kind = "") => call<CrewInfo>("PUT", "/crew/main", { name, host, kind }),
   crewMemory: (host: string, kind: string) => call<{ home: string; files: string[] }>("GET", "/crew/memory" + q({ host, kind })),
   setAgentTiers: (changes: AgentTierChange[]) => call<TierInfo>("PUT", "/tiers/agents", { changes }),
   setHostTier: (name: string, tier: Tier | "") => call<TierInfo>("PUT", `/hosts/${encodeURIComponent(name)}/tier`, { tier }),
@@ -327,7 +329,7 @@ export const api = {
   fileDistribute: (body: { hosts: string[]; dir: string; files: { name: string; upload: string }[] }) => call<{ requests?: Req[]; error?: string }>("POST", "/files/distribute", body),
   /** 按文件名规则列出各台主机上的文件（只读查询）。query 是 hosts、dir、pattern、depth 拼好的查询串。 */
   /** 把一个任务派给若干台主机上的 AI 编程助手；preview 只看命令和判级。 */
-  agentTask: (body: { agent: string; hosts: string[]; dir: string; prompt: string; write: boolean; preview?: boolean }) => call<Preview | { requests: Req[] }>("POST", "/agents/task", body),
+  agentTask: (body: { agent: string; hosts: string[]; dir: string; prompt: string; write: boolean; container?: string; lead?: boolean; preview?: boolean }) => call<Preview | { requests: Req[] }>("POST", "/agents/task", body),
   /** 让一台主机上的助手汇总一次 Agent 任务的结果。 */
   agentSummary: (body: { from: string; host: string; agent: string; prompt: string; preview?: boolean }) => call<Preview | { requests: Req[] }>("POST", "/agents/summary", body),
   fileCollect: (query: string) => call<{ hosts: CollectHost[]; limit: number }>("GET", "/files/collect?" + query),

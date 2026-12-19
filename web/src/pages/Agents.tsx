@@ -20,7 +20,8 @@ const gateways: Record<string, { short: string; title: string }> = {
 
 /** 一台主机上的助手和网关（来自“已安装”的只读查询，再补上环境检测里看到的其他安装方式）。 */
 export interface HostCrew {
-  agents: { id: AgentID; version?: string; provider?: string; model?: string; baseUrl?: string; docker?: boolean }[];
+  /** instance：应用市场装的实例名（自己装的没有）；docker 为真时它就是容器名。 */
+  agents: { id: AgentID; version?: string; provider?: string; model?: string; baseUrl?: string; docker?: boolean; instance?: string }[];
   gateways: { app: string; instance: string; port?: string; running: boolean }[];
 }
 
@@ -30,9 +31,9 @@ function crewOf(installed: AppInstalled[] | undefined, tools: EnvTool[] | undefi
     const a = agents.find((g) => g.app === x.app || g.docker === x.app);
     if (a) {
       const docker = a.docker === x.app;
-      const entry = { id: a.id, version: x.version, provider: x.config?.provider, model: x.config?.model, baseUrl: x.config?.base_url, docker };
+      const entry = { id: a.id, version: x.version, provider: x.config?.provider, model: x.config?.model, baseUrl: x.config?.base_url, docker, instance: x.instance };
       const i = crew.agents.findIndex((c) => c.id === a.id);
-      // 同一台主机上脚本版和容器版都装了时，记脚本版（派任务用的是它）。
+      // 同一台主机上脚本版和容器版都装了时，记脚本版。
       if (i < 0) crew.agents.push(entry);
       else if (crew.agents[i].docker && !docker) crew.agents[i] = entry;
     }
@@ -290,7 +291,7 @@ function CrewFlow({ crews, loading }: { crews: Record<string, HostCrew>; loading
                 <HostFaces list={crew?.agents ?? []} doing={doing} tip={(x) => {
                   const meta = agents.find((g) => g.id === x.id)!;
                   const route = modelRoute(h, x, hosts, crews);
-                  return [meta.title, x.docker && t("容器版：在容器里常驻，派不了任务"), x.version, x.model, route && t("经由 {host} 的 {gateway}", { host: route.host, gateway: route.gateway })].filter(Boolean).join(" · ");
+                  return [meta.title, x.docker && t("容器版：在容器里常驻，碰不到主机上的文件"), x.version, x.model, route && t("经由 {host} 的 {gateway}", { host: route.host, gateway: route.gateway })].filter(Boolean).join(" · ");
                 }} empty={loading && !crew?.agents.length ? "" : state === "off" || !crew ? t("查不到") : t("没有助手")} />
                 <span className="fh-cpu mono hide-sm" title="CPU">{cpu !== undefined && <><i style={{ width: `${Math.min(100, Math.max(3, cpu))}%` }} className={cpu >= 90 ? "crit" : cpu >= 70 ? "warn" : ""} />{Math.round(cpu)}%</>}</span>
                 <span className={"fh-state " + state}>{label}</span>
@@ -305,7 +306,7 @@ function CrewFlow({ crews, loading }: { crews: Record<string, HostCrew>; loading
         <span><i className="lg-packet app" />{t("安装应用")}</span>
         <span><i className="lg-packet cmd" />{t("其他命令")}</span>
         <span><Network className="lg-gw" />{t("网关")}</span>
-        <span><Box className="lg-box" />{t("容器版助手（派不了任务）")}</span>
+        <span><Box className="lg-box" />{t("容器版助手")}</span>
         <span className="hide-sm">{t("鼠标停在助手或主机上，只看和它有关的连线")}</span>
       </div>
       <div className="hint">{t("token 用量和花费在网关自己的管理界面里看：让各台主机上的助手都经由同一台 LiteLLM 或 New API，就能按密钥、按模型统计。")}</div>
@@ -475,7 +476,7 @@ export function AgentsPage() {
         <div className="page">
           <p className="lede">{t("把同一个任务交给多台主机上的 AI 编程助手，并排比较它们的结论，再让其中一个汇总。上面的协作图实时显示塔台在给哪台主机下发什么、哪个助手正在思考、助手经由哪台网关调用模型。")}</p>
           <CrewFlow crews={crews} loading={installed === null || (probing && Object.keys(crews).every((h) => !crews[h].agents.length))} />
-          <TaskComposer crews={crews} info={crewInfo} />
+          <TaskComposer crews={crews} info={crewInfo} setInfo={setCrewInfo} />
           <div className="card timeline">
             <div className="card-head"><h2>{t("最近的 Agent 任务")}</h2><span className="muted num">{tasks.length || ""}</span></div>
             {tasks.length === 0 ? <Empty icon={<Bot />} title={t("还没有 Agent 任务")}>{t("在上面派一个任务试试：先只读，看看各台主机上的助手怎么说。")}</Empty> : (

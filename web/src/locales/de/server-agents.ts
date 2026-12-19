@@ -13,6 +13,10 @@ const dict: Record<string, string> = {
   "AI 编程助手的参数看不全，无法确认有没有跳过权限确认": "Die Argumente des KI-Coding-Assistenten sind nicht vollständig einsehbar; ob Berechtigungsabfragen übersprungen werden, lässt sich nicht bestätigen",
   "写审计失败，没有暂存": "Audit-Eintrag konnte nicht geschrieben werden; die Datei wurde nicht zwischengespeichert",
   "写审计失败，没有取消：{a}": "Audit-Eintrag konnte nicht geschrieben werden; nicht abgebrochen: {a}",
+  "交给主 Agent（{a}）：{b}": "An den Haupt-Agent ({a}): {b}",
+  "容器版助手一次只能交给一台主机": "Ein Container-Assistent kann jeweils nur auf einem Host beauftragt werden",
+  "容器实例名不对": "Ungültiger Name der Container-Instanz",
+  "{a} 没有容器版": "{a} hat keine Container-Edition",
 };
 
 export default dict;

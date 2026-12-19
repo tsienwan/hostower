@@ -18,7 +18,6 @@ import (
 	"github.com/tsienwan/hostower/internal/auth"
 	"github.com/tsienwan/hostower/internal/kernel"
 	"github.com/tsienwan/hostower/internal/kernel/audit"
-	"github.com/tsienwan/hostower/internal/snippet"
 )
 
 // 助手卡片和主 Agent（AGENTS.md 第 8 条）。
@@ -46,24 +45,30 @@ const (
 var crewRoles = map[string]string{"general": "通用", "dev": "开发", "review": "审查", "qa": "答疑"}
 
 type agentCard struct {
-	V     int       `json:"v"`
-	Host  string    `json:"host"`
-	Kind  string    `json:"kind"`
-	Name  string    `json:"name"`
-	Duty  string    `json:"duty,omitempty"`
-	Role  string    `json:"role"`
-	Dir   string    `json:"dir"`
-	Notes string    `json:"notes,omitempty"`
-	By    string    `json:"by,omitempty"`
-	At    time.Time `json:"at"`
+	V    int    `json:"v"`
+	Host string `json:"host"`
+	Kind string `json:"kind"`
+	Name string `json:"name"`
+	Duty string `json:"duty,omitempty"`
+	Role string `json:"role"`
+	Dir  string `json:"dir"`
+	// Container 非空表示这是应用市场装的容器版（这台主机上的实例名），任务用 docker exec 在容器里运行，不用工作目录。
+	Container string    `json:"container,omitempty"`
+	Notes     string    `json:"notes,omitempty"`
+	By        string    `json:"by,omitempty"`
+	At        time.Time `json:"at"`
 }
 
 // readOnly：审查、答疑固定只读，派发时不能放开改文件。
 func (c agentCard) readOnly() bool { return c.Role == "review" || c.Role == "qa" }
 
 type crewMain struct {
-	V    int       `json:"v"`
-	Name string    `json:"name"`
+	V    int    `json:"v"`
+	Name string `json:"name"`
+	// Host、Kind：它是哪台主机上的哪种助手（所有者指定时一起填）。有了它，网页上派的任务才能默认交给主 Agent；
+	// 不在面板管理的主机上的主 Agent 这两项是空的。
+	Host string    `json:"host,omitempty"`
+	Kind string    `json:"kind,omitempty"`
 	By   string    `json:"by"`
 	At   time.Time `json:"at"`
 }
@@ -246,12 +251,21 @@ func (s *Server) crewSaveCard(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "主机 "+in.Host+" 不存在")
 		return
 	}
-	dir, ok := cleanRemote(strings.TrimSpace(in.Dir))
-	if !ok {
-		writeErr(w, 400, "工作目录必须是绝对路径")
-		return
+	if in.Container != "" {
+		// 容器版在容器里运行，不用工作目录。
+		if _, ok := agentContainerUser[in.Kind]; !ok || !apps.InstanceRe.MatchString(in.Container) {
+			writeErr(w, 400, "容器实例名不对")
+			return
+		}
+		in.Dir = ""
+	} else {
+		dir, ok := cleanRemote(strings.TrimSpace(in.Dir))
+		if !ok {
+			writeErr(w, 400, "工作目录必须是绝对路径")
+			return
+		}
+		in.Dir = dir
 	}
-	in.Dir = dir
 	prev, err := s.crewCard(in.Host, in.Kind)
 	if err != nil {
 		writeErr(w, 500, "读取助手卡片失败")
@@ -314,9 +328,24 @@ func (s *Server) crewSetMain(w http.ResponseWriter, r *http.Request) {
 	}
 	var in struct {
 		Name string `json:"name"`
+		Host string `json:"host"`
+		Kind string `json:"kind"`
 	}
 	if !readJSON(w, r, &in) {
 		return
+	}
+	if in.Name == "" {
+		in.Host, in.Kind = "", ""
+	}
+	if in.Host != "" || in.Kind != "" {
+		if _, ok := s.Kernel.Inventory().Host(in.Host); !ok {
+			writeErr(w, 400, "主机 "+in.Host+" 不存在")
+			return
+		}
+		if _, ok := agentSpecs[in.Kind]; !ok {
+			writeErr(w, 400, "不认识的 AI 编程助手")
+			return
+		}
 	}
 	if in.Name != "" {
 		t, err := s.findMCPToken(in.Name)
@@ -329,33 +358,40 @@ func (s *Server) crewSetMain(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	from, to := "没有", "没有"
-	if m := s.crewMainNow(); m != nil {
-		from = m.Name
+	label := func(name, host, kind string) string {
+		if name == "" {
+			return "没有"
+		}
+		if host != "" {
+			return name + "（" + host + " · " + agentSpecs[kind].title + "）"
+		}
+		return name
 	}
-	if in.Name != "" {
-		to = in.Name
+	from, to := "没有", label(in.Name, in.Host, in.Kind)
+	if m := s.crewMainNow(); m != nil {
+		from = label(m.Name, m.Host, m.Kind)
 	}
 	if from == to {
 		s.crewInfo(w, r)
 		return
 	}
-	if !s.mustAudit(w, r, "agents.main", "主 Agent："+from+" → "+to, map[string]any{"from": from, "to": in.Name}) {
+	if !s.mustAudit(w, r, "agents.main", "主 Agent："+from+" → "+to, map[string]any{"from": from, "to": in.Name, "host": in.Host, "kind": in.Kind}) {
 		return
 	}
-	if err := s.writeCrewMain(in.Name, sessionOf(r).User.Name); err != nil {
+	if err := s.writeCrewMain(crewMain{Name: in.Name, Host: in.Host, Kind: in.Kind}, sessionOf(r).User.Name); err != nil {
 		writeErr(w, 500, "保存主 Agent 失败")
 		return
 	}
 	s.crewInfo(w, r)
 }
 
-func (s *Server) writeCrewMain(name, by string) error {
+func (s *Server) writeCrewMain(m crewMain, by string) error {
 	var err error
+	name := m.Name
 	if name == "" {
 		_, err = s.DB.Exec(`DELETE FROM settings WHERE key = ?`, crewMainKey)
 	} else {
-		b, _ := json.Marshal(crewMain{V: 1, Name: name, By: by, At: time.Now().UTC()})
+		b, _ := json.Marshal(crewMain{V: 1, Name: name, Host: m.Host, Kind: m.Kind, By: by, At: time.Now().UTC()})
 		_, err = s.DB.Exec(`INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, crewMainKey, string(b))
 	}
 	if err == nil {
@@ -369,7 +405,7 @@ func (s *Server) forgetAgent(r *http.Request, name string) {
 	s.forgetAgentTiers(r, name)
 	if m := s.crewMainNow(); m != nil && m.Name == name {
 		s.audit(r, audit.Entry{Type: "agents.main", Message: "主 Agent：" + name + " → 没有（令牌已吊销）", Detail: map[string]any{"from": name, "to": "", "revoked": true}})
-		if err := s.writeCrewMain("", sessionOf(r).User.Name); err != nil {
+		if err := s.writeCrewMain(crewMain{}, sessionOf(r).User.Name); err != nil {
 			s.Log.Warn("取消主 Agent 失败", "err", err)
 		}
 	}
@@ -506,6 +542,9 @@ func (s *Server) crewListAgents() (map[string]any, error) {
 		st := status[c.Host]
 		v := map[string]any{"host": c.Host, "kind": c.Kind, "agent": agentSpecs[c.Kind].title, "name": c.Name, "duty": c.Duty,
 			"role": c.Role, "readOnly": c.readOnly(), "dir": c.Dir, "online": st.Online, "active": perCard[c.Host+"/"+c.Kind]}
+		if c.Container != "" {
+			v["container"] = true // 容器版：在容器里运行，碰不到主机上的文件，不用工作目录
+		}
 		recent := []map[string]any{}
 		for _, d := range views {
 			if d.Host == c.Host && d.Kind == c.Kind && len(recent) < 3 {
@@ -644,10 +683,6 @@ func (s *Server) crewDispatch(ctx context.Context, a kernel.Actor, host, kind, t
 	if dir == "" {
 		dir = c.Dir
 	}
-	d, ok := cleanRemote(strings.TrimSpace(dir))
-	if !ok {
-		return nil, errors.New("工作目录必须是绝对路径")
-	}
 	active, lastHour, _ := s.crewCounts()
 	if active >= crewMaxActive {
 		return nil, errors.New("同时进行的任务已经有 " + strconv.Itoa(active) + " 个（上限 " + strconv.Itoa(crewMaxActive) + "），等它们结束再交")
@@ -659,7 +694,10 @@ func (s *Server) crewDispatch(ctx context.Context, a kernel.Actor, host, kind, t
 	if !validPrompt(prompt) {
 		return nil, errors.New("任务加上卡片里的说明太长了，把 task 写短一些")
 	}
-	cmd := "cd " + snippet.Quote(d) + " && " + spec.run(prompt, write)
+	cmd, err := agentCommand(kind, c.Container, strings.TrimSpace(dir), prompt, write, false)
+	if err != nil {
+		return nil, err
+	}
 	cs, _, err := s.mcpSpec([]string{host}, cmd, "主 Agent 交给 "+c.Name+"（"+spec.title+"）："+promptHead(task))
 	if err != nil {
 		return nil, err

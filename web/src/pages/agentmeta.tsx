@@ -3,7 +3,7 @@ import { createContext, useContext } from "react";
 
 export type AgentID = "claude" | "codex" | "agy" | "dsh" | "openclaw" | "hermes";
 // unconfined：没有只读模式的助手（文件工具读写不分、限制不到工作目录里），派给它的任务固定按高危审批。
-// docker：同一个助手的容器版应用。它在容器里常驻、碰不到主机上的文件，所以图上画出来，但派不了任务。
+// docker：同一个助手的容器版应用。它在容器里常驻、碰不到主机上的文件；派给它的任务用 docker exec 在容器里运行。
 export const agents: { id: AgentID; title: string; app?: string; docker?: string; letter: string; color: string; summary: boolean; task: boolean; unconfined?: boolean }[] = [
   { id: "claude", title: "Claude Code", app: "claude-code", letter: "C", color: "#D97757", summary: true, task: true },
   { id: "codex", title: "Codex CLI", app: "codex", letter: "X", color: "#10A37F", summary: false, task: true },

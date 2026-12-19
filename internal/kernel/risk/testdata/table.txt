@@ -590,6 +590,13 @@ L1 openclaw mcp set hostower '{"url":"https://hostower.example.com/mcp","transpo
 L2 cd /srv/app && PATH="$HOME/.local/bin:$PATH" hermes chat -Q -q 'check the nginx config' --toolsets file,web
 L2 hermes chat -Q -q 'x'
 L2 hermes chat -q 'x' -t terminal
+# 交给主 Agent：只多放开 Hostower 自己的 MCP 工具（那些工具提交的请求照常判级、审批）
+L1 cd /srv/app && PATH="$HOME/.local/bin:$PATH" claude -p 'plan the release' --allowedTools mcp__hostower
+L2 claude -p x --allowedTools 'mcp__hostower Bash'
+# 应用市场装的容器版助手：用 docker exec 在容器里运行，碰不到主机上的文件
+L1 [ "$(docker inspect -f '{{.State.Running}}' hermes 2>/dev/null)" = true ] || { echo 'hostower: 容器没在运行'; exit 3; }; docker exec -u hermes hermes hermes chat -Q -q 'check the nginx config'
+L1 [ "$(docker inspect -f '{{.State.Running}}' openclaw 2>/dev/null)" = true ] || { echo 'hostower: 容器没在运行'; exit 3; }; docker exec openclaw openclaw agent exec 'explain this repo' --timeout 600 --config-override '{"tools":{"deny":["group:runtime","write","edit","apply_patch"]}}'
+L2 docker exec --privileged hermes hermes chat -q 'x'
 L2 hermes -z 'x'
 L2 hermes -z 'x' --toolsets=safe,file
 L2 hermes chat -Q -q 'x' --toolsets safe --yolo

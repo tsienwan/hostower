@@ -13,6 +13,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/tsienwan/hostower/internal/apps"
 	"github.com/tsienwan/hostower/internal/kernel"
 	"github.com/tsienwan/hostower/internal/kernel/audit"
 	"github.com/tsienwan/hostower/internal/snippet"
@@ -77,6 +78,60 @@ var agentSpecs = map[string]agentSpec{
 	}},
 }
 
+// agentContainerUser 是容器版助手在容器里运行用的账号（空表示镜像本来的那个）：和接入 MCP、配模型时用的一致。
+// 只有这两种有容器版。
+var agentContainerUser = map[string]string{"hermes": "hermes", "openclaw": ""}
+
+// leadNote 是交给主 Agent 的任务前面加的说明：它可以用 Hostower 的 MCP 工具看有哪些助手、把子任务交给合适的助手。
+const leadNote = "你是 Hostower 的主 Agent。先看这个任务要不要拆开：能自己做的就自己做；" +
+	"需要别的主机或别的助手时，用 hostower 这个 MCP 服务的工具（list_agents、host_overview、dispatch_task、get_task）交给合适的助手，" +
+	"等它们做完再把结果汇总成一份回复。\n\n任务：\n"
+
+// agentCommand 渲染一次助手运行的完整命令。
+//   - container 非空：交给这台主机上应用市场装的容器版（Hermes、OpenClaw）。用 docker exec 在容器里运行，
+//     碰不到主机上的文件，不用工作目录；Hermes 在容器里照它自己的工具设置运行（它的文件和终端工具都只作用在容器里）。
+//   - lead：交给主 Agent。任务前面加上 leadNote；Claude Code 非交互运行时调用 MCP 工具要先放开，只放开 Hostower 自己的那些。
+//     那些工具提交的请求照常判级、审批，主 Agent 的权限不会因此变大。
+func agentCommand(kind, container, dir, prompt string, write, lead bool) (string, error) {
+	spec, ok := agentSpecs[kind]
+	if !ok {
+		return "", errors.New("不认识的 AI 编程助手")
+	}
+	if lead {
+		prompt = leadNote + prompt
+	}
+	if container != "" {
+		user, ok := agentContainerUser[kind]
+		if !ok {
+			return "", errors.New(spec.title + " 没有容器版")
+		}
+		if !apps.InstanceRe.MatchString(container) {
+			return "", errors.New("容器实例名不对")
+		}
+		exec := "docker exec "
+		if user != "" {
+			exec += "-u " + user + " "
+		}
+		exec += container + " "
+		check := `[ "$(docker inspect -f '{{.State.Running}}' ` + container + ` 2>/dev/null)" = true ] || { echo 'hostower: 容器没在运行：先在“已安装”里启动它'; exit 3; }; `
+		switch kind {
+		case "hermes":
+			return check + exec + "hermes chat -Q -q " + snippet.Quote(prompt), nil
+		default: // openclaw：在容器里也照样禁掉命令执行，默认连写文件也禁掉
+			return check + exec + strings.TrimPrefix(spec.run(prompt, write), agentPath), nil
+		}
+	}
+	d, ok := cleanRemote(dir)
+	if !ok {
+		return "", errors.New("路径必须是绝对路径")
+	}
+	cmd := "cd " + snippet.Quote(d) + " && " + spec.run(prompt, write)
+	if lead && kind == "claude" {
+		cmd += " --allowedTools mcp__" + apps.MCPServerName
+	}
+	return cmd, nil
+}
+
 const (
 	maxAgentPrompt  = 4000
 	maxSummaryBytes = 512 << 10
@@ -99,13 +154,16 @@ func promptHead(p string) string {
 // agentTask 把一个任务派给若干台主机上的同一种助手。
 func (s *Server) agentTask(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Agent    string          `json:"agent"`
-		Hosts    []string        `json:"hosts"`
-		Dir      string          `json:"dir"`
-		Prompt   string          `json:"prompt"`
-		Write    bool            `json:"write"`
-		Preview  bool            `json:"preview"`
-		Strategy kernel.Strategy `json:"strategy"`
+		Agent string   `json:"agent"`
+		Hosts []string `json:"hosts"`
+		// Container 是容器版助手的实例名（只能配一台主机）；Lead 表示这是交给主 Agent 的任务。
+		Container string          `json:"container"`
+		Lead      bool            `json:"lead"`
+		Dir       string          `json:"dir"`
+		Prompt    string          `json:"prompt"`
+		Write     bool            `json:"write"`
+		Preview   bool            `json:"preview"`
+		Strategy  kernel.Strategy `json:"strategy"`
 	}
 	if !readJSON(w, r, &in) {
 		return
@@ -120,16 +178,19 @@ func (s *Server) agentTask(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, err.Error())
 		return
 	}
-	dir, ok := cleanRemote(in.Dir)
-	if !ok {
-		writeErr(w, 400, "路径必须是绝对路径")
-		return
-	}
 	if !validPrompt(in.Prompt) {
 		writeErr(w, 400, "任务不能为空，最长 "+strconv.Itoa(maxAgentPrompt)+" 个字")
 		return
 	}
-	cmd := "cd " + snippet.Quote(dir) + " && " + spec.run(strings.TrimSpace(in.Prompt), in.Write)
+	if in.Container != "" && len(hosts) != 1 {
+		writeErr(w, 400, "容器版助手一次只能交给一台主机")
+		return
+	}
+	cmd, err := agentCommand(in.Agent, in.Container, in.Dir, strings.TrimSpace(in.Prompt), in.Write, in.Lead)
+	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
 	var plan []plannedTarget
 	for _, h := range hosts {
 		plan = append(plan, plannedTarget{host: h, command: cmd})
@@ -137,6 +198,9 @@ func (s *Server) agentTask(w http.ResponseWriter, r *http.Request) {
 	head := promptHead(in.Prompt)
 	intent := func(n int) string {
 		s := "Agent 任务（" + spec.title + "）：" + head
+		if in.Lead {
+			s = "交给主 Agent（" + spec.title + "）：" + head
+		}
 		if n > 1 {
 			s += "（" + strconv.Itoa(n) + " 台主机）"
 		}

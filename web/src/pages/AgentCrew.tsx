@@ -23,8 +23,9 @@ const roles: { id: CrewRole; name: string; hint: string }[] = [
 const roleName = (r: CrewRole) => roles.find((x) => x.id === r)?.name ?? r;
 export const title = (kind: string) => agents.find((a) => a.id === kind)?.title ?? kind;
 
-/** 一个能交任务的助手：主机上检测到的（脚本版），加上登记过、现在没检测到的。 */
-export interface Slot { host: string; kind: AgentID; card?: AgentCard; seen: boolean }
+/** 一个能交任务的助手：主机上检测到的，加上登记过、现在没检测到的。
+ * instance 是应用市场装的实例名（主 Agent 的令牌按它命名）；container 非空表示容器版，任务在这个容器里运行。 */
+export interface Slot { host: string; kind: AgentID; card?: AgentCard; seen: boolean; instance?: string; container?: string }
 
 /** 列出所有能交任务的助手：登记过的排前面，再按主机、种类。 */
 export function slotsOf(crews: Record<string, HostCrew>, cards: AgentCard[] | undefined): Slot[] {
@@ -32,16 +33,20 @@ export function slotsOf(crews: Record<string, HostCrew>, cards: AgentCard[] | un
   for (const [host, c] of Object.entries(crews)) {
     for (const a of c.agents) {
       const meta = agents.find((x) => x.id === a.id);
-      if (!meta?.task || a.docker) continue; // 容器版碰不到主机上的文件，派不了任务
-      m.set(host + "/" + a.id, { host, kind: a.id, seen: true });
+      if (!meta?.task) continue;
+      m.set(host + "/" + a.id, { host, kind: a.id, seen: true, instance: a.instance, container: a.docker ? a.instance : undefined });
     }
   }
   for (const card of cards ?? []) {
     const k = card.host + "/" + card.kind;
-    m.set(k, { host: card.host, kind: card.kind as AgentID, card, seen: m.has(k) });
+    const seen = m.get(k);
+    m.set(k, { host: card.host, kind: card.kind as AgentID, card, seen: !!seen, instance: seen?.instance, container: seen ? seen.container : card.container || undefined });
   }
   return [...m.values()].sort((a, b) => Number(!!b.card) - Number(!!a.card) || a.host.localeCompare(b.host) || a.kind.localeCompare(b.kind));
 }
+
+/** 一键接入时给实例签发的 MCP 令牌名（和网关的 mcpTokenNameFor 一致）：主机名.实例名，不合规的字符换成短横线，最长 40 个字符。 */
+export const tokenNameOf = (host: string, instance: string) => (host + "." + instance).replace(/[^A-Za-z0-9._-]/g, "-").slice(0, 40);
 
 export const readOnlyRole = (r?: CrewRole) => r === "review" || r === "qa";
 
@@ -109,7 +114,7 @@ export function CrewTeam({ crews, info, setInfo }: { crews: Record<string, HostC
       </div>
       {editing && <CardDialog slot={editing} onClose={() => setEditing(null)} onSaved={(r) => { setInfo(r); setEditing(null); }} />}
       {memory && <MemoryDialog slot={memory} onClose={() => setMemory(null)} />}
-      {picking && <MainDialog info={info} onClose={() => setPicking(false)} onSaved={(r) => { setInfo(r); setPicking(false); }} />}
+      {picking && <MainDialog info={info} slots={slots} onClose={() => setPicking(false)} onSaved={(r) => { setInfo(r); setPicking(false); }} />}
     </div>
   );
 }
@@ -181,7 +186,7 @@ function CardDialog({ slot, onClose, onSaved }: { slot: Slot; onClose: () => voi
     setBusy(true);
     try { onSaved(await withVerify(go)); toast(done); } catch (e) { if (!(e instanceof VerifyCancelled)) fail(e); } finally { setBusy(false); }
   };
-  const save = () => run(() => api.saveCrewCard({ host: slot.host, kind: slot.kind, name: name.trim(), role, duty: duty.trim(), dir: dir.trim(), notes: notes.trim() }), t("已保存"));
+  const save = () => run(() => api.saveCrewCard({ host: slot.host, kind: slot.kind, name: name.trim(), role, duty: duty.trim(), dir: slot.container ? "" : dir.trim(), container: slot.container, notes: notes.trim() }), t("已保存"));
   const remove = async () => {
     if (!(await askConfirm(t("删除 {name} 的卡片？主 Agent 之后不能再把任务交给它；它自己的记忆和文件不受影响。", { name: c!.name })))) return;
     run(() => api.deleteCrewCard(slot.host, slot.kind), t("已删除"));
@@ -215,11 +220,18 @@ function CardDialog({ slot, onClose, onSaved }: { slot: Slot; onClose: () => voi
         <textarea id="crew-duty" className="textarea" rows={2} maxLength={300} value={duty} onChange={(e) => setDuty(e.target.value)}
           placeholder={t("一两句话，主 Agent 靠它挑人。比如：面板的前端和样式")} />
       </div>
-      <div className="field">
-        <label htmlFor="crew-dir">{t("工作目录")}</label>
-        <input id="crew-dir" className="input mono" value={dir} onChange={(e) => setDir(e.target.value)} placeholder="/srv/app" />
-        <span className="hint">{t("这台主机上的绝对路径。主 Agent 交任务时可以另指定。")}</span>
-      </div>
+      {slot.container ? (
+        <div className="field">
+          <label>{t("工作目录")}</label>
+          <span className="hint">{t("容器版在容器 {name} 里运行，碰不到主机上的文件，不用工作目录。", { name: slot.container })}</span>
+        </div>
+      ) : (
+        <div className="field">
+          <label htmlFor="crew-dir">{t("工作目录")}</label>
+          <input id="crew-dir" className="input mono" value={dir} onChange={(e) => setDir(e.target.value)} placeholder="/srv/app" />
+          <span className="hint">{t("这台主机上的绝对路径。主 Agent 交任务时可以另指定。")}</span>
+        </div>
+      )}
       <div className="field">
         <label htmlFor="crew-notes">{t("长期指示")}</label>
         <textarea id="crew-notes" className="textarea" rows={3} maxLength={1000} value={notes} onChange={(e) => setNotes(e.target.value)}
@@ -229,26 +241,46 @@ function CardDialog({ slot, onClose, onSaved }: { slot: Slot; onClose: () => voi
   );
 }
 
-function MainDialog({ info, onClose, onSaved }: { info: CrewInfo; onClose: () => void; onSaved: (r: CrewInfo) => void }) {
+/** 主 Agent 是哪台主机上的哪个助手：所有者指定时填的优先；没填时按一键接入的令牌名（主机.实例）去对。 */
+export function leadSlot(slots: Slot[], main: CrewInfo["main"] | undefined): Slot | undefined {
+  if (!main) return undefined;
+  if (main.host && main.kind) return slots.find((s) => s.host === main.host && s.kind === main.kind);
+  return slots.find((s) => s.instance && tokenNameOf(s.host, s.instance) === main.name);
+}
+
+export function MainDialog({ info, slots, onClose, onSaved }: { info: CrewInfo; slots: Slot[]; onClose: () => void; onSaved: (r: CrewInfo) => void }) {
   const t = useT();
+  const sk = (s: Slot) => s.host + "/" + s.kind;
+  const guess = (n: string) => { const s = slots.find((x) => x.instance && tokenNameOf(x.host, x.instance) === n); return s ? sk(s) : ""; };
   const [name, setName] = useState(info.main?.name ?? "");
+  const [where, setWhere] = useState(info.main?.host ? info.main.host + "/" + info.main.kind : guess(info.main?.name ?? ""));
   const [busy, setBusy] = useState(false);
+  const pick = (n: string) => { setName(n); setWhere(guess(n)); };
+  const before = (info.main?.name ?? "") + "|" + (info.main?.host ? info.main.host + "/" + info.main.kind : "");
   const save = async () => {
     setBusy(true);
-    try { onSaved(await withVerify(() => api.setCrewMain(name))); toast(name ? t("主 Agent 已设为 {name}", { name }) : t("已取消主 Agent")); }
+    const [host, kind] = name && where ? where.split("/") : ["", ""];
+    try { onSaved(await withVerify(() => api.setCrewMain(name, host, kind))); toast(name ? t("主 Agent 已设为 {name}", { name }) : t("已取消主 Agent")); }
     catch (e) { if (!(e instanceof VerifyCancelled)) fail(e); } finally { setBusy(false); }
   };
   return (
     <Modal title={t("主 Agent")} onClose={onClose} footer={<>
       <button className="btn" onClick={onClose}>{t("取消")}</button>
-      <button className="btn primary" disabled={busy || name === (info.main?.name ?? "")} onClick={save}>{t("保存")}</button>
+      <button className="btn primary" disabled={busy || name + "|" + (name ? where : "") === before} onClick={save}>{t("保存")}</button>
     </>}>
       <span className="dim">{t("主 Agent 是一个接入了 Hostower MCP 的助手，可以在任何一台能打开面板的机器上。它能看到助手团队和主机概况，把任务交给合适的助手、收结果；同时最多 {a} 件、每小时最多 {b} 件。换人以后旧的马上失去这些工具，交出去的任务和结果新的主 Agent 都看得到。", { a: info.limits.active, b: info.limits.perHour })}</span>
       <div className="field">
         <label>{t("用哪个令牌")}</label>
-        <Select value={name} onChange={setName} mono options={[{ value: "", label: t("不设主 Agent") }, ...info.tokens.map((n) => ({ value: n, label: n }))]} />
+        <Select value={name} onChange={pick} mono options={[{ value: "", label: t("不设主 Agent") }, ...info.tokens.map((n) => ({ value: n, label: n }))]} />
         {info.tokens.length === 0 && <span className="hint">{t("还没有 MCP 令牌。在“应用 → 已安装”里把助手连接到 Hostower，或者在“设置 → 安全 → MCP 接入”签发一个。")}</span>}
       </div>
+      {name && (
+        <div className="field">
+          <label>{t("它是哪个助手")}</label>
+          <Select value={where} onChange={setWhere} options={[{ value: "", label: t("不在面板管理的主机上") }, ...slots.filter((s) => s.seen).map((s) => ({ value: sk(s), label: s.host + " · " + title(s.kind) + (s.container ? " · " + t("容器版") : "") }))]} />
+          <span className="hint">{t("选了以后，在网页上派的任务默认交给它；不在面板管理的主机上的主 Agent，只能在它那边直接跟它说。")}</span>
+        </div>
+      )}
       {info.main && <span className="hint">{t("现在是 {name}，{by} 于 {at} 指定", { name: info.main.name, by: info.main.by, at: stamp(info.main.at) })}</span>}
     </Modal>
   );
