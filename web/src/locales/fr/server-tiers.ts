@@ -22,6 +22,22 @@ const dict: Record<string, string> = {
     "Approbation par politique",
   "按主机的档位放行":
     "Autorisé selon le mode de l'hôte",
+  "主机 {a} 已删除，清除助手在它上面的档位":
+    "L'hôte {a} a été supprimé ; les modes d'assistants définis dessus ont été effacés",
+  "助手 {a} 的令牌已吊销，清除它的档位":
+    "Le jeton de l'assistant {a} a été révoqué ; ses modes ont été effacés",
+  "助手的档位：{a}":
+    "Modes des assistants : {a}",
+  "批量修改助手的档位：{a} 项":
+    "Modes des assistants modifiés en lot : {a} éléments",
+  "一次最多改 1000 项，至少一项":
+    "Modifiez entre 1 et 1000 éléments à la fois",
+  "助手名称不对：{a}":
+    "Nom d'assistant invalide : {a}",
+  "同一项改了两次：{a}":
+    "Le même élément est modifié deux fois : {a}",
+  "没有名为 {a} 的 MCP 令牌":
+    "Aucun jeton MCP nommé {a}",
 };
 
 export default dict;

@@ -22,7 +22,81 @@ func (s *Server) tiers(w http.ResponseWriter, r *http.Request) {
 		hosts = append(hosts, tierView{Name: h.Name, HostTier: s.Kernel.TierOf(h)})
 	}
 	sort.Slice(hosts, func(i, j int) bool { return hosts[i].Name < hosts[j].Name })
-	writeJSON(w, 200, map[string]any{"default": def, "hosts": hosts, "agentAuto": s.Kernel.AgentAuto()})
+	writeJSON(w, 200, map[string]any{"default": def, "hosts": hosts, "agentAuto": s.Kernel.AgentAuto(), "agents": s.agentTierRows(hosts)})
+}
+
+// agentTierRow 是放行规则表里的一行：一个助手（MCP 令牌）在每台主机上实际生效的档位。
+type agentTierRow struct {
+	Name    string                     `json:"name"`
+	Default *kernel.TierSetting        `json:"default,omitempty"` // 这个助手的默认（没设过时为空）
+	Hosts   map[string]kernel.HostTier `json:"hosts"`
+}
+
+func (s *Server) agentTierRows(hosts []tierView) []agentTierRow {
+	rows := []agentTierRow{}
+	if s.Auth == nil {
+		return rows
+	}
+	toks, err := s.Auth.MCPTokens()
+	if err != nil {
+		return rows
+	}
+	set := s.Kernel.AgentTiers()
+	inv := s.Kernel.Inventory()
+	for _, t := range toks {
+		row := agentTierRow{Name: t.Name, Hosts: map[string]kernel.HostTier{}}
+		if ts, ok := set[t.Name]; ok {
+			row.Default = &ts
+		}
+		for _, hv := range hosts {
+			if h, ok := inv.Host(hv.Name); ok {
+				row.Hosts[h.Name] = s.Kernel.TierFor(t.Name, h)
+			}
+		}
+		rows = append(rows, row)
+	}
+	sort.Slice(rows, func(i, j int) bool { return rows[i].Name < rows[j].Name })
+	return rows
+}
+
+// setAgentTiers 批量改按助手的档位：只有所有者能在当场验证之后改，助手必须是现有的 MCP 令牌。
+func (s *Server) setAgentTiers(w http.ResponseWriter, r *http.Request) {
+	if !ownerOnly(w, r) || !s.requireVerified(w, r) {
+		return
+	}
+	var in struct {
+		Changes []kernel.AgentTierChange `json:"changes"`
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	toks, err := s.Auth.MCPTokens()
+	if err != nil {
+		writeErr(w, 500, "读取 MCP 令牌失败")
+		return
+	}
+	known := map[string]bool{}
+	for _, t := range toks {
+		known[t.Name] = true
+	}
+	for _, c := range in.Changes {
+		if !known[c.Agent] {
+			writeErr(w, 400, "没有名为 "+c.Agent+" 的 MCP 令牌")
+			return
+		}
+	}
+	if err := s.Kernel.SetAgentTiers(r.Context(), actor(sessionOf(r)), in.Changes); err != nil {
+		fail(w, err)
+		return
+	}
+	s.tiers(w, r)
+}
+
+// forgetAgentTiers 在令牌吊销后清掉这个助手的档位；失败只记日志，不影响吊销本身。
+func (s *Server) forgetAgentTiers(r *http.Request, name string) {
+	if err := s.Kernel.ForgetAgentTiers(r.Context(), actor(sessionOf(r)), name); err != nil {
+		s.Log.Warn("清除助手的档位失败", "agent", name, "err", err)
+	}
 }
 
 func (s *Server) setDefaultTier(w http.ResponseWriter, r *http.Request) {

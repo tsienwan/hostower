@@ -68,6 +68,8 @@ type Kernel struct {
 	appAutoMu   sync.Mutex
 	tierDefault TierSetting
 	tierHosts   map[string]TierSetting
+	// tierAgents：按助手设的档位，键是“助手”（这个助手的默认）或“助手@主机”（它在这台主机上的设定）。
+	tierAgents map[string]TierSetting
 	// 定时任务（见 schedule.go）。
 	schedMu   sync.Mutex
 	schedules map[string]*Schedule

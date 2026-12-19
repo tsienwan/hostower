@@ -206,6 +206,7 @@ func (s *Server) Handler() http.Handler {
 	priv("GET /api/v1/tiers", s.tiers)
 	priv("PUT /api/v1/tiers/default", s.setDefaultTier)
 	priv("PUT /api/v1/tiers/agent-auto", s.setAgentAuto)
+	priv("PUT /api/v1/tiers/agents", s.setAgentTiers)
 	priv("PUT /api/v1/hosts/{name}/tier", s.setHostTier)
 	priv("DELETE /api/v1/hosts/{name}/traffic", s.deleteHostTraffic)
 	priv("GET /api/v1/traffic", s.trafficRanking)

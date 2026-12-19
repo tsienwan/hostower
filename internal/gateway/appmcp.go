@@ -47,6 +47,9 @@ func (s *Server) dropMCPToken(r *http.Request, t auth.MCPToken, why string) erro
 	}
 	s.forgetMCPSecret(t.ID)
 	s.audit(r, audit.Entry{Type: "mcp.token.revoked", Message: "吊销 MCP 令牌 " + t.Name, Detail: map[string]any{"id": t.ID, "reason": why}})
+	if why == "disconnect" {
+		s.forgetAgentTiers(r, t.Name) // 换新令牌时名称不变，档位保留
+	}
 	return nil
 }
 
@@ -153,6 +156,10 @@ func (s *Server) appMCP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if s.Secrets == nil {
+		writeErr(w, 500, "存不下令牌")
+		return
+	}
 	token, t, err := s.Auth.CreateMCPToken(sessionOf(r).User.ID, name, in.Days)
 	if err != nil {
 		writeErr(w, 400, err.Error())
@@ -183,4 +190,8 @@ func (s *Server) appMCP(w http.ResponseWriter, r *http.Request) {
 }
 
 // forgetMCPSecret 在令牌被吊销以后删掉存着的本体（不是一键接入签发的，本来就没有，删了也无妨）。
-func (s *Server) forgetMCPSecret(tokenID string) { s.Secrets.Delete(mcpSecretName(tokenID)) }
+func (s *Server) forgetMCPSecret(tokenID string) {
+	if s.Secrets != nil {
+		s.Secrets.Delete(mcpSecretName(tokenID))
+	}
+}

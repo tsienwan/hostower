@@ -227,6 +227,7 @@ Snippet 是参数化的操作模板：
 **主机的档位**（`internal/kernel/tier.go`）：所有者可以给主机设“审批”“自动”“完全放开”，默认档位出厂是“审批”，没单独设过的主机跟随它；面板自己所在的主机（`local`）没单独设过时固定按“审批”。
 档位只作用于 AI 发起的请求：“自动”下 L1、“完全放开”下 L1 和 L2按策略放行，一次请求涉及的每台主机都允许才放行。
 放行时先写 `approval.policy`（写明每台主机的档位是谁在什么时候设的），写不进审计就照常等人批。改档位走 `Kernel.SetDefaultTier` / `SetHostTier`：只有所有者、在网页上、当场验证之后，每次都写 `system.tier`。档位存在 `settings` 表里。
+档位也可以按助手（MCP 令牌名称）设：`tier.agent:<助手>` 是它的默认，`tier.agent:<助手>@<主机>` 是它在这台主机上的设定。`TierFor(助手, 主机)` 按“助手@主机 → 助手（local 跳过）→ 主机 → 默认（local 固定审批）”取第一个，只有入口是 `mcp` 的 AI 才按助手认。改动走 `Kernel.SetAgentTiers`（一次最多 1000 项，写一条 `system.tier`，`scope: agent`）；令牌吊销时网关调 `ForgetAgentTiers`，删主机时 `ForgetHostTier` 一并清掉助手在它上面的设定。设置页“助手的档位”是助手 × 主机的表（`GET /api/v1/tiers` 的 `agents`，`PUT /api/v1/tiers/agents`）。
 
 **定时任务**（`internal/kernel/schedule.go`、`internal/cron`、`gateway/schedules.go`）：到了时间，把一条创建时就定死的命令照常提交。
 任务的内容是时间表（五段式 cron）、时区、主机和一条命令，只有所有者能在网页上建、改、删，每次改动都写审计；L3 的命令不能建成任务。

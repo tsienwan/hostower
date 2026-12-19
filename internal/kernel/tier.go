@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -23,6 +25,10 @@ import (
 // 只作用于 AI 发起的请求；L3、人发起的请求、交互终端都不受影响。一次请求涉及的每台主机都允许才放行。
 // 档位只能由所有者在网页上当场验证后修改（网关负责“所有者”和“当场验证”，这里再核对一遍是人、从网页来、等级上限到 L3），
 // 每次改动都写审计；按策略放行写 approval.policy。面板自己所在的主机（local）没单独设过时固定按“审批”。
+//
+// 档位也可以按助手设（一个助手就是一个 MCP 令牌，按令牌名称认）：给它设默认，或者给它在某台主机上单独设。
+// AI 发起的请求在每台主机上按“助手在这台主机上的设定 → 助手的默认 → 主机的档位 → 默认档位”取第一个设过的；
+// local 不受助手默认的影响，只认单独设在它上面的。
 
 // PolicyApprover 是按档位放行时批准记录和审计里的“批准人”。
 const PolicyApprover = "策略批准"
@@ -59,8 +65,11 @@ type TierSetting struct {
 // HostTier 是一台主机实际生效的档位，以及它从哪来。
 type HostTier struct {
 	TierSetting
-	// Source：host（这台主机单独设的）| default（跟随默认）| local（面板所在的主机，没单独设过时固定按审批）
+	// Source：agent-host（这个助手在这台主机上的设定）| agent（这个助手的默认）|
+	// host（这台主机单独设的）| default（跟随默认）| local（面板所在的主机，没单独设过时固定按审批）
 	Source string `json:"source"`
+	// Agent 是按助手设定时的助手名称。
+	Agent string `json:"agent,omitempty"`
 }
 
 var (
@@ -69,9 +78,13 @@ var (
 )
 
 const (
-	tierDefaultKey = "tier.default"
-	tierHostPrefix = "tier.host:"
+	tierDefaultKey  = "tier.default"
+	tierHostPrefix  = "tier.host:"
+	tierAgentPrefix = "tier.agent:"
 )
+
+// agentNameRe 和 MCP 令牌的名称规则一致；不含 @，所以“助手@主机”拆得开。
+var agentNameRe = regexp.MustCompile(`^[A-Za-z0-9._-]{1,40}$`)
 
 // loadTiers 在启动时读出档位设定。
 func (k *Kernel) loadTiers() error {
@@ -79,7 +92,8 @@ func (k *Kernel) loadTiers() error {
 	defer k.tierMu.Unlock()
 	k.tierDefault = TierSetting{Tier: TierAsk}
 	k.tierHosts = map[string]TierSetting{}
-	rows, err := k.db.Query(`SELECT key, value FROM settings WHERE key = ? OR key LIKE ?`, tierDefaultKey, tierHostPrefix+"%")
+	k.tierAgents = map[string]TierSetting{}
+	rows, err := k.db.Query(`SELECT key, value FROM settings WHERE key = ? OR key LIKE ? OR key LIKE ?`, tierDefaultKey, tierHostPrefix+"%", tierAgentPrefix+"%")
 	if err != nil {
 		return err
 	}
@@ -93,9 +107,12 @@ func (k *Kernel) loadTiers() error {
 		if json.Unmarshal([]byte(val), &ts) != nil || !ts.Tier.valid() {
 			continue // 看不懂的设定当作没设：落回更严的一边
 		}
-		if key == tierDefaultKey {
+		switch {
+		case key == tierDefaultKey:
 			k.tierDefault = ts
-		} else {
+		case strings.HasPrefix(key, tierAgentPrefix):
+			k.tierAgents[strings.TrimPrefix(key, tierAgentPrefix)] = ts
+		default:
 			k.tierHosts[strings.TrimPrefix(key, tierHostPrefix)] = ts
 		}
 	}
@@ -113,10 +130,23 @@ func (k *Kernel) Tiers() (TierSetting, map[string]TierSetting) {
 	return k.tierDefault, hosts
 }
 
-// TierOf 是一台主机实际生效的档位。
+// TierOf 是一台主机实际生效的档位（不看助手）。
 func (k *Kernel) TierOf(h inventory.Host) HostTier {
+	return k.TierFor("", h)
+}
+
+// TierFor 是某个助手在一台主机上实际生效的档位；agent 为空时只看主机。
+func (k *Kernel) TierFor(agent string, h inventory.Host) HostTier {
 	k.tierMu.RLock()
 	defer k.tierMu.RUnlock()
+	if agent != "" {
+		if ts, ok := k.tierAgents[agent+"@"+h.Name]; ok {
+			return HostTier{TierSetting: ts, Source: "agent-host", Agent: agent}
+		}
+		if ts, ok := k.tierAgents[agent]; ok && h.Executor != "local" {
+			return HostTier{TierSetting: ts, Source: "agent", Agent: agent}
+		}
+	}
 	if ts, ok := k.tierHosts[h.Name]; ok {
 		return HostTier{TierSetting: ts, Source: "host"}
 	}
@@ -219,12 +249,13 @@ func (k *Kernel) policyFor(r *Request) (map[string]HostTier, bool) {
 	}
 	inv := k.Inventory()
 	basis := map[string]HostTier{}
+	agent := agentOf(r.Actor)
 	for _, t := range r.Targets {
 		h, ok := inv.Host(t.Host)
 		if !ok {
 			return nil, false
 		}
-		ht := k.TierOf(h)
+		ht := k.TierFor(agent, h)
 		if t.Level > ht.Tier.allows() {
 			return nil, false
 		}
@@ -245,6 +276,10 @@ func policyText(basis map[string]HostTier) string {
 		ht := basis[h]
 		s := h + "：" + tierName(ht.Tier)
 		switch {
+		case ht.Source == "agent-host":
+			s += "（助手 " + ht.Agent + " 在这台主机上的设定，" + ht.By + " 于 " + ht.At.Format("2006-01-02 15:04") + " UTC 设定）"
+		case ht.Source == "agent":
+			s += "（助手 " + ht.Agent + " 的默认档位，" + ht.By + " 于 " + ht.At.Format("2006-01-02 15:04") + " UTC 设定）"
 		case ht.Source == "default" && ht.By == "":
 			s += "（默认档位）"
 		case ht.Source == "default":
@@ -268,9 +303,31 @@ func (k *Kernel) ForgetHostTier(ctx context.Context, by Actor, host string) (boo
 	}
 	k.tierMu.Lock()
 	defer k.tierMu.Unlock()
+	var agentKeys []string
+	for key := range k.tierAgents {
+		if strings.HasSuffix(key, "@"+host) {
+			agentKeys = append(agentKeys, key)
+		}
+	}
+	sort.Strings(agentKeys)
+	if len(agentKeys) > 0 {
+		if _, err := k.audit.Append(ctx, audit.Entry{Type: "system.tier", Actor: by.Name, Entry: by.Entry,
+			Message: "主机 " + host + " 已删除，清除助手在它上面的档位", Detail: map[string]any{"scope": "agent", "host": host, "cleared": agentKeys, "deleted": true}}); err != nil {
+			return false, err
+		}
+		for _, key := range agentKeys {
+			if _, err := k.db.Exec(`DELETE FROM settings WHERE key = ?`, tierAgentPrefix+key); err != nil {
+				return false, err
+			}
+			delete(k.tierAgents, key)
+		}
+	}
 	prev, had := k.tierHosts[host]
 	if !had {
-		return false, nil
+		if len(agentKeys) > 0 {
+			k.Publish(Event{Type: "system", Data: map[string]any{"tiers": true}})
+		}
+		return len(agentKeys) > 0, nil
 	}
 	if _, err := k.audit.Append(ctx, audit.Entry{Type: "system.tier", Actor: by.Name, Entry: by.Entry,
 		Message: "主机 " + host + " 已删除，清除它的档位（" + tierName(prev.Tier) + "）", Detail: map[string]any{"scope": "host", "host": host, "tier": "", "previous": prev.Tier, "deleted": true}}); err != nil {
@@ -282,4 +339,156 @@ func (k *Kernel) ForgetHostTier(ctx context.Context, by Actor, host string) (boo
 	delete(k.tierHosts, host)
 	k.Publish(Event{Type: "system", Data: map[string]any{"tiers": true}})
 	return true, nil
+}
+
+// agentOf 是发起人对应的助手：只有 MCP 入口的 AI 才算助手，名称就是令牌名称（网关在核对令牌之后构造）。
+func agentOf(a Actor) string {
+	if a.Kind == AI && a.Entry == "mcp" {
+		return a.Name
+	}
+	return ""
+}
+
+// AgentTierChange 是按助手设档位的一项：Host 为空表示这个助手的默认；Tier 为空表示清掉（改回跟随）。
+type AgentTierChange struct {
+	Agent string `json:"agent"`
+	Host  string `json:"host,omitempty"`
+	Tier  Tier   `json:"tier"`
+}
+
+// AgentTiers 返回按助手设过的档位，键是“助手”或“助手@主机”。
+func (k *Kernel) AgentTiers() map[string]TierSetting {
+	k.tierMu.RLock()
+	defer k.tierMu.RUnlock()
+	out := make(map[string]TierSetting, len(k.tierAgents))
+	for key, ts := range k.tierAgents {
+		out[key] = ts
+	}
+	return out
+}
+
+// SetAgentTiers 一次改若干项按助手的档位（批量修改写一条审计，列出每一项）。
+// 助手是不是有效的 MCP 令牌由网关核对；这里只核对名称、主机和档位。
+func (k *Kernel) SetAgentTiers(ctx context.Context, by Actor, changes []AgentTierChange) error {
+	if err := k.checkTierActor(by); err != nil {
+		return err
+	}
+	if len(changes) == 0 || len(changes) > 1000 {
+		return errors.New("一次最多改 1000 项，至少一项")
+	}
+	inv := k.Inventory()
+	seen := map[string]bool{}
+	for _, c := range changes {
+		if !agentNameRe.MatchString(c.Agent) {
+			return errors.New("助手名称不对：" + c.Agent)
+		}
+		if c.Tier != "" && !c.Tier.valid() {
+			return ErrTierInvalid
+		}
+		if c.Host != "" {
+			if _, ok := inv.Host(c.Host); !ok {
+				return errors.New("主机 " + c.Host + " 不存在")
+			}
+		}
+		key := tierAgentKey(c.Agent, c.Host)
+		if seen[key] {
+			return errors.New("同一项改了两次：" + key)
+		}
+		seen[key] = true
+	}
+	k.tierMu.Lock()
+	defer k.tierMu.Unlock()
+	var items []map[string]any
+	var lines []string
+	for _, c := range changes {
+		key := tierAgentKey(c.Agent, c.Host)
+		prev, had := k.tierAgents[key]
+		from, to := "跟随", "跟随"
+		if had {
+			from = tierName(prev.Tier)
+		}
+		if c.Tier != "" {
+			to = tierName(c.Tier)
+		}
+		if from == to {
+			continue
+		}
+		where := "默认"
+		if c.Host != "" {
+			where = c.Host
+		}
+		items = append(items, map[string]any{"agent": c.Agent, "host": c.Host, "tier": c.Tier, "previous": prev.Tier})
+		lines = append(lines, c.Agent+"（"+where+"）："+from+" → "+to)
+	}
+	if len(items) == 0 {
+		return nil
+	}
+	msg := "助手的档位：" + strings.Join(lines, "；")
+	if len(lines) > 5 {
+		msg = fmt.Sprintf("批量修改助手的档位：%d 项", len(lines)) // 每一项在详情里
+	}
+	if _, err := k.audit.Append(ctx, audit.Entry{Type: "system.tier", Actor: by.Name, Entry: by.Entry,
+		Message: msg, Detail: map[string]any{"scope": "agent", "changes": items}}); err != nil {
+		return err
+	}
+	now := time.Now().UTC()
+	for _, c := range changes {
+		key := tierAgentKey(c.Agent, c.Host)
+		if c.Tier == "" {
+			if _, err := k.db.Exec(`DELETE FROM settings WHERE key = ?`, tierAgentPrefix+key); err != nil {
+				return err
+			}
+			delete(k.tierAgents, key)
+			continue
+		}
+		if prev, ok := k.tierAgents[key]; ok && prev.Tier == c.Tier {
+			continue
+		}
+		ts := TierSetting{Tier: c.Tier, By: by.Name, At: now}
+		b, _ := json.Marshal(ts)
+		if _, err := k.db.Exec(`INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, tierAgentPrefix+key, string(b)); err != nil {
+			return err
+		}
+		k.tierAgents[key] = ts
+	}
+	k.Publish(Event{Type: "system", Data: map[string]any{"tiers": true}})
+	return nil
+}
+
+// ForgetAgentTiers 清掉一个助手的全部档位设定（吊销它的令牌时调用），写审计。没设过时什么也不做。
+func (k *Kernel) ForgetAgentTiers(ctx context.Context, by Actor, agent string) error {
+	if err := k.checkTierActor(by); err != nil {
+		return err
+	}
+	k.tierMu.Lock()
+	defer k.tierMu.Unlock()
+	var keys []string
+	for key := range k.tierAgents {
+		if key == agent || strings.HasPrefix(key, agent+"@") {
+			keys = append(keys, key)
+		}
+	}
+	if len(keys) == 0 {
+		return nil
+	}
+	sort.Strings(keys)
+	if _, err := k.audit.Append(ctx, audit.Entry{Type: "system.tier", Actor: by.Name, Entry: by.Entry,
+		Message: "助手 " + agent + " 的令牌已吊销，清除它的档位", Detail: map[string]any{"scope": "agent", "agent": agent, "cleared": keys}}); err != nil {
+		return err
+	}
+	for _, key := range keys {
+		if _, err := k.db.Exec(`DELETE FROM settings WHERE key = ?`, tierAgentPrefix+key); err != nil {
+			return err
+		}
+		delete(k.tierAgents, key)
+	}
+	k.Publish(Event{Type: "system", Data: map[string]any{"tiers": true}})
+	return nil
+}
+
+func tierAgentKey(agent, host string) string {
+	if host == "" {
+		return agent
+	}
+	return agent + "@" + host
 }

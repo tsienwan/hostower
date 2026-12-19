@@ -132,12 +132,18 @@ func (s *Server) revokeSessions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.audit(r, audit.Entry{Type: "system.sessions.revoked", Message: "吊销所有会话"})
+	toks, _ := s.Auth.MCPTokens()
 	if err := s.Auth.RevokeAll(); err != nil {
 		writeErr(w, 500, "吊销失败")
 		return
 	}
-	// MCP 令牌都吊销了：一键接入时存下的本体也没用了。
-	if all, err := s.Secrets.List(); err == nil {
+	// MCP 令牌都吊销了：按助手设的档位一并清掉，一键接入时存下的本体也没用了。
+	for _, t := range toks {
+		s.forgetAgentTiers(r, t.Name)
+	}
+	if s.Secrets == nil {
+		s.Log.Debug("没有凭据存储，不用删令牌本体")
+	} else if all, err := s.Secrets.List(); err == nil {
 		for _, m := range all {
 			if strings.HasPrefix(m.Name, "mcp/") {
 				s.Secrets.Delete(m.Name)

@@ -515,3 +515,66 @@ func TestReconnect(t *testing.T) {
 		t.Fatalf("模拟主机应报告不需要重新连接：%v", err)
 	}
 }
+
+func TestAgentTiers(t *testing.T) {
+	k, _ := setup(t)
+	ctx := context.Background()
+	mcpAI := func(name string) kernel.Actor {
+		return kernel.Actor{ID: "u0", Name: name, Kind: kernel.AI, Entry: "mcp", MaxLevel: risk.L2}
+	}
+	cc, hs := mcpAI("web-1.claude-code"), mcpAI("web-1.harness")
+	// 只有所有者能在网页上改；名称、主机、档位不对的拒绝。
+	if err := k.SetAgentTiers(ctx, ai, []kernel.AgentTierChange{{Agent: "x", Tier: kernel.TierAuto}}); !errors.Is(err, kernel.ErrTierOwner) {
+		t.Fatalf("AI 不应能改: %v", err)
+	}
+	for _, c := range []kernel.AgentTierChange{{Agent: "a@b", Tier: kernel.TierAuto}, {Agent: "x", Host: "nope", Tier: kernel.TierAuto}, {Agent: "x", Tier: "root"}} {
+		if err := k.SetAgentTiers(ctx, owner3, []kernel.AgentTierChange{c}); err == nil {
+			t.Fatalf("应被拒: %+v", c)
+		}
+	}
+	// 同一台主机上：Harness 设成自动，Claude Code 跟随主机（审批）。
+	if err := k.SetAgentTiers(ctx, owner3, []kernel.AgentTierChange{{Agent: hs.Name, Host: "web-1", Tier: kernel.TierAuto}}); err != nil {
+		t.Fatal(err)
+	}
+	if r, _ := k.SubmitCommand(ctx, cc, cmd("systemctl restart nginx", "web-1")); r.State != kernel.StatePending {
+		t.Fatalf("Claude Code 应等人批: %s", r.State)
+	}
+	r, _ := k.SubmitCommand(ctx, hs, cmd("systemctl restart nginx", "web-1"))
+	if got := wait(t, k, r.ID); got.State != kernel.StateDone || !strings.Contains(got.Approvals[0].Policy, "助手 web-1.harness 在这台主机上的设定") {
+		t.Fatalf("Harness 应按策略放行: %s %+v", got.State, got.Approvals)
+	}
+	// 只设在 web-1 上：web-2 仍跟随主机。
+	if r, _ := k.SubmitCommand(ctx, hs, cmd("systemctl restart nginx", "web-2")); r.State != kernel.StatePending {
+		t.Fatalf("web-2 应等人批: %s", r.State)
+	}
+	// 助手的默认；主机单独设的更宽也不影响助手在这台主机上的设定（第一个设过的优先）。
+	if err := k.SetAgentTiers(ctx, owner3, []kernel.AgentTierChange{{Agent: hs.Name, Tier: kernel.TierAuto}, {Agent: cc.Name, Host: "web-2", Tier: kernel.TierAsk}}); err != nil {
+		t.Fatal(err)
+	}
+	if r, _ := k.SubmitCommand(ctx, hs, cmd("systemctl restart nginx", "web-2")); wait(t, k, r.ID).State != kernel.StateDone {
+		t.Fatal("助手的默认应作用到 web-2")
+	}
+	k.SetHostTier(ctx, owner3, "web-2", kernel.TierFull)
+	if r, _ := k.SubmitCommand(ctx, cc, cmd("systemctl restart nginx", "web-2")); r.State != kernel.StatePending {
+		t.Fatalf("助手在主机上的“审批”优先于主机的完全放开: %s", r.State)
+	}
+	// 人发起的请求、L3、非 MCP 的 AI 都不受影响。
+	if r, _ := k.SubmitCommand(ctx, hs, cmd("rm -rf /", "web-1")); r.State != kernel.StatePending {
+		t.Fatal("L3 不放行")
+	}
+	other := ai
+	other.Name = hs.Name
+	if r, _ := k.SubmitCommand(ctx, other, cmd("systemctl restart nginx", "web-1")); r.State != kernel.StatePending {
+		t.Fatal("只有 MCP 入口的 AI 才按助手认")
+	}
+	// 吊销时清掉它的全部设定。
+	if err := k.ForgetAgentTiers(ctx, owner3, hs.Name); err != nil {
+		t.Fatal(err)
+	}
+	if len(k.AgentTiers()) != 1 {
+		t.Fatalf("应只剩 Claude Code 的一项: %v", k.AgentTiers())
+	}
+	if r, _ := k.SubmitCommand(ctx, hs, cmd("systemctl restart nginx", "web-1")); r.State != kernel.StatePending {
+		t.Fatal("清掉后应等人批")
+	}
+}

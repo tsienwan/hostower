@@ -251,7 +251,7 @@ func (s *Server) mcpCall(r *http.Request, name string, args json.RawMessage) (an
 	switch name {
 	case "list_hosts":
 		if err = decodeArgs(args, &struct{}{}); err == nil {
-			out = s.mcpHosts()
+			out = s.mcpHosts(a.Name)
 		}
 	case "host_metrics":
 		var in struct {
@@ -329,12 +329,12 @@ func (s *Server) mcpStatus() map[string]metrics.Status {
 	return s.Sampler.All(false)
 }
 
-func (s *Server) mcpHosts() map[string]any {
+func (s *Server) mcpHosts(agent string) map[string]any {
 	status := s.mcpStatus()
 	hosts := []map[string]any{}
 	for _, h := range s.Kernel.Inventory().Hosts() {
 		st := status[h.Name]
-		v := map[string]any{"name": h.Name, "tags": h.Tags, "sensitivity": h.Sensitivity, "executor": h.Executor, "tier": s.Kernel.TierOf(h).Tier,
+		v := map[string]any{"name": h.Name, "tags": h.Tags, "sensitivity": h.Sensitivity, "executor": h.Executor, "tier": s.Kernel.TierFor(agent, h).Tier,
 			"online": st.Online, "known": st.Known}
 		if h.Credential != "" {
 			v["credential"] = h.Credential // 主机清单里只存 ref:名称
@@ -616,5 +616,6 @@ func (s *Server) mcpTokenRevoke(w http.ResponseWriter, r *http.Request) {
 	}
 	s.forgetMCPSecret(t.ID)
 	s.audit(r, audit.Entry{Type: "mcp.token.revoked", Message: "吊销 MCP 令牌 " + t.Name, Detail: map[string]any{"id": t.ID}})
+	s.forgetAgentTiers(r, t.Name)
 	writeJSON(w, 200, map[string]any{"ok": true})
 }

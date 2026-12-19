@@ -22,6 +22,22 @@ const dict: Record<string, string> = {
     "Freigabe per Richtlinie",
   "按主机的档位放行":
     "Freigegeben nach Modus des Hosts",
+  "主机 {a} 已删除，清除助手在它上面的档位":
+    "Host {a} wurde gelöscht; die darauf gesetzten Assistenten-Modi wurden entfernt",
+  "助手 {a} 的令牌已吊销，清除它的档位":
+    "Das Token des Assistenten {a} wurde widerrufen; seine Modi wurden entfernt",
+  "助手的档位：{a}":
+    "Modi der Assistenten: {a}",
+  "批量修改助手的档位：{a} 项":
+    "Modi der Assistenten gesammelt geändert: {a} Einträge",
+  "一次最多改 1000 项，至少一项":
+    "Zwischen 1 und 1000 Einträge auf einmal ändern",
+  "助手名称不对：{a}":
+    "Ungültiger Assistentenname: {a}",
+  "同一项改了两次：{a}":
+    "Derselbe Eintrag wurde zweimal geändert: {a}",
+  "没有名为 {a} 的 MCP 令牌":
+    "Es gibt kein MCP-Token namens {a}",
 };
 
 export default dict;

@@ -15,6 +15,7 @@ import { MCPSettings } from "./MCP";
 import { MetricsTokenSettings } from "./MetricsToken";
 import { AuditForwardSettings } from "./AuditForward";
 import { AgentAutoSettings, OwnActionSettings, TierSettings } from "./Tiers";
+import { AgentTierSettings } from "./AgentTiers";
 import { LoginSecurity } from "./Security";
 import { langSetting, languages, setLang, setTimeZone, systemTimeZone, timeZoneOffset, timeZoneSetting, timeZones, ts, useT, type LangMode } from "../i18n";
 
@@ -104,6 +105,7 @@ export function SettingsPage() {
                 <AuditForwardSettings owner={boot.user?.role === "owner"} />
                 <OwnActionSettings />
                 <TierSettings owner={boot.user?.role === "owner"} />
+                <AgentTierSettings owner={boot.user?.role === "owner"} />
                 <AgentAutoSettings owner={boot.user?.role === "owner"} />
 
                 <div className="card">

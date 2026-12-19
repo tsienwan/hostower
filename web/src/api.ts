@@ -65,8 +65,11 @@ export interface DockerStatus { docker: boolean; compose: boolean; root: boolean
 export type Tier = "ask" | "auto" | "full";
 export interface TierSetting { tier: Tier; by?: string; at?: string }
 /** source：host 单独设的 | default 跟随默认 | local 面板所在的主机，没单独设过时固定按审批。 */
-export interface HostTier extends TierSetting { source: "host" | "default" | "local" }
-export interface TierInfo { default: TierSetting; hosts: (HostTier & { name: string })[]; agentAuto: { on: boolean; by?: string; at?: string } }
+export interface HostTier extends TierSetting { source: "agent-host" | "agent" | "host" | "default" | "local"; agent?: string }
+/** 放行规则表的一行：一个助手（MCP 令牌）的默认和它在每台主机上实际生效的档位。 */
+export interface AgentTierRow { name: string; default?: TierSetting; hosts: Record<string, HostTier> }
+export interface AgentTierChange { agent: string; host?: string; tier: Tier | "" }
+export interface TierInfo { default: TierSetting; hosts: (HostTier & { name: string })[]; agentAuto: { on: boolean; by?: string; at?: string }; agents: AgentTierRow[] }
 
 export interface Req {
   id: string; kind: "command" | "file.write" | "terminal" | "plan"; intent: string; actor: Actor; snippet?: string;
@@ -288,6 +291,7 @@ export const api = {
   tiers: () => call<TierInfo>("GET", "/tiers"),
   setDefaultTier: (tier: Tier) => call<TierInfo>("PUT", "/tiers/default", { tier }),
   setAgentAuto: (on: boolean) => call<TierInfo>("PUT", "/tiers/agent-auto", { on }),
+  setAgentTiers: (changes: AgentTierChange[]) => call<TierInfo>("PUT", "/tiers/agents", { changes }),
   setHostTier: (name: string, tier: Tier | "") => call<TierInfo>("PUT", `/hosts/${encodeURIComponent(name)}/tier`, { tier }),
   deny: (id: string, reason: string) => call<Req>("POST", `/requests/${id}/deny`, { reason }),
   cancel: (id: string) => call<Req>("POST", `/requests/${id}/cancel`),
