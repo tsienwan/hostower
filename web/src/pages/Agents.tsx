@@ -97,7 +97,7 @@ type Route = { key: string; d: string; from: string; to: string; color: string; 
 function HostFaces({ list, doing, tip, empty }: { list: HostCrew["agents"]; doing?: Set<string>; tip: (x: HostCrew["agents"][number]) => string; empty: string }) {
   const t = useT();
   const shown = list.filter((x) => agents.some((g) => g.id === x.id));
-  if (!shown.length) return <span className="fh-crew"><span className="fh-none">{empty}</span></span>;
+  if (!shown.length) return <span className="fh-crew">{empty ? <span className="fh-none">{empty}</span> : <span className="fh-skel" aria-hidden="true" />}</span>;
   const face = (x: HostCrew["agents"][number], cls = "") => {
     const meta = agents.find((g) => g.id === x.id)!;
     return (
@@ -117,7 +117,7 @@ function HostFaces({ list, doing, tip, empty }: { list: HostCrew["agents"]; doin
   );
 }
 
-function CrewFlow({ crews }: { crews: Record<string, HostCrew> }) {
+function CrewFlow({ crews, loading }: { crews: Record<string, HostCrew>; loading?: boolean }) {
   const t = useT();
   const hosts = useStore((s) => s.hosts);
   const requests = useStore((s) => s.requests);
@@ -136,7 +136,8 @@ function CrewFlow({ crews }: { crews: Record<string, HostCrew> }) {
   const busy = running.length > 0;
   const stateOf = (h: (typeof hosts)[number]) => (h.status.known && !h.status.online ? "off" : flows.has(h.name) ? "active" : pending.has(h.name) ? "waiting" : h.status.online ? "ok" : "off");
   const counts = agents.map((a) => ({ a, n: hosts.filter((h) => crews[h.name]?.agents.some((x) => x.id === a.id)).length })).filter((x) => x.n > 0);
-  const ghost = counts.length === 0;
+  // 还在查各台主机上有哪些助手时不画占位的“全部助手”，免得先出现一堆、过几秒再变成实际的样子。
+  const ghost = counts.length === 0 && !loading;
   const column = ghost ? agents.filter((a) => a.task).map((a) => ({ a, n: 0 })) : counts;
   const working = new Set([...busyAgents.values()].flatMap((x) => [...x]));
   // 主机排序：正在干活的、等批准的、有助手的、没助手的、离线的。
@@ -212,7 +213,7 @@ function CrewFlow({ crews }: { crews: Record<string, HostCrew> }) {
       <div className="flow-head">
         <div className="flow-stat"><b className="num">{total}</b><span>{t("个助手")}</span></div>
         <div className="flow-stat"><b className="num">{crewed}<i>/{hosts.length}</i></b><span>{t("台主机上有助手")}</span></div>
-        <div className={"flow-live" + (busy ? " on" : "")}><i />{busy ? t("{n} 个操作进行中", { n: running.length }) : t("没有进行中的操作")}</div>
+        <div className={"flow-live" + (busy ? " on" : "")}><i />{busy ? t("{n} 个操作进行中", { n: running.length }) : loading && !total ? <span className="shimmer">{t("正在查看各台主机上的助手…")}</span> : t("没有进行中的操作")}</div>
         <span className="grow" />
         {running.slice(0, 2).map((r) => (
           <Link key={r.id} className="flow-op" to={`/requests/${r.id}`}><i className={"lg-packet " + flowKind(r)} /><span>{ts(r.intent)}</span></Link>
@@ -232,11 +233,21 @@ function CrewFlow({ crews }: { crews: Record<string, HostCrew> }) {
             <g key={r.key} className={"wire " + r.state + (r.docker ? " docker" : "") + (routeLit(r) ? "" : " dim")}>
               <path d={r.d} className="wire-glow" style={{ stroke: r.from === "tower" ? `url(#fg-${r.key})` : r.color, strokeWidth: r.width + 6 }} />
               <path d={r.d} className="wire-line" style={{ stroke: r.from === "tower" ? `url(#fg-${r.key})` : r.color, strokeWidth: r.width }} />
-              {r.state !== "off" && (r.state === "active" ? [0, 1, 2] : [0]).map((k) => (
-                <circle key={k} r={r.state === "active" ? 3.2 : 2} className="wire-spark" style={{ fill: r.color, color: r.color }}>
-                  <animateMotion path={r.d} dur={r.state === "active" ? "1.4s" : `${4 + (i % 5) * 0.7}s`} begin={`${k * 0.47 + (r.state === "active" ? 0 : (i % 9) * 0.6)}s`} repeatCount="indefinite" />
-                </circle>
-              ))}
+              {r.state !== "off" && (r.state === "active" ? [0, 1, 2] : [0]).map((k) => {
+                // 光点：两端淡入淡出，不会跑到头就“瞬移”回起点。空闲时缓起缓停地跑一趟、歇一会儿再出发；干活时连续流动。
+                const active = r.state === "active";
+                const dur = active ? "1.5s" : `${4.2 + (i % 5) * 0.6}s`;
+                const begin = `${active ? k * 0.5 : (i % 9) * 0.55}s`;
+                return (
+                  <circle key={k} r={active ? 3.2 : 2.2} className="wire-spark" opacity="0" style={{ fill: r.color, color: r.color }}>
+                    {active
+                      ? <animateMotion path={r.d} dur={dur} begin={begin} repeatCount="indefinite" />
+                      : <animateMotion path={r.d} dur={dur} begin={begin} repeatCount="indefinite" calcMode="spline" keyPoints="0;1;1" keyTimes="0;0.55;1" keySplines="0.42 0 0.58 1;0 0 1 1" />}
+                    <animate attributeName="opacity" dur={dur} begin={begin} repeatCount="indefinite"
+                      values={active ? "0;1;1;0" : "0;0.95;0.95;0;0"} keyTimes={active ? "0;0.12;0.85;1" : "0;0.08;0.47;0.55;1"} />
+                  </circle>
+                );
+              })}
             </g>
           ))}
         </svg>
@@ -280,7 +291,7 @@ function CrewFlow({ crews }: { crews: Record<string, HostCrew> }) {
                   const meta = agents.find((g) => g.id === x.id)!;
                   const route = modelRoute(h, x, hosts, crews);
                   return [meta.title, x.docker && t("容器版：在容器里常驻，派不了任务"), x.version, x.model, route && t("经由 {host} 的 {gateway}", { host: route.host, gateway: route.gateway })].filter(Boolean).join(" · ");
-                }} empty={state === "off" || !crew ? t("查不到") : t("没有助手")} />
+                }} empty={loading && !crew?.agents.length ? "" : state === "off" || !crew ? t("查不到") : t("没有助手")} />
                 <span className="fh-cpu mono hide-sm" title="CPU">{cpu !== undefined && <><i style={{ width: `${Math.min(100, Math.max(3, cpu))}%` }} className={cpu >= 90 ? "crit" : cpu >= 70 ? "warn" : ""} />{Math.round(cpu)}%</>}</span>
                 <span className={"fh-state " + state}>{label}</span>
               </div>
@@ -424,6 +435,7 @@ export function AgentsPage() {
   // 打开这一页时查一遍在线的主机（只查命令、不测网络），十分钟内查过的不再查。
   const online = hosts.filter((h) => h.status.online).map((h) => h.name).join(",");
   const [toolsAt, setToolsAt] = useState(0);
+  const [probing, setProbing] = useState(false);
   useEffect(() => {
     if (!online) return;
     let on = true;
@@ -432,12 +444,13 @@ export function AgentsPage() {
       return !c || Date.now() - c.checkedAt > 10 * 60_000;
     });
     // 一次查三台，别一下子把所有主机都连一遍。
+    if (queue.length) setProbing(true);
     Promise.all([0, 1, 2].map(async () => {
       for (let n = queue.shift(); n && on; n = queue.shift()) {
         const name = n;
         await api.hostTools(name).then((r) => { remember("tools:" + name, r); if (on) setToolsAt(Date.now()); }).catch(() => {});
       }
-    }));
+    })).then(() => { if (on) setProbing(false); });
     return () => { on = false; };
   }, [online]);
   // 只跟着主机名单和“已安装”变：主机的指标每隔几秒推一次，不必每次都重算。
@@ -461,7 +474,7 @@ export function AgentsPage() {
       <div className="content">
         <div className="page">
           <p className="lede">{t("把同一个任务交给多台主机上的 AI 编程助手，并排比较它们的结论，再让其中一个汇总。上面的协作图实时显示塔台在给哪台主机下发什么、哪个助手正在思考、助手经由哪台网关调用模型。")}</p>
-          <CrewFlow crews={crews} />
+          <CrewFlow crews={crews} loading={installed === null || (probing && Object.keys(crews).every((h) => !crews[h].agents.length))} />
           <TaskComposer crews={crews} info={crewInfo} />
           <div className="card timeline">
             <div className="card-head"><h2>{t("最近的 Agent 任务")}</h2><span className="muted num">{tasks.length || ""}</span></div>

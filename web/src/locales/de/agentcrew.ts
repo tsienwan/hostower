@@ -67,6 +67,10 @@ const dict: Record<string, string> = {
   "只读：看改动、指出问题": "Nur lesend: sieht Änderungen durch und weist auf Probleme hin",
   "只读：回答问题、查原因": "Nur lesend: beantwortet Fragen und sucht Ursachen",
   "还有 {n} 个助手": "{n} weitere Assistenten",
+  "助手@@导航": "Agents",
+  "正在查看各台主机上的助手…": "Assistenten auf den Hosts werden ermittelt…",
+  "预计": "Erwartet",
+  "按现在的内容估的等级；提交后照常判级": "Aus Ihren Eingaben geschätzte Stufe; beim Absenden wird wie üblich eingestuft",
 };
 
 export default dict;

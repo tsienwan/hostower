@@ -489,3 +489,4 @@
   .crew-tile:hover, .task-send.ready:hover, .task-starter:hover { transform: none; }
   .crew-tile:hover .agent-face, .crew-main:hover svg, .task-send.ready:hover .send-icon { transform: none; }
 }
+.task-level { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-3); animation: fade 0.25s ease-out; }

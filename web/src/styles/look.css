@@ -231,7 +231,7 @@ h1, h2, h3, .brand-name, .stat-value, .metric-val { letter-spacing: -0.022em; }
 .wire.active .wire-line { opacity: 1; stroke-dasharray: 10 8; animation: wire-run 0.8s linear infinite; }
 .wire.active .wire-glow { opacity: 0.35; }
 @keyframes wire-run { to { stroke-dashoffset: -18; } }
-.wire-spark { filter: drop-shadow(0 0 4px currentColor); opacity: 0.9; }
+.wire-spark { filter: drop-shadow(0 0 4px currentColor); }
 .wire.dim { opacity: 0.08; }
 .flow.focusing .wire:not(.dim) .wire-line { opacity: 1; }
 .flow.focusing .wire:not(.dim) .wire-glow { opacity: 0.3; }
@@ -629,3 +629,6 @@ button.tag:hover { background: color-mix(in srgb, var(--text) 10%, transparent);
 @media (max-width: 760px) { .flow-host { column-gap: 6px; padding-right: 8px; } .fh-main { gap: 7px; } }
 @media (max-width: 640px) { .host-col, .host-col:has(.fh-none) { grid-template-columns: minmax(0, 1fr) auto auto; } }
 @media (prefers-reduced-motion: reduce) { .fh-more.working { animation: none; } }
+/* 还在查主机上的助手：头像位置放一条会流动的浅色占位 */
+.fh-skel { display: block; width: 44px; height: 10px; border-radius: 999px; background: linear-gradient(90deg, color-mix(in srgb, var(--text) 6%, transparent) 25%, color-mix(in srgb, var(--text) 14%, transparent) 50%, color-mix(in srgb, var(--text) 6%, transparent) 75%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .fh-skel { animation: none; } }

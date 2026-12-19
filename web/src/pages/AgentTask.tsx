@@ -3,10 +3,10 @@
 // 判级、审批、审计照常。
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Check, ChevronDown, Eye, Lock, Send, Sparkles, TriangleAlert } from "lucide-react";
-import { api, type CrewInfo, type Preview, type Req } from "../api";
+import { Check, ChevronDown, Lock, Send, Sparkles, TriangleAlert } from "lucide-react";
+import { api, type CrewInfo, type Level, type Preview, type Req } from "../api";
 import { fail } from "../store";
-import { PreviewPanel } from "../shared";
+import { LevelBadge } from "../ui";
 import { afterSubmit } from "../quick";
 import { useT } from "../i18n";
 import { AgentFace, agents } from "./agentmeta";
@@ -23,7 +23,7 @@ export function TaskComposer({ crews, info }: { crews: Record<string, HostCrew>;
   const [picked, setPicked] = useState<string[]>([]);
   const [write, setWrite] = useState(false);
   const [dir, setDir] = useState("");
-  const [previews, setPreviews] = useState<Preview[] | null>(null);
+  const [level, setLevel] = useState<Level | null>(null);
   const [busy, setBusy] = useState(false);
   // 常用任务：点一下填进输入框，再按需要改。
   const starters = [
@@ -51,22 +51,29 @@ export function TaskComposer({ crews, info }: { crews: Record<string, HostCrew>;
     return [...m.values()];
   }, [chosen, dir]);
   const ready = prompt.trim() !== "" && chosen.length > 0 && groups.every((g) => g.dir.startsWith("/")) && !busy;
-  useEffect(() => { setPreviews(null); }, [prompt, picked.join(","), dir, write]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const body = (g: { agent: string; dir: string; hosts: string[] }) => ({ agent: g.agent, hosts: g.hosts, dir: g.dir, prompt: prompt.trim(), write: canWrite && !agents.find((a) => a.id === g.agent)?.unconfined });
-  const check = async () => {
-    setBusy(true);
-    try { setPreviews(await Promise.all(groups.map((g) => api.agentTask({ ...body(g), preview: true }) as Promise<Preview>))); }
-    catch (e) { fail(e); } finally { setBusy(false); }
-  };
+  // 填好以后在后台估一次等级，显示在提交按钮旁边；不用多点一步“预览”。提交后照常判级，就地批准框里有完整的命令。
+  const sig = JSON.stringify(groups.map(body));
+  useEffect(() => {
+    setLevel(null);
+    if (!ready) return;
+    let on = true;
+    const id = setTimeout(() => {
+      Promise.all(groups.map((g) => api.agentTask({ ...body(g), preview: true }) as Promise<Preview>))
+        .then((ps) => { if (on) setLevel(ps.map((p) => p.level).sort().at(-1) ?? null); }).catch(() => {});
+    }, 600);
+    return () => { on = false; clearTimeout(id); };
+  }, [sig, ready]); // eslint-disable-line react-hooks/exhaustive-deps
   const submit = async () => {
     if (!ready) return;
     setBusy(true);
     try {
       const reqs: Req[] = [];
       for (const g of groups) reqs.push(...(((await api.agentTask(body(g))) as { requests?: Req[] }).requests ?? []));
-      setPrompt(""); setPicked([]); setPreviews(null); setSent(Date.now());
-      await afterSubmit(nav, reqs.slice(0, 1), { watch: true });
+      setPrompt(""); setPicked([]); setSent(Date.now());
+      // 每个请求都交给就地批准：一个请求时批准后跳到进度页，多个时去审批页。
+      await afterSubmit(nav, reqs, { watch: reqs.length === 1 });
     } catch (e) { fail(e); } finally { setBusy(false); }
   };
   // 助手多的时候先显示登记过的、选中的和前几个，其余收起来。
@@ -138,11 +145,10 @@ export function TaskComposer({ crews, info }: { crews: Record<string, HostCrew>;
         {unconfined.length > 0 && (
           <div className="note warn"><TriangleAlert /><span>{t("{name} 没有只读模式：它拿到的是读写文件和联网查询的工具（不给终端），能改登录账号够得着的任何文件。这类任务固定按 L2 审批。", { name: title(unconfined[0].kind) })}</span></div>
         )}
-        {previews?.map((p, i) => <PreviewPanel key={i} preview={p} />)}
 
         <div className="task-actions">
           <span className="muted task-foot">{groups.length > 1 ? t("会生成 {n} 个请求（每种助手、每个工作目录一个），批准后才运行。", { n: groups.length }) : t("提交后变成一个请求，批准后才运行；每台主机的输出实时显示在请求页上。")}</span>
-          <button className="btn" disabled={!ready} onClick={check}><Eye />{t("预览判级")}</button>
+          {level && <span className="task-level" title={t("按现在的内容估的等级；提交后照常判级")}>{t("预计")} <LevelBadge level={level} /></span>}
           <button className={"btn primary task-send" + (ready ? " ready" : "")} disabled={!ready} onClick={submit} title="Ctrl + Enter"><Send className="send-icon" />{busy ? t("正在提交…") : t("提交任务")}</button>
         </div>
       </div>

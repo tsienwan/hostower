@@ -68,7 +68,7 @@ export function App() {
 const nav = [
   // main：手机底栏上直接显示的几项；其余的收进“更多”里（底栏放不下十一个）。
   { to: "/", label: "总览", icon: LayoutGrid, end: true, main: true },
-  { to: "/agents", label: "Agent 协作", icon: Bot, main: true },
+  { to: "/agents", label: "Agent 协作", short: "助手@@导航", icon: Bot, main: true }, // 手机底栏放短名，和“总览”“审批”一样长
   { to: "/approvals", label: "审批", icon: ShieldCheck, count: true, main: true },
   { to: "/activity", label: "活动", icon: Activity },
   { to: "/containers", label: "容器", icon: Box },
@@ -136,7 +136,7 @@ function Shell() {
         {nav.map((n) => (
           <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => "nav-item" + (n.main ? "" : " nav-sec") + (isActive || (n.to === "/" && loc.pathname.startsWith("/hosts")) ? " active" : "")}>
             <n.icon />
-            <span className="t">{t(n.label)}</span>
+            <span className="t">{"short" in n && n.short ? <><span className="t-long">{t(n.label)}</span><span className="t-short">{t(n.short)}</span></> : t(n.label)}</span>
             {n.count && pending > 0 && <span className="nav-count" aria-label={t("{n} 个待审批", { n: pending })}>{pending}</span>}
           </NavLink>
         ))}
