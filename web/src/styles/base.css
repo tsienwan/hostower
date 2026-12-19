@@ -19,7 +19,8 @@
 .vignette { position: absolute; inset: 0; background: radial-gradient(120% 100% at 50% 40%, transparent 55%, var(--bg) 100%); opacity: var(--vignette, 0.7); }
 
 /* ---------- 布局 ---------- */
-.shell { position: relative; z-index: 1; display: grid; grid-template-columns: 236px 1fr; height: 100%; }
+/* 固定铺满视口：整页本身不滚，只有内容区滚。否则手机浏览器收起工具栏时整页会被带着滚，底部导航跟着滑出屏幕。 */
+.shell { position: fixed; inset: 0; z-index: 1; display: grid; grid-template-columns: 236px 1fr; }
 .side {
   display: flex; flex-direction: column; gap: 3px; padding: 18px 12px 14px; min-height: 0;
   border-right: 1px solid var(--border);
