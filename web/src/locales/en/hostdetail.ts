@@ -302,6 +302,10 @@ const dict: Record<string, string> = {
   "筛选主机": "Filter hosts",
   "按名称、标签或系统筛选": "Filter by name, tag or OS",
   "没有符合条件的主机": "No matching hosts",
+  "上一台：{name}（[ 键）": "Previous: {name} ([ key)",
+  "下一台：{name}（] 键）": "Next: {name} (] key)",
+  "上一台：{name}": "Previous: {name}",
+  "下一台：{name}": "Next: {name}",
 };
 
 export default dict;

@@ -583,6 +583,9 @@
 .host-switch-search input { flex: 1; min-width: 0; border: 0; background: none; outline: none; color: var(--text); font: inherit; font-size: 13px; }
 .host-switch-search input::placeholder { color: var(--text-3); }
 .host-switch-off { flex: none; font-size: 12px; color: var(--crit); }
+.host-step { display: inline-flex; gap: 2px; margin-left: -6px; }
+.host-step .btn { width: 28px; height: 28px; padding: 0; color: var(--text-3); }
+.host-step .btn:hover { color: var(--text); }
 @media (max-width: 760px) {
   .host-switch { max-width: calc(100vw - 150px); height: 32px; }
   .host-switch-pop .listbox-item { min-height: 42px; }

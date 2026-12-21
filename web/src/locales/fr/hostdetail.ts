@@ -302,6 +302,10 @@ const dict: Record<string, string> = {
   "筛选主机": "Filtrer les hôtes",
   "按名称、标签或系统筛选": "Filtrer par nom, étiquette ou système",
   "没有符合条件的主机": "Aucun hôte ne correspond",
+  "上一台：{name}（[ 键）": "Précédent : {name} (touche [)",
+  "下一台：{name}（] 键）": "Suivant : {name} (touche ])",
+  "上一台：{name}": "Précédent : {name}",
+  "下一台：{name}": "Suivant : {name}",
 };
 
 export default dict;
