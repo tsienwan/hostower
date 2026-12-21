@@ -404,7 +404,7 @@ Hermes Agent 自帶的 Node.js 需要系統裡的 `libatomic` 執行庫，精簡
    請求照常判級、等你核准；命令和稽核裡只有金鑰的引用。正在進行的對話會中斷。
 3. 完成後，頁面把結果（主機、實例、監聽位址和連接埠，不含金鑰）告訴那個應用。
 
-容器版 OpenClaw 也能這樣開啟（`kind=openclaw`）：除了換掉閘道權杖和監聽位址，還會開啟它的 OpenAI 相容聊天介面。換了權杖以後，控制介面和已經連著的別的用戶端要用新權杖重新登入；新權杖在那個應用那裡，Hostower 不顯示它。命令列版 OpenClaw 還不支援。
+容器版 OpenClaw 也能這樣開啟（`kind=openclaw`）：除了換掉閘道權杖和監聽位址，還會開啟它的 OpenAI 相容聊天介面。換了權杖以後，控制介面和已經連著的別的用戶端要用新權杖重新登入；新權杖在那個應用那裡，Hostower 不顯示它。命令列版 OpenClaw 也可以：指令把閘道的監聽位址、連接埠和權杖寫進 `~/.openclaw/openclaw.json`、開啟聊天介面，再重新啟動閘道。它沒安裝成服務（`openclaw gateway install`）時，Hostower 在背景啟動一個閘道，主機重新開機後不會自己起來，想常駐就先安裝成服務。
 
 只有擁有者能用這一頁。為了能和開啟它的視窗互傳訊息，只有這一頁不切斷 `window.opener`（`Cross-Origin-Opener-Policy: unsafe-none`），別的頁面不變。
 

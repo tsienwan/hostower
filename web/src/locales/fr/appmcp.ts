@@ -44,6 +44,7 @@ const dict: Record<string, string> = {
   "请求在一台主机上开启 {agent} 的接口服务，并换成它生成的接口密钥。": "demande d'activer le serveur d'API de {agent} sur l'un de vos hôtes et de le passer à une clé d'API qu'elle a générée.",
   "还没有装 {agent}：先在“应用”里装一个。": "{agent} n'est pas encore installé : installez-le d'abord dans Applications.",
   "会换掉网关令牌：控制界面和已经连着这个网关的别的客户端都要用新令牌重新登录。新令牌在 {from} 那里，Hostower 不会显示它。": "Cela remplace le jeton de la passerelle : l'interface de contrôle et les autres clients déjà connectés à cette passerelle devront se reconnecter avec le nouveau jeton. Le nouveau jeton est détenu par {from} ; Hostower ne l'affiche jamais.",
+  "提交后会把网关的监听地址、端口和令牌写进 ~/.openclaw/openclaw.json、打开聊天接口，再重启网关（没装成服务时在后台起一个，主机重启后不会自己起来），正在进行的对话会中断。请求照常判级，在面板里批准后执行。": "Après l’envoi, l’adresse d’écoute, le port et le jeton de la passerelle sont écrits dans ~/.openclaw/openclaw.json, l’API de chat est activée et la passerelle redémarre (si elle n’est pas installée comme service, une passerelle est lancée en arrière-plan et ne redémarrera pas après un redémarrage de l’hôte). Les conversations en cours sont interrompues. La demande est classée comme d’habitude et s’exécute après votre approbation dans le panneau.",
 };
 
 export default dict;

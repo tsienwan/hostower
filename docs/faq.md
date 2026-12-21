@@ -404,7 +404,7 @@ Hermes Agent 自带的 Node.js 需要系统里的 `libatomic` 运行库，精简
    请求照常判级、等你批准；命令和审计里只有密钥的引用。正在进行的对话会中断。
 3. 完成后，页面把结果（主机、实例、监听地址和端口，不含密钥）告诉那个应用。
 
-容器版 OpenClaw 也能这样开启（`kind=openclaw`）：除了换掉网关令牌和监听地址，还会打开它的 OpenAI 兼容聊天接口。换了令牌以后，控制界面和已经连着的别的客户端要用新令牌重新登录；新令牌在那个应用那里，Hostower 不显示它。命令行版 OpenClaw 还不支持。
+容器版 OpenClaw 也能这样开启（`kind=openclaw`）：除了换掉网关令牌和监听地址，还会打开它的 OpenAI 兼容聊天接口。换了令牌以后，控制界面和已经连着的别的客户端要用新令牌重新登录；新令牌在那个应用那里，Hostower 不显示它。命令行版 OpenClaw 也可以：命令把网关的监听地址、端口和令牌写进 `~/.openclaw/openclaw.json`、打开聊天接口，再重启网关。它没装成服务（`openclaw gateway install`）时，Hostower 在后台起一个网关，主机重启后不会自己起来，想常驻就先装成服务。
 
 只有所有者能用这一页。为了能和打开它的窗口互发消息，只有这一页不切断 `window.opener`（`Cross-Origin-Opener-Policy: unsafe-none`），别的页面不变。
 

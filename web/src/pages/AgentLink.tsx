@@ -27,7 +27,7 @@ type AppWay = { mode: "compose" | "cli"; secret?: string; params?: Record<string
  *  容器版的 secret 是装接口密钥的那个安装参数，params 是一并要改的参数；port 是命令行版的默认端口。 */
 const KINDS: Record<string, { title: string; port: string; apps: Record<string, AppWay> }> = {
   hermes: { title: "Hermes Agent", port: "8642", apps: { "hermes-docker": { mode: "compose", secret: "api_key" }, "hermes-agent": { mode: "cli" } } },
-  openclaw: { title: "OpenClaw", port: "18789", apps: { "openclaw-docker": { mode: "compose", secret: "token", params: { api: "on" } } } },
+  openclaw: { title: "OpenClaw", port: "18789", apps: { "openclaw-docker": { mode: "compose", secret: "token", params: { api: "on" } }, openclaw: { mode: "cli" } } },
 };
 
 type Result = { ok: boolean; error?: string; host?: string; instance?: string; bind?: string; port?: string; url?: string };
@@ -199,9 +199,11 @@ export default function AgentLinkPage() {
             </div>
           )}
           {kind === "openclaw" && <div className="note warn"><TriangleAlert /><span>{t("会换掉网关令牌：控制界面和已经连着这个网关的别的客户端都要用新令牌重新登录。新令牌在 {from} 那里，Hostower 不会显示它。", { from })}</span></div>}
-          <div className="hint">{slot?.mode === "cli"
-            ? t("提交后会把接口服务的设置写进 ~/.hermes/.env 并重启它的网关，正在进行的对话会中断。请求照常判级，在面板里批准后执行。")
-            : t("提交后会换掉接口密钥并重建容器，正在进行的对话会中断。请求照常判级，在面板里批准后执行。")}</div>
+          <div className="hint">{slot?.mode !== "cli"
+            ? t("提交后会换掉接口密钥并重建容器，正在进行的对话会中断。请求照常判级，在面板里批准后执行。")
+            : kind === "openclaw"
+              ? t("提交后会把网关的监听地址、端口和令牌写进 ~/.openclaw/openclaw.json、打开聊天接口，再重启网关（没装成服务时在后台起一个，主机重启后不会自己起来），正在进行的对话会中断。请求照常判级，在面板里批准后执行。")
+              : t("提交后会把接口服务的设置写进 ~/.hermes/.env 并重启它的网关，正在进行的对话会中断。请求照常判级，在面板里批准后执行。")}</div>
           <div className="row link-actions"><button className="btn" onClick={deny}><X />{t("取消")}</button><button className="btn primary" onClick={submit} disabled={busy || !slot || !bind || !portOK}><Check />{t("提交")}</button></div>
         </>
       )}

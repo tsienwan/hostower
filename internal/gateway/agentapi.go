@@ -8,10 +8,10 @@ import (
 	"github.com/tsienwan/hostower/internal/kernel"
 )
 
-// ---------- 开启命令行版 Hermes Agent 的接口服务 ----------
+// ---------- 开启命令行版 Agent（Hermes、OpenClaw）的接口服务 ----------
 //
 // 网页上的 /link/agent 先把别的应用交来的接口密钥存成应用密钥，再调这里：
-// 提交一个普通请求，把接口服务的开关、监听地址、端口写进 ~/.hermes/.env，密钥经标准输入写入，然后重启网关。
+// 提交一个普通请求，写好接口服务的开关、监听地址、端口，密钥经标准输入交给命令，然后重启网关（命令见 apps.PlanAgentAPI）。
 // 这个请求照常判级、审批、写审计；命令和审计里只有应用密钥的引用。容器版不走这里，走“修改设置”。
 
 type appAgentAPIBody struct {
@@ -73,7 +73,7 @@ func (s *Server) appAgentAPI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	pt := plannedTarget{host: in.Host, command: cmd}
-	pt.input = &kernel.Input{Kind: "dotenv", Label: in.Instance + " 的接口密钥", Env: []kernel.EnvRef{{Env: apps.AgentAPIKeyEnv, Ref: "app/" + in.Secret}}}
+	pt.input = &kernel.Input{Kind: "dotenv", Label: in.Instance + " 的接口密钥", Env: []kernel.EnvRef{{Env: a.AgentAPIKeyEnv(), Ref: "app/" + in.Secret}}}
 	pt.group = "agentapi:" + in.Secret + ";"
 	intent := func(int) string { return "开启 " + in.Instance + " 的接口服务" }
 	s.submitPlan(w, r, []plannedTarget{pt}, in.Preview, kernel.Strategy{}, intent, "app-api:"+a.Name+"@"+a.Version)

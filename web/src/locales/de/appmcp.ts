@@ -44,6 +44,7 @@ const dict: Record<string, string> = {
   "请求在一台主机上开启 {agent} 的接口服务，并换成它生成的接口密钥。": "möchte auf einem Ihrer Hosts den API-Server von {agent} einschalten und auf einen selbst erzeugten API-Schlüssel umstellen.",
   "还没有装 {agent}：先在“应用”里装一个。": "{agent} ist noch nicht installiert: Installieren Sie es zuerst unter Apps.",
   "会换掉网关令牌：控制界面和已经连着这个网关的别的客户端都要用新令牌重新登录。新令牌在 {from} 那里，Hostower 不会显示它。": "Dabei wird das Gateway-Token ersetzt: Die Steueroberfläche und alle anderen bereits mit diesem Gateway verbundenen Clients müssen sich mit dem neuen Token neu anmelden. Das neue Token liegt bei {from}; Hostower zeigt es nie an.",
+  "提交后会把网关的监听地址、端口和令牌写进 ~/.openclaw/openclaw.json、打开聊天接口，再重启网关（没装成服务时在后台起一个，主机重启后不会自己起来），正在进行的对话会中断。请求照常判级，在面板里批准后执行。": "Nach dem Absenden werden Lauschadresse, Port und Token des Gateways in ~/.openclaw/openclaw.json geschrieben, die Chat-Schnittstelle eingeschaltet und das Gateway neu gestartet (ist es nicht als Dienst installiert, wird eines im Hintergrund gestartet, das nach einem Neustart des Hosts nicht von selbst wieder läuft). Laufende Unterhaltungen werden unterbrochen. Die Anfrage wird wie üblich eingestuft und nach Ihrer Freigabe im Panel ausgeführt.",
 };
 
 export default dict;
