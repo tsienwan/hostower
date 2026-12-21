@@ -566,3 +566,24 @@
 .link-who .muted { font-size: 13px; line-height: 1.55; }
 .link-actions { justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 @media (max-width: 760px) { .link-actions > .btn { flex: 1 1 0; justify-content: center; } }
+
+/* ---------- 主机详情：标题里的主机切换 ---------- */
+.host-switch { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: min(44vw, 420px); height: 34px; padding: 0 8px; margin: 0 -4px;
+  border: 0; border-radius: 9px; background: none; color: var(--text); font: inherit; cursor: pointer; transition: background 0.15s; }
+.host-switch:hover, .host-switch.open { background: var(--hover); }
+.host-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.host-switch h1 { min-width: 0; }
+.host-switch .chev { width: 15px; height: 15px; flex: none; color: var(--text-3); transition: transform 0.2s var(--ease), color 0.15s; }
+.host-switch:hover .chev, .host-switch.open .chev { color: var(--text); }
+.host-switch.open .chev { transform: rotate(180deg); }
+.host-switch-pop { display: flex; flex-direction: column; overflow: hidden; }
+.host-switch-list { overflow: auto; min-height: 0; overscroll-behavior: contain; }
+.host-switch-search { display: flex; align-items: center; gap: 8px; flex: none; padding: 7px 10px 9px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
+.host-switch-search svg { width: 14px; height: 14px; flex: none; color: var(--text-3); }
+.host-switch-search input { flex: 1; min-width: 0; border: 0; background: none; outline: none; color: var(--text); font: inherit; font-size: 13px; }
+.host-switch-search input::placeholder { color: var(--text-3); }
+.host-switch-off { flex: none; font-size: 12px; color: var(--crit); }
+@media (max-width: 760px) {
+  .host-switch { max-width: calc(100vw - 150px); height: 32px; }
+  .host-switch-pop .listbox-item { min-height: 42px; }
+}

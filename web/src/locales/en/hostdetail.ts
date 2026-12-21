@@ -298,6 +298,10 @@ const dict: Record<string, string> = {
   "正在切换采集方式…": "Switching collection mode…",
   "请求还在等批准，点开去批准": "The request is waiting for approval; open it to approve",
   "点开看这次请求的详情": "Open to see this request’s details",
+  "切换主机": "Switch host",
+  "筛选主机": "Filter hosts",
+  "按名称、标签或系统筛选": "Filter by name, tag or OS",
+  "没有符合条件的主机": "No matching hosts",
 };
 
 export default dict;

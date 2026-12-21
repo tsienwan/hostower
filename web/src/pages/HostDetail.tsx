@@ -18,6 +18,7 @@ import { lang, ts, useT } from "../i18n";
 import { afterSubmit } from "../quick";
 import { MaintCard } from "../HostMaint";
 import { OsIcon } from "../osicon";
+import { HostSwitch } from "../HostSwitch";
 
 // days 是这个范围覆盖多少天：超过 15 分钟级数据的保留时长的范围不显示。
 const ranges = [
@@ -40,9 +41,14 @@ const diskTotal = (s: Sample) => (s.dr ?? 0) + (s.dw ?? 0);
 const sTemp: Series[] = [{ pick: (s) => s.temp ?? 0 }];
 const sRoot: Series[] = [{ pick: (s) => s.disk }];
 
+// 换一台主机时整页重来：文件页的目录、网络页的弹窗这些都属于原来那台主机。
 export function HostDetail() {
-  const t = useT();
   const { name = "" } = useParams();
+  return <HostPage key={name} name={name} />;
+}
+
+function HostPage({ name }: { name: string }) {
+  const t = useT();
   const host = useStore((s) => s.hosts.find((h) => h.name === name));
   const loaded = useStore((s) => s.hostsLoaded);
   const requests = useStore((s) => s.requests);
@@ -107,7 +113,7 @@ export function HostDetail() {
       <div className="topbar">
         <Link to="/" className="crumb">{t("总览")}</Link>
         <ChevronRight size={14} className="crumb-sep" />
-        <h1>{host.name}</h1>
+        <HostSwitch current={host.name} />
         <span className={"badge " + (!st.known ? "neutral" : st.online ? "ok" : "crit")}>
           <span className={"dot " + (!st.known ? "" : st.online ? "ok" : "crit")} style={{ boxShadow: "none" }} />
           {!st.known ? t("尚未采样") : st.online ? t("在线") : t("离线")}
