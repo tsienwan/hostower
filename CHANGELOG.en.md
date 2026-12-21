@@ -4,6 +4,20 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.27.0
+
+### New features
+
+- Other apps (your own personal portal, for example) can use Hostower to turn on an agent's API server: the app opens the panel's `/link/agent` page; after you confirm where it comes from and pick the instance and listen address, the API key it generated in the browser is stored as an app secret and a request is submitted that is rated and waits for your approval as usual. Hermes Agent (container and command-line editions) and OpenClaw (container and command-line editions) are supported. The key is never shown and never appears in commands or the audit log, and the result goes back only to the app that asked.
+- Switch hosts right from the host page: click the host name in the title to list every host (with online status and OS icon, filterable when there are many) and jump to another one on the same tab. Previous and next buttons sit next to the title, and the `[` and `]` keys work too.
+- The host page's "Logins" card now says whether the failed logins are a risk: whether SSH accepts keys only, whether root can log in with a password, and whether Fail2ban is running. If Fail2ban is missing or stopped, one click takes you to its card on the Network tab.
+- `/metrics` now includes each host's OS version (`hostower_host_info`).
+
+### Improvements
+
+- The app catalog follows upstream releases: Antigravity CLI 1.6.1, Claude Code 2.1.353, DeepSeek Harness 0.3.0-rc.4, OpenClaw 2026.12.16 (command-line and container), Hermes Agent 1.0.8 (command-line and container), LiteLLM 1.114.2, Lumibox 0.1.36, n8n 3.6.8, Ollama 0.40.25, Open WebUI 0.14.3.
+- "Choose another" when setting the main agent now looks like a button you can click.
+
 ## v0.26.0
 
 ### New features
