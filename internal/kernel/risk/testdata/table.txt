@@ -425,6 +425,16 @@ L0 if command -v docker >/dev/null 2>&1; then echo docker; fi; if docker compose
 L1 sudo -n env DEBIAN_FRONTEND=noninteractive apt-get update -q && sudo -n env DEBIAN_FRONTEND=noninteractive apt-get install -y -q ca-certificates curl && sudo -n install -m 0755 -d /etc/apt/keyrings && sudo -n curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc && sudo -n chmod a+r /etc/apt/keyrings/docker.asc && echo 'deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu noble stable' | sudo -n tee /etc/apt/sources.list.d/docker.list >/dev/null && sudo -n env DEBIAN_FRONTEND=noninteractive apt-get update -q && sudo -n env DEBIAN_FRONTEND=noninteractive apt-get install -y -q docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin && sudo -n systemctl enable --now docker && docker compose version
 L1 curl -fsSL https://download.docker.com/linux/centos/docker-ce.repo -o /etc/yum.repos.d/docker-ce.repo && dnf install -y -q docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin && systemctl enable --now docker && docker compose version
 
+# ---- sshd：只有“打印生效的配置”（-T，不带别的参数）是只读的；-E 会往文件里写日志，别的写法会启动服务 ----
+L0 sshd -T
+L0 sudo -n sshd -T
+L0 /usr/sbin/sshd -T
+L1 sshd -T -E /tmp/x
+L1 sshd -T -f /tmp/sshd_config
+L1 sshd -t
+L1 sshd
+L1 sshd -D -p 2222
+
 # ---- Fail2ban（它管着防火墙的封禁规则）：查看是 L0，其余都是 L2 ----
 L0 fail2ban-client status
 L0 sudo -n fail2ban-client status sshd

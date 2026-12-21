@@ -26,6 +26,12 @@ total 131
     120 198.51.100.23
      11 2001:db8::bad
       x <script>
+== sshd
+permitrootlogin without-password
+passwordauthentication no
+kbdinteractiveauthentication yes
+== f2b
+failed
 `
 
 func TestParseLogins(t *testing.T) {
@@ -41,7 +47,14 @@ func TestParseLogins(t *testing.T) {
 	if l.Failed != 131 || l.FailedSrc != "journal" || len(l.FailedTop) != 2 || l.FailedTop[0] != (FailedFrom{"198.51.100.23", 120}) {
 		t.Fatalf("失败记录不对：%+v", l)
 	}
-	if e := ParseLogins(""); len(e.Sessions) != 0 || e.Failed != 0 || e.Recent == nil {
+	if l.SSH == nil || *l.SSH != (SSHAuth{Password: false, Interactive: true, RootLogin: "prohibit-password"}) || l.Fail2ban != "inactive" {
+		t.Fatalf("SSH 登录方式或 Fail2ban 不对：%+v %q", l.SSH, l.Fail2ban)
+	}
+	// sshd -T 读不全（比如没有免密 sudo）时不给结论。
+	if p := ParseLogins("== sshd\npasswordauthentication no\n== f2b\nactive\n"); p.SSH != nil || p.Fail2ban != "active" {
+		t.Fatalf("读不全时不应该给出 SSH 结论：%+v %q", p.SSH, p.Fail2ban)
+	}
+	if e := ParseLogins(""); len(e.Sessions) != 0 || e.Failed != 0 || e.Recent == nil || e.SSH != nil || e.Fail2ban != "" {
 		t.Fatalf("空输出应该得到空结果：%+v", e)
 	}
 }

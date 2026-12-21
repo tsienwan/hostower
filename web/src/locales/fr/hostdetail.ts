@@ -306,6 +306,17 @@ const dict: Record<string, string> = {
   "下一台：{name}（] 键）": "Suivant : {name} (touche ])",
   "上一台：{name}": "Précédent : {name}",
   "下一台：{name}": "Suivant : {name}",
+  "这些尝试能不能进来": "Ces tentatives peuvent-elles aboutir ?",
+  "读不到 sshd 生效的配置（要免密 sudo），没法判断": "Impossible de lire la configuration effective de sshd (sudo sans mot de passe requis) : pas de verdict",
+  "SSH 只认密钥，猜密码进不来": "SSH n’accepte que les clés : deviner un mot de passe ne suffit pas",
+  "确认自己能用密钥登录后，在 sshd 配置里把 PasswordAuthentication 和 KbdInteractiveAuthentication 设为 no，再重载 sshd": "Après avoir vérifié que vous pouvez vous connecter avec une clé, mettez PasswordAuthentication et KbdInteractiveAuthentication à no dans la configuration de sshd, puis rechargez sshd",
+  "SSH 还接受密码登录，弱密码可能被猜中": "SSH accepte encore les mots de passe : un mot de passe faible peut être deviné",
+  "root 也能用密码登录": "root peut aussi se connecter avec un mot de passe",
+  "Fail2ban 在运行，会封掉反复失败的地址": "Fail2ban est actif et bannit les adresses qui échouent à répétition",
+  "没装 Fail2ban": "Fail2ban n’est pas installé",
+  "Fail2ban 装了但没在运行": "Fail2ban est installé mais inactif",
+  "去安装": "Installer",
+  "去看看": "Voir",
 };
 
 export default dict;

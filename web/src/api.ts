@@ -773,6 +773,9 @@ export interface HostLogins {
   failed: number;
   failedSrc: "journal" | "file" | "";
   failedTop: { ip: string; count: number }[];
+  /** sshd 实际生效的登录方式；登录账号没有免密 sudo 时读不到。 */
+  ssh?: { password: boolean; interactive: boolean; rootLogin: "yes" | "prohibit-password" | "forced-commands-only" | "no" };
+  fail2ban?: "active" | "inactive" | "none";
 }
 export interface NetworkView {
   status: {

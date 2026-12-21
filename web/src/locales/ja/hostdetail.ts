@@ -306,6 +306,17 @@ const dict: Record<string, string> = {
   "下一台：{name}（] 键）": "次のホスト：{name}（] キー）",
   "上一台：{name}": "前のホスト：{name}",
   "下一台：{name}": "次のホスト：{name}",
+  "这些尝试能不能进来": "これらの試行で入られる可能性",
+  "读不到 sshd 生效的配置（要免密 sudo），没法判断": "sshd の有効な設定を読めません（パスワードなし sudo が必要）。判断できません",
+  "SSH 只认密钥，猜密码进不来": "SSH は鍵のみ受け付けます。パスワード推測では入れません",
+  "确认自己能用密钥登录后，在 sshd 配置里把 PasswordAuthentication 和 KbdInteractiveAuthentication 设为 no，再重载 sshd": "鍵でログインできることを確認してから、sshd の設定で PasswordAuthentication と KbdInteractiveAuthentication を no にし、sshd を再読み込みしてください",
+  "SSH 还接受密码登录，弱密码可能被猜中": "SSH はまだパスワードを受け付けます。弱いパスワードは推測される恐れがあります",
+  "root 也能用密码登录": "root もパスワードでログインできます",
+  "Fail2ban 在运行，会封掉反复失败的地址": "Fail2ban が動作中で、失敗を繰り返すアドレスを遮断します",
+  "没装 Fail2ban": "Fail2ban は未インストール",
+  "Fail2ban 装了但没在运行": "Fail2ban はインストール済みですが停止中",
+  "去安装": "インストールへ",
+  "去看看": "確認する",
 };
 
 export default dict;

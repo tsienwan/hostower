@@ -44,4 +44,10 @@
 /* 主机详情 · 登录记录 */
 .logins-failed { display: flex; flex-wrap: wrap; gap: 12px 40px; border-bottom: 1px solid var(--border); }
 .logins-failed > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.logins-risk { display: flex; flex-direction: column; gap: 4px; margin: 2px 0 0; padding: 0; list-style: none; font-size: 13px; }
+.logins-risk li { display: flex; align-items: center; gap: 7px; min-height: 26px; }
+.logins-risk svg { width: 15px; height: 15px; flex: none; }
+.logins-risk svg.ok { color: var(--ok); }
+.logins-risk svg.warn { color: var(--warn); }
+.logins-risk .btn { margin-left: 2px; }
 .logins-top { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; }

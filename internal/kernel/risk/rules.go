@@ -276,6 +276,12 @@ func builtin(e *Engine, v *Verdict, c *command, depth int) (Level, string, strin
 		}
 	case "docker", "podman", "nerdctl":
 		return ruleDocker(c)
+	case "sshd":
+		// 只认“打印生效的配置”这一种写法：-T 不带别的参数。-E 会往文件里写日志、-f 换配置文件，别的写法会启动一个 sshd，
+		// 这些都不放宽，照旧按未收录的命令（L1）处理。
+		if len(c.args) == 1 && allStatic(c.args) && c.args[0].text == "-T" {
+			return L0, "builtin.read", "只读"
+		}
 	case "fail2ban-client":
 		// Fail2ban 管着防火墙的封禁规则：除了查看，改设置、封禁解封、重载、启停都按改防火墙算。
 		if set("status ping version get banned")[c.sub()] {

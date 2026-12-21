@@ -1,7 +1,7 @@
 // 主机的网络入口：防火墙放行端口；Caddy / Nginx 站点和证书；Fail2ban；Tailscale；WireGuard；对外监听的端口。
 // 这一页没有自己的执行通道：现状是只读检测，改动都变成请求，走判级和审批
 // （改防火墙、Fail2ban、Tailscale 和 WireGuard 是 L2，改站点、申请和续期证书是 L1）。远端的内容（日志、证书信息）一律按纯文本显示。
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Ban, ExternalLink, FileText, Globe, KeyRound, Lock, Pencil, Play, Plus, RefreshCw, Settings2, Shield, ShieldCheck, ShieldOff, Trash2, TriangleAlert } from "lucide-react";
 import { api, type NetPort, type NetSite, type NetworkView } from "../api";
@@ -27,6 +27,7 @@ export function NetworkPanel({ host }: { host: string }) {
   const [dialog, setDialog] = useState<null | "setup" | "allow" | "ping" | "site" | "caddy" | "nginx" | "start-caddy" | "start-nginx" | "f2b" | { remove: NetPort } | { unsite: string } | { editSite: NetSite }
     | { log: string } | { cert: "dry-run" | "renew" } | { force: string } | { unban: { jail: string; ip: string } } | { uninstall: "caddy" | "nginx" }>(null);
   const [purge, setPurge] = useState(false);
+  const toF2b = useRef(false);
   // 从应用页跳过来时带着端口：直接打开“添加站点”。
   const presetPort = Number(sp.get("port")) || 0;
 
@@ -235,7 +236,8 @@ export function NetworkPanel({ host }: { host: string }) {
         </div>
       )}
 
-      <div className="card">
+      {/* 从“登录记录”点“去安装”过来时地址带着 #fail2ban：数据出来后滚到这张卡片。 */}
+      <div className="card" id="fail2ban" ref={(el) => { if (el && window.location.hash === "#fail2ban" && !toF2b.current) { toF2b.current = true; el.scrollIntoView({ block: "start", behavior: "smooth" }); } }}>
         <div className="card-head wrap">
           <h2><ShieldCheck size={16} style={{ verticalAlign: -2, marginRight: 6 }} />{t("Fail2ban（防暴力破解）")}</h2>
           {!f2b.installed ? <span className="badge neutral">{t("没有安装")}</span>

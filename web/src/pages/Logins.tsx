@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { RefreshCw } from "lucide-react";
+import { Link } from "react-router-dom";
+import { RefreshCw, ShieldAlert, ShieldCheck, ShieldQuestion } from "lucide-react";
 import { api, type HostLogins } from "../api";
 import { useT } from "../i18n";
 
@@ -36,6 +37,32 @@ export function LoginsCard({ host, online }: { host: string; online: boolean }) 
                   <span className={"badge " + (data.failed === 0 ? "ok" : data.failed >= 100 ? "warn" : "neutral")}>{data.failed === 0 ? t("没有") : data.failed >= 100 ? t("较多") : t("少量")}</span>
                 </div>
                 <small className="muted">{t("按 sshd 日志里的条数算，一次尝试可能不止一条")}</small>
+              </div>
+              <div>
+                <small className="muted">{t("这些尝试能不能进来")}</small>
+                <ul className="logins-risk">
+                  {!data.ssh ? (
+                    <li><ShieldQuestion className="muted" /><span className="muted">{t("读不到 sshd 生效的配置（要免密 sudo），没法判断")}</span></li>
+                  ) : !data.ssh.password && !data.ssh.interactive ? (
+                    <li><ShieldCheck className="ok" /><span>{t("SSH 只认密钥，猜密码进不来")}</span></li>
+                  ) : (
+                    <li title={t("确认自己能用密钥登录后，在 sshd 配置里把 PasswordAuthentication 和 KbdInteractiveAuthentication 设为 no，再重载 sshd")}>
+                      <ShieldAlert className="warn" /><span>{t("SSH 还接受密码登录，弱密码可能被猜中")}</span>
+                    </li>
+                  )}
+                  {data.ssh?.rootLogin === "yes" && (data.ssh.password || data.ssh.interactive) && (
+                    <li><ShieldAlert className="warn" /><span>{t("root 也能用密码登录")}</span></li>
+                  )}
+                  {data.fail2ban === "active" ? (
+                    <li><ShieldCheck className="ok" /><span>{t("Fail2ban 在运行，会封掉反复失败的地址")}</span></li>
+                  ) : data.fail2ban ? (
+                    <li>
+                      <ShieldQuestion className="muted" />
+                      <span>{data.fail2ban === "none" ? t("没装 Fail2ban") : t("Fail2ban 装了但没在运行")}</span>
+                      <Link className="btn ghost sm" to={`/hosts/${encodeURIComponent(host)}?tab=network#fail2ban`}>{data.fail2ban === "none" ? t("去安装") : t("去看看")}</Link>
+                    </li>
+                  ) : null}
+                </ul>
               </div>
               {data.failedTop.length > 0 && (
                 <div>

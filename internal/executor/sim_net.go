@@ -545,5 +545,7 @@ func simLogins() []string {
 		"reboot   system boot  0.0.0.0          " + at(72*time.Hour) + "   still running",
 		"== failed", "src journal", "total 137",
 		"    112 198.51.100.77", "     19 203.0.113.140", "      6 2001:db8::bad",
+		"== sshd", "permitrootlogin without-password", "passwordauthentication no", "kbdinteractiveauthentication no",
+		"== f2b", "none",
 	}
 }
