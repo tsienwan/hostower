@@ -33,7 +33,7 @@ function EditDialog({ init, onClose, onSaved }: { init: ScheduleView | null; onC
     setBusy(true);
     try {
       // 保存就是批准：内容需要批准时服务端会要求先验证身份。
-      await withVerify(() => api.scheduleSave(init?.id ?? "", { name, cron, tz, hosts, command, enabled }));
+      await withVerify(() => api.scheduleSave(init?.id ?? "", { name, cron, tz, hosts, command, enabled, timeoutSec: init?.timeoutSec }));
       toast(t("已保存"));
       onSaved();
     } catch (e) { if (!(e instanceof VerifyCancelled)) fail(e); } finally { setBusy(false); }
@@ -94,7 +94,7 @@ export function Schedules() {
   };
   const toggle = async (s: ScheduleView) => {
     setBusy(s.id);
-    try { await withVerify(() => api.scheduleSave(s.id, { name: s.name, cron: s.cron, tz: s.tz, hosts: s.hosts, command: s.command, enabled: !s.enabled })); load(); } catch (e) { if (!(e instanceof VerifyCancelled)) fail(e); } finally { setBusy(""); }
+    try { await withVerify(() => api.scheduleSave(s.id, { name: s.name, cron: s.cron, tz: s.tz, hosts: s.hosts, command: s.command, timeoutSec: s.timeoutSec, enabled: !s.enabled })); load(); } catch (e) { if (!(e instanceof VerifyCancelled)) fail(e); } finally { setBusy(""); }
   };
   const prior = (s: ScheduleView) => s.prior === "ok" ? <span className="badge ok"><Check />{t("已预先批准")}</span>
     : s.prior === "needed" ? <span className="badge warn">{t("每次等人批准")}</span>

@@ -416,6 +416,8 @@ export const api = {
   appConfigure: (b: { host: string; instance: string; params?: Record<string, string>; secrets?: Record<string, string>; ai?: AIConfig; preview?: boolean }) => call<AppPlanResult>("POST", "/apps/configure", b),
   dnsLookup: (name: string) => call<{ addrs: string[] }>("POST", "/dns", { name }),
   appExpose: (b: AppExposeBody) => call<{ check?: AppExposeCheck; request?: Req }>("POST", "/apps/expose", b),
+  /** 应用备份：查看、渲染命令、马上备份、删除、恢复（和服务端的 appBackupBody 对应）。 */
+  appBackup: (b: AppBackupBody) => call<{ check?: AppBackupCheck; command?: string; timeoutSec?: number; level?: Level; steps?: PlanStepView[]; request?: Req }>("POST", "/apps/backup", b),
   appMigrate: (b: AppMigrateBody) => call<{ check?: AppMigrateCheck; request?: Req }>("POST", "/apps/migrate", b),
   /** 一键把 Agent 接到 Hostower 的 MCP 入口（或断开）；预览不签发令牌。 */
   appMCP: (b: { host: string; instance: string; days?: number; disconnect?: boolean; preview?: boolean }) => call<AppPlanResult>("POST", "/apps/mcp", b),
@@ -703,6 +705,17 @@ export interface AppMigrateCheck {
   blockers: string[]; warnings: string[];
   level?: Level; steps?: { title: string; host: string; command: string; undo?: string; level: Level }[];
 }
+export interface PlanStepView { title: string; host: string; command: string; undo?: string; level: Level }
+export interface AppBackupBody {
+  host: string; instance: string; mode: "check" | "command" | "run" | "delete" | "preview" | "restore";
+  items?: string[]; keep?: number; pause?: boolean; backup?: string; withVersion?: boolean;
+}
+/** 主机上的一份备份；before 表示它是恢复之前自动另存的。 */
+export interface AppBackupItem { name: string; path: string; at: string; bytes: number; before?: boolean; items: string[]; version?: string }
+export interface AppBackupCheck {
+  app: string; version: string; items: MigrateItem[]; hostMounts: string[]; anon: number; skipped: string[]; backups: AppBackupItem[]; freeKB: number;
+  schedule?: ScheduleView & { spec: { items: string[]; keep: number; pause: boolean } };
+}
 /** 用另一台主机的域名公开一个应用：检查和预览的结果（和服务端的 exposeView 对应）。 */
 export interface AppExposeCheck {
   tunnel: string; via: "wireguard" | "tailscale"; port: number; bind: string; server: string; sni: boolean; url: string;
@@ -807,7 +820,7 @@ export interface NetworkView {
 export interface AuditForwardView { kind: "" | "syslog" | "webhook" | string; proto: string; addr: string; url: string; hasToken: boolean; pending: number; lastOk: string; lastError: string; lastErrorAt: string }
 
 /** 定时任务。cron、tz、hosts、command 是它的内容；预先批准绑定到 digest。 */
-export interface ScheduleBody { name: string; cron: string; tz: string; hosts: string[]; command: string; enabled: boolean }
+export interface ScheduleBody { name: string; cron: string; tz: string; hosts: string[]; command: string; enabled: boolean; timeoutSec?: number }
 export interface ScheduleApproval { digest: string; by: string; byId: string; at: string; devBypass?: boolean }
 export type SSHCertAction = "enable" | "disable" | "dropkey" | "restorekey";
 

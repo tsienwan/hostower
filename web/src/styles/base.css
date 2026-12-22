@@ -286,6 +286,7 @@ button.tag:hover, a.tag:hover { color: var(--text); border-color: var(--border-s
 .mig-list { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 8px; }
 .mig-list > * { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--border); min-width: 0; }
 .mig-list > *:last-child { border-bottom: 0; }
+.mig-list > .check { display: flex; width: auto; }
 .mig-list .path { min-width: 0; overflow-wrap: anywhere; }
 .host-row:hover, .host-row.active { background: var(--hover); }
 .host-row.active { box-shadow: inset 2px 0 0 var(--accent); }

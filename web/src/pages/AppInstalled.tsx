@@ -1,13 +1,14 @@
 // “已安装”这一栏：各主机上的实例、启停更新卸载、自动更新，以及容器页也用的卸载和配置对话框。
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowRightLeft, ArrowUpCircle, Bot, Box, Ellipsis, Eye, Package, Play, RefreshCw, RotateCw, Search, ExternalLink, Globe, KeyRound, Link2, Plug, Rocket, Settings2, ShieldCheck, Square, Trash2, TriangleAlert } from "lucide-react";
+import { ArrowRightLeft, ArrowUpCircle, Bot, Box, DatabaseBackup, Ellipsis, Eye, Package, Play, RefreshCw, RotateCw, Search, ExternalLink, Globe, KeyRound, Link2, Plug, Rocket, Settings2, ShieldCheck, Square, Trash2, TriangleAlert } from "lucide-react";
 import { api, isCliApp, type Req, type AIConfig, type AppAutoStatus, type AppActionName, type AppInstalled, type AppItem, type AppPlanResult, type HostApps, type Preview } from "../api";
 import { fail, toast, useRequestFinished, useStore } from "../store";
 import { Empty, Modal, ago, stamp } from "../ui";
 import { VerifyCancelled, withVerify } from "../verify";
 import { Select } from "../controls";
 import { PreviewPanel } from "../shared";
+import { AppBackupDialog } from "./AppBackup";
 import { AppMigrateDialog } from "./AppMigrate";
 import { AppExposeDialog } from "./AppExpose";
 import { cached, remember } from "../cache";
@@ -56,6 +57,7 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
   const [paneling, setPaneling] = useState<string | null>(null);
   const [siting, setSiting] = useState<{ host: string; port: number } | null>(null);
   const [migrating, setMigrating] = useState<string | null>(null);
+  const [backing, setBacking] = useState<string | null>(null);
   const [exposing, setExposing] = useState<string | null>(null);
   const [mcping, setMcping] = useState<string | null>(null);
   const [sp, setSp] = useSearchParams();
@@ -244,6 +246,7 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
                             r.known && app?.ai?.login && { icon: <KeyRound />, label: t("订阅登录"), onClick: () => nav(loginLink(r.host, r.app, r.instance)) },
                             r.type === "compose" && r.params?.port && { icon: <Globe />, label: t("用域名访问（反向代理）"), onClick: () => setSiting({ host: r.host, port: Number(r.params!.port) }) },
                             r.known && r.type === "compose" && !r.movedTo && hosts.length > 1 && panelEntry(r) && app?.params?.some((p) => p.type === "bind") && { icon: <Globe />, label: t("用另一台主机的域名公开"), onClick: () => setExposing(r.key) },
+                            r.type === "compose" && !r.movedTo && { icon: <DatabaseBackup />, label: t("备份和恢复"), onClick: () => setBacking(r.key) },
                             r.type === "compose" && !r.movedTo && hosts.length > 1 && { icon: <ArrowRightLeft />, label: t("迁移到另一台主机"), onClick: () => setMigrating(r.key) },
                             r.type === "compose" && { icon: <Box />, label: t("在容器页查看"), onClick: () => nav(`/containers?host=${encodeURIComponent(r.host)}`) },
                             { icon: <Trash2 />, label: t("卸载"), danger: true, onClick: () => ask("uninstall", [r.key]) },
@@ -261,6 +264,7 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
       {sso && <SSODialog host={sso.host} instance={sso.instance} onClose={() => setSSO(null)} />}
       {paneled && <AppPanelDialog row={paneled} title={ts(byName.get(paneled.app)?.title) || paneled.app} onClose={() => setPaneling(null)} onSaved={load} />}
       {(() => { const m = rows.find((r) => r.key === exposing); return m ? <AppExposeDialog host={m.host} instance={m.instance} title={ts(byName.get(m.app)?.title) || m.app} onClose={() => setExposing(null)} /> : null; })()}
+      {(() => { const m = rows.find((r) => r.key === backing); return m ? <AppBackupDialog host={m.host} instance={m.instance} title={ts(byName.get(m.app)?.title) || m.app} onClose={() => setBacking(null)} /> : null; })()}
       {(() => { const m = rows.find((r) => r.key === migrating); return m ? <AppMigrateDialog host={m.host} instance={m.instance} title={ts(byName.get(m.app)?.title) || m.app} onClose={() => setMigrating(null)} /> : null; })()}
       {(() => { const m = rows.find((r) => r.key === mcping); return m ? <AppMCPDialog host={m.host} instance={m.instance} app={byName.get(m.app)} onClose={() => setMcping(null)} /> : null; })()}
       {siting && <AppSiteDialog host={siting.host} port={siting.port} onClose={() => setSiting(null)} />}

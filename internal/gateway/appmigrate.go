@@ -107,6 +107,34 @@ func splitSSHAddr(s string) (string, int, error) {
 	return host, port, nil
 }
 
+// composeInstance 从主机上的记录里找一个容器应用的实例，连同它的容器名。迁移和备份都从这里开始。
+func (s *Server) composeInstance(ctx context.Context, a kernel.Actor, host, instance string) (*installedView, []string, error) {
+	var inst *installedView
+	for _, ha := range s.installedRecords(ctx, a, []string{host}) {
+		if ha.Error != "" {
+			return nil, nil, errors.New(ha.Host + "：" + ha.Error)
+		}
+		for i := range ha.Installed {
+			if ha.Installed[i].Instance == instance {
+				inst = &ha.Installed[i]
+			}
+		}
+	}
+	switch {
+	case inst == nil:
+		return nil, nil, errors.New(host + " 上没有实例 " + instance)
+	case inst.Type != apps.TypeCompose:
+		return nil, nil, errors.New("只有容器应用能迁移和备份")
+	case inst.MovedTo != "":
+		return nil, nil, errors.New("这个实例已经迁到 " + inst.MovedTo + " 了")
+	}
+	names := make([]string, len(inst.Containers))
+	for i, c := range inst.Containers {
+		names[i] = c.Name
+	}
+	return inst, names, nil
+}
+
 // planMigrate 检查两台主机，算出这次迁移能不能做、要提醒什么；mode 不是 check 时还渲染出步骤。
 func (s *Server) planMigrate(ctx context.Context, a kernel.Actor, in appMigrateBody) (*migrateView, *kernel.PlanSpec, error) {
 	if !apps.InstanceRe.MatchString(in.Instance) {
@@ -124,28 +152,9 @@ func (s *Server) planMigrate(ctx context.Context, a kernel.Actor, in appMigrateB
 		return nil, nil, errors.New("主机 " + in.To + " 不存在")
 	}
 	// 实例是什么应用、有哪些容器，以旧主机上的记录为准。
-	var inst *installedView
-	for _, ha := range s.installedRecords(ctx, a, []string{in.From}) {
-		if ha.Error != "" {
-			return nil, nil, errors.New(ha.Host + "：" + ha.Error)
-		}
-		for i := range ha.Installed {
-			if ha.Installed[i].Instance == in.Instance {
-				inst = &ha.Installed[i]
-			}
-		}
-	}
-	switch {
-	case inst == nil:
-		return nil, nil, errors.New(in.From + " 上没有实例 " + in.Instance)
-	case inst.Type != apps.TypeCompose:
-		return nil, nil, errors.New("只有容器应用能迁移")
-	case inst.MovedTo != "":
-		return nil, nil, errors.New("这个实例已经迁到 " + inst.MovedTo + " 了")
-	}
-	names := make([]string, len(inst.Containers))
-	for i, c := range inst.Containers {
-		names[i] = c.Name
+	inst, names, err := s.composeInstance(ctx, a, in.From, in.Instance)
+	if err != nil {
+		return nil, nil, err
 	}
 	cmd, err := apps.MigrateSourceCommand(in.Instance, names)
 	if err != nil {

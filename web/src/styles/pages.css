@@ -593,3 +593,12 @@
   .host-switch { max-width: calc(100vw - 150px); height: 32px; }
   .host-switch-pop .listbox-item { min-height: 42px; }
 }
+
+/* 应用备份 */
+.bak-list > * { flex-wrap: wrap; }
+.bak-when { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 13px; }
+.bak-when .muted { font-size: 12px; overflow-wrap: anywhere; }
+.bak-opts { display: flex; flex-direction: column; gap: 4px; }
+.bak-opts .hint { padding-left: 23px; }
+.bak-sched { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 560px) { .bak-sched { grid-template-columns: repeat(2, minmax(0, 1fr)); } .bak-sched > :first-child { grid-column: 1 / -1; } }

@@ -446,6 +446,18 @@ Container-Apps aus dem App-Store funktionieren genauso: Über der Liste „Insta
 
 In der Liste „Images“ auf der Containerseite ist jedes Image als „In Verwendung“ (gefolgt von den Containern, die es nutzen, laufend oder gestoppt) oder „Unbenutzt“ markiert. Auf „Alle unbenutzten auswählen“ klicken oder nach „Unbenutzt“ filtern und einzeln ankreuzen, dann „Löschen“: Die gewählten Images werden zu einem einzigen `docker rmi`-Befehl, als eine Anfrage eingereicht und erst nach Freigabe ausgeführt. Verwendete Images lassen sich nicht ankreuzen, ihr Löschknopf ist deaktiviert; zuerst die Container löschen, die sie nutzen. Selbst bei einer Fehleinschätzung lehnt Docker das Löschen eines noch referenzierten Images selbst ab.
 
+### Wie sichere ich die Daten einer App, und wie stelle ich sie wieder her?
+
+Unter „Apps → Installiert“ gibt es im Mehr-Menü einer Container-App „Sichern und wiederherstellen“.
+
+- **Sicherung**: packt die gewählten Volumes und die Dateien im App-Ordner in ein Archiv, das auf dem Host der App unter `~/.hostower/app-backups/<Instanz>/` bleibt. Standardmäßig wird die App dabei angehalten, damit Datenbankdateien stimmig bleiben, und läuft danach von selbst weiter. Sofort sichern oder täglich, wöchentlich oder monatlich, wobei nur die letzten Sicherungen bleiben.
+- **Eine geplante Sicherung** ist eine gewöhnliche geplante Aufgabe: Beim Speichern bestätigen Sie einmal Ihre Identität, danach läuft sie pünktlich; sie steht auch auf der Seite „Zeitpläne“. Kommen durch ein App-Update Volumes hinzu oder fallen weg, schlägt die Sicherung fehl und bittet um erneutes Speichern, statt stillschweigend etwas auszulassen.
+- **Wiederherstellung**: hält die App an, sichert die jetzigen Daten, setzt die Daten der Sicherung ein und startet die App. Schlägt ein Schritt fehl, wird der vorherige Zustand wiederhergestellt. Nach einem misslungenen Update lässt sich auch „Auch die damalige Version und ihre Einstellungen zurückholen“ ankreuzen.
+
+Nicht enthalten: die Geheimnisse der App (`.env`), in den Container eingehängte Host-Ordner und anonyme Volumes. Beim Deinstallieren einer App bleiben ihre Sicherungen erhalten.
+
+Die Sicherungen liegen auf demselben Host wie die App und schützen vor versehentlichem Löschen und misslungenen Upgrades. Gegen den Ausfall des Hosts hilft nur, sie herunterzuladen oder anderswohin zu kopieren (über 100 MB geht das nicht über die Seite; nehmen Sie `scp`).
+
 ### Wie verschiebe ich eine App samt Daten auf einen anderen Host?
 
 Unter „Apps → Installiert“ hat jede Container-App die Schaltfläche „Auf einen anderen Host migrieren“. Wählen Sie den neuen Host; Hostower prüft zuerst beide Hosts nur lesend und zeigt dann ein Bestätigungsblatt:

@@ -111,6 +111,14 @@ func MigrateSourceCommand(inst string, containers []string) (string, error) {
 			return "", errors.New("容器名不合法")
 		}
 	}
+	return appDataCommand(inst, containers) +
+		"echo '== arch'; uname -m; echo '== user'; id -un; " +
+		"echo '== hostkey'; cat /etc/ssh/ssh_host_ed25519_key.pub; " +
+		"echo '== ip'; curl -4 -s -m 8 https://www.cloudflare.com/cdn-cgi/trace 2>/dev/null | grep '^ip='; echo '== end'", nil
+}
+
+// appDataCommand 是查清一个容器应用有哪些数据的只读命令：迁移和备份共用。名字由调用方校验过。
+func appDataCommand(inst string, containers []string) string {
 	dir := instanceDir(inst)
 	c := "echo '== compose'; cat " + dir + "/compose.yaml; echo; echo '== images'; "
 	if len(containers) > 0 {
@@ -121,15 +129,11 @@ func MigrateSourceCommand(inst string, containers []string) (string, error) {
 			c += "docker diff " + n + " 2>/dev/null | head -n 400; "
 		}
 	}
-	c += "echo '== digests'; docker image ls --no-trunc --digests --format '{{.ID}} {{.Repository}}@{{.Digest}}'; " +
+	return c + "echo '== digests'; docker image ls --no-trunc --digests --format '{{.ID}} {{.Repository}}@{{.Digest}}'; " +
 		"echo '== home'; echo \"$HOME\"; " +
 		"echo '== sizes'; docker system df -v --format '{{range .Volumes}}{{.Name}} {{.Size}}{{println}}{{end}}' 2>/dev/null; " +
 		"echo '== entries'; ls -A1 " + dir + "; " +
-		"echo '== du'; du -sh " + dir + "/* " + dir + "/.[!.]* 2>/dev/null; " +
-		"echo '== arch'; uname -m; echo '== user'; id -un; " +
-		"echo '== hostkey'; cat /etc/ssh/ssh_host_ed25519_key.pub; " +
-		"echo '== ip'; curl -4 -s -m 8 https://www.cloudflare.com/cdn-cgi/trace 2>/dev/null | grep '^ip='; echo '== end'"
-	return c, nil
+		"echo '== du'; du -sh " + dir + "/* " + dir + "/.[!.]* 2>/dev/null; "
 }
 
 // sections 把“== 名字”分段的输出拆开。
@@ -164,14 +168,38 @@ func ParseMigrateSource(inst, out string) (*MigrateSource, error) {
 	if _, ok := secs["end"]; !ok {
 		return nil, errors.New("旧主机上的检查没有跑完")
 	}
-	src := &MigrateSource{Compose: strings.TrimRight(strings.Join(secs["compose"], "\n"), "\n") + "\n", HostMounts: []string{}, Items: []MigrateItem{}, Mounts: []MigrateMount{}}
-	if strings.TrimSpace(src.Compose) == "" || strings.Contains(src.Compose, "No such file") {
-		return nil, errors.New("旧主机上读不到这个应用的 compose.yaml")
+	src, err := parseAppData(inst, secs)
+	if err != nil {
+		return nil, err
 	}
 	for _, line := range strings.Split(src.Compose, "\n") {
 		if strings.TrimSpace(line) == heredocTag {
 			return nil, errors.New("这个应用的 compose.yaml 里有一行和面板用的分隔标记相同，没法迁移")
 		}
+	}
+	if len(src.Images) == 0 {
+		return nil, errors.New("旧主机上没有找到这个应用的容器，没法确定它用的是哪些镜像")
+	}
+	if src.Arch = first(secs["arch"]); !migrateArchRe.MatchString(src.Arch) {
+		return nil, errors.New("读不出旧主机的处理器架构")
+	}
+	if src.User = first(secs["user"]); !migrateUserRe.MatchString(src.User) {
+		return nil, errors.New("读不出旧主机上执行命令的账号")
+	}
+	if f := strings.Fields(first(secs["hostkey"])); len(f) >= 2 && hostKeyRe.MatchString(f[0]+" "+f[1]) {
+		src.HostKey = f[0] + " " + f[1]
+	}
+	if ip := net.ParseIP(strings.TrimPrefix(first(secs["ip"]), "ip=")); ip != nil && ip.To4() != nil {
+		src.IP = ip.String()
+	}
+	return src, nil
+}
+
+// parseAppData 解析 appDataCommand 的输出。
+func parseAppData(inst string, secs map[string][]string) (*MigrateSource, error) {
+	src := &MigrateSource{Compose: strings.TrimRight(strings.Join(secs["compose"], "\n"), "\n") + "\n", HostMounts: []string{}, Items: []MigrateItem{}, Mounts: []MigrateMount{}}
+	if strings.TrimSpace(src.Compose) == "" || strings.Contains(src.Compose, "No such file") {
+		return nil, errors.New("主机上读不到这个应用的 compose.yaml")
 	}
 	// 镜像编号 → 能按摘要拉取的地址。
 	pulls := map[string][]string{}
@@ -197,9 +225,6 @@ func ParseMigrateSource(inst, out string) (*MigrateSource, error) {
 			}
 		}
 		src.Images = append(src.Images, img)
-	}
-	if len(src.Images) == 0 {
-		return nil, errors.New("旧主机上没有找到这个应用的容器，没法确定它用的是哪些镜像")
 	}
 	sizes := map[string]string{}
 	for _, line := range secs["sizes"] {
@@ -280,18 +305,6 @@ func ParseMigrateSource(inst, out string) (*MigrateSource, error) {
 		default:
 			src.Items = append(src.Items, MigrateItem{Kind: "path", Name: e, Size: sizes["path:"+e]})
 		}
-	}
-	if src.Arch = first(secs["arch"]); !migrateArchRe.MatchString(src.Arch) {
-		return nil, errors.New("读不出旧主机的处理器架构")
-	}
-	if src.User = first(secs["user"]); !migrateUserRe.MatchString(src.User) {
-		return nil, errors.New("读不出旧主机上执行命令的账号")
-	}
-	if f := strings.Fields(first(secs["hostkey"])); len(f) >= 2 && hostKeyRe.MatchString(f[0]+" "+f[1]) {
-		src.HostKey = f[0] + " " + f[1]
-	}
-	if ip := net.ParseIP(strings.TrimPrefix(first(secs["ip"]), "ip=")); ip != nil && ip.To4() != nil {
-		src.IP = ip.String()
 	}
 	return src, nil
 }
@@ -534,16 +547,8 @@ func (m *Migration) check() error {
 
 func (m *Migration) hasData() bool { return len(m.Volumes)+len(m.Paths) > 0 }
 
-// mounts 拼出借来打包、解包的临时容器的挂载参数：数据卷挂在 /m/vol/<名字>，应用目录里的条目挂在 /m/dir/<名字>。
 func (m *Migration) mounts(mode string) string {
-	var b strings.Builder
-	for _, v := range m.Volumes {
-		b.WriteString(" -v " + v + ":/m/vol/" + v + mode)
-	}
-	for _, p := range m.Paths {
-		b.WriteString(` -v "$HOME/.hostower/apps/` + m.Rec.Instance + "/" + p + ":/m/dir/" + p + mode + `"`)
-	}
-	return b.String()
+	return dataMounts(m.Rec.Instance, m.Volumes, m.Paths, mode)
 }
 
 // sumScript 在临时容器里给选中的数据算一个校验值：每个文件的 SHA-256，按路径排序后再算一次。两边一样才算搬对了。

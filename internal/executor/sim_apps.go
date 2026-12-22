@@ -21,6 +21,7 @@ type simApp struct {
 	stopped  bool
 	// migrating 表示这是迁移过来、还没收尾的实例（真机上是应用目录里的 .migrating 标记）。
 	migrating bool
+	backups   []simBackup
 }
 
 var (
@@ -62,6 +63,9 @@ func (sh *simHost) appMap() map[string]*simApp {
 // appCommand 处理应用市场生成的命令；不是这类命令时 ok 为 false。
 func (s *Sim) appCommand(h inventory.Host, sh *simHost, cmd string) (lines []string, code int, ok bool) {
 	if lines, code, ok := s.migrateCommand(h, sh, cmd); ok {
+		return lines, code, true
+	}
+	if lines, code, ok := sh.backupCommand(cmd); ok {
 		return lines, code, true
 	}
 	switch {

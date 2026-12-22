@@ -446,6 +446,18 @@ Les applications conteneurs de la boutique fonctionnent de la même façon : la 
 
 Dans la liste « Images » de la page Conteneurs, chaque image est marquée « Utilisée » (suivie des conteneurs qui l'utilisent, en cours ou arrêtés) ou « Inutilisée ». Cliquez sur « Sélectionner les inutilisées », ou filtrez sur « Inutilisée » et cochez une à une, puis cliquez sur « Supprimer » : les images choisies forment une seule commande `docker rmi`, soumise comme une seule demande et exécutée seulement après approbation. Les images utilisées ne peuvent pas être cochées et leur bouton de suppression est désactivé ; supprimez d'abord les conteneurs qui les utilisent. Même en cas d'erreur d'appréciation, Docker refuse lui-même de supprimer une image encore référencée par un conteneur.
 
+### Comment sauvegarder les données d'une application et les restaurer en cas de problème ?
+
+Dans « Applications → Installées », le menu « plus » d'une application en conteneur propose « Sauvegarde et restauration ».
+
+- **Sauvegarde** : regroupe les volumes choisis et les fichiers du dossier de l'application dans une archive gardée sur son propre hôte, dans `~/.hostower/app-backups/<instance>/`. Par défaut l'application est mise en pause pendant la copie, pour que les fichiers de base de données restent cohérents, puis reprend seule. Lancez-la tout de suite, ou chaque jour, semaine ou mois, en ne gardant que les dernières.
+- **Une sauvegarde planifiée** est une tâche planifiée ordinaire : vous vérifiez votre identité une fois à l'enregistrement, puis elle s'exécute à l'heure ; elle apparaît aussi sur la page « Planification ». Si une mise à jour ajoute ou retire des volumes, la sauvegarde échoue et demande à être réenregistrée au lieu d'oublier quelque chose en silence.
+- **Restauration** : arrête l'application, enregistre les données actuelles, remet celles de la sauvegarde et redémarre. Si une étape échoue, tout revient à l'état d'avant. Après une mise à jour ratée, vous pouvez aussi cocher « Revenir aussi à cette version et à ses réglages ».
+
+Non inclus : les secrets de l'application (`.env`), les dossiers de l'hôte montés dans le conteneur et les volumes anonymes. Désinstaller une application ne supprime pas ses sauvegardes.
+
+Les sauvegardes sont sur le même hôte que l'application : elles protègent des suppressions accidentelles et des mises à jour ratées. Pour survivre à la perte de l'hôte, téléchargez-les ou copiez-les ailleurs (au-delà de 100 Mo, le téléchargement depuis la page n'est pas possible ; utilisez `scp`).
+
 ### Comment déplacer une application et ses données vers un autre hôte ?
 
 Dans « Applications → Installées », chaque application conteneurisée a un bouton « Migrer vers un autre hôte ». Choisissez le nouvel hôte : Hostower vérifie d'abord les deux hôtes en lecture seule, puis affiche une fiche de confirmation :

@@ -446,6 +446,18 @@ Container apps from the app store work the same way: the same “Delete the old 
 
 In the “Images” list on the Containers page, every image is marked “In use” (followed by the containers using it, running or stopped) or “Unused”. Click “Select all unused”, or filter by “Unused” and tick images one by one, then click “Delete”: the selected images become one `docker rmi` command submitted as a single request, which runs only after approval. Images in use can't be ticked and their delete button is disabled; delete the containers using them first. Even if something is misjudged, Docker itself refuses to delete an image a container still references.
 
+### How do I back up an app's data, and restore it when something breaks?
+
+Under "Apps → Installed", the more menu of a container app has "Back up and restore".
+
+- **Backup**: packs the volumes you select and the files in the app's folder into one archive, kept on the app's own host in `~/.hostower/app-backups/<instance>/`. The app is paused while packing by default so that database files stay consistent, and continues by itself. Back up right away, or every day, week or month, keeping only the latest few.
+- **A scheduled backup** is an ordinary scheduled task: you verify your identity once when saving it, and it then runs on time; it also shows on the "Schedules" page. If an app update adds or removes volumes, the backup fails and asks you to save it again rather than silently leaving something out.
+- **Restore**: stops the app, saves the current data, puts the backup's data in place and starts the app. If any step fails, everything goes back to how it was. After a bad update, you can also tick "Also bring back that version and its settings".
+
+Not included: the app's secrets (`.env`), host folders mounted into the container, and anonymous volumes. Uninstalling an app doesn't delete its backups.
+
+Backups live on the same host as the app, so they protect against accidental deletion and failed upgrades. To survive losing the host itself, download the backup or copy it elsewhere (over 100 MB can't be downloaded from the page; use `scp`).
+
 ### How do I move an app and its data to another host?
 
 Under "Apps → Installed", every container app has a "Migrate to another host" button. Pick the new host and Hostower first runs read-only checks on both hosts, then shows a confirmation sheet:

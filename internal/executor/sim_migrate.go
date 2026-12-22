@@ -47,11 +47,7 @@ func (s *Sim) migrateCommand(h inventory.Host, sh *simHost, cmd string) (lines [
 		if a == nil {
 			return []string{"== compose", "cat: compose.yaml: No such file or directory", "== end"}, 0, true
 		}
-		lines = []string{"== compose", "services:"}
-		for i, svc := range a.services {
-			lines = append(lines, "  "+svc+":", "    image: "+a.images[i], "    volumes:", "      - data:/data")
-		}
-		lines = append(lines, "volumes:", "  data: {}", "", "== images")
+		lines = append(append([]string{"== compose"}, a.composeText()...), "", "== images")
 		for _, img := range a.images {
 			lines = append(lines, img+" "+simImageID(img))
 		}
@@ -80,9 +76,12 @@ func (s *Sim) migrateCommand(h inventory.Host, sh *simHost, cmd string) (lines [
 			}
 			lines = append(lines, simImageID(img)+" "+repo+"@"+simImageID("digest "+img))
 		}
-		return append(lines, "== home", "/home/deploy", "== sizes", inst+"_data 1.3GB", "== entries", ".env", "app.json", "compose.yaml", "config",
-			"== du", "4.0K	/home/deploy/.hostower/apps/"+inst+"/app.json", "36K	/home/deploy/.hostower/apps/"+inst+"/config",
-			"== arch", "x86_64", "== user", "deploy", "== hostkey", simHostKey(h.Addr)+" root@"+h.Name, "== ip", "ip="+h.Addr, "== end"), 0, true
+		lines = append(lines, "== home", "/home/deploy", "== sizes", inst+"_data 1.3GB", "== entries", ".env", "app.json", "compose.yaml", "config",
+			"== du", "4.0K	/home/deploy/.hostower/apps/"+inst+"/app.json", "36K	/home/deploy/.hostower/apps/"+inst+"/config")
+		if strings.Contains(cmd, "echo '== files'") {
+			return append(lines, a.backupSections(sh, inst)...), 0, true
+		}
+		return append(lines, "== arch", "x86_64", "== user", "deploy", "== hostkey", simHostKey(h.Addr)+" root@"+h.Name, "== ip", "ip="+h.Addr, "== end"), 0, true
 
 	case simMigDstRe.MatchString(cmd):
 		inst := simMigDstRe.FindStringSubmatch(cmd)[1]
