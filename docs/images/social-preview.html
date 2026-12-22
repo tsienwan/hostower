@@ -1,0 +1,86 @@
+<!doctype html>
+<!-- GitHub 分享图的排版源文件，成图是同目录的 social-preview.png（1280×640）。
+     改完字以后，在仓库根目录用无头 Chrome 重新截图（先在 web/ 下 npm install，字体从那里取）：
+     chrome - -headless=new - -hide-scrollbars - -allow-file-access-from-files - -window-size=1280,640
+            - -screenshot=<绝对路径>/social-preview.png file:///<绝对路径>/social-preview.html
+     协作图照着 Agent 协作页画，主机名都是示例；图标直接引用应用目录和网页里的文件。
+     （注释里不能出现两个连着的减号，所以上面拆开写了，用的时候合起来。） -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hostower social preview</title>
+<style>
+@font-face { font-family: "Inter"; src: url("../../web/node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2"); font-weight: 100 900; }
+@font-face { font-family: "Geist Mono"; src: url("../../web/node_modules/@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2"); font-weight: 100 900; }
+:root { color-scheme: dark; }
+* { margin: 0; box-sizing: border-box; }
+body { width: 1280px; height: 640px; overflow: hidden; position: relative; background: #05070c; color: #f5f5f7; font-family: "Inter", sans-serif; }
+.scene { position: absolute; inset: 0; }
+.copy { position: absolute; left: 430px; top: 56px; white-space: nowrap; }
+.name { font-size: 32px; font-weight: 700; letter-spacing: -0.6px; }
+h1 { margin-top: 22px; font-size: 62px; line-height: 1.1; font-weight: 750; letter-spacing: -2.5px; }
+h1 em { font-style: normal; color: #ffd60a; }
+p { margin-top: 14px; font-size: 24px; line-height: 1.4; color: #b4bccb; letter-spacing: -0.3px; }
+.url { position: absolute; left: 430px; bottom: 28px; font-size: 20px; font-weight: 550; color: #e4edfb; }
+.an { font: 650 20px "Inter", sans-serif; fill: #f5f5f7; letter-spacing: -0.3px; }
+.hn { font: 600 17px "Geist Mono", monospace; fill: #f5f5f7; }
+.st { font: 600 15px "Inter", sans-serif; }
+</style>
+</head>
+<body>
+<svg class="scene" viewBox="0 0 1280 640" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05070c"/><stop offset=".82" stop-color="#0c1830"/><stop offset="1" stop-color="#10264a"/></linearGradient>
+    <radialGradient id="glow" cx="186" cy="176" r="270" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffd60a" stop-opacity=".42"/><stop offset=".35" stop-color="#ffd60a" stop-opacity=".12"/><stop offset="1" stop-color="#ffd60a" stop-opacity="0"/></radialGradient>
+    <linearGradient id="spill" x1="226" y1="0" x2="440" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffe15a" stop-opacity=".5"/><stop offset=".5" stop-color="#ffd60a" stop-opacity=".2"/><stop offset="1" stop-color="#ffd60a" stop-opacity="0"/></linearGradient>
+    <filter id="wide" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="13"/></filter>
+    <linearGradient id="wc" x1="230" y1="0" x2="430" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffe15a"/><stop offset=".35" stop-color="#ffd60a"/><stop offset="1" stop-color="#e08762"/></linearGradient>
+    <linearGradient id="wx" x1="230" y1="0" x2="430" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffe15a"/><stop offset=".35" stop-color="#ffd60a"/><stop offset="1" stop-color="#19b38d"/></linearGradient>
+    <linearGradient id="tower" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#b9c3d4"/><stop offset=".45" stop-color="#f0f2f6"/><stop offset="1" stop-color="#ffffff"/></linearGradient>
+    <linearGradient id="lamp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6bd"/><stop offset="1" stop-color="#ffcc00"/></linearGradient>
+    <filter id="soft" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="6"/></filter>
+  </defs>
+  <rect width="1280" height="640" fill="url(#sky)"/>
+  <g fill="#fff"><circle cx="54" cy="66" r="1.5" opacity=".5"/><circle cx="318" cy="52" r="1.5" opacity=".5"/><circle cx="372" cy="122" r="1.2" opacity=".4"/><circle cx="742" cy="46" r="1.6" opacity=".55"/><circle cx="884" cy="84" r="1.2" opacity=".4"/><circle cx="1010" cy="40" r="1.4" opacity=".5"/><circle cx="1150" cy="78" r="1.7" opacity=".55"/><circle cx="1236" cy="34" r="1.3" opacity=".45"/><circle cx="1248" cy="236" r="1.3" opacity=".35"/><circle cx="48" cy="330" r="1.3" opacity=".35"/></g>
+  <circle cx="186" cy="176" r="270" fill="url(#glow)"/>
+  <!-- 灯室射出的光就是连线：先到助手，再到各台主机 -->
+  <path d="M226 164C322 164 338 322 430 322V460C338 460 322 188 226 188z" fill="url(#spill)" filter="url(#wide)"/>
+  <g fill="none" stroke-linecap="round">
+    <path d="M230 176C322 176 338 346 430 346" stroke="url(#wc)" stroke-width="22" opacity=".34" filter="url(#soft)"/><path d="M230 176C322 176 338 346 430 346" stroke="url(#wc)" stroke-width="4.5"/>
+    <path d="M230 176C322 176 338 436 430 436" stroke="url(#wx)" stroke-width="22" opacity=".34" filter="url(#soft)"/><path d="M230 176C322 176 338 436 430 436" stroke="url(#wx)" stroke-width="4.5"/>
+    <path d="M636 436C760 436 760 365 884 365" stroke="#19b38d" stroke-width="1.5" opacity=".38"/>
+    <path d="M636 346C760 346 760 417 884 417" stroke="#e08762" stroke-width="1.5" opacity=".38"/>
+    <path d="M636 346C760 346 760 469 884 469" stroke="#e08762" stroke-width="1.5" opacity=".38"/>
+    <path d="M636 436C760 436 760 469 884 469" stroke="#19b38d" stroke-width="1.5" opacity=".38"/>
+    <path d="M636 346C760 346 760 313 884 313" stroke="#e08762" stroke-width="11" opacity=".3" filter="url(#soft)"/><path d="M636 346C760 346 760 313 884 313" stroke="#e08762" stroke-width="3"/>
+    <path d="M636 436C760 436 760 313 884 313" stroke="#19b38d" stroke-width="11" opacity=".3" filter="url(#soft)"/><path d="M636 436C760 436 760 313 884 313" stroke="#19b38d" stroke-width="3"/>
+    <path d="M636 346C760 346 760 365 884 365" stroke="#e08762" stroke-width="11" opacity=".3" filter="url(#soft)"/><path d="M636 346C760 346 760 365 884 365" stroke="#e08762" stroke-width="3"/>
+    <path d="M636 436C760 436 760 417 884 417" stroke="#19b38d" stroke-width="11" opacity=".3" filter="url(#soft)"/><path d="M636 436C760 436 760 417 884 417" stroke="#19b38d" stroke-width="3"/>
+  </g>
+  <rect x="430" y="316" width="206" height="60" rx="30" fill="#101624" stroke="#e08762" stroke-opacity=".8" stroke-width="1.6"/><circle cx="461" cy="346" r="23.4" fill="none" stroke="#e08762" stroke-width="2.2"/><circle cx="461" cy="346" r="20" fill="#fff"/><image href="../../internal/apps/catalog/icons/claude-code.svg" x="448.6" y="333.6" width="24.8" height="24.8"/><text x="496" y="353" class="an">Claude Code</text>
+  <rect x="430" y="406" width="206" height="60" rx="30" fill="#101624" stroke="#19b38d" stroke-opacity=".8" stroke-width="1.6"/><circle cx="461" cy="436" r="23.4" fill="none" stroke="#19b38d" stroke-width="2.2"/><circle cx="461" cy="436" r="20" fill="#fff"/><image href="../../internal/apps/catalog/icons/codex.svg" x="448.6" y="423.6" width="24.8" height="24.8"/><text x="496" y="443" class="an">Codex CLI</text>
+  <rect x="884" y="291" width="332" height="44" rx="14" fill="#0f1d33" stroke="#2997ff" stroke-opacity=".7" stroke-width="1.4"/><circle cx="884" cy="313" r="5" fill="#409cff" stroke="#0a1222" stroke-width="2.5"/><text x="904" y="319" class="hn">web-1</text><circle cx="1018" cy="313" r="14.4" fill="none" stroke="#e08762" stroke-width="2.2"/><circle cx="1018" cy="313" r="11" fill="#fff"/><image href="../../internal/apps/catalog/icons/claude-code.svg" x="1011.18" y="306.18" width="13.64" height="13.64"/><circle cx="1047" cy="313" r="14.4" fill="none" stroke="#19b38d" stroke-width="2.2"/><circle cx="1047" cy="313" r="11" fill="#fff"/><image href="../../internal/apps/catalog/icons/codex.svg" x="1040.18" y="306.18" width="13.64" height="13.64"/><rect x="1072" y="311" width="48" height="4" rx="2" fill="#fff" opacity=".14"/><rect x="1072" y="311" width="19.68" height="4" rx="2" fill="#30d158"/><text x="1200" y="319" class="st" fill="#409cff" text-anchor="end">Running</text>
+  <rect x="884" y="343" width="332" height="44" rx="14" fill="#0f1d33" stroke="#2997ff" stroke-opacity=".7" stroke-width="1.4"/><circle cx="884" cy="365" r="5" fill="#409cff" stroke="#0a1222" stroke-width="2.5"/><text x="904" y="371" class="hn">api-1</text><circle cx="1018" cy="365" r="14.4" fill="none" stroke="#e08762" stroke-width="2.2"/><circle cx="1018" cy="365" r="11" fill="#fff"/><image href="../../internal/apps/catalog/icons/claude-code.svg" x="1011.18" y="358.18" width="13.64" height="13.64"/><circle cx="1047" cy="365" r="11" fill="#fff"/><image href="../../internal/apps/catalog/icons/codex.svg" x="1040.18" y="358.18" width="13.64" height="13.64"/><rect x="1072" y="363" width="48" height="4" rx="2" fill="#fff" opacity=".14"/><rect x="1072" y="363" width="12.96" height="4" rx="2" fill="#30d158"/><text x="1200" y="371" class="st" fill="#409cff" text-anchor="end">Running</text>
+  <rect x="884" y="395" width="332" height="44" rx="14" fill="#0f1d33" stroke="#2997ff" stroke-opacity=".7" stroke-width="1.4"/><circle cx="884" cy="417" r="5" fill="#409cff" stroke="#0a1222" stroke-width="2.5"/><text x="904" y="423" class="hn">build-1</text><circle cx="1018" cy="417" r="11" fill="#fff"/><image href="../../internal/apps/catalog/icons/claude-code.svg" x="1011.18" y="410.18" width="13.64" height="13.64"/><circle cx="1047" cy="417" r="14.4" fill="none" stroke="#19b38d" stroke-width="2.2"/><circle cx="1047" cy="417" r="11" fill="#fff"/><image href="../../internal/apps/catalog/icons/codex.svg" x="1040.18" y="410.18" width="13.64" height="13.64"/><rect x="1072" y="415" width="48" height="4" rx="2" fill="#fff" opacity=".14"/><rect x="1072" y="415" width="14.88" height="4" rx="2" fill="#30d158"/><text x="1200" y="423" class="st" fill="#409cff" text-anchor="end">Running</text>
+  <rect x="884" y="447" width="332" height="44" rx="14" fill="#101624" stroke="#fff" stroke-opacity=".16" stroke-width="1.4"/><circle cx="884" cy="469" r="5" fill="#30d158" stroke="#0a1222" stroke-width="2.5"/><text x="904" y="475" class="hn">db-1</text><circle cx="1018" cy="469" r="11" fill="#fff"/><image href="../../internal/apps/catalog/icons/claude-code.svg" x="1011.18" y="462.18" width="13.64" height="13.64"/><circle cx="1047" cy="469" r="11" fill="#fff"/><image href="../../internal/apps/catalog/icons/codex.svg" x="1040.18" y="462.18" width="13.64" height="13.64"/><rect x="1072" y="467" width="48" height="4" rx="2" fill="#fff" opacity=".14"/><rect x="1072" y="467" width="10.56" height="4" rx="2" fill="#30d158"/><text x="1200" y="475" class="st" fill="#30d158" text-anchor="end">Online</text>
+  <!-- 后排海浪、灯塔、前排海浪 -->
+  <path d="M0 540q40-22 80 0t80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0V640H0z" fill="#12407e"/>
+  <g transform="translate(-34 48) scale(4.4)">
+    <path d="M40 39h20l8.75 90H31.25z" fill="url(#tower)"/>
+    <path d="M38.8 51.5h22.4l.95 9.5H37.9z" fill="#0a84ff"/><path d="M36.9 71h26.2l.95 9.5H35.95z" fill="#0a84ff"/>
+    <path d="M37 23.5 50 12.5l13 11z" fill="#f5f5f7" stroke="#f5f5f7" stroke-width="1.5" stroke-linejoin="round"/>
+    <circle cx="50" cy="10.4" r="2.1" fill="#f5f5f7"/>
+    <rect x="40" y="23.5" width="20" height="11" rx="1" fill="url(#lamp)"/>
+    <rect x="46" y="23.5" width="1" height="11" fill="#b07a00" opacity=".5"/><rect x="53" y="23.5" width="1" height="11" fill="#b07a00" opacity=".5"/>
+    <rect x="35.5" y="34" width="29" height="5" rx="2.5" fill="#f5f5f7"/>
+  </g>
+  <path d="M-50 566q45-26 90 0t90 0 90 0 90 0 90 0 90 0 90 0 90 0 90 0 90 0 90 0 90 0 90 0 90 0 90 0V640H-50z" fill="#0a62c4"/>
+</svg>
+<div class="copy">
+  <div class="name">Hostower</div>
+  <h1>AI agents ask. <em>You approve.</em></h1>
+  <p>Self-hosted server control with risk checks and a verifiable audit log.</p>
+</div>
+<div class="url">github.com/tsienwan/hostower</div>
+</body>
+</html>
