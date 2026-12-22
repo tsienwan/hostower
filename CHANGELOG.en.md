@@ -4,6 +4,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.29.0
+
+### New features
+
+- Aleph in the app catalog is updated to 0.3.0 and supports alternate URLs: the same Aleph can be opened at several addresses (say, one direct and one relayed through another machine). Fill in "Alternate URLs" in the install form or under "Edit settings", 10 at most. Each must be https and a subdomain of the public URL, and mistakes are reported before you submit. You log in once on each address; passkeys work on all of them. If you already run 0.2.0, update it under "Installed" and then add them.
+
 ## v0.28.0
 
 ### New features
