@@ -124,6 +124,10 @@ const dict: Record<string, string> = {
   "签发 MCP 令牌": "Jeton MCP émis",
   "吊销 MCP 令牌": "Jeton MCP révoqué",
   "更新失败已退回": "Échec de mise à jour, retour arrière",
+  "备份面板": "Sauvegarde du panneau",
+  "面板备份失败": "Échec de la sauvegarde du panneau",
+  "面板自动备份": "Sauvegarde automatique du panneau",
+  "恢复面板的备份": "Restauration du panneau",
 };
 
 export default dict;

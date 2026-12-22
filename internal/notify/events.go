@@ -38,6 +38,7 @@ var Events = []Event{
 	{"system.paused", "security", true},
 	{"secret.changed", "security", false},
 	{"system.update", "system", true},
+	{"system.backup", "system", true},
 }
 
 func knownEvent(key string) bool {

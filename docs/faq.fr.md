@@ -874,6 +874,22 @@ La carte **Maintenance** de l'**Aperçu** de l'hôte vérifie l'hôte avec une c
 
 Toutes ces actions exigent que le compte de connexion soit root ou ait sudo sans mot de passe. Chacune crée une demande, et l'approbation montre la commande exacte. Sur un hôte à sensibilité **élevée**, le niveau monte encore d'un cran.
 
+### Comment faire pour que le panneau se sauvegarde automatiquement ?
+
+Activez-le dans « Paramètres → Panneau → Sauvegarde automatique » : choisissez une phrase secrète (au moins 12 caractères), l'heure et le nombre de sauvegardes à garder, puis confirmez votre identité à l'enregistrement. Le panneau se sauvegarde ensuite chaque jour dans `panel-backups/` du répertoire de données et relit chaque fichier pour le vérifier. Vous pouvez aussi cliquer à tout moment sur « Sauvegarder maintenant ». Une sauvegarde contient la base de données, la clé maîtresse, l'audit et les enregistrements de terminal, dans le même format que `hostower backup` en ligne de commande.
+
+- **Notez la phrase secrète ailleurs que dans le panneau.** Le panneau la conserve chiffrée, ne s'en sert que pour créer les sauvegardes et ne l'affiche plus jamais. Si elle est perdue, les sauvegardes sont irrécupérables. Si vous la changez, les sauvegardes précédentes demandent toujours l'ancienne.
+- **Copiez vous-même les fichiers ailleurs.** Ils sont sur la même machine que le panneau et disparaissent avec elle. Ils contiennent la clé maîtresse et ne peuvent donc pas être téléchargés depuis la page web ; récupérez-les sur le serveur :
+
+```bash
+docker compose cp hostower:/data/panel-backups ./panel-backups      # installation en conteneur : dans le répertoire de compose.yaml
+sudo cp -r /var/lib/hostower/panel-backups ./                       # binaire lancé directement : indiquez votre répertoire de données
+```
+
+- **La restauration se fait en ligne de commande** avec `hostower restore` ; voir la question suivante.
+- En cas d'échec, une notification est envoyée (« Échec de la sauvegarde du panneau », abonnement par défaut) et la page des paramètres en indique la raison. Si l'espace libre est insuffisant, rien n'est écrit.
+- Si le panneau était arrêté à l'heure prévue, la sauvegarde est faite après le démarrage suivant. Seules les anciennes sauvegardes automatiques sont supprimées ; celles faites en ligne de commande ne sont pas touchées.
+
 ### Comment sauvegarder le panneau, ou le déplacer vers une autre machine ?
 
 Sur le serveur, lancez `hostower backup` et saisissez deux fois une phrase secrète à l'invite (10 caractères au minimum ; la saisie n'est pas affichée) :

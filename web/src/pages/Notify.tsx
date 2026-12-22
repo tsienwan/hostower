@@ -36,6 +36,7 @@ const eventNames: Record<string, [string, string]> = {
   "system.paused": ["紧急开关", "暂停、恢复执行，吊销所有会话"],
   "secret.changed": ["凭据改动", "SSH 凭据、镜像仓库、应用密钥的新增和删除"],
   "system.update": ["更新", "Hostower 更新完成、更新后没能启动，或因签名不对被拒绝"],
+  "system.backup": ["面板备份失败", "面板每天自动备份自己时没有成功"],
 };
 const groupNames: Record<string, string> = { approval: "审批", run: "执行", host: "主机", security: "安全", system: "系统" };
 

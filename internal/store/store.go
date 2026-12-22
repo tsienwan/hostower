@@ -335,6 +335,11 @@ CREATE TABLE backup_alerts (
 UPDATE notify_channels SET body = json_insert(body, '$.events[#]', 'backup.stale')
 WHERE json_type(body, '$.events') = 'array';
 `,
+	// v28：面板自动备份自己失败时提醒。已有的通知渠道加上这个新事件。
+	`
+UPDATE notify_channels SET body = json_insert(body, '$.events[#]', 'system.backup')
+WHERE json_type(body, '$.events') = 'array';
+`,
 }
 
 // SchemaVersion 是当前代码认识的结构版本。

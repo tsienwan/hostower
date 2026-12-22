@@ -874,6 +874,22 @@ The **Maintenance** card on the host's **Overview** checks the host with a read-
 
 All of these need the login account to be root or have passwordless sudo. Each creates a request, and the approval shows the exact command. On hosts with **High** sensitivity the level goes up one more step.
 
+### How do I make the panel back itself up automatically?
+
+Turn it on under "Settings → Panel → Automatic backup": set a passphrase (at least 12 characters), the time of day and how many backups to keep, and verify your identity once when saving. The panel then backs itself up every day to `panel-backups/` in the data directory and reads each file back to verify it. You can also click "Back up now" at any time. A backup contains the database, the master key, the audit log and terminal recordings, in the same file format as `hostower backup` on the command line.
+
+- **Keep the passphrase somewhere outside the panel.** The panel stores it encrypted, only uses it to make backups, and never shows it again. If it is lost, the backups can't be restored. If you change it, earlier backups still need the old one.
+- **Copy the files elsewhere yourself.** They are on the same machine as the panel and are lost with it. Backups contain the master key, so they can't be downloaded from the web page; get them on the server:
+
+```bash
+docker compose cp hostower:/data/panel-backups ./panel-backups      # container install: run in the directory with compose.yaml
+sudo cp -r /var/lib/hostower/panel-backups ./                       # running the binary directly: use your own data directory
+```
+
+- **Restore from the command line** with `hostower restore`; see the next question.
+- If an automatic backup fails, a notification is sent ("Panel backup failed", subscribed by default) and the settings page shows the reason. If there isn't enough free space, nothing is written.
+- If the panel was stopped at the scheduled time, it makes the backup after the next start. Only old automatic backups are pruned; files made on the command line are left alone.
+
 ### How do I back up the panel, or move it to another machine?
 
 On the server, run `hostower backup` and enter a passphrase twice when prompted (at least 10 characters; it is not echoed):

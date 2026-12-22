@@ -368,6 +368,9 @@ export const api = {
   saveOIDC: (c: OIDCConfig & { secret: string; clearSecret: boolean }) => call<OIDCView>("PUT", "/auth/oidc", c),
   auditArchive: () => call<AuditArchiveView>("GET", "/audit/archive"),
   setAuditArchive: (p: { maxRecords: number; keepDays: number }) => call<AuditArchiveView>("PUT", "/audit/archive", p),
+  panelBackup: () => call<PanelBackupView>("GET", "/panel/backup"),
+  setPanelBackup: (b: { enabled: boolean; at?: string; tz?: string; keep?: number; passphrase?: string }) => call<PanelBackupView>("PUT", "/panel/backup", b),
+  runPanelBackup: () => call<PanelBackupView>("POST", "/panel/backup/run"),
   runAuditArchive: () => call<{ checkpoint: AuditCheckpoint | null }>("POST", "/audit/archive/run"),
   retention: () => call<RetentionView>("GET", "/system/retention"),
   setRetention: (r: Retention) => call<RetentionView>("PUT", "/system/retention", r),
@@ -732,6 +735,12 @@ export interface AppExposeCheck {
 }
 export interface AppExposeBody { host: string; instance: string; entry: string; domain: string; mode: "check" | "preview" | "submit"; publicUrl?: boolean }
 export interface AppMigrateBody { from: string; instance: string; to: string; addr?: string; items?: string[]; secrets?: Record<string, string>; ack?: boolean; mode: "check" | "preview" | "submit" }
+/** 面板自动备份自己：设置、上一次的结果和已有的备份文件。 */
+export interface PanelBackupView {
+  enabled: boolean; at?: string; tz?: string; keep?: number; next?: string; running: boolean;
+  last?: { at: string; name?: string; error?: string }; dir: string; noKey: boolean; usable: boolean;
+  files: { name: string; at: string; bytes: number; auto: boolean }[];
+}
 export interface HostApps { host: string; installed: AppInstalled[]; copies?: BackupCopy[]; error?: string }
 /** 从 from 那台主机复制来的一份应用备份。 */
 export interface BackupCopy { from: string; instance: string; name: string; app?: string; version?: string; at: string; before?: boolean; bytes: number }

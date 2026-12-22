@@ -286,7 +286,7 @@ func serve(args []string) error {
 		Version: version, Dev: cfg.Dev, PublicURL: cfg.PublicURL, AltOrigins: altOrigins, TrustProxy: cfg.TLSMode == "proxy",
 		Kernel: a.Kernel, Auth: authSvc, Sampler: sampler, Secrets: a.Secrets, SSHCert: a.SSHCert,
 		Snippets: a.Snippets, Reload: a.Reload, SaveHost: a.SaveHost, DeleteHost: a.DeleteHost, SaveSnippet: a.SaveSnippet, DeleteSnippet: a.DeleteSnippet, Executors: a.Executors,
-		Panel: a.Panel, SavePanel: a.SavePanel, Started: a.Started, Self: self.Status, Update: updater, Notify: a.Notify, AuditFwd: a.AuditFwd, Speedtest: speed, OIDC: oidcSvc, AuditArchiveDir: archiveDir, DB: a.DB, Web: web.FS(), Log: log,
+		Panel: a.Panel, SavePanel: a.SavePanel, Started: a.Started, Self: self.Status, Update: updater, Notify: a.Notify, AuditFwd: a.AuditFwd, Speedtest: speed, OIDC: oidcSvc, AuditArchiveDir: archiveDir, DataDir: cfg.DataDir, DB: a.DB, Web: web.FS(), Log: log,
 	})
 	if err != nil {
 		return err
@@ -297,6 +297,7 @@ func serve(args []string) error {
 	go gw.RunCertWatch(ctx)
 	go gw.RunAppWatch(ctx)
 	go gw.RunBackupWatch(ctx)
+	go gw.RunPanelBackup(ctx)
 	go gw.RunSchedules(ctx)
 	// 先占住端口，再往下走：端口被占用时在这里就失败，不会打印出一个没人认的令牌。
 	ln, err := net.Listen("tcp", cfg.Listen)

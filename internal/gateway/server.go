@@ -87,6 +87,8 @@ type Options struct {
 	OIDC *oidc.Service
 	// AuditArchiveDir 是审计归档文件放在哪里（数据目录下的 audit-archive）。
 	AuditArchiveDir string
+	// DataDir 是数据目录：面板自动备份自己时从这里收、写到这里的 panel-backups。
+	DataDir string
 	// DB 只给聊天入口保存它的设置和绑定用。
 	DB  *sql.DB
 	Web fs.FS // 构建好的前端；可以为 nil
@@ -115,7 +117,9 @@ type Server struct {
 	// appModels 查公开的模型目录（配置 AI 工具时的模型候选）。
 	appModels *apps.ModelCatalog
 	appAuto   *appAuto
-	agentAuto *appAuto // 增强采集程序的自动更新：沿用应用自动更新的“发起过什么”记录
+	// panelBackup 是面板自动备份自己的设置和状态（见 panelbackup.go）。
+	panelBackup *panelBackup
+	agentAuto   *appAuto // 增强采集程序的自动更新：沿用应用自动更新的“发起过什么”记录
 }
 
 const cookieName = "hostower_session"
@@ -138,6 +142,7 @@ func New(o Options) (*Server, error) {
 	s.appRegistry = apps.NewRegistry()
 	s.appModels = apps.NewModelCatalog()
 	s.loadAppAuto()
+	s.loadPanelBackup()
 	s.loadAgentAuto()
 	return s, nil
 }
@@ -305,6 +310,9 @@ func (s *Server) Handler() http.Handler {
 	priv("GET /api/v1/audit/archive", s.auditArchiveView)
 	priv("PUT /api/v1/audit/archive", s.auditArchiveSet)
 	priv("POST /api/v1/audit/archive/run", s.auditArchiveRun)
+	priv("GET /api/v1/panel/backup", s.panelBackupGet)
+	priv("PUT /api/v1/panel/backup", s.panelBackupPut)
+	priv("POST /api/v1/panel/backup/run", s.panelBackupNow)
 	priv("GET /api/v1/audit/routine", s.auditRoutine)
 	priv("PUT /api/v1/audit/routine", s.auditRoutine)
 	priv("GET /api/v1/system", s.system)

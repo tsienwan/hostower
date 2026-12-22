@@ -61,6 +61,8 @@ const dict: Record<string, string> = {
   "很久没有新的备份": "Pas de nouvelle sauvegarde depuis longtemps",
   "应用没有按时备份": "Sauvegarde d’application en retard",
   "应用的定时备份失败、被跳过，或者超过两个周期没有新备份，提醒一次；每小时检查一遍": "La sauvegarde planifiée d’une application a échoué, a été ignorée ou n’a rien produit depuis plus de deux cycles : un seul rappel ; vérifié toutes les heures",
+  "面板备份失败": "Échec de la sauvegarde du panneau",
+  "面板每天自动备份自己时没有成功": "La sauvegarde quotidienne automatique du panneau n’a pas abouti",
 };
 
 export default dict;

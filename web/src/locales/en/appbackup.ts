@@ -61,6 +61,8 @@ const dict: Record<string, string> = {
   "很久没有新的备份": "No new backup for a long time",
   "应用没有按时备份": "App backup overdue",
   "应用的定时备份失败、被跳过，或者超过两个周期没有新备份，提醒一次；每小时检查一遍": "An app's scheduled backup failed, was skipped, or produced nothing new for more than two cycles. Reminds you once; checked every hour",
+  "面板备份失败": "Panel backup failed",
+  "面板每天自动备份自己时没有成功": "The panel's daily automatic backup of itself did not succeed",
 };
 
 export default dict;

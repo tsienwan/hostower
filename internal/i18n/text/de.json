@@ -106,5 +106,6 @@
   "定时备份失败了：{app}（{host}）": "Geplante Sicherung fehlgeschlagen: {app} ({host})",
   "定时备份被跳过了：{app}（{host}）": "Geplante Sicherung wurde übersprungen: {app} ({host})",
   "很久没有新的备份了：{app}（{host}）": "Lange keine neue Sicherung: {app} ({host})",
-  "最近一份备份": "Letzte Sicherung"
+  "最近一份备份": "Letzte Sicherung",
+  "面板自动备份失败了": "Die automatische Sicherung des Panels ist fehlgeschlagen"
 }

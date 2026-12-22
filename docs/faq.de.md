@@ -874,6 +874,22 @@ Die Karte **Wartung** in der **Übersicht** des Hosts prüft den Host mit einem 
 
 Alle Aktionen setzen voraus, dass das Anmeldekonto root ist oder sudo ohne Passwort hat. Jede erzeugt eine Anfrage, und bei der Freigabe sehen Sie den genauen Befehl. Bei Hosts mit Sensibilität **Hoch** steigt die Stufe um eine weitere.
 
+### Wie sichert sich das Panel automatisch selbst?
+
+Schalten Sie es unter „Einstellungen → Panel → Automatische Sicherung“ ein: Passphrase (mindestens 12 Zeichen), Uhrzeit und Anzahl der Sicherungen festlegen und beim Speichern einmal die Identität bestätigen. Danach sichert sich das Panel täglich nach `panel-backups/` im Datenverzeichnis und liest jede Datei zur Prüfung noch einmal ein. Mit „Jetzt sichern“ geht es auch jederzeit von Hand. Eine Sicherung enthält Datenbank, Hauptschlüssel, Audit und Terminal-Aufzeichnungen, im selben Dateiformat wie `hostower backup` auf der Kommandozeile.
+
+- **Notieren Sie die Passphrase außerhalb des Panels.** Das Panel speichert sie verschlüsselt, nutzt sie nur zum Sichern und zeigt sie nie wieder an. Geht sie verloren, lassen sich die Sicherungen nicht wiederherstellen. Nach einer Änderung brauchen frühere Sicherungen weiterhin die alte.
+- **Kopieren Sie die Dateien selbst an einen anderen Ort.** Sie liegen auf derselben Maschine wie das Panel und gehen mit ihr verloren. Sie enthalten den Hauptschlüssel und lassen sich deshalb nicht über die Webseite herunterladen; holen Sie sie auf dem Server:
+
+```bash
+docker compose cp hostower:/data/panel-backups ./panel-backups      # Container-Installation: im Verzeichnis mit compose.yaml ausführen
+sudo cp -r /var/lib/hostower/panel-backups ./                       # Binärdatei direkt: Ihr eigenes Datenverzeichnis einsetzen
+```
+
+- **Wiederhergestellt wird auf der Kommandozeile** mit `hostower restore`; siehe nächste Frage.
+- Schlägt eine automatische Sicherung fehl, kommt eine Benachrichtigung („Panel-Sicherung fehlgeschlagen“, standardmäßig abonniert), und die Einstellungsseite nennt den Grund. Reicht der freie Platz nicht, wird nichts geschrieben.
+- War das Panel zur geplanten Zeit aus, holt es die Sicherung nach dem nächsten Start nach. Aufgeräumt werden nur alte automatische Sicherungen; auf der Kommandozeile erstellte bleiben unberührt.
+
 ### Wie sichere ich das Panel oder ziehe es auf eine andere Maschine um?
 
 Führen Sie auf dem Server `hostower backup` aus und geben Sie auf Nachfrage zweimal eine Passphrase ein (mindestens 10 Zeichen; die Eingabe wird nicht angezeigt):

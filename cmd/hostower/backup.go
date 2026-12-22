@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -17,41 +18,14 @@ import (
 	"github.com/tsienwan/hostower/internal/app"
 	"github.com/tsienwan/hostower/internal/backup"
 	"github.com/tsienwan/hostower/internal/kernel/audit"
+	"github.com/tsienwan/hostower/internal/panelbackup"
 	"github.com/tsienwan/hostower/internal/store"
 )
 
-// 面板自己的备份和恢复。只有命令行入口：恢复会整个替换数据库，不适合在面板运行时从网页上触发；
-// 能执行它的人本来就能读到数据目录。
+// 面板自己的备份和恢复。备份的内容和写法在 internal/panelbackup，面板里的自动备份也用它。
+// 恢复只有命令行入口：它会整个替换数据库，不适合在面板运行时从网页上触发；能执行它的人本来就能读到数据目录。
 
 const backupPassEnv = "HOSTOWER_BACKUP_PASSPHRASE"
-
-// backupDirs 是备份里按目录收的内容；backupFiles 是按单个文件收的。恢复时也只认这些名字。
-var (
-	backupFiles = []string{"hostower.db", "master_key", "audit.jsonl", "initial-password"}
-	backupDirs  = []string{"audit-archive", "recordings", "backups"}
-)
-
-func backupAllowed(name string) bool {
-	for _, f := range backupFiles {
-		if name == f {
-			return true
-		}
-	}
-	for _, d := range backupDirs {
-		if strings.HasPrefix(name, d+"/") {
-			return true
-		}
-	}
-	return false
-}
-
-// masterKeyPath 是主密钥文件的位置：显式配置的那个，否则是数据目录里自动生成的。
-func masterKeyPath(dataDir string) string {
-	if p := os.Getenv("HOSTOWER_MASTER_KEY_FILE"); p != "" {
-		return p
-	}
-	return filepath.Join(dataDir, "master_key")
-}
 
 // readPassphrase 取口令：口令文件 → 环境变量 → 终端上输入（不回显）。confirm 为真时要输入两遍。
 func readPassphrase(file string, confirm bool) ([]byte, error) {
@@ -110,13 +84,9 @@ func backupCmd(args []string) error {
 	if err != nil {
 		return err
 	}
-	dir := filepath.Join(cfg.DataDir, "panel-backups")
 	target := *out
 	if target == "" {
-		target = filepath.Join(dir, "hostower-"+time.Now().Format("20060102-150405")+".htbk")
-	}
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return err
+		target = filepath.Join(cfg.DataDir, panelbackup.DirName, panelbackup.FileName(time.Now(), false))
 	}
 	db, err := store.Open(cfg.DataDir)
 	if err != nil {
@@ -128,57 +98,15 @@ func backupCmd(args []string) error {
 		Message: "在命令行备份面板的数据", Detail: map[string]any{"file": filepath.Base(target), "recordings": !*noRec}}); err != nil {
 		return fmt.Errorf("写审计失败，没有备份：%w", err)
 	}
-	// 数据库用 VACUUM INTO 取一份一致的快照：面板在运行也可以，不用停。
-	snap := filepath.Join(dir, fmt.Sprintf(".snapshot-%d.db", os.Getpid()))
-	os.Remove(snap)
-	defer os.Remove(snap)
-	if _, err := db.Exec("VACUUM INTO ?", snap); err != nil {
-		return fmt.Errorf("取数据库快照失败：%w", err)
-	}
-	sources := []backup.Source{
-		{Name: "hostower.db", Path: snap},
-		{Name: "master_key", Path: masterKeyPath(cfg.DataDir)},
-		{Name: "audit.jsonl", Path: filepath.Join(cfg.DataDir, "audit.jsonl")},
-		{Name: "initial-password", Path: filepath.Join(cfg.DataDir, "initial-password")},
-		{Name: "audit-archive", Path: filepath.Join(cfg.DataDir, "audit-archive")},
-		{Name: "backups", Path: filepath.Join(cfg.DataDir, "backups")},
-	}
-	if !*noRec {
-		sources = append(sources, backup.Source{Name: "recordings", Path: filepath.Join(cfg.DataDir, "recordings")})
-	}
-	tmp := target + ".partial"
-	f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+	res, err := panelbackup.Write(context.Background(), panelbackup.Options{DataDir: cfg.DataDir, Target: target, Passphrase: pass, Version: version, Recordings: !*noRec})
 	if err != nil {
 		return err
 	}
-	w := bufio.NewWriterSize(f, 1<<20)
-	m, err := backup.Create(w, pass, version, store.SchemaVersion(), sources)
-	if err == nil {
-		err = w.Flush()
-	}
-	if cerr := f.Close(); err == nil {
-		err = cerr
-	}
-	if err != nil {
-		os.Remove(tmp)
-		return err
-	}
-	if err := os.Rename(tmp, target); err != nil {
-		os.Remove(tmp)
-		return err
-	}
-	hasKey := false
-	var total int64
-	for _, x := range m.Files {
-		total += x.Size
-		hasKey = hasKey || x.Name == "master_key"
-	}
-	info, _ := os.Stat(target)
-	fmt.Printf("已备份到 %s（%d 个文件，原始大小 %.1f MB，备份文件 %.1f MB）\n", target, len(m.Files), float64(total)/1e6, float64(info.Size())/1e6)
-	if hasKey {
+	fmt.Printf("已备份到 %s（%d 个文件，原始大小 %.1f MB，备份文件 %.1f MB，已经重新读一遍核对过）\n", target, res.Files, float64(res.Raw)/1e6, float64(res.Size)/1e6)
+	if res.HasKey {
 		fmt.Println("备份里有主密钥：这个文件加上口令就能解开所有主机凭据。把它和口令分开保管；口令丢了就恢复不了。")
 	} else {
-		fmt.Println("注意：备份里没有主密钥（没找到主密钥文件 " + masterKeyPath(cfg.DataDir) + "）。主密钥是用环境变量 HOSTOWER_MASTER_KEY 直接给的话，恢复时要自己提供同一把，否则凭据解不开。")
+		fmt.Println("注意：备份里没有主密钥（没找到主密钥文件 " + panelbackup.MasterKeyPath(cfg.DataDir) + "）。主密钥是用环境变量 HOSTOWER_MASTER_KEY 直接给的话，恢复时要自己提供同一把，否则凭据解不开。")
 	}
 	return nil
 }
@@ -197,9 +125,9 @@ func restoreCmd(args []string) error {
 		return err
 	}
 	defer in.Close()
-	keyPath := masterKeyPath(cfg.DataDir)
+	keyPath := panelbackup.MasterKeyPath(cfg.DataDir)
 	existing := []string{}
-	for _, n := range append(append([]string{}, backupFiles...), append(backupDirs, "hostower.db-wal", "hostower.db-shm")...) {
+	for _, n := range slices.Concat(panelbackup.Files, panelbackup.Dirs, []string{"hostower.db-wal", "hostower.db-shm"}) {
 		if n == "master_key" {
 			continue
 		}
@@ -227,7 +155,7 @@ func restoreCmd(args []string) error {
 		return err
 	}
 	defer os.RemoveAll(stage)
-	m, err := backup.Extract(bufio.NewReaderSize(in, 1<<20), pass, stage, backupAllowed)
+	m, err := backup.Extract(bufio.NewReaderSize(in, 1<<20), pass, stage, panelbackup.Allowed)
 	if err != nil {
 		return err
 	}
@@ -279,6 +207,10 @@ func restoreCmd(args []string) error {
 		return fmt.Errorf("数据已经放回，但打开数据库失败：%w", err)
 	}
 	defer db.Close()
+	// “上一次自动备份”说的是原来那台机器上的文件，而且取快照时它还没做完：清掉，免得页面上显示成失败。
+	if _, err := db.Exec("DELETE FROM settings WHERE key = ?", panelbackup.LastKey); err != nil {
+		return fmt.Errorf("数据已经放回，但整理设置失败：%w", err)
+	}
 	if _, err := audit.Open(db, nil).Append(context.Background(), audit.Entry{Type: "backup.restored", Entry: "cli",
 		Message: "在命令行从备份恢复面板的数据", Detail: map[string]any{"file": filepath.Base(fs.Arg(0)), "createdAt": m.CreatedAt, "version": m.Version, "schema": m.Schema}}); err != nil {
 		return fmt.Errorf("数据已经恢复，但写审计失败：%w", err)
