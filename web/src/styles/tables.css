@@ -127,7 +127,8 @@
   .nt-kinds { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   /* 窄屏上图标已经说明是哪种渠道、开关已经说明停用了，把地方让给名称；下面那行放不下就换行。 */
   .nt-kind-name, .nt-off { display: none; }
-  .nt-row { gap: 10px; }
+  .nt-row { flex-wrap: wrap; gap: 4px 12px; }
+  .nt-row > .row { width: 100%; justify-content: flex-end; }
   .nt-row .cell-2 small.ellipsis { white-space: normal; }
   .nt-kind:first-child { grid-column: 1 / -1; flex-direction: row; justify-content: center; }
 }
@@ -135,7 +136,7 @@
 /* ---------- 设置页：左边是分区列表，右边是这一分区的卡片；窄屏时分区变成一行可横向滚动的胶囊 ---------- */
 .settings-layout { display: grid; grid-template-columns: 196px minmax(0, 880px); gap: 28px; align-items: start; }
 .settings-nav { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 2px; }
-.settings-nav button { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 12px; border: 0; border-radius: 10px; background: none; font: inherit; font-size: 13.5px; color: var(--text-2); text-align: left; cursor: pointer; transition: background 0.15s, color 0.15s; }
+.settings-nav button { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 6px 12px; line-height: 1.35; border: 0; border-radius: 10px; background: none; font: inherit; font-size: 13.5px; color: var(--text-2); text-align: left; cursor: pointer; transition: background 0.15s, color 0.15s; }
 .settings-nav button svg { width: 16px; height: 16px; flex: none; }
 .settings-nav button:hover { background: var(--hover); color: var(--text); }
 .settings-nav button.on { background: var(--accent-soft); color: var(--primary); font-weight: 600; }
