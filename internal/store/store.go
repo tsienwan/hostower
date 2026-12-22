@@ -331,36 +331,57 @@ CREATE INDEX agent_dispatches_created ON agent_dispatches (created_at);
 // SchemaVersion 是当前代码认识的结构版本。
 func SchemaVersion() int { return len(migrations) }
 
-// Open 打开（必要时创建）数据目录里的数据库，并迁移到当前结构。
+// Open 打开（必要时创建）数据目录里的数据库，并迁移到当前结构。迁移已有的数据之前先留一份快照。
 func Open(dataDir string) (*sql.DB, error) {
 	if err := os.MkdirAll(dataDir, 0o700); err != nil {
 		return nil, err
 	}
-	q := url.Values{}
-	q.Add("_pragma", "journal_mode(WAL)")
-	q.Add("_pragma", "busy_timeout(5000)")
-	q.Add("_pragma", "foreign_keys(1)")
-	q.Add("_pragma", "synchronous(NORMAL)")
-	dsn := "file:" + filepath.ToSlash(filepath.Join(dataDir, "hostower.db")) + "?" + q.Encode()
-	db, err := sql.Open("sqlite", dsn)
+	db, err := open(dataDir)
 	if err != nil {
 		return nil, err
 	}
-	db.SetMaxOpenConns(1) // 单写者；单节点足够
-	if err := migrate(db); err != nil {
+	if err := migrate(db, dataDir); err != nil {
 		db.Close()
 		return nil, err
 	}
 	return db, nil
 }
 
-func migrate(db *sql.DB) error {
+func open(dataDir string) (*sql.DB, error) {
+	q := url.Values{}
+	q.Add("_pragma", "journal_mode(WAL)")
+	q.Add("_pragma", "busy_timeout(5000)")
+	q.Add("_pragma", "foreign_keys(1)")
+	q.Add("_pragma", "synchronous(NORMAL)")
+	dsn := "file:" + filepath.ToSlash(filepath.Join(dataDir, dbName)) + "?" + q.Encode()
+	db, err := sql.Open("sqlite", dsn)
+	if err != nil {
+		return nil, err
+	}
+	db.SetMaxOpenConns(1) // 单写者；单节点足够
+	return db, nil
+}
+
+// NewerError 表示数据库的结构比这个程序认识的新：它被更新的版本升级过。
+type NewerError struct{ Have, Know int }
+
+func (e *NewerError) Error() string {
+	return fmt.Sprintf("数据库的结构版本是 %d，这个版本只认识到 %d：它被更新的版本升级过。"+
+		"请换回更新的版本；要留在这个版本，先停掉面板，运行 hostower rollback 换回升级前自动留的数据库快照", e.Have, e.Know)
+}
+
+func migrate(db *sql.DB, dataDir string) error {
 	var have int
 	if err := db.QueryRow("PRAGMA user_version").Scan(&have); err != nil {
 		return err
 	}
 	if have > len(migrations) {
-		return fmt.Errorf("数据结构版本 %d 比本程序认识的 %d 新：请用更新的版本启动，或从快照恢复", have, len(migrations))
+		return &NewerError{Have: have, Know: len(migrations)}
+	}
+	if have > 0 && have < len(migrations) {
+		if err := takeSnapshot(db, dataDir, have); err != nil {
+			return fmt.Errorf("升级数据库之前留快照失败，没有升级（数据目录所在的磁盘是不是满了？）：%w", err)
+		}
 	}
 	for v := have; v < len(migrations); v++ {
 		tx, err := db.Begin()

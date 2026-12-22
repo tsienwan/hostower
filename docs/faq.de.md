@@ -760,6 +760,20 @@ Dieser Punkt betrachtet den Weg, über den das Gerät selbst Namen auflöst. Öf
 
 Hostower ist eine Single-Page-App. Nachdem der Server mit einer neuen Version neu gestartet ist, verbinden sich geöffnete Seiten automatisch neu und **Einstellungen** zeigt die neue Versionsnummer, aber der Code der Seite selbst ist noch der alte. Laden Sie die Seite einmal mit `Ctrl+F5` (`Cmd+Shift+R` auf einem Mac) vollständig neu.
 
+### Das Panel startet nach einem Update nicht, oder ich möchte zu einer älteren Version zurück. Was tun?
+
+Wenn eine neue Version die Datenbankstruktur aktualisieren muss, legt sie zuerst einen Snapshot in `db-snapshots/` im Datenverzeichnis ab (die letzten 3 werden behalten). Lässt sich der Snapshot nicht speichern (etwa weil der Datenträger voll ist), wird nichts aktualisiert und Ihre Daten bleiben unverändert.
+
+- **Sie haben über „Einstellungen → Updates“ aktualisiert und die neue Version startet nicht**: Beim nächsten Start kehrt das Panel automatisch zur vorherigen Version zurück. Hatte die neue Version die Datenbank schon aktualisiert, wird auch der Snapshot zurückgespielt. Der Fehlschlag steht im Audit-Protokoll und wird als Benachrichtigung verschickt. Automatische Updates überspringen diese Version danach; von Hand können Sie es erneut versuchen.
+- **Sie haben Image oder Programm selbst getauscht und möchten zurück**: Eine ältere Version kann eine aktualisierte Datenbank nicht öffnen, daher zuerst den Snapshot zurückspielen. Halten Sie das Panel an, wechseln Sie zurück zum alten Image oder Programm und führen Sie dann aus:
+
+```bash
+docker compose run --rm hostower rollback              # Snapshots und die jeweilige damalige Version auflisten
+docker compose run --rm hostower rollback <Snapshot>    # diesen zurückspielen
+```
+
+Die ersetzte Datenbank wird nach `db-snapshots/replaced-<Zeit>/` verschoben und nie gelöscht. Änderungen und Audit-Einträge nach dem Snapshot gibt es nur dort. Löschen Sie sie selbst, sobald Sie sie nicht mehr brauchen.
+
 ### Warum zeigt „Einstellungen“ „Für diesen Build ist keine Update-Quelle konfiguriert“?
 
 Automatische Updates funktionieren nur für offizielle Releases, weil sie die Release-Signatur mit dem öffentlichen Release-Schlüssel prüfen. Ein selbst gebautes Binärprogramm hat keinen Release-Schlüssel; aktualisieren Sie es, indem Sie das Binärprogramm oder Image selbst ersetzen.

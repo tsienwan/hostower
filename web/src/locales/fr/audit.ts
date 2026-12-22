@@ -123,6 +123,7 @@ const dict: Record<string, string> = {
   "MCP 调用": "Appel MCP",
   "签发 MCP 令牌": "Jeton MCP émis",
   "吊销 MCP 令牌": "Jeton MCP révoqué",
+  "更新失败已退回": "Échec de mise à jour, retour arrière",
 };
 
 export default dict;

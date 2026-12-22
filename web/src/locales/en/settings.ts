@@ -56,7 +56,7 @@ const dict: Record<string, string> = {
   "凭据改动": "Credential changes",
   "SSH 凭据、镜像仓库、应用密钥的新增和删除": "SSH credentials, registries and app secrets added or removed",
   "更新": "Updates",
-  "Hostower 更新完成，或更新因签名不对被拒绝": "Hostower was updated, or an update was rejected for a bad signature",
+  "Hostower 更新完成、更新后没能启动，或因签名不对被拒绝": "Hostower was updated, an update did not start, or an update was rejected because of a bad signature",
   "审批": "Approvals",
   "执行": "Runs",
   "主机": "Hosts",
@@ -119,7 +119,6 @@ const dict: Record<string, string> = {
   "不受这个开关影响、永远记录的：登录、提交和批准、每一次执行、打开终端、读取和下载文件内容、上传、改设置。开关本身的每次改动也会记录。": "Always recorded regardless of this switch: sign-ins, submissions and approvals, every execution, opening a terminal, reading and downloading file contents, uploads, and setting changes. Every change to this switch is recorded too.",
   "有新版本 {v}": "{v} available",
   "自动更新": "Automatic updates",
-  "每隔几小时看一次发布页。有新版本时自动下载，验证发布签名后切换过去；切换时页面会断开几秒，正在执行的操作会被中断。": "Checks the release page every few hours. A new version is downloaded, its release signature verified, and then switched to automatically; the page disconnects for a few seconds and running operations are interrupted.",
   "已关闭自动更新": "Automatic updates turned off",
   "已打开自动更新": "Automatic updates turned on",
   "当前版本": "Current version",
@@ -367,6 +366,9 @@ const dict: Record<string, string> = {
   "没有积压。": "Nothing queued.",
   "最近一次发送成功：{time}。": "Last sent successfully: {time}.",
   "最近一次失败：{err}": "Last failure: {err}",
+  "每隔几小时看一次发布页。有新版本时自动下载，验证发布签名后切换过去；切换时页面会断开几秒，正在执行的操作会被中断。新版本起不来时自动退回现在的版本。": "Checks the releases page every few hours. When there is a new version, it is downloaded, its release signature is verified, and the panel switches to it. The page disconnects for a few seconds during the switch, and running operations are interrupted. If the new version won't start, the panel goes back to the current one automatically.",
+  "上次更新到 {v} 后没能启动，已退回现在的版本。自动更新会跳过它，你可以手动再试。": "The last update to {v} did not start, so the panel went back to the current version. Automatic updates will skip it; you can retry by hand.",
+  "数据库也换回了升级之前的快照。": "The database was put back to the snapshot taken before the upgrade.",
 };
 
 export default dict;

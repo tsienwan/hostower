@@ -64,6 +64,7 @@ const usage = `Hostower —— 自托管的多主机运维灯塔
   hostower auth reset-password          重新生成所有者的密码（写进数据目录的 initial-password，并打开密码登录、吊销所有会话）
   hostower backup [-o 文件]             把面板的数据（数据库、主密钥、审计、终端录像）备份成一个用口令加密的文件；面板不用停
   hostower restore [--force] <备份文件> 从备份恢复（先停掉面板）；数据目录里已有数据时要加 --force，原来的数据挪到一边、不删
+  hostower rollback [快照文件名]        升级数据库之前会自动留快照：不带参数列出它们；带上文件名就把数据库换回那一份（先停掉面板），现在的库挪到一边、不删
   hostower healthcheck                  容器健康检查
   hostower portal [--listen :9091] [--upstream http://authelia:9091] [--config /portal/portal.json]
                                         统一登录（Authelia）的 Hostower 登录界面：界面由它提供，其余请求转给 Authelia
@@ -113,6 +114,8 @@ func main() {
 		err = backupCmd(args)
 	case "restore":
 		err = restoreCmd(args)
+	case "rollback":
+		err = rollbackCmd(args)
 	case "healthcheck":
 		err = healthcheck()
 	case "portal":
@@ -150,12 +153,18 @@ func serve(args []string) error {
 	// 数据目录里如果有一份验过签、比自己新的版本，就接力过去：容器重启后跑的仍然是更新过的版本。
 	dataDir := app.ConfigFromEnv(*dev).DataDir
 	if os.Getenv(update.HandoffEnv) == "" {
+		// 上一次更新切换过去却没起来：先把数据库换回升级之前的样子，再换回上一份程序。
+		recoverUpdate(dataDir, log)
 		if path, v, ok := update.Staged(dataDir, version, updateKey); ok {
 			log.Info("切换到数据目录里的新版本", "from", version, "to", v)
-			if err := update.MarkPending(dataDir); err == nil {
-				err = update.Exec(path)
-				log.Error("切换失败，继续运行当前版本", "err", err)
+			err := error(nil)
+			if !update.Proven(dataDir, v) {
+				err = update.MarkPending(dataDir)
 			}
+			if err == nil {
+				err = update.Exec(path)
+			}
+			log.Error("切换失败，继续运行当前版本", "err", err)
 			update.Discard(dataDir)
 		}
 	}
@@ -294,7 +303,8 @@ func serve(args []string) error {
 		return fmt.Errorf("无法监听 %s（是不是已经有一个 Hostower 在运行？）：%w", cfg.Listen, err)
 	}
 	// 能走到这里说明这个版本起得来：上一次切换算成功。
-	update.MarkHealthy(cfg.DataDir)
+	update.MarkHealthy(cfg.DataDir, version)
+	noteFailedUpdate(cfg.DataDir, a.Kernel.Audit())
 	srv := &http.Server{
 		Addr:              cfg.Listen,
 		Handler:           gw.Handler(),
@@ -347,7 +357,7 @@ func serve(args []string) error {
 		}
 		// 成功时不返回：进程原地换成新版本。
 		err = update.Exec(path)
-		update.Discard(cfg.DataDir)
+		update.Revert(cfg.DataDir)
 		return fmt.Errorf("切换到新版本失败：%w", err)
 	case exe := <-relaunch:
 		log.Info("按页面上的请求重启")

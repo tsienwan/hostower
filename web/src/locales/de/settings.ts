@@ -56,7 +56,7 @@ const dict: Record<string, string> = {
   "凭据改动": "Änderungen an Zugangsdaten",
   "SSH 凭据、镜像仓库、应用密钥的新增和删除": "SSH-Zugangsdaten, Registries und App-Secrets hinzugefügt oder entfernt",
   "更新": "Updates",
-  "Hostower 更新完成，或更新因签名不对被拒绝": "Hostower wurde aktualisiert, oder ein Update wurde wegen ungültiger Signatur abgelehnt",
+  "Hostower 更新完成、更新后没能启动，或因签名不对被拒绝": "Hostower aktualisiert, Update nicht gestartet oder wegen ungültiger Signatur abgelehnt",
   "审批": "Genehmigungen",
   "执行": "Ausführungen",
   "主机": "Hosts",
@@ -119,7 +119,6 @@ const dict: Record<string, string> = {
   "不受这个开关影响、永远记录的：登录、提交和批准、每一次执行、打开终端、读取和下载文件内容、上传、改设置。开关本身的每次改动也会记录。": "Unabhängig von diesem Schalter immer erfasst: Anmeldungen, Einreichungen und Genehmigungen, jede Ausführung, das Öffnen eines Terminals, Lesen und Herunterladen von Dateiinhalten, Uploads und Änderungen an Einstellungen. Jede Änderung dieses Schalters wird ebenfalls erfasst.",
   "有新版本 {v}": "{v} verfügbar",
   "自动更新": "Automatische Updates",
-  "每隔几小时看一次发布页。有新版本时自动下载，验证发布签名后切换过去；切换时页面会断开几秒，正在执行的操作会被中断。": "Prüft alle paar Stunden die Release-Seite. Eine neue Version wird automatisch heruntergeladen, ihre Release-Signatur geprüft und dann aktiviert; dabei ist die Seite einige Sekunden getrennt, und laufende Vorgänge werden unterbrochen.",
   "已关闭自动更新": "Automatische Updates ausgeschaltet",
   "已打开自动更新": "Automatische Updates eingeschaltet",
   "当前版本": "Aktuelle Version",
@@ -369,6 +368,9 @@ const dict: Record<string, string> = {
   "没有积压。": "Nichts in der Warteschlange.",
   "最近一次发送成功：{time}。": "Zuletzt erfolgreich gesendet: {time}.",
   "最近一次失败：{err}": "Letzter Fehler: {err}",
+  "每隔几小时看一次发布页。有新版本时自动下载，验证发布签名后切换过去；切换时页面会断开几秒，正在执行的操作会被中断。新版本起不来时自动退回现在的版本。": "Prüft alle paar Stunden die Release-Seite. Gibt es eine neue Version, wird sie heruntergeladen, ihre Signatur geprüft und dann umgeschaltet. Dabei ist die Seite einige Sekunden getrennt, laufende Vorgänge werden abgebrochen. Startet die neue Version nicht, kehrt das Panel automatisch zur jetzigen zurück.",
+  "上次更新到 {v} 后没能启动，已退回现在的版本。自动更新会跳过它，你可以手动再试。": "Das letzte Update auf {v} startete nicht, das Panel ist zur jetzigen Version zurückgekehrt. Automatische Updates überspringen sie; von Hand können Sie es erneut versuchen.",
+  "数据库也换回了升级之前的快照。": "Auch die Datenbank wurde auf den Snapshot vor dem Upgrade zurückgesetzt.",
 };
 
 export default dict;

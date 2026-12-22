@@ -561,6 +561,11 @@ const dict: Record<string, string> = {
   "有一行不是有效的记录": "une ligne n'est pas un enregistrement valide",
   "读文件出错": "erreur de lecture du fichier",
   "最后一条和检查点对不上": "le dernier enregistrement ne correspond pas au point de contrôle",
+  "更新到 {a} 后没能启动，已退回 {b}": "La mise à jour vers {a} n'a pas démarré ; retour à {b}",
+  "更新到 {a} 后没能启动，已退回 {b}，数据库换回了升级之前的快照": "La mise à jour vers {a} n'a pas démarré ; retour à {b} et base ramenée à l'instantané d'avant la mise à niveau",
+  "更新后没能启动，已退回 {a}": "La mise à jour n'a pas démarré ; retour à {a}",
+  "更新后没能启动，已退回 {a}，数据库换回了升级之前的快照": "La mise à jour n'a pas démarré ; retour à {a} et base ramenée à l'instantané d'avant la mise à niveau",
+  "在命令行把数据库换回升级之前的快照": "Base ramenée à un instantané d'avant la mise à niveau depuis la ligne de commande",
 };
 
 export default dict;

@@ -8,6 +8,7 @@
   "{host}：本月 ↓{in} ↑{out}": "{host}: this month ↓{in} ↑{out}",
   "⛔ 全部执行已暂停\n": "⛔ All execution is paused\n",
   "一个禁止的操作被内核拒绝（L3）": "A forbidden operation was rejected by the kernel (L3)",
+  "更新后没能启动，已退回原来的版本": "The update did not start; went back to the previous version",
   "一次更新因签名不对被拒绝": "An update was rejected: bad signature",
   "不认识这个命令。": "Unknown command.",
   "主机": "Host",

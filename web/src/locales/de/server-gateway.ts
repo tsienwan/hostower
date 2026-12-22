@@ -563,6 +563,11 @@ const dict: Record<string, string> = {
   "有一行不是有效的记录": "eine Zeile ist kein gültiger Eintrag",
   "读文件出错": "Fehler beim Lesen der Datei",
   "最后一条和检查点对不上": "der letzte Eintrag passt nicht zum Prüfpunkt",
+  "更新到 {a} 后没能启动，已退回 {b}": "Das Update auf {a} startete nicht; zurück zu {b}",
+  "更新到 {a} 后没能启动，已退回 {b}，数据库换回了升级之前的快照": "Das Update auf {a} startete nicht; zurück zu {b}, Datenbank auf den Snapshot vor dem Upgrade zurückgesetzt",
+  "更新后没能启动，已退回 {a}": "Das Update startete nicht; zurück zu {a}",
+  "更新后没能启动，已退回 {a}，数据库换回了升级之前的快照": "Das Update startete nicht; zurück zu {a}, Datenbank auf den Snapshot vor dem Upgrade zurückgesetzt",
+  "在命令行把数据库换回升级之前的快照": "Datenbank über die Befehlszeile auf einen Snapshot vor dem Upgrade zurückgesetzt",
 };
 
 export default dict;

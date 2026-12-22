@@ -760,6 +760,20 @@ Ce point observe le chemin qu’emprunte l’appareil lui-même pour résoudre l
 
 Hostower est une application monopage. Après le redémarrage du serveur sur une nouvelle version, les pages ouvertes se reconnectent automatiquement et **Paramètres** affiche le nouveau numéro de version, mais le code de la page lui-même est toujours l'ancien. Forcez une fois l'actualisation avec `Ctrl+F5` (`Cmd+Shift+R` sur Mac).
 
+### Le panneau ne démarre plus après une mise à jour, ou je veux revenir à une ancienne version : que faire ?
+
+Quand une nouvelle version doit mettre à niveau la structure de la base de données, elle garde d'abord un instantané dans `db-snapshots/`, dans le répertoire de données (les 3 derniers sont conservés). Si l'instantané ne peut pas être enregistré (disque plein, par exemple), rien n'est mis à niveau et vos données restent telles quelles.
+
+- **Vous avez mis à jour depuis Paramètres → Mises à jour et la nouvelle version ne démarre pas** : au démarrage suivant, le panneau revient automatiquement à la version précédente. Si la nouvelle version avait déjà mis à niveau la base, l'instantané est aussi remis en place. L'échec est inscrit au journal d'audit et envoyé en notification. Les mises à jour automatiques ignorent ensuite cette version ; vous pouvez toujours la réessayer à la main.
+- **Vous avez changé vous-même l'image ou le programme et voulez revenir en arrière** : une ancienne version ne peut pas ouvrir une base mise à niveau, il faut donc d'abord remettre l'instantané. Arrêtez le panneau, revenez à l'ancienne image ou à l'ancien programme, puis :
+
+```bash
+docker compose run --rm hostower rollback                 # liste les instantanés et la version d'origine de chacun
+docker compose run --rm hostower rollback <instantané>     # remet celui-ci en place
+```
+
+La base remplacée est déplacée dans `db-snapshots/replaced-<heure>/` et n'est jamais supprimée. Les modifications et les entrées d'audit postérieures à l'instantané n'existent que là. Supprimez-la vous-même quand vous n'en avez plus besoin.
+
 ### Pourquoi Paramètres indique-t-il « Aucune source de mise à jour n'est configurée pour cette version » ?
 
 Les mises à jour automatiques ne fonctionnent que pour les versions officielles, car elles vérifient la signature de publication avec la clé publique de publication. Un binaire compilé soi-même n'a pas de clé de publication ; mettez-le à jour en remplaçant vous-même le binaire ou l'image.

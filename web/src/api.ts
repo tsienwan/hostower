@@ -242,6 +242,8 @@ export interface NotifyEvent { key: string; group: string; default: boolean }
 export interface UpdateStatus {
   supported: boolean; reason?: string; current: string; auto: boolean; latest?: string; url?: string; newer: boolean;
   checkedAt?: number; state: "idle" | "checking" | "downloading" | "restarting"; error?: string;
+  /** 上一次切换过去却没能启动的版本；restored 是一起换回的数据库快照。 */
+  failed?: { version: string; at: number; restored?: string };
 }
 export interface ContainerDetail {
   id: string; name: string; image: string; imageId: string; created: string; status: string; health?: string;

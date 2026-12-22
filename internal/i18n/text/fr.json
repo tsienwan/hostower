@@ -8,6 +8,7 @@
   "{host}：本月 ↓{in} ↑{out}": "{host} : ce mois-ci ↓{in} ↑{out}",
   "⛔ 全部执行已暂停\n": "⛔ Toutes les exécutions sont suspendues\n",
   "一个禁止的操作被内核拒绝（L3）": "Une opération interdite a été refusée par le noyau (L3)",
+  "更新后没能启动，已退回原来的版本": "La mise à jour n'a pas démarré ; retour à la version précédente",
   "一次更新因签名不对被拒绝": "Une mise à jour a été refusée : signature invalide",
   "不认识这个命令。": "Commande inconnue.",
   "主机": "Hôte",

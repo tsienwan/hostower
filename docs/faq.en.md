@@ -760,6 +760,20 @@ This item looks at the path the device itself uses to resolve names. When the br
 
 Hostower is a single-page app. After the server restarts with a new version, open pages reconnect automatically and **Settings** shows the new version number, but the page code itself is still the old one. Hard-refresh once with `Ctrl+F5` (`Cmd+Shift+R` on a Mac).
 
+### The panel won't start after an update, or I want to go back to an older version. What do I do?
+
+When a new version needs to upgrade the database structure, it first keeps a snapshot in `db-snapshots/` in the data directory (the latest 3 are kept). If the snapshot cannot be saved (the disk is full, for example), nothing is upgraded and your data stays as it was.
+
+- **You updated from Settings → Updates and the new version won't start**: the next start goes back to the previous version automatically. If the new version had already upgraded the database, the snapshot is put back as well. The failure is written to the audit log and sent as a notification. Automatic updates skip that version from then on; you can still retry it by hand.
+- **You changed the image or binary yourself and want to go back**: an older version cannot open an upgraded database, so put the snapshot back first. Stop the panel, switch the image or binary back to the older version, then run:
+
+```bash
+docker compose run --rm hostower rollback              # list the snapshots and the version each one came from
+docker compose run --rm hostower rollback <snapshot>    # put that one back
+```
+
+The database that was replaced is moved to `db-snapshots/replaced-<time>/` and never deleted. Changes and audit records made after the snapshot exist only there. Delete it yourself once you no longer need it.
+
 ### Why does Settings say "This build has no update source configured"?
 
 Automatic updates only work for official releases, because they verify the release signature with the release public key. A self-built binary has no release key; update it by replacing the binary or image yourself.

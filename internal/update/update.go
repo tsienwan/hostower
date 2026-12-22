@@ -68,6 +68,8 @@ type Status struct {
 	// State：idle | checking | downloading | restarting
 	State string `json:"state"`
 	Error string `json:"error,omitempty"`
+	// Failed 是上一次切换过去却没能启动的版本：自动更新会跳过它，手动更新可以再试。
+	Failed *Failure `json:"failed,omitempty"`
 }
 
 // Updater 检查并应用更新。
@@ -111,6 +113,13 @@ func New(cfg Config) *Updater {
 		var v string
 		if cfg.DB.QueryRow("SELECT value FROM settings WHERE key = ?", settingAuto).Scan(&v) == nil {
 			u.st.Auto = v == "1"
+		}
+	}
+	if f := LastFailure(cfg.DataDir); f != nil {
+		if newer(f.Version, cfg.Version) {
+			u.st.Failed = f
+		} else {
+			os.Remove(failedPath(cfg.DataDir)) // 已经在用它或更新的版本了
 		}
 	}
 	return u
@@ -267,17 +276,19 @@ func (u *Updater) Apply(ctx context.Context) error {
 	if err := u.begin("downloading"); err != nil {
 		return err
 	}
-	return u.end(u.apply(ctx))
+	return u.end(u.apply(ctx, false))
 }
 
-func (u *Updater) apply(ctx context.Context) error {
+// auto 为真时是自动更新：上次没能启动的版本不再自动换过去，等更新的版本或人手动再试。
+func (u *Updater) apply(ctx context.Context, auto bool) error {
 	if err := u.check(ctx); err != nil {
 		return err
 	}
 	u.mu.Lock()
 	latest, asset, sig, isNewer := u.st.Latest, u.asset, u.sig, u.st.Newer
+	skip := auto && u.st.Failed != nil && u.st.Failed.Version == latest
 	u.mu.Unlock()
-	if !isNewer {
+	if !isNewer || skip {
 		return nil
 	}
 	if asset == "" || sig == "" {
@@ -295,18 +306,21 @@ func (u *Updater) apply(ctx context.Context) error {
 		u.audit("system.update.rejected", "更新被拒绝：签名验证失败", map[string]any{"version": latest})
 		return err
 	}
-	path, err := stage(u.cfg.DataDir, bin, sigText)
+	path, err := receive(u.cfg.DataDir, bin, sigText)
 	if err != nil {
 		return err
 	}
+	defer dropIncoming(u.cfg.DataDir) // 成功时已经改名，这里删不到
 	// 签名只证明“这是我们发布过的文件”，还要确认它就是页面上说的那个版本，防止拿旧版本冒充新版本。
 	got, err := binaryVersion(path)
-	if err != nil || got != latest || !newer(got, u.cfg.Version) {
-		Discard(u.cfg.DataDir)
-		if err != nil {
-			return fmt.Errorf("新版本无法运行（数据目录是否禁止执行？）：%w", err)
-		}
+	if err != nil {
+		return fmt.Errorf("新版本无法运行（数据目录是否禁止执行？）：%w", err)
+	}
+	if got != latest || !newer(got, u.cfg.Version) {
 		return fmt.Errorf("下载到的是 %s，不是发布页上的 %s", got, latest)
+	}
+	if path, err = promote(u.cfg.DataDir); err != nil {
+		return err
 	}
 	u.audit("system.update.applied", "更新到 "+latest, map[string]any{"from": u.cfg.Version, "to": latest, "sha256": sum(bin)})
 	u.set(func(s *Status) { s.State = "restarting" })
@@ -337,7 +351,9 @@ func (u *Updater) Run(ctx context.Context) {
 		}
 		var err error
 		if u.Status().Auto {
-			err = u.Apply(ctx)
+			if err = u.begin("downloading"); err == nil {
+				err = u.end(u.apply(ctx, true))
+			}
 		} else {
 			err = u.Check(ctx)
 		}
@@ -410,36 +426,87 @@ func newer(a, b string) bool {
 
 // ---------- 数据目录里的新版本 ----------
 
-func dir(dataDir string) string         { return filepath.Join(dataDir, "update") }
-func stagedPath(dataDir string) string  { return filepath.Join(dir(dataDir), "hostower") }
-func sigPath(dataDir string) string     { return filepath.Join(dir(dataDir), "hostower.sig") }
-func pendingPath(dataDir string) string { return filepath.Join(dir(dataDir), "pending") }
+// 数据目录的 update/ 里有：
+//   hostower、hostower.sig            就位的版本，启动时由镜像里的那份验签后接力过去
+//   previous、previous.sig            换上新版本之前就位的那一份；新版本启动成功后删掉，没起来就换回它
+//   incoming、incoming.sig            刚下载、还没核对完的
+//   pending                           正要切换过去；启动成功后删掉。下次启动时还在，说明没起来
+//   healthy                           最近一次启动成功的版本号
+//   failed.json                       上一次没起来的版本
 
-// stage 把验过签的新版本写进数据目录（先写临时文件再改名）。
-func stage(dataDir string, bin, sig []byte) (string, error) {
+func dir(dataDir string) string          { return filepath.Join(dataDir, "update") }
+func stagedPath(dataDir string) string   { return filepath.Join(dir(dataDir), "hostower") }
+func previousPath(dataDir string) string { return filepath.Join(dir(dataDir), "previous") }
+func incomingPath(dataDir string) string { return filepath.Join(dir(dataDir), "incoming") }
+func pendingPath(dataDir string) string  { return filepath.Join(dir(dataDir), "pending") }
+func healthyPath(dataDir string) string  { return filepath.Join(dir(dataDir), "healthy") }
+func failedPath(dataDir string) string   { return filepath.Join(dir(dataDir), "failed.json") }
+
+func removePair(path string) {
+	os.Remove(path)
+	os.Remove(path + ".sig")
+}
+
+// movePair 把可执行文件和它的签名一起改名。先挪签名：中途断掉时两边对不上，验签不过就不会用它。
+func movePair(from, to string) error {
+	if err := os.Rename(from+".sig", to+".sig"); err != nil {
+		return err
+	}
+	return os.Rename(from, to)
+}
+
+// receive 把验过签的新版本先写进数据目录，还不换掉就位的那一份。
+func receive(dataDir string, bin, sig []byte) (string, error) {
 	if err := os.MkdirAll(dir(dataDir), 0o700); err != nil {
 		return "", err
 	}
-	tmp := stagedPath(dataDir) + ".tmp"
-	if err := os.WriteFile(tmp, bin, 0o700); err != nil {
+	p := incomingPath(dataDir)
+	removePair(p)
+	if err := os.WriteFile(p+".sig", sig, 0o600); err != nil {
 		return "", err
 	}
-	if err := os.WriteFile(sigPath(dataDir), sig, 0o600); err != nil {
-		os.Remove(tmp)
+	if err := os.WriteFile(p, bin, 0o700); err != nil {
+		removePair(p)
 		return "", err
 	}
-	if err := os.Rename(tmp, stagedPath(dataDir)); err != nil {
-		os.Remove(tmp)
-		return "", err
-	}
-	return stagedPath(dataDir), nil
+	return p, nil
 }
 
-// Discard 丢掉数据目录里的新版本。
-func Discard(dataDir string) {
-	os.Remove(stagedPath(dataDir))
-	os.Remove(sigPath(dataDir))
+func dropIncoming(dataDir string) { removePair(incomingPath(dataDir)) }
+
+// promote 让刚下载的版本就位，原来就位的那一份留作退路。
+func promote(dataDir string) (string, error) {
+	p := stagedPath(dataDir)
+	removePair(previousPath(dataDir))
+	if _, err := os.Stat(p); err == nil {
+		if err := movePair(p, previousPath(dataDir)); err != nil {
+			return "", err
+		}
+	}
+	if err := movePair(incomingPath(dataDir), p); err != nil {
+		Revert(dataDir)
+		return "", err
+	}
+	return p, nil
+}
+
+// Revert 丢掉就位的版本，换回它之前的那一份（没有就只剩镜像里的）。
+func Revert(dataDir string) {
+	removePair(stagedPath(dataDir))
 	os.Remove(pendingPath(dataDir))
+	if _, err := os.Stat(previousPath(dataDir)); err == nil {
+		if movePair(previousPath(dataDir), stagedPath(dataDir)) != nil {
+			removePair(stagedPath(dataDir))
+		}
+	}
+	removePair(previousPath(dataDir))
+}
+
+// Discard 丢掉数据目录里的所有版本，只用镜像里的那一份。
+func Discard(dataDir string) {
+	removePair(previousPath(dataDir))
+	Revert(dataDir)
+	dropIncoming(dataDir)
 }
 
 // binaryVersion 运行“<文件> version”取它的版本号。只对验过签的文件调用。
@@ -463,32 +530,109 @@ func MarkPending(dataDir string) error {
 	return os.WriteFile(pendingPath(dataDir), []byte(time.Now().UTC().Format(time.RFC3339)), 0o600)
 }
 
-// MarkHealthy 在服务成功启动后调用。
-func MarkHealthy(dataDir string) { os.Remove(pendingPath(dataDir)) }
+// MarkHealthy 在服务成功启动后调用：这次切换算成功，不再需要退路。
+func MarkHealthy(dataDir, version string) {
+	os.Remove(pendingPath(dataDir))
+	removePair(previousPath(dataDir))
+	if _, err := os.Stat(stagedPath(dataDir)); err == nil {
+		os.WriteFile(healthyPath(dataDir), []byte(version), 0o600)
+	}
+}
 
-// Staged 检查数据目录里有没有一份可以接力的新版本：签名对、版本比当前新、上次切换没有失败。
-// 不合格的直接删掉。返回它的路径和版本。
-func Staged(dataDir, current, pubKey string) (path, version string, ok bool) {
-	p := stagedPath(dataDir)
-	bin, err := os.ReadFile(p)
+// Proven 报告这个版本以前启动成功过。平时重启再接力到它时不用标记“正要切换”：
+// 恰好在启动途中被关机打断，不能算成“这个版本起不来”而退回旧版本。
+func Proven(dataDir, version string) bool {
+	b, err := os.ReadFile(healthyPath(dataDir))
+	return err == nil && version != "" && string(b) == version
+}
+
+// Failure 是一次切换过去却没能启动的更新。
+type Failure struct {
+	Version string `json:"version"` // 认不出来时为空
+	At      int64  `json:"at"`      // 开始切换的时间（毫秒）
+	// Restored 是退回时换上的数据库快照（新版本没升级过数据库时为空）；Kept 是换下来的库挪到了哪里。
+	Restored string         `json:"restored,omitempty"`
+	Kept     string         `json:"kept,omitempty"`
+	DB       map[string]any `json:"db,omitempty"`    // 写进审计的明细
+	Noted    bool           `json:"noted,omitempty"` // 已经写进审计
+}
+
+// FailedSwitch 报告上一次切换是不是没起来（“正要切换”的标记还在），以及是哪个版本。
+// 要在 Staged 之前调用，处理完用 RecordFailure 收尾。
+func FailedSwitch(dataDir, pubKey string) (Failure, bool) {
+	raw, err := os.ReadFile(pendingPath(dataDir))
 	if err != nil {
-		return "", "", false
+		return Failure{}, false
+	}
+	f := Failure{At: time.Now().UnixMilli()}
+	if at, err := time.Parse(time.RFC3339, strings.TrimSpace(string(raw))); err == nil {
+		f.At = at.UnixMilli()
+	}
+	if verified(stagedPath(dataDir), pubKey) {
+		if v, err := binaryVersion(stagedPath(dataDir)); err == nil {
+			f.Version = v
+		}
+	}
+	return f, true
+}
+
+// RecordFailure 记下没起来的版本，丢掉它，换回上一份。
+func RecordFailure(dataDir string, f Failure) error {
+	Revert(dataDir)
+	return writeFailure(dataDir, f)
+}
+
+func writeFailure(dataDir string, f Failure) error {
+	b, _ := json.Marshal(f)
+	return os.WriteFile(failedPath(dataDir), b, 0o600)
+}
+
+// LastFailure 返回上一次没起来的更新；没有就是 nil。
+func LastFailure(dataDir string) *Failure {
+	raw, err := os.ReadFile(failedPath(dataDir))
+	if err != nil {
+		return nil
+	}
+	var f Failure
+	if json.Unmarshal(raw, &f) != nil {
+		return nil
+	}
+	return &f
+}
+
+// NoteFailure 标记这次失败已经写进审计，不再重复写。
+func NoteFailure(dataDir string, f Failure) {
+	f.Noted = true
+	writeFailure(dataDir, f)
+}
+
+// verified 报告文件的签名对不对。
+func verified(path, pubKey string) bool {
+	bin, err := os.ReadFile(path)
+	if err != nil {
+		return false
 	}
 	key, kerr := ParseKey(pubKey)
-	sig, serr := os.ReadFile(sigPath(dataDir))
-	if kerr != nil || serr != nil || Verify(key, bin, sig) != nil {
-		Discard(dataDir)
-		return "", "", false
+	sig, serr := os.ReadFile(path + ".sig")
+	return kerr == nil && serr == nil && Verify(key, bin, sig) == nil
+}
+
+// Staged 检查数据目录里有没有一份可以接力的新版本：签名对、版本比当前新、上次切换没有失败。
+// 不合格的直接删掉，换它之前的那一份再看。返回它的路径和版本。
+func Staged(dataDir, current, pubKey string) (path, version string, ok bool) {
+	p := stagedPath(dataDir)
+	for range 2 {
+		if _, err := os.Stat(p); err != nil {
+			return "", "", false
+		}
+		// 上一次切换过去之后没有成功启动的，不再用。
+		_, pending := os.Stat(pendingPath(dataDir))
+		if pending != nil && verified(p, pubKey) {
+			if v, err := binaryVersion(p); err == nil && newer(v, current) {
+				return p, v, true
+			}
+		}
+		Revert(dataDir)
 	}
-	if _, err := os.Stat(pendingPath(dataDir)); err == nil {
-		// 上一次切换过去之后没有成功启动。
-		Discard(dataDir)
-		return "", "", false
-	}
-	v, err := binaryVersion(p)
-	if err != nil || !newer(v, current) {
-		Discard(dataDir)
-		return "", "", false
-	}
-	return p, v, true
+	return "", "", false
 }

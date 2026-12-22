@@ -56,7 +56,7 @@ const dict: Record<string, string> = {
   "凭据改动": "Modifications d'identifiants",
   "SSH 凭据、镜像仓库、应用密钥的新增和删除": "Identifiants SSH, registres et secrets d'application ajoutés ou supprimés",
   "更新": "Mises à jour",
-  "Hostower 更新完成，或更新因签名不对被拒绝": "Hostower a été mis à jour, ou une mise à jour a été refusée pour signature invalide",
+  "Hostower 更新完成、更新后没能启动，或因签名不对被拒绝": "Hostower mis à jour, mise à jour qui n'a pas démarré ou refusée pour signature invalide",
   "审批": "Approbations",
   "执行": "Exécutions",
   "主机": "Hôtes",
@@ -119,7 +119,6 @@ const dict: Record<string, string> = {
   "不受这个开关影响、永远记录的：登录、提交和批准、每一次执行、打开终端、读取和下载文件内容、上传、改设置。开关本身的每次改动也会记录。": "Toujours consignés, quel que soit ce réglage : connexions, soumissions et approbations, chaque exécution, ouverture d'un terminal, lecture et téléchargement du contenu des fichiers, téléversements et modifications de paramètres. Chaque modification de ce réglage est également consignée.",
   "有新版本 {v}": "{v} disponible",
   "自动更新": "Mises à jour automatiques",
-  "每隔几小时看一次发布页。有新版本时自动下载，验证发布签名后切换过去；切换时页面会断开几秒，正在执行的操作会被中断。": "Consulte la page des versions toutes les quelques heures. Une nouvelle version est téléchargée, sa signature vérifiée, puis adoptée automatiquement ; la page se déconnecte quelques secondes et les opérations en cours sont interrompues.",
   "已关闭自动更新": "Mises à jour automatiques désactivées",
   "已打开自动更新": "Mises à jour automatiques activées",
   "当前版本": "Version actuelle",
@@ -367,6 +366,9 @@ const dict: Record<string, string> = {
   "没有积压。": "Rien en attente.",
   "最近一次发送成功：{time}。": "Dernier envoi réussi : {time}.",
   "最近一次失败：{err}": "Dernier échec : {err}",
+  "每隔几小时看一次发布页。有新版本时自动下载，验证发布签名后切换过去；切换时页面会断开几秒，正在执行的操作会被中断。新版本起不来时自动退回现在的版本。": "Consulte la page des versions toutes les quelques heures. Si une nouvelle version existe, elle est téléchargée, sa signature est vérifiée, puis le panneau bascule dessus. La page se déconnecte quelques secondes pendant la bascule et les opérations en cours sont interrompues. Si la nouvelle version ne démarre pas, le panneau revient automatiquement à la version actuelle.",
+  "上次更新到 {v} 后没能启动，已退回现在的版本。自动更新会跳过它，你可以手动再试。": "La dernière mise à jour vers {v} n'a pas démarré ; le panneau est revenu à la version actuelle. Les mises à jour automatiques l'ignoreront, vous pouvez réessayer à la main.",
+  "数据库也换回了升级之前的快照。": "La base de données a aussi été ramenée à l'instantané pris avant la mise à niveau.",
 };
 
 export default dict;

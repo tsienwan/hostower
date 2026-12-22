@@ -189,7 +189,7 @@ function UpdateSettings() {
         <div className="row" style={{ alignItems: "flex-start", gap: 20 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div className="setting-name">{t("自动更新")}</div>
-            <div className="setting-desc">{t("每隔几小时看一次发布页。有新版本时自动下载，验证发布签名后切换过去；切换时页面会断开几秒，正在执行的操作会被中断。")}</div>
+            <div className="setting-desc">{t("每隔几小时看一次发布页。有新版本时自动下载，验证发布签名后切换过去；切换时页面会断开几秒，正在执行的操作会被中断。新版本起不来时自动退回现在的版本。")}</div>
           </div>
           <div>
             <button role="switch" aria-checked={st.auto} aria-label={t("自动更新")} className={"switch" + (st.auto ? " on" : "")} disabled={busy || !st.supported}
@@ -203,6 +203,7 @@ function UpdateSettings() {
           <dd className="mono">{st.latest ? <>{st.latest}{!st.newer && <span className="muted" style={{ fontFamily: "var(--sans)" }}>　{t("已经是最新")}</span>}{st.url && <>　<a href={st.url} target="_blank" rel="noreferrer">{t("发布说明")}</a></>}</> : <span className="muted">—</span>}</dd>
           <dt>{t("上次检查")}</dt><dd>{st.checkedAt ? stamp(st.checkedAt) : <span className="muted">{t("还没有检查过")}</span>}</dd>
         </dl>
+        {st.failed && !working && <div className="note" style={{ marginTop: 14 }}><TriangleAlert /><span>{t("上次更新到 {v} 后没能启动，已退回现在的版本。自动更新会跳过它，你可以手动再试。", { v: st.failed.version || "?" })}{st.failed.restored && <> {t("数据库也换回了升级之前的快照。")}</>}</span></div>}
         {st.error && !working && <div className="note crit" style={{ marginTop: 14 }}><TriangleAlert /><span>{ts(st.error)}</span></div>}
         {working && <div className="note" style={{ marginTop: 14 }}><RefreshCw className="spin" /><span>{st.state === "downloading" ? t("正在下载并验证新版本…") : t("正在切换到新版本，页面会自动重新连接…")}</span></div>}
         <div className="row" style={{ marginTop: 16 }}>

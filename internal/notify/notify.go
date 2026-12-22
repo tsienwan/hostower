@@ -745,6 +745,9 @@ func fromAudit(e audit.Entry, seq int64) (Message, bool) {
 	case "system.update.applied":
 		return Message{Event: "system.update", Severity: OK, Link: "/settings",
 			Title: i18n.Tx("Hostower 已更新"), Fields: []Field{f(i18n.Tx("说明"), e.Message)}}, true
+	case "system.update.failed":
+		return Message{Event: "system.update", Severity: Crit, Link: "/settings",
+			Title: i18n.Tx("更新后没能启动，已退回原来的版本"), Fields: []Field{f(i18n.Tx("说明"), e.Message)}}, true
 	case "system.update.rejected":
 		return Message{Event: "system.update", Severity: Crit, Link: "/settings",
 			Title: i18n.Tx("一次更新因签名不对被拒绝"), Fields: []Field{f(i18n.Tx("说明"), e.Message)}}, true

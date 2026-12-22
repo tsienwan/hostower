@@ -123,6 +123,7 @@ const dict: Record<string, string> = {
   "MCP 调用": "MCP 호출",
   "签发 MCP 令牌": "MCP 토큰 발급",
   "吊销 MCP 令牌": "MCP 토큰 폐기",
+  "更新失败已退回": "업데이트 실패, 되돌림",
 };
 
 export default dict;

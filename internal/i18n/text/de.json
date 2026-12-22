@@ -8,6 +8,7 @@
   "{host}：本月 ↓{in} ↑{out}": "{host}: diesen Monat ↓{in} ↑{out}",
   "⛔ 全部执行已暂停\n": "⛔ Alle Ausführungen sind angehalten\n",
   "一个禁止的操作被内核拒绝（L3）": "Ein verbotener Vorgang wurde vom Kernel abgelehnt (L3)",
+  "更新后没能启动，已退回原来的版本": "Das Update startete nicht; zurück zur vorherigen Version",
   "一次更新因签名不对被拒绝": "Ein Update wurde abgelehnt: ungültige Signatur",
   "不认识这个命令。": "Unbekannter Befehl.",
   "主机": "Host",
