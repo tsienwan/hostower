@@ -113,8 +113,8 @@ export function Logo({ size = 28 }: { size?: number }) {
         </linearGradient>
         <clipPath id={sea}><path d="M8 80c7-5.4 14-5.4 21 0s14 5.4 21 0 14-5.4 21 0 14 5.4 21 0V0H8z" /></clipPath>
       </defs>
-      <path d="M58 26.5 96 14.3v30.7z" fill={`url(#${beamR})`} />
-      <path d="M42 26.5 4 17.9v23.6z" fill={`url(#${beamL})`} />
+      <path className="logo-beam" d="M58 26.5 96 14.3v30.7z" fill={`url(#${beamR})`} />
+      <path className="logo-beam" d="M42 26.5 4 17.9v23.6z" fill={`url(#${beamL})`} />
       <path d="M13 70c6.2-4.6 12.3-4.6 18.5 0s12.3 4.6 18.5 0 12.3-4.6 18.5 0 12.3 4.6 18.5 0" fill="none" stroke="var(--logo-wave1)" strokeWidth="5.5" strokeLinecap="round" style={{ opacity: "var(--logo-wave1-a)" }} />
       <g fill="currentColor">
         <path d="M37 23.5 50 12.5l13 11z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />

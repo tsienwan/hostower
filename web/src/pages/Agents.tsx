@@ -6,6 +6,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Bot, Box, Check, ChevronDown, ChevronUp, Columns3, Network, Sigma, TriangleAlert } from "lucide-react";
 import { api, type AppInstalled, type AppItem, type EnvTool, type HostApps, type HostEnv, type HostTools, type Req, type CrewInfo } from "../api";
 import { backAfterApproval, fail, useOutput, useStore } from "../store";
+import { Logo } from "../fx";
 import { Empty, LevelBadge, Modal, ago } from "../ui";
 import { cached, remember } from "../cache";
 import { ts, useT } from "../i18n";
@@ -255,12 +256,7 @@ function CrewFlow({ crews, loading }: { crews: Record<string, HostCrew>; loading
         <div className="flow-col tower-col">
           <div className={"flow-tower" + (busy ? " on" : "")} data-node="tower">
             <span className="tower-ring" /><span className="tower-ring r2" />
-            {/* 塔身和海浪的中心在 (30, 29.5)，灯光往右伸出去；画布挪一下，让塔身落在正中 */}
-            <svg viewBox="-2 -2.5 64 64" className="tower-icon" aria-hidden="true">
-              <path d="M39 21 62 11v20z" fill="var(--warn)" opacity=".85" className="tower-lamp" />
-              <path d="M24 17 32 9l8 8z M26 19h12l3 24H23z" fill="var(--text)" />
-              <path d="M9 47.5c5-4 9-4 14 0s9 4 14 0 9-4 14 0" fill="none" stroke="var(--accent)" strokeWidth="4" strokeLinecap="round" />
-            </svg>
+            <span className="tower-icon" aria-hidden="true"><Logo size={62} /></span>
           </div>
           <span className="flow-cap">{t("塔台")}</span>
         </div>
