@@ -164,7 +164,7 @@ function SnippetForm({ s, actions }: { s: Snippet; actions: React.ReactNode }) {
   );
 }
 
-function ParamField({ p, value, onChange }: { p: SnippetParam; value: unknown; onChange: (v: unknown) => void }) {
+export function ParamField({ p, value, onChange }: { p: SnippetParam; value: unknown; onChange: (v: unknown) => void }) {
   const t = useT();
   const id = "p-" + p.name;
   return (

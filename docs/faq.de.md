@@ -810,6 +810,12 @@ sudo cat data/initial-password   # im Verzeichnis mit der compose.yaml ausführe
 
 Ändern Sie nach der Anmeldung so bald wie möglich das Passwort und fügen Sie einen Passkey oder einen Authenticator hinzu. Wenn alle Anmeldemethoden verloren sind, führen Sie auf dem Server `hostower auth reset-password` aus.
 
+### Wie sehe ich, was in einer Terminalsitzung gemacht wurde?
+
+Öffnen Sie unter „Aktivität“ den Eintrag „Interaktives Terminal öffnen“, um die Sitzung abzuspielen: Der Regler lässt sich ziehen, die Geschwindigkeit ändern, und Pausen über 1,5 Sekunden werden verkürzt. Die Aufzeichnung (Format asciicast) lässt sich auch herunterladen und mit `asciinema play` abspielen.
+
+Aufgezeichnet wird nur die Ausgabe des Terminals. Tastatureingaben werden nicht gesondert gespeichert, weil sie Passwörter enthalten können. Ist der Datenträger des Panels voll und die Aufzeichnung nicht schreibbar, wird das Terminal sofort getrennt.
+
 ### Wie bewahre ich eine Kopie des Audits auf einer anderen Maschine auf?
 
 Unter Einstellungen → Sicherheit → Audit-Weiterleitung syslog oder Webhook wählen, den Empfänger eintragen, die Identität bestätigen und speichern. Von da an wird jeder Audit-Eintrag auch dorthin gesendet (mit Sequenznummer und Hash). Wird die Maschine des Panels kompromittiert, lässt sich das lokale Audit verändern, die bereits gesendete Kopie nicht.

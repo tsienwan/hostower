@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
-import { Activity, ArrowLeft, Ban, Check, ChevronDown, ChevronRight, Fingerprint, KeyRound, Rocket, RotateCw, ShieldAlert, ShieldCheck, ShieldX, Square, TriangleAlert, Undo2 } from "lucide-react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Activity, ArrowLeft, Ban, Check, ChevronDown, ChevronRight, Download, Fingerprint, KeyRound, Play, Rocket, RotateCw, ShieldAlert, ShieldCheck, ShieldX, Square, TriangleAlert, Undo2 } from "lucide-react";
 import { api, ApiError, targetKey, type Finding, type HostTier, type Req, type Target } from "../api";
 import { tierNames } from "./Tiers";
 import { MigrateProgress } from "./AppMigrate";
@@ -9,6 +9,9 @@ import { backAfterApproval, fail, seedOutput, toast, upsertRequest, useOutput, u
 import { verify } from "../verify";
 import { Empty, LevelBadge, Modal, StateBadge, TargetIcon, ago, b64text, bytes, duration, levelMeta, stamp as clock, targetText } from "../ui";
 import { t, ts, useT } from "../i18n";
+
+// 回放带着终端渲染库，点了才下载。
+const Replay = lazy(() => import("./Replay"));
 
 function summary(r: Req): string {
   return r.kind === "file.write" ? t("写入 {path}", { path: r.file?.path ?? "" }) : r.kind === "command" ? r.targets[0]?.command ?? "" : r.kind === "plan" ? ts(r.intent) : ts(r.targets[0]?.command);
@@ -141,6 +144,8 @@ export function RequestDetail() {
   const [missing, setMissing] = useState(false);
   const [selected, setSelected] = useState("");
   const [contentOpen, setContentOpen] = useState<boolean | null>(null);
+  const [sp] = useSearchParams();
+  const [replay, setReplay] = useState(sp.get("replay") === "1");
 
   const loc = useLocation();
   // 完整内容（含输出和文件）取一次；之后的状态变化来自实时事件。
@@ -291,8 +296,15 @@ export function RequestDetail() {
                           <dt>{t("输出量")}</dt><dd>{bytes(r.terminal.bytes)}{r.terminal.truncated ? t("（录像达到上限，后面的没有录）") : ""}</dd>
                         </dl>
                         {r.targets[0].error && <div className="note crit"><TriangleAlert /><span>{ts(r.targets[0].error)}</span></div>}
-                        {r.terminal.closedAt && <a className="btn" style={{ alignSelf: "flex-start" }} href={`/api/v1/terminal/${r.id}/recording`}>{t("下载录像")}</a>}
-                        <span className="hint">{t("录像是 asciicast 格式，可以用")} <span className="mono">asciinema play</span>{t(" 回放。键盘输入不单独录制（它可能含口令），回显会出现在输出里。")}</span>
+                        {r.terminal.closedAt && (replay
+                          ? <Suspense fallback={<div className="replay-poster" />}><Replay id={r.id} /></Suspense>
+                          : <button type="button" className="replay-poster" onClick={() => setReplay(true)}><span className="go"><Play /></span>{t("回放这次会话")}</button>)}
+                        {r.terminal.closedAt && (
+                          <div className="row wrap" style={{ gap: 12 }}>
+                            <a className="btn" href={`/api/v1/terminal/${r.id}/recording`}><Download />{t("下载录像")}</a>
+                            <span className="hint grow">{t("键盘输入不单独录制（它可能含口令），回显会出现在输出里。下载下来的文件是 asciicast 格式。")}</span>
+                          </div>
+                        )}
                       </>
                     )}
                   </div>

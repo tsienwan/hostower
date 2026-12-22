@@ -1,7 +1,7 @@
 // 主机的交互终端。打开终端是高危操作：先当场确认，确认后才连上；整段会话会被录制。
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, ChevronRight, Download, Highlighter, KeyRound, Power, RotateCw, SquareTerminal, TriangleAlert, Video } from "lucide-react";
+import { ArrowLeft, ChevronRight, FileCode2, Highlighter, KeyRound, Play, Power, RotateCw, SquareTerminal, TriangleAlert, Video } from "lucide-react";
 import { Terminal as XTerm } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { WebglAddon } from "@xterm/addon-webgl";
@@ -12,18 +12,11 @@ import { useResolvedTheme } from "../theme";
 import { ts, useT } from "../i18n";
 import { ApprovalCard } from "./Requests";
 import { createHighlighter } from "../termHighlight";
+import { termFont, termThemes } from "../termTheme";
+import { SnippetInsert, TermKeys, ctrlOf } from "./TermTools";
 
 const HL_KEY = "hostower.term.highlight";
 const loadHL = () => { try { return localStorage.getItem(HL_KEY) !== "0"; } catch { return true; } };
-
-const themes = {
-  dark: { background: "#05070c", foreground: "#d6deee", cursor: "#74b4ff", selectionBackground: "#2a3b63",
-    black: "#1b2233", red: "#ff6478", green: "#3fdc9b", yellow: "#f2b84b", blue: "#74b4ff", magenta: "#9d7dff", cyan: "#3fe3d0", white: "#d6deee",
-    brightBlack: "#5d6884", brightRed: "#ff8b9a", brightGreen: "#6ee7b4", brightYellow: "#f7cd7c", brightBlue: "#9cc9ff", brightMagenta: "#bba4ff", brightCyan: "#7df0e2", brightWhite: "#ffffff" },
-  light: { background: "#fbfcfe", foreground: "#1b2233", cursor: "#2f5fe0", selectionBackground: "#cfdcff",
-    black: "#1b2233", red: "#d12c45", green: "#0c8f5c", yellow: "#a86a00", blue: "#2f5fe0", magenta: "#6d3fe6", cyan: "#0a8f88", white: "#7d87a0",
-    brightBlack: "#49546f", brightRed: "#e0455d", brightGreen: "#11a56b", brightYellow: "#bf7c00", brightBlue: "#4a76ee", brightMagenta: "#8259f0", brightCyan: "#0ca39a", brightWhite: "#0e1426" },
-};
 
 type Phase = "requesting" | "confirm" | "connecting" | "open" | "closed" | "error";
 
@@ -66,6 +59,25 @@ export function TerminalPage() {
   const [highlight, setHighlight] = useState(loadHL);
   const hl = useRef(highlight);
   const toggleHL = () => setHighlight((v) => { hl.current = !v; try { localStorage.setItem(HL_KEY, !v ? "1" : "0"); } catch { /* 存不了就只在这次生效 */ } return !v; });
+  // 触屏设备：屏幕键盘没有 Esc、Tab、Ctrl 和方向键，下面补一条。Ctrl 按一下管下一个字符。
+  const [touch] = useState(() => window.matchMedia("(pointer: coarse)").matches);
+  const [ctrl, setCtrl] = useState(false);
+  const ctrlRef = useRef(false);
+  const holdCtrl = (v: boolean) => { ctrlRef.current = v; setCtrl(v); };
+  const [inserting, setInserting] = useState(false);
+  const sendKeys = (data: string) => { const ws = sock.current; if (ws?.readyState === WebSocket.OPEN) ws.send(new TextEncoder().encode(ctrlRef.current ? ctrlOf(data) : data)); if (ctrlRef.current) holdCtrl(false); };
+  // 经 xterm 粘贴：主机上的 shell 支持“括号粘贴”时，多行内容只会停在命令行上，不会一行行跑起来。
+  const pasteText = (text: string) => {
+    const xt = term.current;
+    if (!xt || !text) return;
+    if (/[\r\n]/.test(text.trim()) && !xt.modes.bracketedPasteMode) { toast(t("现在贴多行会直接一行行执行，所以没有贴。先退出正在运行的程序，回到命令行再试。"), "err"); return; }
+    xt.paste(text.trim());
+    xt.focus();
+  };
+  const pasteClipboard = () => {
+    if (!navigator.clipboard?.readText) { toast(t("浏览器不让网页读剪贴板，请长按终端粘贴"), "err"); return; }
+    navigator.clipboard.readText().then(pasteText).catch(() => toast(t("浏览器不让网页读剪贴板，请长按终端粘贴"), "err"));
+  };
   const end = () => { ended.current = true; sock.current?.close(1000); };
 
   // 进入页面就提交一个“开终端”的请求；它要当场确认之后才生效。
@@ -89,8 +101,8 @@ export function TerminalPage() {
   useEffect(() => {
     if (phase !== "connecting" || !req || !box.current) return;
     const xt = new XTerm({
-      fontFamily: '"Geist Mono Variable", "Noto Sans SC Variable", ui-monospace, Consolas, monospace', fontSize: 13.5, lineHeight: 1.25,
-      cursorBlink: true, scrollback: 10000, theme: themes[theme], allowProposedApi: false,
+      fontFamily: termFont, fontSize: 13.5, lineHeight: 1.25,
+      cursorBlink: true, scrollback: 10000, theme: termThemes[theme], allowProposedApi: false,
     });
     const fit = new FitAddon();
     xt.loadAddon(fit);
@@ -153,7 +165,10 @@ export function TerminalPage() {
       xt.write(hl.current ? painted : text);
     };
     ws.onclose = (e) => { setMessage(ended.current ? t("你结束了会话。") : e.reason || t("连接已断开。")); setPhase((p) => (p === "open" || p === "connecting" ? "closed" : p)); };
-    const onData = xt.onData((d) => ws.readyState === WebSocket.OPEN && ws.send(enc.encode(d)));
+    const onData = xt.onData((d) => {
+      if (ctrlRef.current) { d = ctrlOf(d); holdCtrl(false); }
+      if (ws.readyState === WebSocket.OPEN) ws.send(enc.encode(d));
+    });
     const onResize = xt.onResize(({ cols, rows }) => ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify({ cols, rows })));
     // 尺寸变了之后要整屏重绘一次：否则 WebGL 画布会留白，直到下一次有输出或点击。
     const ro = new ResizeObserver(() => { try { fit.fit(); requestAnimationFrame(() => xt.refresh(0, xt.rows - 1)); } catch { /* 容器还没有尺寸 */ } });
@@ -163,7 +178,25 @@ export function TerminalPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase === "connecting" || phase === "open" || phase === "closed", req?.id]);
 
-  useEffect(() => { if (term.current) term.current.options.theme = themes[theme]; }, [theme]);
+  // 屏幕键盘弹出时，页面本身不会变矮，终端的下半截（正在敲的那一行）会躲在键盘后面：跟着看得见的高度收缩，并收起底栏。
+  const typing = phase === "open" && touch;
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!typing || !vv) return;
+    const root = document.documentElement;
+    const sync = () => {
+      const up = window.innerHeight - vv.height > 120;
+      root.classList.toggle("kb-open", up);
+      root.style.setProperty("--vvh", vv.height + "px");
+      if (up) window.scrollTo(0, 0);
+    };
+    sync();
+    vv.addEventListener("resize", sync);
+    vv.addEventListener("scroll", sync);
+    return () => { vv.removeEventListener("resize", sync); vv.removeEventListener("scroll", sync); root.classList.remove("kb-open"); root.style.removeProperty("--vvh"); };
+  }, [typing]);
+
+  useEffect(() => { if (term.current) term.current.options.theme = termThemes[theme]; }, [theme]);
 
   const showTerm = phase === "connecting" || phase === "open" || phase === "closed";
   return (
@@ -180,10 +213,11 @@ export function TerminalPage() {
         <span className="grow" />
         {showTerm && <span className="muted hide-sm" style={{ fontSize: 12.5 }}>{t("选中即复制 · Ctrl+V 粘贴 · 滚轮翻看历史")}</span>}
         {showTerm && <button className={"btn" + (highlight ? " active" : "")} aria-pressed={highlight} onClick={toggleHL} title={t("给输出里的错误、警告、成功、地址等关键内容上色（只影响显示，不影响录像）")}><Highlighter /><span className="hide-sm">{t("高亮")}</span></button>}
+        {phase === "open" && !touch && <button className="btn" onClick={() => setInserting(true)} title={t("选一个 Snippet，把命令填进终端")}><FileCode2 /><span className="hide-sm">{t("插入 Snippet")}</span></button>}
         {(phase === "open" || phase === "connecting") && <button className="btn danger" onClick={end} title={t("断开并结束这次会话；也可以在终端里输入 exit")}><Power /><span className="hide-sm">{t("结束会话")}</span></button>}
         {(phase === "closed" || phase === "error") && <Link className="btn" to={`/hosts/${name}`}><ArrowLeft /><span className="hide-sm">{t("返回主机")}</span></Link>}
         {(phase === "closed" || phase === "error") && <button className="btn primary" onClick={request} disabled={paused}><RotateCw />{t("重新打开")}</button>}
-        {req && phase === "closed" && <a className="btn" href={`/api/v1/terminal/${req.id}/recording`}><Download /><span className="hide-sm">{t("下载录像")}</span></a>}
+{req && phase === "closed" && <Link className="btn" to={`/requests/${req.id}?replay=1`}><Play /><span className="hide-sm">{t("回放")}</span></Link>}
       </div>
       <div className="content term-content">
         {phase === "requesting" && <div className="card"><div className="empty sm"><span>{t("正在准备…")}</span></div></div>}
@@ -205,10 +239,15 @@ export function TerminalPage() {
         {showTerm && (
           <div className="term-frame">
             <div ref={box} className="term-box" />
-            {phase === "closed" && <div className="term-closed"><SquareTerminal size={16} />{t("会话已结束：{message}　录像已保存，可以在右上角下载，或到“活动”里查看这次会话。", { message: ts(message) })}</div>}
+            {phase === "open" && touch && (
+              <TermKeys ctrl={ctrl} onCtrl={() => { holdCtrl(!ctrl); term.current?.focus(); }} send={sendKeys} paste={pasteClipboard} snippet={() => setInserting(true)}
+                arrow={(d) => sendKeys((term.current?.modes.applicationCursorKeysMode ? "\x1bO" : "\x1b[") + d)} />
+            )}
+            {phase === "closed" && <div className="term-closed"><SquareTerminal size={16} />{t("会话已结束：{message}　录像已保存，点右上角回放，以后也能在“活动”里找到。", { message: ts(message) })}</div>}
           </div>
         )}
       </div>
+      {inserting && <SnippetInsert host={name} onClose={() => setInserting(false)} onInsert={(cmd) => { setInserting(false); pasteText(cmd); }} />}
     </>
   );
 }

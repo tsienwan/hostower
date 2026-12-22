@@ -3,6 +3,7 @@ package gateway
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
 	"sync/atomic"
@@ -77,6 +78,10 @@ func (s *Server) terminalWS(w http.ResponseWriter, r *http.Request) {
 					return
 				}
 			}
+			if errors.Is(err, kernel.ErrRecording) {
+				c.Close(websocket.StatusInternalError, truncate(err.Error(), 40))
+				return
+			}
 			if err != nil {
 				c.Close(websocket.StatusNormalClosure, "会话已结束")
 				return
@@ -128,7 +133,7 @@ func (s *Server) terminalWS(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// terminalRecording 下载一次终端会话的录像（asciicast v2，可以用 asciinema 回放）。
+// terminalRecording 给出一次终端会话的录像（asciicast v2）：页面用它回放，也可以下载下来用 asciinema 播放。
 func (s *Server) terminalRecording(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	p, err := s.Kernel.RecordingPath(id)
@@ -148,5 +153,3 @@ func truncate(s string, n int) string {
 	}
 	return s
 }
-
-var _ = kernel.ErrNotFound

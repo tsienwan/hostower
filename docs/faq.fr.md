@@ -810,6 +810,12 @@ sudo cat data/initial-password   # à lancer dans le répertoire qui contient co
 
 Après vous être connecté, changez le mot de passe et ajoutez une Passkey ou une application d'authentification dès que possible. Si toutes les méthodes de connexion sont perdues, lancez `hostower auth reset-password` sur le serveur.
 
+### Comment voir ce qui a été fait dans une session de terminal ?
+
+Dans Activité, ouvrez l'entrée « Ouvrir un terminal interactif » correspondante pour revoir la session : vous pouvez déplacer le curseur et changer la vitesse ; les pauses de plus de 1,5 seconde sont raccourcies. Vous pouvez aussi télécharger l'enregistrement (format asciicast) et le lire avec `asciinema play`.
+
+L'enregistrement ne contient que la sortie du terminal. La saisie clavier n'est pas enregistrée à part, car elle peut contenir des mots de passe. Si le disque du panneau est plein et que l'enregistrement ne peut pas être écrit, le terminal est déconnecté aussitôt.
+
 ### Comment garder une copie de l’audit sur une autre machine ?
 
 Dans Paramètres → Sécurité → Transfert de l’audit, choisissez syslog ou Webhook, indiquez le récepteur, vérifiez votre identité et enregistrez. Dès lors, chaque enregistrement d’audit y est aussi envoyé (avec son numéro de séquence et son empreinte). Si la machine du panneau est compromise, l’audit local peut être falsifié ; la copie déjà envoyée, non.

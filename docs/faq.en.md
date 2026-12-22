@@ -810,6 +810,12 @@ sudo cat data/initial-password   # run in the directory that holds compose.yaml
 
 After signing in, change the password and add a Passkey or authenticator as soon as possible. If every sign-in method is lost, run `hostower auth reset-password` on the server.
 
+### How do I see what was done in a terminal session?
+
+Find that "Open interactive terminal" entry under Activity and open it to replay the session: you can drag the slider and change the speed, and pauses longer than 1.5 seconds are shortened. You can also download the recording (asciicast format) and play it with `asciinema play`.
+
+A recording holds only the terminal's output. Keyboard input is not recorded separately because it may contain passwords. If the panel's disk is full and the recording cannot be written, the terminal is disconnected at once.
+
 ### How do I keep a copy of the audit log on another machine?
 
 Under Settings → Security → Audit forwarding, choose syslog or Webhook, enter the receiver, verify your identity and save. From then on, every audit record is also sent there (with its sequence number and hash). If the panel's machine is compromised the local audit log can be altered, but the copy already sent cannot.

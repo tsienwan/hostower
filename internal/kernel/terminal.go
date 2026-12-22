@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/tsienwan/hostower/internal/executor"
 	"github.com/tsienwan/hostower/internal/kernel/audit"
@@ -72,6 +73,7 @@ type TerminalSession struct {
 	mu    sync.Mutex
 	bytes int64
 	full  bool
+	tail  []byte // 上一次读到的结尾处没凑齐的半个字符，和下一次的输出拼起来再录
 	once  sync.Once
 }
 
@@ -132,7 +134,7 @@ func (k *Kernel) AttachTerminal(ctx context.Context, id string, actor Actor, col
 		f.Close()
 		return fail(err)
 	}
-	// 录像用 asciicast v2 格式：第一行是头，之后每行一个 [秒, "o", 输出]。
+	// 录像用 asciicast v2 格式：第一行是头，之后每行一个 [秒, "o", 输出] 或 [秒, "r", "列x行"]。
 	head, _ := json.Marshal(map[string]any{"version": 2, "width": cols, "height": rows, "timestamp": time.Now().Unix(), "title": host})
 	f.Write(append(head, '\n'))
 	s := &TerminalSession{k: k, r: r, sh: sh, file: f, start: time.Now()}
@@ -142,30 +144,70 @@ func (k *Kernel) AttachTerminal(ctx context.Context, id string, actor Actor, col
 	return s, nil
 }
 
+// ErrRecording 表示录像写不进去（多半是磁盘满了）。没有录像的终端不能继续用，所以会话就此结束。
+var ErrRecording = errors.New("录像写不进去，终端已断开：看看面板所在的磁盘是不是满了")
+
 // Read 读终端输出，并把它记进录像。
 func (s *TerminalSession) Read(p []byte) (int, error) {
 	n, err := s.sh.Read(p)
 	if n > 0 {
 		s.mu.Lock()
 		s.bytes += int64(n)
-		if !s.full {
-			line, _ := json.Marshal([]any{time.Since(s.start).Seconds(), "o", string(p[:n])})
-			if s.bytes > recordingLimit {
-				s.full = true
-				line, _ = json.Marshal([]any{time.Since(s.start).Seconds(), "o", "\r\n[录像达到上限，之后的输出没有录制]\r\n"})
+		var rec error
+		switch {
+		case s.full:
+		case s.bytes > recordingLimit:
+			s.full = true
+			rec = s.record("o", "\r\n[录像达到上限，之后的输出没有录制]\r\n")
+		default:
+			// 一次读到的内容可能正好断在一个汉字中间：不凑齐就写进 JSON 会变成乱码。
+			data := append(s.tail, p[:n]...)
+			cut := len(data) - partialRune(data)
+			s.tail = append([]byte(nil), data[cut:]...)
+			if cut > 0 {
+				rec = s.record("o", string(data[:cut]))
 			}
-			s.file.Write(append(line, '\n'))
 		}
 		s.mu.Unlock()
+		if rec != nil && err == nil {
+			err = ErrRecording
+		}
 	}
 	return n, err
+}
+
+// record 往录像里加一行；调用方持有 s.mu。
+func (s *TerminalSession) record(kind, data string) error {
+	line, _ := json.Marshal([]any{time.Since(s.start).Seconds(), kind, data})
+	_, err := s.file.Write(append(line, '\n'))
+	return err
+}
+
+// partialRune 返回结尾处还没收全的那个 UTF-8 字符占了几个字节（最多 3 个）；本来就不是 UTF-8 的内容不等。
+func partialRune(b []byte) int {
+	for i := 1; i <= 3 && i <= len(b); i++ {
+		if c := b[len(b)-i]; utf8.RuneStart(c) {
+			if c >= utf8.RuneSelf && !utf8.FullRune(b[len(b)-i:]) {
+				return i
+			}
+			return 0
+		}
+	}
+	return 0
 }
 
 // Write 把键盘输入送进终端。输入本身不单独录制（它可能含口令）；回显会出现在输出里。
 func (s *TerminalSession) Write(p []byte) (int, error) { return s.sh.Write(p) }
 
-// Resize 调整终端大小。
-func (s *TerminalSession) Resize(cols, rows int) error { return s.sh.Resize(cols, rows) }
+// Resize 调整终端大小，并记进录像：回放时按当时的大小排版。
+func (s *TerminalSession) Resize(cols, rows int) error {
+	s.mu.Lock()
+	if !s.full {
+		s.record("r", fmt.Sprintf("%dx%d", cols, rows))
+	}
+	s.mu.Unlock()
+	return s.sh.Resize(cols, rows)
+}
 
 // Close 结束会话：关终端、收尾录像、写审计。可以重复调用。
 func (s *TerminalSession) Close() error {
