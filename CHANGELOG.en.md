@@ -4,6 +4,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.30.0
+
+### New features
+
+- The app catalog now includes Prowlarr 3.2.1: a search relay that sends one search to all the indexer sites you add, for apps such as Aleph and Sonarr. It listens only on the host itself by default and keeps its data in a Docker volume. If Aleph is on the same host, enter its instance name and Aleph can reach Prowlarr by container name without exposing a port; the getting-started guide shows the address to enter in Aleph. New upstream versions are offered as updates.
+
 ## v0.29.1
 
 ### Improvements
