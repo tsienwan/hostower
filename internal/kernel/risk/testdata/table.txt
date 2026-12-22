@@ -976,6 +976,10 @@ L2 docker compose run -v /:/h web
 L2 docker service create --mount type=bind,src=/,dst=/h alpine
 L2 docker volume create --opt type=none --opt o=bind --opt device=/ v
 L2 docker volume remove pgdata
+L2 docker volume rm lonely gitea_data
+L0 docker volume ls -q | xargs -r docker volume inspect --format 'volume {{json .}}'
+L2 docker volume ls -q | xargs -r docker volume rm
+L0 timeout 25 docker system df -v --format '{{json .Volumes}}'
 L2 docker plugin install x
 L2 docker exec web rm -rf /data
 L2 docker-compose down -v

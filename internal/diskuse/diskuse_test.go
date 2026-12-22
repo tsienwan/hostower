@@ -127,7 +127,7 @@ func TestClean(t *testing.T) {
 
 func TestDockerSize(t *testing.T) {
 	for in, want := range map[string]int64{"0B": 0, "12.3kB": 12300, "340MB (12%)": 340000000, "1.2GB": 1200000000, "2TB": 2000000000000, "N/A": 0, "": 0} {
-		if got := dockerSize(in); got != want {
+		if got := DockerSize(in); got != want {
 			t.Errorf("%q = %d，应是 %d", in, got, want)
 		}
 	}

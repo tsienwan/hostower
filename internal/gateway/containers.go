@@ -1,6 +1,7 @@
 package gateway
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
@@ -106,6 +107,35 @@ func (s *Server) containers(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, resp)
 }
 
+func (s *Server) volumeList(ctx context.Context, a kernel.Actor, host string) ([]apps.Volume, error) {
+	out, _, err := s.Kernel.Query(ctx, a, host, apps.VolumesCommand)
+	if err != nil {
+		return nil, err
+	}
+	return apps.ParseVolumes(out), nil
+}
+
+// containerVolumes 列出数据卷；带 sizes=1 时只查每个卷多大（要把每个卷数一遍，慢）。
+func (s *Server) containerVolumes(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	a := actor(sessionOf(r))
+	if q.Get("sizes") != "" {
+		out, _, err := s.Kernel.Query(r.Context(), a, q.Get("host"), apps.VolumeSizesCommand)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, 200, map[string]any{"sizes": apps.ParseVolumeSizes(out)})
+		return
+	}
+	list, err := s.volumeList(r.Context(), a, q.Get("host"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"volumes": list})
+}
+
 func (s *Server) containerLogs(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	name := q.Get("name")
@@ -141,10 +171,11 @@ type deployBody struct {
 
 type containerAction struct {
 	Host     string      `json:"host"`
-	Action   string      `json:"action"` // start | stop | restart | remove | pull | rmi | login | load | deploy
+	Action   string      `json:"action"` // start | stop | restart | remove | pull | rmi | volume-rm | login | load | deploy
 	Name     string      `json:"name"`
 	Image    string      `json:"image"`
-	Images   []string    `json:"images"` // rmi 一次删多个镜像：合成一条命令、一个请求
+	Images   []string    `json:"images"`  // rmi 一次删多个镜像：合成一条命令、一个请求
+	Volumes  []string    `json:"volumes"` // volume-rm 要删的数据卷
 	Registry string      `json:"registry"`
 	Upload   string      `json:"upload"`
 	Deploy   *deployBody `json:"deploy"`
@@ -366,6 +397,17 @@ func (s *Server) containerAct(w http.ResponseWriter, r *http.Request) {
 			spec.Intent = "删除镜像 " + refs[0]
 		} else {
 			spec.Intent = fmt.Sprintf("删除 %d 个镜像：%s", len(refs), strings.Join(refs, " "))
+		}
+	case "volume-rm":
+		// 先重新查一遍：在用的、属于还装着的应用的都不删。
+		list, err := s.volumeList(r.Context(), actor(sessionOf(r)), in.Host)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		if cmd, spec.Intent, err = apps.RemoveVolumesCommand(list, in.Volumes); err != nil {
+			writeErr(w, 400, err.Error())
+			return
 		}
 	case "deploy":
 		if in.Deploy == nil {

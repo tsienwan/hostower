@@ -446,6 +446,16 @@ Container apps from the app store work the same way: the same “Delete the old 
 
 In the “Images” list on the Containers page, every image is marked “In use” (followed by the containers using it, running or stopped) or “Unused”. Click “Select all unused”, or filter by “Unused” and tick images one by one, then click “Delete”: the selected images become one `docker rmi` command submitted as a single request, which runs only after approval. Images in use can't be ticked and their delete button is disabled; delete the containers using them first. Even if something is misjudged, Docker itself refuses to delete an image a container still references.
 
+### Can I delete volumes? Which ones are unused?
+
+"Volumes" at the bottom of the "Containers" page lists every volume on the host: its size, which containers use it, and when it was created. Volumes of apps installed from the app catalog are marked with the app.
+Volumes no container uses can be deleted, several at a time. The data inside is gone for good, so this is an L2 request and asks you to type the host name.
+
+- Running and stopped containers both count as "in use": stopping a container does not free its volume.
+- Volumes of apps that are still installed cannot be deleted here; to remove an app with its data, choose "Uninstall and delete data" on the "Apps" page. "Left over from the uninstalled app …" marks data kept during uninstall; installing an app with the same name again picks it up.
+- "Anonymous volumes", whose names are long strings of letters and digits, are created automatically when a container names none, and often stay behind after the container is removed. Make sure they hold nothing you need.
+- Docker measures sizes on demand. With many or very large volumes it may not finish, and "—" is shown; the size of network volumes is unknown too.
+
 ### How do I back up an app's data, and restore it when something breaks?
 
 Under "Apps → Installed", the more menu of a container app has "Back up and restore".

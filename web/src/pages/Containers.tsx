@@ -14,6 +14,7 @@ import { formatStamp, ts, useT } from "../i18n";
 import { rememberRemoveOld, rememberedRemoveOld } from "../removeOld";
 import { AppConfigureDialog, AppUninstallDialog } from "./AppInstalled";
 import { AppBadge, appInstanceOf } from "./AppShared";
+import { VolumeTable } from "./Volumes";
 import { afterSubmit } from "../quick";
 
 type Dialog = null | "pull" | "deploy" | "upload" | "registries" | { logs: string } | { app: string; uninstall?: boolean };
@@ -37,6 +38,7 @@ export function Containers() {
   const [data, setData] = useState<ContainersData | null>(() => (host ? cached<ContainersData>("containers:" + host) ?? null : null));
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [tick, setTick] = useState(0); // 数据卷跟着一起重新查
   const [dialog, setDialog] = useState<Dialog>(null);
   const [preset, setPreset] = useState<DeployPreset>({});
   const [updates, setUpdates] = useState<Record<string, ImageNews>>({});
@@ -52,6 +54,7 @@ export function Containers() {
   const load = useCallback(() => {
     if (!host) return;
     setLoading(true);
+    setTick((n) => n + 1);
     setError("");
     api.containers(host).then((r) => setData(remember("containers:" + host, r))).catch((e) => { setData(null); setError(e.message); }).finally(() => setLoading(false));
     // 更新信息：容器列表先显示，这两项（要去镜像仓库查）随后补上；查不到就不显示。
@@ -109,6 +112,8 @@ export function Containers() {
                 onUpdateApp={async (inst) => { try { const r = await api.appAction({ action: "update", targets: [{ host, instance: inst }], removeOld: rememberedRemoveOld() }); const q = Array.isArray(r.requests) ? r.requests : []; await afterSubmit(nav, q); } catch (e) { fail(e); } }} />
 
               <ImageTable host={host} images={data.images} containers={data.containers} onAct={act} onDeploy={(image) => { setPreset({ image }); setDialog("deploy"); }} />
+
+              <VolumeTable host={host} tick={tick} onAct={act} />
             </>
           )}
         </div>

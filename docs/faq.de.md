@@ -446,6 +446,16 @@ Container-Apps aus dem App-Store funktionieren genauso: Über der Liste „Insta
 
 In der Liste „Images“ auf der Containerseite ist jedes Image als „In Verwendung“ (gefolgt von den Containern, die es nutzen, laufend oder gestoppt) oder „Unbenutzt“ markiert. Auf „Alle unbenutzten auswählen“ klicken oder nach „Unbenutzt“ filtern und einzeln ankreuzen, dann „Löschen“: Die gewählten Images werden zu einem einzigen `docker rmi`-Befehl, als eine Anfrage eingereicht und erst nach Freigabe ausgeführt. Verwendete Images lassen sich nicht ankreuzen, ihr Löschknopf ist deaktiviert; zuerst die Container löschen, die sie nutzen. Selbst bei einer Fehleinschätzung lehnt Docker das Löschen eines noch referenzierten Images selbst ab.
 
+### Kann ich Volumes löschen? Welche sind ungenutzt?
+
+„Volumes“ unten auf der Seite „Container“ zeigt jedes Volume des Hosts: Größe, welche Container es benutzen und wann es angelegt wurde. Bei Volumes von Apps aus dem App-Katalog steht die App dabei.
+Volumes, die kein Container benutzt, lassen sich löschen, auch mehrere auf einmal. Die Daten darin sind endgültig weg, daher ist es eine L2-Anfrage mit Eingabe des Hostnamens.
+
+- Laufende und gestoppte Container zählen beide als Verwendung: Ein gestoppter Container gibt sein Volume nicht frei.
+- Volumes noch installierter Apps lassen sich hier nicht löschen; wählen Sie dafür „Deinstallieren und Daten löschen“ auf der Seite „Apps“. „Übrig von der deinstallierten App …“ sind bei der Deinstallation behaltene Daten; eine unter gleichem Namen neu installierte App nutzt sie weiter.
+- „Anonyme Volumes“ mit einem langen Namen aus Buchstaben und Ziffern entstehen, wenn ein Container keinen Namen angibt, und bleiben nach dessen Löschung oft zurück. Prüfen Sie, dass nichts Wichtiges darin liegt.
+- Docker misst die Größen bei Bedarf. Bei vielen oder sehr großen Volumes wird es eventuell nicht fertig, dann steht dort „—“; auch die Größe von Netzwerk-Volumes ist unbekannt.
+
 ### Wie sichere ich die Daten einer App, und wie stelle ich sie wieder her?
 
 Unter „Apps → Installiert“ gibt es im Mehr-Menü einer Container-App „Sichern und wiederherstellen“.

@@ -566,6 +566,12 @@ const dict: Record<string, string> = {
   "更新后没能启动，已退回 {a}": "The update did not start; went back to {a}",
   "更新后没能启动，已退回 {a}，数据库换回了升级之前的快照": "The update did not start; went back to {a} and put the database back to the snapshot taken before the upgrade",
   "在命令行把数据库换回升级之前的快照": "Put the database back to a pre-upgrade snapshot from the command line",
+  "一次删除 1 到 100 个数据卷": "Delete between 1 and 100 volumes at a time",
+  "主机上没有数据卷 {a}": "There is no volume {a} on this host",
+  "数据卷 {a} 正在被容器 {b} 使用": "Volume {a} is in use by container {b}",
+  "数据卷 {a} 属于应用 {b}：要连数据一起删，在“应用”页卸载并删除数据": "Volume {a} belongs to the app {b}: to remove it with its data, uninstall it on the Apps page and delete the data",
+  "删除数据卷 {a}": "Delete volume {a}",
+  "删除 {a} 个数据卷：{b}": "Delete {a} volumes: {b}",
 };
 
 export default dict;

@@ -270,7 +270,9 @@ export interface ContainerDetail {
   env: { key: string; value: string; masked: boolean; fromImage: boolean }[];
   networks: { name: string; ip?: string; aliases?: string[] }[];
 }
-export interface ContainerAction { host: string; action: string; name?: string; image?: string; images?: string[]; registry?: string; upload?: string; deploy?: DeployBody }
+export interface ContainerAction { host: string; action: string; name?: string; image?: string; images?: string[]; volumes?: string[]; registry?: string; upload?: string; deploy?: DeployBody }
+/** 数据卷。app：installed 是还装着的应用的，removed 是应用卸载后留下的；project 是 Compose 项目（应用的实例名）。 */
+export interface Volume { name: string; anonymous?: boolean; driver: string; device?: string; created?: number; project?: string; app?: "installed" | "removed"; usedBy: { name: string; running: boolean }[] }
 export interface UploadInfo { id: string; name: string; size: number; sha256: string }
 export interface PanelField { key: string; env: string; stored: string; effective: string; fromEnv: boolean }
 export interface PanelView {
@@ -407,6 +409,8 @@ export const api = {
   containerInspect: (host: string, name: string) => call<ContainerDetail>("GET", "/containers/inspect" + q({ host, name })),
   containerLogs: (host: string, name: string) => call<{ logs: string }>("GET", "/containers/logs" + q({ host, name })),
   containerUpdates: (host: string) => call<{ containers: Record<string, ImageNews> }>("GET", "/containers/updates" + q({ host })),
+  volumes: (host: string) => call<{ volumes: Volume[] }>("GET", "/containers/volumes" + q({ host })),
+  volumeSizes: (host: string) => call<{ sizes: Record<string, number> }>("GET", "/containers/volumes" + q({ host, sizes: "1" })),
   containerAction: (b: ContainerAction) => call<Req>("POST", "/containers/action", b),
   apps: () => call<{ apps: AppItem[]; categories: string[] }>("GET", "/apps"),
   appsInstalled: (hosts: string[]) => call<{ hosts: HostApps[] }>("GET", "/apps/installed" + q({ hosts: hosts.join(",") })),

@@ -566,6 +566,12 @@ const dict: Record<string, string> = {
   "更新后没能启动，已退回 {a}": "La mise à jour n'a pas démarré ; retour à {a}",
   "更新后没能启动，已退回 {a}，数据库换回了升级之前的快照": "La mise à jour n'a pas démarré ; retour à {a} et base ramenée à l'instantané d'avant la mise à niveau",
   "在命令行把数据库换回升级之前的快照": "Base ramenée à un instantané d'avant la mise à niveau depuis la ligne de commande",
+  "一次删除 1 到 100 个数据卷": "Supprimez de 1 à 100 volumes à la fois",
+  "主机上没有数据卷 {a}": "Aucun volume {a} sur cet hôte",
+  "数据卷 {a} 正在被容器 {b} 使用": "Le volume {a} est utilisé par le conteneur {b}",
+  "数据卷 {a} 属于应用 {b}：要连数据一起删，在“应用”页卸载并删除数据": "Le volume {a} appartient à l'application {b} : pour tout supprimer, désinstallez-la sur la page « Applications » avec ses données",
+  "删除数据卷 {a}": "Supprimer le volume {a}",
+  "删除 {a} 个数据卷：{b}": "Supprimer {a} volumes : {b}",
 };
 
 export default dict;

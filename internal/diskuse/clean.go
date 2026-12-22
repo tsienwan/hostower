@@ -60,8 +60,8 @@ const minItem = 1 << 20
 
 var sizeRe = regexp.MustCompile(`^([0-9.]+)\s*([kKMGTP]?)B`)
 
-// dockerSize 解析 Docker 打印的大小（十进制单位）："1.2GB"、"340MB (12%)"、"0B"。
-func dockerSize(s string) int64 {
+// DockerSize 解析 Docker 打印的大小（十进制单位）："1.2GB"、"340MB (12%)"、"0B"。
+func DockerSize(s string) int64 {
 	m := sizeRe.FindStringSubmatch(strings.TrimSpace(s))
 	if m == nil {
 		return 0
@@ -103,14 +103,14 @@ func ParseClean(out string) Clean {
 		case "docker", "sudo-docker":
 			c.docker = k
 		case "dangling":
-			bytes["images"] += dockerSize(v)
+			bytes["images"] += DockerSize(v)
 			count["images"]++
 		case "df":
 			switch typ, size, _ := strings.Cut(v, "|"); typ {
 			case "Images":
-				c.Unused = dockerSize(size)
+				c.Unused = DockerSize(size)
 			case "Build Cache":
-				bytes["build"] = dockerSize(size)
+				bytes["build"] = DockerSize(size)
 			}
 		default:
 			c.line(l)

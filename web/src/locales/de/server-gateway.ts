@@ -568,6 +568,12 @@ const dict: Record<string, string> = {
   "更新后没能启动，已退回 {a}": "Das Update startete nicht; zurück zu {a}",
   "更新后没能启动，已退回 {a}，数据库换回了升级之前的快照": "Das Update startete nicht; zurück zu {a}, Datenbank auf den Snapshot vor dem Upgrade zurückgesetzt",
   "在命令行把数据库换回升级之前的快照": "Datenbank über die Befehlszeile auf einen Snapshot vor dem Upgrade zurückgesetzt",
+  "一次删除 1 到 100 个数据卷": "Löschen Sie 1 bis 100 Volumes auf einmal",
+  "主机上没有数据卷 {a}": "Auf diesem Host gibt es kein Volume {a}",
+  "数据卷 {a} 正在被容器 {b} 使用": "Volume {a} wird von Container {b} benutzt",
+  "数据卷 {a} 属于应用 {b}：要连数据一起删，在“应用”页卸载并删除数据": "Volume {a} gehört zur App {b}: Zum Löschen samt Daten deinstallieren Sie sie auf der Seite „Apps“ mit Datenlöschung",
+  "删除数据卷 {a}": "Volume {a} löschen",
+  "删除 {a} 个数据卷：{b}": "{a} Volumes löschen: {b}",
 };
 
 export default dict;

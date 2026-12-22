@@ -343,6 +343,7 @@ func (s *Server) Handler() http.Handler {
 	priv("GET /api/v1/containers", s.containers)
 	priv("GET /api/v1/containers/updates", s.containerUpdates)
 	priv("GET /api/v1/containers/logs", s.containerLogs)
+	priv("GET /api/v1/containers/volumes", s.containerVolumes)
 	priv("GET /api/v1/containers/inspect", s.containerInspect)
 	priv("POST /api/v1/containers/action", s.containerAct)
 	priv("GET /api/v1/apps", s.appCatalog)

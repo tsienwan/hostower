@@ -446,6 +446,16 @@ Les applications conteneurs de la boutique fonctionnent de la même façon : la 
 
 Dans la liste « Images » de la page Conteneurs, chaque image est marquée « Utilisée » (suivie des conteneurs qui l'utilisent, en cours ou arrêtés) ou « Inutilisée ». Cliquez sur « Sélectionner les inutilisées », ou filtrez sur « Inutilisée » et cochez une à une, puis cliquez sur « Supprimer » : les images choisies forment une seule commande `docker rmi`, soumise comme une seule demande et exécutée seulement après approbation. Les images utilisées ne peuvent pas être cochées et leur bouton de suppression est désactivé ; supprimez d'abord les conteneurs qui les utilisent. Même en cas d'erreur d'appréciation, Docker refuse lui-même de supprimer une image encore référencée par un conteneur.
 
+### Puis-je supprimer des volumes ? Lesquels sont inutilisés ?
+
+« Volumes », en bas de la page « Conteneurs », liste chaque volume de l'hôte : sa taille, les conteneurs qui l'utilisent et sa date de création. Les volumes des applications installées depuis le catalogue portent le nom de l'application.
+Ceux qu'aucun conteneur n'utilise peuvent être supprimés, plusieurs à la fois. Les données sont perdues pour de bon : la demande est donc de niveau L2 et exige de saisir le nom de l'hôte.
+
+- Les conteneurs en marche comme arrêtés comptent : arrêter un conteneur ne libère pas son volume.
+- Les volumes d'une application encore installée ne se suppriment pas ici ; pour tout enlever, choisissez « Désinstaller et supprimer les données » sur la page « Applications ». « Reste de l'application désinstallée … » signale des données gardées à la désinstallation ; une application réinstallée sous le même nom les reprend.
+- Les « volumes anonymes », au nom fait d'une longue suite de lettres et de chiffres, sont créés quand un conteneur n'en nomme aucun et restent souvent après sa suppression. Vérifiez qu'ils ne contiennent rien d'utile.
+- Docker calcule les tailles à la demande. Avec beaucoup de volumes ou de très gros, il peut ne pas finir et « — » s'affiche ; la taille des volumes réseau est inconnue aussi.
+
 ### Comment sauvegarder les données d'une application et les restaurer en cas de problème ?
 
 Dans « Applications → Installées », le menu « plus » d'une application en conteneur propose « Sauvegarde et restauration ».

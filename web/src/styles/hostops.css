@@ -48,3 +48,19 @@
   .disk-dir { grid-template-columns: minmax(0, 1fr) 64px 72px; gap: 10px; min-height: 40px; }
   .disk-files td:nth-child(2) { width: 92px; }
 }
+
+/* 容器页的数据卷：手机上“使用情况”并进名称那一列，不用横着滚 */
+.vol-table.img-table { min-width: 0; }
+.vol-table.img-table th:nth-child(3) { width: 200px; }
+.vol-table.img-table th:nth-child(4) { width: 110px; }
+.vol-table.img-table th:nth-child(5) { width: 120px; }
+.vol-table.img-table th.act { width: 64px; }
+.vol-table .vol-name { overflow: hidden; }
+.vol-table .vol-name small { display: block; font-size: 12px; }
+.vol-table .vol-name .badge { margin-top: 3px; }
+.vol-use-sm { display: none; }
+@media (max-width: 760px) {
+  .vol-table.img-table th:nth-child(4) { width: 92px; }
+  .vol-table.img-table th.act { width: 52px; }
+  .vol-use-sm { display: block; margin-top: 4px; }
+}
