@@ -1,12 +1,13 @@
 import { Suspense, lazy, useEffect, useState } from "react";
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 import {
-  Activity, Bot, Box, CalendarClock, Ellipsis, FolderSync, Gauge, LayoutDashboard, KeyRound, CircleAlert, CircleCheck, FileCode2, LayoutGrid, LogOut, OctagonPause, ScrollText,
+  Activity, Bot, Box, CalendarClock, Ellipsis, FolderSync, Gauge, LayoutDashboard, KeyRound, CircleAlert, CircleCheck, FileCode2, LayoutGrid, LogOut, OctagonPause, ScrollText, Search,
   Settings as SettingsIcon, ShieldCheck, SquareTerminal, TriangleAlert, RefreshCw,
 } from "lucide-react";
 import { api } from "./api";
 import { connect, disconnect, fail, loadBoot, refreshHosts, refreshRequests, useStore } from "./store";
 import { onNotificationClick } from "./push";
+import { paletteKey, usePalette } from "./usePalette";
 import { VerifyHost } from "./verify";
 import { QuickApproveHost } from "./quick";
 import { DialogHost } from "./dialogs";
@@ -14,6 +15,7 @@ import { Login } from "./pages/Login";
 import { Overview } from "./pages/Overview";
 // 登录页和总览是第一屏，随主包加载；其余页面按路由拆包，点到哪页才下载哪页。
 const HostDetail = lazy(() => import("./pages/HostDetail").then((m) => ({ default: m.HostDetail })));
+const Palette = lazy(() => import("./Palette"));
 const AgentLink = lazy(() => import("./pages/AgentLink"));
 const Run = lazy(() => import("./pages/Run").then((m) => ({ default: m.Run })));
 const Approvals = lazy(() => import("./pages/Requests").then((m) => ({ default: m.Approvals })));
@@ -122,6 +124,7 @@ function Shell() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [more]);
+  const palette = usePalette();
   const secondary = [...nav.filter((n) => !n.main), { to: "/settings", label: "设置", icon: SettingsIcon }];
   const inMore = secondary.some((n) => loc.pathname.startsWith(n.to));
   const logout = async () => {
@@ -137,6 +140,9 @@ function Shell() {
           <Logo size={28} />
           <span className="brand-name">Hostower</span>
         </div>
+        <button type="button" className="nav-search" onClick={palette.show} aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K">
+          <Search /><span className="t">{t("快速跳转")}</span><span className="kbd">{paletteKey}</span>
+        </button>
         {nav.map((n) => (
           <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => "nav-item" + (n.main ? "" : " nav-sec") + (isActive || (n.to === "/" && loc.pathname.startsWith("/hosts")) ? " active" : "")}>
             <n.icon />
@@ -174,6 +180,7 @@ function Shell() {
           </div>
         </div>
       </aside>
+      {palette.open && <Suspense fallback={null}><Palette pages={[...nav, { to: "/settings", label: "设置", icon: SettingsIcon }]} onClose={palette.hide} /></Suspense>}
       {more && (
         <div className="more-overlay" onClick={() => setMore(false)}>
           <div className="more-sheet" role="menu" aria-label={t("更多")} onClick={(e) => e.stopPropagation()}>
@@ -193,6 +200,7 @@ function Shell() {
           <span className={"dot " + (live ? "ok" : "warn")} title={live ? t("实时连接") : t("正在重连")} />
           <span className="grow" />
           <MobileClock />
+          <button className="btn ghost icon sm" onClick={palette.show} title={t("快速跳转")} aria-label={t("快速跳转")}><Search /></button>
           <LangSwitch placement="bottom" />
           <ThemeSwitch placement="bottom" />
           <button className="btn ghost icon sm" onClick={logout} title={t("退出登录")} aria-label={t("退出登录")}><LogOut /></button>

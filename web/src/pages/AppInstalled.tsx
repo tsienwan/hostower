@@ -96,6 +96,17 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
     const r = rows.find((x) => x.host === want.host && x.app === want.app && x.guide);
     if (r) { setGuiding(r.key); setWant(null); }
   }, [data, want]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 从快速跳转来的（?at=主机/实例）：滚到那一行并闪一下。
+  const at = sp.get("at");
+  const [flash, setFlash] = useState("");
+  useEffect(() => {
+    if (!at || !data) return;
+    setFlash(at);
+    setSp({ tab: "installed" }, { replace: true });
+    requestAnimationFrame(() => document.querySelector(`tr[data-key="${CSS.escape(at)}"]`)?.scrollIntoView({ block: "center" }));
+    const timer = setTimeout(() => setFlash(""), 2000);
+    return () => clearTimeout(timer);
+  }, [at, data]); // eslint-disable-line react-hooks/exhaustive-deps
   const guided = rows.find((r) => r.key === guiding);
   const paneled = rows.find((r) => r.key === paneling && panelEntry(r));
   const toggle = (k: string) => setSel((s) => (s.includes(k) ? s.filter((x) => x !== k) : [...s, k]));
@@ -170,7 +181,7 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
                     const app = byName.get(r.app);
                     const running = r.containers.filter((c) => c.state === "running").length;
                     return (
-                      <tr key={r.key}>
+                      <tr key={r.key} data-key={r.key} className={flash === r.key ? "flash" : undefined}>
                         <td><input type="checkbox" aria-label={t("选择 {name}", { name: r.instance })} checked={sel.includes(r.key)} onChange={() => toggle(r.key)} /></td>
                         <td>
                           <div className="row" style={{ gap: 10 }}>
