@@ -709,6 +709,17 @@ A single dip below 90% restarts the timer. Once an alert is sent, the same thing
 
 Notifications go to channels subscribed to "Disk almost full", "High memory usage" and "High CPU usage". Existing channels get all three ticked on upgrade; untick them under "Settings → Notifications & bot" if you do not want them.
 
+### The disk is nearly full. How do I find out what fills it, and clean up?
+
+Open the "Disk" tab of that host (the "Disk usage above 90%" notification leads straight there).
+
+- **What takes up space**: go through the directories level by level; click a name to go deeper. Only this one partition is measured, for some twenty seconds at most; if a directory is too large to finish, the ones not measured yet are marked so you can open them separately.
+- **Largest files**: up to 30 files over 50 MB on this partition; click a name to open its directory in "Files".
+- **Safe to clean up**: the package cache, old systemd logs (the latest 200 MB stay), temporary files untouched for 30 days, dangling Docker images and the Docker build cache. Tick what you want and submit; it runs once approved. Temporary files and Docker items make the request L2, because what is deleted cannot be brought back.
+
+The panel does not guess whether anything else may be deleted, and there is no "delete this directory" button. For the usual suspects: remove unused images one by one on the "Containers" page; very large `*-json.log` files under `/var/lib/docker/containers/` are container logs, so give the container a log size limit (`logging.options.max-size` in compose) and recreate it, which also removes the old log.
+If the login account is neither root nor allowed to use sudo without a password, some directories cannot be read and the numbers are too low.
+
 ### When are certificate expiry reminders sent?
 
 The panel checks the certificates on every host every 12 hours and sends one reminder each at 14, 7, 3 and 1 days left and once after expiry; a renewed certificate starts over. It looks at two kinds of certificates:

@@ -46,6 +46,7 @@ type simHost struct {
 	apps            map[string]*simApp // 应用市场装过的实例
 	netState        *simNet            // 防火墙和 Caddy
 	services        []*simService      // systemd 服务
+	cleaned         map[string]bool    // 磁盘清理过的几项
 }
 
 // hasCurl：模拟一部分主机上没有 curl，用来演示“先安装再测速”。
@@ -300,6 +301,9 @@ func (s *Sim) canned(h inventory.Host, sh *simHost, command string) ([]string, i
 	cmd := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(command), "sudo "))
 	gb := func(kb int64) string { return fmt.Sprintf("%.0fG", float64(kb)/1024/1024) }
 	if lines, code, ok := sh.simServicesCommand(h.HasTag("docker"), s.start, cmd); ok {
+		return lines, code
+	}
+	if lines, code, ok := sh.diskCommand(h, cmd); ok {
 		return lines, code
 	}
 	if lines, code, ok := s.netCommand(h, sh, cmd); ok {

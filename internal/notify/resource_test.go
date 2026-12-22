@@ -72,6 +72,9 @@ func TestResourceThresholdAndDuration(t *testing.T) {
 	if _, text := got[0].Text("zh-CN", ""); !strings.Contains(text, "挂载点：/") {
 		t.Fatalf("磁盘告警应带挂载点：%s", text)
 	}
+	if got[0].Link != "/hosts/web-1?tab=disk&path=%2F" {
+		t.Fatalf("磁盘告警的链接应直接到磁盘页：%s", got[0].Link)
+	}
 }
 
 func TestResourceRecovery(t *testing.T) {

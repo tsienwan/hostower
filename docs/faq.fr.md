@@ -709,6 +709,17 @@ Un seul passage sous 90 % remet le compteur à zéro. Une fois l'alerte envoyée
 
 Les notifications partent vers les canaux abonnés à « Disque presque plein », « Utilisation de la mémoire élevée » et « Utilisation du CPU élevée ». Les canaux existants sont cochés automatiquement lors de la mise à jour ; décochez-les dans « Paramètres → Notifications et bot » si vous n'en voulez pas.
 
+### Le disque est presque plein. Comment trouver ce qui le remplit et faire le ménage ?
+
+Ouvrez l'onglet « Disque » de cet hôte (la notification « Utilisation du disque au-dessus de 90 % » y mène directement).
+
+- **Ce qui prend de la place** : parcourez les dossiers niveau par niveau ; cliquez sur un nom pour descendre. Seule cette partition est mesurée, pendant une vingtaine de secondes au plus ; si un dossier est trop gros, ceux qui ne sont pas encore calculés sont signalés et s'ouvrent séparément.
+- **Plus gros fichiers** : jusqu'à 30 fichiers de plus de 50 Mo sur cette partition ; cliquez sur un nom pour ouvrir son dossier dans « Fichiers ».
+- **À nettoyer sans risque** : le cache des paquets, les anciens journaux systemd (les 200 derniers Mo restent), les fichiers temporaires inutilisés depuis 30 jours, les images Docker orphelines et le cache de build Docker. Cochez, soumettez ; l'exécution suit l'approbation. Avec des fichiers temporaires ou des éléments Docker, la demande est de niveau L2, car ce qui est supprimé ne revient pas.
+
+Le panneau ne juge pas si autre chose peut être supprimé, et il n'y a pas de bouton « supprimer ce dossier ». Pour les coupables habituels : supprimez une à une les images inutilisées sur la page « Conteneurs » ; les très gros `*-json.log` sous `/var/lib/docker/containers/` sont des journaux de conteneurs, donnez au conteneur une taille maximale de journal (`logging.options.max-size` dans compose) et recréez-le, l'ancien journal disparaît avec.
+Si le compte de connexion n'est ni root ni autorisé à utiliser sudo sans mot de passe, certains dossiers sont illisibles et les chiffres trop bas.
+
 ### Quand les rappels d'expiration de certificat sont-ils envoyés ?
 
 Le panneau vérifie les certificats de chaque hôte toutes les 12 heures et envoie un rappel à 14, 7, 3 et 1 jour(s) de l'échéance, puis une fois après l'expiration ; un certificat renouvelé repart de zéro. Deux types de certificats sont examinés :

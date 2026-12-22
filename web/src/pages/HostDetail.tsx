@@ -12,6 +12,7 @@ import { NetworkPanel } from "./Network";
 import { TrafficCard } from "./Traffic";
 import { LoginsCard } from "./Logins";
 import { EnvPanel } from "./HostEnv";
+import { DiskPanel } from "./HostDisk";
 import { ServicesPanel } from "./HostServices";
 import { BinaryPreview, TextPreview, previewKind, textKinds, type PreviewKind } from "../preview";
 import { Empty, LevelBadge, Pager, lastOnly, poll, SortTh, Sparkline, StateBadge, TrendChart, Usage, ago, bytes, stamp, rate, uptime, usePaged, useSort, useSteadyOrder, type Series } from "../ui";
@@ -28,9 +29,9 @@ const ranges = [
   { key: "90d", label: "90 天", days: 90 }, { key: "1y", label: "1 年", days: 365 },
 ];
 
-type Tab = "overview" | "services" | "files" | "network" | "env";
+type Tab = "overview" | "services" | "disk" | "files" | "network" | "env";
 const tabNames: { key: Tab; label: string }[] = [
-  { key: "overview", label: "概览" }, { key: "services", label: "服务@@页签" }, { key: "files", label: "文件" }, { key: "network", label: "网络" }, { key: "env", label: "环境" },
+  { key: "overview", label: "概览" }, { key: "services", label: "服务@@页签" }, { key: "disk", label: "磁盘" }, { key: "files", label: "文件" }, { key: "network", label: "网络" }, { key: "env", label: "环境" },
 ];
 
 const pct = (n: number) => n.toFixed(1) + "%";
@@ -193,12 +194,12 @@ function HostPage({ name }: { name: string }) {
 
               {/* 分区通常只有几行，排成多列；容器占用是一张多列的表，单独占一整行，容器名不用截断。 */}
               <div className="card">
-                <div className="card-head"><h2>{t("分区")}</h2><span className="muted num">{st.disks?.length || ""}</span></div>
+                <div className="card-head"><h2>{t("分区")}</h2><span className="muted num">{st.disks?.length || ""}</span><span className="grow" />{!!st.disks?.length && st.online && <button className="btn ghost sm" onClick={() => setTab("disk")}><HardDrive />{t("看看谁占了空间")}</button>}</div>
                 {!st.disks?.length ? <div className="empty sm"><span>{t("还没有分区数据")}</span></div> : (
                   <div className="card-body disk-grid">
                     {st.disks.map((d) => (
                       <div key={d.device + d.mount} className="disk-row">
-                        <div className="cell-2"><span className="mono ellipsis" style={{ fontWeight: 600 }} title={d.mount}>{d.mount}</span><small className="mono ellipsis" title={d.device}>{d.device}</small></div>
+                        <div className="cell-2"><Link className="link-btn mono ellipsis" title={d.mount} to={`?tab=disk&path=${encodeURIComponent(d.mount)}`}>{d.mount}</Link><small className="mono ellipsis" title={d.device}>{d.device}</small></div>
                         <Usage value={d.used} totalKB={d.totalKB} />
                       </div>
                     ))}
@@ -233,7 +234,8 @@ function HostPage({ name }: { name: string }) {
           )}
 
           {tab === "services" && <ServicesPanel host={host.name} online={!!st.online} />}
-          {tab === "files" && <Files host={host.name} />}
+          {tab === "disk" && <DiskPanel key={host.name} host={host.name} online={!!st.online} disks={st.disks ?? []} />}
+          {tab === "files" && <Files host={host.name} first={sp.get("path") || "/"} />}
           {tab === "network" && <NetworkPanel host={host.name} />}
           {tab === "env" && <EnvPanel key={host.name} host={host.name} />}
         </div>
@@ -261,9 +263,9 @@ function RecentRow({ id, level, state, command, intent, when, at, actor, ai }: {
   );
 }
 
-function Files({ host }: { host: string }) {
+function Files({ host, first }: { host: string; first: string }) {
   const t = useT();
-  const [path, setPath] = useState("/");
+  const [path, setPath] = useState(first);
   const [entries, setEntries] = useState<FileEntry[] | null>(null);
   const [error, setError] = useState("");
   const [file, setFile] = useState<{ path: string; content?: string; binary?: boolean; size: number; truncated: boolean } | null>(null);
@@ -326,7 +328,8 @@ function Files({ host }: { host: string }) {
     api.listDir(host, p).then((r) => { if (n === seq.current) { setEntries(r.entries); setPath(r.path); } })
       .catch((e) => { if (n === seq.current) { setError(e.message); setEntries([]); } });
   }, [host]);
-  useEffect(() => { load("/"); }, [load]);
+  // 从别的页面带着目录过来时直接打开它（first 只在进来时有意义）。
+  useEffect(() => { load(first); }, [load, first]);
   // 批准后回到这一页：上传或改的文件写完，重新列一遍当前目录。
   useRequestFinished(() => load(path), (r) => (r.kind === "file.write" || r.input?.kind === "upload") && onHost(host)(r));
 

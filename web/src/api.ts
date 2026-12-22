@@ -68,6 +68,11 @@ export interface HostService {
 }
 export interface HostServiceDetail extends HostService { pid?: number; cpuSec?: number; tasks?: number; restarts?: number; exitCode?: number; result?: string; path?: string; logs: string }
 export interface HostServices { list: { user: string; root: boolean; sudo: boolean; systemd: boolean; init?: string; services: HostService[] }; panelInDocker: boolean }
+/** 一个目录里每个子目录占多少。pending：限定的时间里没算到；mount：另一个文件系统，没算进来。 */
+export interface DiskUsage { path: string; root: boolean; sudo: boolean; missing?: boolean; totalKB: number; filesKB: number; dirs: { name: string; kb: number; pending?: boolean; mount?: boolean }[]; more?: number; partial?: boolean; denied?: boolean }
+export interface DiskFiles { files: { path: string; bytes: number; mtime: number }[]; partial?: boolean; denied?: boolean }
+export interface DiskCleanItem { key: "apt" | "dnf" | "journal" | "tmp" | "images" | "build"; bytes: number; count?: number }
+export interface DiskClean { user: string; root: boolean; sudo: boolean; items: DiskCleanItem[]; unused?: number }
 export interface DockerStatus { docker: boolean; compose: boolean; root: boolean; sudo: boolean; user?: string; inGroup: boolean; distro?: string; os?: string }
 
 /** 主机的档位：AI 发起的请求按它放行。 */
@@ -333,6 +338,10 @@ export const api = {
   dockerGroup: (name: string) => call<Req>("POST", `/hosts/${encodeURIComponent(name)}/docker/group`, {}),
   hostMaint: (name: string) => call<HostMaint>("GET", `/hosts/${encodeURIComponent(name)}/maint`),
   hostMaintAction: (name: string, action: HostMaintAction) => call<Req>("POST", `/hosts/${encodeURIComponent(name)}/maint`, { action }),
+  hostDisk: (name: string, path: string) => call<DiskUsage>("GET", `/hosts/${encodeURIComponent(name)}/disk` + q({ path })),
+  hostDiskFiles: (name: string, path: string) => call<DiskFiles>("GET", `/hosts/${encodeURIComponent(name)}/disk/files` + q({ path })),
+  hostDiskClean: (name: string) => call<DiskClean>("GET", `/hosts/${encodeURIComponent(name)}/disk/clean`),
+  hostDiskCleanRun: (name: string, items: string[]) => call<Req>("POST", `/hosts/${encodeURIComponent(name)}/disk/clean`, { items }),
   hostServices: (name: string) => call<HostServices>("GET", `/hosts/${encodeURIComponent(name)}/services`),
   hostService: (name: string, unit: string) => call<HostServiceDetail>("GET", `/hosts/${encodeURIComponent(name)}/services/detail` + q({ unit })),
   hostServiceAction: (name: string, unit: string, action: HostServiceAction) => call<Req>("POST", `/hosts/${encodeURIComponent(name)}/services`, { unit, action }),

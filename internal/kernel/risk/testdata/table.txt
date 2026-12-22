@@ -94,6 +94,9 @@ L1 sort -o /tmp/sorted.txt /tmp/in.txt
 L1 awk '{print > "/tmp/x"}' /tmp/in
 L1 sysctl -w vm.swappiness=10
 L1 journalctl --vacuum-time=7d
+L1 sudo -n journalctl --vacuum-size=200M
+L1 sudo -n apt-get clean
+L1 dnf clean all
 L1 kubectl apply -f deploy.yaml
 L1 psql -c 'select 1'
 L1 if (( x > 1 ; then
@@ -133,6 +136,9 @@ L2 kill -9 -1
 L2 pkill sshd
 L2 docker volume rm pgdata
 L2 docker system prune -af --volumes
+L2 docker image prune -f
+L2 sudo -n docker builder prune -a -f
+L2 sudo -n find /tmp /var/tmp -xdev -type f -mtime +30 -atime +30 -ctime +30 ! -path '*/.*' ! -name '*.lock' ! -name '*.pid' -delete
 L2 docker compose down -v
 L2 docker run --privileged alpine
 L2 docker run -v /:/host alpine

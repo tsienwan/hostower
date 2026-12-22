@@ -709,6 +709,17 @@ Fällt der Wert zwischendurch einmal unter 90 %, beginnt die Zeitmessung neu. Na
 
 Die Benachrichtigungen gehen an Kanäle, die „Festplatte fast voll“, „Hohe Speicherauslastung“ und „Hohe CPU-Auslastung“ abonniert haben. Bestehende Kanäle bekommen beim Update alle drei Häkchen; entfernen Sie sie unter „Einstellungen → Benachrichtigungen & Bot“, wenn Sie sie nicht möchten.
 
+### Die Festplatte ist fast voll. Wie finde ich heraus, was sie füllt, und räume auf?
+
+Öffnen Sie den Tab „Datenträger“ des Hosts (die Benachrichtigung „Festplattenbelegung über 90 %“ führt direkt dorthin).
+
+- **Was Platz belegt**: Gehen Sie die Verzeichnisse Ebene für Ebene durch; ein Klick auf den Namen führt tiefer. Gemessen wird nur diese eine Partition, höchstens gut zwanzig Sekunden lang; ist ein Verzeichnis zu groß, sind die noch nicht berechneten markiert und lassen sich einzeln öffnen.
+- **Größte Dateien**: bis zu 30 Dateien über 50 MB auf dieser Partition; ein Klick auf den Namen öffnet das Verzeichnis unter „Dateien“.
+- **Kann aufgeräumt werden**: Paket-Cache, alte systemd-Logs (die neuesten 200 MB bleiben), seit 30 Tagen unberührte temporäre Dateien, verwaiste Docker-Images und der Docker-Build-Cache. Ankreuzen und einreichen; ausgeführt wird nach der Genehmigung. Mit temporären Dateien oder Docker-Punkten ist die Anfrage L2, weil Gelöschtes nicht zurückkommt.
+
+Ob sich etwas anderes löschen lässt, beurteilt das Panel nicht, und es gibt keinen Knopf „Dieses Verzeichnis löschen“. Die üblichen Verdächtigen: Ungenutzte Images löschen Sie einzeln auf der Seite „Container“; sehr große `*-json.log` unter `/var/lib/docker/containers/` sind Container-Logs. Geben Sie dem Container eine Obergrenze (`logging.options.max-size` in Compose) und erstellen Sie ihn neu, dann verschwindet auch das alte Log.
+Ist das Anmeldekonto weder root noch darf es sudo ohne Passwort, sind manche Verzeichnisse nicht lesbar und die Zahlen zu niedrig.
+
 ### Wann werden Erinnerungen zum Zertifikatsablauf gesendet?
 
 Das Panel prüft alle 12 Stunden die Zertifikate auf jedem Host und sendet je eine Erinnerung bei 14, 7, 3 und 1 verbleibenden Tagen sowie einmal nach dem Ablauf; bei einem erneuerten Zertifikat beginnt die Zählung von vorn. Es betrachtet zwei Arten von Zertifikaten:
