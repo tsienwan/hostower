@@ -764,6 +764,14 @@ Ja. Alle 5 Minuten öffnet das Panel die Startseite der Caddy- und Nginx-Sites a
 
 Nicht geprüft werden Websites auf einer IP-Adresse, Domains, die auf eine private Adresse zeigen, Hosts, die offline sind, und Websites, deren Prüfung Sie abgeschaltet haben (das Herz in der Zeile der Website). Die Anfrage enthält keine Zugangsdaten, und der Seiteninhalt wird nicht gelesen. Beim Aktualisieren werden beide Meldungen in vorhandenen Kanälen automatisch angehakt; ohne abonnierten Kanal wird nichts geprüft.
 
+### Erfahre ich, wenn sich jemand mit meinem Schlüssel an einem Host anmeldet?
+
+Ja. Alle 10 Minuten liest das Panel das SSH-Anmeldeprotokoll jedes Hosts. Taucht eine bisher unbekannte Adresse auf, sendet es „Host-Anmeldung von neuer Adresse“ mit Host, Konto, Quelle, Authentifizierung und Zeit; „Anmeldungen“ auf der Seite des Hosts markiert sie zudem als „Neue Quelle“.
+Waren Sie es nicht, tauschen Sie sofort Schlüssel und Passwort dieses Kontos aus und suchen Sie in `~/.ssh/authorized_keys` nach unbekannten öffentlichen Schlüsseln.
+
+Beim ersten Blick auf einen Host gelten alle vorhandenen Quellen als bekannt, Sie erhalten also keine Flut von Meldungen. Adressen im selben Netz (IPv4 /24, IPv6 /64) zählen als eine Quelle, daher meldet sich ein Heimanschluss mit wechselnder Adresse in der Regel nicht ständig. Verbindungen des Panels und im Panel geöffnete Terminals zählen nicht. Eine Quelle, die 180 Tage nicht auftaucht, wird vergessen und beim nächsten Mal wieder gemeldet.
+Das ganze Protokoll lässt sich nur mit root oder sudo ohne Passwort lesen; sonst sind nur Anmeldungen mit geöffnetem Terminal sichtbar. Ohne abonnierten Kanal wird nichts geprüft.
+
 ### Wie bringe ich die Metriken nach Prometheus oder Grafana?
 
 Gehen Sie zu Einstellungen → Sicherheit → Metrik-Endpunkt und klicken Sie auf Ausstellen (zuvor bestätigen Sie Ihre Identität). Übertragen Sie dann das Token und die darunter angezeigte Konfiguration in die Konfigurationsdatei von Prometheus. Das Token wird nur einmal angezeigt; bei Verlust stellen Sie es neu aus, das alte funktioniert dann sofort nicht mehr.

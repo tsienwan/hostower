@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -304,6 +305,9 @@ func (s *Sim) netCommand(h inventory.Host, sh *simHost, cmd string) (lines []str
 	if cmd == netcfg.LoginsCommand {
 		return simLogins(), 0, true
 	}
+	if netcfg.IsAcceptedCommand(cmd) {
+		return simAccepted(), 0, true
+	}
 	if lines, ok := netLog(cmd); ok {
 		return lines, 0, true
 	}
@@ -526,6 +530,17 @@ func (s *Sim) netCommand(h inventory.Host, sh *simHost, cmd string) (lines []str
 		say("ok")
 	}
 	return lines, 0, true
+}
+
+// simAccepted 是模拟主机上 sshd 放行的登录，和 simLogins 对得上。
+func simAccepted() []string {
+	at := func(d time.Duration) string { return strconv.FormatInt(time.Now().Add(-d).Unix(), 10) }
+	return []string{
+		"== client", "203.0.113.9", "== last", "== accepted",
+		"41 publickey root 203.0.113.9 " + at(time.Minute),
+		"2 publickey deploy 198.51.100.20 " + at(3*time.Hour),
+		"1 publickey root 2001:db8::7 " + at(50*time.Hour),
+	}
 }
 
 // simLogins 是模拟主机的登录记录。

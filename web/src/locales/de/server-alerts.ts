@@ -20,6 +20,8 @@ const dict: Record<string, string> = {
   "这台主机上没有这个站点": "Diese Website gibt es auf dem Host nicht",
   "不再检查这个网站能不能打开": "Diese Website wird nicht mehr geprüft",
   "恢复检查这个网站能不能打开": "Diese Website wird wieder geprüft",
+  "登录来源": "Anmeldequellen",
+  "登录来源检查的时间": "Zeitpunkt der Prüfung der Anmeldequellen",
 };
 
 export default dict;

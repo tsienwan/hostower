@@ -802,7 +802,7 @@ export interface LineTarget { via: "ipv4" | "ipv6" | "tunnel"; addr: string }
 export interface MetricsTokenView { enabled: boolean; endpoint: string; createdAt?: string; createdBy?: string; token?: string }
 export interface HostLogins {
   sessions: { user: string; tty: string; from: string; at: string; panel?: boolean }[];
-  recent: { user: string; tty: string; from: string; at: string; still?: boolean; panel?: boolean }[];
+  recent: { user: string; tty: string; from: string; at: string; still?: boolean; panel?: boolean; /** 这个来源最近 7 天才第一次出现。 */ new?: boolean }[];
   failed: number;
   failedSrc: "journal" | "file" | "";
   failedTop: { ip: string; count: number }[];

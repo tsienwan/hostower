@@ -764,6 +764,14 @@ Yes. Every 5 minutes the panel opens the home page of the Caddy and Nginx sites 
 
 Not checked: sites on a bare IP address, domains that point to a private address, hosts that are offline, and sites whose check you turned off (the heart button in the site's row). The request carries no credentials and the page content is not read. When you upgrade, existing channels get both notifications ticked automatically; if no channel subscribes, nothing is checked.
 
+### Will I know if someone signs in to a host with my key?
+
+Yes. Every 10 minutes the panel reads each host's SSH login log. When a source address it has never seen appears, it sends "Host login from a new address" with the host, account, source, authentication method and time; "Logins" on the host's page also marks it as "New source".
+If it was not you, replace that account's keys and password right away, and look for unfamiliar public keys in `~/.ssh/authorized_keys`.
+
+The first time the panel looks at a host, all existing sources count as known, so you do not get a flood of messages. Addresses in the same network (IPv4 /24, IPv6 /64) count as one source, so a home connection that changes its address usually does not keep alerting you. The panel's own connections and terminals opened in the panel do not count. A source that has not appeared for 180 days is forgotten and reported again next time.
+Reading the whole login log needs root or passwordless sudo; without it, only logins that opened a terminal are visible. If no channel subscribes, nothing is checked.
+
 ### How do I feed the metrics into Prometheus or Grafana?
 
 Go to Settings → Security → Metrics endpoint and click Issue (you verify your identity first), then copy the token and the configuration shown below it into your Prometheus configuration file. The token is shown only once; if you lose it, reissue it and the old one stops working at once.

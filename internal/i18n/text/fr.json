@@ -114,5 +114,11 @@
   "网站": "Site",
   "网址": "URL",
   "另外还有": "Autres",
-  "没有程序在监听": "Aucun programme n'écoute sur"
+  "没有程序在监听": "Aucun programme n'écoute sur",
+  "有人从新的地址登录了主机：{user}@{host}": "Connexion depuis une nouvelle adresse : {user}@{host}",
+  "有人从 {n} 个新的地址登录了主机：{host}": "Connexions depuis {n} nouvelles adresses : {host}",
+  "账号": "Compte",
+  "认证方式": "Authentification",
+  "登录": "Connexion",
+  "时间": "Heure"
 }

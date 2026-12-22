@@ -764,6 +764,14 @@ Oui. Toutes les 5 minutes, le panneau ouvre la page d'accueil des sites Caddy et
 
 Ne sont pas vérifiés : les sites sur une adresse IP, les domaines qui pointent vers une adresse privée, les hôtes hors ligne et les sites dont vous avez coupé la vérification (le bouton en forme de cœur sur la ligne du site). La requête ne porte aucun identifiant et le contenu de la page n'est pas lu. Lors de la mise à jour, ces deux notifications sont cochées automatiquement sur les canaux existants ; si aucun canal n'y est abonné, rien n'est vérifié.
 
+### Saurai-je si quelqu'un se connecte à un hôte avec ma clé ?
+
+Oui. Toutes les 10 minutes, le panneau lit le journal des connexions SSH de chaque hôte. Quand une adresse jamais vue apparaît, il envoie « Connexion à un hôte depuis une nouvelle adresse » avec l'hôte, le compte, la source, le mode d'authentification et l'heure ; « Connexions », sur la page de l'hôte, la marque aussi « Nouvelle source ».
+Si ce n'était pas vous, remplacez tout de suite les clés et le mot de passe de ce compte et cherchez des clés publiques inconnues dans `~/.ssh/authorized_keys`.
+
+La première fois que le panneau examine un hôte, toutes les sources existantes sont considérées comme connues : vous ne recevez pas une avalanche de messages. Les adresses d'un même réseau (IPv4 /24, IPv6 /64) comptent pour une seule source, donc une connexion domestique qui change d'adresse ne vous alerte en général pas sans cesse. Les connexions du panneau et les terminaux ouverts dans le panneau ne comptent pas. Une source absente pendant 180 jours est oubliée et signalée de nouveau à son retour.
+Lire tout le journal demande root ou sudo sans mot de passe ; sinon, seules les connexions ayant ouvert un terminal sont visibles. Si aucun canal n'est abonné, rien n'est vérifié.
+
 ### Comment envoyer les métriques vers Prometheus ou Grafana ?
 
 Allez dans Paramètres → Sécurité → Point d'accès aux métriques et cliquez sur Émettre (après avoir vérifié votre identité), puis copiez le jeton et la configuration affichée en dessous dans le fichier de configuration de Prometheus. Le jeton n'est affiché qu'une fois ; en cas de perte, réémettez-le : l'ancien cesse aussitôt de fonctionner.

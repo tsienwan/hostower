@@ -64,6 +64,10 @@ const dict: Record<string, string> = {
   "“网络”页里的站点连不上、证书不对或返回 5xx，连续两次才通知；面板每 5 分钟像普通访客一样打开一次首页": "Eine Website der Seite „Netzwerk“ ist zweimal in Folge nicht erreichbar, hat ein falsches Zertifikat oder liefert 5xx; das Panel öffnet die Startseite alle 5 Minuten wie ein gewöhnlicher Besucher",
   "网站恢复正常": "Website wieder erreichbar",
   "“网站打不开”通知发出后又能打开了": "Nach einer Meldung „Website nicht erreichbar“ wieder erreichbar",
+  "最近 7 天才第一次有人从这个来源登录这台主机。不是你自己的话，马上换掉这个账号的密钥和密码": "In den letzten 7 Tagen hat sich erstmals jemand von dieser Adresse an diesem Host angemeldet. Waren Sie es nicht, tauschen Sie sofort Schlüssel und Passwort dieses Kontos aus",
+  "第一次出现": "Neue Quelle",
+  "有人从新地址登录主机": "Host-Anmeldung von neuer Adresse",
+  "以前没见过的来源用 SSH 登录成功了；每 10 分钟看一遍各主机的登录日志，面板自己的连接不算": "Eine bisher unbekannte Quelle hat sich per SSH angemeldet; die Anmeldeprotokolle werden alle 10 Minuten gelesen, Verbindungen des Panels zählen nicht",
 };
 
 export default dict;

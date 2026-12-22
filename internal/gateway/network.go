@@ -80,7 +80,11 @@ func (s *Server) hostLogins(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	writeJSON(w, 200, netcfg.ParseLogins(out))
+	l := netcfg.ParseLogins(out)
+	if h, ok := s.Kernel.Inventory().Host(r.PathValue("name")); ok {
+		s.markNewLogins(r.Context(), h, &l)
+	}
+	writeJSON(w, 200, l)
 }
 
 type firewallBody struct {

@@ -357,6 +357,24 @@ CREATE TABLE site_checks_off (
 UPDATE notify_channels SET body = json_insert(json_insert(body, '$.events[#]', 'site.down'), '$.events[#]', 'site.up')
 WHERE json_type(body, '$.events') = 'array';
 `,
+	// v30：每台主机上登录成功过的来源网段（IPv4 /24、IPv6 /64），用来认出陌生的来源；login_checks 记上次看成是什么时候。
+	// 时间都是毫秒时间戳；is_new 表示开始检查以后才第一次出现。已有的通知渠道加上“有人从新地址登录主机”这个新事件。
+	`
+CREATE TABLE login_sources (
+	host       TEXT NOT NULL,
+	net        TEXT NOT NULL,
+	first_seen INTEGER NOT NULL,
+	last_seen  INTEGER NOT NULL,
+	is_new     INTEGER NOT NULL DEFAULT 0,
+	PRIMARY KEY (host, net)
+) WITHOUT ROWID;
+CREATE TABLE login_checks (
+	host TEXT PRIMARY KEY,
+	at   INTEGER NOT NULL
+) WITHOUT ROWID;
+UPDATE notify_channels SET body = json_insert(body, '$.events[#]', 'host.login')
+WHERE json_type(body, '$.events') = 'array';
+`,
 }
 
 // SchemaVersion 是当前代码认识的结构版本。

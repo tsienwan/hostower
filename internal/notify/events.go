@@ -35,6 +35,7 @@ var Events = []Event{
 	{"site.down", "host", true},
 	{"site.up", "host", true},
 	{"auth.failed", "security", true},
+	{"host.login", "security", true},
 	{"terminal.opened", "security", false},
 	{"system.paused", "security", true},
 	{"secret.changed", "security", false},
