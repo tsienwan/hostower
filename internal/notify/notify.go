@@ -36,7 +36,9 @@ type Channel struct {
 	Lang    string   `json:"lang"` // 语言代码，见 web/src/locales/languages.json
 	Events  []string `json:"events"`
 	// Hosts 为空表示所有主机；否则只推送和这些主机有关的通知（与主机无关的通知照常推送）。
-	Hosts    []string      `json:"hosts,omitempty"`
+	Hosts []string `json:"hosts,omitempty"`
+	// Quiet 是免打扰时段；没设就是没有。
+	Quiet    *Quiet        `json:"quiet,omitempty"`
 	Telegram *TelegramConf `json:"telegram,omitempty"`
 	Email    *EmailConf    `json:"email,omitempty"`
 	WebPush  *WebPushConf  `json:"webpush,omitempty"`
@@ -78,6 +80,8 @@ type Status struct {
 	LastErrAt int64  `json:"lastErrorAt,omitempty"`
 	Sent      int    `json:"sent"`
 	Dropped   int    `json:"dropped"`
+	// Held 是免打扰时段里攒着、还没发的条数（记在数据库里）。
+	Held int `json:"held,omitempty"`
 }
 
 // Hub 管理渠道并分发通知。
@@ -104,7 +108,15 @@ type Hub struct {
 	// resState 是资源告警（磁盘、内存、CPU）的跟踪状态，键是“主机|种类”。
 	resState map[string]*resTrack
 	// appState 是应用健康的跟踪状态，键是“主机/实例”（见 apphealth.go）。
-	appState map[string]*appTrack
+	appState  map[string]*appTrack
+	siteState map[string]*appTrack // 站点的“连续几次打不开”，键是 主机/地址
+	// lines 是告警线（见 lines.go）。
+	lines AlertLines
+	// heldNext 是免打扰摘要发送失败后，下次再试的时间（渠道 → 时间）。只有 worker 用。
+	heldNext map[string]time.Time
+	// maint 是正在维护的主机；maintCerts 是维护期间查到的快到期的证书，结束时再提醒（见 maintenance.go）。
+	maint      map[string]Maintenance
+	maintCerts map[string]map[string]CertExpiry
 }
 
 type hostTrack struct {
@@ -125,7 +137,11 @@ const (
 func New(db *sql.DB, sec *secrets.Store, log *slog.Logger, base func() string) (*Hub, error) {
 	h := &Hub{db: db, secrets: sec, log: log, base: base,
 		status: map[string]*Status{}, sent: map[string][]time.Time{}, recent: map[string]time.Time{},
-		queue: make(chan Message, queueSize), reqState: map[string]kernel.State{}, hostState: map[string]*hostTrack{}, trafficSent: map[string]bool{}, resState: map[string]*resTrack{}}
+		queue: make(chan Message, queueSize), reqState: map[string]kernel.State{}, hostState: map[string]*hostTrack{}, trafficSent: map[string]bool{}, resState: map[string]*resTrack{}, heldNext: map[string]time.Time{}, maintCerts: map[string]map[string]CertExpiry{}}
+	h.loadLines()
+	if err := h.loadMaintenance(); err != nil {
+		return nil, err
+	}
 	return h, h.load()
 }
 
@@ -154,6 +170,7 @@ func (h *Hub) load() error {
 
 // Channels 返回全部渠道和它们的发送情况。
 func (h *Hub) Channels() ([]Channel, map[string]Status) {
+	held := h.heldCounts()
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	out := make([]Channel, 0, len(h.channels))
@@ -163,8 +180,13 @@ func (h *Hub) Channels() ([]Channel, map[string]Status) {
 		_, err := h.secrets.Get(secretName(c.ID))
 		cc.HasSecret = err == nil
 		out = append(out, cc)
-		if s := h.status[c.ID]; s != nil {
-			st[c.ID] = *s
+		var s Status
+		if cur := h.status[c.ID]; cur != nil {
+			s = *cur
+		}
+		s.Held = held[c.ID]
+		if s != (Status{}) {
+			st[c.ID] = s
 		}
 	}
 	return out, st
@@ -191,6 +213,11 @@ func (h *Hub) Save(c Channel, sec Secret) (*Channel, error) {
 	}
 	sort.Strings(events)
 	c.Events = events
+	if c.Quiet != nil {
+		if err := c.Quiet.check(); err != nil {
+			return nil, err
+		}
+	}
 	if !h.secrets.Available() {
 		return nil, errors.New("没有配置主密钥，不能保存通知渠道的令牌和密码")
 	}
@@ -345,6 +372,7 @@ func (h *Hub) Delete(id string) error {
 		return errors.New("通知渠道不存在")
 	}
 	h.secrets.Delete(secretName(id))
+	h.db.Exec("DELETE FROM notify_held WHERE channel = ?", id)
 	h.mu.Lock()
 	delete(h.status, id)
 	h.mu.Unlock()
@@ -398,6 +426,9 @@ func (h *Hub) Run(ctx context.Context, k *kernel.Kernel) {
 				}
 			}
 		case <-tick.C:
+			if len(h.expireMaintenance(time.Now())) > 0 {
+				k.Publish(kernel.Event{Type: "system", Data: map[string]any{"maintenance": true}})
+			}
 			h.checkOffline()
 		}
 	}
@@ -427,10 +458,14 @@ func (h *Hub) enqueue(m Message) {
 }
 
 func (h *Hub) worker(ctx context.Context) {
+	tick := time.NewTicker(30 * time.Second)
+	defer tick.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
+		case <-tick.C:
+			h.releaseHeld(ctx, time.Now())
 		case m := <-h.queue:
 			h.dispatch(ctx, m)
 		}
@@ -459,6 +494,13 @@ func (h *Hub) dispatch(ctx context.Context, m Message) {
 	}
 	h.mu.Unlock()
 	for _, c := range targets {
+		if c.Quiet.at(time.Now()) && !urgent(m) {
+			err := h.hold(c, m)
+			if err == nil {
+				continue
+			}
+			h.log.Warn("免打扰时段里的通知存不下来，直接发出", "channel", c.Name, "err", err)
+		}
 		if !h.allow(c.ID) {
 			h.mu.Lock()
 			h.st(c.ID).Dropped++
@@ -678,13 +720,12 @@ func (h *Hub) onHosts(all map[string]metrics.Status) {
 			continue
 		}
 		t.online, t.since = st.Online, now
-		if st.Online && t.announced {
+		// 维护中恢复了先不说，也不清掉“通知过”的标记：结束时还在线才补一条恢复（见 maintenance.go）。
+		if st.Online && t.announced && !h.inMaintLocked(name, now) {
 			t.announced = false
-			h.queueLocked(Message{Event: "host.online", Severity: OK, Link: "/hosts/" + name,
-				Title: i18n.Tx("主机恢复在线：{host}", "host", name), Fields: []Field{f(i18n.Tx("主机"), name)}})
+			h.onlineLocked(name)
 		}
 		if !st.Online {
-			t.announced = false
 			t.lastErr = st.Error
 		}
 	}
@@ -709,7 +750,7 @@ func (h *Hub) checkOffline() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for name, t := range h.hostState {
-		if !t.online && !t.announced && time.Since(t.since) >= offlineFor {
+		if !t.online && !t.announced && time.Since(t.since) >= offlineFor && !h.inMaintLocked(name, time.Now()) {
 			t.announced = true
 			h.queueLocked(Message{Event: "host.offline", Severity: Crit, Link: "/hosts/" + name,
 				Title:  i18n.Tx("主机离线：{host}", "host", name),
@@ -745,6 +786,24 @@ func fromAudit(e audit.Entry, seq int64) (Message, bool) {
 		return Message{Event: "auth.failed", Severity: Crit, Link: "/audit",
 			Title:  i18n.Tx("登录或身份验证失败"),
 			Fields: []Field{f(i18n.Tx("事件"), e.Type), f(i18n.Tx("说明"), clip(e.Message, 200)), f(i18n.Tx("来源"), ipOf(e))}}, true
+	case "auth.login":
+		// 网关在登录过的设备和地址里查过：都见过的不通知。
+		device, _ := e.Detail["device"].(string)
+		newDevice, _ := e.Detail["newDevice"].(bool)
+		newSource, _ := e.Detail["newSource"].(bool)
+		if !newDevice && !newSource {
+			return Message{}, false
+		}
+		title := i18n.Tx("有人从新的地址登录了面板")
+		if newDevice {
+			title = i18n.Tx("有新的设备登录了面板")
+		}
+		method, _ := e.Detail["method"].(string)
+		if n, ok := map[string]string{"passkey": "Passkey", "password+totp": "password + TOTP", "oidc": "OIDC"}[method]; ok {
+			method = n
+		}
+		return Message{Event: "auth.login", Severity: Crit, Link: "/settings?tab=security", Title: title,
+			Fields: []Field{f(i18n.Tx("谁"), who), f(i18n.Tx("设备"), device), f(i18n.Tx("来源"), ipOf(e)), f(i18n.Tx("登录方式"), method)}}, true
 	case "terminal.opened":
 		return Message{Event: "terminal.opened", Severity: Warn, Link: link,
 			Title:  i18n.Tx("有人打开了交互终端"),

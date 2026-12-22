@@ -81,7 +81,7 @@ export function LoginsCard({ host, online }: { host: string; online: boolean }) 
                     {data.recent.map((l, i) => (
                       <tr key={i}>
                         <td className="mono">{l.user}</td>
-                        <td className="mono">{l.from || <span className="muted">{t("本地")}</span>} {l.panel && panel}</td>
+                        <td className="mono">{l.from || <span className="muted">{t("本地")}</span>} {l.panel && panel}{l.new && <span className="badge warn" title={t("最近 7 天才第一次有人从这个来源登录这台主机。不是你自己的话，马上换掉这个账号的密钥和密码")}><ShieldAlert />{t("第一次出现")}</span>}</td>
                         <td className="mono muted">{l.tty}</td>
                         <td className="num">{l.at || "—"}</td>
                         <td>{l.still && <span className="badge ok">{t("还在线")}</span>}</td>

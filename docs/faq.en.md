@@ -700,15 +700,33 @@ When an alert percentage (80%, 95% and 100% by default) is reached, or the quota
 
 ### When are disk, memory and CPU alerts sent?
 
-Hostower decides from the samples it already collects; it does not run anything extra on the host:
+Hostower decides from the samples it already collects; it does not run anything extra on the host. The default alert lines are:
 
 - **Disk**: any mount point above 90% for 5 minutes;
 - **Memory**: usage above 90% for 5 minutes (buffers and cache do not count as used);
 - **CPU**: usage above 90% for 10 minutes.
 
-A single dip below 90% restarts the timer. Once an alert is sent, the same thing is not reported again until usage falls back (disk below 85%, memory and CPU below 80%) and stays there for 5 minutes; then a recovery notice is sent. Nothing is judged while a host is offline, and restarting the panel does not resend alerts that have not recovered. These thresholds are fixed and cannot be changed.
+A single dip below 90% restarts the timer. Once an alert is sent, the same thing is not reported again until usage falls back (disk below 85%, memory and CPU below 80%) and stays there for 5 minutes; then a recovery notice is sent. Nothing is judged while a host is offline, and restarting the panel does not resend alerts that have not recovered. You can change the alert lines; see the next question.
 
 Notifications go to channels subscribed to "Disk almost full", "High memory usage" and "High CPU usage". Existing channels get all three ticked on upgrade; untick them under "Settings → Notifications & bot" if you do not want them.
+
+### The alert lines are too early or too late. How do I change them?
+
+Open the "Alert lines" card under "Settings → Notifications & bot". The first row is the default for every host without its own setting. With "Set one host" you can move a single line for that host, or choose "Don't notify" to turn one off (for example on a machine whose CPU is always busy). There is also an "Alert lines" button above the charts on the host page.
+
+You only set the line and the duration; the recovery line follows automatically: 5% lower for disks, 10% lower for memory and CPU. After you raise a line, alerts already sent no longer count, and crossing the new line notifies again. Only the owner can change this, and every change is written to the audit log.
+
+### How do I keep notifications from waking me at night?
+
+Edit the notification channel, turn on "Quiet hours", and set a start and end time (it may cross midnight, for example 23:00 to 08:00). During that time only urgent notifications are sent: serious ones such as a host going offline or a failed run, and requests waiting for approval. The rest (host back online, disk almost full and so on) are kept and sent as one summary when quiet hours end. A panel restart does not lose them.
+
+Each channel has its own quiet hours, so your phone can stay silent at night while the group chat keeps receiving. Times use the time zone the interface was set to when you saved; the form shows it.
+
+### How do I avoid a flood of alerts while I reboot or move a host?
+
+Open the host's page and, in the "Notifications" row of the "Maintenance" card, choose "Start maintenance": 1 hour, 4 hours, until tomorrow morning, or a time you pick. Until then no offline, resource, app, certificate or site notifications are sent for that host, and its page and the overview show "Maintenance". It ends by itself, or earlier with "End maintenance". If something is still wrong when it ends, you are notified as usual.
+
+Approvals, run results, traffic and security notifications such as logins are not affected. When you reboot a host from the panel, it gets 15 minutes automatically.
 
 ### When are certificate expiry reminders sent?
 
@@ -740,6 +758,26 @@ Not counted as problems: apps you stopped yourself in the panel, the time while 
 Apps on an offline host are not checked; going offline has its own notification.
 
 Notifications go to channels subscribed to "App not healthy" and "App back to normal". Existing channels get both ticked on upgrade; when no channel subscribes, the check does not run. It only reads container states, never logs or app data.
+
+### Will I be notified when a website is down?
+
+Yes. Every 5 minutes the panel opens the home page of the Caddy and Nginx sites on the "Network" page like an ordinary visitor. If a site cannot be reached, has a bad certificate or returns 5xx (such as 502) twice in a row (about 10 minutes), you get "Site down", and "Site back up" once it recovers. 4xx answers count as fine, because many sites ask you to sign in first. The last result and response time are shown under the site's address.
+
+Not checked: sites on a bare IP address, domains that point to a private address, hosts that are offline, and sites whose check you turned off (the heart button in the site's row). The request carries no credentials and the page content is not read. When you upgrade, existing channels get both notifications ticked automatically; if no channel subscribes, nothing is checked.
+
+### Will I know if someone signs in to a host with my key?
+
+Yes. Every 10 minutes the panel reads each host's SSH login log. When a source address it has never seen appears, it sends "Host login from a new address" with the host, account, source, authentication method and time; "Logins" on the host's page also marks it as "New source".
+If it was not you, replace that account's keys and password right away, and look for unfamiliar public keys in `~/.ssh/authorized_keys`.
+
+The first time the panel looks at a host, all existing sources count as known, so you do not get a flood of messages. Addresses in the same network (IPv4 /24, IPv6 /64) count as one source, so a home connection that changes its address usually does not keep alerting you. The panel's own connections and terminals opened in the panel do not count. A source that has not appeared for 180 days is forgotten and reported again next time.
+Reading the whole login log needs root or passwordless sudo; without it, only logins that opened a terminal are visible. If no channel subscribes, nothing is checked.
+
+### How do I know who is signed in to the panel?
+
+“Settings → Security → Signed-in devices” lists the sessions that are signed in right now: which device and browser, from which address, how they signed in, when they signed in and when they were last used. The one you are using is marked. You can sign out any of the others individually; it takes effect immediately, and terminals and pages it has open are cut off within half a minute.
+When a device or address that has never signed in before signs in successfully, a “New device signed in to the panel” notification is sent (subscribed by default). The same browser on the same operating system counts as the same device, and the same network (IPv4 /24, IPv6 /64) counts as the same address. Anything not seen for 180 days is forgotten and reported again when it returns.
+If you see one you don't recognise, sign it out first, then change your password and check your passkeys and authenticator; when in doubt, use “Revoke all sessions”. The device name comes from what the browser says about itself and can be faked, so treat it as a hint.
 
 ### How do I feed the metrics into Prometheus or Grafana?
 

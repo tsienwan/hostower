@@ -326,6 +326,73 @@ CREATE TABLE agent_dispatches (
 );
 CREATE INDEX agent_dispatches_created ON agent_dispatches (created_at);
 `,
+	// v27：免打扰时段里攒着的通知，时段过了合成一条摘要发出再删掉。at 是毫秒时间戳，text 已经是渠道的语言。
+	`
+CREATE TABLE notify_held (
+	id       INTEGER PRIMARY KEY AUTOINCREMENT,
+	channel  TEXT NOT NULL,
+	at       INTEGER NOT NULL,
+	severity TEXT NOT NULL,
+	text     TEXT NOT NULL
+);
+CREATE INDEX notify_held_channel ON notify_held (channel, id);
+`,
+	// v28：维护中的主机，期间不发它的离线、资源、应用、证书、站点通知。until、at 是毫秒时间戳；auto 表示经面板重启时自动设的。
+	`
+CREATE TABLE host_maintenance (
+	host  TEXT PRIMARY KEY,
+	until INTEGER NOT NULL,
+	at    INTEGER NOT NULL,
+	who   TEXT NOT NULL,
+	auto  INTEGER NOT NULL DEFAULT 0
+);
+`,
+	// v29：网站检查。表里是关掉了检查的站点；已有的通知渠道加上“网站打不开”“网站恢复正常”两个新事件。
+	`
+CREATE TABLE site_checks_off (
+	host    TEXT NOT NULL,
+	address TEXT NOT NULL,
+	PRIMARY KEY (host, address)
+) WITHOUT ROWID;
+UPDATE notify_channels SET body = json_insert(json_insert(body, '$.events[#]', 'site.down'), '$.events[#]', 'site.up')
+WHERE json_type(body, '$.events') = 'array';
+`,
+	// v30：每台主机上登录成功过的来源网段（IPv4 /24、IPv6 /64），用来认出陌生的来源；login_checks 记上次看成是什么时候。
+	// 时间都是毫秒时间戳；is_new 表示开始检查以后才第一次出现。已有的通知渠道加上“有人从新地址登录主机”这个新事件。
+	`
+CREATE TABLE login_sources (
+	host       TEXT NOT NULL,
+	net        TEXT NOT NULL,
+	first_seen INTEGER NOT NULL,
+	last_seen  INTEGER NOT NULL,
+	is_new     INTEGER NOT NULL DEFAULT 0,
+	PRIMARY KEY (host, net)
+) WITHOUT ROWID;
+CREATE TABLE login_checks (
+	host TEXT PRIMARY KEY,
+	at   INTEGER NOT NULL
+) WITHOUT ROWID;
+UPDATE notify_channels SET body = json_insert(body, '$.events[#]', 'host.login')
+WHERE json_type(body, '$.events') = 'array';
+`,
+	// v31：登录着面板的设备。会话记下登录时的地址和浏览器、最近使用的时间和地址；login_known 是登录过的设备和网段（毫秒时间戳），
+	// 用来认出陌生的登录。已有的通知渠道加上“新设备登录面板”这个新事件。
+	`
+ALTER TABLE sessions ADD COLUMN ip TEXT NOT NULL DEFAULT '';
+ALTER TABLE sessions ADD COLUMN ua TEXT NOT NULL DEFAULT '';
+ALTER TABLE sessions ADD COLUMN seen_at TEXT NOT NULL DEFAULT '';
+ALTER TABLE sessions ADD COLUMN seen_ip TEXT NOT NULL DEFAULT '';
+CREATE TABLE login_known (
+	user_id    TEXT NOT NULL,
+	kind       TEXT NOT NULL,
+	value      TEXT NOT NULL,
+	first_seen INTEGER NOT NULL,
+	last_seen  INTEGER NOT NULL,
+	PRIMARY KEY (user_id, kind, value)
+) WITHOUT ROWID;
+UPDATE notify_channels SET body = json_insert(body, '$.events[#]', 'auth.login')
+WHERE json_type(body, '$.events') = 'array';
+`,
 }
 
 // SchemaVersion 是当前代码认识的结构版本。

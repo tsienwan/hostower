@@ -9,11 +9,16 @@ import (
 	"github.com/tsienwan/hostower/internal/kernel/audit"
 	"github.com/tsienwan/hostower/internal/kernel/risk"
 	"github.com/tsienwan/hostower/internal/metrics"
+	"github.com/tsienwan/hostower/internal/notify"
 )
 
 type hostView struct {
 	inventory.Host
 	Status metrics.Status `json:"status"`
+	// Lines 是这台主机实际生效的告警线（磁盘、内存、CPU）。
+	Lines notify.Lines `json:"lines,omitempty"`
+	// Maintenance 有值表示这台主机正在维护。
+	Maintenance *notify.Maintenance `json:"maintenance,omitempty"`
 }
 
 type groupView struct {
@@ -24,6 +29,11 @@ type groupView struct {
 func (s *Server) hosts(w http.ResponseWriter, r *http.Request) {
 	inv := s.Kernel.Inventory()
 	status := s.Sampler.All(true)
+	var lines notify.AlertLines
+	var maint map[string]notify.Maintenance
+	if s.Notify != nil {
+		lines, maint = s.Notify.Lines(), s.Notify.Maintenances()
+	}
 	hosts := []hostView{}
 	for _, h := range inv.Hosts() {
 		st, ok := status[h.Name]
@@ -31,7 +41,11 @@ func (s *Server) hosts(w http.ResponseWriter, r *http.Request) {
 			st = metrics.Status{Host: h.Name}
 		}
 		h.Vars = nil // 主机变量可能含部署细节，列表里不返回
-		hosts = append(hosts, hostView{Host: h, Status: st})
+		hv := hostView{Host: h, Status: st, Lines: lines.Of(h.Name)}
+		if m, ok := maint[h.Name]; ok {
+			hv.Maintenance = &m
+		}
+		hosts = append(hosts, hv)
 	}
 	groups := []groupView{}
 	for _, g := range inv.Groups() {

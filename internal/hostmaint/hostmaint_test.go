@@ -93,3 +93,17 @@ func TestCommands(t *testing.T) {
 		t.Errorf("root 用 dnf：%s", c)
 	}
 }
+
+func TestIsReboot(t *testing.T) {
+	for cmd, want := range map[string]bool{
+		"reboot": true, "sudo -n shutdown -r +1 'Hostower: 系统维护重启'": true, "shutdown -r now": true, "/sbin/shutdown -h -r now": true,
+		"systemctl reboot": true, "sudo systemctl --no-wall reboot": true, "apt-get update && sudo reboot": true, "sync; reboot; exit": true, "init 6": true,
+		"sudo -n true\nreboot": true, "/usr/sbin/reboot &": true,
+		"shutdown -c": false, "shutdown -h now": false, "poweroff": false, "systemctl status reboot.target": false, "echo reboot": false,
+		"grep reboot /var/log/syslog": false, "last reboot": false, "reboot-notifier": false, "init 0": false, "systemctl restart nginx": false, "": false,
+	} {
+		if got := IsReboot(cmd); got != want {
+			t.Errorf("%q：%v，应该是 %v", cmd, got, want)
+		}
+	}
+}

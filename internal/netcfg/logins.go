@@ -43,6 +43,8 @@ type Login struct {
 	At    string `json:"at"`              // 登录时间（主机自己的时区）
 	Still bool   `json:"still,omitempty"` // 还登录着
 	Panel bool   `json:"panel,omitempty"`
+	// New 表示这个来源最近才第一次出现（网关按登录来源检查的记录填）。
+	New bool `json:"new,omitempty"`
 }
 
 // FailedFrom 是一个来源地址的失败记录条数。

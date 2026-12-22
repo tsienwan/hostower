@@ -700,15 +700,33 @@ Wird eine Warnschwelle (standardmäßig 80 %, 95 % und 100 %) erreicht oder wird
 
 ### Wann werden Alarme für Festplatte, Speicher und CPU gesendet?
 
-Hostower entscheidet anhand der Messwerte, die es ohnehin erfasst; auf dem Host wird nichts zusätzlich ausgeführt:
+Hostower entscheidet anhand der Messwerte, die es ohnehin erfasst; auf dem Host wird nichts zusätzlich ausgeführt. Die Standard-Warnschwellen sind:
 
 - **Festplatte**: ein Einhängepunkt 5 Minuten lang über 90 %;
 - **Speicher**: Auslastung 5 Minuten lang über 90 % (Puffer und Cache zählen nicht als belegt);
 - **CPU**: Auslastung 10 Minuten lang über 90 %.
 
-Fällt der Wert zwischendurch einmal unter 90 %, beginnt die Zeitmessung neu. Nach einem Alarm wird dasselbe nicht erneut gemeldet, bis die Auslastung wieder sinkt (Festplatte unter 85 %, Speicher und CPU unter 80 %) und 5 Minuten dort bleibt; dann folgt eine Entwarnung. Solange ein Host offline ist, wird nichts bewertet, und ein Neustart des Panels sendet noch offene Alarme nicht erneut. Die Schwellen sind fest und lassen sich nicht ändern.
+Fällt der Wert zwischendurch einmal unter 90 %, beginnt die Zeitmessung neu. Nach einem Alarm wird dasselbe nicht erneut gemeldet, bis die Auslastung wieder sinkt (Festplatte unter 85 %, Speicher und CPU unter 80 %) und 5 Minuten dort bleibt; dann folgt eine Entwarnung. Solange ein Host offline ist, wird nichts bewertet, und ein Neustart des Panels sendet noch offene Alarme nicht erneut. Die Warnschwellen lassen sich ändern; siehe nächste Frage.
 
 Die Benachrichtigungen gehen an Kanäle, die „Festplatte fast voll“, „Hohe Speicherauslastung“ und „Hohe CPU-Auslastung“ abonniert haben. Bestehende Kanäle bekommen beim Update alle drei Häkchen; entfernen Sie sie unter „Einstellungen → Benachrichtigungen & Bot“, wenn Sie sie nicht möchten.
+
+### Die Warnschwellen sind zu früh oder zu spät. Wie ändere ich sie?
+
+Öffnen Sie unter „Einstellungen → Benachrichtigungen & Bot“ die Karte „Warnschwellen“. Die erste Zeile ist der Standard für alle Hosts ohne eigene Einstellung. Mit „Einzelnen Host einstellen“ verschieben Sie eine einzelne Schwelle nur für diesen Host oder schalten sie mit „Nicht benachrichtigen“ ab (etwa bei einer Maschine, deren CPU ständig ausgelastet ist). Auf der Host-Seite gibt es über den Diagrammen ebenfalls den Knopf „Warnschwellen“.
+
+Einzustellen sind nur Schwelle und Dauer; die Schwelle für die Entwarnung folgt automatisch: 5 % tiefer bei Datenträgern, 10 % tiefer bei Speicher und CPU. Wird eine Schwelle angehoben, gelten bereits gesendete Alarme nicht mehr, und das Überschreiten der neuen Schwelle meldet erneut. Nur der Besitzer kann das ändern, und jede Änderung steht im Audit.
+
+### Wie verhindere ich, dass mich Benachrichtigungen nachts wecken?
+
+Bearbeiten Sie den Kanal, schalten Sie „Ruhezeit“ ein und geben Sie Beginn und Ende an (auch über Mitternacht, etwa 23:00 bis 08:00). In dieser Zeit kommen nur dringende Benachrichtigungen: schwerwiegende wie ein Host, der offline ist, oder eine fehlgeschlagene Ausführung, sowie Anfragen, die auf Genehmigung warten. Alles andere (Host wieder online, Festplatte fast voll usw.) wird gesammelt und danach als eine Zusammenfassung gesendet. Ein Neustart des Panels verliert nichts.
+
+Jeder Kanal hat seine eigene Ruhezeit; das Telefon kann nachts also still bleiben, während die Gruppe weiter alles bekommt. Die Zeiten gelten in der Zeitzone, die beim Speichern in der Oberfläche eingestellt war; das Formular zeigt sie an.
+
+### Wie vermeide ich eine Flut von Alarmen, wenn ich einen Host neu starte oder umziehe?
+
+Öffnen Sie die Seite des Hosts und wählen Sie in der Zeile „Benachrichtigungen“ der Karte „Wartung“ den Knopf „Wartung starten“: 1 Stunde, 4 Stunden, bis morgen früh oder eine eigene Zeit. Bis dahin werden für diesen Host keine Offline-, Ressourcen-, App-, Zertifikats- oder Site-Meldungen gesendet; seine Seite und die Übersicht zeigen „In Wartung“. Die Wartung endet von selbst oder früher mit „Wartung beenden“. Besteht dann noch ein Problem, werden Sie wie gewohnt benachrichtigt.
+
+Genehmigungen, Ausführungsergebnisse, Traffic und Sicherheitsmeldungen wie Anmeldungen sind nicht betroffen. Bei einem Neustart über das Panel gelten automatisch 15 Minuten.
 
 ### Wann werden Erinnerungen zum Zertifikatsablauf gesendet?
 
@@ -740,6 +758,26 @@ Nicht als Problem gelten: Apps, die du selbst im Panel gestoppt hast, die Zeit, 
 Apps auf einem Host, der offline ist, werden nicht geprüft; dafür gibt es eine eigene Meldung.
 
 Meldungen gehen an Kanäle, die „App gestört“ und „App wieder normal“ abonniert haben. Bestehende Kanäle erhalten beide Häkchen beim Upgrade automatisch; ohne abonnierten Kanal findet keine Prüfung statt. Gelesen wird nur der Zustand der Container, nie Logs oder App-Daten.
+
+### Werde ich benachrichtigt, wenn eine Website nicht erreichbar ist?
+
+Ja. Alle 5 Minuten öffnet das Panel die Startseite der Caddy- und Nginx-Sites auf der Seite „Netzwerk“ wie ein gewöhnlicher Besucher. Ist eine Website zweimal in Folge (etwa 10 Minuten) nicht erreichbar, hat sie ein falsches Zertifikat oder liefert sie 5xx (etwa 502), erhalten Sie „Website nicht erreichbar“ und danach „Website wieder erreichbar“. 4xx gilt als in Ordnung, weil viele Websites zuerst eine Anmeldung verlangen. Das letzte Ergebnis und die Antwortzeit stehen unter der Adresse der Website.
+
+Nicht geprüft werden Websites auf einer IP-Adresse, Domains, die auf eine private Adresse zeigen, Hosts, die offline sind, und Websites, deren Prüfung Sie abgeschaltet haben (das Herz in der Zeile der Website). Die Anfrage enthält keine Zugangsdaten, und der Seiteninhalt wird nicht gelesen. Beim Aktualisieren werden beide Meldungen in vorhandenen Kanälen automatisch angehakt; ohne abonnierten Kanal wird nichts geprüft.
+
+### Erfahre ich, wenn sich jemand mit meinem Schlüssel an einem Host anmeldet?
+
+Ja. Alle 10 Minuten liest das Panel das SSH-Anmeldeprotokoll jedes Hosts. Taucht eine bisher unbekannte Adresse auf, sendet es „Host-Anmeldung von neuer Adresse“ mit Host, Konto, Quelle, Authentifizierung und Zeit; „Anmeldungen“ auf der Seite des Hosts markiert sie zudem als „Neue Quelle“.
+Waren Sie es nicht, tauschen Sie sofort Schlüssel und Passwort dieses Kontos aus und suchen Sie in `~/.ssh/authorized_keys` nach unbekannten öffentlichen Schlüsseln.
+
+Beim ersten Blick auf einen Host gelten alle vorhandenen Quellen als bekannt, Sie erhalten also keine Flut von Meldungen. Adressen im selben Netz (IPv4 /24, IPv6 /64) zählen als eine Quelle, daher meldet sich ein Heimanschluss mit wechselnder Adresse in der Regel nicht ständig. Verbindungen des Panels und im Panel geöffnete Terminals zählen nicht. Eine Quelle, die 180 Tage nicht auftaucht, wird vergessen und beim nächsten Mal wieder gemeldet.
+Das ganze Protokoll lässt sich nur mit root oder sudo ohne Passwort lesen; sonst sind nur Anmeldungen mit geöffnetem Terminal sichtbar. Ohne abonnierten Kanal wird nichts geprüft.
+
+### Wie erfahre ich, wer am Panel angemeldet ist?
+
+„Einstellungen → Sicherheit → Angemeldete Geräte“ zeigt die derzeit angemeldeten Sitzungen: Gerät und Browser, Herkunftsadresse, Anmeldemethode, Zeitpunkt der Anmeldung und letzte Nutzung. Die aktuelle Sitzung ist markiert. Alle anderen lassen sich einzeln abmelden; das wirkt sofort, offene Terminals und Seiten werden innerhalb einer halben Minute getrennt.
+Meldet sich ein Gerät oder eine Adresse zum ersten Mal erfolgreich an, wird die Benachrichtigung „Neues Gerät am Panel angemeldet“ verschickt (standardmäßig abonniert). Derselbe Browser auf demselben Betriebssystem gilt als dasselbe Gerät, dasselbe Netz (IPv4 /24, IPv6 /64) als dieselbe Adresse. Was 180 Tage nicht aufgetaucht ist, wird vergessen und beim nächsten Mal wieder gemeldet.
+Kommt Ihnen eines unbekannt vor, melden Sie es zuerst ab, ändern Sie dann das Passwort und prüfen Sie Passkeys und Authenticator; im Zweifel nutzen Sie „Alle Sitzungen widerrufen“. Der Gerätename beruht auf den Angaben des Browsers und lässt sich fälschen – er ist nur ein Anhaltspunkt.
 
 ### Wie bringe ich die Metriken nach Prometheus oder Grafana?
 

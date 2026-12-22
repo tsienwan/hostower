@@ -40,10 +40,12 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request) {
 			return
 		case <-check.C:
 			// 会话被吊销或过期后，实时通道也要断开。
-			if cur, err := s.Auth.Lookup(token); err != nil || cur.User.ID != sess.User.ID {
+			cur, err := s.Auth.Lookup(token)
+			if err != nil || cur.User.ID != sess.User.ID {
 				c.Close(websocket.StatusPolicyViolation, "会话已失效")
 				return
 			}
+			s.Auth.Touch(cur, s.client(r)) // 页面开着就算在用
 			if err := c.Ping(ctx); err != nil {
 				return
 			}

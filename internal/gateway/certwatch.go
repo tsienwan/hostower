@@ -112,7 +112,12 @@ func siteDialAddr(site netcfg.Site) (host, port string, ok bool) {
 	if site.TLS != "auto" && site.TLS != "le" && site.TLS != "custom" {
 		return "", "", false
 	}
-	host, port = strings.ToLower(site.Address), "443"
+	return domainAddr(site.Address, "443")
+}
+
+// domainAddr 把站点地址拆成域名和端口（没写端口时用 port）。不是域名（IP、通配、单个词）时 ok 是 false：不连。
+func domainAddr(address, defaultPort string) (host, port string, ok bool) {
+	host, port = strings.ToLower(address), defaultPort
 	if h, p, err := net.SplitHostPort(host); err == nil {
 		host, port = h, p
 	}
@@ -133,19 +138,23 @@ func publicAddr(a netip.Addr) bool {
 	return a.IsValid() && a.IsGlobalUnicast() && !a.IsPrivate() && !a.IsLoopback() && !a.IsLinkLocalUnicast() && !certCGNAT.Contains(a)
 }
 
+var errNotPublic = errors.New("不是公网地址")
+
+// publicDialer 只连公网地址：域名解析之后、真正连接之前检查，解析结果中途变了也绕不过去。
+var publicDialer = &net.Dialer{Control: func(_, address string, _ syscall.RawConn) error {
+	ap, err := netip.ParseAddrPort(address)
+	if err != nil || !publicAddr(ap.Addr()) {
+		return errNotPublic
+	}
+	return nil
+}}
+
 // dialCertExpiry 连上 host:port 做一次 TLS 握手，返回对方证书的到期时间。
 // 不校验证书（过期的、自签的也要读得到到期时间），握手之后不发任何数据；解析出来不是公网地址就不连。
 func dialCertExpiry(ctx context.Context, host, port string) (time.Time, error) {
 	ctx, cancel := context.WithTimeout(ctx, certDialTime)
 	defer cancel()
-	d := net.Dialer{Control: func(_, address string, _ syscall.RawConn) error {
-		ap, err := netip.ParseAddrPort(address)
-		if err != nil || !publicAddr(ap.Addr()) {
-			return errors.New("不是公网地址")
-		}
-		return nil
-	}}
-	raw, err := d.DialContext(ctx, "tcp", net.JoinHostPort(host, port))
+	raw, err := publicDialer.DialContext(ctx, "tcp", net.JoinHostPort(host, port))
 	if err != nil {
 		return time.Time{}, err
 	}

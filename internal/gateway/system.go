@@ -137,6 +137,8 @@ func (s *Server) revokeSessions(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, "吊销失败")
 		return
 	}
+	// 聊天账号的绑定也是一种“会话”：一起作废。
+	s.bot.unbind(r.Context(), "吊销所有会话")
 	// MCP 令牌都吊销了：按助手设的档位一并清掉，一键接入时存下的本体也没用了。
 	for _, t := range toks {
 		s.forgetAgent(r, t.Name)

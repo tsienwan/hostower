@@ -21,6 +21,9 @@ var hostTables = []struct{ table, label string }{
 	{"traffic_alerts", "流量提醒记录"},
 	{"resource_alerts", "资源提醒记录"},
 	{"cert_alerts", "证书提醒记录"},
+	{"site_checks_off", "关掉的网站检查"},
+	{"login_sources", "登录来源"},
+	{"login_checks", "登录来源检查的时间"},
 	{"metrics", "监控历史"},
 	{"speedtests", "测速结果"},
 }
@@ -51,6 +54,25 @@ func (s *Server) forgetHost(ctx context.Context, host string) []string {
 		}
 		if n, _ := res.RowsAffected(); n > 0 {
 			cleared = append(cleared, t.label)
+		}
+	}
+	s.sites.forget(host)
+	if s.Notify != nil {
+		s.Notify.SitesSeen(host, nil)
+	}
+	// 单独设过的告警线，和没到时间的维护。
+	if s.Notify != nil {
+		if was, err := s.Notify.ForgetMaintenance(host); err != nil {
+			s.Log.Warn("清除已删除主机的维护时间失败", "host", host, "err", err)
+		} else if was {
+			cleared = append(cleared, "维护时间")
+		}
+		if len(s.Notify.Lines().Hosts[host]) > 0 {
+			if err := s.Notify.SetLines(host, nil); err != nil {
+				s.Log.Warn("清除已删除主机的告警线失败", "host", host, "err", err)
+			} else {
+				cleared = append(cleared, "告警线")
+			}
 		}
 	}
 	// 内存里的流量配额。

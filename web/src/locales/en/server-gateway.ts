@@ -566,6 +566,10 @@ const dict: Record<string, string> = {
   "更新后没能启动，已退回 {a}": "The update did not start; went back to {a}",
   "更新后没能启动，已退回 {a}，数据库换回了升级之前的快照": "The update did not start; went back to {a} and put the database back to the snapshot taken before the upgrade",
   "在命令行把数据库换回升级之前的快照": "Put the database back to a pre-upgrade snapshot from the command line",
+  "让一个登录着的设备退出登录": "Signed out a signed-in device",
+  "当前这个设备请用“退出登录”": "To sign out this device, use “Sign out”",
+  "读不到登录着的设备": "Could not read the signed-in devices",
+  "这个会话已经不在了": "This session no longer exists",
 };
 
 export default dict;

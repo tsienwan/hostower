@@ -32,6 +32,10 @@ export interface Hardware {
 export interface Host {
   name: string; addr: string; executor: string; credential?: string; tags: string[];
   sensitivity: "low" | "normal" | "high"; source: "file" | "managed" | "builtin"; status: HostStatus;
+  /** 实际生效的告警线。 */
+  lines?: AlertLines;
+  /** 有值表示正在维护：到 until 为止不发它的离线、资源、应用、证书、站点通知。auto 是经面板重启时自动设的。 */
+  maintenance?: Maintenance;
 }
 
 export interface Group { name: string; selector?: string; hosts?: string[]; members: string[] }
@@ -162,6 +166,11 @@ export class ApiError extends Error {
 }
 
 export interface Methods { passkey: boolean; password: boolean; defaultLogin: LoginMethod | ""; defaultVerify: VerifyMethod | "" }
+/** 一个登录着面板的会话。时间是毫秒时间戳；升级前就登录着、还没再用过的没有来源（ip、ua 是空，seenAt 是 0）。 */
+export interface PanelSession {
+  id: string; device: string; ua: string; ip: string; seenIp: string; method: string;
+  createdAt: number; seenAt: number; expiresAt: number; current: boolean;
+}
 export interface AuthFactors {
   passkeys: { id: number; name: string; createdAt: string }[];
   factors: { passkeys: number; totp: boolean; password: boolean; passwordInitial: boolean };
@@ -236,10 +245,17 @@ export interface NotifyChannel {
   telegram?: { chatId: string };
   email?: { host: string; port: number; security: "tls" | "starttls" | "none"; username?: string; from: string; to: string[] };
   webpush?: { sub: string; service: string }; // sub 是推送地址的指纹，用来认出“这台设备”
+  quiet?: { from: string; to: string; tz: string }; // 免打扰时段，时间是 HH:MM，按 tz 算，可以跨零点
 }
 export interface NotifySecret { token?: string; webhook?: string; sign?: string; password?: string; endpoint?: string; p256dh?: string; auth?: string }
-export interface NotifyStatus { lastOk?: number; lastError?: string; lastErrorAt?: number; sent: number; dropped: number }
+export interface NotifyStatus { lastOk?: number; lastError?: string; lastErrorAt?: number; sent: number; dropped: number; held?: number }
 export interface NotifyEvent { key: string; group: string; default: boolean }
+export interface Maintenance { until: number; at: number; by: string; auto?: boolean }
+/** 告警线：使用率超过 over（百分比）、持续 minutes 分钟才通知；off 是这台主机上不看这一项。 */
+export type AlertKind = "disk" | "memory" | "cpu";
+export interface AlertLine { off?: boolean; over?: number; minutes?: number }
+export type AlertLines = Partial<Record<AlertKind, AlertLine>>;
+export interface AlertLinesConfig { default: AlertLines; hosts: Record<string, AlertLines> }
 export interface UpdateStatus {
   supported: boolean; reason?: string; current: string; auto: boolean; latest?: string; url?: string; newer: boolean;
   checkedAt?: number; state: "idle" | "checking" | "downloading" | "restarting"; error?: string;
@@ -404,6 +420,7 @@ export const api = {
   appAction: (b: AppActionBody) => call<AppPlanResult>("POST", "/apps/action", b),
   hostLogins: (host: string) => call<HostLogins>("GET", `/hosts/${encodeURIComponent(host)}/logins`),
   hostNetwork: (host: string) => call<NetworkView>("GET", `/hosts/${encodeURIComponent(host)}/network`),
+  setSiteCheck: (host: string, address: string, on: boolean) => call("PUT", `/hosts/${encodeURIComponent(host)}/site-check`, { address, on }),
   hostPing: (host: string, b: { hide: boolean; preview?: boolean }) => call<AppPlanResult>("POST", `/hosts/${encodeURIComponent(host)}/ping`, b),
   hostSSHCert: (host: string) => call<SSHCertStatus>("GET", `/hosts/${encodeURIComponent(host)}/sshcert`),
   hostSSHCertAction: (host: string, b: { action: SSHCertAction; preview?: boolean }) => call<AppPlanResult>("POST", `/hosts/${encodeURIComponent(host)}/sshcert`, b),
@@ -442,6 +459,10 @@ export const api = {
   notifyPushKey: () => call<{ key: string }>("GET", "/notify/webpush"),
   notifyDelete: (id: string) => call("DELETE", `/notify/${id}`),
   notifyTest: (id: string) => call("POST", `/notify/${id}/test`),
+  alertLines: () => call<AlertLinesConfig>("GET", "/alert-lines"),
+  setMaintenance: (host: string, until: number) => call("PUT", `/hosts/${encodeURIComponent(host)}/maintenance`, { until }),
+  endMaintenance: (host: string) => call("DELETE", `/hosts/${encodeURIComponent(host)}/maintenance`),
+  setAlertLines: (host: string, lines: AlertLines) => call<AlertLinesConfig>("PUT", "/alert-lines", { host, lines }),
   chatBot: () => call<ChatBot>("GET", "/chatbot"),
   setChatBot: (b: { enabled: boolean; channel: string; ttlDays: number }) => call<ChatBot>("PUT", "/chatbot", b),
   chatPair: () => call<ChatBot>("POST", "/chatbot/pair"),
@@ -484,6 +505,8 @@ export const api = {
   passwordLogin: (name: string, password: string) => call<{ user?: User; totp?: boolean; ticket?: string }>("POST", "/auth/password/login", { name, password }),
   passwordTOTP: (ticket: string, code: string) => call<{ user: User }>("POST", "/auth/password/totp", { ticket, code }),
   factors: () => call<AuthFactors>("GET", "/auth/factors"),
+  sessions: () => call<{ sessions: PanelSession[] }>("GET", "/auth/sessions"),
+  endSession: (id: string) => call("DELETE", `/auth/sessions/${id}`),
   setMethods: (m: Methods) => call<{ methods: Methods }>("PUT", "/auth/methods", m),
   setPassword: (password: string) => call("POST", "/auth/password", { password }),
   setUsername: (name: string) => call<{ name: string }>("POST", "/auth/username", { name }),
@@ -786,7 +809,7 @@ export interface LineTarget { via: "ipv4" | "ipv6" | "tunnel"; addr: string }
 export interface MetricsTokenView { enabled: boolean; endpoint: string; createdAt?: string; createdBy?: string; token?: string }
 export interface HostLogins {
   sessions: { user: string; tty: string; from: string; at: string; panel?: boolean }[];
-  recent: { user: string; tty: string; from: string; at: string; still?: boolean; panel?: boolean }[];
+  recent: { user: string; tty: string; from: string; at: string; still?: boolean; panel?: boolean; /** 这个来源最近 7 天才第一次出现。 */ new?: boolean }[];
   failed: number;
   failedSrc: "journal" | "file" | "";
   failedTop: { ip: string; count: number }[];
@@ -816,7 +839,12 @@ export interface NetworkView {
     docker: { container: string; port: number; proto: string }[];
   };
   keep: NetPort[];
+  /** 有通知渠道订阅“网站打不开”，后台才检查站点能不能打开。siteChecks 的键是站点地址，地址是 IP 的不在里面。 */
+  siteWatch: boolean;
+  siteChecks: Record<string, SiteCheck>;
 }
+/** 一个站点上次检查的结果。at 是 0 表示还没检查过；problem 为空是能打开，private 是域名指向内网、没有检查。 */
+export interface SiteCheck { at: number; problem?: "connect" | "cert" | "http" | "private"; code?: number; ms?: number; error?: string; off?: boolean }
 
 /** 审计外发的设置和现状。 */
 export interface AuditForwardView { kind: "" | "syslog" | "webhook" | string; proto: string; addr: string; url: string; hasToken: boolean; pending: number; lastOk: string; lastError: string; lastErrorAt: string }

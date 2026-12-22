@@ -700,15 +700,33 @@ Quand un seuil d'alerte (80 %, 95 % et 100 % par défaut) est atteint, ou que le
 
 ### Quand les alertes de disque, de mémoire et de CPU sont-elles envoyées ?
 
-Hostower se fonde sur les échantillons qu'il collecte déjà ; il n'exécute rien de plus sur l'hôte :
+Hostower se fonde sur les échantillons qu'il collecte déjà ; il n'exécute rien de plus sur l'hôte. Les seuils par défaut sont :
 
 - **Disque** : un point de montage au-dessus de 90 % pendant 5 minutes ;
 - **Mémoire** : utilisation au-dessus de 90 % pendant 5 minutes (les tampons et le cache ne comptent pas comme utilisés) ;
 - **CPU** : utilisation au-dessus de 90 % pendant 10 minutes.
 
-Un seul passage sous 90 % remet le compteur à zéro. Une fois l'alerte envoyée, le même problème n'est plus signalé tant que l'utilisation n'est pas redescendue (disque sous 85 %, mémoire et CPU sous 80 %) et restée ainsi 5 minutes ; une notification de retour à la normale part alors. Rien n'est évalué pendant qu'un hôte est hors ligne, et redémarrer le panneau ne renvoie pas les alertes encore en cours. Ces seuils sont fixes et ne peuvent pas être modifiés.
+Un seul passage sous 90 % remet le compteur à zéro. Une fois l'alerte envoyée, le même problème n'est plus signalé tant que l'utilisation n'est pas redescendue (disque sous 85 %, mémoire et CPU sous 80 %) et restée ainsi 5 minutes ; une notification de retour à la normale part alors. Rien n'est évalué pendant qu'un hôte est hors ligne, et redémarrer le panneau ne renvoie pas les alertes encore en cours. Les seuils se modifient ; voir la question suivante.
 
 Les notifications partent vers les canaux abonnés à « Disque presque plein », « Utilisation de la mémoire élevée » et « Utilisation du CPU élevée ». Les canaux existants sont cochés automatiquement lors de la mise à jour ; décochez-les dans « Paramètres → Notifications et bot » si vous n'en voulez pas.
+
+### Les seuils d'alerte sont trop bas ou trop hauts : comment les changer ?
+
+Ouvrez la carte « Seuils d'alerte » dans « Paramètres → Notifications et bot ». La première ligne est la valeur par défaut, valable pour tous les hôtes sans réglage propre. « Régler un hôte » permet de déplacer un seul seuil pour cet hôte, ou de choisir « Ne pas notifier » (par exemple pour une machine dont le CPU est toujours occupé). Un bouton « Seuils d'alerte » se trouve aussi au-dessus des graphiques de la page de l'hôte.
+
+Vous ne réglez que le seuil et la durée ; le seuil de retour à la normale suit automatiquement : 5 % plus bas pour les disques, 10 % plus bas pour la mémoire et le CPU. Si vous relevez un seuil, les alertes déjà envoyées ne comptent plus, et franchir le nouveau seuil prévient à nouveau. Seul le propriétaire peut les modifier, et chaque modification est inscrite dans l'audit.
+
+### Comment éviter d'être réveillé par les notifications la nuit ?
+
+Modifiez le canal, activez « Heures calmes » et indiquez un début et une fin (la plage peut passer minuit, par exemple de 23:00 à 08:00). Pendant ce temps, seules les notifications urgentes partent : les plus graves, comme un hôte hors ligne ou un échec d'exécution, et les demandes en attente d'approbation. Les autres (hôte de nouveau en ligne, disque presque plein, etc.) sont gardées et envoyées en un seul résumé à la fin de la plage. Un redémarrage du panneau ne les perd pas.
+
+Chaque canal a ses propres heures calmes : le téléphone peut rester silencieux la nuit pendant que le groupe continue de recevoir. Les heures suivent le fuseau horaire réglé dans l'interface au moment de l'enregistrement ; le formulaire l'affiche.
+
+### Comment éviter une avalanche d'alertes quand je redémarre ou déplace un hôte ?
+
+Ouvrez la page de l'hôte et, dans la ligne « Notifications » de la carte « Maintenance », choisissez « Mettre en maintenance » : 1 heure, 4 heures, jusqu'à demain matin ou l'heure de votre choix. D'ici là, aucune notification hors ligne, ressources, application, certificat ou site n'est envoyée pour cet hôte, et sa page comme la vue d'ensemble affichent « En maintenance ». La maintenance se termine d'elle-même, ou plus tôt avec « Terminer la maintenance ». S'il reste un problème à la fin, vous êtes prévenu comme d'habitude.
+
+Les approbations, les résultats d'exécution, le trafic et les notifications de sécurité comme les connexions ne sont pas concernés. Un redémarrage lancé depuis le panneau donne automatiquement 15 minutes.
 
 ### Quand les rappels d'expiration de certificat sont-ils envoyés ?
 
@@ -740,6 +758,26 @@ Ne comptent pas comme des problèmes : les applications que vous avez arrêtées
 Les applications d'un hôte hors ligne ne sont pas contrôlées ; la mise hors ligne a sa propre notification.
 
 Les notifications vont aux canaux abonnés à « Application en panne » et « Application rétablie ». Les canaux existants sont cochés automatiquement lors de la mise à jour ; si aucun canal n'est abonné, le contrôle n'a pas lieu. Il ne lit que l'état des conteneurs, jamais les journaux ni les données des applications.
+
+### Suis-je prévenu quand un site ne s'ouvre plus ?
+
+Oui. Toutes les 5 minutes, le panneau ouvre la page d'accueil des sites Caddy et Nginx de la page « Réseau » comme un visiteur ordinaire. Si un site est injoignable, a un mauvais certificat ou renvoie 5xx (502 par exemple) deux fois de suite (environ 10 minutes), vous recevez « Site inaccessible », puis « Site rétabli » quand il revient. Les réponses 4xx sont considérées comme normales, car beaucoup de sites demandent d'abord une connexion. Le dernier résultat et le temps de réponse s'affichent sous l'adresse du site.
+
+Ne sont pas vérifiés : les sites sur une adresse IP, les domaines qui pointent vers une adresse privée, les hôtes hors ligne et les sites dont vous avez coupé la vérification (le bouton en forme de cœur sur la ligne du site). La requête ne porte aucun identifiant et le contenu de la page n'est pas lu. Lors de la mise à jour, ces deux notifications sont cochées automatiquement sur les canaux existants ; si aucun canal n'y est abonné, rien n'est vérifié.
+
+### Saurai-je si quelqu'un se connecte à un hôte avec ma clé ?
+
+Oui. Toutes les 10 minutes, le panneau lit le journal des connexions SSH de chaque hôte. Quand une adresse jamais vue apparaît, il envoie « Connexion à un hôte depuis une nouvelle adresse » avec l'hôte, le compte, la source, le mode d'authentification et l'heure ; « Connexions », sur la page de l'hôte, la marque aussi « Nouvelle source ».
+Si ce n'était pas vous, remplacez tout de suite les clés et le mot de passe de ce compte et cherchez des clés publiques inconnues dans `~/.ssh/authorized_keys`.
+
+La première fois que le panneau examine un hôte, toutes les sources existantes sont considérées comme connues : vous ne recevez pas une avalanche de messages. Les adresses d'un même réseau (IPv4 /24, IPv6 /64) comptent pour une seule source, donc une connexion domestique qui change d'adresse ne vous alerte en général pas sans cesse. Les connexions du panneau et les terminaux ouverts dans le panneau ne comptent pas. Une source absente pendant 180 jours est oubliée et signalée de nouveau à son retour.
+Lire tout le journal demande root ou sudo sans mot de passe ; sinon, seules les connexions ayant ouvert un terminal sont visibles. Si aucun canal n'est abonné, rien n'est vérifié.
+
+### Comment savoir qui est connecté au panneau ?
+
+« Paramètres → Sécurité → Appareils connectés » liste les sessions actuellement ouvertes : l’appareil et le navigateur, l’adresse d’origine, la méthode de connexion, la date de connexion et la dernière utilisation. Celle que vous utilisez est signalée. Les autres peuvent être déconnectées une par une, avec effet immédiat ; leurs terminaux et leurs pages ouverts sont coupés en moins de trente secondes.
+Quand un appareil ou une adresse se connecte avec succès pour la première fois, une notification « Nouvel appareil connecté au panneau » est envoyée (abonnement par défaut). Le même navigateur sur le même système compte comme le même appareil, et le même réseau (IPv4 /24, IPv6 /64) comme la même adresse. Ce qui n’a pas été vu depuis 180 jours est oublié, puis signalé de nouveau à son retour.
+Si vous n’en reconnaissez pas un, déconnectez-le d’abord, puis changez votre mot de passe et vérifiez vos Passkeys et votre application d’authentification ; dans le doute, utilisez « Révoquer toutes les sessions ». Le nom de l’appareil vient de ce que le navigateur déclare lui-même et peut être falsifié : il n’est donné qu’à titre indicatif.
 
 ### Comment envoyer les métriques vers Prometheus ou Grafana ?
 

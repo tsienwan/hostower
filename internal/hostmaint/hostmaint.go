@@ -201,6 +201,13 @@ func RebootCommand(s Status) (string, error) {
 	return S + "shutdown -r +1 'Hostower: 系统维护重启'", nil
 }
 
+// rebootRe 认出命令位置上的重启命令：reboot、shutdown -r、systemctl reboot、init 6，前面可以有 sudo 和路径。
+var rebootRe = regexp.MustCompile(`(?:^|[;&|(\n])\s*(?:sudo\s+(?:-\S+\s+)*)?(?:/(?:usr/)?s?bin/)?` +
+	`(?:reboot(?:\s|;|&|$)|shutdown\s+(?:-\S+\s+)*(?:-r|--reboot)(?:\s|$)|systemctl\s+(?:-\S+\s+)*reboot(?:\s|;|&|$)|init\s+6(?:\s|;|&|$))`)
+
+// IsReboot 报告一条命令会不会重启主机。只用来决定要不要自动进入维护，不参与判级。
+func IsReboot(cmd string) bool { return rebootRe.MatchString(cmd) }
+
 // HostnameFixCommand 把主机名加进 /etc/hosts（127.0.1.1），让它能解析（sudo 不再提示 unable to resolve host）。
 func HostnameFixCommand(s Status) (string, error) {
 	if s.Resolves {

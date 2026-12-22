@@ -17,6 +17,8 @@ import { Empty, LevelBadge, Pager, lastOnly, poll, SortTh, Sparkline, StateBadge
 import { lang, ts, useT } from "../i18n";
 import { afterSubmit } from "../quick";
 import { MaintCard } from "../HostMaint";
+import { HostAlertLines } from "./AlertLines";
+import { MaintenanceBadge } from "../Maintenance";
 import { OsIcon } from "../osicon";
 import { HostSwitch } from "../HostSwitch";
 
@@ -118,6 +120,7 @@ function HostPage({ name }: { name: string }) {
           <span className={"dot " + (!st.known ? "" : st.online ? "ok" : "crit")} style={{ boxShadow: "none" }} />
           {!st.known ? t("尚未采样") : st.online ? t("在线") : t("离线")}
         </span>
+        <MaintenanceBadge host={host} />
         {host.sensitivity === "high" && <span className="badge serious"><ShieldAlert />{t("高敏感")}</span>}
         <span className="grow" />
         {host.source !== "file" && <button className="btn" onClick={() => setEditing(true)}><Pencil />{t("编辑")}</button>}
@@ -172,6 +175,8 @@ function HostPage({ name }: { name: string }) {
                 <span className="muted" style={{ fontSize: 12.5 }}>
                   {range === "live" ? t("内存里最近的采样，重启后清空") : past === null ? t("加载中…") : pastErr ? t("历史数据刷新失败，稍后自动重试：{error}", { error: pastErr }) : past.length < 2 ? t("这个范围里还没有足够的历史：塔台每分钟存一个点，运行一会儿就有了") : (ranges.find((r) => r.key === range)?.days ?? 0) > keep.fineDays ? t("每个点是 15 分钟或更长时间的平均值") : t("每个点是 1 分钟或更长时间的平均值")}
                 </span>
+                <span className="grow" />
+                <HostAlertLines host={host.name} />
               </div>
 
               <div className="metric-grid">

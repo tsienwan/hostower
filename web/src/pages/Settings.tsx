@@ -9,6 +9,7 @@ import { Modal, ago, bytes, stamp, uptime } from "../ui";
 import { withVerify } from "../verify";
 import { Select } from "../controls";
 import { NotifySettings } from "./Notify";
+import { AlertLinesCard } from "./AlertLines";
 import { ChatBotSettings } from "./ChatBot";
 import { OIDCSettings } from "./OIDC";
 import { MCPSettings } from "./MCP";
@@ -17,6 +18,7 @@ import { AuditForwardSettings } from "./AuditForward";
 import { AgentAutoSettings, OwnActionSettings, TierSettings } from "./Tiers";
 import { AgentTierSettings } from "./AgentTiers";
 import { LoginSecurity } from "./Security";
+import { SessionsCard } from "./Sessions";
 import { langSetting, languages, setLang, setTimeZone, systemTimeZone, timeZoneOffset, timeZoneSetting, timeZones, ts, useT, type LangMode } from "../i18n";
 
 type Sys = Awaited<ReturnType<typeof api.system>>;
@@ -94,11 +96,13 @@ export function SettingsPage() {
 
             <section className="settings-section" hidden={tab !== "notify"}>
                 <NotifySettings onChange={bumpNotify} />
+                <AlertLinesCard owner={boot.user?.role === "owner"} />
                 <ChatBotSettings version={notifyVersion} />
             </section>
 
             <section className="settings-section" hidden={tab !== "security"}>
                 <LoginSecurity />
+                <SessionsCard />
                 <OIDCSettings owner={boot.user?.role === "owner"} />
                 <MCPSettings owner={boot.user?.role === "owner"} />
                 <MetricsTokenSettings owner={boot.user?.role === "owner"} />

@@ -124,6 +124,7 @@ const dict: Record<string, string> = {
   "签发 MCP 令牌": "簽發 MCP 權杖",
   "吊销 MCP 令牌": "撤銷 MCP 權杖",
   "更新失败已退回": "更新失敗已退回",
+  "让设备退出登录": "讓裝置登出",
 };
 
 export default dict;

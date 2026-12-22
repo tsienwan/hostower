@@ -57,8 +57,7 @@ func (s *Server) loginFinish(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	s.audit(r, audit.Entry{Type: "auth.login", Actor: u.Name, Message: "Passkey 登录"})
-	s.setSession(w, token)
+	s.loggedIn(w, r, token, u, auth.MethodPasskey, "Passkey 登录", nil)
 	writeJSON(w, 200, map[string]any{"user": u})
 }
 
@@ -73,15 +72,12 @@ func (s *Server) devLogin(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	s.audit(r, audit.Entry{Type: "auth.login", Actor: u.Name, Message: "开发模式令牌登录（未经 Passkey）"})
-	s.setSession(w, token)
+	s.loggedIn(w, r, token, u, auth.MethodDev, "开发模式令牌登录（未经 Passkey）", nil)
 	writeJSON(w, 200, map[string]any{"user": u})
 }
 
 func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 	s.Auth.Logout(sessionOf(r))
-	// 聊天账号的绑定也是一种“会话”：一起作废。
-	s.bot.unbind(r.Context(), "吊销所有会话")
 	s.clearSession(w)
 	writeJSON(w, 200, map[string]any{"ok": true})
 }

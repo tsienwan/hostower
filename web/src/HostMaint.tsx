@@ -9,6 +9,7 @@ import { backAfterApproval, fail, useRequestFinished, useStore } from "./store";
 import { ts, useT } from "./i18n";
 import { afterSubmit } from "./quick";
 import { ago } from "./ui";
+import { MaintenanceRow } from "./Maintenance";
 
 /** 服务端各操作的意图（固定写法），用来在请求列表里认出它们。 */
 const intents: Record<HostMaintAction, string> = { upgrade: "升级系统软件包", reboot: "重启主机", "fix-hostname": "修复主机名解析" };
@@ -70,10 +71,12 @@ export function MaintCard({ host, online, local }: { host: string; online: boole
         <span className="grow" />
         <button className="btn ghost icon sm" title={t("重新检查")} aria-label={t("重新检查")} disabled={!online} onClick={load}><RefreshCw /></button>
       </div>
-      {!online ? <div className="empty sm"><span>{t("主机离线，检查不了")}</span></div>
-        : err ? <div className="card-body"><div className="note crit"><CircleAlert /><span>{ts(err)}</span></div></div>
-        : !st ? <div className="empty sm"><span>{t("检查中…")}</span></div> : (
-          <div className="card-body maint-list">
+      <div className="card-body maint-list">
+        <MaintenanceRow host={host} />
+        {!online ? <div className="empty sm"><span>{t("主机离线，检查不了")}</span></div>
+          : err ? <div className="note crit"><CircleAlert /><span>{ts(err)}</span></div>
+          : !st ? <div className="empty sm"><span>{t("检查中…")}</span></div> : (
+          <>
             <div className="maint-row">
               <span className="maint-label">{t("登录账号")}</span>
               <div className="maint-body">
@@ -119,8 +122,9 @@ export function MaintCard({ host, online, local }: { host: string; online: boole
               <div className="maint-act">{button("reboot", t("重启"), <Power />, st.reboot)}</div>
             </div>
             {!canRun && <div className="hint">{t("登录账号不是 root、也不能免密 sudo，这里的操作做不了。")}</div>}
-          </div>
+          </>
         )}
+      </div>
     </div>
   );
 }

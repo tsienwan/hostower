@@ -55,8 +55,10 @@ type Session struct {
 	TokenHash string
 	ExpiresAt time.Time
 	CreatedAt time.Time
-	Dev       bool   // 开发模式下用令牌登录，没有经过 Passkey
-	Method    string // 登录方式：passkey、password、password+totp、oidc、dev
+	Dev       bool      // 开发模式下用令牌登录，没有经过 Passkey
+	Method    string    // 登录方式：passkey、password、password+totp、oidc、dev
+	SeenAt    time.Time // 最近使用，5 分钟更新一次
+	noted     bool      // 已经记过来源（见 sessions.go）
 }
 
 // 登录方式。
@@ -424,9 +426,9 @@ func (s *Service) Lookup(token string) (*Session, error) {
 	}
 	h := hashToken(token)
 	var u User
-	var exp, created, method string
-	err := s.db.QueryRow(`SELECT u.id, u.name, u.role, s.expires_at, s.created_at, s.method FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?`, h).
-		Scan(&u.ID, &u.Name, &u.Role, &exp, &created, &method)
+	var exp, created, method, seen, seenIP string
+	err := s.db.QueryRow(`SELECT u.id, u.name, u.role, s.expires_at, s.created_at, s.method, s.seen_at, s.seen_ip FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?`, h).
+		Scan(&u.ID, &u.Name, &u.Role, &exp, &created, &method, &seen, &seenIP)
 	if err != nil {
 		return nil, ErrUnauthorized
 	}
@@ -438,7 +440,8 @@ func (s *Service) Lookup(token string) (*Session, error) {
 	dev := s.devTokens[h]
 	s.mu.Unlock()
 	c, _ := time.Parse(time.RFC3339, created)
-	return &Session{User: &u, TokenHash: h, ExpiresAt: t, CreatedAt: c, Dev: dev, Method: method}, nil
+	at, _ := time.Parse(time.RFC3339, seen)
+	return &Session{User: &u, TokenHash: h, ExpiresAt: t, CreatedAt: c, Dev: dev, Method: method, SeenAt: at, noted: seenIP != ""}, nil
 }
 
 // User 按编号找用户（不带 Passkey）。聊天入口用它确认绑定的账号还在、角色没变。

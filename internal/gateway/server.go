@@ -115,7 +115,8 @@ type Server struct {
 	// appModels 查公开的模型目录（配置 AI 工具时的模型候选）。
 	appModels *apps.ModelCatalog
 	appAuto   *appAuto
-	agentAuto *appAuto // 增强采集程序的自动更新：沿用应用自动更新的“发起过什么”记录
+	sites     siteWatch // 网站检查：要检查哪些站点、上次的结果
+	agentAuto *appAuto  // 增强采集程序的自动更新：沿用应用自动更新的“发起过什么”记录
 }
 
 const cookieName = "hostower_session"
@@ -184,6 +185,8 @@ func (s *Server) Handler() http.Handler {
 	priv("GET /api/v1/auth/oidc", s.oidcSettings)
 	priv("PUT /api/v1/auth/oidc", s.oidcSettings)
 	priv("POST /api/v1/auth/logout", s.logout)
+	priv("GET /api/v1/auth/sessions", s.authSessions)
+	priv("DELETE /api/v1/auth/sessions/{id}", s.endSession)
 	priv("POST /api/v1/auth/reauth/begin", s.reauthBegin)
 	priv("POST /api/v1/auth/reauth/finish", s.reauthFinish)
 	priv("GET /api/v1/auth/passkeys", s.passkeys)
@@ -326,6 +329,11 @@ func (s *Server) Handler() http.Handler {
 	priv("PUT /api/v1/notify/{id}", s.notifySave)
 	priv("DELETE /api/v1/notify/{id}", s.notifyDelete)
 	priv("POST /api/v1/notify/{id}/test", s.notifyTest)
+	priv("GET /api/v1/alert-lines", s.alertLines)
+	priv("PUT /api/v1/alert-lines", s.alertLines)
+	priv("PUT /api/v1/hosts/{name}/site-check", s.siteCheckSwitch)
+	priv("PUT /api/v1/hosts/{name}/maintenance", s.hostMaintenance)
+	priv("DELETE /api/v1/hosts/{name}/maintenance", s.hostMaintenance)
 	priv("GET /api/v1/chatbot", s.chatGet)
 	priv("PUT /api/v1/chatbot", s.chatPut)
 	priv("POST /api/v1/chatbot/pair", s.chatPair)
@@ -518,6 +526,7 @@ func (s *Server) guard(h http.HandlerFunc, mode authMode, limit int64) http.Hand
 				writeErr(w, http.StatusUnauthorized, "未登录")
 				return
 			}
+			s.Auth.Touch(sess, s.client(r))
 			r = r.WithContext(context.WithValue(r.Context(), ctxKey{}, sess))
 		}
 		h(w, r)

@@ -62,8 +62,7 @@ func (s *Server) passwordLogin(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]any{"totp": true, "ticket": ticket})
 		return
 	}
-	s.audit(r, audit.Entry{Type: "auth.login", Actor: u.Name, Message: "密码登录"})
-	s.setSession(w, token)
+	s.loggedIn(w, r, token, u, auth.MethodPassword, "密码登录", nil)
 	writeJSON(w, 200, map[string]any{"user": u})
 }
 
@@ -78,8 +77,7 @@ func (s *Server) passwordTOTP(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	s.audit(r, audit.Entry{Type: "auth.login", Actor: u.Name, Message: "密码 + 动态码登录"})
-	s.setSession(w, token)
+	s.loggedIn(w, r, token, u, auth.MethodPasswordTOTP, "密码 + 动态码登录", nil)
 	writeJSON(w, 200, map[string]any{"user": u})
 }
 
