@@ -216,6 +216,8 @@ func (s *Server) Handler() http.Handler {
 	priv("POST /api/v1/hosts/onboard", s.onboardHost)
 	priv("PUT /api/v1/hosts/{name}", s.updateHost)
 	priv("DELETE /api/v1/hosts/{name}", s.deleteHost)
+	priv("PUT /api/v1/hosts/{name}/billing", s.saveHostBilling)
+	priv("POST /api/v1/hosts/{name}/billing/renew", s.renewHost)
 	priv("POST /api/v1/hosts/{name}/agent", s.hostAgent)
 	priv("GET /api/v1/hosts/{name}/docker", s.hostDocker)
 	priv("GET /api/v1/hosts/{name}/env", s.hostEnv)

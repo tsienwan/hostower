@@ -21,6 +21,8 @@ var hostTables = []struct{ table, label string }{
 	{"traffic_alerts", "流量提醒记录"},
 	{"resource_alerts", "资源提醒记录"},
 	{"cert_alerts", "证书提醒记录"},
+	{"host_billing", "服务商和费用"},
+	{"host_expiry_alerts", "到期提醒记录"},
 	{"metrics", "监控历史"},
 	{"speedtests", "测速结果"},
 }

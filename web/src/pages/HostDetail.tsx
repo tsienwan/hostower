@@ -19,6 +19,7 @@ import { Empty, LevelBadge, Pager, lastOnly, poll, SortTh, Sparkline, StateBadge
 import { lang, ts, useT } from "../i18n";
 import { afterSubmit } from "../quick";
 import { MaintCard } from "../HostMaint";
+import { BillingCard } from "./HostBilling";
 import { CheckupCard } from "./HostCheckup";
 import { OsIcon } from "../osicon";
 import { HostSwitch } from "../HostSwitch";
@@ -171,6 +172,8 @@ function HostPage({ name }: { name: string }) {
                   <Fact label={t("最近采样")}>{ago(st.lastSeen)}</Fact>
                 </div>
               </div>
+
+              <BillingCard host={host} />
 
               <MaintCard host={host.name} online={!!st.online} local={host.source === "builtin"} />
 

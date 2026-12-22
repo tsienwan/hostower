@@ -572,6 +572,16 @@ const dict: Record<string, string> = {
   "数据卷 {a} 属于应用 {b}：要连数据一起删，在“应用”页卸载并删除数据": "Le volume {a} appartient à l'application {b} : pour tout supprimer, désinstallez-la sur la page « Applications » avec ses données",
   "删除数据卷 {a}": "Supprimer le volume {a}",
   "删除 {a} 个数据卷：{b}": "Supprimer {a} volumes : {b}",
+  "服务商最长 60 个字": "Le fournisseur est limité à 60 caractères",
+  "备注最长 500 个字": "Les notes sont limitées à 500 caractères",
+  "到期日不合法": "La date d'expiration n'est pas valide",
+  "续费周期不合法": "La périodicité n'est pas valide",
+  "价格只能是数字，最多两位小数": "Le prix doit être un nombre avec deux décimales au plus",
+  "币种要用三个字母的代码，比如 USD": "Utilisez un code de devise à trois lettres, par exemple USD",
+  "续费页面要填 https:// 开头的地址": "La page de renouvellement doit commencer par https://",
+  "还没有填到期日": "Aucune date d'expiration n'est renseignée",
+  "这台主机填的是不续费": "Cet hôte est indiqué sans renouvellement",
+  "到期日已经改过了，刷新后再看": "La date d'expiration a déjà changé ; actualisez la page",
 };
 
 export default dict;

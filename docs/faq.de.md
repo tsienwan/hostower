@@ -763,6 +763,16 @@ Ein Tipp auf die Benachrichtigung öffnet die betreffende Anfrage. Sie enthält 
 - **Es kommt nichts an**: den Grund lesen, der in den Einstellungen unter dem Kanal steht. Chrome und die meisten Android-Browser leiten über den Dienst von Google weiter; ein Handy ohne Zugang zu Google empfängt nichts. Dann Telegram, Feishu, Discord oder E-Mail verwenden. Nach dem Löschen der Websitedaten oder dem Entzug der Berechtigung das Gerät erneut hinzufügen.
 - **Wer den Inhalt lesen kann**: Er wird auf dem Panel verschlüsselt, nur dieses Gerät kann ihn entschlüsseln. Der Push-Dienst dazwischen weiß nur, dass es eine Benachrichtigung gibt.
 
+### Werde ich erinnert, bevor ein Host abläuft? Wie werden die Kosten berechnet?
+
+Ja. Tragen Sie im Tab „Überblick“ eines Hosts unter „Anbieter und Kosten“ Anbieter, Ablaufdatum, Zeitraum, Preis und Verlängerungsseite ein (alles optional). Das geht auch bei Hosts aus der Konfigurationsdatei; die Datei bleibt unverändert.
+
+- **Erinnerungen**: Kanäle mit „Host läuft bald ab“ erhalten je eine Nachricht bei 30, 7, 3 und 1 Tag(en) und beim Ablauf; bei monatlicher Verlängerung ab 7 Tagen. Vorhandene Kanäle werden beim Upgrade automatisch dafür angemeldet. Dieselben Hosts erscheinen in der Übersicht unter „Handlungsbedarf“.
+- **Nach dem Verlängern**: „Verlängert“ verschiebt das Ablaufdatum um einen Zeitraum. Es ändert nur den Eintrag im Panel und bezahlt nichts. Klicken Sie auch bei automatischer Zahlung darauf, oder ändern Sie das Datum.
+- **Kosten**: Die Monatssumme steht unter der Hostliste der Übersicht, je Währung und ohne Umrechnung. Preise pro Quartal, Halbjahr und Jahr werden auf Monate verteilt; „Keine Verlängerung“ zählt nicht mit.
+
+Alles tragen Sie selbst ein: Das Panel fragt nicht beim Anbieter nach und schickt nichts an den Host. Nur der Eigentümer sieht die Angaben; maßgeblich ist das Datum des Rechners, auf dem Hostower läuft. Beim Löschen des Hosts werden sie entfernt.
+
 ### Werde ich benachrichtigt, wenn eine App ausfällt?
 
 Ja. Alle 5 Minuten prüft das Panel die aus dem App-Katalog installierten Container-Apps auf jedem Host und meldet „App gestört“, wenn ein Container abgestürzt ist (Exit-Code weder 0 noch 137/143 vom Stoppen), ständig neu startet, seinen eigenen Health-Check nicht besteht oder ganz fehlt.

@@ -763,6 +763,16 @@ Tapping a notification opens the request it is about. It only contains a summary
 - **Nothing arrives**: read the reason shown under the channel in Settings. Chrome and most Android browsers relay through Google's service, so a phone that cannot reach Google receives nothing; use Telegram, Feishu, Discord or email instead. After clearing site data or turning notifications off, add the device again.
 - **Who can read it**: the content is encrypted on the panel and only that device can decrypt it. The push service in between only knows that there is a notification.
 
+### Can I be reminded before a host expires? How is the cost worked out?
+
+Yes. On a host's "Summary" tab, find "Provider and cost" and fill in the provider, expiry date, renewal period, price and renewal page (all optional). It works for hosts declared in the configuration file too; the file is not changed.
+
+- **Reminders**: channels subscribed to "Host expiring soon" get one message at 30, 7, 3 and 1 day(s) left and one when the host expires; hosts renewed monthly start at 7 days. Existing channels are subscribed automatically when you upgrade. The same hosts also show up under "Needs attention" on the overview.
+- **After renewing**: click "Renewed" to move the expiry date forward by one period. It only updates the record in the panel and pays for nothing. Do this for hosts with automatic payment as well, or change the date.
+- **Cost**: the monthly total is below the host list on the overview, one figure per currency with no conversion. Quarterly, half-yearly and yearly prices are spread over the months; "Not renewing" is left out.
+
+You enter all of this yourself: the panel does not ask the provider and does not send it to the host. Only the owner can see it, and dates follow the clock of the machine Hostower runs on. Deleting the host clears it.
+
 ### Will I be notified when an app goes down?
 
 Yes. Every 5 minutes the panel looks at the container apps installed from the app catalog on each host and sends "App not healthy" when a container crashed (exit code other than 0, or 137/143 from being stopped), keeps restarting, fails its own health check, or is gone entirely.

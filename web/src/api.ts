@@ -32,6 +32,14 @@ export interface Hardware {
 export interface Host {
   name: string; addr: string; executor: string; credential?: string; tags: string[];
   sensitivity: "low" | "normal" | "high"; source: "file" | "managed" | "builtin"; status: HostStatus;
+  /** 服务商、到期日和费用；没填过（或不是所有者）就没有。 */
+  billing?: Billing;
+}
+
+/** days 是离到期还有几天（过期是负数）；soon 是该提醒了。 */
+export interface Billing {
+  provider: string; expires: string; cycle: "month" | "quarter" | "half" | "year" | "none"; price: string; currency: string; note: string; url: string;
+  days?: number; soon?: boolean;
 }
 
 export interface Group { name: string; selector?: string; hosts?: string[]; members: string[] }
@@ -306,6 +314,8 @@ export const api = {
   /** 用 root 接入新主机：密码或私钥只用这一次，不保存。返回等批准的接入请求。 */
   onboardHost: (b: Omit<HostBody, "credential"> & OneTimeLogin) => call<{ requests: Req[] }>("POST", "/hosts/onboard", b),
   updateHost: (b: HostBody) => call("PUT", "/hosts/" + encodeURIComponent(b.name), b),
+  saveHostBilling: (name: string, b: Billing) => call("PUT", `/hosts/${encodeURIComponent(name)}/billing`, { provider: b.provider, expires: b.expires, cycle: b.cycle, price: b.price, currency: b.currency, note: b.note, url: b.url }),
+  renewHost: (name: string, expires: string) => call<{ expires: string }>("POST", `/hosts/${encodeURIComponent(name)}/billing/renew`, { expires }),
   deleteHost: (name: string) => call("DELETE", "/hosts/" + encodeURIComponent(name)),
   select: (selector: string) => call<{ hosts: string[] }>("GET", "/select" + q({ selector })),
   classify: (b: SubmitBody) => call<Preview>("POST", "/classify", b),

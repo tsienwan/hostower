@@ -763,6 +763,16 @@ Toucher une notification ouvre la demande concernée. Elle ne contient qu’un r
 - **Rien n’arrive** : lisez la raison affichée sous le canal dans les paramètres. Chrome et la plupart des navigateurs Android passent par le service de Google ; un téléphone qui ne peut pas le joindre ne reçoit rien. Utilisez alors Telegram, Feishu, Discord ou l’e-mail. Après avoir effacé les données du site ou retiré l’autorisation, ajoutez de nouveau l’appareil.
 - **Qui peut lire le contenu** : il est chiffré sur le panneau et seul cet appareil peut le déchiffrer. Le service push intermédiaire sait seulement qu’il y a une notification.
 
+### Peut-on être prévenu avant l'expiration d'un hôte ? Comment le coût est-il calculé ?
+
+Oui. Dans l'onglet « Résumé » d'un hôte, renseignez « Fournisseur et coût » : fournisseur, date d'expiration, périodicité, prix et page de renouvellement (tout est facultatif). Cela vaut aussi pour les hôtes déclarés dans le fichier de configuration, qui n'est pas modifié.
+
+- **Rappels** : les canaux abonnés à « Hôte bientôt expiré » reçoivent un message à 30, 7, 3 et 1 jour(s), puis à l'expiration ; à partir de 7 jours pour un renouvellement mensuel. Les canaux existants sont abonnés automatiquement lors de la mise à niveau. Ces hôtes apparaissent aussi sous « À traiter » dans la vue d'ensemble.
+- **Après le renouvellement** : cliquez sur « Renouvelé » pour repousser la date d'une période. Seule la fiche du panneau change, aucun paiement n'est effectué. Faites-le aussi en cas de paiement automatique, ou modifiez la date.
+- **Coût** : le total mensuel figure sous la liste des hôtes de la vue d'ensemble, par devise et sans conversion. Les prix trimestriels, semestriels et annuels sont ramenés au mois ; « Sans renouvellement » n'est pas compté.
+
+Vous saisissez tout vous-même : le panneau n'interroge pas le fournisseur et n'envoie rien à l'hôte. Seul le propriétaire voit ces données, et les dates suivent l'horloge de la machine où tourne Hostower. Supprimer l'hôte les efface.
+
 ### Serai-je prévenu si une application tombe ?
 
 Oui. Toutes les 5 minutes, le panneau examine les applications conteneurisées installées depuis le catalogue sur chaque hôte et envoie « Application en panne » quand un conteneur a planté (code de sortie autre que 0, ou 137/143 lors d'un arrêt), redémarre en boucle, échoue à son propre contrôle de santé ou a complètement disparu.

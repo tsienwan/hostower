@@ -326,6 +326,30 @@ CREATE TABLE agent_dispatches (
 );
 CREATE INDEX agent_dispatches_created ON agent_dispatches (created_at);
 `,
+	// v27：主机的服务商、到期日和费用（所有者填的）。day 是填的到期日是几号，price 是价格乘 100（没填是空）。
+	// host_expiry_alerts 是已经发过的到期提醒；已有的通知渠道加上这个新事件。
+	`
+CREATE TABLE host_billing (
+	host     TEXT PRIMARY KEY,
+	provider TEXT    NOT NULL,
+	expires  TEXT    NOT NULL,
+	day      INTEGER NOT NULL,
+	cycle    TEXT    NOT NULL,
+	price    INTEGER,
+	currency TEXT    NOT NULL,
+	note     TEXT    NOT NULL,
+	url      TEXT    NOT NULL
+);
+CREATE TABLE host_expiry_alerts (
+	host    TEXT    NOT NULL,
+	expires TEXT    NOT NULL,
+	level   TEXT    NOT NULL,
+	ts      INTEGER NOT NULL,
+	PRIMARY KEY (host, expires, level)
+) WITHOUT ROWID;
+UPDATE notify_channels SET body = json_insert(body, '$.events[#]', 'host.expiring')
+WHERE json_type(body, '$.events') = 'array';
+`,
 }
 
 // SchemaVersion 是当前代码认识的结构版本。

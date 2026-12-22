@@ -4,7 +4,9 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"time"
 
+	"github.com/tsienwan/hostower/internal/hostbill"
 	"github.com/tsienwan/hostower/internal/inventory"
 	"github.com/tsienwan/hostower/internal/kernel/audit"
 	"github.com/tsienwan/hostower/internal/kernel/risk"
@@ -13,7 +15,8 @@ import (
 
 type hostView struct {
 	inventory.Host
-	Status metrics.Status `json:"status"`
+	Status  metrics.Status `json:"status"`
+	Billing *hostbill.Info `json:"billing,omitempty"` // 服务商、到期日和费用；没填过就没有
 }
 
 type groupView struct {
@@ -24,6 +27,13 @@ type groupView struct {
 func (s *Server) hosts(w http.ResponseWriter, r *http.Request) {
 	inv := s.Kernel.Inventory()
 	status := s.Sampler.All(true)
+	var bills map[string]hostbill.Info
+	if sessionOf(r).User.Role == "owner" { // 费用和续费页面只给所有者看
+		var err error
+		if bills, err = hostbill.All(r.Context(), s.DB, time.Now()); err != nil {
+			s.Log.Warn("读取主机的服务商和费用失败", "err", err)
+		}
+	}
 	hosts := []hostView{}
 	for _, h := range inv.Hosts() {
 		st, ok := status[h.Name]
@@ -31,7 +41,11 @@ func (s *Server) hosts(w http.ResponseWriter, r *http.Request) {
 			st = metrics.Status{Host: h.Name}
 		}
 		h.Vars = nil // 主机变量可能含部署细节，列表里不返回
-		hosts = append(hosts, hostView{Host: h, Status: st})
+		v := hostView{Host: h, Status: st}
+		if b, ok := bills[h.Name]; ok {
+			v.Billing = &b
+		}
+		hosts = append(hosts, v)
 	}
 	groups := []groupView{}
 	for _, g := range inv.Groups() {

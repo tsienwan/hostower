@@ -19,7 +19,7 @@ func TestKeepOldListen(t *testing.T) {
 			t.Fatal(err)
 		}
 		// v20 加的列、v21 之后加的表要先去掉，不然重跑会撞上。
-		if _, err := db.Exec("ALTER TABLE speedtests DROP COLUMN client_ip; DROP TABLE cert_alerts; DROP TABLE schedules; DROP TABLE ssh_cert_hosts; DROP TABLE agent_cards; DROP TABLE agent_dispatches; " + fmt.Sprintf("PRAGMA user_version = %d", 18)); err != nil {
+		if _, err := db.Exec("ALTER TABLE speedtests DROP COLUMN client_ip; DROP TABLE cert_alerts; DROP TABLE schedules; DROP TABLE ssh_cert_hosts; DROP TABLE agent_cards; DROP TABLE agent_dispatches; DROP TABLE host_billing; DROP TABLE host_expiry_alerts; " + fmt.Sprintf("PRAGMA user_version = %d", 18)); err != nil {
 			t.Fatal(err)
 		}
 		db.Close()
@@ -76,7 +76,7 @@ func TestAppSnippetKinds(t *testing.T) {
 		}
 	}
 	// 回到 v23 再打开一次，让 v24 重新跑（v25 只改通知渠道，这里没有渠道，重跑无妨）。
-	if _, err := db.Exec("DROP TABLE agent_cards; DROP TABLE agent_dispatches; " + fmt.Sprintf("PRAGMA user_version = %d", 23)); err != nil {
+	if _, err := db.Exec("DROP TABLE agent_cards; DROP TABLE agent_dispatches; DROP TABLE host_billing; DROP TABLE host_expiry_alerts; " + fmt.Sprintf("PRAGMA user_version = %d", 23)); err != nil {
 		t.Fatal(err)
 	}
 	db.Close()
@@ -93,5 +93,27 @@ func TestAppSnippetKinds(t *testing.T) {
 		if got != w {
 			t.Errorf("%s：来源标记是 %q，应该是 %q", id, got, w)
 		}
+	}
+}
+
+// v27：已有的通知渠道加上“主机快到期”，原来订阅的不动。
+func TestMigrateHostExpiring(t *testing.T) {
+	dir := t.TempDir()
+	db, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO notify_channels (id, created_at, updated_at, body) VALUES ('c1', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z', '{"events":["cert.expiring"]}');
+		DROP TABLE host_billing; DROP TABLE host_expiry_alerts; PRAGMA user_version = 26`); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	if db, err = Open(dir); err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	var body string
+	if err := db.QueryRow(`SELECT body FROM notify_channels WHERE id = 'c1'`).Scan(&body); err != nil || body != `{"events":["cert.expiring","host.expiring"]}` {
+		t.Fatal(body, err)
 	}
 }

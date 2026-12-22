@@ -1,0 +1,33 @@
+// 主机的服务商、到期日和费用
+const dict: Record<string, string> = {
+  "每月": "Mensuel",
+  "每季度": "Trimestriel",
+  "每半年": "Semestriel",
+  "每年": "Annuel",
+  "不续费": "Sans renouvellement",
+  "已经过期 {n} 天（{date}）": "Expiré depuis {n} jour(s) ({date})",
+  "今天到期（{date}）": "Expire aujourd'hui ({date})",
+  "还有 {n} 天到期（{date}）": "Expire dans {n} jour(s) ({date})",
+  "到期日改成了 {date}": "Nouvelle date d'expiration : {date}",
+  "服务商和费用": "Fournisseur et coût",
+  "把到期日往后推一个周期。只改这里的记录，不会替你付款": "Repousse la date d'expiration d'une période. Seule cette fiche change ; aucun paiement n'est effectué",
+  "已续费": "Renouvelé",
+  "填写": "Renseigner",
+  "记下在哪家买的、什么时候到期、多少钱，快到期时会提醒你。": "Notez où il a été acheté, quand il expire et son prix : un rappel arrive avant l'échéance.",
+  "服务商": "Fournisseur",
+  "到期日": "Date d'expiration",
+  "续费": "Renouvellement",
+  "续费页面": "Page de renouvellement",
+  "{host} 的服务商和费用": "Fournisseur et coût de {host}",
+  "续费周期": "Périodicité",
+  "价格": "Prix",
+  "每次续费的价格": "Prix par renouvellement",
+  "每月约 {total}": "Environ {total} par mois",
+  "{n} 台填了价格，按续费周期折算": "{n} hôte(s) avec un prix, ramené au mois",
+  "修改服务商和费用": "Fournisseur et coût modifiés",
+  "主机已续费": "Hôte renouvelé",
+  "主机快到期": "Hôte bientôt expiré",
+  "按主机资料里填的到期日，剩 30、7、3、1 天和过期时各提醒一次；按月续费的从 7 天开始": "D'après la date saisie : un rappel à 30, 7, 3 et 1 jour(s), puis à l'expiration ; à partir de 7 jours pour un renouvellement mensuel",
+};
+
+export default dict;
