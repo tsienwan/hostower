@@ -699,15 +699,21 @@ Wird eine Warnschwelle (standardmäßig 80 %, 95 % und 100 %) erreicht oder wird
 
 ### Wann werden Alarme für Festplatte, Speicher und CPU gesendet?
 
-Hostower entscheidet anhand der Messwerte, die es ohnehin erfasst; auf dem Host wird nichts zusätzlich ausgeführt:
+Hostower entscheidet anhand der Messwerte, die es ohnehin erfasst; auf dem Host wird nichts zusätzlich ausgeführt. Die Standard-Warnschwellen sind:
 
 - **Festplatte**: ein Einhängepunkt 5 Minuten lang über 90 %;
 - **Speicher**: Auslastung 5 Minuten lang über 90 % (Puffer und Cache zählen nicht als belegt);
 - **CPU**: Auslastung 10 Minuten lang über 90 %.
 
-Fällt der Wert zwischendurch einmal unter 90 %, beginnt die Zeitmessung neu. Nach einem Alarm wird dasselbe nicht erneut gemeldet, bis die Auslastung wieder sinkt (Festplatte unter 85 %, Speicher und CPU unter 80 %) und 5 Minuten dort bleibt; dann folgt eine Entwarnung. Solange ein Host offline ist, wird nichts bewertet, und ein Neustart des Panels sendet noch offene Alarme nicht erneut. Die Schwellen sind fest und lassen sich nicht ändern.
+Fällt der Wert zwischendurch einmal unter 90 %, beginnt die Zeitmessung neu. Nach einem Alarm wird dasselbe nicht erneut gemeldet, bis die Auslastung wieder sinkt (Festplatte unter 85 %, Speicher und CPU unter 80 %) und 5 Minuten dort bleibt; dann folgt eine Entwarnung. Solange ein Host offline ist, wird nichts bewertet, und ein Neustart des Panels sendet noch offene Alarme nicht erneut. Die Warnschwellen lassen sich ändern; siehe nächste Frage.
 
 Die Benachrichtigungen gehen an Kanäle, die „Festplatte fast voll“, „Hohe Speicherauslastung“ und „Hohe CPU-Auslastung“ abonniert haben. Bestehende Kanäle bekommen beim Update alle drei Häkchen; entfernen Sie sie unter „Einstellungen → Benachrichtigungen & Bot“, wenn Sie sie nicht möchten.
+
+### Die Warnschwellen sind zu früh oder zu spät. Wie ändere ich sie?
+
+Öffnen Sie unter „Einstellungen → Benachrichtigungen & Bot“ die Karte „Warnschwellen“. Die erste Zeile ist der Standard für alle Hosts ohne eigene Einstellung. Mit „Einzelnen Host einstellen“ verschieben Sie eine einzelne Schwelle nur für diesen Host oder schalten sie mit „Nicht benachrichtigen“ ab (etwa bei einer Maschine, deren CPU ständig ausgelastet ist). Auf der Host-Seite gibt es über den Diagrammen ebenfalls den Knopf „Warnschwellen“.
+
+Einzustellen sind nur Schwelle und Dauer; die Schwelle für die Entwarnung folgt automatisch: 5 % tiefer bei Datenträgern, 10 % tiefer bei Speicher und CPU. Wird eine Schwelle angehoben, gelten bereits gesendete Alarme nicht mehr, und das Überschreiten der neuen Schwelle meldet erneut. Nur der Besitzer kann das ändern, und jede Änderung steht im Audit.
 
 ### Wann werden Erinnerungen zum Zertifikatsablauf gesendet?
 

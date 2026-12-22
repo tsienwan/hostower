@@ -2,6 +2,7 @@ package notify
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/tsienwan/hostower/internal/i18n"
@@ -12,7 +13,7 @@ import (
 //
 // 数据只来自已有的采样（metrics.Status），不往主机上执行任何东西。
 // 告警线和恢复线分开（滞回），持续时长也分开计，免得在阈值附近来回抖时反复报。
-// 已经告警、还没恢复的记在 resource_alerts 里，面板重启后不重发。阈值写在代码里，不提供开关。
+// 已经告警、还没恢复的记在 resource_alerts 里，面板重启后不重发。告警线和持续时间可以改（见 lines.go）。
 
 type resourceRule struct {
 	kind     string  // disk | memory | cpu
@@ -22,11 +23,8 @@ type resourceRule struct {
 	clearFor time.Duration
 }
 
-var resourceRules = []resourceRule{
-	{kind: "disk", over: 90, clear: 85, overFor: 5 * time.Minute, clearFor: 5 * time.Minute},
-	{kind: "memory", over: 90, clear: 80, overFor: 5 * time.Minute, clearFor: 5 * time.Minute},
-	{kind: "cpu", over: 90, clear: 80, overFor: 10 * time.Minute, clearFor: 5 * time.Minute},
-}
+// clearFor 是降到恢复线以下要保持多久才算恢复。
+const clearFor = 5 * time.Minute
 
 type resTrack struct {
 	loaded     bool
@@ -37,6 +35,11 @@ type resTrack struct {
 }
 
 func resKey(host, kind string) string { return host + "|" + kind }
+
+func splitResKey(key string) (host, kind string) {
+	i := strings.LastIndex(key, "|")
+	return key[:i], key[i+1:]
+}
 
 // resourceValue 取一台主机某项资源的使用率。磁盘取使用率最高的挂载点。ok 为 false 表示没有可用的数据。
 func resourceValue(st metrics.Status, kind string) (v float64, mount string, ok bool) {
@@ -64,7 +67,7 @@ func resourceValue(st metrics.Status, kind string) (v float64, mount string, ok 
 
 // checkResourcesLocked 调用方持有 h.mu。
 func (h *Hub) checkResourcesLocked(host string, st metrics.Status, now time.Time) {
-	for _, r := range resourceRules {
+	for _, r := range h.rulesLocked(host) {
 		key := resKey(host, r.kind)
 		t := h.resState[key]
 		if t == nil {
@@ -118,8 +121,8 @@ func (h *Hub) checkResourcesLocked(host string, st metrics.Status, now time.Time
 
 // forgetResourcesLocked 清掉已经不在清单里的主机的资源告警状态。
 func (h *Hub) forgetResourcesLocked(host string) {
-	for _, r := range resourceRules {
-		delete(h.resState, resKey(host, r.kind))
+	for _, k := range lineKinds {
+		delete(h.resState, resKey(host, k))
 	}
 	if h.db != nil {
 		h.db.Exec("DELETE FROM resource_alerts WHERE host = ?", host)

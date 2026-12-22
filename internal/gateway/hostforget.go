@@ -53,6 +53,16 @@ func (s *Server) forgetHost(ctx context.Context, host string) []string {
 			cleared = append(cleared, t.label)
 		}
 	}
+	// 单独设过的告警线。
+	if s.Notify != nil {
+		if len(s.Notify.Lines().Hosts[host]) > 0 {
+			if err := s.Notify.SetLines(host, nil); err != nil {
+				s.Log.Warn("清除已删除主机的告警线失败", "host", host, "err", err)
+			} else {
+				cleared = append(cleared, "告警线")
+			}
+		}
+	}
 	// 内存里的流量配额。
 	if s.Sampler != nil {
 		if _, had := s.Sampler.Quota(host); had {

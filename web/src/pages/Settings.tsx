@@ -9,6 +9,7 @@ import { Modal, ago, bytes, stamp, uptime } from "../ui";
 import { withVerify } from "../verify";
 import { Select } from "../controls";
 import { NotifySettings } from "./Notify";
+import { AlertLinesCard } from "./AlertLines";
 import { ChatBotSettings } from "./ChatBot";
 import { OIDCSettings } from "./OIDC";
 import { MCPSettings } from "./MCP";
@@ -94,6 +95,7 @@ export function SettingsPage() {
 
             <section className="settings-section" hidden={tab !== "notify"}>
                 <NotifySettings onChange={bumpNotify} />
+                <AlertLinesCard owner={boot.user?.role === "owner"} />
                 <ChatBotSettings version={notifyVersion} />
             </section>
 

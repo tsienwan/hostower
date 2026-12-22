@@ -105,6 +105,8 @@ type Hub struct {
 	resState map[string]*resTrack
 	// appState 是应用健康的跟踪状态，键是“主机/实例”（见 apphealth.go）。
 	appState map[string]*appTrack
+	// lines 是告警线（见 lines.go）。
+	lines AlertLines
 }
 
 type hostTrack struct {
@@ -126,6 +128,7 @@ func New(db *sql.DB, sec *secrets.Store, log *slog.Logger, base func() string) (
 	h := &Hub{db: db, secrets: sec, log: log, base: base,
 		status: map[string]*Status{}, sent: map[string][]time.Time{}, recent: map[string]time.Time{},
 		queue: make(chan Message, queueSize), reqState: map[string]kernel.State{}, hostState: map[string]*hostTrack{}, trafficSent: map[string]bool{}, resState: map[string]*resTrack{}}
+	h.loadLines()
 	return h, h.load()
 }
 

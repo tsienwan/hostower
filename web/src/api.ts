@@ -32,6 +32,8 @@ export interface Hardware {
 export interface Host {
   name: string; addr: string; executor: string; credential?: string; tags: string[];
   sensitivity: "low" | "normal" | "high"; source: "file" | "managed" | "builtin"; status: HostStatus;
+  /** 实际生效的告警线。 */
+  lines?: AlertLines;
 }
 
 export interface Group { name: string; selector?: string; hosts?: string[]; members: string[] }
@@ -240,6 +242,11 @@ export interface NotifyChannel {
 export interface NotifySecret { token?: string; webhook?: string; sign?: string; password?: string; endpoint?: string; p256dh?: string; auth?: string }
 export interface NotifyStatus { lastOk?: number; lastError?: string; lastErrorAt?: number; sent: number; dropped: number }
 export interface NotifyEvent { key: string; group: string; default: boolean }
+/** 告警线：使用率超过 over（百分比）、持续 minutes 分钟才通知；off 是这台主机上不看这一项。 */
+export type AlertKind = "disk" | "memory" | "cpu";
+export interface AlertLine { off?: boolean; over?: number; minutes?: number }
+export type AlertLines = Partial<Record<AlertKind, AlertLine>>;
+export interface AlertLinesConfig { default: AlertLines; hosts: Record<string, AlertLines> }
 export interface UpdateStatus {
   supported: boolean; reason?: string; current: string; auto: boolean; latest?: string; url?: string; newer: boolean;
   checkedAt?: number; state: "idle" | "checking" | "downloading" | "restarting"; error?: string;
@@ -442,6 +449,8 @@ export const api = {
   notifyPushKey: () => call<{ key: string }>("GET", "/notify/webpush"),
   notifyDelete: (id: string) => call("DELETE", `/notify/${id}`),
   notifyTest: (id: string) => call("POST", `/notify/${id}/test`),
+  alertLines: () => call<AlertLinesConfig>("GET", "/alert-lines"),
+  setAlertLines: (host: string, lines: AlertLines) => call<AlertLinesConfig>("PUT", "/alert-lines", { host, lines }),
   chatBot: () => call<ChatBot>("GET", "/chatbot"),
   setChatBot: (b: { enabled: boolean; channel: string; ttlDays: number }) => call<ChatBot>("PUT", "/chatbot", b),
   chatPair: () => call<ChatBot>("POST", "/chatbot/pair"),

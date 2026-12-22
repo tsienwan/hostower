@@ -699,15 +699,21 @@ When an alert percentage (80%, 95% and 100% by default) is reached, or the quota
 
 ### When are disk, memory and CPU alerts sent?
 
-Hostower decides from the samples it already collects; it does not run anything extra on the host:
+Hostower decides from the samples it already collects; it does not run anything extra on the host. The default alert lines are:
 
 - **Disk**: any mount point above 90% for 5 minutes;
 - **Memory**: usage above 90% for 5 minutes (buffers and cache do not count as used);
 - **CPU**: usage above 90% for 10 minutes.
 
-A single dip below 90% restarts the timer. Once an alert is sent, the same thing is not reported again until usage falls back (disk below 85%, memory and CPU below 80%) and stays there for 5 minutes; then a recovery notice is sent. Nothing is judged while a host is offline, and restarting the panel does not resend alerts that have not recovered. These thresholds are fixed and cannot be changed.
+A single dip below 90% restarts the timer. Once an alert is sent, the same thing is not reported again until usage falls back (disk below 85%, memory and CPU below 80%) and stays there for 5 minutes; then a recovery notice is sent. Nothing is judged while a host is offline, and restarting the panel does not resend alerts that have not recovered. You can change the alert lines; see the next question.
 
 Notifications go to channels subscribed to "Disk almost full", "High memory usage" and "High CPU usage". Existing channels get all three ticked on upgrade; untick them under "Settings → Notifications & bot" if you do not want them.
+
+### The alert lines are too early or too late. How do I change them?
+
+Open the "Alert lines" card under "Settings → Notifications & bot". The first row is the default for every host without its own setting. With "Set one host" you can move a single line for that host, or choose "Don't notify" to turn one off (for example on a machine whose CPU is always busy). There is also an "Alert lines" button above the charts on the host page.
+
+You only set the line and the duration; the recovery line follows automatically: 5% lower for disks, 10% lower for memory and CPU. After you raise a line, alerts already sent no longer count, and crossing the new line notifies again. Only the owner can change this, and every change is written to the audit log.
 
 ### When are certificate expiry reminders sent?
 

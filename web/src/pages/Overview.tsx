@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Cpu, Info, Link2, Plus, Search, Server, ShieldAlert, ShieldCheck, SquareTerminal, TriangleAlert } from "lucide-react";
-import { api, type Host, type SelfStatus, type VerifyResult } from "../api";
+import { api, type AlertLine, type Host, type SelfStatus, type VerifyResult } from "../api";
 import { useStore } from "../store";
 import { SortTh, useSort, Empty, Sparkline, Usage, bytes, pctText, lastOnly, poll, rate, uptime, uptimeShort } from "../ui";
 import { shortOs } from "../osicon";
@@ -32,7 +32,9 @@ export function Overview() {
 
   const hasIssue = (h: Host) => {
     const l = h.status.latest;
-    return (h.status.known && !h.status.online) || (!!l && (l.cpu >= 90 || l.mem >= 90 || l.disk >= 90));
+    // 和通知用同一条告警线；这台主机上关掉的那一项不算。
+    const over = (v: number, line?: AlertLine) => !line?.off && v >= (line?.over ?? 90);
+    return (h.status.known && !h.status.online) || (!!l && (over(l.cpu, h.lines?.cpu) || over(l.mem, h.lines?.memory) || over(l.disk, h.lines?.disk)));
   };
 
   const shown = useMemo(() => {

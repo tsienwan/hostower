@@ -699,15 +699,21 @@ Quand un seuil d'alerte (80 %, 95 % et 100 % par défaut) est atteint, ou que le
 
 ### Quand les alertes de disque, de mémoire et de CPU sont-elles envoyées ?
 
-Hostower se fonde sur les échantillons qu'il collecte déjà ; il n'exécute rien de plus sur l'hôte :
+Hostower se fonde sur les échantillons qu'il collecte déjà ; il n'exécute rien de plus sur l'hôte. Les seuils par défaut sont :
 
 - **Disque** : un point de montage au-dessus de 90 % pendant 5 minutes ;
 - **Mémoire** : utilisation au-dessus de 90 % pendant 5 minutes (les tampons et le cache ne comptent pas comme utilisés) ;
 - **CPU** : utilisation au-dessus de 90 % pendant 10 minutes.
 
-Un seul passage sous 90 % remet le compteur à zéro. Une fois l'alerte envoyée, le même problème n'est plus signalé tant que l'utilisation n'est pas redescendue (disque sous 85 %, mémoire et CPU sous 80 %) et restée ainsi 5 minutes ; une notification de retour à la normale part alors. Rien n'est évalué pendant qu'un hôte est hors ligne, et redémarrer le panneau ne renvoie pas les alertes encore en cours. Ces seuils sont fixes et ne peuvent pas être modifiés.
+Un seul passage sous 90 % remet le compteur à zéro. Une fois l'alerte envoyée, le même problème n'est plus signalé tant que l'utilisation n'est pas redescendue (disque sous 85 %, mémoire et CPU sous 80 %) et restée ainsi 5 minutes ; une notification de retour à la normale part alors. Rien n'est évalué pendant qu'un hôte est hors ligne, et redémarrer le panneau ne renvoie pas les alertes encore en cours. Les seuils se modifient ; voir la question suivante.
 
 Les notifications partent vers les canaux abonnés à « Disque presque plein », « Utilisation de la mémoire élevée » et « Utilisation du CPU élevée ». Les canaux existants sont cochés automatiquement lors de la mise à jour ; décochez-les dans « Paramètres → Notifications et bot » si vous n'en voulez pas.
+
+### Les seuils d'alerte sont trop bas ou trop hauts : comment les changer ?
+
+Ouvrez la carte « Seuils d'alerte » dans « Paramètres → Notifications et bot ». La première ligne est la valeur par défaut, valable pour tous les hôtes sans réglage propre. « Régler un hôte » permet de déplacer un seul seuil pour cet hôte, ou de choisir « Ne pas notifier » (par exemple pour une machine dont le CPU est toujours occupé). Un bouton « Seuils d'alerte » se trouve aussi au-dessus des graphiques de la page de l'hôte.
+
+Vous ne réglez que le seuil et la durée ; le seuil de retour à la normale suit automatiquement : 5 % plus bas pour les disques, 10 % plus bas pour la mémoire et le CPU. Si vous relevez un seuil, les alertes déjà envoyées ne comptent plus, et franchir le nouveau seuil prévient à nouveau. Seul le propriétaire peut les modifier, et chaque modification est inscrite dans l'audit.
 
 ### Quand les rappels d'expiration de certificat sont-ils envoyés ?
 
