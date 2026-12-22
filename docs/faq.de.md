@@ -56,6 +56,8 @@ Die Genehmigung ist an den Inhalt gebunden: Wer Zeit, Zone, Hosts oder Befehl ä
 
 Ein Lauf wird übersprungen, solange die Anfrage des vorigen Laufs nicht abgeschlossen ist; Läufe, die während eines Stillstands des Panels fällig waren, werden nicht nachgeholt; während einer Ausführungspause wird nichts ausgelöst.
 
+„Letzte Läufe“ auf der Aufgabenkarte zeigt die letzten 10 Ergebnisse. Aufgeklappt sehen Sie die letzten 20 mit Zeitpunkt, Dauer, Fehlergrund und Anfrage; zwei oder mehr Fehlschläge hintereinander werden markiert. Zum Ausprobieren dient „Jetzt ausführen“: Der gespeicherte Befehl wird als Ihre eigene Anfrage eingereicht und wie jede manuelle genehmigt; der Zeitplan bleibt davon unberührt. Das geht auch bei deaktivierten Aufgaben.
+
 Eine Aufgabe ist ein Befehl. Für mehrere Schritte schreiben Sie `a && b` oder legen sie in ein Skript auf dem Host und rufen es auf (womit Sie auch jedem vertrauen, der dieses Skript ändern kann).
 
 ### Welche Vorgänge sind L3? Die KI bleibt beim Installieren von Software an L3 hängen

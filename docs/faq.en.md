@@ -56,6 +56,8 @@ The approval is bound to the content: changing the time, zone, hosts or command 
 
 A run is skipped while the previous run's request has not finished; runs missed while the panel was down are not replayed; nothing is triggered while execution is paused.
 
+“Recent runs” on the task card shows the last 10 results. Open it to see the last 20 with their time, duration, reason for failure and request; two or more failures in a row are flagged. To try a task first, use “Run now”: it submits the saved command as a request of your own, approved like any manual one, and does not affect the schedule. It also works for disabled tasks.
+
 A task is one command. To do several things, write `a && b`, or put them in a script on the host and call it (which also means trusting whoever can edit that script).
 
 ### Which operations are L3? AI keeps getting stuck on L3 when installing software

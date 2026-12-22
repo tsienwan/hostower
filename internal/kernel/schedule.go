@@ -321,6 +321,7 @@ func (k *Kernel) DeleteSchedule(ctx context.Context, by Actor, id string) error 
 	if _, err := k.db.Exec("DELETE FROM schedules WHERE id = ?", id); err != nil {
 		return err
 	}
+	k.db.Exec("DELETE FROM schedule_runs WHERE schedule = ?", id)
 	delete(k.schedules, id)
 	k.Publish(Event{Type: "system", Data: map[string]any{"schedules": true}})
 	return nil
@@ -376,7 +377,7 @@ func (k *Kernel) ApproveSchedule(ctx context.Context, by Actor, id string, proof
 }
 
 // SubmitScheduled 是定时任务触发时的入口：把任务里定死的内容照常提交。调用方只给出是哪个任务，内容不由它带进来。
-// 上一次触发的请求还在等批准或执行中时，这一次跳过。
+// 上一次触发的请求还在等批准或执行中、或者手动点的那一次还在执行时，这一次跳过。
 func (k *Kernel) SubmitScheduled(ctx context.Context, actor Actor, id string) (*Request, error) {
 	if actor.Kind != System || actor.Entry != "schedule" || actor.CanApprove {
 		return nil, ErrNotAllowed
@@ -408,15 +409,23 @@ func (k *Kernel) SubmitScheduled(ctx context.Context, actor Actor, id string) (*
 			cur.LastNote = err.Error()
 		}
 		k.storeSchedule(cur)
+		if err != nil && r == nil {
+			k.missedScheduleRun(id, now, err)
+		}
+		k.pruneScheduleRuns(id)
 		k.Publish(Event{Type: "system", Data: map[string]any{"schedules": true}})
 	}
+	busy := k.scheduleRunning(id) // 手动点的那一次正在执行也算
 	if cp.LastRequest != "" {
 		if prev, err := k.Get(cp.LastRequest); err == nil && !prev.State.terminal() {
-			k.audit.Append(ctx, audit.Entry{Type: "schedule.skipped", Actor: actor.Name, ActorKind: string(actor.Kind), Entry: actor.Entry,
-				RequestID: prev.ID, Message: "上一次触发的请求还没结束，这一次跳过：" + cp.Name, Detail: map[string]any{"schedule": id}})
-			note(nil, ErrScheduleBusy)
-			return nil, ErrScheduleBusy
+			busy = prev.ID
 		}
+	}
+	if busy != "" {
+		k.audit.Append(ctx, audit.Entry{Type: "schedule.skipped", Actor: actor.Name, ActorKind: string(actor.Kind), Entry: actor.Entry,
+			RequestID: busy, Message: "上一次触发的请求还没结束，这一次跳过：" + cp.Name, Detail: map[string]any{"schedule": id}})
+		note(nil, ErrScheduleBusy)
+		return nil, ErrScheduleBusy
 	}
 	r, err := k.submitCommand(ctx, actor, cp.commandSpec(), id)
 	note(r, err)

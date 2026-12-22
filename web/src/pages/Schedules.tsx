@@ -1,12 +1,13 @@
 // 定时任务：到了时间，把一条创建时就定死的命令照常提交（判级、审批、留痕都和手动提交一样）。
 // L1 的任务可以由所有者预先批准内容，之后到点自动执行；改了内容批准就作废。命令、主机名都是纯文本显示。
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { CalendarClock, Check, Pencil, Plus, ShieldCheck, Trash2, TriangleAlert } from "lucide-react";
-import { api, type ScheduleView } from "../api";
+import { Link, useNavigate } from "react-router-dom";
+import { CalendarClock, Check, ChevronDown, Pencil, Play, Plus, ShieldCheck, Trash2, TriangleAlert } from "lucide-react";
+import { api, type ScheduleItem, type ScheduleRun, type ScheduleView, type Target } from "../api";
 import { askConfirm } from "../dialogs";
 import { fail, toast, useStore } from "../store";
-import { LevelBadge, Modal, stamp } from "../ui";
+import { LevelBadge, Modal, StateBadge, TargetIcon, duration, stamp } from "../ui";
+import { afterSubmit } from "../quick";
 import { VerifyCancelled, withVerify } from "../verify";
 import { ts, useT } from "../i18n";
 import { HostPicker } from "./FileSync";
@@ -69,14 +70,57 @@ function EditDialog({ init, onClose, onSaved }: { init: ScheduleView | null; onC
   );
 }
 
+/** 一次执行用哪个图标：成功、失败、进行中、没有执行（跳过、取消、拒绝）。 */
+const runIcon: Record<ScheduleRun["state"], Target["state"]> = {
+  done: "ok", failed: "failed", rejected: "failed", error: "error", expired: "error", interrupted: "error",
+  running: "running", pending: "waiting", skipped: "skipped", cancelled: "skipped", denied: "skipped",
+};
+
+/** 最近的执行：一排状态图标（旧的在左），点开是逐次的时间、用时、原因和请求。右边是“马上跑一次”。 */
+function Runs({ runs, failing = 0, onRun, busy }: { runs: ScheduleRun[]; failing?: number; onRun?: () => void; busy: boolean }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="sched-runs">
+      <div className="head">
+        {runs.length === 0 ? <span className="muted">{t("还没有执行过")}</span> : <button className="sched-dots" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <span className="muted">{t("最近的执行")}</span>
+          <span className="dots">{runs.slice(0, 10).reverse().map((r) => <span key={r.request ?? r.at} title={stamp(r.at) + (r.reason ? "\n" + ts(r.reason) : "")}><TargetIcon state={runIcon[r.state]} /></span>)}</span>
+          <ChevronDown className="caret" />
+        </button>}
+        {failing > 1 && <span className="badge crit"><TriangleAlert />{t("连续失败 {n} 次", { n: failing })}</span>}
+        <span className="grow" />
+        {onRun && <button className="btn sm" disabled={busy} onClick={onRun}><Play />{t("马上跑一次")}</button>}
+      </div>
+      {open && (
+        <ul>
+          {runs.map((r) => (
+            <li key={r.request ?? r.at}>
+              {r.state === "skipped" ? <span className="badge neutral">{t("已跳过")}</span> : r.state === "error" ? <span className="badge crit">{t("没提交成")}</span> : <StateBadge state={r.state} />}
+              <span className="num">{stamp(r.at)}</span>
+              <span className="muted num">{r.ms ? duration(r.at, new Date(new Date(r.at).getTime() + r.ms).toISOString()) : ""}</span>
+              {r.manual && <span className="muted">{t("手动")}</span>}
+              {r.request && <Link to={"/requests/" + r.request}>{t("查看请求")}</Link>}
+              {r.reason && <span className="why">{ts(r.reason)}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 export function Schedules() {
   const t = useT();
+  const nav = useNavigate();
   const owner = useStore((s) => s.boot?.user?.role === "owner");
-  const [list, setList] = useState<ScheduleView[] | null>(null);
+  const [list, setList] = useState<ScheduleItem[] | null>(null);
   const [edit, setEdit] = useState<ScheduleView | "new" | null>(null);
   const [busy, setBusy] = useState("");
   const load = useCallback(() => { api.schedules().then((r) => setList(r.schedules ?? [])).catch(fail); }, []);
-  useEffect(() => { load(); const id = setInterval(load, 20000); return () => clearInterval(id); }, [load]);
+  // 定时任务的请求一有变化（到点触发、批准、做完）就重新取一次。
+  const beat = useStore((st) => st.requests.filter((r) => r.schedule).slice(0, 50).map((r) => r.id + r.state).join());
+  useEffect(() => { load(); const id = setInterval(load, 20000); return () => clearInterval(id); }, [load, beat]);
 
   const approve = async (s: ScheduleView) => {
     if (!(await askConfirm(t("预先批准后，这个任务到点会自动在 {n} 台主机上运行下面这条命令，不再逐次等人批准。改动时间、主机或命令后批准作废。", { n: s.hosts.length }) + "\n\n" + s.command, { title: t("预先批准“{name}”", { name: s.name }), confirmLabel: t("验证并批准") }))) return;
@@ -91,6 +135,10 @@ export function Schedules() {
     if (!(await askConfirm(t("删除定时任务“{name}”？已经触发过的请求和审计记录都会保留。", { name: s.name }), { danger: true, confirmLabel: t("删除") }))) return;
     setBusy(s.id);
     try { await api.scheduleDelete(s.id); load(); } catch (e) { fail(e); } finally { setBusy(""); }
+  };
+  const run = async (s: ScheduleView) => {
+    setBusy(s.id);
+    try { await afterSubmit(nav, [(await api.scheduleRun(s.id)).request]); load(); } catch (e) { fail(e); } finally { setBusy(""); }
   };
   const toggle = async (s: ScheduleView) => {
     setBusy(s.id);
@@ -135,6 +183,7 @@ export function Schedules() {
                   <span><i>{t("下一次")}</i>{s.next ? stamp(s.next) : "—"}</span>
                   <span><i>{t("上一次")}</i>{s.lastRun ? <>{stamp(s.lastRun)}{s.lastRequest && <> · <Link to={"/requests/" + s.lastRequest}>{t("查看请求")}</Link></>}{s.lastNote && <> · <span className="warn-text">{ts(s.lastNote)}</span></>}</> : "—"}</span>
                 </div>
+                <Runs runs={s.runs} failing={s.failing} busy={busy === s.id} onRun={owner && !s.problem ? () => run(s) : undefined} />
                 {s.problem && <div className="note warn" style={{ marginTop: 10 }}><TriangleAlert /><span>{ts(s.problem)}</span></div>}
                 {s.prior === "ok" && s.approved && (
                   <div className="hint" style={{ marginTop: 10 }}>

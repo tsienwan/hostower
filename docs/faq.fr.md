@@ -56,6 +56,8 @@ L'approbation est liée au contenu : modifier l'heure, le fuseau, les hôtes ou 
 
 Une exécution est ignorée tant que la demande de la précédente n'est pas terminée ; les exécutions manquées pendant l'arrêt du panneau ne sont pas rejouées ; rien n'est déclenché pendant une pause de l'exécution.
 
+« Exécutions récentes », sur la carte de la tâche, montre les 10 derniers résultats. Dépliez pour voir les 20 dernières exécutions : heure, durée, raison de l’échec et demande correspondante ; deux échecs d’affilée ou plus sont signalés. Pour essayer une tâche, utilisez « Exécuter maintenant » : la commande enregistrée est soumise comme une demande à votre nom, approuvée comme toute demande manuelle, sans effet sur la planification. Cela fonctionne aussi pour une tâche désactivée.
+
 Une tâche, c'est une commande. Pour faire plusieurs choses, écrivez `a && b`, ou placez-les dans un script sur l'hôte et appelez-le (ce qui revient à faire aussi confiance à quiconque peut modifier ce script).
 
 ### Quelles opérations sont L3 ? L'IA bloque sur L3 à chaque installation de logiciel

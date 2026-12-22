@@ -354,7 +354,8 @@ export const api = {
   speedClientNets: (lang: string) => call<{ enabled: boolean; nets?: Record<string, SpeedGeo> }>("GET", `/speedtest/client/nets?lang=${encodeURIComponent(lang)}`),
   leakStart: () => call<LeakStart>("POST", "/leak/start"),
   leakResult: (lang: string, dns = "") => call<LeakResult>("GET", `/leak/result?lang=${encodeURIComponent(lang)}&dns=${encodeURIComponent(dns)}`),
-  schedules: () => call<{ schedules: ScheduleView[] }>("GET", "/schedules"),
+  schedules: () => call<{ schedules: ScheduleItem[] }>("GET", "/schedules"),
+  scheduleRun: (id: string) => call<{ request: Req }>("POST", `/schedules/${encodeURIComponent(id)}/run`),
   scheduleSave: (id: string, b: ScheduleBody) => call<ScheduleView>(id ? "PUT" : "POST", id ? `/schedules/${encodeURIComponent(id)}` : "/schedules", b),
   scheduleDelete: (id: string) => call("DELETE", `/schedules/${encodeURIComponent(id)}`),
   scheduleApprove: (id: string, digest: string) => call<ScheduleView>("POST", `/schedules/${encodeURIComponent(id)}/approve`, { digest }),
@@ -863,3 +864,7 @@ export interface ScheduleView extends ScheduleBody {
   lastRun?: string; lastRequest?: string; lastNote?: string;
   level: Level; digest: string; prior: "ok" | "needed" | "none"; next?: string; problem?: string;
 }
+/** 定时任务的一次执行。state 是请求的状态；没提交成请求的是 skipped（上一次还没结束）或 error。 */
+export interface ScheduleRun { at: string; state: ReqState | "skipped" | "error"; request?: string; manual?: boolean; ms?: number; reason?: string }
+/** 列表里的一项：runs 是最近的执行，新的在前；failing 是最近连着失败了几次。 */
+export interface ScheduleItem extends ScheduleView { runs: ScheduleRun[]; failing?: number }

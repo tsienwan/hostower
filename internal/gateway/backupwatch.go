@@ -2,7 +2,6 @@ package gateway
 
 import (
 	"context"
-	"strings"
 	"time"
 
 	"github.com/tsienwan/hostower/internal/apps"
@@ -130,7 +129,7 @@ func (s *Server) backupProblem(sc *backupSchedule, newest, now time.Time) (probl
 				running = true
 			case kernel.StatePending, kernel.StateDone:
 			default:
-				return notify.BackupFailed, failureReason(r)
+				return notify.BackupFailed, r.FailureReason()
 			}
 		}
 	}
@@ -149,35 +148,4 @@ func (s *Server) backupProblem(sc *backupSchedule, newest, now time.Time) (probl
 		return notify.BackupLate, ""
 	}
 	return "", ""
-}
-
-// failureReason 从一个没成功的请求里挑出一行原因：执行的错误、命令自己说的那一行（“hostower: …”），没有就取输出的最后一行。
-func failureReason(r *kernel.Request) string {
-	switch r.State {
-	case kernel.StateDenied:
-		return strings.TrimSpace("被拒绝 " + r.DenyReason)
-	case kernel.StateExpired:
-		return "没有人批准，已过期"
-	case kernel.StateCancelled:
-		return "被取消"
-	}
-	for _, t := range r.Targets {
-		if t.State != "failed" && t.State != "error" {
-			continue
-		}
-		if t.Error != "" {
-			line, _, _ := strings.Cut(t.Error, "\n")
-			return line
-		}
-		lines := strings.Split(strings.TrimSpace(t.Output), "\n")
-		for _, l := range lines {
-			if l, ok := strings.CutPrefix(strings.TrimSpace(l), "hostower: "); ok {
-				return kernel.Redact(l)
-			}
-		}
-		if last := strings.TrimSpace(lines[len(lines)-1]); last != "" {
-			return kernel.Redact(last)
-		}
-	}
-	return ""
 }

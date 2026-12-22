@@ -150,7 +150,7 @@ func TestFailureReason(t *testing.T) {
 		{kernel.Request{State: kernel.StateDenied, DenyReason: "先不做"}, "被拒绝 先不做"},
 		{kernel.Request{State: kernel.StateFailed, Targets: []*kernel.Target{{State: "failed"}}}, ""},
 	} {
-		if got := failureReason(&c.r); got != c.want {
+		if got := c.r.FailureReason(); got != c.want {
 			t.Errorf("得到 %q，应该是 %q", got, c.want)
 		}
 	}

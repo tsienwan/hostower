@@ -215,6 +215,9 @@ func (k *Kernel) save(r *Request) {
 	k.db.Exec(`INSERT INTO requests (id, created_at, state, body) VALUES (?,?,?,?)
 		ON CONFLICT(id) DO UPDATE SET state=excluded.state, body=excluded.body`,
 		r.ID, r.CreatedAt.UTC().Format(time.RFC3339Nano), string(r.State), string(body))
+	if r.Schedule != "" {
+		k.saveScheduleRun(r)
+	}
 }
 
 func clone(r *Request, withOutput bool) *Request {

@@ -298,6 +298,7 @@ func (s *Server) Handler() http.Handler {
 	priv("POST /api/v1/schedules", s.saveSchedule)
 	priv("PUT /api/v1/schedules/{id}", s.saveSchedule)
 	priv("DELETE /api/v1/schedules/{id}", s.deleteSchedule)
+	priv("POST /api/v1/schedules/{id}/run", s.runSchedule)
 	priv("POST /api/v1/schedules/{id}/approve", s.approveSchedule)
 	priv("DELETE /api/v1/schedules/{id}/approve", s.revokeSchedule)
 	priv("GET /api/v1/leak/dns", s.leakDNSGet)
@@ -668,7 +669,7 @@ func fail(w http.ResponseWriter, err error) {
 		status = http.StatusForbidden
 	case errors.Is(err, kernel.ErrPaused):
 		status = http.StatusServiceUnavailable
-	case errors.Is(err, kernel.ErrNotPending), errors.Is(err, kernel.ErrExpired), errors.Is(err, kernel.ErrDigest):
+	case errors.Is(err, kernel.ErrNotPending), errors.Is(err, kernel.ErrExpired), errors.Is(err, kernel.ErrDigest), errors.Is(err, kernel.ErrScheduleRunning):
 		status = http.StatusConflict
 	case errors.Is(err, kernel.ErrReauth):
 		status = http.StatusPreconditionRequired
