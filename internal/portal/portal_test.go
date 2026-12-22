@@ -19,10 +19,11 @@ func TestPortal(t *testing.T) {
 	}))
 	defer up.Close()
 	files := fstest.MapFS{
-		"portal.html":       {Data: []byte("<!doctype html>portal")},
-		"assets/app-1.js":   {Data: []byte("js")},
-		"index.html":        {Data: []byte("panel")},
-		"assets/secret-dir": {Mode: 0o755 | 1<<31},
+		"portal.html":        {Data: []byte("<!doctype html>portal")},
+		"assets/app-1.js":    {Data: []byte("js")},
+		"assets/app-1.js.br": {Data: []byte("BR-JS")},
+		"index.html":         {Data: []byte("panel")},
+		"assets/secret-dir":  {Mode: 0o755 | 1<<31},
 	}
 	cfgPath := filepath.Join(t.TempDir(), "portal.json")
 	s, err := New(up.URL, files, cfgPath)
@@ -60,6 +61,9 @@ func TestPortal(t *testing.T) {
 	}
 	if res, body := do("GET", "/assets/app-1.js", nil); body != "js" || !strings.Contains(res.Header.Get("Cache-Control"), "immutable") {
 		t.Errorf("静态文件：%q %v", body, res.Header)
+	}
+	if res, body := do("GET", "/assets/app-1.js", map[string]string{"Accept-Encoding": "gzip, br"}); body != "BR-JS" || res.Header.Get("Content-Encoding") != "br" || res.Header.Get("Content-Security-Policy") == "" {
+		t.Errorf("静态文件应该发压缩好的那一份：%q %v", body, res.Header)
 	}
 	if _, body := do("GET", "/hostower-portal.json", nil); !strings.Contains(body, `"brand":"example.com"`) || !strings.Contains(body, `"passkey":true`) {
 		t.Errorf("设置：%q", body)

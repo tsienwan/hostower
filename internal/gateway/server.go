@@ -34,6 +34,7 @@ import (
 	"github.com/tsienwan/hostower/internal/snippet"
 	"github.com/tsienwan/hostower/internal/speedtest"
 	"github.com/tsienwan/hostower/internal/update"
+	"github.com/tsienwan/hostower/internal/webfiles"
 )
 
 // Options 是网关的依赖和配置。
@@ -602,7 +603,6 @@ func (s *Server) static() http.Handler {
 		})
 	}
 	files := http.FileServerFS(s.Web)
-	gz := &gzipFiles{fsys: s.Web}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := strings.TrimPrefix(r.URL.Path, "/")
 		if p == "" {
@@ -616,7 +616,7 @@ func (s *Server) static() http.Handler {
 		} else {
 			w.Header().Set("Cache-Control", "no-cache")
 		}
-		if gz.serve(w, r, p) {
+		if webfiles.Serve(w, r, s.Web, p) {
 			return
 		}
 		r2 := r.Clone(r.Context())

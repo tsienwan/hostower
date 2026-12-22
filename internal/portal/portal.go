@@ -27,6 +27,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/tsienwan/hostower/internal/webfiles"
 )
 
 // Config 是界面的设置（/hostower-portal.json）。
@@ -170,7 +172,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		uiHeaders(w.Header())
 		// 文件名带内容摘要，可以长期缓存。
 		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
-		http.ServeFileFS(w, r, s.files, name)
+		if !webfiles.Serve(w, r, s.files, name) {
+			http.ServeFileFS(w, r, s.files, name)
+		}
 	case get && isUIPath(p):
 		uiHeaders(w.Header())
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
