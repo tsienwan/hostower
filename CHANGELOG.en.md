@@ -4,6 +4,18 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.28.0
+
+### New features
+
+- Aleph 0.2.0 joins the app catalog: a personal portal for watching videos, reading comics and novels, storing files, chatting with AI assistants and checking host status from your phone or computer. It runs as non-root with a read-only root filesystem and listens only on the local machine by default. Its encryption passphrase is an app secret, so it never appears in commands or the audit log, and the getting-started guide reads out the setup code you need the first time. Hostower takes care of its updates.
+
+### Improvements
+
+- The install and "Edit settings" forms now show the hints for secret parameters, such as "don't change it after installation" or "at least 16 characters"; previously only ordinary parameters showed theirs.
+- The LiteLLM icon fills its tile instead of sitting inside a white border.
+- The tower in the collaboration map is now the same lighthouse as the project logo.
+
 ## v0.27.0
 
 ### New features
