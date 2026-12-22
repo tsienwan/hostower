@@ -5,8 +5,9 @@ package audit
 // 这是审计记录唯一的删除路径，而且删之前一定已经：
 //   1. 重新校验过这一段的哈希链（断了就不归档）；
 //   2. 把这一段原样写进 audit-archive/audit-<起>-<止>.jsonl.gz（先写临时文件、落盘、再改名）；
-//   3. 在链里追加一条 audit.archived 记录，写进文件的摘要和最后一条的哈希（写不进去就不删）；
-//   4. 在只追加的 audit_checkpoints 表里记下检查点。
+//   3. 把写好的文件从磁盘上重新读一遍，摘要和链都对得上（没写全就不删）；
+//   4. 在链里追加一条 audit.archived 记录，写进文件的摘要和最后一条的哈希（写不进去就不删）；
+//   5. 在只追加的 audit_checkpoints 表里记下检查点。
 // 数据库的触发器只允许删除最新检查点之前的记录。校验从最新检查点接着往后算；
 // 离线校验（hostower audit verify）还会逐个校验归档文件的摘要和首尾相接。
 
@@ -173,50 +174,12 @@ func (l *Log) Archive(ctx context.Context, dir string, upto int64) (*Checkpoint,
 	}
 	defer os.Remove(tmp) // 成功时已经改名，这里删不到
 	sum := sha256.New()
-	zw := gzip.NewWriter(io.MultiWriter(f, sum))
-	bw := bufio.NewWriter(zw)
-
-	rows, err := l.db.QueryContext(ctx, "SELECT seq, ts, version, prev_hash, hash, body FROM audit WHERE seq BETWEEN ? AND ? ORDER BY seq", first, upto)
-	if err != nil {
+	last, n, err := l.export(ctx, io.MultiWriter(f, sum), prev, first, upto)
+	if err != nil || n == 0 {
 		f.Close()
 		return nil, err
 	}
-	want, n, last := first, int64(0), ""
-	for rows.Next() {
-		var r Record
-		var body string
-		if err := rows.Scan(&r.Seq, &r.TS, &r.Version, &r.PrevHash, &r.Hash, &body); err != nil {
-			rows.Close()
-			f.Close()
-			return nil, err
-		}
-		// 归档前再校验一遍：链断了的不归档，留在数据库里等人查。
-		if r.Seq != want || r.PrevHash != prev || chainHash(prev, r.Seq, r.TS, r.Version, []byte(body)) != r.Hash {
-			rows.Close()
-			f.Close()
-			return nil, fmt.Errorf("第 %d 条记录的哈希链对不上，不归档", r.Seq)
-		}
-		r.Body = json.RawMessage(body)
-		line, _ := json.Marshal(r)
-		bw.Write(append(line, '\n'))
-		prev, last, want, n = r.Hash, r.Hash, want+1, n+1
-	}
-	if err := rows.Err(); err != nil {
-		rows.Close()
-		f.Close()
-		return nil, err
-	}
-	rows.Close()
-	if n == 0 || want != upto+1 {
-		f.Close()
-		return nil, nil
-	}
-	if err := bw.Flush(); err == nil {
-		err = zw.Close()
-	}
-	if err == nil {
-		err = f.Sync()
-	}
+	err = f.Sync()
 	if cerr := f.Close(); err == nil {
 		err = cerr
 	}
@@ -229,6 +192,10 @@ func (l *Log) Archive(ctx context.Context, dir string, upto int64) (*Checkpoint,
 	}
 	cp := &Checkpoint{Upto: upto, Hash: last, First: first, File: name, SHA256: hex.EncodeToString(sum.Sum(nil)), Records: n,
 		CreatedAt: time.Now().UTC().Format(time.RFC3339)}
+	// 删之前把刚写好的文件从磁盘上重新读一遍：读出来的和检查点对不上（没写全、磁盘有问题）就不删。
+	if _, msg := verifyArchive(dir, *cp, prev); msg != "" {
+		return nil, fmt.Errorf("归档文件写完后校验不过，没有删除：%s", msg)
+	}
 
 	// 先在链里留下这次归档：写不进去就不删。
 	if _, err := l.Append(ctx, Entry{Type: "audit.archived", Entry: "system",
@@ -254,6 +221,53 @@ func (l *Log) Archive(ctx context.Context, dir string, upto int64) (*Checkpoint,
 	return cp, nil
 }
 
+// export 把 first～upto 的记录压缩写进 w，边写边校验哈希链。这一段在数据库里不完整时返回 0 条。
+// 任何一处写不进去都要报错：调用方随后会删掉这些记录。
+func (l *Log) export(ctx context.Context, w io.Writer, prev string, first, upto int64) (last string, n int64, err error) {
+	rows, err := l.db.QueryContext(ctx, "SELECT seq, ts, version, prev_hash, hash, body FROM audit WHERE seq BETWEEN ? AND ? ORDER BY seq", first, upto)
+	if err != nil {
+		return "", 0, err
+	}
+	defer rows.Close()
+	zw := gzip.NewWriter(w)
+	bw := bufio.NewWriter(zw)
+	want := first
+	for rows.Next() {
+		var r Record
+		var body string
+		if err := rows.Scan(&r.Seq, &r.TS, &r.Version, &r.PrevHash, &r.Hash, &body); err != nil {
+			return "", 0, err
+		}
+		// 归档前再校验一遍：链断了的不归档，留在数据库里等人查。
+		if r.Seq != want || r.PrevHash != prev || chainHash(prev, r.Seq, r.TS, r.Version, []byte(body)) != r.Hash {
+			return "", 0, fmt.Errorf("第 %d 条记录的哈希链对不上，不归档", r.Seq)
+		}
+		r.Body = json.RawMessage(body)
+		line, err := json.Marshal(r)
+		if err != nil {
+			return "", 0, err
+		}
+		if _, err := bw.Write(append(line, '\n')); err != nil {
+			return "", 0, fmt.Errorf("写不了归档文件：%w", err)
+		}
+		prev, last, want, n = r.Hash, r.Hash, want+1, n+1
+	}
+	if err := rows.Err(); err != nil {
+		return "", 0, err
+	}
+	if n == 0 || want != upto+1 {
+		return "", 0, nil
+	}
+	err = bw.Flush()
+	if err == nil {
+		err = zw.Close()
+	}
+	if err != nil {
+		return "", 0, fmt.Errorf("写不了归档文件：%w", err)
+	}
+	return last, n, nil
+}
+
 var archiveNameRe = regexp.MustCompile(`^audit-[0-9]{10}-[0-9]{10}\.jsonl\.gz$`)
 
 // ArchiveResult 是归档文件的校验结果。
@@ -273,48 +287,58 @@ func VerifyArchives(ctx context.Context, db *sql.DB, dir string) (ArchiveResult,
 	res := ArchiveResult{OK: true}
 	prev, want := Genesis, int64(1)
 	for _, cp := range cps {
-		fail := func(msg string) (ArchiveResult, error) {
+		msg, n := "", int64(0)
+		if cp.First != want {
+			msg = fmt.Sprintf("应该从第 %d 条开始，实际从第 %d 条", want, cp.First)
+		} else {
+			n, msg = verifyArchive(dir, cp, prev)
+		}
+		res.Records += n
+		if msg != "" {
 			res.OK, res.Message = false, cp.File+"："+msg
 			return res, nil
 		}
-		if !archiveNameRe.MatchString(cp.File) {
-			return fail("文件名不对")
-		}
-		if cp.First != want {
-			return fail(fmt.Sprintf("应该从第 %d 条开始，实际从第 %d 条", want, cp.First))
-		}
-		raw, err := os.ReadFile(filepath.Join(dir, cp.File))
-		if err != nil {
-			return fail("读不到归档文件")
-		}
-		sum := sha256.Sum256(raw)
-		if hex.EncodeToString(sum[:]) != cp.SHA256 {
-			return fail("文件摘要和检查点不一致（文件被改动或损坏）")
-		}
-		zr, err := gzip.NewReader(bytesReader(raw))
-		if err != nil {
-			return fail("不是有效的 gzip 文件")
-		}
-		sc := bufio.NewScanner(zr)
-		sc.Buffer(make([]byte, 1<<20), 64<<20)
-		for sc.Scan() {
-			var r Record
-			if err := json.Unmarshal(sc.Bytes(), &r); err != nil {
-				return fail("有一行不是有效的记录")
-			}
-			if r.Seq != want || r.PrevHash != prev || chainHash(prev, r.Seq, r.TS, r.Version, r.Body) != r.Hash {
-				return fail(fmt.Sprintf("第 %d 条记录的哈希链对不上", r.Seq))
-			}
-			prev, want = r.Hash, want+1
-			res.Records++
-		}
-		if err := sc.Err(); err != nil {
-			return fail("读文件出错")
-		}
-		if want != cp.Upto+1 || prev != cp.Hash {
-			return fail("最后一条和检查点对不上")
-		}
+		prev, want = cp.Hash, cp.Upto+1
 		res.Archives++
 	}
 	return res, nil
+}
+
+// verifyArchive 校验一个归档文件，返回校验过的条数；msg 不为空表示有问题。
+func verifyArchive(dir string, cp Checkpoint, prev string) (n int64, msg string) {
+	if !archiveNameRe.MatchString(cp.File) {
+		return 0, "文件名不对"
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, cp.File))
+	if err != nil {
+		return 0, "读不到归档文件"
+	}
+	sum := sha256.Sum256(raw)
+	if hex.EncodeToString(sum[:]) != cp.SHA256 {
+		return 0, "文件摘要和检查点不一致（文件被改动或损坏）"
+	}
+	zr, err := gzip.NewReader(bytesReader(raw))
+	if err != nil {
+		return 0, "不是有效的 gzip 文件"
+	}
+	want := cp.First
+	sc := bufio.NewScanner(zr)
+	sc.Buffer(make([]byte, 1<<20), 64<<20)
+	for sc.Scan() {
+		var r Record
+		if err := json.Unmarshal(sc.Bytes(), &r); err != nil {
+			return n, "有一行不是有效的记录"
+		}
+		if r.Seq != want || r.PrevHash != prev || chainHash(prev, r.Seq, r.TS, r.Version, r.Body) != r.Hash {
+			return n, fmt.Sprintf("第 %d 条记录的哈希链对不上", r.Seq)
+		}
+		prev, want, n = r.Hash, want+1, n+1
+	}
+	if err := sc.Err(); err != nil {
+		return n, "读文件出错"
+	}
+	if want != cp.Upto+1 || prev != cp.Hash {
+		return n, "最后一条和检查点对不上"
+	}
+	return n, ""
 }

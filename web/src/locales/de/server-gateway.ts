@@ -556,6 +556,13 @@ const dict: Record<string, string> = {
   "关闭 DNS 泄露检测": "DNS-Leak-Test ausgeschaltet",
   "DNS 泄露检测用 {a}": "DNS-Leak-Test verwendet {a}",
   "还没有设置 DNS 检测用的子域名": "Für den DNS-Test ist keine Subdomain gesetzt",
+  "归档文件写完后校验不过，没有删除：{err!}": "Die Archivdatei hat die Prüfung nach dem Schreiben nicht bestanden; es wurde nichts gelöscht: {err!}",
+  "读不到归档文件": "Archivdatei nicht lesbar",
+  "文件摘要和检查点不一致（文件被改动或损坏）": "die Prüfsumme der Datei passt nicht zum Prüfpunkt (Datei verändert oder beschädigt)",
+  "不是有效的 gzip 文件": "keine gültige gzip-Datei",
+  "有一行不是有效的记录": "eine Zeile ist kein gültiger Eintrag",
+  "读文件出错": "Fehler beim Lesen der Datei",
+  "最后一条和检查点对不上": "der letzte Eintrag passt nicht zum Prüfpunkt",
 };
 
 export default dict;

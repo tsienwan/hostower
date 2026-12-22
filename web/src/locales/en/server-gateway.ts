@@ -554,6 +554,13 @@ const dict: Record<string, string> = {
   "关闭 DNS 泄露检测": "Turned the DNS leak check off",
   "DNS 泄露检测用 {a}": "DNS leak check uses {a}",
   "还没有设置 DNS 检测用的子域名": "No subdomain is set for the DNS check",
+  "归档文件写完后校验不过，没有删除：{err!}": "The archive file failed verification after it was written; nothing was deleted: {err!}",
+  "读不到归档文件": "cannot read the archive file",
+  "文件摘要和检查点不一致（文件被改动或损坏）": "the file digest does not match the checkpoint (the file was changed or damaged)",
+  "不是有效的 gzip 文件": "not a valid gzip file",
+  "有一行不是有效的记录": "one line is not a valid record",
+  "读文件出错": "error while reading the file",
+  "最后一条和检查点对不上": "the last record does not match the checkpoint",
 };
 
 export default dict;
