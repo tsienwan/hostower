@@ -20,8 +20,9 @@ export default defineConfig({
       },
     },
   },
+  // 同时开几份预览时用环境变量错开端口。
   server: {
-    port: 5173,
-    proxy: { "/api": { target: "http://localhost:8693", ws: true, changeOrigin: false } },
+    port: Number(process.env.HOSTOWER_WEB_PORT || 5173), strictPort: true,
+    proxy: { "/api": { target: process.env.HOSTOWER_API || "http://localhost:8693", ws: true, changeOrigin: false } },
   },
 });
