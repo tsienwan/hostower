@@ -982,6 +982,22 @@ func (e *Engine) classifyResolved(v *Verdict, r resolved, text string, cx scope)
 		return &Finding{Command: text, Level: L1, Rule: "shell.script", Reason: "运行脚本文件或交互 shell，内容未知"}
 	}
 
+	// trap '脚本' 信号…：脚本在收到信号或退出时执行，和直接写出来一样判级。
+	if r.name == "trap" {
+		args := r.args
+		for len(args) > 0 && args[0].static && args[0].text == "--" {
+			args = args[1:]
+		}
+		if len(args) > 1 {
+			if !args[0].static {
+				return &Finding{Command: text, Level: L2, Rule: "shell.dynamic", Reason: "交给 shell 的脚本无法静态判定"}
+			}
+			if s := args[0].text; s != "" && !strings.HasPrefix(s, "-") {
+				e.mergeNested(v, s, cx)
+			}
+		}
+	}
+
 	// script -c '命令' 记录文件：在伪终端里执行那条命令，并把输出写进文件。
 	if r.name == "script" {
 		if s, _, ok, _ := scriptArg(r.args); ok {

