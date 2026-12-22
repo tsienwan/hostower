@@ -1,0 +1,72 @@
+apiVersion: hostower/v1
+kind: App
+name: prowlarr
+version: 3.2.1-1
+title: Prowlarr
+category: 存储
+icon: box
+summary: 资源搜索的中转：把一次搜索同时发给你加的各个资源站，给 Aleph、Sonarr 这类应用用。
+description: 它自己不带资源，搜哪些站由你在它的页面里添加。用 LinuxServer 的镜像（Prowlarr 官方不出镜像，它的文档推荐这一个），容器先以 root 启动整理好数据卷的权限，再降到普通用户（uid 1000）运行，只留下启动要用的几项内核能力。设置、站点和账号保存在名为 data 的 Docker 卷里（卸载并删除数据时一起删）。
+homepage: https://wiki.servarr.com/prowlarr # hygiene:allow 项目的官方文档地址
+type: compose
+params:
+  - name: bind
+    title: 监听地址
+    type: bind
+    default: 127.0.0.1
+    hint: 127.0.0.1 只能在主机本机访问（配合反向代理或 SSH 隧道）；0.0.0.0 对外开放。第一次打开时谁都能设登录密码，设好之前不要对外开放。
+  - name: port
+    title: 端口
+    type: port
+    default: "9696"
+  - name: aleph
+    title: 要连接的 Aleph 实例名
+    type: string
+    optional: true
+    pattern: "[a-z0-9][a-z0-9-]{0,30}"
+    hint: 可选。Aleph 装在同一台主机上时，填它在“已安装”里的实例名（一般是 aleph），Prowlarr 会加入它的容器网络，Aleph 就能直接用容器名连过来，不用对外开放端口。这个实例要已经装好，不然启动会失败。
+compose: |
+  services:
+    prowlarr:
+      # 用 Docker Hub 上的地址：LinuxServer 自己的仓库地址标签太多，列不到最新的，查不出新版本。
+      image: linuxserver/prowlarr:3.2.1
+      restart: unless-stopped
+      ports: ["{{ .bind }}:{{ .port }}:9696"]
+      environment:
+        PUID: "1000"
+        PGID: "1000"
+      volumes:
+        - data:/config
+      {{- if .aleph }}
+      networks: [default, aleph]
+      {{- end }}
+      # 只留下启动时整理数据卷权限、切换到普通用户，和停止时发信号要用的能力，默认带的其余几项都去掉
+      cap_drop: [AUDIT_WRITE, FSETID, MKNOD, NET_BIND_SERVICE, NET_RAW, SETFCAP, SETPCAP, SYS_CHROOT]
+      security_opt: ["no-new-privileges:true"]
+      healthcheck:
+        test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:9696/ping"]
+        interval: 30s
+        timeout: 5s
+        start_period: 60s
+        retries: 3
+  volumes:
+    data: {}
+  {{- if .aleph }}
+  networks:
+    aleph:
+      name: {{ .aleph }}_default
+      external: true
+  {{- end }}
+guide:
+  open:
+    - title: Prowlarr 页面
+      panel: true
+      port: "{{ .port }}"
+      bind: "{{ .bind }}"
+  account: 没有初始账号：第一次打开时要先设登录方式、用户名和密码。
+  steps:
+    - 第一次打开时，Authentication Method 选 Forms (Login Page)，填好用户名和密码再保存。
+    - 在 Indexers 里点 Add Indexer 添加资源站。公开的站直接能加，私有站要填你自己的账号信息。
+    - "{{ if .aleph }}在 Aleph 的“设置 → 资源搜索”里，地址填 `http://{{ .instance }}:9696`，密钥在 Prowlarr 的 Settings → General 里复制。{{ else }}要给同一台主机上的 Aleph 用：在“修改设置”里填上 Aleph 的实例名，提交后再打开这份指南，会写明在 Aleph 里填什么地址。{{ end }}"
+    - 站点定义由 Prowlarr 每天自动更新；Prowlarr 本身的更新在 Hostower 的“已安装”里做。
+notes: 装好后先打开页面设登录密码，再添加资源站，步骤在“上手指南”里。
