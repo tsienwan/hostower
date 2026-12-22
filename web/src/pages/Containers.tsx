@@ -13,10 +13,11 @@ import { cached, remember } from "../cache";
 import { formatStamp, ts, useT } from "../i18n";
 import { rememberRemoveOld, rememberedRemoveOld } from "../removeOld";
 import { AppConfigureDialog, AppUninstallDialog } from "./AppInstalled";
+import { AppUpdateDialog } from "./AppUpdate";
 import { AppBadge, appInstanceOf } from "./AppShared";
 import { afterSubmit } from "../quick";
 
-type Dialog = null | "pull" | "deploy" | "upload" | "registries" | { logs: string } | { app: string; uninstall?: boolean };
+type Dialog = null | "pull" | "deploy" | "upload" | "registries" | { logs: string } | { app: string; uninstall?: boolean; update?: boolean };
 type ContainersData = { available: boolean; message?: string; fix?: "docker-group"; user?: string; local?: boolean; canFix?: boolean; containers: Container[]; images: Image[]; self?: { id: string; version: string } };
 
 /** docker 输出的大小（如 76.6MB）换成字节数，用来排序。 */
@@ -106,7 +107,7 @@ export function Containers() {
                 onEdit={(p) => { if (p.app) setDialog({ app: p.app }); else { setPreset(p); setDialog("deploy"); } }}
                 onUninstallApp={(inst) => setDialog({ app: inst, uninstall: true })}
                 updates={updates} appInfo={appInfo}
-                onUpdateApp={async (inst) => { try { const r = await api.appAction({ action: "update", targets: [{ host, instance: inst }], removeOld: rememberedRemoveOld() }); const q = Array.isArray(r.requests) ? r.requests : []; await afterSubmit(nav, q); } catch (e) { fail(e); } }} />
+                onUpdateApp={(inst) => setDialog({ app: inst, update: true })} />
 
               <ImageTable host={host} images={data.images} containers={data.containers} onAct={act} onDeploy={(image) => { setPreset({ image }); setDialog("deploy"); }} />
             </>
@@ -114,7 +115,9 @@ export function Containers() {
         </div>
       </div>
 
-      {dialog && typeof dialog === "object" && "app" in dialog && (dialog.uninstall
+      {dialog && typeof dialog === "object" && "app" in dialog && (dialog.update
+        ? appInfo[dialog.app] && <AppUpdateDialog rows={[{ ...appInfo[dialog.app], host, title: dialog.app }]} onClose={() => setDialog(null)} />
+        : dialog.uninstall
         ? <AppUninstallDialog host={host} instance={dialog.app} onClose={() => setDialog(null)} />
         : <AppConfigureDialog host={host} instance={dialog.app} onClose={() => setDialog(null)} />)}
       {dialog === "pull" && <PullDialog onClose={() => setDialog(null)} onSubmit={(image) => act({ action: "pull", image })} />}

@@ -46,6 +46,12 @@ const dict: Record<string, string> = {
   "版本没有变过。改过端口之类的设置、想一起改回去，才需要勾。": "La version n'a pas changé. Ne cochez que si vous avez modifié des réglages comme le port et voulez aussi les rétablir.",
   "正在准备…": "Préparation…",
   "恢复": "Restaurer",
+  "更新 {name}": "Mettre à jour {name}",
+  "更新 {n} 个实例": "Mettre à jour {n} instances",
+  "更新@@操作": "Mettre à jour",
+  "先备份数据": "Sauvegarder d’abord les données",
+  "把数据打包存在应用所在的主机上再更新，打包时应用会暂停一会儿；备份没成功就不更新。更新后出了问题，可以在“备份和恢复”里连版本带数据一起换回。": "Archive les données sur l’hôte de l’application avant la mise à jour, en la suspendant un court instant. Si la sauvegarde échoue, rien n’est mis à jour. En cas de problème ensuite, « Sauvegarde et restauration » remet à la fois la version et les données.",
+  "自动发起的更新不会先备份数据：要留后路，给应用设一个定时备份。": "Les mises à jour automatiques ne sauvegardent pas d’abord les données : pour pouvoir revenir en arrière, programmez une sauvegarde de l’application.",
 };
 
 export default dict;

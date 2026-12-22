@@ -64,6 +64,29 @@ func TestBackupCommand(t *testing.T) {
 	}
 }
 
+// 只新增、不删旧的那种（更新之前先备份）：命令里没有删备份的那一段，等级也低一级。
+func TestBackupKeepAll(t *testing.T) {
+	b := BackupSpec{Instance: "wiki", Items: []string{"path:config", "volume:wiki_data"}, Volumes: []string{"wiki_data"}, KeepAll: true, Pause: true}
+	cmd, err := b.Command()
+	if err != nil {
+		t.Fatal(err)
+	}
+	shellOK(t, cmd)
+	if l := level(t, cmd); l != risk.L1 {
+		t.Fatalf("只新增的备份应该是 L1，现在是 %s：%+v", l, risk.New().Classify(cmd).Findings)
+	}
+	if strings.Contains(cmd, "tail -n +") {
+		t.Fatalf("不该删旧的备份：\n%s", cmd)
+	}
+	if got, ok := ParseBackupCommand(cmd); !ok || !got.KeepAll || got.Keep != 0 {
+		t.Fatalf("应该认得出自己渲染的命令：%+v %v", got, ok)
+	}
+	b.Keep = 7
+	if _, err := b.Command(); err == nil {
+		t.Error("只新增和保留份数不能同时给")
+	}
+}
+
 func TestBackupList(t *testing.T) {
 	cmd, err := BackupCheckCommand("wiki", []string{"wiki-app-1"})
 	if err != nil {

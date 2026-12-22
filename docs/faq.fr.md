@@ -440,7 +440,7 @@ Pour ne pas approuver chaque mise à jour d'application, activez « Exécuter au
 
 La fenêtre de mise à jour propose « Supprimer l'ancienne image après une mise à jour réussie » : l'ancienne image n'est supprimée qu'après le démarrage du nouveau conteneur, et si un autre conteneur l'utilise encore, Docker refuse sans effet sur la mise à jour. Ce navigateur retient votre choix. Pour revenir en arrière après suppression, retéléchargez l'ancienne version.
 
-Les applications conteneurs de la boutique fonctionnent de la même façon : la même case « Supprimer l'ancienne image après une mise à jour réussie » se trouve au-dessus de la liste « Installées », et les mises à jour lancées depuis la page Applications ou la page Conteneurs la suivent. Avant l'envoi, le panneau lit les images utilisées par chaque conteneur de l'instance : si l'étiquette change, l'ancienne étiquette est supprimée ; si la même étiquette est retéléchargée, l'ancienne image est supprimée par son ID. Les images à supprimer figurent à la fin de la commande de mise à jour, visibles lors de l'approbation.
+Les applications conteneurs de la boutique fonctionnent de la même façon : quand vous mettez une application à jour depuis la page Applications ou la page Conteneurs, la confirmation propose la même case « Supprimer l'ancienne image après une mise à jour réussie ». Avant l'envoi, le panneau lit les images utilisées par chaque conteneur de l'instance : si l'étiquette change, l'ancienne étiquette est supprimée ; si la même étiquette est retéléchargée, l'ancienne image est supprimée par son ID. Les images à supprimer figurent à la fin de la commande de mise à jour, visibles lors de l'approbation.
 
 ### Les anciennes versions d'images s'accumulent. Comment faire le ménage ?
 
@@ -457,6 +457,16 @@ Dans « Applications → Installées », le menu « plus » d'une application en
 Non inclus : les secrets de l'application (`.env`), les dossiers de l'hôte montés dans le conteneur et les volumes anonymes. Désinstaller une application ne supprime pas ses sauvegardes.
 
 Les sauvegardes sont sur le même hôte que l'application : elles protègent des suppressions accidentelles et des mises à jour ratées. Pour survivre à la perte de l'hôte, téléchargez-les ou copiez-les ailleurs (au-delà de 100 Mo, le téléchargement depuis la page n'est pas possible ; utilisez `scp`).
+
+### Peut-on sauvegarder les données d'une application avant de la mettre à jour ?
+
+Oui. Quand vous mettez une application à jour depuis la page Applications ou la page Conteneurs, la case « Sauvegarder d'abord les données » est cochée dans la confirmation (votre dernier choix est retenu) : les données sont d'abord archivées sur l'hôte de l'application, et la mise à jour n'a lieu que si cela réussit. L'application est suspendue un court instant pendant l'archivage.
+
+Si la mise à jour se passe mal : dans « Sauvegarde et restauration », choisissez la sauvegarde d'avant la mise à jour et cochez « Revenir aussi à cette version et à ses réglages ». La version et les données reviennent ensemble.
+
+- Cette sauvegarde ne fait qu'ajouter, elle ne supprime pas les anciennes. Si l'application a une sauvegarde planifiée, la prochaine fait le ménage selon le nombre à conserver, et la même sélection de données est utilisée. Sinon, supprimez-les vous-même dans « Sauvegarde et restauration ».
+- Les applications sans données (le proxy SOCKS5, par exemple) et les outils en ligne de commande n'ont pas d'étape de sauvegarde.
+- Les mises à jour lancées automatiquement ne sauvegardent pas d'abord les données : pour pouvoir revenir en arrière, programmez une sauvegarde.
 
 ### Comment déplacer une application et ses données vers un autre hôte ?
 

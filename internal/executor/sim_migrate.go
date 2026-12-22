@@ -54,7 +54,7 @@ func (s *Sim) migrateCommand(h inventory.Host, sh *simHost, cmd string) (lines [
 		lines = append(lines, "== mounts")
 		for i, svc := range a.services {
 			c := "/" + inst + "-" + svc + "-1"
-			if i == 0 {
+			if i == 0 && !a.noData {
 				lines = append(lines, c+"|volume|"+inst+"_data|/var/lib/docker/volumes/"+inst+"_data/_data|/data",
 					c+"|bind||/home/deploy/.hostower/apps/"+inst+"/config|/config")
 				// 有的实例还挂了一个主机目录、在挂载之外写了点东西：演示“不会迁移”的提醒。
@@ -76,8 +76,12 @@ func (s *Sim) migrateCommand(h inventory.Host, sh *simHost, cmd string) (lines [
 			}
 			lines = append(lines, simImageID(img)+" "+repo+"@"+simImageID("digest "+img))
 		}
-		lines = append(lines, "== home", "/home/deploy", "== sizes", inst+"_data 1.3GB", "== entries", ".env", "app.json", "compose.yaml", "config",
-			"== du", "4.0K	/home/deploy/.hostower/apps/"+inst+"/app.json", "36K	/home/deploy/.hostower/apps/"+inst+"/config")
+		if a.noData {
+			lines = append(lines, "== home", "/home/deploy", "== sizes", "== entries", "app.json", "compose.yaml", "== du")
+		} else {
+			lines = append(lines, "== home", "/home/deploy", "== sizes", inst+"_data 1.3GB", "== entries", ".env", "app.json", "compose.yaml", "config",
+				"== du", "4.0K	/home/deploy/.hostower/apps/"+inst+"/app.json", "36K	/home/deploy/.hostower/apps/"+inst+"/config")
+		}
 		if strings.Contains(cmd, "echo '== files'") {
 			return append(lines, a.backupSections(sh, inst)...), 0, true
 		}

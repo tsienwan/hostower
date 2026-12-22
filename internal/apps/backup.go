@@ -54,6 +54,8 @@ type BackupSpec struct {
 	// Volumes 是设置备份时这个应用的全部数据卷：执行时对不上（应用更新后多了一个）就报错，不会悄悄漏掉。
 	Volumes []string `json:"volumes"`
 	Keep    int      `json:"keep"`
+	// KeepAll 表示只新增、不删旧的（这时 Keep 是 0）：更新之前的那次备份用它。
+	KeepAll bool `json:"keepAll,omitempty"`
 	// Pause 表示打包时把容器暂停：数据是同一时刻的，打完马上继续。
 	Pause bool `json:"pause"`
 }
@@ -132,6 +134,7 @@ func dataMounts(inst string, volumes, paths []string, mode string) string {
 
 // pack 是把数据打成一份备份的几行命令：f 是备份的路径（不带扩展名），打完核对过才改成正式的名字。
 // 套接字文件没有内容可备份，跳过。
+// 没打完时不删文件：把半份清空，挪成固定的 .part（下次再失败就盖掉它）。这样“只新增”的备份里真的没有任何删除。
 func pack(inst string, volumes, paths []string, pause bool) string {
 	mounts := dataMounts(inst, volumes, paths, ":ro")
 	items, _ := json.Marshal(joinItems(volumes, paths))
@@ -143,13 +146,13 @@ func pack(inst string, volumes, paths []string, pause bool) string {
 		`free="$(df -Pk ` + backupDir(inst) + ` | awk 'NR == 2 { print $4 }')"` + "\n" +
 		`[ "${free:-0}" -gt "$((${need:-0} + 102400))" ] || { echo "hostower: 磁盘空间不够：数据有 $need KB，只剩 $free KB"; exit 5; }` + "\n" +
 		run +
-		`trap '[ -z "$run" ] || docker unpause $run >/dev/null 2>&1; rm -f "$f".part' EXIT` + "\n" +
+		`trap '[ -z "$run" ] || docker unpause $run >/dev/null 2>&1; [ ! -f "$f".part ] || { : > "$f".part; mv -f "$f".part ` + backupDir(inst) + `/.part; }' EXIT` + "\n" +
 		`trap 'exit 1' HUP INT TERM` + "\n" +
 		`[ -z "$run" ] || docker pause $run >/dev/null || exit 1` + "\n" +
 		"docker run --rm --network none" + mounts + " " + purgeHelperImage + ` sh -c 'cd /m && find . -type s > /tmp/skip && exec tar -X /tmp/skip -czf - .' > "$f".part; c=$?` + "\n" +
 		`[ -z "$run" ] || docker unpause $run >/dev/null; run=` + "\n" +
 		`[ "$c" = 0 ] && gzip -t "$f".part && { printf '{"items":%s,"record":' ` + snippet.Quote(string(items)) + `; cat app.json; echo '}'; } > "$f".json && cp compose.yaml "$f".compose.yaml && mv "$f".part "$f".tar.gz || ` +
-		`{ rm -f "$f".json "$f".compose.yaml; echo 'hostower: 备份没有成功'; exit 1; }` + "\n"
+		`{ echo 'hostower: 备份没有成功'; exit 1; }` + "\n"
 }
 
 // prune 只留最近 keep 份名字符合 re 的备份。
@@ -163,7 +166,7 @@ func (b BackupSpec) Command() (string, error) {
 	if !InstanceRe.MatchString(b.Instance) {
 		return "", errors.New("实例名不合法")
 	}
-	if b.Keep < BackupKeepMin || b.Keep > BackupKeepMax {
+	if b.KeepAll && b.Keep != 0 || !b.KeepAll && (b.Keep < BackupKeepMin || b.Keep > BackupKeepMax) {
 		return "", errors.New("保留的份数要在 1 到 60 之间")
 	}
 	volumes, paths, err := splitItems(b.Items)
@@ -184,7 +187,10 @@ func (b BackupSpec) Command() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	dir := backupDir(b.Instance)
+	dir, drop := backupDir(b.Instance), ""
+	if !b.KeepAll {
+		drop = prune(b.Instance, "[0-9]{8}T[0-9]{6}Z", b.Keep)
+	}
 	return backupHead + string(head) + "\n" +
 		"umask 077\n" +
 		"cd " + instanceDir(b.Instance) + " && mkdir -p " + dir + " || exit 1\n" +
@@ -192,7 +198,7 @@ func (b BackupSpec) Command() (string, error) {
 		`[ "$have" = '` + want + `' ] || { echo "hostower: 这个应用的数据卷和设置备份时不一样了（现在是：$have），到应用页重新设置一次备份"; exit 4; }` + "\n" +
 		`t="$(date -u +%Y%m%dT%H%M%SZ)"; f=` + dir + `/"$t"` + "\n" +
 		pack(b.Instance, volumes, paths, b.Pause) +
-		prune(b.Instance, "[0-9]{8}T[0-9]{6}Z", b.Keep) +
+		drop +
 		`echo "hostower: 已备份 $t，$(du -h "$f".tar.gz | cut -f 1)"`, nil
 }
 

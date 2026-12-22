@@ -440,7 +440,7 @@ If you don't want to approve every app update, turn on “Run app updates automa
 
 The update dialog has a “Delete the old image after a successful update” checkbox: the old image is deleted only after the new container starts, and if another container still uses it Docker refuses the deletion without affecting the update. This browser remembers the choice. To roll back after deleting it, pull the old version again.
 
-Container apps from the app store work the same way: the same “Delete the old image after a successful update” checkbox sits above the “Installed” list, and app updates from the Apps page or the Containers page follow it. Before submitting, the panel reads the images each container of the instance currently uses: a changed tag has its old tag deleted, and a re-pulled tag has the old image deleted by ID. The images to delete are written at the end of the update command, so you see them when approving.
+Container apps from the app store work the same way: when you update an app from the Apps page or the Containers page, the confirmation has the same “Delete the old image after a successful update” checkbox. Before submitting, the panel reads the images each container of the instance currently uses: a changed tag has its old tag deleted, and a re-pulled tag has the old image deleted by ID. The images to delete are written at the end of the update command, so you see them when approving.
 
 ### Old image versions keep piling up. How do I clean them up?
 
@@ -457,6 +457,16 @@ Under "Apps → Installed", the more menu of a container app has "Back up and re
 Not included: the app's secrets (`.env`), host folders mounted into the container, and anonymous volumes. Uninstalling an app doesn't delete its backups.
 
 Backups live on the same host as the app, so they protect against accidental deletion and failed upgrades. To survive losing the host itself, download the backup or copy it elsewhere (over 100 MB can't be downloaded from the page; use `scp`).
+
+### Can I back up an app's data before updating it?
+
+Yes. When you update an app from the Apps page or the Containers page, "Back up the data first" is ticked in the confirmation (your last choice is remembered): the app's data is packed onto its own host first, and the update runs only if that succeeds. The app is paused briefly while packing.
+
+If the update goes wrong: pick the backup from before the update under "Back up and restore" and tick "Also bring back that version and its settings". Version and data then go back together.
+
+- This backup only adds; it never deletes older ones. If the app has a scheduled backup, its next run tidies up to the number it keeps, and the same selection of data is used. Without one, delete old backups yourself under "Back up and restore".
+- Apps without data (the SOCKS5 proxy, for example) and command-line tools have no backup step.
+- Updates started automatically don't back up the data first; for a way back, give the app a scheduled backup.
 
 ### How do I move an app and its data to another host?
 

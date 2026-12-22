@@ -46,6 +46,12 @@ const dict: Record<string, string> = {
   "版本没有变过。改过端口之类的设置、想一起改回去，才需要勾。": "Die Version ist unverändert. Nur ankreuzen, wenn auch geänderte Einstellungen wie der Port zurück sollen.",
   "正在准备…": "Wird vorbereitet…",
   "恢复": "Wiederherstellen",
+  "更新 {name}": "{name} aktualisieren",
+  "更新 {n} 个实例": "{n} Instanzen aktualisieren",
+  "更新@@操作": "Aktualisieren",
+  "先备份数据": "Zuerst die Daten sichern",
+  "把数据打包存在应用所在的主机上再更新，打包时应用会暂停一会儿；备份没成功就不更新。更新后出了问题，可以在“备份和恢复”里连版本带数据一起换回。": "Packt die Daten vor dem Update auf dem Host der App und hält sie dabei kurz an. Schlägt die Sicherung fehl, wird nichts aktualisiert. Geht beim Update etwas schief, lassen sich Version und Daten über „Sichern und wiederherstellen“ zusammen zurückholen.",
+  "自动发起的更新不会先备份数据：要留后路，给应用设一个定时备份。": "Automatische Updates sichern die Daten nicht vorher: Wer zurückkönnen will, richtet für die App eine geplante Sicherung ein.",
 };
 
 export default dict;

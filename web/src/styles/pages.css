@@ -602,3 +602,7 @@
 .bak-opts .hint { padding-left: 23px; }
 .bak-sched { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 @media (max-width: 560px) { .bak-sched { grid-template-columns: repeat(2, minmax(0, 1fr)); } .bak-sched > :first-child { grid-column: 1 / -1; } }
+/* 更新应用的确认框 */
+.upd-list { max-height: 40vh; overflow-y: auto; font-size: 13px; }
+.upd-list .muted { font-size: 12px; }
+.upd-ver { text-align: right; overflow-wrap: anywhere; max-width: 50%; }

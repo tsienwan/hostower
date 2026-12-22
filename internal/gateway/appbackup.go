@@ -81,6 +81,19 @@ func (s *Server) appBackup(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, res)
 }
 
+// backupState 用一次只读查询看这个应用现在有哪些数据、主机上有哪些备份。
+func (s *Server) backupState(ctx context.Context, a kernel.Actor, host, instance string, containers []string) (*apps.BackupState, error) {
+	check, err := apps.BackupCheckCommand(instance, containers)
+	if err != nil {
+		return nil, err
+	}
+	out, _, err := s.Kernel.Query(ctx, a, host, check)
+	if err != nil {
+		return nil, errors.New(host + "：" + err.Error())
+	}
+	return apps.ParseBackupCheck(instance, out)
+}
+
 func (s *Server) doAppBackup(ctx context.Context, a kernel.Actor, in appBackupBody) (map[string]any, error) {
 	h, ok := s.Kernel.Inventory().Host(in.Host)
 	if !ok {
@@ -116,15 +129,7 @@ func (s *Server) doAppBackup(ctx context.Context, a kernel.Actor, in appBackupBo
 	}
 
 	// 其余的都先看一遍主机上现在的情况，不信页面带回来的结果。
-	check, err := apps.BackupCheckCommand(in.Instance, names)
-	if err != nil {
-		return nil, err
-	}
-	out, _, err := s.Kernel.Query(ctx, a, in.Host, check)
-	if err != nil {
-		return nil, errors.New(in.Host + "：" + err.Error())
-	}
-	st, err := apps.ParseBackupCheck(in.Instance, out)
+	st, err := s.backupState(ctx, a, in.Host, in.Instance, names)
 	if err != nil {
 		return nil, err
 	}

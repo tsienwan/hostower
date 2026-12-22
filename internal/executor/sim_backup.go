@@ -48,7 +48,10 @@ func (a *simApp) backupSections(sh *simHost, inst string) []string {
 		lines = append(lines, dir+b.name+`.json:{"items":`+b.items+`,"record":`+b.record, dir+b.name+".json:}")
 	}
 	free := int(float64(sh.diskKB) * (1 - sh.diskUse))
-	return append(lines, "== volumes", inst+"_data", "== free", "/dev/vda1 "+itoa(int(sh.diskKB))+" "+itoa(int(sh.diskKB)-free)+" "+itoa(free)+" 40% /", "== end")
+	if lines = append(lines, "== volumes"); !a.noData {
+		lines = append(lines, inst+"_data")
+	}
+	return append(lines, "== free", "/dev/vda1 "+itoa(int(sh.diskKB))+" "+itoa(int(sh.diskKB)-free)+" "+itoa(free)+" 40% /", "== end")
 }
 
 func (a *simApp) addBackup(sh *simHost, name, items string) {
@@ -65,6 +68,7 @@ func (sh *simHost) backupCommand(cmd string) (lines []string, code int, ok bool)
 			Instance string
 			Items    json.RawMessage
 			Keep     int
+			KeepAll  bool
 		}
 		json.Unmarshal([]byte(m[1]), &spec)
 		a := apps[spec.Instance]
@@ -76,7 +80,7 @@ func (sh *simHost) backupCommand(cmd string) (lines []string, code int, ok bool)
 		var kept []simBackup
 		n := 0
 		for _, b := range slices.Backward(a.backups) {
-			if !strings.HasPrefix(b.name, "before-") {
+			if !spec.KeepAll && !strings.HasPrefix(b.name, "before-") {
 				if n++; n > spec.Keep {
 					continue
 				}

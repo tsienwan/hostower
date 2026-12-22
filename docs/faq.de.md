@@ -440,7 +440,7 @@ Wer nicht jedes App-Update genehmigen möchte, aktiviert unter Apps → Installi
 
 Im Update-Dialog lässt sich „Altes Image nach erfolgreichem Update löschen“ ankreuzen: Das alte Image wird erst gelöscht, nachdem der neue Container läuft; verwendet es noch ein anderer Container, lehnt Docker das Löschen ab, ohne das Update zu beeinträchtigen. Dieser Browser merkt sich die Wahl. Für ein Zurücksetzen nach dem Löschen muss die alte Version erneut gezogen werden.
 
-Container-Apps aus dem App-Store funktionieren genauso: Über der Liste „Installiert“ lässt sich dasselbe „Altes Image nach erfolgreichem Update löschen“ ankreuzen, und App-Updates von der Apps- oder der Container-Seite folgen dieser Wahl. Vor dem Absenden liest das Panel die Images, die jeder Container der Instanz gerade verwendet: Bei geändertem Tag wird der alte Tag gelöscht, bei erneut gezogenem gleichem Tag das alte Image über seine ID. Die zu löschenden Images stehen am Ende des Update-Befehls und sind bei der Freigabe sichtbar.
+Container-Apps aus dem App-Store funktionieren genauso: Beim Aktualisieren auf der Apps- oder der Container-Seite gibt es in der Rückfrage dasselbe Kästchen „Altes Image nach erfolgreichem Update löschen“. Vor dem Absenden liest das Panel die Images, die jeder Container der Instanz gerade verwendet: Bei geändertem Tag wird der alte Tag gelöscht, bei erneut gezogenem gleichem Tag das alte Image über seine ID. Die zu löschenden Images stehen am Ende des Update-Befehls und sind bei der Freigabe sichtbar.
 
 ### Alte Image-Versionen sammeln sich an. Wie räume ich auf?
 
@@ -457,6 +457,16 @@ Unter „Apps → Installiert“ gibt es im Mehr-Menü einer Container-App „Si
 Nicht enthalten: die Geheimnisse der App (`.env`), in den Container eingehängte Host-Ordner und anonyme Volumes. Beim Deinstallieren einer App bleiben ihre Sicherungen erhalten.
 
 Die Sicherungen liegen auf demselben Host wie die App und schützen vor versehentlichem Löschen und misslungenen Upgrades. Gegen den Ausfall des Hosts hilft nur, sie herunterzuladen oder anderswohin zu kopieren (über 100 MB geht das nicht über die Seite; nehmen Sie `scp`).
+
+### Kann ich die Daten einer App vor dem Aktualisieren sichern?
+
+Ja. Beim Aktualisieren auf der Apps- oder der Container-Seite ist in der Rückfrage „Zuerst die Daten sichern“ angekreuzt (die letzte Wahl wird gemerkt): Die Daten der App werden zuerst auf ihrem Host gepackt, und nur wenn das gelingt, wird aktualisiert. Während des Packens hält die App kurz an.
+
+Geht beim Update etwas schief: Unter „Sichern und wiederherstellen“ die Sicherung von vor dem Update wählen und ankreuzen, dass auch die damalige Version samt Einstellungen zurückkommt. Version und Daten sind dann zusammen wieder auf dem Stand von vorher.
+
+- Diese Sicherung kommt nur hinzu, ältere werden nicht gelöscht. Hat die App eine geplante Sicherung, räumt deren nächster Lauf nach der eingestellten Anzahl auf, und es gilt dieselbe Auswahl der Daten. Ohne eine solche löschen Sie alte Sicherungen selbst unter „Sichern und wiederherstellen“.
+- Apps ohne Daten (etwa der SOCKS5-Proxy) und Kommandozeilenwerkzeuge haben keinen Sicherungsschritt.
+- Automatisch gestartete Updates sichern die Daten nicht vorher; wer zurückkönnen will, richtet eine geplante Sicherung ein.
 
 ### Wie verschiebe ich eine App samt Daten auf einen anderen Host?
 
