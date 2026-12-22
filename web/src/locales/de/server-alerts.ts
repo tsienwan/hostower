@@ -9,6 +9,12 @@ const dict: Record<string, string> = {
   "这台主机的告警线改回跟随默认": "Dieser Host übernimmt wieder die Standard-Warnschwellen",
   "免打扰的开始和结束时间不对，应该形如 23:00": "Beginn oder Ende der Ruhezeit ist ungültig; erwartet wird z. B. 23:00",
   "免打扰的开始和结束时间不能一样": "Beginn und Ende der Ruhezeit dürfen nicht gleich sein",
+  "你的角色不能设置维护": "Ihre Rolle darf die Wartung nicht einstellen",
+  "维护的结束时间要在现在之后": "Die Wartung muss in der Zukunft enden",
+  "维护时间最长 30 天": "Eine Wartung dauert höchstens 30 Tage",
+  "提前结束维护": "Wartung vorzeitig beendet",
+  "主机进入维护，期间不发它的离线、资源、应用、证书、站点通知": "Host in Wartung; seine Offline-, Ressourcen-, App-, Zertifikats- und Site-Meldungen ruhen",
+  "经面板重启": "Neustart über das Panel",
 };
 
 export default dict;

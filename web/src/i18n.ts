@@ -150,6 +150,15 @@ export function formatStamp(ts: string | number | Date): string {
   return Number.isNaN(d.getTime()) ? "—" : formatter.format(d);
 }
 
+/** 所选时区里的一个时刻（“YYYY-MM-DDTHH:mm”，日期时间输入框的写法）对应的毫秒时间戳；写得不对返回 NaN。 */
+export function wallTime(wall: string): number {
+  const want = Date.parse(wall + "Z");
+  let at = want;
+  // 先当成 UTC，再按那一刻的时差修正；修正两遍，正好跨过夏令时切换也对。
+  for (let i = 0; i < 2 && !Number.isNaN(at); i++) at += want - Date.parse(formatStamp(at).replace(" ", "T") + "Z");
+  return at;
+}
+
 /** 当前时区相对 UTC 的偏移，例如 “UTC+08:00”。 */
 export function timeZoneOffset(tz: string = timeZone()): string {
   try {

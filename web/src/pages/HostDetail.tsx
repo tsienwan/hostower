@@ -18,6 +18,7 @@ import { lang, ts, useT } from "../i18n";
 import { afterSubmit } from "../quick";
 import { MaintCard } from "../HostMaint";
 import { HostAlertLines } from "./AlertLines";
+import { MaintenanceBadge } from "../Maintenance";
 import { OsIcon } from "../osicon";
 import { HostSwitch } from "../HostSwitch";
 
@@ -119,6 +120,7 @@ function HostPage({ name }: { name: string }) {
           <span className={"dot " + (!st.known ? "" : st.online ? "ok" : "crit")} style={{ boxShadow: "none" }} />
           {!st.known ? t("尚未采样") : st.online ? t("在线") : t("离线")}
         </span>
+        <MaintenanceBadge host={host} />
         {host.sensitivity === "high" && <span className="badge serious"><ShieldAlert />{t("高敏感")}</span>}
         <span className="grow" />
         {host.source !== "file" && <button className="btn" onClick={() => setEditing(true)}><Pencil />{t("编辑")}</button>}

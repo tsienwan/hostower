@@ -328,6 +328,8 @@ func (s *Server) Handler() http.Handler {
 	priv("POST /api/v1/notify/{id}/test", s.notifyTest)
 	priv("GET /api/v1/alert-lines", s.alertLines)
 	priv("PUT /api/v1/alert-lines", s.alertLines)
+	priv("PUT /api/v1/hosts/{name}/maintenance", s.hostMaintenance)
+	priv("DELETE /api/v1/hosts/{name}/maintenance", s.hostMaintenance)
 	priv("GET /api/v1/chatbot", s.chatGet)
 	priv("PUT /api/v1/chatbot", s.chatPut)
 	priv("POST /api/v1/chatbot/pair", s.chatPair)

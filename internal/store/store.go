@@ -337,6 +337,16 @@ CREATE TABLE notify_held (
 );
 CREATE INDEX notify_held_channel ON notify_held (channel, id);
 `,
+	// v28：维护中的主机，期间不发它的离线、资源、应用、证书、站点通知。until、at 是毫秒时间戳；auto 表示经面板重启时自动设的。
+	`
+CREATE TABLE host_maintenance (
+	host  TEXT PRIMARY KEY,
+	until INTEGER NOT NULL,
+	at    INTEGER NOT NULL,
+	who   TEXT NOT NULL,
+	auto  INTEGER NOT NULL DEFAULT 0
+);
+`,
 }
 
 // SchemaVersion 是当前代码认识的结构版本。

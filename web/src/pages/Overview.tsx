@@ -8,6 +8,7 @@ import { shortOs } from "../osicon";
 import { CountUp } from "../fx";
 import { cached, remember } from "../cache";
 import { HostForm } from "../HostForm";
+import { MaintenanceBadge, maintenanceOf } from "../Maintenance";
 import { Tip } from "../controls";
 import { NetCell, TrafficRanking } from "./Traffic";
 import { ts, useT } from "../i18n";
@@ -31,6 +32,7 @@ export function Overview() {
   useEffect(() => { api.auditVerify().then((v) => setVerify(remember("audit.verify", v))).catch(() => {}); }, []);
 
   const hasIssue = (h: Host) => {
+    if (maintenanceOf(h)) return false; // 自己在维护，不算异常
     const l = h.status.latest;
     // 和通知用同一条告警线；这台主机上关掉的那一项不算。
     const over = (v: number, line?: AlertLine) => !line?.off && v >= (line?.over ?? 90);
@@ -54,7 +56,8 @@ export function Overview() {
   });
 
   const online = hosts.filter((h) => h.status.online).length;
-  const offline = hosts.filter((h) => h.status.known && !h.status.online).length;
+  const maint = hosts.filter(maintenanceOf).length;
+  const offline = hosts.filter((h) => h.status.known && !h.status.online && !maintenanceOf(h)).length;
   const issues = hosts.filter(hasIssue).length;
   const pending = requests.filter((r) => r.state === "pending").length;
   const dayAgo = Date.now() - 86400_000;
@@ -79,7 +82,7 @@ export function Overview() {
               <div className="stat-line">
                 <div className="stat-value"><CountUp value={online} /><small>/ {hosts.length}</small></div>
                 <div className="stat-foot">
-                  {offline > 0 ? <><span className="dot crit" />{t("{n} 台离线", { n: offline })}</> : issues > 0 ? <><span className="dot warn" />{t("{n} 台告警", { n: issues })}</> : <><span className="dot ok" />{t("全部正常")}</>}
+                  {offline > 0 ? <><span className="dot crit" />{t("{n} 台离线", { n: offline })}</> : issues > 0 ? <><span className="dot warn" />{t("{n} 台告警", { n: issues })}</> : maint > 0 ? <><span className="dot" />{t("{n} 台维护中", { n: maint })}</> : <><span className="dot ok" />{t("全部正常")}</>}
                 </div>
               </div>
             </div>
@@ -173,6 +176,7 @@ export function Overview() {
                               <div className="cell-2">
                                 <span className="row" style={{ gap: 7 }}>
                                 <Link to={`/hosts/${h.name}`} style={{ fontWeight: 600 }} onClick={(e) => e.stopPropagation()}>{h.name}</Link>
+                                <MaintenanceBadge host={h} />
                                 {h.sensitivity === "high" && <span className="badge serious" title={t("高敏感：写操作自动升一级")}><ShieldAlert />{t("高敏感")}</span>}
                               </span>
                               <small className="mono">{h.addr}</small>
@@ -181,7 +185,7 @@ export function Overview() {
                           </td>
                           {st.known && !st.online ? (
                             <td colSpan={6}>
-                              <span className="row" style={{ color: "var(--crit)" }}><TriangleAlert size={14} />{t("离线：")}<span className="dim ellipsis">{ts(st.error)}</span></span>
+                              <span className="row" style={{ color: maintenanceOf(h) ? "var(--text-2)" : "var(--crit)" }}><TriangleAlert size={14} />{maintenanceOf(h) ? t("维护中") + " · " : ""}{t("离线：")}<span className="dim ellipsis">{ts(st.error)}</span></span>
                             </td>
                           ) : (
                             <>

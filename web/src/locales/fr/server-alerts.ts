@@ -9,6 +9,12 @@ const dict: Record<string, string> = {
   "这台主机的告警线改回跟随默认": "Cet hôte suit à nouveau les seuils par défaut",
   "免打扰的开始和结束时间不对，应该形如 23:00": "Heure de début ou de fin invalide ; le format attendu est 23:00",
   "免打扰的开始和结束时间不能一样": "Les heures calmes ne peuvent pas commencer et finir à la même heure",
+  "你的角色不能设置维护": "Votre rôle ne permet pas de régler la maintenance",
+  "维护的结束时间要在现在之后": "La maintenance doit se terminer dans le futur",
+  "维护时间最长 30 天": "La maintenance dure 30 jours au maximum",
+  "提前结束维护": "Maintenance terminée plus tôt",
+  "主机进入维护，期间不发它的离线、资源、应用、证书、站点通知": "Hôte en maintenance ; ses notifications hors ligne, ressources, application, certificat et site sont suspendues",
+  "经面板重启": "Redémarrage depuis le panneau",
 };
 
 export default dict;

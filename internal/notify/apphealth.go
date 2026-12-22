@@ -62,6 +62,13 @@ func (h *Hub) AppHealth(c AppCheck) {
 		t = &appTrack{}
 		h.appState[key] = t
 	}
+	// 维护中不计数，也不说恢复：结束以后的检查照常判断（通知过的留着标记，好了再说一声）。
+	if h.inMaintLocked(c.Host, time.Now()) {
+		if !t.announced {
+			delete(h.appState, key)
+		}
+		return
+	}
 	link := "/apps?tab=installed&host=" + c.Host
 	if c.Problem == "" {
 		if t.announced {

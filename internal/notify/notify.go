@@ -113,6 +113,9 @@ type Hub struct {
 	lines AlertLines
 	// heldNext 是免打扰摘要发送失败后，下次再试的时间（渠道 → 时间）。只有 worker 用。
 	heldNext map[string]time.Time
+	// maint 是正在维护的主机；maintCerts 是维护期间查到的快到期的证书，结束时再提醒（见 maintenance.go）。
+	maint      map[string]Maintenance
+	maintCerts map[string]map[string]CertExpiry
 }
 
 type hostTrack struct {
@@ -133,8 +136,11 @@ const (
 func New(db *sql.DB, sec *secrets.Store, log *slog.Logger, base func() string) (*Hub, error) {
 	h := &Hub{db: db, secrets: sec, log: log, base: base,
 		status: map[string]*Status{}, sent: map[string][]time.Time{}, recent: map[string]time.Time{},
-		queue: make(chan Message, queueSize), reqState: map[string]kernel.State{}, hostState: map[string]*hostTrack{}, trafficSent: map[string]bool{}, resState: map[string]*resTrack{}, heldNext: map[string]time.Time{}}
+		queue: make(chan Message, queueSize), reqState: map[string]kernel.State{}, hostState: map[string]*hostTrack{}, trafficSent: map[string]bool{}, resState: map[string]*resTrack{}, heldNext: map[string]time.Time{}, maintCerts: map[string]map[string]CertExpiry{}}
 	h.loadLines()
+	if err := h.loadMaintenance(); err != nil {
+		return nil, err
+	}
 	return h, h.load()
 }
 
@@ -419,6 +425,9 @@ func (h *Hub) Run(ctx context.Context, k *kernel.Kernel) {
 				}
 			}
 		case <-tick.C:
+			if len(h.expireMaintenance(time.Now())) > 0 {
+				k.Publish(kernel.Event{Type: "system", Data: map[string]any{"maintenance": true}})
+			}
 			h.checkOffline()
 		}
 	}
@@ -710,13 +719,12 @@ func (h *Hub) onHosts(all map[string]metrics.Status) {
 			continue
 		}
 		t.online, t.since = st.Online, now
-		if st.Online && t.announced {
+		// 维护中恢复了先不说，也不清掉“通知过”的标记：结束时还在线才补一条恢复（见 maintenance.go）。
+		if st.Online && t.announced && !h.inMaintLocked(name, now) {
 			t.announced = false
-			h.queueLocked(Message{Event: "host.online", Severity: OK, Link: "/hosts/" + name,
-				Title: i18n.Tx("主机恢复在线：{host}", "host", name), Fields: []Field{f(i18n.Tx("主机"), name)}})
+			h.onlineLocked(name)
 		}
 		if !st.Online {
-			t.announced = false
 			t.lastErr = st.Error
 		}
 	}
@@ -741,7 +749,7 @@ func (h *Hub) checkOffline() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for name, t := range h.hostState {
-		if !t.online && !t.announced && time.Since(t.since) >= offlineFor {
+		if !t.online && !t.announced && time.Since(t.since) >= offlineFor && !h.inMaintLocked(name, time.Now()) {
 			t.announced = true
 			h.queueLocked(Message{Event: "host.offline", Severity: Crit, Link: "/hosts/" + name,
 				Title:  i18n.Tx("主机离线：{host}", "host", name),

@@ -53,8 +53,13 @@ func (s *Server) forgetHost(ctx context.Context, host string) []string {
 			cleared = append(cleared, t.label)
 		}
 	}
-	// 单独设过的告警线。
+	// 单独设过的告警线，和没到时间的维护。
 	if s.Notify != nil {
+		if was, err := s.Notify.ForgetMaintenance(host); err != nil {
+			s.Log.Warn("清除已删除主机的维护时间失败", "host", host, "err", err)
+		} else if was {
+			cleared = append(cleared, "维护时间")
+		}
 		if len(s.Notify.Lines().Hosts[host]) > 0 {
 			if err := s.Notify.SetLines(host, nil); err != nil {
 				s.Log.Warn("清除已删除主机的告警线失败", "host", host, "err", err)

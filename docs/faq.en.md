@@ -721,6 +721,12 @@ Edit the notification channel, turn on "Quiet hours", and set a start and end ti
 
 Each channel has its own quiet hours, so your phone can stay silent at night while the group chat keeps receiving. Times use the time zone the interface was set to when you saved; the form shows it.
 
+### How do I avoid a flood of alerts while I reboot or move a host?
+
+Open the host's page and, in the "Notifications" row of the "Maintenance" card, choose "Start maintenance": 1 hour, 4 hours, until tomorrow morning, or a time you pick. Until then no offline, resource, app, certificate or site notifications are sent for that host, and its page and the overview show "Maintenance". It ends by itself, or earlier with "End maintenance". If something is still wrong when it ends, you are notified as usual.
+
+Approvals, run results, traffic and security notifications such as logins are not affected. When you reboot a host from the panel, it gets 15 minutes automatically.
+
 ### When are certificate expiry reminders sent?
 
 The panel checks the certificates on every host every 12 hours and sends one reminder each at 14, 7, 3 and 1 days left and once after expiry; a renewed certificate starts over. It looks at two kinds of certificates:

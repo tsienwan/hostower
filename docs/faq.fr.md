@@ -721,6 +721,12 @@ Modifiez le canal, activez « Heures calmes » et indiquez un début et une fin 
 
 Chaque canal a ses propres heures calmes : le téléphone peut rester silencieux la nuit pendant que le groupe continue de recevoir. Les heures suivent le fuseau horaire réglé dans l'interface au moment de l'enregistrement ; le formulaire l'affiche.
 
+### Comment éviter une avalanche d'alertes quand je redémarre ou déplace un hôte ?
+
+Ouvrez la page de l'hôte et, dans la ligne « Notifications » de la carte « Maintenance », choisissez « Mettre en maintenance » : 1 heure, 4 heures, jusqu'à demain matin ou l'heure de votre choix. D'ici là, aucune notification hors ligne, ressources, application, certificat ou site n'est envoyée pour cet hôte, et sa page comme la vue d'ensemble affichent « En maintenance ». La maintenance se termine d'elle-même, ou plus tôt avec « Terminer la maintenance ». S'il reste un problème à la fin, vous êtes prévenu comme d'habitude.
+
+Les approbations, les résultats d'exécution, le trafic et les notifications de sécurité comme les connexions ne sont pas concernés. Un redémarrage lancé depuis le panneau donne automatiquement 15 minutes.
+
 ### Quand les rappels d'expiration de certificat sont-ils envoyés ?
 
 Le panneau vérifie les certificats de chaque hôte toutes les 12 heures et envoie un rappel à 14, 7, 3 et 1 jour(s) de l'échéance, puis une fois après l'expiration ; un certificat renouvelé repart de zéro. Deux types de certificats sont examinés :

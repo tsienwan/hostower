@@ -9,6 +9,12 @@ const dict: Record<string, string> = {
   "这台主机的告警线改回跟随默认": "This host follows the default alert lines again",
   "免打扰的开始和结束时间不对，应该形如 23:00": "The quiet hours start or end time is invalid; it should look like 23:00",
   "免打扰的开始和结束时间不能一样": "Quiet hours cannot start and end at the same time",
+  "你的角色不能设置维护": "Your role cannot set maintenance",
+  "维护的结束时间要在现在之后": "Maintenance must end in the future",
+  "维护时间最长 30 天": "Maintenance can last 30 days at most",
+  "提前结束维护": "Maintenance ended early",
+  "主机进入维护，期间不发它的离线、资源、应用、证书、站点通知": "Host in maintenance; its offline, resource, app, certificate and site notifications are held back",
+  "经面板重启": "Reboot from the panel",
 };
 
 export default dict;

@@ -328,11 +328,11 @@
 
 /* 主机页的系统维护：标签 | 内容 | 操作，三列一行。 */
 .maint-list { display: flex; flex-direction: column; gap: 10px; }
-.maint-row { display: grid; grid-template-columns: 88px 1fr auto; align-items: center; gap: 12px; }
+.maint-row { display: grid; grid-template-columns: 124px 1fr auto; align-items: center; gap: 12px; }
 .maint-label { color: var(--text-2); font-size: 13px; }
 .maint-body { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
 .maint-act { display: flex; justify-content: flex-end; }
-.maint-pkgs { display: flex; flex-wrap: wrap; gap: 4px; padding-left: 100px; max-height: 160px; overflow: auto; }
+.maint-pkgs { display: flex; flex-wrap: wrap; gap: 4px; padding-left: 136px; max-height: 160px; overflow: auto; }
 @media (max-width: 640px) {
   .maint-row { grid-template-columns: 1fr auto; }
   .maint-label { grid-column: 1 / -1; }

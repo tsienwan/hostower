@@ -79,8 +79,8 @@ func (h *Hub) checkResourcesLocked(host string, st metrics.Status, now time.Time
 			t.alerted, t.alertAt = h.resourceAlertedLocked(host, r.kind)
 		}
 		v, mount, ok := resourceValue(st, r.kind)
-		if !ok {
-			// 离线或者没有数据：计时作废，已经发出的告警保持，等有数据再判断恢复。
+		if !ok || h.inMaintLocked(host, now) {
+			// 离线、没有数据，或者正在维护：计时作废，已经发出的告警保持，等有数据、维护结束后再判断恢复。
 			t.overSince, t.clearSince = time.Time{}, time.Time{}
 			continue
 		}

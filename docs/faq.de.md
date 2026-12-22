@@ -721,6 +721,12 @@ Bearbeiten Sie den Kanal, schalten Sie „Ruhezeit“ ein und geben Sie Beginn u
 
 Jeder Kanal hat seine eigene Ruhezeit; das Telefon kann nachts also still bleiben, während die Gruppe weiter alles bekommt. Die Zeiten gelten in der Zeitzone, die beim Speichern in der Oberfläche eingestellt war; das Formular zeigt sie an.
 
+### Wie vermeide ich eine Flut von Alarmen, wenn ich einen Host neu starte oder umziehe?
+
+Öffnen Sie die Seite des Hosts und wählen Sie in der Zeile „Benachrichtigungen“ der Karte „Wartung“ den Knopf „Wartung starten“: 1 Stunde, 4 Stunden, bis morgen früh oder eine eigene Zeit. Bis dahin werden für diesen Host keine Offline-, Ressourcen-, App-, Zertifikats- oder Site-Meldungen gesendet; seine Seite und die Übersicht zeigen „In Wartung“. Die Wartung endet von selbst oder früher mit „Wartung beenden“. Besteht dann noch ein Problem, werden Sie wie gewohnt benachrichtigt.
+
+Genehmigungen, Ausführungsergebnisse, Traffic und Sicherheitsmeldungen wie Anmeldungen sind nicht betroffen. Bei einem Neustart über das Panel gelten automatisch 15 Minuten.
+
 ### Wann werden Erinnerungen zum Zertifikatsablauf gesendet?
 
 Das Panel prüft alle 12 Stunden die Zertifikate auf jedem Host und sendet je eine Erinnerung bei 14, 7, 3 und 1 verbleibenden Tagen sowie einmal nach dem Ablauf; bei einem erneuerten Zertifikat beginnt die Zählung von vorn. Es betrachtet zwei Arten von Zertifikaten:

@@ -16,7 +16,7 @@ const gap: Record<AlertKind, number> = { disk: 5, memory: 10, cpu: 10 };
 const durations = [1, 2, 5, 10, 15, 30, 60, 120];
 const minOver = 20, maxOver = 99;
 
-const span = (m: number) => (m >= 60 && m % 60 === 0 ? tr("{n} 小时", { n: m / 60 }) : tr("{n} 分钟", { n: m }));
+const span = (m: number) => (m === 60 ? tr("1 小时") : m > 60 && m % 60 === 0 ? tr("{n} 小时", { n: m / 60 }) : tr("{n} 分钟", { n: m }));
 const lineText = (l: AlertLine) => (l.off ? tr("不通知") : `${l.over}% · ${span(l.minutes ?? 0)}`);
 
 /** 设置页的卡片：默认的一套，下面是单独设过的主机。 */

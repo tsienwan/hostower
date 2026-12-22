@@ -231,7 +231,8 @@ export function connect() {
       }
       case "system": {
         // 系统事件不止“暂停”一种（档位、定时任务变了也会推）：只有带着 paused 的才改暂停状态。
-        const d = ev.data as { paused?: boolean };
+        const d = ev.data as { paused?: boolean; maintenance?: boolean };
+        if (d.maintenance) refreshHosts().catch(() => {});
         if (typeof d.paused === "boolean") set({ paused: d.paused });
         break;
       }

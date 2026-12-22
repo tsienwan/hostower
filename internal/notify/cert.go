@@ -63,12 +63,23 @@ func (h *Hub) Subscribed(event string) bool {
 
 // CertExpiring 按档位发出证书到期提醒；还早、或这一档已经发过时什么都不做。
 func (h *Hub) CertExpiring(c CertExpiry) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.inMaintLocked(c.Host, time.Now()) {
+		if h.maintCerts[c.Host] == nil {
+			h.maintCerts[c.Host] = map[string]CertExpiry{}
+		}
+		h.maintCerts[c.Host][c.Name] = c
+		return
+	}
+	h.certExpiringLocked(c)
+}
+
+func (h *Hub) certExpiringLocked(c CertExpiry) {
 	level := certLevel(c.Days)
 	if level == "" {
 		return
 	}
-	h.mu.Lock()
-	defer h.mu.Unlock()
 	if h.certSentLocked(c, level) {
 		return
 	}
