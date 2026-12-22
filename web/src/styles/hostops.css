@@ -64,3 +64,28 @@
   .vol-table.img-table th.act { width: 52px; }
   .vol-use-sm { display: block; margin-top: 4px; }
 }
+
+/* 主机页的安全体检 */
+.chk-list, .att-list { list-style: none; margin: 0; padding: 0; }
+.chk-row { display: grid; grid-template-columns: 116px 1fr auto; gap: 4px 12px; align-items: center; padding: 13px 24px; border-top: 1px solid var(--border); }
+.chk-row > .badge { justify-self: start; }
+.chk-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; line-height: 1.55; overflow-wrap: anywhere; }
+.chk-main > span { font-size: 13px; }
+
+/* 总览的“需要处理” */
+.att-row { display: grid; grid-template-columns: 16px minmax(90px, max-content) 1fr 16px; gap: 12px; align-items: center; padding: 11px 24px; border-top: 1px solid var(--border); color: inherit; }
+.att-row:hover { background: var(--hover); text-decoration: none; }
+.att-row > svg { width: 16px; height: 16px; }
+.att-row > svg.crit { color: var(--crit); }
+.att-row > svg.warn { color: var(--warn); }
+.att-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; color: var(--text-2); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.att-more { padding: 11px 24px; border-top: 1px solid var(--border); width: 100%; }
+@media (max-width: 760px) {
+  .chk-row { grid-template-columns: 1fr auto; padding: 13px 18px; }
+  .chk-main { grid-column: 1 / -1; grid-row: 2; }
+  .chk-row > .btn { grid-row: 1; grid-column: 2; }
+  .att-row { grid-template-columns: 16px 1fr 16px; gap: 4px 10px; padding: 11px 18px; }
+  .att-text { grid-column: 2; grid-row: 2; }
+  .att-row > svg:last-child { grid-column: 3; grid-row: 1; }
+  .att-more { padding: 11px 18px; }
+}

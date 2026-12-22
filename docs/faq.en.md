@@ -590,6 +590,18 @@ The Authelia from the app catalog sends no email: notifications that would norma
 
 The container writes this file as root and only root can read it, so the host's Files tab cannot open it; use the command above. If you are worried, the revoke link in the notification cancels the code, and you can send a new one.
 
+### What does the security check look at, and what do I do about "Urgent" items?
+
+It is the "Security" tab of a host. It combines existing read-only checks and gives a verdict on each: whether SSH accepts passwords, whether root can sign in with one, accounts without a password, whether the firewall and Fail2ban are running, which ports are open to the outside, whether Docker exposes ports past the firewall, pending security updates, and whether a reboot is needed.
+
+- **Urgent**: likely to end badly if left alone, such as SSH on the public internet accepting passwords without Fail2ban, or a database port open to the world. Only these show up under "Needs attention" on the overview.
+- **Worth fixing**: a risk, but less pressing, or possibly covered elsewhere (ufw is off, but your cloud provider has a security group).
+- **Unknown**: the login account lacks permission, or the system does not provide the information. It does not mean things are fine.
+
+The check changes nothing. The button next to an item takes you to where it can be handled; "Turn off passwords", "Keys only for root" and "Lock these accounts" open the Run page with the command filled in, to be reviewed, submitted and approved as usual. Before turning off passwords, make sure you have a working key yourself; the panel connects with a key or certificate and is not affected.
+
+The overview uses the latest result: a host is checked again only when someone opens the overview and its result is more than a day old. Checking on the "Security" tab updates the overview right away.
+
 ### Can Fail2ban ban me or Hostower?
 
 The allowlist always contains the loopback addresses and the address Hostower connects from, and Hostower logs in with a key, so it leaves no failed attempts. If your own public IP changes, add the networks you usually come from to the allowlist.

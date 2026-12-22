@@ -1,6 +1,7 @@
 package executor
 
 import (
+	"cmp"
 	"fmt"
 	"regexp"
 	"sort"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/tsienwan/hostower/internal/inventory"
 	"github.com/tsienwan/hostower/internal/netcfg"
+	"github.com/tsienwan/hostower/internal/seccheck"
 )
 
 // 模拟主机上的防火墙、Caddy / Nginx、证书和 Fail2ban：按主机名派生出几种常见情况
@@ -223,9 +225,14 @@ func (n *simNet) detect(h inventory.Host) []string {
 		name  string
 		ports []int
 		udp   bool
+		inner int // 容器里的端口；0 表示和外面一样
 	}
-	pubs := []pub{{"stack-web-1", []int{80}, false}, {"compose-bot-monitor-1", []int{8010}, false}, {"compose-bot-monitor-mysql-1", []int{3308}, false},
-		{"compose-remake-server-1", []int{35001, 35002, 35003, 35004, 35005}, true}}
+	mysql := 0
+	if h.Name == "api-1" {
+		mysql = 3306 // 有一台把数据库端口发布了出去，安全体检里会标成要紧
+	}
+	pubs := []pub{{"stack-web-1", []int{80}, false, 0}, {"compose-bot-monitor-1", []int{8010}, false, 0}, {"compose-bot-monitor-mysql-1", []int{3308}, false, mysql},
+		{"compose-remake-server-1", []int{35001, 35002, 35003, 35004, 35005}, true, 0}}
 	if h.HasTag("docker") {
 		for _, p := range pubs {
 			for _, n := range p.ports {
@@ -238,9 +245,10 @@ func (n *simNet) detect(h inventory.Host) []string {
 		for _, p := range pubs {
 			var m []string
 			for _, n := range p.ports {
-				m = append(m, fmt.Sprintf("0.0.0.0:%d->%d/tcp, [::]:%d->%d/tcp", n, n, n, n))
+				in := cmp.Or(p.inner, n)
+				m = append(m, fmt.Sprintf("0.0.0.0:%d->%d/tcp, [::]:%d->%d/tcp", n, in, n, in))
 				if p.udp {
-					m = append(m, fmt.Sprintf("0.0.0.0:%d->%d/udp, [::]:%d->%d/udp", n, n, n, n))
+					m = append(m, fmt.Sprintf("0.0.0.0:%d->%d/udp, [::]:%d->%d/udp", n, in, n, in))
 				}
 			}
 			out = append(out, p.name+"\t"+strings.Join(m, ", "))
@@ -302,7 +310,25 @@ func (s *Sim) netCommand(h inventory.Host, sh *simHost, cmd string) (lines []str
 		return out, 0, true
 	}
 	if cmd == netcfg.LoginsCommand {
-		return simLogins(), 0, true
+		out := simLogins()
+		if h.Name == "db-1" { // 有一台忘了关密码登录，体检里会标成要紧
+			for i, l := range out {
+				switch l {
+				case "passwordauthentication no":
+					out[i] = "passwordauthentication yes"
+				case "permitrootlogin without-password":
+					out[i] = "permitrootlogin yes"
+				}
+			}
+		}
+		return out, 0, true
+	}
+	if cmd == seccheck.Command {
+		out := []string{"== accounts", "root root L 2026-01-05 0 99999 7 -1", "deploy deploy L 2026-01-05 0 99999 7 -1"}
+		if h.Name == "db-1" {
+			out = append(out, "backup backup NP 2026-01-05 0 99999 7 -1")
+		}
+		return append(out, "== sshd", "permitemptypasswords no", "== dnf", "== kernel", "6.12.41+deb13-amd64", "/boot/vmlinuz-6.12.41+deb13-amd64"), 0, true
 	}
 	if lines, ok := netLog(cmd); ok {
 		return lines, 0, true

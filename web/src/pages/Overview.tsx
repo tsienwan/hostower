@@ -9,6 +9,7 @@ import { CountUp } from "../fx";
 import { cached, remember } from "../cache";
 import { HostForm } from "../HostForm";
 import { Tip } from "../controls";
+import { AttentionCard } from "./Attention";
 import { NetCell, TrafficRanking } from "./Traffic";
 import { ts, useT } from "../i18n";
 import { OsIcon } from "../osicon";
@@ -115,6 +116,8 @@ export function Overview() {
               </div>
             </Link>
           </div>
+
+          <AttentionCard />
 
           <SelfCard />
 

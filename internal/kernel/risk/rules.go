@@ -168,10 +168,28 @@ var destructiveSQLRe = regexp.MustCompile(`(?i)\b(drop\s+(table|database|schema|
 
 var fdiskLike = set("fdisk gdisk cfdisk parted")
 
+// passwdStatus 只认“看密码状态”这几种写法：-S、-S -a、-S <写死的账号>、-S -- <账号…>。
+func passwdStatus(args []word) bool {
+	if len(args) == 0 || !allStatic(args[:1]) || args[0].text != "-S" {
+		return false
+	}
+	rest := args[1:]
+	if len(rest) == 0 {
+		return true
+	}
+	if !allStatic(rest[:1]) {
+		return false
+	}
+	return rest[0].text == "--" || len(rest) == 1 && (rest[0].text == "-a" || !strings.HasPrefix(rest[0].text, "-"))
+}
+
 // builtin 是内置规则表。
 func builtin(e *Engine, v *Verdict, c *command) judged {
 	if strings.HasPrefix(c.name, "mkfs.") || alwaysL3[c.name] {
 		return judged{L3, "blockdev.format", "格式化或直接改写块设备"}
+	}
+	if c.name == "passwd" && passwdStatus(c.args) {
+		return readJudged
 	}
 	if alwaysL2[c.name] {
 		return judged{L2, "builtin.high", "高危操作：" + c.name}

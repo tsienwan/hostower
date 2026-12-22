@@ -130,6 +130,16 @@ L2 chmod 640 /etc/shadow
 L2 useradd deploy
 L2 sudo -n usermod -aG docker ops
 L2 passwd root
+# passwd -S 只报告密码的状态（锁定、空、已设置），不含密码；后面的名字要么是写死的，要么在 -- 之后，才确定不会变成别的开关
+L0 passwd -S root
+L0 passwd -S -a
+L0 sudo -n passwd -S -- "$u"
+L2 passwd -S "$u"
+L2 passwd -S -d root
+L2 passwd -S -- root -d "$x" && passwd -d root
+L2 passwd -Sd root
+L2 passwd -d root
+L2 passwd -l -S root
 L2 userdel -r deploy
 L2 kill -9 1
 L2 kill -9 -1

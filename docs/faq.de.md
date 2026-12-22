@@ -590,6 +590,18 @@ Das Authelia aus dem App-Katalog verschickt keine Mails: Benachrichtigungen, die
 
 Der Container schreibt die Datei als root, und nur root kann sie lesen; im Tab Dateien des Hosts lässt sie sich daher nicht öffnen, nutzen Sie den Befehl oben. Wenn Sie unsicher sind, macht der Widerrufslink in der Benachrichtigung den Code ungültig, und Sie können einen neuen anfordern.
 
+### Was prüft der Sicherheitscheck, und was tun bei „Dringend“?
+
+Es ist der Tab „Sicherheit“ eines Hosts. Er fasst vorhandene, rein lesende Prüfungen zusammen und bewertet jeden Punkt: ob SSH Passwörter akzeptiert, ob root sich so anmelden kann, Konten ohne Passwort, ob Firewall und Fail2ban laufen, welche Ports nach außen offen sind, ob Docker Ports an der Firewall vorbei öffnet, ausstehende Sicherheitsupdates und ob ein Neustart nötig ist.
+
+- **Dringend**: geht unbehandelt leicht schief, etwa öffentliches SSH mit Passwörtern ohne Fail2ban oder ein Datenbankport im öffentlichen Netz. Nur diese Punkte erscheinen in der Übersicht unter „Handlungsbedarf“.
+- **Empfohlen**: ein Risiko, aber weniger eilig oder vielleicht anderswo abgedeckt (ufw ist aus, der Anbieter hat aber eine Sicherheitsgruppe).
+- **Unklar**: Dem Anmeldekonto fehlen Rechte, oder das System liefert die Angabe nicht. Das heißt nicht, dass alles in Ordnung ist.
+
+Die Prüfung ändert nichts. Der Knopf neben einem Punkt führt dorthin, wo er sich beheben lässt; „Passwörter abschalten“, „root nur mit Schlüssel“ und „Konten sperren“ öffnen die Seite „Ausführen“ mit fertigem Befehl, den Sie prüfen, einreichen und wie üblich genehmigen. Stellen Sie vor dem Abschalten der Passwörter sicher, dass Sie selbst einen funktionierenden Schlüssel haben; das Panel verbindet sich mit Schlüssel oder Zertifikat und ist nicht betroffen.
+
+Die Übersicht zeigt das letzte Ergebnis: Ein Host wird nur dann neu geprüft, wenn jemand die Übersicht öffnet und sein Ergebnis älter als ein Tag ist. Eine Prüfung im Tab „Sicherheit“ aktualisiert die Übersicht sofort.
+
 ### Kann Fail2ban mich oder Hostower aussperren?
 
 Auf der Positivliste stehen immer die Loopback-Adressen und die Adresse, von der Hostower verbindet; Hostower meldet sich per Schlüssel an und hinterlässt keine Fehlversuche. Wenn sich Ihre eigene öffentliche IP ändert, tragen Sie die Netze ein, aus denen Sie üblicherweise kommen.

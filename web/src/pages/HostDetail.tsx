@@ -19,6 +19,7 @@ import { Empty, LevelBadge, Pager, lastOnly, poll, SortTh, Sparkline, StateBadge
 import { lang, ts, useT } from "../i18n";
 import { afterSubmit } from "../quick";
 import { MaintCard } from "../HostMaint";
+import { CheckupCard } from "./HostCheckup";
 import { OsIcon } from "../osicon";
 import { HostSwitch } from "../HostSwitch";
 
@@ -29,9 +30,9 @@ const ranges = [
   { key: "90d", label: "90 天", days: 90 }, { key: "1y", label: "1 年", days: 365 },
 ];
 
-type Tab = "overview" | "services" | "disk" | "files" | "network" | "env";
+type Tab = "overview" | "services" | "disk" | "files" | "network" | "security" | "env";
 const tabNames: { key: Tab; label: string }[] = [
-  { key: "overview", label: "概览" }, { key: "services", label: "服务@@页签" }, { key: "disk", label: "磁盘" }, { key: "files", label: "文件" }, { key: "network", label: "网络" }, { key: "env", label: "环境" },
+  { key: "overview", label: "概览" }, { key: "services", label: "服务@@页签" }, { key: "disk", label: "磁盘" }, { key: "files", label: "文件" }, { key: "network", label: "网络" }, { key: "security", label: "安全" }, { key: "env", label: "环境" },
 ];
 
 const pct = (n: number) => n.toFixed(1) + "%";
@@ -63,6 +64,12 @@ function HostPage({ name }: { name: string }) {
   const [sp, setSp] = useSearchParams();
   const tab: Tab = tabNames.find((x) => x.key === sp.get("tab"))?.key ?? "overview";
   const setTab = (v: Tab) => setSp(v === "overview" ? {} : { tab: v }, { replace: true });
+  // 手机上分页放不下、要横着滚：当前的那个滚进来（只滚这一条，不动页面）。
+  const tabsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const bar = tabsRef.current, on = bar?.querySelector<HTMLElement>(".tab.active");
+    if (bar && on) bar.scrollLeft += on.getBoundingClientRect().left - bar.getBoundingClientRect().left - (bar.clientWidth - on.offsetWidth) / 2;
+  }, [tab, !!host]);
   const [editing, setEditing] = useState(false);
   const [speed, setSpeed] = useState<SpeedConfig | null>(null);
   const nav = useNavigate();
@@ -137,7 +144,7 @@ function HostPage({ name }: { name: string }) {
       {speed && <SpeedtestDialog hosts={[host.name]} config={speed} onClose={() => setSpeed(null)} />}
       <div className="content">
         <div className="page">
-          <div className="tabs" role="tablist">
+          <div className="tabs" role="tablist" ref={tabsRef}>
             {tabNames.map((x) => <button key={x.key} role="tab" aria-selected={tab === x.key} className={"tab" + (tab === x.key ? " active" : "")} onClick={() => setTab(x.key)}>{t(x.label)}</button>)}
           </div>
 
@@ -237,6 +244,7 @@ function HostPage({ name }: { name: string }) {
           {tab === "disk" && <DiskPanel key={host.name} host={host.name} online={!!st.online} disks={st.disks ?? []} />}
           {tab === "files" && <Files host={host.name} first={sp.get("path") || "/"} />}
           {tab === "network" && <NetworkPanel host={host.name} />}
+          {tab === "security" && <CheckupCard key={host.name} host={host.name} online={!!st.online} />}
           {tab === "env" && <EnvPanel key={host.name} host={host.name} />}
         </div>
       </div>

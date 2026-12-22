@@ -53,6 +53,7 @@ func (s *Server) forgetHost(ctx context.Context, host string) []string {
 			cleared = append(cleared, t.label)
 		}
 	}
+	s.checkups.forget(host)
 	// 内存里的流量配额。
 	if s.Sampler != nil {
 		if _, had := s.Sampler.Quota(host); had {

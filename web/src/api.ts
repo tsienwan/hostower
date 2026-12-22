@@ -427,6 +427,8 @@ export const api = {
   hostTools: (name: string) => call<HostTools>("GET", `/hosts/${encodeURIComponent(name)}/tools`),
   appInstall: (b: AppInstallBody) => call<AppPlanResult>("POST", "/apps/install", b),
   appAction: (b: AppActionBody) => call<AppPlanResult>("POST", "/apps/action", b),
+  hostCheckup: (host: string) => call<Checkup>("GET", `/hosts/${encodeURIComponent(host)}/checkup`),
+  checkups: () => call<CheckupAlerts>("GET", "/checkups"),
   hostLogins: (host: string) => call<HostLogins>("GET", `/hosts/${encodeURIComponent(host)}/logins`),
   hostNetwork: (host: string) => call<NetworkView>("GET", `/hosts/${encodeURIComponent(host)}/network`),
   hostPing: (host: string, b: { hide: boolean; preview?: boolean }) => call<AppPlanResult>("POST", `/hosts/${encodeURIComponent(host)}/ping`, b),
@@ -809,6 +811,11 @@ export interface WGBody {
 }
 export interface LineTarget { via: "ipv4" | "ipv6" | "tunnel"; addr: string }
 export interface MetricsTokenView { enabled: boolean; endpoint: string; createdAt?: string; createdBy?: string; token?: string }
+/** 安全体检的一项：why 是结论的代号，文字在 pages/HostCheckup.tsx；fix 是能解决它的命令（带到“执行”页）。 */
+export interface CheckItem { key: string; level: "crit" | "warn" | "unknown" | "ok"; why: string; args?: Record<string, string>; fix?: string }
+export interface Checkup { items: CheckItem[]; at: number }
+/** 有要紧项的主机；checking 表示后台还在查。 */
+export interface CheckupAlerts { hosts: { host: string; items: CheckItem[] }[]; checking: boolean }
 export interface HostLogins {
   sessions: { user: string; tty: string; from: string; at: string; panel?: boolean }[];
   recent: { user: string; tty: string; from: string; at: string; still?: boolean; panel?: boolean }[];

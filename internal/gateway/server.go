@@ -116,6 +116,7 @@ type Server struct {
 	appModels *apps.ModelCatalog
 	appAuto   *appAuto
 	agentAuto *appAuto // 增强采集程序的自动更新：沿用应用自动更新的“发起过什么”记录
+	checkups  checkups // 安全体检的结果，只在内存里
 }
 
 const cookieName = "hostower_session"
@@ -233,6 +234,8 @@ func (s *Server) Handler() http.Handler {
 	priv("POST /api/v1/hosts/{name}/reconnect", s.hostReconnect)
 	priv("GET /api/v1/hosts/{name}/network", s.hostNetwork)
 	priv("GET /api/v1/hosts/{name}/logins", s.hostLogins)
+	priv("GET /api/v1/hosts/{name}/checkup", s.hostCheckup)
+	priv("GET /api/v1/checkups", s.listCheckups)
 	priv("POST /api/v1/hosts/{name}/firewall", s.hostFirewall)
 	priv("POST /api/v1/hosts/{name}/ping", s.hostPing)
 	priv("GET /api/v1/hosts/{name}/sshcert", s.hostSSHCert)

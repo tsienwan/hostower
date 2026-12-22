@@ -590,6 +590,18 @@ L’Authelia du catalogue n’envoie pas d’e-mail : les notifications qui part
 
 Le conteneur écrit ce fichier en tant que root et seul root peut le lire : l’onglet Fichiers de l’hôte ne peut donc pas l’ouvrir, utilisez la commande ci-dessus. En cas de doute, le lien de révocation de la notification annule le code, et vous pouvez en demander un nouveau.
 
+### Que vérifie le contrôle de sécurité, et que faire des points « Urgent » ?
+
+C'est l'onglet « Sécurité » d'un hôte. Il réunit des contrôles existants, en lecture seule, et conclut point par point : SSH accepte-t-il les mots de passe, root peut-il se connecter ainsi, comptes sans mot de passe, pare-feu et Fail2ban actifs ou non, ports ouverts sur l'extérieur, ports que Docker expose en contournant le pare-feu, mises à jour de sécurité en attente, redémarrage nécessaire.
+
+- **Urgent** : risque réel si rien n'est fait, par exemple un SSH public qui accepte les mots de passe sans Fail2ban, ou un port de base de données ouvert à tous. Seuls ces points apparaissent sous « À traiter » dans la vue d'ensemble.
+- **À corriger** : un risque moins pressant, ou peut-être déjà couvert ailleurs (ufw inactif, mais groupe de sécurité chez l'hébergeur).
+- **Inconnu** : droits insuffisants du compte de connexion, ou information absente du système. Cela ne veut pas dire que tout va bien.
+
+Le contrôle ne modifie rien. Le bouton à côté d'un point mène là où il se règle ; « Désactiver les mots de passe », « root par clé seulement » et « Verrouiller ces comptes » ouvrent la page « Exécuter » avec la commande déjà saisie, à relire, soumettre et faire approuver comme d'habitude. Avant de désactiver les mots de passe, vérifiez que vous avez vous-même une clé qui fonctionne ; le panneau se connecte par clé ou certificat et n'est pas concerné.
+
+La vue d'ensemble reprend le dernier résultat : un hôte n'est revérifié que si quelqu'un ouvre cette page et que son résultat a plus d'un jour. Une vérification depuis l'onglet « Sécurité » la met à jour aussitôt.
+
 ### Fail2ban peut-il me bannir, moi ou Hostower ?
 
 La liste blanche contient toujours les adresses de bouclage et l'adresse depuis laquelle Hostower se connecte ; Hostower se connecte par clé et ne laisse donc aucun échec. Si votre IP publique change, ajoutez à la liste blanche les réseaux que vous utilisez habituellement.
