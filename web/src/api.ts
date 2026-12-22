@@ -238,9 +238,10 @@ export interface NotifyChannel {
   telegram?: { chatId: string };
   email?: { host: string; port: number; security: "tls" | "starttls" | "none"; username?: string; from: string; to: string[] };
   webpush?: { sub: string; service: string }; // sub 是推送地址的指纹，用来认出“这台设备”
+  quiet?: { from: string; to: string; tz: string }; // 免打扰时段，时间是 HH:MM，按 tz 算，可以跨零点
 }
 export interface NotifySecret { token?: string; webhook?: string; sign?: string; password?: string; endpoint?: string; p256dh?: string; auth?: string }
-export interface NotifyStatus { lastOk?: number; lastError?: string; lastErrorAt?: number; sent: number; dropped: number }
+export interface NotifyStatus { lastOk?: number; lastError?: string; lastErrorAt?: number; sent: number; dropped: number; held?: number }
 export interface NotifyEvent { key: string; group: string; default: boolean }
 /** 告警线：使用率超过 over（百分比）、持续 minutes 分钟才通知；off 是这台主机上不看这一项。 */
 export type AlertKind = "disk" | "memory" | "cpu";

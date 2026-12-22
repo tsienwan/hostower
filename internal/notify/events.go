@@ -75,8 +75,10 @@ type Message struct {
 	Severity Severity
 	Title    i18n.Text
 	Fields   []Field
-	Link     string // 页面上对应的地址（相对路径），发送时拼上访问地址
-	Time     time.Time
+	// Lines 是已经按渠道语言排好的几行，接在明细后面（免打扰的摘要用）。
+	Lines []string
+	Link  string // 页面上对应的地址（相对路径），发送时拼上访问地址
+	Time  time.Time
 }
 
 // Field 是明细里的一行。名称按渠道语言显示，值原样显示（主机名、命令等不翻译）。
@@ -94,6 +96,9 @@ func (m Message) Text(lang, base string) (title, body string) {
 			continue
 		}
 		fmt.Fprintf(&b, "%s%s%s\n", f.Name.In(lang), i18n.Get(lang).Colon, f.Value)
+	}
+	for _, l := range m.Lines {
+		b.WriteString(l + "\n")
 	}
 	if u := m.URL(base); u != "" {
 		b.WriteString(u + "\n")

@@ -36,7 +36,9 @@ type Channel struct {
 	Lang    string   `json:"lang"` // 语言代码，见 web/src/locales/languages.json
 	Events  []string `json:"events"`
 	// Hosts 为空表示所有主机；否则只推送和这些主机有关的通知（与主机无关的通知照常推送）。
-	Hosts    []string      `json:"hosts,omitempty"`
+	Hosts []string `json:"hosts,omitempty"`
+	// Quiet 是免打扰时段；没设就是没有。
+	Quiet    *Quiet        `json:"quiet,omitempty"`
 	Telegram *TelegramConf `json:"telegram,omitempty"`
 	Email    *EmailConf    `json:"email,omitempty"`
 	WebPush  *WebPushConf  `json:"webpush,omitempty"`
@@ -78,6 +80,8 @@ type Status struct {
 	LastErrAt int64  `json:"lastErrorAt,omitempty"`
 	Sent      int    `json:"sent"`
 	Dropped   int    `json:"dropped"`
+	// Held 是免打扰时段里攒着、还没发的条数（记在数据库里）。
+	Held int `json:"held,omitempty"`
 }
 
 // Hub 管理渠道并分发通知。
@@ -107,6 +111,8 @@ type Hub struct {
 	appState map[string]*appTrack
 	// lines 是告警线（见 lines.go）。
 	lines AlertLines
+	// heldNext 是免打扰摘要发送失败后，下次再试的时间（渠道 → 时间）。只有 worker 用。
+	heldNext map[string]time.Time
 }
 
 type hostTrack struct {
@@ -127,7 +133,7 @@ const (
 func New(db *sql.DB, sec *secrets.Store, log *slog.Logger, base func() string) (*Hub, error) {
 	h := &Hub{db: db, secrets: sec, log: log, base: base,
 		status: map[string]*Status{}, sent: map[string][]time.Time{}, recent: map[string]time.Time{},
-		queue: make(chan Message, queueSize), reqState: map[string]kernel.State{}, hostState: map[string]*hostTrack{}, trafficSent: map[string]bool{}, resState: map[string]*resTrack{}}
+		queue: make(chan Message, queueSize), reqState: map[string]kernel.State{}, hostState: map[string]*hostTrack{}, trafficSent: map[string]bool{}, resState: map[string]*resTrack{}, heldNext: map[string]time.Time{}}
 	h.loadLines()
 	return h, h.load()
 }
@@ -157,6 +163,7 @@ func (h *Hub) load() error {
 
 // Channels 返回全部渠道和它们的发送情况。
 func (h *Hub) Channels() ([]Channel, map[string]Status) {
+	held := h.heldCounts()
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	out := make([]Channel, 0, len(h.channels))
@@ -166,8 +173,13 @@ func (h *Hub) Channels() ([]Channel, map[string]Status) {
 		_, err := h.secrets.Get(secretName(c.ID))
 		cc.HasSecret = err == nil
 		out = append(out, cc)
-		if s := h.status[c.ID]; s != nil {
-			st[c.ID] = *s
+		var s Status
+		if cur := h.status[c.ID]; cur != nil {
+			s = *cur
+		}
+		s.Held = held[c.ID]
+		if s != (Status{}) {
+			st[c.ID] = s
 		}
 	}
 	return out, st
@@ -194,6 +206,11 @@ func (h *Hub) Save(c Channel, sec Secret) (*Channel, error) {
 	}
 	sort.Strings(events)
 	c.Events = events
+	if c.Quiet != nil {
+		if err := c.Quiet.check(); err != nil {
+			return nil, err
+		}
+	}
 	if !h.secrets.Available() {
 		return nil, errors.New("没有配置主密钥，不能保存通知渠道的令牌和密码")
 	}
@@ -348,6 +365,7 @@ func (h *Hub) Delete(id string) error {
 		return errors.New("通知渠道不存在")
 	}
 	h.secrets.Delete(secretName(id))
+	h.db.Exec("DELETE FROM notify_held WHERE channel = ?", id)
 	h.mu.Lock()
 	delete(h.status, id)
 	h.mu.Unlock()
@@ -430,10 +448,14 @@ func (h *Hub) enqueue(m Message) {
 }
 
 func (h *Hub) worker(ctx context.Context) {
+	tick := time.NewTicker(30 * time.Second)
+	defer tick.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
+		case <-tick.C:
+			h.releaseHeld(ctx, time.Now())
 		case m := <-h.queue:
 			h.dispatch(ctx, m)
 		}
@@ -462,6 +484,13 @@ func (h *Hub) dispatch(ctx context.Context, m Message) {
 	}
 	h.mu.Unlock()
 	for _, c := range targets {
+		if c.Quiet.at(time.Now()) && !urgent(m) {
+			err := h.hold(c, m)
+			if err == nil {
+				continue
+			}
+			h.log.Warn("免打扰时段里的通知存不下来，直接发出", "channel", c.Name, "err", err)
+		}
 		if !h.allow(c.ID) {
 			h.mu.Lock()
 			h.st(c.ID).Dropped++

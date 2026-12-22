@@ -108,6 +108,16 @@ func clip4096(s string) string {
 	return s
 }
 
+// clipLines 把几行拼起来，太长就从前面丢（后面的更新）。
+func clipLines(lines []string, max int) string {
+	s := strings.Join(lines, "\n")
+	for len(lines) > 1 && len([]rune(s)) > max {
+		lines = lines[1:]
+		s = "…\n" + strings.Join(lines, "\n")
+	}
+	return s
+}
+
 func sendFeishu(ctx context.Context, sec Secret, ch *Channel, m Message, base string) error {
 	title, _ := m.Text(ch.Lang, base)
 	lines := [][]map[string]string{}
@@ -115,6 +125,9 @@ func sendFeishu(ctx context.Context, sec Secret, ch *Channel, m Message, base st
 		if fl.Value != "" {
 			lines = append(lines, []map[string]string{{"tag": "text", "text": fl.Name.In(ch.Lang) + i18n.Get(ch.Lang).Colon + fl.Value}})
 		}
+	}
+	for _, l := range m.Lines {
+		lines = append(lines, []map[string]string{{"tag": "text", "text": l}})
 	}
 	if u := m.URL(base); u != "" {
 		label := i18n.T(ch.Lang, "打开 Hostower 查看")
@@ -156,6 +169,9 @@ func sendDiscord(ctx context.Context, sec Secret, ch *Channel, m Message, base s
 		}
 	}
 	embed := map[string]any{"title": clip(title, 250), "color": colors[m.Severity], "fields": fields, "timestamp": m.Time.UTC().Format(time.RFC3339)}
+	if len(m.Lines) > 0 {
+		embed["description"] = clipLines(m.Lines, 4000)
+	}
 	if u := m.URL(base); u != "" {
 		embed["url"] = u
 	}

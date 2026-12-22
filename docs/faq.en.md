@@ -715,6 +715,12 @@ Open the "Alert lines" card under "Settings → Notifications & bot". The first 
 
 You only set the line and the duration; the recovery line follows automatically: 5% lower for disks, 10% lower for memory and CPU. After you raise a line, alerts already sent no longer count, and crossing the new line notifies again. Only the owner can change this, and every change is written to the audit log.
 
+### How do I keep notifications from waking me at night?
+
+Edit the notification channel, turn on "Quiet hours", and set a start and end time (it may cross midnight, for example 23:00 to 08:00). During that time only urgent notifications are sent: serious ones such as a host going offline or a failed run, and requests waiting for approval. The rest (host back online, disk almost full and so on) are kept and sent as one summary when quiet hours end. A panel restart does not lose them.
+
+Each channel has its own quiet hours, so your phone can stay silent at night while the group chat keeps receiving. Times use the time zone the interface was set to when you saved; the form shows it.
+
 ### When are certificate expiry reminders sent?
 
 The panel checks the certificates on every host every 12 hours and sends one reminder each at 14, 7, 3 and 1 days left and once after expiry; a renewed certificate starts over. It looks at two kinds of certificates:

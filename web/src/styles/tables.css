@@ -123,6 +123,8 @@
 .nt-event { align-items: flex-start; }
 .nt-event input { margin-top: 3px; }
 .nt-event small { font-size: 12px; color: var(--text-3); }
+.nt-quiet { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; font-size: 13px; }
+.nt-quiet .input { width: 120px; }
 /* 告警线：设置页上一行一台主机；编辑框里一行一种资源。 */
 .al-item > b { flex: 0 0 110px; font-weight: 600; }
 .al-values { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 12px; font-size: 13px; }

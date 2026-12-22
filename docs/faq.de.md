@@ -715,6 +715,12 @@ Die Benachrichtigungen gehen an Kanäle, die „Festplatte fast voll“, „Hohe
 
 Einzustellen sind nur Schwelle und Dauer; die Schwelle für die Entwarnung folgt automatisch: 5 % tiefer bei Datenträgern, 10 % tiefer bei Speicher und CPU. Wird eine Schwelle angehoben, gelten bereits gesendete Alarme nicht mehr, und das Überschreiten der neuen Schwelle meldet erneut. Nur der Besitzer kann das ändern, und jede Änderung steht im Audit.
 
+### Wie verhindere ich, dass mich Benachrichtigungen nachts wecken?
+
+Bearbeiten Sie den Kanal, schalten Sie „Ruhezeit“ ein und geben Sie Beginn und Ende an (auch über Mitternacht, etwa 23:00 bis 08:00). In dieser Zeit kommen nur dringende Benachrichtigungen: schwerwiegende wie ein Host, der offline ist, oder eine fehlgeschlagene Ausführung, sowie Anfragen, die auf Genehmigung warten. Alles andere (Host wieder online, Festplatte fast voll usw.) wird gesammelt und danach als eine Zusammenfassung gesendet. Ein Neustart des Panels verliert nichts.
+
+Jeder Kanal hat seine eigene Ruhezeit; das Telefon kann nachts also still bleiben, während die Gruppe weiter alles bekommt. Die Zeiten gelten in der Zeitzone, die beim Speichern in der Oberfläche eingestellt war; das Formular zeigt sie an.
+
 ### Wann werden Erinnerungen zum Zertifikatsablauf gesendet?
 
 Das Panel prüft alle 12 Stunden die Zertifikate auf jedem Host und sendet je eine Erinnerung bei 14, 7, 3 und 1 verbleibenden Tagen sowie einmal nach dem Ablauf; bei einem erneuerten Zertifikat beginnt die Zählung von vorn. Es betrachtet zwei Arten von Zertifikaten:

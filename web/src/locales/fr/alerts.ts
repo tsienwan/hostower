@@ -16,6 +16,15 @@ const dict: Record<string, string> = {
   "持续@@告警线": "pendant",
   "填 {min} 到 {max} 之间的整数": "Saisissez un entier entre {min} et {max}",
   "降到 {n}% 以下 5 分钟算恢复": "Rétabli après 5 minutes sous {n} %",
+  "免打扰时段": "Heures calmes",
+  "{from}–{to} 免打扰": "calme {from}–{to}",
+  "（攒着 {n} 条）": " ({n} en attente)",
+  "免打扰开始": "Début des heures calmes",
+  "免打扰结束": "Fin des heures calmes",
+  "到@@免打扰": "à",
+  "改用 {tz}": "Utiliser {tz}",
+  "开始和结束时间都要填，而且不能一样": "Indiquez un début et une fin, différents l'un de l'autre",
+  "这段时间里只发要紧的（主机离线、执行失败这类，和等待批准的请求），其余的攒着，时段过了合成一条发给你。": "Pendant ce temps, seules les notifications urgentes partent (hôte hors ligne, échec d'exécution, demandes en attente d'approbation). Les autres sont gardées et envoyées en un seul résumé à la fin.",
 };
 
 export default dict;

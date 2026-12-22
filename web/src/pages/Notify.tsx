@@ -9,7 +9,7 @@ import { useCached } from "../cache";
 import { Modal, ago } from "../ui";
 import { Select, TagInput } from "../controls";
 import { deviceName, forget, pushKey, pushProblem, subscribe, thisDevice } from "../push";
-import { lang as uiLang, languages, ts, useT } from "../i18n";
+import { lang as uiLang, languages, timeZone, timeZoneOffset, ts, useT } from "../i18n";
 
 type Kind = NotifyChannel["kind"];
 
@@ -92,6 +92,7 @@ export function NotifySettings({ onChange }: { onChange?: () => void }) {
                 <small className="ellipsis">
                   {t("订阅 {n} 类通知", { n: c.events.length })}
                   {c.hosts?.length ? " · " + t("只看 {hosts}", { hosts: c.hosts.join(", ") }) : ""}
+                  {c.quiet ? " · " + t("{from}–{to} 免打扰", c.quiet) + (st?.held ? t("（攒着 {n} 条）", { n: st.held }) : "") : ""}
                   {st?.lastOk ? " · " + t("上次发送成功 {ago}", { ago: ago(new Date(st.lastOk).toISOString()) }) : ""}
                 </small>
                 {failed && <small className="nt-err" title={ts(st!.lastError!)}>{t("上次发送失败：{err}", { err: ts(st!.lastError!) })}</small>}
@@ -142,6 +143,10 @@ function ChannelForm({ initial, events, defaults, onClose, onSaved }: {
   const [sign, setSign] = useState("");
   const [smtp, setSmtp] = useState(initial?.email ?? { host: "", port: 465, security: "tls" as const, username: "", from: "", to: [] as string[] });
   const [password, setPassword] = useState("");
+  // 免打扰的时间按保存时选的时区算：之后换个时区的浏览器来改别的设置，时段不会跟着变。
+  const [quietOn, setQuietOn] = useState(!!initial?.quiet);
+  const [quiet, setQuiet] = useState(initial?.quiet ?? { from: "23:00", to: "08:00", tz: timeZone() });
+  const quietBad = quietOn && (!quiet.from || !quiet.to || quiet.from === quiet.to);
   const [busy, setBusy] = useState(false);
 
   const groups = useMemo(() => {
@@ -154,7 +159,7 @@ function ChannelForm({ initial, events, defaults, onClose, onSaved }: {
   const save = async () => {
     setBusy(true);
     try {
-      const body: Partial<NotifyChannel> = { kind, name, lang, events: picked, hosts: onlyHosts, enabled: initial?.enabled ?? true };
+      const body: Partial<NotifyChannel> = { kind, name, lang, events: picked, hosts: onlyHosts, enabled: initial?.enabled ?? true, quiet: quietOn ? quiet : undefined };
       if (kind === "telegram") body.telegram = { chatId };
       if (kind === "email") body.email = smtp;
       const secret = kind !== "webpush" ? { token, webhook, sign, password } : editing ? {} : await subscribe(key.current ?? pushKey());
@@ -169,7 +174,7 @@ function ChannelForm({ initial, events, defaults, onClose, onSaved }: {
 
   return (
     <Modal wide title={editing ? t("编辑通知渠道") : t("添加通知渠道")} onClose={onClose}
-      footer={<><button className="btn" onClick={onClose}>{t("取消")}</button><button className="btn primary" disabled={busy || !name.trim() || (kind === "webpush" && !editing && !!problem)} onClick={save}>{kind === "webpush" && !editing ? t("打开推送") : t("保存")}</button></>}>
+      footer={<><button className="btn" onClick={onClose}>{t("取消")}</button><button className="btn primary" disabled={busy || !name.trim() || quietBad || (kind === "webpush" && !editing && !!problem)} onClick={save}>{kind === "webpush" && !editing ? t("打开推送") : t("保存")}</button></>}>
       {!editing && (
         <div className="nt-kinds" role="radiogroup" aria-label={t("渠道类型")}>
           {(Object.keys(kindNames) as Kind[]).map((k) => (
@@ -264,6 +269,24 @@ function ChannelForm({ initial, events, defaults, onClose, onSaved }: {
         <TagInput id="nt-hosts" value={onlyHosts} onChange={setOnlyHosts} suggestions={hosts.map((h) => h.name)} placeholder={t("留空表示所有主机")}
           pattern={/^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$/} invalid={t("主机名只能用字母、数字、点、下划线、连字符")} hint={t("主机：")} keepCase />
         <span className="hint">{t("填了之后，只有和这些主机有关的执行、离线通知会推送到这里；登录失败、更新这类与主机无关的照常推送。")}</span>
+      </div>
+      <div className="field">
+        <div className="row" style={{ justifyContent: "space-between", gap: 12 }}>
+          <label id="nt-quiet">{t("免打扰时段")}</label>
+          <button role="switch" aria-checked={quietOn} aria-labelledby="nt-quiet" className={"switch" + (quietOn ? " on" : "")} onClick={() => setQuietOn(!quietOn)}><span /></button>
+        </div>
+        {quietOn && (
+          <div className="nt-quiet">
+            <input className="input num" type="time" aria-label={t("免打扰开始")} value={quiet.from} onChange={(e) => setQuiet({ ...quiet, from: e.target.value })} />
+            <span>{t("到@@免打扰")}</span>
+            <input className="input num" type="time" aria-label={t("免打扰结束")} value={quiet.to} onChange={(e) => setQuiet({ ...quiet, to: e.target.value })} />
+            <span className="muted">{quiet.tz} · {timeZoneOffset(quiet.tz)}</span>
+            {quiet.tz !== timeZone() && <button className="btn ghost sm" onClick={() => setQuiet({ ...quiet, tz: timeZone() })}>{t("改用 {tz}", { tz: timeZone() })}</button>}
+          </div>
+        )}
+        {quietBad
+          ? <span className="crit-text">{t("开始和结束时间都要填，而且不能一样")}</span>
+          : <span className="hint">{t("这段时间里只发要紧的（主机离线、执行失败这类，和等待批准的请求），其余的攒着，时段过了合成一条发给你。")}</span>}
       </div>
     </Modal>
   );

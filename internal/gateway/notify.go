@@ -53,7 +53,11 @@ func (s *Server) notifySave(w http.ResponseWriter, r *http.Request) {
 	if create {
 		typ, msg = "notify.channel.created", "新建通知渠道 "+c.Name
 	}
-	s.audit(r, audit.Entry{Type: typ, Message: msg, Detail: map[string]any{"kind": c.Kind, "events": c.Events, "secretChanged": in.Secret != notify.Secret{}}})
+	detail := map[string]any{"kind": c.Kind, "events": c.Events, "secretChanged": in.Secret != notify.Secret{}}
+	if c.Quiet != nil {
+		detail["quiet"] = c.Quiet
+	}
+	s.audit(r, audit.Entry{Type: typ, Message: msg, Detail: detail})
 	writeJSON(w, 200, c)
 }
 

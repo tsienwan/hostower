@@ -102,5 +102,7 @@
   "应用恢复正常：{app}（{host}）": "Application revenue à la normale : {app} ({host})",
   "实例": "Instance",
   "容器": "Conteneurs",
-  "发现时间": "Constaté le"
+  "发现时间": "Constaté le",
+  "免打扰时段里的 {n} 条通知": "{n} notifications des heures calmes",
+  "更早的 {n} 条没有列出": "{n} plus anciennes non affichées"
 }

@@ -715,6 +715,12 @@ Ouvrez la carte « Seuils d'alerte » dans « Paramètres → Notifications et b
 
 Vous ne réglez que le seuil et la durée ; le seuil de retour à la normale suit automatiquement : 5 % plus bas pour les disques, 10 % plus bas pour la mémoire et le CPU. Si vous relevez un seuil, les alertes déjà envoyées ne comptent plus, et franchir le nouveau seuil prévient à nouveau. Seul le propriétaire peut les modifier, et chaque modification est inscrite dans l'audit.
 
+### Comment éviter d'être réveillé par les notifications la nuit ?
+
+Modifiez le canal, activez « Heures calmes » et indiquez un début et une fin (la plage peut passer minuit, par exemple de 23:00 à 08:00). Pendant ce temps, seules les notifications urgentes partent : les plus graves, comme un hôte hors ligne ou un échec d'exécution, et les demandes en attente d'approbation. Les autres (hôte de nouveau en ligne, disque presque plein, etc.) sont gardées et envoyées en un seul résumé à la fin de la plage. Un redémarrage du panneau ne les perd pas.
+
+Chaque canal a ses propres heures calmes : le téléphone peut rester silencieux la nuit pendant que le groupe continue de recevoir. Les heures suivent le fuseau horaire réglé dans l'interface au moment de l'enregistrement ; le formulaire l'affiche.
+
 ### Quand les rappels d'expiration de certificat sont-ils envoyés ?
 
 Le panneau vérifie les certificats de chaque hôte toutes les 12 heures et envoie un rappel à 14, 7, 3 et 1 jour(s) de l'échéance, puis une fois après l'expiration ; un certificat renouvelé repart de zéro. Deux types de certificats sont examinés :

@@ -7,6 +7,8 @@ const dict: Record<string, string> = {
   "修改默认的告警线": "Default alert lines changed",
   "修改这台主机的告警线": "Alert lines of this host changed",
   "这台主机的告警线改回跟随默认": "This host follows the default alert lines again",
+  "免打扰的开始和结束时间不对，应该形如 23:00": "The quiet hours start or end time is invalid; it should look like 23:00",
+  "免打扰的开始和结束时间不能一样": "Quiet hours cannot start and end at the same time",
 };
 
 export default dict;

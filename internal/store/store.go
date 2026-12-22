@@ -326,6 +326,17 @@ CREATE TABLE agent_dispatches (
 );
 CREATE INDEX agent_dispatches_created ON agent_dispatches (created_at);
 `,
+	// v27：免打扰时段里攒着的通知，时段过了合成一条摘要发出再删掉。at 是毫秒时间戳，text 已经是渠道的语言。
+	`
+CREATE TABLE notify_held (
+	id       INTEGER PRIMARY KEY AUTOINCREMENT,
+	channel  TEXT NOT NULL,
+	at       INTEGER NOT NULL,
+	severity TEXT NOT NULL,
+	text     TEXT NOT NULL
+);
+CREATE INDEX notify_held_channel ON notify_held (channel, id);
+`,
 }
 
 // SchemaVersion 是当前代码认识的结构版本。
