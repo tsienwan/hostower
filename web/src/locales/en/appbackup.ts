@@ -52,6 +52,15 @@ const dict: Record<string, string> = {
   "先备份数据": "Back up the data first",
   "把数据打包存在应用所在的主机上再更新，打包时应用会暂停一会儿；备份没成功就不更新。更新后出了问题，可以在“备份和恢复”里连版本带数据一起换回。": "Packs the data on the app's host before updating, pausing the app briefly while it does. If the backup fails, nothing is updated. If the update goes wrong, “Back up and restore” can bring back both the version and the data.",
   "自动发起的更新不会先备份数据：要留后路，给应用设一个定时备份。": "Automatic updates don't back up the data first: to have a way back, give the app a scheduled backup.",
+  "上次备份：{when}": "Last backup: {when}",
+  "没有备份": "No backup",
+  "还没有备份": "No backup yet",
+  "定时@@备份": "scheduled",
+  "定时备份失败了": "Scheduled backup failed",
+  "定时备份被跳过了": "Scheduled backup was skipped",
+  "很久没有新的备份": "No new backup for a long time",
+  "应用没有按时备份": "App backup overdue",
+  "应用的定时备份失败、被跳过，或者超过两个周期没有新备份，提醒一次；每小时检查一遍": "An app's scheduled backup failed, was skipped, or produced nothing new for more than two cycles. Reminds you once; checked every hour",
 };
 
 export default dict;

@@ -102,5 +102,9 @@
   "应用恢复正常：{app}（{host}）": "App wieder normal: {app} ({host})",
   "实例": "Instanz",
   "容器": "Container",
-  "发现时间": "Festgestellt am"
+  "发现时间": "Festgestellt am",
+  "定时备份失败了：{app}（{host}）": "Geplante Sicherung fehlgeschlagen: {app} ({host})",
+  "定时备份被跳过了：{app}（{host}）": "Geplante Sicherung wurde übersprungen: {app} ({host})",
+  "很久没有新的备份了：{app}（{host}）": "Lange keine neue Sicherung: {app} ({host})",
+  "最近一份备份": "Letzte Sicherung"
 }

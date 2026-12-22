@@ -468,6 +468,14 @@ If the update goes wrong: pick the backup from before the update under "Back up 
 - Apps without data (the SOCKS5 proxy, for example) and command-line tools have no backup step.
 - Updates started automatically don't back up the data first; for a way back, give the app a scheduled backup.
 
+### How do I see which apps have no backup? Will I be told when a scheduled backup fails?
+
+In Apps → Installed, every app that has data shows a small line under its name: how long ago the last backup was, whether backups are scheduled, or "No backup". Click it to open "Back up and restore". Apps without data (the SOCKS5 proxy, for example) have no such line.
+
+When a scheduled backup failed, was skipped, or produced nothing new for more than two cycles, that line turns into a warning and an "App backup overdue" notification is sent. The panel checks once an hour which backups really exist on the host. You are reminded once per app; as soon as there is a new backup (a manual one counts too) the app is fine again, without another notification. Offline hosts are skipped; being offline has its own notification.
+
+When you upgrade, existing notification channels are subscribed to this automatically. If no channel is subscribed, the check does not run, but the list still shows the state.
+
 ### How do I move an app and its data to another host?
 
 Under "Apps → Installed", every container app has a "Migrate to another host" button. Pick the new host and Hostower first runs read-only checks on both hosts, then shows a confirmation sheet:

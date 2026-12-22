@@ -102,5 +102,9 @@
   "应用恢复正常：{app}（{host}）": "Application revenue à la normale : {app} ({host})",
   "实例": "Instance",
   "容器": "Conteneurs",
-  "发现时间": "Constaté le"
+  "发现时间": "Constaté le",
+  "定时备份失败了：{app}（{host}）": "Échec de la sauvegarde planifiée : {app} ({host})",
+  "定时备份被跳过了：{app}（{host}）": "Sauvegarde planifiée ignorée : {app} ({host})",
+  "很久没有新的备份了：{app}（{host}）": "Pas de nouvelle sauvegarde depuis longtemps : {app} ({host})",
+  "最近一份备份": "Dernière sauvegarde"
 }

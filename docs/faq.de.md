@@ -468,6 +468,14 @@ Geht beim Update etwas schief: Unter „Sichern und wiederherstellen“ die Sich
 - Apps ohne Daten (etwa der SOCKS5-Proxy) und Kommandozeilenwerkzeuge haben keinen Sicherungsschritt.
 - Automatisch gestartete Updates sichern die Daten nicht vorher; wer zurückkönnen will, richtet eine geplante Sicherung ein.
 
+### Woran sehe ich, welche Apps keine Sicherung haben? Werde ich benachrichtigt, wenn eine geplante Sicherung fehlschlägt?
+
+Unter „Apps → Installiert“ steht bei jeder App mit Daten eine kleine Zeile unter dem Namen: wie lange die letzte Sicherung her ist, ob Sicherungen geplant sind, oder „Keine Sicherung“. Ein Klick öffnet „Sichern und wiederherstellen“. Apps ohne Daten (etwa der SOCKS5-Proxy) haben diese Zeile nicht.
+
+Ist eine geplante Sicherung fehlgeschlagen, übersprungen worden oder gibt es seit mehr als zwei Zyklen nichts Neues, wird die Zeile zur Warnung und es kommt die Meldung „App-Sicherung überfällig“. Das Panel prüft stündlich, welche Sicherungen auf dem Host wirklich vorhanden sind. Erinnert wird je App nur einmal; sobald es eine neue Sicherung gibt (auch eine manuelle), ist alles wieder in Ordnung, ohne weitere Meldung. Hosts, die offline sind, werden übersprungen; dafür gibt es eine eigene Meldung.
+
+Beim Aktualisieren werden vorhandene Benachrichtigungskanäle automatisch dafür angemeldet. Ist kein Kanal angemeldet, läuft die Prüfung nicht, die Liste zeigt den Stand trotzdem.
+
 ### Wie verschiebe ich eine App samt Daten auf einen anderen Host?
 
 Unter „Apps → Installiert“ hat jede Container-App die Schaltfläche „Auf einen anderen Host migrieren“. Wählen Sie den neuen Host; Hostower prüft zuerst beide Hosts nur lesend und zeigt dann ein Bestätigungsblatt:

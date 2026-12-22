@@ -102,5 +102,9 @@
   "应用恢复正常：{app}（{host}）": "App back to normal: {app} ({host})",
   "实例": "Instance",
   "容器": "Containers",
-  "发现时间": "Noticed at"
+  "发现时间": "Noticed at",
+  "定时备份失败了：{app}（{host}）": "Scheduled backup failed: {app} ({host})",
+  "定时备份被跳过了：{app}（{host}）": "Scheduled backup was skipped: {app} ({host})",
+  "很久没有新的备份了：{app}（{host}）": "No new backup for a long time: {app} ({host})",
+  "最近一份备份": "Latest backup"
 }

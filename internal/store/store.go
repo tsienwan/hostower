@@ -326,6 +326,15 @@ CREATE TABLE agent_dispatches (
 );
 CREATE INDEX agent_dispatches_created ON agent_dispatches (created_at);
 `,
+	// v27：应用的定时备份没有按时做成时提醒。backup_alerts 是已经提醒过、还没恢复的定时任务，面板重启后不重发；已有的通知渠道加上这个新事件。
+	`
+CREATE TABLE backup_alerts (
+	id TEXT    PRIMARY KEY,
+	ts INTEGER NOT NULL
+) WITHOUT ROWID;
+UPDATE notify_channels SET body = json_insert(body, '$.events[#]', 'backup.stale')
+WHERE json_type(body, '$.events') = 'array';
+`,
 }
 
 // SchemaVersion 是当前代码认识的结构版本。

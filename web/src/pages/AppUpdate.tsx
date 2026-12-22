@@ -16,11 +16,13 @@ export function AppUpdateDialog({ rows, onClose, onSubmitted }: { rows: (AppInst
   const [removeOld, setRemoveOld] = useState(rememberedRemoveOld);
   const [busy, setBusy] = useState(false);
   const hasCompose = rows.some((r) => r.type === "compose");
+  const hasData = rows.some((r) => r.backup);
   const submit = async () => {
     setBusy(true);
-    if (hasCompose) { rememberBackupFirst(backup); rememberRemoveOld(removeOld); }
+    if (hasData) rememberBackupFirst(backup);
+    if (hasCompose) rememberRemoveOld(removeOld);
     try {
-      const r = await api.appAction({ action: "update", targets: rows.map((x) => ({ host: x.host, instance: x.instance })), backup: hasCompose && backup, removeOld: hasCompose && removeOld });
+      const r = await api.appAction({ action: "update", targets: rows.map((x) => ({ host: x.host, instance: x.instance })), backup: hasData && backup, removeOld: hasCompose && removeOld });
       onClose();
       onSubmitted?.();
       await afterSubmit(nav, Array.isArray(r.requests) ? r.requests : []);
@@ -43,17 +45,17 @@ export function AppUpdateDialog({ rows, onClose, onSubmitted }: { rows: (AppInst
           );
         })}
       </div>
+      {hasData && (
+        <div className="bak-opts">
+          <label className="check"><input type="checkbox" checked={backup} onChange={(e) => setBackup(e.target.checked)} /><span>{t("先备份数据")}</span></label>
+          <span className="hint">{t("把数据打包存在应用所在的主机上再更新，打包时应用会暂停一会儿；备份没成功就不更新。更新后出了问题，可以在“备份和恢复”里连版本带数据一起换回。")}</span>
+        </div>
+      )}
       {hasCompose && (
-        <>
-          <div className="bak-opts">
-            <label className="check"><input type="checkbox" checked={backup} onChange={(e) => setBackup(e.target.checked)} /><span>{t("先备份数据")}</span></label>
-            <span className="hint">{t("把数据打包存在应用所在的主机上再更新，打包时应用会暂停一会儿；备份没成功就不更新。更新后出了问题，可以在“备份和恢复”里连版本带数据一起换回。")}</span>
-          </div>
-          <div className="bak-opts">
-            <label className="check"><input type="checkbox" checked={removeOld} onChange={(e) => setRemoveOld(e.target.checked)} /><span>{t("更新成功后删除旧镜像")}</span></label>
-            <span className="hint">{t("新容器启动后才删除。旧镜像还被别的容器使用时 Docker 会拒绝删除，不影响这次更新；删除后要回退到旧版本得重新拉取。")}</span>
-          </div>
-        </>
+        <div className="bak-opts">
+          <label className="check"><input type="checkbox" checked={removeOld} onChange={(e) => setRemoveOld(e.target.checked)} /><span>{t("更新成功后删除旧镜像")}</span></label>
+          <span className="hint">{t("新容器启动后才删除。旧镜像还被别的容器使用时 Docker 会拒绝删除，不影响这次更新；删除后要回退到旧版本得重新拉取。")}</span>
+        </div>
       )}
     </Modal>
   );

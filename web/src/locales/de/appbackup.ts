@@ -52,6 +52,15 @@ const dict: Record<string, string> = {
   "先备份数据": "Zuerst die Daten sichern",
   "把数据打包存在应用所在的主机上再更新，打包时应用会暂停一会儿；备份没成功就不更新。更新后出了问题，可以在“备份和恢复”里连版本带数据一起换回。": "Packt die Daten vor dem Update auf dem Host der App und hält sie dabei kurz an. Schlägt die Sicherung fehl, wird nichts aktualisiert. Geht beim Update etwas schief, lassen sich Version und Daten über „Sichern und wiederherstellen“ zusammen zurückholen.",
   "自动发起的更新不会先备份数据：要留后路，给应用设一个定时备份。": "Automatische Updates sichern die Daten nicht vorher: Wer zurückkönnen will, richtet für die App eine geplante Sicherung ein.",
+  "上次备份：{when}": "Letzte Sicherung: {when}",
+  "没有备份": "Keine Sicherung",
+  "还没有备份": "Noch keine Sicherung",
+  "定时@@备份": "geplant",
+  "定时备份失败了": "Geplante Sicherung fehlgeschlagen",
+  "定时备份被跳过了": "Geplante Sicherung wurde übersprungen",
+  "很久没有新的备份": "Lange keine neue Sicherung",
+  "应用没有按时备份": "App-Sicherung überfällig",
+  "应用的定时备份失败、被跳过，或者超过两个周期没有新备份，提醒一次；每小时检查一遍": "Die geplante Sicherung einer App ist fehlgeschlagen, wurde übersprungen oder hat seit mehr als zwei Zyklen nichts Neues geliefert: eine Erinnerung; stündlich geprüft",
 };
 
 export default dict;

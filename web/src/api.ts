@@ -692,7 +692,9 @@ export const isCliApp = (t: AppType) => t !== "compose";
 export interface AppRecord { app: string; version: string; type: AppType; instance: string; params?: Record<string, string>; tags?: Record<string, string>; bins?: string[]; envs?: string[]; config?: Record<string, string>;
   /** 这个实例已经迁到了哪台主机（迁走以后这里的不再启动、不再更新）。 */
   movedTo?: string }
-export interface AppInstalled extends AppRecord { containers: { name: string; state: string; status: string; ports: string }[]; update?: string; blocked?: string; rebuilt?: boolean; upstream?: string; newer?: string; known: boolean; guide?: AppGuide; panel?: AppPanel }
+export interface AppInstalled extends AppRecord { containers: { name: string; state: string; status: string; ports: string }[]; update?: string; blocked?: string; rebuilt?: boolean; upstream?: string; newer?: string; known: boolean; guide?: AppGuide; panel?: AppPanel; backup?: AppBackupBrief }
+/** 列表上的备份概况；没有数据的应用没有这一项。problem：定时备份没有按时做成。 */
+export interface AppBackupBrief { at?: string; scheduled?: boolean; problem?: "failed" | "skipped" | "late" }
 /** 所有者给实例设的面板地址（和服务端的 apps.PanelSetting 对应）：直接访问时覆盖端口、路径；完整地址；经由 SSH 隧道。 */
 export interface AppPanel { mode: "direct" | "url" | "ssh"; url?: string; port?: string; path?: string; localPort?: string }
 /** 应用迁移：检查结果里旧主机上一个容器实际挂载的一项，以及它的去向。 */

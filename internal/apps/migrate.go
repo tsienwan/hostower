@@ -35,16 +35,18 @@ const (
 )
 
 var (
-	volumeNameRe   = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$`)
-	migratePathRe  = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$`)
-	migrateHostRe  = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$`)
-	migrateUserRe  = regexp.MustCompile(`^[a-z_][a-z0-9_-]{0,31}$`)
-	hostKeyRe      = regexp.MustCompile(`^ssh-ed25519 [A-Za-z0-9+/]{40,120}={0,2}$`)
-	repoDigestRe   = regexp.MustCompile(`^([a-zA-Z0-9][a-zA-Z0-9_./:-]{0,254})@(sha256:[0-9a-f]{64})$`)
-	migrateSizeRe  = regexp.MustCompile(`^[0-9][0-9.]*[A-Za-z]{0,3}$`)
-	migrateArchRe  = regexp.MustCompile(`^[a-z0-9_]{1,20}$`)
-	composeProject = "com.docker.compose.project"
+	volumeNameRe  = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$`)
+	migratePathRe = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$`)
+	migrateHostRe = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$`)
+	migrateUserRe = regexp.MustCompile(`^[a-z_][a-z0-9_-]{0,31}$`)
+	hostKeyRe     = regexp.MustCompile(`^ssh-ed25519 [A-Za-z0-9+/]{40,120}={0,2}$`)
+	repoDigestRe  = regexp.MustCompile(`^([a-zA-Z0-9][a-zA-Z0-9_./:-]{0,254})@(sha256:[0-9a-f]{64})$`)
+	migrateSizeRe = regexp.MustCompile(`^[0-9][0-9.]*[A-Za-z]{0,3}$`)
+	migrateArchRe = regexp.MustCompile(`^[a-z0-9_]{1,20}$`)
 )
+
+// composeProject 是 Docker Compose 给容器和数据卷打的项目标签；项目名就是实例名。
+const composeProject = "com.docker.compose.project"
 
 // 应用目录里这些文件不算数据：配置由面板重新写到新主机，.env 里的密钥从凭据库重新取，不从旧主机搬。
 var migrateSkip = map[string]bool{"compose.yaml": true, "app.json": true, ".env": true, "config.json": true, "removed.json": true, ".migrating": true}

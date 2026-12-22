@@ -87,6 +87,48 @@ func TestBackupKeepAll(t *testing.T) {
 	}
 }
 
+// 一条命令看完所有应用：谁有数据、最近一份备份是什么时候。
+func TestBackupsBrief(t *testing.T) {
+	shellOK(t, ListCommand+"; "+BackupsCommand)
+	if l := level(t, ListCommand+"; "+BackupsCommand); l != risk.L0 {
+		t.Fatalf("应该是只读的：%s %+v", l, risk.New().Classify(BackupsCommand).Findings)
+	}
+	out := `{"app":"wiki","type":"compose","instance":"wiki","version":"2"}
+---
+wiki	wiki-app-1	running	Up 3 minutes
+---
+wiki:2	sha256:0000000000000000000000000000000000000000000000000000000000000000
+== volumes
+wiki/wiki_data
+other/other_db
+== entries
+/home/deploy/.hostower/apps/proxy/app.json
+/home/deploy/.hostower/apps/proxy/compose.yaml
+/home/deploy/.hostower/apps/bot/app.json
+/home/deploy/.hostower/apps/bot/config
+== files
+/home/deploy/.hostower/app-backups/wiki/20261220T033000Z.tar.gz
+/home/deploy/.hostower/app-backups/wiki/20261221T033000Z.tar.gz
+/home/deploy/.hostower/app-backups/wiki/before-20261222T033000Z.tar.gz
+/home/deploy/.hostower/app-backups/wiki/mine.tar.gz
+== end
+`
+	got, ok := ParseBackups(out)
+	if !ok || !got["wiki"].Data || got["wiki"].Count != 2 || got["wiki"].Newest.Format(backupStamp) != "20261221T033000Z" {
+		t.Fatalf("wiki：%+v", got["wiki"])
+	}
+	if !got["bot"].Data || got["proxy"].Data || got["bot"].Count != 0 || !got["bot"].Newest.IsZero() {
+		t.Fatalf("bot 有数据、proxy 没有：%+v", got)
+	}
+	// 接在“已安装”列表后面，不影响列表的解析。
+	if list, digests := ParseListDigests(out); len(list) != 1 || len(list[0].Containers) != 1 || len(digests) != 1 {
+		t.Fatalf("列表解析受了影响：%+v %v", list, digests)
+	}
+	if _, ok := ParseBackups("== volumes\n"); ok {
+		t.Error("没跑完的输出不能当成“没有备份”")
+	}
+}
+
 func TestBackupList(t *testing.T) {
 	cmd, err := BackupCheckCommand("wiki", []string{"wiki-app-1"})
 	if err != nil {

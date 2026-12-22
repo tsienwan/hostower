@@ -51,17 +51,9 @@ type appBackupView struct {
 	Schedule   *backupSchedule  `json:"schedule,omitempty"`
 }
 
-// backupScheduleOf 找出一个应用的定时备份：只在这台主机上、命令正是这个实例的备份命令的那个定时任务。
+// backupScheduleOf 找出一个应用的定时备份（见 backupwatch.go）。
 func (s *Server) backupScheduleOf(host, instance string) *backupSchedule {
-	for _, v := range s.Kernel.Schedules() {
-		if len(v.Hosts) != 1 || v.Hosts[0] != host {
-			continue
-		}
-		if spec, ok := apps.ParseBackupCommand(v.Command); ok && spec.Instance == instance {
-			return &backupSchedule{ScheduleView: v, Spec: spec}
-		}
-	}
-	return nil
+	return s.backupSchedules()[host+"/"+instance]
 }
 
 func (s *Server) appBackup(w http.ResponseWriter, r *http.Request) {

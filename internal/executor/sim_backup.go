@@ -54,6 +54,22 @@ func (a *simApp) backupSections(sh *simHost, inst string) []string {
 	return append(lines, "== free", "/dev/vda1 "+itoa(int(sh.diskKB))+" "+itoa(int(sh.diskKB)-free)+" "+itoa(free)+" 40% /", "== end")
 }
 
+// backupBrief 是一次看完所有应用的备份那几段（接在“已安装”列表后面）。
+func (sh *simHost) backupBrief(names []string) []string {
+	volumes, entries, files := []string{"== volumes"}, []string{"== entries"}, []string{"== files"}
+	for _, n := range names {
+		a := sh.apps[n]
+		if len(a.services) > 0 && !a.noData {
+			volumes = append(volumes, n+"/"+n+"_data")
+		}
+		entries = append(entries, "/home/deploy/.hostower/apps/"+n+"/app.json")
+		for _, b := range a.backups {
+			files = append(files, "/home/deploy/.hostower/app-backups/"+n+"/"+b.name+".tar.gz")
+		}
+	}
+	return append(append(append(volumes, entries...), files...), "== end")
+}
+
 func (a *simApp) addBackup(sh *simHost, name, items string) {
 	a.backups = append(a.backups, simBackup{name: name, items: items, record: a.record, bytes: 180<<20 + int(sh.seed*float64(200<<20)) + len(a.backups)*3<<20})
 }

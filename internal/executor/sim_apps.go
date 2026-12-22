@@ -115,7 +115,11 @@ func (s *Sim) appCommand(h inventory.Host, sh *simHost, cmd string) (lines []str
 				tail = append(tail, img+"	sha256:0000000000000000000000000000000000000000000000000000000000000000")
 			}
 		}
-		return append(append(lines, "---"), tail...), 0, true
+		lines = append(append(lines, "---"), tail...)
+		if strings.Contains(cmd, "echo '== entries'") {
+			lines = append(lines, sh.backupBrief(names)...)
+		}
+		return lines, 0, true
 
 	case strings.HasPrefix(cmd, "docker compose version"):
 		if !h.HasTag("docker") {

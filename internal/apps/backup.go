@@ -295,6 +295,59 @@ func ParseBackupCheck(inst, out string) (*BackupState, error) {
 	return st, nil
 }
 
+// BackupsCommand 是一次看完这台主机上所有应用的数据和备份的只读命令：“已安装”列表接在 ListCommand 后面一起跑，后台检查单独跑。
+const BackupsCommand = `echo '== volumes'; docker volume ls --filter label=` + composeProject + ` --format '{{.Label "` + composeProject + `"}}/{{.Name}}' 2>/dev/null; ` +
+	`echo '== entries'; ls -1d ~/.hostower/apps/*/* 2>/dev/null; echo '== files'; ls -1d ~/.hostower/app-backups/*/*.tar.gz 2>/dev/null; echo '== end'`
+
+// BackupBrief 是一个应用的备份概况。
+type BackupBrief struct {
+	Data   bool      // 有数据卷，或者应用目录里有面板自己的文件之外的东西
+	Newest time.Time // 最近一份备份的时间，恢复前自动另存的不算；没有备份时是零值
+	Count  int
+}
+
+// ParseBackups 解析 BackupsCommand 的输出：实例 → 概况。命令没跑完时 ok 为 false。
+func ParseBackups(out string) (briefs map[string]BackupBrief, ok bool) {
+	secs := sections(out)
+	if _, ok := secs["end"]; !ok {
+		return nil, false
+	}
+	briefs = map[string]BackupBrief{}
+	for _, line := range secs["volumes"] {
+		if inst, name, _ := strings.Cut(line, "/"); volumeNameRe.MatchString(name) {
+			b := briefs[inst]
+			b.Data = true
+			briefs[inst] = b
+		}
+	}
+	// 后两段每行是 …/<实例>/<名字>。
+	each := func(sec string, f func(b *BackupBrief, name string)) {
+		for _, line := range secs[sec] {
+			p := strings.Split(line, "/")
+			if len(p) < 3 {
+				continue
+			}
+			b := briefs[p[len(p)-2]]
+			f(&b, p[len(p)-1])
+			briefs[p[len(p)-2]] = b
+		}
+	}
+	each("entries", func(b *BackupBrief, name string) {
+		b.Data = b.Data || migratePathRe.MatchString(name) && !migrateSkip[name] && !strings.HasSuffix(name, ".removed")
+	})
+	each("files", func(b *BackupBrief, name string) {
+		m := backupNameRe.FindStringSubmatch(strings.TrimSuffix(name, ".tar.gz"))
+		if m == nil || m[1] != "" {
+			return
+		}
+		b.Count++
+		if at, err := time.Parse(backupStamp, m[2]); err == nil && at.After(b.Newest) {
+			b.Newest = at
+		}
+	})
+	return briefs, true
+}
+
 // BackupComposeCommand 是读出一份备份里的 compose 文件的只读命令。
 func BackupComposeCommand(inst, name string) (string, error) {
 	if !InstanceRe.MatchString(inst) || !backupNameRe.MatchString(name) {

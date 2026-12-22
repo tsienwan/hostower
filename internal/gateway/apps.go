@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/tsienwan/hostower/internal/apps"
 	"github.com/tsienwan/hostower/internal/kernel"
@@ -68,6 +69,16 @@ type installedView struct {
 	Guide *apps.GuideView `json:"guide,omitempty"`
 	// Panel 是所有者给这个实例设的面板地址（没设时为空，按钮按清单和参数拼）。
 	Panel *apps.PanelSetting `json:"panel,omitempty"`
+	// Backup 是数据的备份概况；没有数据的应用没有这一项。
+	Backup *appBackupBrief `json:"backup,omitempty"`
+}
+
+// appBackupBrief 是列表上显示的备份情况。
+type appBackupBrief struct {
+	At        *time.Time `json:"at,omitempty"` // 最近一份备份；没有备份时为空
+	Scheduled bool       `json:"scheduled,omitempty"`
+	// Problem 表示定时备份没有按时做成（notify.BackupFailed 这几种）。
+	Problem string `json:"problem,omitempty"`
 }
 
 // installedOn 在几台主机上并行查询已安装的实例，并查各实例有没有更新（要访问 npm 和镜像仓库）。
@@ -83,6 +94,10 @@ func (s *Server) installedRecords(ctx context.Context, a kernel.Actor, hosts []s
 func (s *Server) installedOnOpts(ctx context.Context, a kernel.Actor, hosts []string, checkUpdates bool) []hostApps {
 	out := make([]hostApps, len(hosts))
 	panels := s.appPanels()
+	var scheds map[string]*backupSchedule
+	if checkUpdates {
+		scheds = s.backupSchedules()
+	}
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, 8)
 	for i, h := range hosts {
@@ -92,14 +107,29 @@ func (s *Server) installedOnOpts(ctx context.Context, a kernel.Actor, hosts []st
 			sem <- struct{}{}
 			defer func() { <-sem }()
 			out[i] = hostApps{Host: h, Installed: []installedView{}}
-			res, _, err := s.Kernel.Query(ctx, a, h, apps.ListCommand)
+			cmd := apps.ListCommand
+			if checkUpdates {
+				cmd += "; " + apps.BackupsCommand
+			}
+			res, _, err := s.Kernel.Query(ctx, a, h, cmd)
 			if err != nil {
 				out[i].Error = err.Error()
 				return
 			}
 			list, digests := apps.ParseListDigests(res)
+			briefs, _ := apps.ParseBackups(res)
 			for _, x := range list {
 				v := installedView{Installed: x}
+				if b := briefs[x.Instance]; b.Data && x.Type == apps.TypeCompose && x.MovedTo == "" {
+					v.Backup = &appBackupBrief{}
+					if !b.Newest.IsZero() {
+						v.Backup.At = &b.Newest
+					}
+					if sc := scheds[h+"/"+x.Instance]; sc != nil && sc.Enabled {
+						v.Backup.Scheduled = true
+						v.Backup.Problem, _ = s.backupProblem(sc, b.Newest, time.Now())
+					}
+				}
 				if app, ok := s.apps.Get(x.App); ok && app.Type == x.Type {
 					v.Known = true
 					// 主机上记的参数不合法时渲染不出来：不显示指南，别的照常。

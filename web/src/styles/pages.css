@@ -606,3 +606,9 @@
 .upd-list { max-height: 40vh; overflow-y: auto; font-size: 13px; }
 .upd-list .muted { font-size: 12px; }
 .upd-ver { text-align: right; overflow-wrap: anywhere; max-width: 50%; }
+/* “已安装”列表里一行的备份概况 */
+.bak-brief { display: inline-flex; align-items: center; gap: 5px; min-width: 132px; margin-top: 3px; padding: 0; border: 0; background: none; color: var(--text-3); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.bak-brief svg { width: 12px; height: 12px; flex: none; }
+.bak-brief.none { color: var(--text-2); }
+.bak-brief.warn { color: var(--warn); }
+.bak-brief:hover { text-decoration: underline; }

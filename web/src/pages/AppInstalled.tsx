@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowRightLeft, ArrowUpCircle, Bot, Box, DatabaseBackup, Ellipsis, Eye, Package, Play, RefreshCw, RotateCw, Search, ExternalLink, Globe, KeyRound, Link2, Plug, Rocket, Settings2, ShieldCheck, Square, Trash2, TriangleAlert } from "lucide-react";
-import { api, isCliApp, type Req, type AIConfig, type AppAutoStatus, type AppActionName, type AppInstalled, type AppItem, type AppPlanResult, type HostApps, type Preview } from "../api";
+import { api, isCliApp, type Req, type AIConfig, type AppAutoStatus, type AppActionName, type AppBackupBrief, type AppInstalled, type AppItem, type AppPlanResult, type HostApps, type Preview } from "../api";
 import { fail, toast, useRequestFinished, useStore } from "../store";
 import { Empty, Modal, ago, stamp } from "../ui";
 import { VerifyCancelled, withVerify } from "../verify";
@@ -178,6 +178,7 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
                             <div style={{ minWidth: 0 }}>
                               <div style={{ fontWeight: 560 }}>{ts(app?.title) || r.app}</div>
                               <div className="muted mono" style={{ fontSize: 12 }}>{r.instance}</div>
+                              {r.backup && <BackupBrief b={r.backup} onOpen={() => setBacking(r.key)} />}
                             </div>
                           </div>
                         </td>
@@ -275,6 +276,18 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
           onClose={() => setConfirm(null)} onSubmit={(purge) => { setConfirm(null); run(purge ? "purge" : "uninstall", confirm.keys); }} />
       )}
     </>
+  );
+}
+
+/** 一行小字：上次备份是多久以前、有没有定时备份、没有备份、定时备份出了什么问题。点开就是“备份和恢复”。 */
+function BackupBrief({ b, onOpen }: { b: AppBackupBrief; onOpen: () => void }) {
+  const t = useT();
+  const text = b.problem === "failed" ? t("定时备份失败了") : b.problem === "skipped" ? t("定时备份被跳过了") : b.problem === "late" ? t("很久没有新的备份")
+    : b.at ? t("上次备份：{when}", { when: ago(b.at) }) : b.scheduled ? t("还没有备份") : t("没有备份");
+  return (
+    <button type="button" className={"bak-brief" + (b.problem ? " warn" : b.at ? "" : " none")} title={b.at ? t("上次备份：{when}", { when: stamp(b.at) }) : undefined} onClick={onOpen}>
+      {b.problem ? <TriangleAlert /> : <DatabaseBackup />}<span>{text}{b.scheduled && !b.problem && <> · {t("定时@@备份")}</>}</span>
+    </button>
   );
 }
 

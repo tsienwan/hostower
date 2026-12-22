@@ -468,6 +468,14 @@ Si la mise à jour se passe mal : dans « Sauvegarde et restauration », choisis
 - Les applications sans données (le proxy SOCKS5, par exemple) et les outils en ligne de commande n'ont pas d'étape de sauvegarde.
 - Les mises à jour lancées automatiquement ne sauvegardent pas d'abord les données : pour pouvoir revenir en arrière, programmez une sauvegarde.
 
+### Comment voir quelles applications n’ont pas de sauvegarde ? Suis-je prévenu si une sauvegarde planifiée échoue ?
+
+Dans « Applications → Installées », chaque application qui a des données affiche une petite ligne sous son nom : l’ancienneté de la dernière sauvegarde, si une sauvegarde est planifiée, ou « Aucune sauvegarde ». Un clic ouvre « Sauvegarde et restauration ». Les applications sans données (le proxy SOCKS5, par exemple) n’ont pas cette ligne.
+
+Quand une sauvegarde planifiée a échoué, a été ignorée ou n’a rien produit depuis plus de deux cycles, cette ligne devient un avertissement et une notification « Sauvegarde d’application en retard » est envoyée. Le panneau vérifie une fois par heure quelles sauvegardes existent réellement sur l’hôte. Un seul rappel par application ; dès qu’il y a une nouvelle sauvegarde (même manuelle), tout redevient normal, sans autre notification. Les hôtes hors ligne sont ignorés ; ils ont leur propre notification.
+
+Lors de la mise à jour, les canaux de notification existants sont abonnés automatiquement. Si aucun canal n’est abonné, la vérification n’a pas lieu, mais la liste affiche toujours l’état.
+
 ### Comment déplacer une application et ses données vers un autre hôte ?
 
 Dans « Applications → Installées », chaque application conteneurisée a un bouton « Migrer vers un autre hôte ». Choisissez le nouvel hôte : Hostower vérifie d'abord les deux hôtes en lecture seule, puis affiche une fiche de confirmation :

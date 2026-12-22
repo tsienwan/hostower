@@ -52,6 +52,15 @@ const dict: Record<string, string> = {
   "先备份数据": "Sauvegarder d’abord les données",
   "把数据打包存在应用所在的主机上再更新，打包时应用会暂停一会儿；备份没成功就不更新。更新后出了问题，可以在“备份和恢复”里连版本带数据一起换回。": "Archive les données sur l’hôte de l’application avant la mise à jour, en la suspendant un court instant. Si la sauvegarde échoue, rien n’est mis à jour. En cas de problème ensuite, « Sauvegarde et restauration » remet à la fois la version et les données.",
   "自动发起的更新不会先备份数据：要留后路，给应用设一个定时备份。": "Les mises à jour automatiques ne sauvegardent pas d’abord les données : pour pouvoir revenir en arrière, programmez une sauvegarde de l’application.",
+  "上次备份：{when}": "Dernière sauvegarde : {when}",
+  "没有备份": "Aucune sauvegarde",
+  "还没有备份": "Pas encore de sauvegarde",
+  "定时@@备份": "planifiée",
+  "定时备份失败了": "Échec de la sauvegarde planifiée",
+  "定时备份被跳过了": "Sauvegarde planifiée ignorée",
+  "很久没有新的备份": "Pas de nouvelle sauvegarde depuis longtemps",
+  "应用没有按时备份": "Sauvegarde d’application en retard",
+  "应用的定时备份失败、被跳过，或者超过两个周期没有新备份，提醒一次；每小时检查一遍": "La sauvegarde planifiée d’une application a échoué, a été ignorée ou n’a rien produit depuis plus de deux cycles : un seul rappel ; vérifié toutes les heures",
 };
 
 export default dict;
