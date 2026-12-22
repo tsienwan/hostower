@@ -25,7 +25,7 @@
 | --- | --- | --- | --- |
 | openclaw.svg | openclaw/openclaw 的 `apps/linux/src-tauri/icons/icon.svg` | MIT | 渐变换成纯色 #E03E3E（目录的图标不允许 `url(`） |
 | hermes-agent.svg | NousResearch/hermes-agent 的 `assets/icon-master.svg` | MIT | 原图 116 KB，按 256 像素重新描成一条简化的路径，去掉白色圆角底 |
-| litellm.svg | BerriAI/litellm 的 `litellm/proxy/logo_monogram.png` | MIT | 原图是 256 像素的位图（目录的图标不允许内嵌位图）：把蓝色的部分描成一条路径，填上原图的蓝色 #0117BE |
+| litellm.svg | BerriAI/litellm 的 `litellm/proxy/logo_monogram.png` | MIT | 原图是 256 像素的位图（目录的图标不允许内嵌位图）：把蓝色的部分描成一条路径，填上原图的蓝色 #0117BE，垫一层白底，边上裁掉一像素 |
 | lumibox.svg | tsienwan/lumibox 的 `web/public/favicon.svg` | AGPL-3.0 | 四处渐变换成纯色，去掉发光滤镜（目录的图标不允许 `url(`） |
 
 `openclaw-docker.svg`、`hermes-docker.svg` 是 `openclaw.svg`、`hermes-agent.svg` 的原样副本，给容器版的清单用（图标按应用名取）。
@@ -51,5 +51,7 @@
 
 目录里的应用现在都有图标；清单里的 `icon` 是图标文件不在时用的通用图标。
 Simple Icons 里名为 Hermes 的是一家快递公司，AList 是 OpenList 分叉之前的原项目，都不能拿来用。
+
+图标默认缩小放在白底的方块里。自带方形底图的（LiteLLM）在清单里写 `logoFill: true`，页面上铺满整个方块、不留白边；底图要画满画布，圆角由页面裁。
 
 新增图标的要求：单个 SVG 文件、不超过 8 KB、文件名和应用名一致；不能有脚本、外部引用（`href`）或 `foreignObject`。

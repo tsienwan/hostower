@@ -11,11 +11,11 @@ import { ts, useT } from "../i18n";
 
 const icons: Record<string, typeof Bot> = { bot: Bot, sparkles: Sparkles, activity: Activity, database: Database, network: Network, box: Box, shield: Shield, terminal: SquareTerminal };
 
-/** 官方图标放在白底的方块里（深色模式下也能看清深色的品牌色）；没有就用通用图标。 */
+/** 官方图标放在白底的方块里（深色模式下也能看清深色的品牌色）；自带方形底图的铺满整个方块；没有就用通用图标。 */
 export function AppIcon({ app, size = 40 }: { app?: AppItem; size?: number }) {
   const Ico = icons[app?.icon ?? ""] ?? Package;
   return (
-    <span className={"app-icon" + (app?.logo ? " logo" : "")} style={{ width: size, height: size }} aria-hidden="true">
+    <span className={"app-icon" + (app?.logo ? (app.logoFill ? " logo fill" : " logo") : "")} style={{ width: size, height: size }} aria-hidden="true">
       {app?.logo ? <img src={app.logo} alt="" /> : <Ico />}
     </span>
   );

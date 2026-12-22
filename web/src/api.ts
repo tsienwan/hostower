@@ -644,7 +644,7 @@ export interface AuditArchiveView {
 // ---------- 应用市场 ----------
 export interface AppParam { name: string; title: string; type: "port" | "string" | "enum" | "secret" | "bind"; default?: string; options?: string[]; hint?: string; env?: string; optional?: boolean }
 export interface AppItem {
-  name: string; version: string; title: string; category: string; icon: string; logo?: string; summary: string; description: string; preview?: boolean;
+  name: string; version: string; title: string; category: string; icon: string; logo?: string; logoFill?: boolean; summary: string; description: string; preview?: boolean;
   type: AppType; params: AppParam[] | null; npm?: { package: string; version: string; bins: string[]; node: number }; script?: { bins: string[]; home: string }; binary?: { bins: string[] }; notes?: string; permissions: Finding[];
   /** 统一登录服务（Authelia）：“已安装”里多一个“统一登录”的设置。 */
   sso?: boolean;

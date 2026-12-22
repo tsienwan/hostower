@@ -60,7 +60,9 @@ type App struct {
 	Category   string `yaml:"category" json:"category"`
 	Icon       string `yaml:"icon" json:"icon"` // 没有官方图标时用的通用图标
 	// Logo 是官方图标（catalog/icons/<name>.svg），以 data: 地址给页面显示。
-	Logo        string  `yaml:"-" json:"logo,omitempty"`
+	Logo string `yaml:"-" json:"logo,omitempty"`
+	// LogoFill 表示图标自带方形底图：页面上铺满整个方块，不垫白底、不留边。
+	LogoFill    bool    `yaml:"logoFill" json:"logoFill,omitempty"`
 	Summary     string  `yaml:"summary" json:"summary"`
 	Description string  `yaml:"description" json:"description"`
 	Preview     bool    `yaml:"preview" json:"preview,omitempty"` // 上游还是预览版

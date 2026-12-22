@@ -5,6 +5,7 @@ version: 1.114.2-1
 title: LiteLLM
 category: AI 工具
 icon: bot
+logoFill: true
 summary: 大模型网关：把各家模型统一成 OpenAI 兼容接口，按密钥统计用量和花费。
 description: 带一个只在容器网络里能访问的 PostgreSQL，用来保存模型配置、虚拟密钥和每次调用的 token 用量。主密钥和数据库密码都来自应用密钥，不出现在命令和审计里。
 homepage: https://docs.litellm.ai # hygiene:allow 项目的官方文档地址

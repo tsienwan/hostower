@@ -7,6 +7,9 @@ func TestPanels(t *testing.T) {
 	c := catalog(t)
 	want := map[string]bool{"3x-ui": true, "authelia": true, "litellm": true, "lumibox": true, "n8n": true, "new-api": true, "open-webui": true, "hermes-docker": true, "openclaw-docker": true, "openlist": true, "portainer": true, "uptime-kuma": true}
 	for _, a := range c.List() {
+		if a.LogoFill && a.Logo == "" {
+			t.Errorf("%s 写了 logoFill，但没有图标文件", a.Name)
+		}
 		got := false
 		if a.Guide != nil {
 			for _, l := range a.Guide.Open {

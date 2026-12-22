@@ -166,6 +166,9 @@
 /* 官方图标放在白底上：深色的品牌色在深色模式下也看得清 */
 .app-icon.logo { background: #fff; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08); }
 .app-icon img { width: 62%; height: 62%; object-fit: contain; }
+/* 自带方形底图的图标铺满方块，不留白边；外面一圈细线让深色底图在深色卡片上也有边界 */
+.app-icon.logo.fill { background: none; box-shadow: 0 0 0 1px var(--border); overflow: hidden; }
+.app-icon.fill img { width: 100%; height: 100%; }
 .app-hosts { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px; max-height: 200px; overflow: auto; padding: 2px; }
 .app-host { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 6px 8px; border-radius: var(--r-sm); border: 1px solid var(--border); cursor: pointer; font-size: 13px; }
 .app-host.on { border-color: var(--accent); background: var(--accent-soft); }
