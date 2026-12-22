@@ -10,7 +10,7 @@ KI-Coding-Assistenten auf Ihren Hosts folgen denselben Regeln: Jede Aufgabe wird
 
 Der Name setzt sich aus host + tower zusammen: Ein Leuchtturm sieht jedes Schiff auf dem Wasser und weist ihm den Weg.
 
-Aktuelle Version: **v0.29.1** (siehe [CHANGELOG.en.md](CHANGELOG.en.md)). Solange keine externe Sicherheitsprüfung abgeschlossen ist, betreiben Sie Hostower in einem privaten Netzwerk oder hinter einem Reverse-Proxy, der Benutzer authentifiziert.
+Aktuelle Version: **v0.31.0** (siehe [CHANGELOG.en.md](CHANGELOG.en.md)). Solange keine externe Sicherheitsprüfung abgeschlossen ist, betreiben Sie Hostower in einem privaten Netzwerk oder hinter einem Reverse-Proxy, der Benutzer authentifiziert.
 
 Hostower ist für eine einzelne Person gedacht: Es gibt genau ein Konto (den Eigentümer), keine weiteren Mitglieder und keine Berechtigungsstufen. Teilen Sie dieses Konto nicht, denn wer angemeldet ist, kann auf allen Hosts handeln.
 
@@ -42,7 +42,7 @@ Die Stufe vergibt eine Regel-Engine: Ein Shell-Parser zerlegt Pipes, `&&`, Befeh
 | Hosts | Verwaltung über SSH, ohne etwas auf dem Host zu installieren; ein eingebauter lokaler Host (beim direkten Ausführen des Binärprogramms oder mit dem Host-Modus-Image); Hosts in der Oberfläche hinzufügen, bearbeiten, löschen und neu verbinden |
 | Überwachung | Eine dauerhafte SSH-Verbindung pro Host, die alle 5 Sekunden eine Messung streamt: CPU, Speicher, Last, Datenträger-I/O, Netzwerk, Dateisystembelegung, Temperatur, Auslastung pro Container; Verlauf auf der Festplatte mit einstellbarer Aufbewahrungsdauer; ein optionaler erweiterter Collector ergänzt eine Prozessrangliste |
 | Betrieb | Befehle mit gestreamter Ausgabe ausführen; Stapel, schrittweise Ausführung (rolling), Probeläufe, Abbruch bei Fehler; parametrisierte Snippets; ein interaktives Terminal (als L2 genehmigt, vollständig aufgezeichnet); Dateien durchsuchen, suchen, ansehen, bearbeiten, hochladen und herunterladen; Dateien auf mehrere Hosts verteilen und Dateien nach Namensmuster von mehreren Hosts einsammeln |
-| Container und Apps | Container und Images verwalten, per Image bereitstellen oder aktualisieren, bei Registries anmelden; ein App-Katalog (Docker-Compose-Apps und npm-CLI-Tools, darunter OpenList, LiteLLM, Open WebUI und Ollama), der nach der Installation Zugriffsadresse, anfängliches Konto und erste Schritte nennt; für jeden Host prüfen, welchen Typ und Risikowert die Ausgangs-IP hat (IPv4 und IPv6 getrennt), welcher Region ihn die KI-Dienste zuordnen und welche Signale ihrer Risikoprüfung es gibt, ob er Modell-APIs wie OpenAI, Claude und Gemini nutzen kann, ob sich Websites wie Google, YouTube und Netflix öffnen lassen und in welcher Region, und welche KI-CLI-Tools installiert sind; Docker über die Oberfläche auf Hosts installieren, denen es fehlt |
+| Container und Apps | Container und Images verwalten, per Image bereitstellen oder aktualisieren, bei Registries anmelden; ein App-Katalog (Docker-Compose-Apps und npm-CLI-Tools, darunter OpenList, LiteLLM, Open WebUI und Ollama), der nach der Installation Zugriffsadresse, anfängliches Konto und erste Schritte nennt; geplante Sicherung und Wiederherstellung der App-Daten; für jeden Host prüfen, welchen Typ und Risikowert die Ausgangs-IP hat (IPv4 und IPv6 getrennt), welcher Region ihn die KI-Dienste zuordnen und welche Signale ihrer Risikoprüfung es gibt, ob er Modell-APIs wie OpenAI, Claude und Gemini nutzen kann, ob sich Websites wie Google, YouTube und Netflix öffnen lassen und in welcher Region, und welche KI-CLI-Tools installiert sind; Docker über die Oberfläche auf Hosts installieren, denen es fehlt |
 | Netzwerk | Firewall (ufw / firewalld, ohne sich auszusperren); Caddy- oder Nginx-Sites (Reverse-Proxy, statisches Verzeichnis, Weiterleitung, automatisches HTTPS) mit Installation, Deinstallation und Anleitung; Zertifikatserneuerung; Fail2ban; Tailscale und WireGuard installieren, vernetzen und deinstallieren, zwei Hosts in einem Schritt verbinden, testen, ob IPv4 oder IPv6 die bessere Leitung ist, und einen Host danach über den Tunnel verbinden |
 | Agent-Kollaboration | Dieselbe Aufgabe an Claude Code, Codex CLI, Antigravity CLI, OpenClaw oder Hermes Agent auf mehreren Hosts vergeben, die Ergebnisse nebeneinander vergleichen und dann einen davon zusammenfassen lassen; die Kollaborationskarte zeigt live die ausgehenden Vorgänge, welche Assistenten gerade nachdenken und die Modellaufrufe über ein Gateway |
 | MCP-Zugang | KI-Assistenten wie Claude Code, Codex, OpenClaw und Hermes Agent verbinden sich per MCP mit einem vom Eigentümer ausgestellten Token, um Hosts aufzulisten, Metriken zu lesen, Risikostufen abzuschätzen, Befehle einzureichen und Ergebnisse abzurufen; Anfragen werden wie gewohnt eingestuft, L1 und L2 genehmigt ein Mensch auf der Webseite, die KI kann nie genehmigen |
@@ -78,10 +78,10 @@ Auf einem Linux-Server mit Docker und Docker Compose v2 als root (oder mit einem
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh)
 ```
 
-Für eine bestimmte Version hängen Sie deren Tag an (zum Beispiel `v0.29.1`):
+Für eine bestimmte Version hängen Sie deren Tag an (zum Beispiel `v0.31.0`):
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.29.1
+bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.31.0
 ```
 
 Für das Host-Modus-Image (verwaltet auch die eigene Maschine, läuft privilegiert) fügen Sie `--host` hinzu:
@@ -112,10 +112,10 @@ Offizielle Images werden in der GitHub Container Registry für linux/amd64 und l
 
 | Image | Verwendung |
 | --- | --- |
-| `ghcr.io/tsienwan/hostower:0.29.1` | Standard-Image: ohne root, schreibgeschütztes Root-Dateisystem, keine Shell. Verwaltet Hosts per SSH (auch die eigene Maschine, als gewöhnlicher SSH-Host hinzugefügt). Empfohlen. |
-| `ghcr.io/tsienwan/hostower:0.29.1-host` | Host-Modus-Image: verwaltet zusätzlich die eigene Maschine als eingebauten Host `local`. Läuft privilegiert – Befehle auf dieser Maschine laufen als root. |
+| `ghcr.io/tsienwan/hostower:0.31.0` | Standard-Image: ohne root, schreibgeschütztes Root-Dateisystem, keine Shell. Verwaltet Hosts per SSH (auch die eigene Maschine, als gewöhnlicher SSH-Host hinzugefügt). Empfohlen. |
+| `ghcr.io/tsienwan/hostower:0.31.0-host` | Host-Modus-Image: verwaltet zusätzlich die eigene Maschine als eingebauten Host `local`. Läuft privilegiert – Befehle auf dieser Maschine laufen als root. |
 
-`0` und `latest` (bzw. `0-host` und `latest-host`) zeigen immer auf die neueste Version; legen Sie in Produktion eine genaue Version wie `0.29.1` fest.
+`0` und `latest` (bzw. `0-host` und `latest-host`) zeigen immer auf die neueste Version; legen Sie in Produktion eine genaue Version wie `0.31.0` fest.
 
 ### 1. Starten
 

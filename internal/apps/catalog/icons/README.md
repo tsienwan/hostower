@@ -19,7 +19,7 @@
 | bitwarden-secrets.svg、bitwarden-cli.svg | Bitwarden | #175DDC |
 | authelia.svg | Authelia | #113155 |
 
-下面五个图标取自各项目自己的仓库，按仓库的许可使用：
+下面六个图标取自各项目自己的仓库，按仓库的许可使用：
 
 | 文件 | 来源 | 许可 | 改动 |
 | --- | --- | --- | --- |
@@ -28,6 +28,7 @@
 | litellm.svg | BerriAI/litellm 的 `litellm/proxy/logo_monogram.png` | MIT | 原图是 256 像素的位图（目录的图标不允许内嵌位图）：把蓝色的部分描成一条路径，填上原图的蓝色 #0117BE，垫一层白底，边上裁掉一像素 |
 | lumibox.svg | tsienwan/lumibox 的 `web/public/favicon.svg` | AGPL-3.0 | 四处渐变换成纯色，去掉发光滤镜（目录的图标不允许 `url(`） |
 | aleph.svg | tsienwan/aleph 的 `web/public/icon.svg` | AGPL-3.0 | 渐变的圆环换成一圈颜色依次变化的纯色弧线，去掉发光滤镜（目录的图标不允许 `url(`），底图改成直角（圆角由页面裁） |
+| prowlarr.svg | Prowlarr/Prowlarr 的 `Logo/Prowlarr.svg` | GPL-3.0 | 原图 27 KB：去掉编辑器留下的信息，坐标取整到 512 的画布，同色相邻的图形并成一组，图形没有动 |
 
 `openclaw-docker.svg`、`hermes-docker.svg` 是 `openclaw.svg`、`hermes-agent.svg` 的原样副本，给容器版的清单用（图标按应用名取）。
 

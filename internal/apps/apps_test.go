@@ -400,6 +400,19 @@ func TestLumiboxOptionalParams(t *testing.T) {
 			t.Errorf("缺少 %q：\n%s", w, s)
 		}
 	}
+	if strings.Contains(s, "ALT_URLS") {
+		t.Errorf("没填备用地址时不该写进去：\n%s", s)
+	}
+	v, err = a.Values(map[string]string{"public_url": "https://files.example.com", "alt_urls": "https://cn.files.example.com https://files.example.com:8443"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s, err = a.render(v, "lumibox"); err != nil || !strings.Contains(s, `LUMIBOX_ALT_URLS: "https://cn.files.example.com`) || !strings.Contains(s, "https://files.example.com:8443") {
+		t.Errorf("备用地址没有写进去：%v\n%s", err, s)
+	}
+	if _, err := a.Values(map[string]string{"public_url": "https://files.example.com", "alt_urls": "https://files.example.net"}); err == nil {
+		t.Error("别的域名不能当备用地址")
+	}
 	for k, bad := range map[string]string{
 		"public_url":      "https://files.example.com/x",
 		"master_key_file": "/srv/../etc/shadow",
@@ -460,6 +473,69 @@ func TestAlephParams(t *testing.T) {
 	}
 	if f := a.RevealFields("AbC-dEf_1234"); len(f) != 1 || f[0].Value != "AbC-dEf_1234" {
 		t.Errorf("设置码没取出来：%+v", f)
+	}
+}
+
+// Prowlarr：填了 Aleph 的实例名才加入它的容器网络，上手指南跟着写明地址；镜像要用能查到新版本的写法。
+func TestProwlarrParams(t *testing.T) {
+	a, ok := catalog(t).Get("prowlarr")
+	if !ok {
+		t.Fatal("目录里没有 prowlarr")
+	}
+	if a.Logo == "" {
+		t.Error("没有图标")
+	}
+	v, err := a.Values(nil)
+	if err != nil || v["bind"] != BindLocal || v["aleph"] != "" {
+		t.Fatalf("默认值不对：%v %v", v, err)
+	}
+	s, err := a.render(v, "prowlarr")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range []string{`"127.0.0.1:9696:9696"`, "- data:/config", "cap_drop: [AUDIT_WRITE, ", "no-new-privileges:true"} {
+		if !strings.Contains(s, w) {
+			t.Errorf("缺少 %q：\n%s", w, s)
+		}
+	}
+	// 写 cap_add 会判成 L2：每次更新都要当场验证，也不能自动更新。
+	if strings.Contains(s, "cap_add") {
+		t.Errorf("不要用 cap_add：\n%s", s)
+	}
+	if strings.Contains(s, "networks:") {
+		t.Errorf("没填 Aleph 时不该加入别的网络：\n%s", s)
+	}
+	// lscr.io 的标签有一万多个，列不到最新的：用那个地址永远提示不出新版本。
+	for _, img := range a.Images() {
+		if strings.HasPrefix(img, "lscr.io/") {
+			t.Errorf("镜像 %s 查不到新版本，要用 Docker Hub 的地址", img)
+		}
+		_, tag := splitImage(img)
+		if _, ok := parseSemverTag(tag); !ok {
+			t.Errorf("镜像 %s 的标签要写成 x.y.z，才能比较新旧", img)
+		}
+	}
+	if v, err = a.Values(map[string]string{"aleph": "my-aleph"}); err != nil {
+		t.Fatal(err)
+	}
+	if s, err = a.render(v, "prowlarr"); err != nil || !strings.Contains(s, "networks: [default, aleph]") || !strings.Contains(s, "name: my-aleph_default") || !strings.Contains(s, "external: true") {
+		t.Errorf("没有加入 Aleph 的容器网络：%v\n%s", err, s)
+	}
+	in, err := a.PlanInstall("search", v, nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := risk.New().Classify(in.Command); got.Level != risk.L1 {
+		t.Errorf("加入 Aleph 的容器网络以后安装应该还是 L1，得到 %s：%+v", got.Level, got.Findings)
+	}
+	g, err := a.GuideFor(Record{App: a.Name, Type: a.Type, Instance: "search", Params: v})
+	if err != nil || !strings.Contains(strings.Join(g.Steps, "\n"), "`http://search:9696`") {
+		t.Errorf("上手指南没有写明给 Aleph 填的地址：%+v %v", g, err)
+	}
+	for _, bad := range []string{"My Aleph", "a_default", "../x", "x\n    privileged: true"} {
+		if _, err := a.Values(map[string]string{"aleph": bad}); err == nil {
+			t.Errorf("实例名 %q 应该被拒绝", bad)
+		}
 	}
 }
 
