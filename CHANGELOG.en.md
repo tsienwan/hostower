@@ -4,6 +4,29 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.31.0
+
+### New features
+
+- Notifications can go straight to your phone or computer: under "Settings → Notifications & bot → Add channel" choose "This device" and tap "Turn on push"; no other app is needed. Tapping a notification opens the request it is about; approving still happens on the page. The content is encrypted on the panel, so the push service in between cannot read it. On iPhone and iPad, add Hostower to the Home Screen first (iOS 16.4 or later).
+- Back up and restore app data: open "More → Back up and restore" on a container app under "Installed" to back up now, schedule a daily or weekly backup (you choose how many to keep), or restore from one, including the version and settings it had at that time. The current data is set aside before a restore and put back if anything fails. Backups stay on the host the app runs on.
+- Safer panel upgrades: when a new version changes the database structure, a verified snapshot is taken first. If the new version does not start, the previous program and database are put back automatically, the audit log records it, you are notified, and automatic updates skip that version from then on. `hostower rollback` does the same by hand when you switch images yourself.
+- Commands and scheduled tasks can declare their own timeout, up to 6 hours, so backing up a lot of data is no longer cut off after 10 minutes.
+
+### Security
+
+- Stricter risk levels: a number of command forms were mistaken for read-only (L0) and ran without approval, for example `docker compose -p ps down -v`, `systemctl -t status reboot`, `sed`, `awk` and `tar` options that execute programs, reading credentials through a relative path after `cd`, and commands hidden in `trap`. A command now counts as read-only only if every option is recognised; anything else needs approval. Container commands and compose files share the same checks: mounting system directories, `--mount`, `--device` and `--cap-add` are always L2. **Upgrading soon is recommended**, especially if AI assistants submit commands over MCP.
+
+### Fixes
+
+- Audit archiving: when the archive directory was full, it used to report success and then delete the records from the database while the archive file was broken. It now stops if anything cannot be written, and deletes only after reading the archive back from disk and verifying it.
+- The notification channel list no longer squeezes out the names on phones, and longer menu labels in Settings no longer spill out of their box.
+
+### Other
+
+- The README states that Hostower is made for one person.
+- Lumibox in the app catalog is updated to 0.2.0 and gains "Alternate URLs", so the same Lumibox can be opened at several addresses.
+
 ## v0.30.0
 
 ### New features
