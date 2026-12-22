@@ -15,6 +15,7 @@ type command struct {
 	full      string // 命令名的原样写法（带路径）
 	args      []word
 	stdinArgs bool
+	cx        scope
 }
 
 // has 报告是否带某个短选项（可以在 -abc 这样的组合里）或长选项。
@@ -90,6 +91,25 @@ func (c *command) anyArgPrefix(prefixes ...string) bool {
 
 func (c *command) joined() string { return joinWords(c.args) }
 
+// block、root 报告一个参数是不是块设备、系统关键目录；相对路径接在 cd 进过的目录后面看。
+func (c *command) block(p string) bool {
+	for _, v := range c.cx.variants(p) {
+		if isBlockDevice(v) {
+			return true
+		}
+	}
+	return false
+}
+
+func (c *command) root(p string) bool {
+	for _, v := range c.cx.variants(p) {
+		if isCriticalRoot(v) {
+			return true
+		}
+	}
+	return false
+}
+
 // 只读命令：自动执行。
 var readOnly = set(`
 	df du free uptime ps who w id whoami uname pwd true false : echo printf test [ cd
@@ -147,27 +167,33 @@ var destructiveSQLRe = regexp.MustCompile(`(?i)\b(drop\s+(table|database|schema|
 
 var fdiskLike = set("fdisk gdisk cfdisk parted")
 
-// builtin 是内置规则表。返回 (等级, 规则名, 理由)。
-func builtin(e *Engine, v *Verdict, c *command, depth int) (Level, string, string) {
+// builtin 是内置规则表。
+func builtin(e *Engine, v *Verdict, c *command) judged {
 	if strings.HasPrefix(c.name, "mkfs.") || alwaysL3[c.name] {
-		return L3, "blockdev.format", "格式化或直接改写块设备"
+		return judged{L3, "blockdev.format", "格式化或直接改写块设备"}
 	}
 	if alwaysL2[c.name] {
-		return L2, "builtin.high", "高危操作：" + c.name
+		return judged{L2, "builtin.high", "高危操作：" + c.name}
 	}
 	if fdiskLike[c.name] {
-		if c.has("l", "list") || c.anyPos("print") {
-			return L0, "builtin.read", "只读"
-		}
-		return L3, "blockdev.partition", "改写分区表"
+		return rulePartition(c)
 	}
 	// Hostower 自己的增强采集程序：只认这一个固定位置、这一种调用（stream），它只读不改。
 	// 别的路径上的同名程序、别的参数都不算。
 	if c.full == AgentPath && len(c.args) == 1 && c.args[0].static && c.args[0].text == "stream" {
-		return L0, "hostower.agent", "Hostower 的采集程序（只读）"
+		return judged{L0, "hostower.agent", "Hostower 的采集程序（只读）"}
 	}
 	if readOnly[c.name] {
-		return L0, "builtin.read", "只读"
+		if limited := readOnlyLimits[c.name]; limited != nil && limited(c) {
+			return writesJudged
+		}
+		if c.name == "ethtool" {
+			return ruleEthtool(c)
+		}
+		if c.name == "getent" && c.anyPos("shadow gshadow") {
+			return judged{L3, "secret.read", "读取或外传私钥、凭据文件"}
+		}
+		return readJudged
 	}
 
 	switch c.name {
@@ -175,321 +201,268 @@ func builtin(e *Engine, v *Verdict, c *command, depth int) (Level, string, strin
 		return ruleRm(c)
 	case "dd":
 		for _, a := range c.args {
-			if strings.HasPrefix(a.text, "of=") && isBlockDevice(a.text[3:]) {
-				return L3, "blockdev.write", "写块设备"
+			if strings.HasPrefix(a.text, "of=") && c.block(a.text[3:]) {
+				return judged{L3, "blockdev.write", "写块设备"}
 			}
 		}
-		return L1, "builtin.change", "dd 写数据"
+		return judged{L1, "builtin.change", "dd 写数据"}
 	case "shred":
 		for _, p := range c.pos() {
-			if isBlockDevice(p) {
-				return L3, "blockdev.write", "写块设备"
+			if c.block(p) {
+				return judged{L3, "blockdev.write", "写块设备"}
 			}
 		}
-		return L2, "data.delete", "不可恢复地销毁文件"
+		return judged{L2, "data.delete", "不可恢复地销毁文件"}
 	case "tee", "cp", "mv", "install":
 		pos := c.pos()
 		for i, p := range pos {
-			if isBlockDevice(p) && (c.name == "tee" || i == len(pos)-1) {
-				return L3, "blockdev.write", "写块设备"
+			if c.block(p) && (c.name == "tee" || i == len(pos)-1) {
+				return judged{L3, "blockdev.write", "写块设备"}
 			}
-			if c.name == "mv" && i < len(pos)-1 && isCriticalRoot(p) {
-				return L3, "system.destroy", "移走系统关键目录"
+			if c.name == "mv" && i < len(pos)-1 && c.root(p) {
+				return judged{L3, "system.destroy", "移走系统关键目录"}
 			}
 		}
-		return L1, "builtin.change", "写文件"
+		return judged{L1, "builtin.change", "写文件"}
 	case "chmod", "chown", "chgrp":
 		if c.has("R", "recursive") {
 			for _, p := range c.pos() {
-				if isCriticalRoot(p) {
-					return L3, "system.destroy", "递归修改系统关键目录的权限"
+				if c.root(p) {
+					return judged{L3, "system.destroy", "递归修改系统关键目录的权限"}
 				}
 			}
 		}
-		return L1, "builtin.change", "改权限或属主"
+		return judged{L1, "builtin.change", "改权限或属主"}
 	case "sed":
-		if c.has("i", "in-place") {
-			return L1, "builtin.change", "原地修改文件"
-		}
-		return L0, "builtin.read", "只读"
+		return ruleSed(e, v, c)
 	case "awk", "gawk", "mawk":
-		j := c.joined()
-		if strings.Contains(j, "system(") || strings.Contains(j, ">") || strings.Contains(j, `| "`) || strings.Contains(j, `|"`) || c.has("i") {
-			return L1, "builtin.change", "awk 脚本可能写文件或执行命令"
-		}
-		return L0, "builtin.read", "只读"
+		return ruleAwk(c)
 	case "sort":
-		if c.has("o", "output") {
-			return L1, "builtin.change", "写文件"
+		if c.has("o") || c.abbr("output", "compress-program", "files0-from") {
+			return judged{L1, "builtin.change", "写文件"}
 		}
-		return L0, "builtin.read", "只读"
+		return readJudged
 	case "find":
-		return ruleFind(e, v, c, depth)
+		return ruleFind(e, v, c)
 	case "date":
-		if c.has("s", "set") {
-			return L2, "builtin.high", "修改系统时间"
+		p := parseArgs(c.args, dateSpec, true)
+		for _, w := range p.pos {
+			if !strings.HasPrefix(w.text, "+") {
+				return judged{L2, "builtin.high", "修改系统时间"}
+			}
 		}
-		return L0, "builtin.read", "只读"
+		if p.has("s") || c.abbr("set") {
+			return judged{L2, "builtin.high", "修改系统时间"}
+		}
+		if !p.ok() {
+			return unclearJudged
+		}
+		return readJudged
 	case "hostname":
 		if len(c.pos()) > 0 {
-			return L1, "builtin.change", "修改主机名"
+			return judged{L1, "builtin.change", "修改主机名"}
 		}
-		return L0, "builtin.read", "只读"
+		return readJudged
 	case "hostnamectl", "timedatectl", "localectl", "loginctl", "resolvectl", "networkctl":
-		s := c.sub()
-		if s == "" || s == "status" || strings.HasPrefix(s, "show") || strings.HasPrefix(s, "list") || s == "query" {
-			return L0, "builtin.read", "只读"
+		if p, sure := subcommand(c, c.name); sure && len(p.pos) == 0 {
+			return readJudged
 		}
-		return L1, "builtin.change", "修改系统设置"
+		return ruleReadSubs(c, c.name, func(rest []word) bool {
+			s := rest[0].text
+			return s == "status" || strings.HasPrefix(s, "show") || strings.HasPrefix(s, "list") || s == "query"
+		}, judged{L1, "builtin.change", "修改系统设置"})
 	case "curl":
-		if c.has("oOdFTX", "output", "remote-name", "request", "data", "data-raw", "data-binary", "data-urlencode", "form", "upload-file", "json") {
-			return L1, "builtin.change", "写文件或发送非只读请求"
-		}
-		return L0, "builtin.read", "只读请求"
+		return ruleCurl(c)
 	case "journalctl":
-		if c.anyArgPrefix("--vacuum", "--rotate", "--flush") {
-			return L1, "builtin.change", "清理日志"
+		if c.abbr("vacuum-size", "vacuum-time", "vacuum-files", "rotate", "flush", "sync", "relinquish-var", "smart-relinquish-var", "setup-keys", "update-catalog") ||
+			c.anyArgPrefix("--vacuum", "--cursor-f") {
+			return judged{L1, "builtin.change", "清理日志"}
 		}
-		return L0, "builtin.read", "只读"
+		return readJudged
 	case "dmesg":
-		if c.has("cC", "clear", "read-clear") {
-			return L1, "builtin.change", "清空内核日志"
+		if c.has("cCnDE") || c.abbr("clear", "read-clear", "console-level", "console-off", "console-on") {
+			return judged{L1, "builtin.change", "清空内核日志"}
 		}
-		return L0, "builtin.read", "只读"
+		return readJudged
 	case "systemctl":
 		return ruleSystemctl(c)
 	case "service":
 		pos := c.pos()
 		if len(pos) >= 2 && pos[1] == "status" || c.has("", "status-all") {
-			return L0, "builtin.read", "只读"
+			return readJudged
 		}
-		if len(pos) >= 1 && criticalUnitRe.MatchString(pos[0]) {
-			return L2, "service.critical", "影响远程连接或防火墙的服务"
+		if len(pos) >= 1 && criticalUnit(pos[0]) {
+			return judged{L2, "service.critical", "影响远程连接或防火墙的服务"}
 		}
-		return L1, "builtin.change", "变更服务状态"
+		return judged{L1, "builtin.change", "变更服务状态"}
 	case "claude", "codex", "gemini", "agy", "antigravity", "dsh", "aider", "opencode", "qwen", "openclaw", "hermes":
 		return ruleAIAgent(c)
 	case "npx", "bunx", "pnpx":
 		// 临时下载运行一个包：要是带着让 AI 助手跳过权限确认的开关，按高危处理；别的照旧（往下走）。
 		if lvl, rule, reason := agentUnrestricted(c); lvl == L2 {
-			return lvl, rule, reason
+			return judged{lvl, rule, reason}
 		}
-	case "docker", "podman", "nerdctl":
-		return ruleDocker(c)
+	case "docker", "podman", "nerdctl", "docker-compose", "podman-compose":
+		return ruleDocker(e, c)
 	case "sshd":
 		// 只认“打印生效的配置”这一种写法：-T 不带别的参数。-E 会往文件里写日志、-f 换配置文件，别的写法会启动一个 sshd，
 		// 这些都不放宽，照旧按未收录的命令（L1）处理。
 		if len(c.args) == 1 && allStatic(c.args) && c.args[0].text == "-T" {
-			return L0, "builtin.read", "只读"
+			return readJudged
 		}
 	case "fail2ban-client":
 		// Fail2ban 管着防火墙的封禁规则：除了查看，改设置、封禁解封、重载、启停都按改防火墙算。
-		if set("status ping version get banned")[c.sub()] {
-			return L0, "builtin.read", "只读"
-		}
-		return L2, "firewall.change", "修改 Fail2ban 的封禁规则或服务（它管着防火墙）"
+		return ruleReadSubs(c, c.name, func(rest []word) bool { return set("status ping version get banned")[rest[0].text] },
+			judged{L2, "firewall.change", "修改 Fail2ban 的封禁规则或服务（它管着防火墙）"})
 	case "tailscale":
 		// Tailscale 决定这台主机在哪个内网里、能被谁连上：除了查看，加入、退出、改设置、对外发布端口都按高危算。
-		if set("status ip version netcheck whois")[c.sub()] {
-			return L0, "builtin.read", "只读"
-		}
-		if pos := c.pos(); c.sub() == "debug" && len(pos) == 2 && pos[1] == "prefs" {
-			return L0, "builtin.read", "只读"
-		}
-		return L2, "network.overlay", "改变这台主机的 Tailscale 组网（影响它能被谁连上）"
+		return ruleReadSubs(c, c.name, func(rest []word) bool {
+			switch s := rest[0].text; s {
+			case "status":
+				return !c.has("", "web", "listen", "browser") // --web 会开一个网页服务
+			case "debug":
+				return len(rest) == 2 && rest[1].text == "prefs"
+			default:
+				return set("ip version netcheck whois")[s]
+			}
+		}, judged{L2, "network.overlay", "改变这台主机的 Tailscale 组网（影响它能被谁连上）"})
 	case "wg":
 		// WireGuard：查看是只读，但 show 的 private-key、preshared-keys、dump 和 showconf 会把私钥打出来，按读凭据拒绝。
 		// 生成密钥不落到文件里的话密钥就进了输出，按变更算；别的（set、setconf、syncconf、addconf）都改变组网，按高危算。
 		pos := c.pos()
 		if !allStatic(c.args) {
-			return L3, "secret.read", "参数要到运行时才确定，无法确认不会打印 WireGuard 的私钥"
+			return judged{L3, "secret.read", "参数要到运行时才确定，无法确认不会打印 WireGuard 的私钥"}
 		}
 		switch c.sub() {
 		case "", "show":
 			for _, p := range pos {
 				if p == "private-key" || p == "preshared-keys" || p == "dump" {
-					return L3, "secret.read", "会打印 WireGuard 的私钥"
+					return judged{L3, "secret.read", "会打印 WireGuard 的私钥"}
 				}
 			}
-			return L0, "builtin.read", "只读"
+			return readJudged
 		case "showconf":
-			return L3, "secret.read", "会打印 WireGuard 的私钥"
+			return judged{L3, "secret.read", "会打印 WireGuard 的私钥"}
 		case "pubkey":
-			return L0, "builtin.read", "只读"
+			return readJudged
 		case "genkey", "genpsk":
-			return L1, "builtin.change", "生成新的 WireGuard 密钥"
+			return judged{L1, "builtin.change", "生成新的 WireGuard 密钥"}
 		}
-		return L2, "network.overlay", "改变这台主机的 WireGuard 组网（影响它能被谁连上）"
+		return judged{L2, "network.overlay", "改变这台主机的 WireGuard 组网（影响它能被谁连上）"}
 	case "wg-quick":
 		if !allStatic(c.args) || c.sub() == "strip" {
-			return L3, "secret.read", "会打印 WireGuard 的私钥"
+			return judged{L3, "secret.read", "会打印 WireGuard 的私钥"}
 		}
-		return L2, "network.overlay", "改变这台主机的 WireGuard 组网（影响它能被谁连上）"
+		return judged{L2, "network.overlay", "改变这台主机的 WireGuard 组网（影响它能被谁连上）"}
 	case "certbot":
-		switch c.sub() {
-		case "certificates":
-			return L0, "builtin.read", "只读"
-		case "delete", "revoke":
-			return L2, "data.delete", "删除或吊销证书"
+		if c.anyPos("delete revoke") {
+			return judged{L2, "data.delete", "删除或吊销证书"}
 		}
-		return L1, "builtin.change", "申请或续期证书"
+		return ruleReadSubs(c, c.name, func(rest []word) bool { return rest[0].text == "certificates" }, judged{L1, "builtin.change", "申请或续期证书"})
 	case "apt", "apt-get", "dnf", "yum", "apk", "zypper", "snap", "flatpak":
-		s := c.sub()
-		if set("list show search policy info depends rdepends madison showpkg check-update repolist provides version changelog")[s] {
-			return L0, "builtin.read", "只读"
-		}
-		return L1, "builtin.change", "变更软件包"
+		return rulePackages(c)
 	case "dpkg":
-		if c.has("lLsSpc", "list", "status", "listfiles", "search", "get-selections", "print-architecture", "contents") && !c.has("irP", "install", "remove", "purge", "configure") {
-			return L0, "builtin.read", "只读"
-		}
-		return L1, "builtin.change", "变更软件包"
+		return ruleDpkg(c)
 	case "rpm":
-		if c.has("q", "query", "verify") && !c.has("eiUF", "erase", "install", "upgrade") {
-			return L0, "builtin.read", "只读"
-		}
-		return L1, "builtin.change", "变更软件包"
+		return ruleRpm(c)
 	case "pacman":
-		if c.anyArgPrefix("-Q") {
-			return L0, "builtin.read", "只读"
+		if len(c.args) > 0 && strings.HasPrefix(c.args[0].text, "-Q") {
+			return readJudged
 		}
-		return L1, "builtin.change", "变更软件包"
+		return judged{L1, "builtin.change", "变更软件包"}
 	case "ip":
-		if c.anyPos("add del delete set flush change replace append") {
-			return L2, "network.change", "修改网络配置"
-		}
-		if c.anyPos("exec") {
-			return L1, "builtin.change", "在网络命名空间里执行命令"
-		}
-		return L0, "builtin.read", "只读"
+		return ruleIP(e, c)
 	case "ifconfig":
-		if len(c.pos()) <= 1 {
-			return L0, "builtin.read", "只读"
+		if len(c.args) <= 2 && len(c.pos()) <= 1 && (len(c.args) == 0 || set("-a -s -v")[c.args[0].text] || len(c.args) == 1) {
+			return readJudged
 		}
-		return L2, "network.change", "修改网络配置"
+		return judged{L2, "network.change", "修改网络配置"}
 	case "route":
-		if c.anyPos("add del delete flush") {
-			return L2, "network.change", "修改路由"
+		for _, p := range c.pos() {
+			if p != "inet" && p != "inet6" {
+				return judged{L2, "network.change", "修改路由"}
+			}
 		}
-		return L0, "builtin.read", "只读"
+		return readJudged
 	case "nmcli":
-		if c.anyPos("add delete modify up down set reload connect disconnect off on edit import") {
-			return L2, "network.change", "修改网络配置"
-		}
-		return L0, "builtin.read", "只读"
+		return ruleNmcli(c)
 	case "netplan":
-		if s := c.sub(); s == "get" || s == "status" || s == "info" {
-			return L0, "builtin.read", "只读"
-		}
-		return L2, "network.change", "修改网络配置"
+		return ruleReadSubs(c, c.name, func(rest []word) bool { return set("get status info")[rest[0].text] }, judged{L2, "network.change", "修改网络配置"})
 	case "iptables", "ip6tables", "ebtables", "arptables":
-		if c.has("ADIRFZNXPE", "append", "delete", "insert", "replace", "flush", "zero", "new-chain", "delete-chain", "policy", "rename-chain") {
-			return L2, "firewall.change", "修改防火墙规则"
+		if p := parseArgs(c.args, iptablesSpec, true); p.ok() && p.has("L", "S", "V", "list", "list-rules", "version") {
+			return readJudged
 		}
-		if c.has("LSV", "list", "list-rules", "version") {
-			return L0, "builtin.read", "只读"
-		}
-		return L2, "firewall.change", "修改防火墙规则"
+		return fwJudged
 	case "nft":
-		if c.sub() == "list" {
-			return L0, "builtin.read", "只读"
-		}
-		return L2, "firewall.change", "修改防火墙规则"
+		return ruleNft(c)
 	case "ufw":
-		if s := c.sub(); s == "status" || s == "show" || s == "version" {
-			return L0, "builtin.read", "只读"
-		}
-		return L2, "firewall.change", "修改防火墙规则"
+		return ruleReadSubs(c, c.name, func(rest []word) bool { return set("status show version")[rest[0].text] }, judged{L2, "firewall.change", "修改防火墙规则"})
 	case "firewall-cmd":
-		if c.anyArgPrefix("--add", "--remove", "--set", "--reload", "--complete-reload", "--change", "--new", "--delete", "--panic", "--runtime-to", "--permanent") {
-			return L2, "firewall.change", "修改防火墙规则"
-		}
-		return L0, "builtin.read", "只读"
+		return ruleFirewallCmd(c)
 	case "kill", "pkill", "killall":
 		if c.name == "kill" && c.has("lL", "list") && len(c.pos()) == 0 {
-			return L0, "builtin.read", "只读"
+			return readJudged
 		}
 		for _, a := range c.args {
 			if a.text == "1" || a.text == "-1" || criticalUnitRe.MatchString(a.text) || a.text == "systemd" || a.text == "dockerd" {
-				return L2, "process.critical", "终止关键进程"
+				return judged{L2, "process.critical", "终止关键进程"}
 			}
 		}
-		return L1, "builtin.change", "终止进程"
+		return judged{L1, "builtin.change", "终止进程"}
 	case "crontab":
 		if c.has("r") {
-			return L2, "data.delete", "删除全部定时任务"
+			return judged{L2, "data.delete", "删除全部定时任务"}
 		}
-		if c.has("l") {
-			return L0, "builtin.read", "只读"
+		if p := parseArgs(c.args, crontabSpec, true); p.ok() && p.has("l") && !p.has("e") && len(p.pos) == 0 {
+			return readJudged
 		}
-		return L1, "builtin.change", "修改定时任务"
+		return judged{L1, "builtin.change", "修改定时任务"}
 	case "mount":
-		if len(c.pos()) == 0 && !c.has("a", "all") {
-			return L0, "builtin.read", "只读"
+		if p := parseArgs(c.args, mountSpec, true); p.ok() && len(p.pos) == 0 {
+			return readJudged
 		}
-		return L2, "builtin.high", "挂载文件系统"
+		return judged{L2, "builtin.high", "挂载文件系统"}
 	case "git":
-		s := c.sub()
-		if set("status log diff show rev-parse describe ls-files blame shortlog reflog version")[s] {
-			return L0, "builtin.read", "只读"
-		}
-		if s == "clean" || (s == "reset" && c.has("", "hard")) || (s == "push" && c.has("f", "force")) {
-			return L2, "data.delete", "丢弃未保存的改动或强制覆盖"
-		}
-		return L1, "builtin.change", "变更仓库"
+		return ruleGit(c)
 	case "tar", "bsdtar":
-		mode := ""
-		if len(c.args) > 0 {
-			mode = strings.TrimPrefix(c.args[0].text, "-")
-		}
-		if (strings.Contains(mode, "t") && !strings.ContainsAny(mode, "cxru") && !strings.HasPrefix(c.args[0].text, "--")) || c.has("", "list") {
-			return L0, "builtin.read", "只读"
-		}
-		return L1, "builtin.change", "打包或解包"
+		return ruleTar(c)
 	case "mysql", "mariadb", "psql", "sqlite3", "mongosh", "mongo", "redis-cli", "clickhouse-client":
 		if destructiveSQLRe.MatchString(c.joined()) {
-			return L2, "data.delete", "删除数据库数据"
+			return judged{L2, "data.delete", "删除数据库数据"}
 		}
-		return L1, "builtin.change", "数据库客户端，语句效果未知"
+		return judged{L1, "builtin.change", "数据库客户端，语句效果未知"}
 	case "kubectl", "oc":
-		s := c.sub()
-		if set("get describe logs top version cluster-info api-resources api-versions explain")[s] {
-			return L0, "builtin.read", "只读"
-		}
-		if s == "delete" || s == "drain" {
-			return L2, "data.delete", "删除集群资源"
-		}
-		return L1, "builtin.change", "变更集群"
+		return ruleKubectl(c)
 	case "sysctl":
-		if c.has("wp", "write", "load", "system") || strings.Contains(c.joined(), "=") {
-			return L1, "builtin.change", "修改内核参数"
+		if p := parseArgs(c.args, sysctlSpec, true); !p.ok() || strings.Contains(c.joined(), "=") {
+			return judged{L1, "builtin.change", "修改内核参数"}
 		}
-		return L0, "builtin.read", "只读"
+		return readJudged
 	case "command":
 		if c.has("vV") {
-			return L0, "builtin.read", "只读"
+			return readJudged
 		}
 	case "env":
-		return L0, "builtin.read", "只读"
+		return readJudged
 	}
 	if interpreters[c.name] {
-		return L1, "interpreter", "运行解释器，脚本效果未知"
+		return judged{L1, "interpreter", "运行解释器，脚本效果未知"}
 	}
-	return L1, "command.unknown", "未收录的命令，按变更处理"
+	return judged{L1, "command.unknown", "未收录的命令，按变更处理"}
 }
 
-func ruleRm(c *command) (Level, string, string) {
+func ruleRm(c *command) judged {
 	if c.has("", "no-preserve-root") {
-		return L3, "system.destroy", "删除根目录"
+		return judged{L3, "system.destroy", "删除根目录"}
 	}
 	pos := c.pos()
 	tmpOnly := len(pos) > 0
 	for i, p := range pos {
-		if isCriticalRoot(p) {
-			return L3, "system.destroy", "删除系统关键目录"
+		if c.root(p) {
+			return judged{L3, "system.destroy", "删除系统关键目录"}
 		}
-		if isBlockDevice(p) {
-			return L3, "blockdev.write", "删除块设备节点"
+		if c.block(p) {
+			return judged{L3, "blockdev.write", "删除块设备节点"}
 		}
 		a := word{}
 		for _, w := range c.args {
@@ -505,112 +478,53 @@ func ruleRm(c *command) (Level, string, string) {
 		}
 	}
 	if tmpOnly && !c.stdinArgs {
-		return L1, "data.delete.tmp", "删除临时文件"
+		return judged{L1, "data.delete.tmp", "删除临时文件"}
 	}
-	return L2, "data.delete", "删除数据"
+	return judged{L2, "data.delete", "删除数据"}
 }
 
-func ruleFind(e *Engine, v *Verdict, c *command, depth int) (Level, string, string) {
-	lvl, rule, reason := L0, "builtin.read", "只读"
+func ruleFind(e *Engine, v *Verdict, c *command) judged {
+	j := readJudged
 	for i := 0; i < len(c.args); i++ {
 		switch t := c.args[i].text; t {
 		case "-delete":
-			return L2, "data.delete", "find 删除匹配的文件"
+			return judged{L2, "data.delete", "find 删除匹配的文件"}
 		case "-fprint", "-fprintf", "-fls", "-fprint0":
-			if lvl < L1 {
-				lvl, rule, reason = L1, "builtin.change", "写文件"
-			}
+			j = j.max(judged{L1, "builtin.change", "写文件"})
 		case "-exec", "-execdir", "-ok", "-okdir":
-			j := i + 1
-			for j < len(c.args) && c.args[j].text != ";" && c.args[j].text != "+" {
-				j++
+			end := i + 1
+			for end < len(c.args) && c.args[end].text != ";" && c.args[end].text != "+" {
+				end++
 			}
-			inner := c.args[i+1 : j]
+			inner := c.args[i+1 : end]
 			if len(inner) > 0 {
-				if f := e.classifyCall(v, inner, "find "+t+" "+joinWords(inner), depth, true); f != nil {
+				if f := e.classifyCall(v, inner, "find "+t+" "+joinWords(inner), c.cx, true); f != nil {
 					v.add(*f)
 				}
 			}
-			if lvl < L1 {
-				lvl, rule, reason = L1, "find.exec", "对匹配的文件执行命令，目标由运行时决定"
-			}
-			i = j
+			j = j.max(judged{L1, "find.exec", "对匹配的文件执行命令，目标由运行时决定"})
+			i = end
 		}
 	}
-	return lvl, rule, reason
-}
-
-func ruleSystemctl(c *command) (Level, string, string) {
-	pos := c.pos()
-	if len(pos) == 0 {
-		return L0, "builtin.read", "只读"
-	}
-	sub := pos[0]
-	if set("status show is-active is-enabled is-failed list-units list-unit-files list-timers list-sockets list-dependencies list-jobs cat get-default show-environment is-system-running")[sub] {
-		return L0, "builtin.read", "只读"
-	}
-	if set("reboot poweroff halt kexec suspend hibernate rescue emergency isolate soft-reboot")[sub] {
-		return L2, "builtin.high", "重启或关闭主机"
-	}
-	for _, u := range pos[1:] {
-		if criticalUnitRe.MatchString(u) {
-			return L2, "service.critical", "影响远程连接或防火墙的服务"
-		}
-	}
-	return L1, "builtin.change", "变更服务状态"
-}
-
-func ruleDocker(c *command) (Level, string, string) {
-	pos := c.pos()
-	if len(pos) == 0 {
-		return L0, "builtin.read", "只读"
-	}
-	read := set("ps images logs inspect stats version info top port diff history events search ls list df config show")
-	sub := pos[0]
-	group := set("container image network volume system compose context node service stack plugin secret builder buildx manifest")
-	if group[sub] {
-		if len(pos) < 2 {
-			return L0, "builtin.read", "只读"
-		}
-		sub2 := pos[1]
-		if read[sub2] {
-			return L0, "builtin.read", "只读"
-		}
-		if sub2 == "prune" || (sub == "volume" && sub2 == "rm") ||
-			(sub == "compose" && sub2 == "down" && c.has("v", "volumes")) {
-			return L2, "data.delete", "删除容器数据卷或批量清理"
-		}
-		return L1, "builtin.change", "变更容器资源"
-	}
-	if read[sub] {
-		return L0, "builtin.read", "只读"
-	}
-	if sub == "run" || sub == "exec" || sub == "create" {
-		j := c.joined()
-		if c.has("", "privileged") || strings.Contains(j, "--pid=host") || strings.Contains(j, "--net=host") && c.has("", "privileged") ||
-			regexp.MustCompile(`(^|\s)(-v|--volume)[= ]?/:`).MatchString(j) || strings.Contains(j, "docker.sock") {
-			return L2, "container.escape", "容器获得宿主机级权限"
-		}
-	}
-	return L1, "builtin.change", "变更容器"
+	return j
 }
 
 // ruleAIAgent 给 AI 编程助手判级。照常运行时它按自己的权限设置行事（要确认的操作在非交互模式下会被拒绝，
 // 或者被沙箱限制在工作目录里），算变更；跳过权限确认或沙箱就等于让它在主机上随意执行命令，算高危。
 // 参数看不全（来自变量）的也按高危处理：看不出有没有夹带跳过的开关。
-func ruleAIAgent(c *command) (Level, string, string) {
+func ruleAIAgent(c *command) judged {
 	for _, a := range c.args {
 		if !a.static {
-			return L2, "agent.dynamic", "AI 编程助手的参数看不全，无法确认有没有跳过权限确认"
+			return judged{L2, "agent.dynamic", "AI 编程助手的参数看不全，无法确认有没有跳过权限确认"}
 		}
 	}
 	if lvl, rule, reason := agentUnrestricted(c); lvl == L2 {
-		return lvl, rule, reason
+		return judged{lvl, rule, reason}
 	}
 	if lvl, rule, reason := agentUnconfined(c); lvl == L2 {
-		return lvl, rule, reason
+		return judged{lvl, rule, reason}
 	}
-	return L1, "agent.run", "运行 AI 编程助手：它会按自己的权限设置读写文件、访问网络"
+	return judged{L1, "agent.run", "运行 AI 编程助手：它会按自己的权限设置读写文件、访问网络"}
 }
 
 // agentUnconfined 管那些没有“要确认就拒绝”的权限模式的助手：照常运行就能在主机上执行命令或改任意文件，

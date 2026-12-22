@@ -202,6 +202,19 @@ const dict: Record<string, string> = {
   "定时任务：{a}": "Tâche planifiée : {a}",
   "预先批准": "Approbation préalable",
   "定时任务“{a}”的内容由 {b} 于 {c} UTC 预先批准": "Le contenu de la tâche planifiée « {a} » a été approuvé à l’avance par {b} le {c} UTC",
+  "Docker 插件在宿主机上以特权运行": "Les plugins Docker s’exécutent avec tous les privilèges sur l’hôte",
+  "内容里夹带命令替换，可能在算术判断时被执行": "Contient une substitution de commande qu’un test arithmétique pourrait exécuter",
+  "参数由运行时决定，无法静态判定": "Les arguments sont fixés à l’exécution et ne peuvent pas être évalués statiquement",
+  "可能读到这个目录里的私钥或凭据": "Peut lire des clés privées ou des identifiants dans ce répertoire",
+  "容器的参数用了变量，看不出有没有交出宿主机的权限": "Les options du conteneur utilisent des variables : impossible de savoir si elles livrent l’hôte",
+  "带了不认识的选项或看不全的参数，无法确认只读": "Options inconnues ou arguments incomplets : lecture seule impossible à confirmer",
+  "带了会写文件、执行命令或改设置的选项": "Comporte des options qui écrivent des fichiers, exécutent des commandes ou changent des réglages",
+  "换了运行环境执行命令，按变更处理": "Exécute une commande dans un autre environnement, traité comme une modification",
+  "改了程序的查找路径或加载方式，运行的可能不是原来的程序": "Modifie la recherche ou le chargement des programmes : un autre programme peut s’exécuter",
+  "经由 Docker 的控制套接字操作（等同 root）": "Agit via la socket de contrôle Docker (équivaut à root)",
+  "脚本会把处理的内容当命令执行，无法静态判定": "Le script exécute le texte traité comme des commandes ; évaluation statique impossible",
+  "脚本里执行了别的命令": "Le script exécute une autre commande",
+  "运行的不是系统目录里的程序，按变更处理": "Exécute un programme hors des répertoires système, traité comme une modification",
 };
 
 export default dict;

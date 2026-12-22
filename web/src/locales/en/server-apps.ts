@@ -151,6 +151,9 @@ const dict: Record<string, string> = {
   "{a}：这个应用不能这样开启接口服务": "{a}: this app's API server can't be enabled this way",
   "开启 {a} 的接口服务": "Enable the API server of {a}",
   "监听地址只能是 127.0.0.1、0.0.0.0，或者这台主机在 Tailscale / WireGuard 里的内网 IPv4 地址": "The listen address can only be 127.0.0.1, 0.0.0.0, or this host's private IPv4 address on Tailscale / WireGuard",
+  "引用了宿主机上的敏感文件": "References a sensitive file on the host",
+  "沿用别的容器的挂载，看不到挂了什么": "Reuses another container's mounts, so what is mounted cannot be seen",
+  "由宿主机上的外部程序来启动，等于在宿主机上执行命令": "Started by an external program on the host, which equals running a command on the host",
 };
 
 export default dict;

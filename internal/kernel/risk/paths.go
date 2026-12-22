@@ -111,6 +111,86 @@ func isSSHDirWhole(p string, glob bool) bool {
 	return glob && sshDirInsideRe.MatchString(p)
 }
 
+// secretSamples 是各类凭据文件的样子，用来看一个通配符会不会匹配到它们。
+var secretSamples = strings.Fields(`
+	/etc/shadow /etc/shadow- /etc/gshadow /etc/ssh/ssh_host_rsa_key /etc/ssh/ssh_host_ed25519_key /etc/ssl/private/site.key
+	/etc/letsencrypt/live/example.com/privkey.pem /etc/letsencrypt/archive/example.com/privkey1.pem /etc/wireguard/wg0.conf /proc/1/environ /proc/self/environ /run/secrets/key
+	~/.ssh/id_rsa ~/.ssh/id_ed25519 ~/.netrc ~/.pgpass ~/.git-credentials ~/.my.cnf ~/.aws/credentials ~/.kube/config ~/.docker/config.json ~/.gnupg/secring.gpg
+	/root/.ssh/id_rsa /root/.ssh/id_ed25519 /root/.netrc /root/.pgpass /root/.git-credentials /root/.my.cnf /root/.aws/credentials /root/.kube/config /root/.docker/config.json
+	/home/ops/.ssh/id_rsa /home/ops/.ssh/id_ed25519 /home/ops/.netrc /home/ops/.pgpass /home/ops/.git-credentials /home/ops/.my.cnf /home/ops/.aws/credentials /home/ops/.kube/config
+`)
+
+var criticalSamples = strings.Fields(`/etc/ssh/sshd_config /etc/sudoers /etc/sudoers.d/ops /etc/passwd /etc/shadow /etc/group /etc/fstab ~/.ssh/authorized_keys /root/.ssh/authorized_keys /home/ops/.ssh/authorized_keys`)
+
+func globHits(pattern string, samples []string) bool {
+	pattern = homeTilde(pattern)
+	for _, s := range samples {
+		if ok, _ := path.Match(pattern, s); ok {
+			return true
+		}
+	}
+	return false
+}
+
+// secretWord 报告一个参数是不是在说私钥或凭据文件：直接写的、接在 cd 进过的目录后面的、通配符明显冲着它们去的。
+func secretWord(cx scope, a word) bool {
+	for _, c := range pathCandidates(a.text) {
+		for _, p := range cx.variants(c) {
+			if isSecretPath(p) || isSSHDirWhole(p, a.glob) {
+				return true
+			}
+			// /etc/shado? 这样写明了文件名的才算；/etc/* 这种一把抓的由调用方按 L1 处理。
+			if a.glob && strings.Trim(path.Base(p), "*?.") != "" && globHits(p, secretSamples) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func criticalWord(cx scope, a word) bool {
+	for _, c := range pathCandidates(a.text) {
+		for _, p := range cx.variants(c) {
+			if isCriticalConfig(p) || a.glob && globHits(p, criticalSamples) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// scriptedReaders 的参数是一段小脚本，里面可以写要读的文件（sed 的 r、awk 的 getline、jq / yq 的 load）。
+var scriptedReaders = set("sed awk gawk mawk jq yq")
+
+var pathInScriptRe = regexp.MustCompile("[/~][^\\s\"'`();,|&<>{}]*")
+
+func mentionsSecret(script string) bool {
+	for _, p := range pathInScriptRe.FindAllString(script, 64) {
+		if isSecretPath(p) {
+			return true
+		}
+	}
+	return false
+}
+
+// plainTail 报告一个带变量的路径是不是以普通的文件名结尾（"$dir/version"）：目录说不准，但文件名看得出不是凭据。
+func plainTail(p string) bool {
+	i := strings.LastIndexByte(p, '/')
+	if i < 0 || i+1 >= len(p) || strings.ContainsAny(p[i:], "$*?[`") {
+		return false
+	}
+	return !suspiciousNameRe.MatchString(p[i+1:])
+}
+
+var suspiciousNameRe = regexp.MustCompile(`(?i)(shadow|_key|^id_|\.pem|\.key|\.conf$|environ|credential|secret|passw|token|^config|netrc|pgpass)`)
+
+var rawMemoryRe = regexp.MustCompile(`^(/dev/(mem|kmem|port)|/proc/(kcore|[^/]+/mem))$`)
+
+// rawMemory 报告一个路径是不是整块磁盘或内存：从里面能读出任何文件的内容。
+func rawMemory(p string) bool {
+	return isBlockDevice(p) || rawMemoryRe.MatchString(p) || rawMemoryRe.MatchString(normPath(p))
+}
+
 func isCriticalConfig(p string) bool {
 	return matchAny(criticalConfigRes, p) || matchAny(criticalConfigRes, normPath(p))
 }

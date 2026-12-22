@@ -242,6 +242,11 @@ Snippet 是参数化的操作模板：
 
 - 用 shell 语法解析器把管道、`&&`、命令替换、子 shell、`sh -c`、`eval`、heredoc 拆成单条命令，剥掉 `sudo`、`env`、`xargs` 这类包装，逐条匹配规则，取最高等级。
 - 解析失败或不认识的命令按 L1，绝不降级。
+- 只读要“认得全”才算：按每个程序认得的选项拆参数（`docker compose -p ps down -v` 里的 `ps` 是项目名，不是子命令），子命令前面有不认识的选项、选项来自变量、
+  sed / awk 脚本里有执行命令或写文件的写法、换了查找路径（`PATH`、`LD_PRELOAD` 等）、跑的不是系统目录里的程序，都不给 L0。
+- 路径按真正的位置看：先 `cd` 再用的相对路径、`..`、花括号和通配符、`@文件`、`file://`，以及只赋过固定值的变量，都还原后再比对凭据和关键配置。
+- 容器：`docker run`、`docker compose run`、`docker service create`、`docker volume create` 和 compose 文件用同一套挂载判断，能拿到宿主机级权限的一律 L2；
+  `docker exec` 和挂了卷的 `docker run` 还会看容器里执行的命令。
 - 最终等级 = max（命令判级，Snippet 声明等级，主机敏感度加成）。
 - 规则包（YAML）只能加严，不能放宽。
 - 行为由[测试表](../internal/kernel/risk/testdata/table.txt)锁定：任何规则改动都先改表、再改代码。表里也包括页面上会生成的所有固定命令（容器操作、文件上传、采样脚本等），确保它们的等级不会悄悄变化。

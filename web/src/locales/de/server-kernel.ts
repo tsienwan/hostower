@@ -202,6 +202,19 @@ const dict: Record<string, string> = {
   "定时任务：{a}": "Geplante Aufgabe: {a}",
   "预先批准": "Vorabgenehmigung",
   "定时任务“{a}”的内容由 {b} 于 {c} UTC 预先批准": "Der Inhalt der geplanten Aufgabe „{a}“ wurde von {b} am {c} UTC vorab genehmigt",
+  "Docker 插件在宿主机上以特权运行": "Docker-Plugins laufen mit vollen Rechten auf dem Host",
+  "内容里夹带命令替换，可能在算术判断时被执行": "Enthält eine Befehlsersetzung, die ein arithmetischer Test ausführen könnte",
+  "参数由运行时决定，无法静态判定": "Die Argumente stehen erst zur Laufzeit fest und lassen sich nicht statisch einstufen",
+  "可能读到这个目录里的私钥或凭据": "Könnte private Schlüssel oder Zugangsdaten in diesem Verzeichnis lesen",
+  "容器的参数用了变量，看不出有没有交出宿主机的权限": "Die Container-Optionen enthalten Variablen; unklar, ob sie den Host preisgeben",
+  "带了不认识的选项或看不全的参数，无法确认只读": "Unbekannte Optionen oder nicht vollständig sichtbare Argumente; nur Lesen lässt sich nicht bestätigen",
+  "带了会写文件、执行命令或改设置的选项": "Enthält Optionen, die Dateien schreiben, Befehle ausführen oder Einstellungen ändern",
+  "换了运行环境执行命令，按变更处理": "Führt einen Befehl in einer anderen Umgebung aus, gilt als Änderung",
+  "改了程序的查找路径或加载方式，运行的可能不是原来的程序": "Ändert, wie Programme gefunden oder geladen werden; es könnte ein anderes Programm laufen",
+  "经由 Docker 的控制套接字操作（等同 root）": "Arbeitet über den Docker-Steuersocket (entspricht root)",
+  "脚本会把处理的内容当命令执行，无法静态判定": "Das Skript führt den verarbeiteten Text als Befehle aus und lässt sich nicht statisch einstufen",
+  "脚本里执行了别的命令": "Das Skript führt einen weiteren Befehl aus",
+  "运行的不是系统目录里的程序，按变更处理": "Führt ein Programm außerhalb der Systemverzeichnisse aus, gilt als Änderung",
 };
 
 export default dict;

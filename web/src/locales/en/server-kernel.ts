@@ -202,6 +202,19 @@ const dict: Record<string, string> = {
   "定时任务：{a}": "Scheduled task: {a}",
   "预先批准": "Advance approval",
   "定时任务“{a}”的内容由 {b} 于 {c} UTC 预先批准": "The content of scheduled task \"{a}\" was approved in advance by {b} at {c} UTC",
+  "Docker 插件在宿主机上以特权运行": "Docker plugins run with full privileges on the host",
+  "内容里夹带命令替换，可能在算术判断时被执行": "Contains a command substitution that an arithmetic test could run",
+  "参数由运行时决定，无法静态判定": "Arguments are decided at runtime and cannot be rated statically",
+  "可能读到这个目录里的私钥或凭据": "May read private keys or credentials in this directory",
+  "容器的参数用了变量，看不出有没有交出宿主机的权限": "The container options use variables, so it is unclear whether they hand over the host",
+  "带了不认识的选项或看不全的参数，无法确认只读": "Has unknown options or arguments that cannot be fully seen, so read-only cannot be confirmed",
+  "带了会写文件、执行命令或改设置的选项": "Has options that write files, run commands or change settings",
+  "换了运行环境执行命令，按变更处理": "Runs a command in a different environment, treated as a change",
+  "改了程序的查找路径或加载方式，运行的可能不是原来的程序": "Changes how programs are found or loaded, so a different program may run",
+  "经由 Docker 的控制套接字操作（等同 root）": "Acts through the Docker control socket (equals root)",
+  "脚本会把处理的内容当命令执行，无法静态判定": "The script runs the text it processes as commands and cannot be rated statically",
+  "脚本里执行了别的命令": "The script runs another command",
+  "运行的不是系统目录里的程序，按变更处理": "Runs a program outside the system directories, treated as a change",
 };
 
 export default dict;

