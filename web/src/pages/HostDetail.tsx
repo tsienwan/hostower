@@ -237,7 +237,7 @@ function HostPage({ name }: { name: string }) {
                       <thead><tr><th>{t("等级")}</th><th>{t("操作")}</th><th className="hide-sm">{t("发起人")}</th><th>{t("状态")}</th><th className="hide-sm">{t("时间")}</th></tr></thead>
                       <tbody>
                         {recent.map((r) => (
-                          <RecentRow key={r.id} id={r.id} level={<LevelBadge level={r.level} />} state={<StateBadge state={r.state} />} actor={r.actor.name} ai={r.actor.kind === "ai"}
+                          <RecentRow key={r.id} id={r.id} level={<LevelBadge level={r.level} />} state={<StateBadge state={r.state} />} actor={ts(r.actor.name)} ai={r.actor.kind === "ai"}
                             command={r.kind === "command" ? r.targets.find((tg) => tg.host === name)?.command ?? "" : ts(r.targets.find((tg) => tg.host === name)?.command)} intent={r.intent} when={ago(r.createdAt)} at={stamp(r.createdAt)} />
                         ))}
                       </tbody>

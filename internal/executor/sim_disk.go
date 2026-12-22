@@ -105,11 +105,8 @@ func (sh *simHost) diskCommand(h inventory.Host, cmd string) ([]string, int, boo
 			out = append(out, fmt.Sprintf("%d\t%s", int64(float64(kb)*d.share), prefix+d.name))
 		}
 		return []string{strings.Join(out, "\n")}, 0, true
-	case strings.HasPrefix(cmd, "echo '== files'; "):
+	case strings.HasPrefix(cmd, "echo '== files'; ") && simDiskFilesRe.MatchString(cmd):
 		m := simDiskFilesRe.FindStringSubmatch(cmd)
-		if m == nil {
-			return nil, 1, true
-		}
 		dir := strings.Trim(m[1], "'")
 		files := map[string]float64{
 			"/var/lib/docker/containers/a41c9d0b77e2/a41c9d0b77e2-json.log": 0.9, "/var/lib/docker/overlay2/9f1b/diff/usr/lib/libtorch_cpu.so": 0.03,

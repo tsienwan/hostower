@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { askConfirm } from "../dialogs";
 import { Archive, Bell, OctagonPause, Play, RefreshCw, RotateCcw, Server, Shield, ShieldCheck, SlidersHorizontal, TriangleAlert, UserX } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
@@ -41,6 +41,12 @@ export function SettingsPage() {
   const [busy, setBusy] = useState(false);
   const [sp, setSp] = useSearchParams();
   const tab = sections.find((x) => x.key === sp.get("tab"))?.key ?? "general";
+  // 手机上分区是横着滑的一条：让选中的那一项滑到看得见的地方。
+  const navRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const bar = navRef.current, on = bar?.querySelector<HTMLElement>(".on");
+    if (bar && on) bar.scrollLeft += on.getBoundingClientRect().left - bar.getBoundingClientRect().left - (bar.clientWidth - on.offsetWidth) / 2;
+  }, [tab]);
   const [notifyVersion, setNotifyVersion] = useState(0);
   const bumpNotify = useCallback(() => setNotifyVersion((v) => v + 1), []);
 
@@ -59,7 +65,7 @@ export function SettingsPage() {
       <div className="topbar"><h1>{t("设置")}</h1></div>
       <div className="content">
         <div className="page narrow settings-layout">
-          <nav className="settings-nav" aria-label={t("设置分区")}>
+          <nav className="settings-nav" ref={navRef} aria-label={t("设置分区")}>
             {sections.map((x) => (
               <button key={x.key} className={tab === x.key ? "on" : ""} aria-current={tab === x.key ? "page" : undefined}
                 onClick={() => setSp(x.key === "general" ? {} : { tab: x.key }, { replace: true })}><x.icon />{t(x.label)}</button>

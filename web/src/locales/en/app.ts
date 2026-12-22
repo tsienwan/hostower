@@ -22,7 +22,7 @@ const dict: Record<string, string> = {
   "已运行 {time}": "Up {time}",
   "所有者": "Owner",
   "退出登录": "Sign out",
-  "全部执行已暂停。": "All runs are paused.",
+  "全部执行已暂停。": "All runs are paused. ",
   "新的操作、审批和指标采样都已停止，直到所有者在“设置”里恢复。": " New operations, approvals and metric sampling are stopped until the owner resumes them in Settings.",
   "开发模式": "Dev mode",
   "：主机是模拟的，当前会话用启动令牌登录、未经 Passkey。": ": hosts are simulated, and this session signed in with the boot token instead of a Passkey. ",

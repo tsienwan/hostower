@@ -64,7 +64,7 @@ const dict: Record<string, string> = {
   "默认停掉并移除容器，数据目录留在主机上（~/.hostower/apps/<实例名>），以后用同样的实例名重新安装就能接着用。": "By default the containers are stopped and removed, and the data directory stays on the host (~/.hostower/apps/<instance>); reinstalling with the same instance name picks it up again.",
   "移除命令和 npm 包，工具自己的配置（比如家目录里的登录信息）不动。": "Removes the command and the npm package; the tool's own configuration (such as login data in the home directory) is left alone.",
   "连数据一起删除（不可恢复，是高危操作）": "Also delete the data (irreversible, high-risk)",
-  "还在用默认用户名 {name}。": "Still using the default user name {name}.",
+  "还在用默认用户名 {name}。": "Still using the default user name {name}. ",
   "改成别人猜不到的名字，暴力破解就要同时猜对用户名和密码。": "Change it to something hard to guess, so brute-force attempts must guess both the user name and the password.",
   "默认用户名，建议修改": "Default name, change recommended",
   "自动发起更新": "Auto-request updates",

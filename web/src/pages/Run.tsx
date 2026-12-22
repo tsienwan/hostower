@@ -5,7 +5,7 @@ import { api, type Preview, type Req } from "../api";
 import { fail, useStore } from "../store";
 import { PreviewPanel, StrategyFields, TargetPicker, type StrategyValue } from "../shared";
 import { TargetIcon, ago, useDebounced } from "../ui";
-import { useT } from "../i18n";
+import { ts, useT } from "../i18n";
 import { afterSubmit } from "../quick";
 
 /** 带到执行页的内容：放在导航状态里，不进地址栏（命令不该留在浏览历史和访问日志里）。 */
@@ -137,7 +137,7 @@ export function Run() {
                     <TargetIcon state={r.targets.find((x) => x.state === "failed" || x.state === "error")?.state ?? r.targets[0].state} />
                     <span className="mono ellipsis">{r.targets[0].command}</span>
                     <span className="when">{ago(r.createdAt)}</span>
-                    <span className="on-hosts ellipsis">{r.targets.map((x) => x.host).join(", ")}{r.intent ? " · " + r.intent : ""}</span>
+                    <span className="on-hosts ellipsis">{r.targets.map((x) => x.host).join(", ")}{r.intent ? " · " + ts(r.intent) : ""}</span>
                   </button>
                 ))}
               </div>

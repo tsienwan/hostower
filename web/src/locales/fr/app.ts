@@ -22,7 +22,7 @@ const dict: Record<string, string> = {
   "已运行 {time}": "En service depuis {time}",
   "所有者": "Propriétaire",
   "退出登录": "Se déconnecter",
-  "全部执行已暂停。": "Toutes les exécutions sont suspendues.",
+  "全部执行已暂停。": "Toutes les exécutions sont suspendues. ",
   "新的操作、审批和指标采样都已停止，直到所有者在“设置”里恢复。": " Les nouvelles opérations, les approbations et l'échantillonnage des métriques sont arrêtés jusqu'à ce que le propriétaire les reprenne dans Paramètres.",
   "开发模式": "Mode développement",
   "：主机是模拟的，当前会话用启动令牌登录、未经 Passkey。": " : les hôtes sont simulés, et cette session s'est connectée avec le jeton de démarrage au lieu d'une Passkey. ",

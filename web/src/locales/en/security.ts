@@ -41,7 +41,7 @@ const dict: Record<string, string> = {
   "新密码": "New password",
   "显示": "Show",
   "未开启": "Not enabled",
-  "正在使用初始密码。": "You are using the initial password.",
+  "正在使用初始密码。": "You are using the initial password. ",
   "正在用初始密码。": "Using the initial password.",
   "没有可用的登录方式。在塔台所在的服务器上运行 hostower auth reset-password，会生成新密码并打开密码登录。": "No sign-in method is available. On the server running the tower, run hostower auth reset-password to generate a new password and turn on password sign-in.",
   "没有设置。": "Not set.",
@@ -94,7 +94,7 @@ const dict: Record<string, string> = {
   "小写字母开头，3 到 32 个字符，只能用小写字母、数字、点、下划线和连字符。下次用密码登录时用新名字。": "Start with a lowercase letter, 3 to 32 characters, using only lowercase letters, digits, dots, underscores and hyphens. Use the new name next time you sign in with a password.",
   "用户名已改成 {name}": "Username changed to {name}",
   "面板已经升级，这个页面还是旧版本的。":
-    "The panel has been upgraded, but this page is still the old version.",
+    "The panel has been upgraded, but this page is still the old version. ",
   "刷新后才能看到新版本的界面。":
     "Refresh to see the new interface.",
   "刷新页面":

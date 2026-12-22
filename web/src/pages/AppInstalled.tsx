@@ -200,7 +200,7 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
                             </div>
                           </div>
                         </td>
-                        <td className="mono">{r.host}</td>
+                        <td className="mono" style={{ whiteSpace: "nowrap" }}>{r.host}</td>
                         <td>
                           <span className="mono">{r.version}</span>
                           {r.tags && Object.keys(r.tags).length > 0 && <span className="muted mono" title={t("按上游的新版本换过镜像标签；目录收录更新的版本后会回到按目录更新。")}> · {Object.values(r.tags).join(", ")}</span>}

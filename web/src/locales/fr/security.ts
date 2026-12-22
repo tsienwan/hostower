@@ -41,7 +41,7 @@ const dict: Record<string, string> = {
   "新密码": "Nouveau mot de passe",
   "显示": "Afficher",
   "未开启": "Non activée",
-  "正在使用初始密码。": "Vous utilisez le mot de passe initial.",
+  "正在使用初始密码。": "Vous utilisez le mot de passe initial. ",
   "正在用初始密码。": "Mot de passe initial en cours d'utilisation.",
   "没有可用的登录方式。在塔台所在的服务器上运行 hostower auth reset-password，会生成新密码并打开密码登录。": "Aucune méthode de connexion disponible. Sur le serveur qui héberge la tour, exécutez hostower auth reset-password : un nouveau mot de passe sera généré et la connexion par mot de passe activée.",
   "没有设置。": "Non défini.",
@@ -94,7 +94,7 @@ const dict: Record<string, string> = {
   "小写字母开头，3 到 32 个字符，只能用小写字母、数字、点、下划线和连字符。下次用密码登录时用新名字。": "Commence par une minuscule, 3 à 32 caractères : minuscules, chiffres, points, tirets bas et tirets uniquement. Utilisez le nouveau nom à la prochaine connexion par mot de passe.",
   "用户名已改成 {name}": "Nom d’utilisateur changé en {name}",
   "面板已经升级，这个页面还是旧版本的。":
-    "Le panneau a été mis à jour, mais cette page est encore l’ancienne version.",
+    "Le panneau a été mis à jour, mais cette page est encore l’ancienne version. ",
   "刷新后才能看到新版本的界面。":
     "Actualisez pour voir la nouvelle interface.",
   "刷新页面":

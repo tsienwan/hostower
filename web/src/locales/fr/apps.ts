@@ -64,7 +64,7 @@ const dict: Record<string, string> = {
   "默认停掉并移除容器，数据目录留在主机上（~/.hostower/apps/<实例名>），以后用同样的实例名重新安装就能接着用。": "Par défaut, les conteneurs sont arrêtés et supprimés, et le répertoire de données reste sur l’hôte (~/.hostower/apps/<instance>) ; réinstaller avec le même nom le réutilise.",
   "移除命令和 npm 包，工具自己的配置（比如家目录里的登录信息）不动。": "Supprime la commande et le paquet npm ; la configuration propre de l’outil (comme les identifiants dans le répertoire personnel) n’est pas touchée.",
   "连数据一起删除（不可恢复，是高危操作）": "Supprimer aussi les données (irréversible, à haut risque)",
-  "还在用默认用户名 {name}。": "Le nom d’utilisateur par défaut {name} est toujours utilisé.",
+  "还在用默认用户名 {name}。": "Le nom d’utilisateur par défaut {name} est toujours utilisé. ",
   "改成别人猜不到的名字，暴力破解就要同时猜对用户名和密码。": "Choisissez un nom difficile à deviner : une attaque par force brute devra trouver le nom et le mot de passe.",
   "默认用户名，建议修改": "Nom par défaut, à changer",
   "自动发起更新": "Demander les mises à jour automatiquement",
