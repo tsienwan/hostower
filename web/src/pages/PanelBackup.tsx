@@ -60,7 +60,7 @@ export function PanelBackupSettings() {
                 <Archive />
                 <span className="num ellipsis" title={f.name}>{stamp(f.at)}{!f.auto && <span className="muted"> · {t("命令行做的")}</span>}</span>
                 <span className="muted num">{bytes(f.bytes)}</span>
-                <span className="muted">{ago(f.at)}</span>
+                <span className="muted hide-sm">{ago(f.at)}</span>
               </div>
             ))}
           </div>
