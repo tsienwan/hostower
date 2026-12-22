@@ -347,6 +347,16 @@ CREATE TABLE host_maintenance (
 	auto  INTEGER NOT NULL DEFAULT 0
 );
 `,
+	// v29：网站检查。表里是关掉了检查的站点；已有的通知渠道加上“网站打不开”“网站恢复正常”两个新事件。
+	`
+CREATE TABLE site_checks_off (
+	host    TEXT NOT NULL,
+	address TEXT NOT NULL,
+	PRIMARY KEY (host, address)
+) WITHOUT ROWID;
+UPDATE notify_channels SET body = json_insert(json_insert(body, '$.events[#]', 'site.down'), '$.events[#]', 'site.up')
+WHERE json_type(body, '$.events') = 'array';
+`,
 }
 
 // SchemaVersion 是当前代码认识的结构版本。

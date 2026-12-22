@@ -59,7 +59,9 @@ func (s *Server) detect(ctx context.Context, a kernel.Actor, name string) (inven
 	if err != nil {
 		return h, netcfg.Status{}, err
 	}
-	return h, netcfg.Parse(out, sshPortOf(h)), nil
+	st := netcfg.Parse(out, sshPortOf(h))
+	s.sites.remember(name, st, time.Now())
+	return h, st, nil
 }
 
 func (s *Server) hostNetwork(w http.ResponseWriter, r *http.Request) {
@@ -68,7 +70,7 @@ func (s *Server) hostNetwork(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	writeJSON(w, 200, map[string]any{"status": st, "keep": s.keepPorts(h, st)})
+	writeJSON(w, 200, map[string]any{"status": st, "keep": s.keepPorts(h, st), "siteWatch": s.siteWatchOn(), "siteChecks": s.siteChecks(r.Context(), h.Name)})
 }
 
 // hostLogins 是主机详情页的“登录记录”：现在谁登录着、最近的登录、sshd 日志里的失败记录。只读查询（L0）。

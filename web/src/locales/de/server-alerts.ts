@@ -15,6 +15,11 @@ const dict: Record<string, string> = {
   "提前结束维护": "Wartung vorzeitig beendet",
   "主机进入维护，期间不发它的离线、资源、应用、证书、站点通知": "Host in Wartung; seine Offline-, Ressourcen-, App-, Zertifikats- und Site-Meldungen ruhen",
   "经面板重启": "Neustart über das Panel",
+  "关掉的网站检查": "Websites mit abgeschalteter Prüfung",
+  "你的角色不能改网站检查": "Ihre Rolle darf die Website-Prüfung nicht ändern",
+  "这台主机上没有这个站点": "Diese Website gibt es auf dem Host nicht",
+  "不再检查这个网站能不能打开": "Diese Website wird nicht mehr geprüft",
+  "恢复检查这个网站能不能打开": "Diese Website wird wieder geprüft",
 };
 
 export default dict;

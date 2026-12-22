@@ -415,6 +415,7 @@ export const api = {
   appAction: (b: AppActionBody) => call<AppPlanResult>("POST", "/apps/action", b),
   hostLogins: (host: string) => call<HostLogins>("GET", `/hosts/${encodeURIComponent(host)}/logins`),
   hostNetwork: (host: string) => call<NetworkView>("GET", `/hosts/${encodeURIComponent(host)}/network`),
+  setSiteCheck: (host: string, address: string, on: boolean) => call("PUT", `/hosts/${encodeURIComponent(host)}/site-check`, { address, on }),
   hostPing: (host: string, b: { hide: boolean; preview?: boolean }) => call<AppPlanResult>("POST", `/hosts/${encodeURIComponent(host)}/ping`, b),
   hostSSHCert: (host: string) => call<SSHCertStatus>("GET", `/hosts/${encodeURIComponent(host)}/sshcert`),
   hostSSHCertAction: (host: string, b: { action: SSHCertAction; preview?: boolean }) => call<AppPlanResult>("POST", `/hosts/${encodeURIComponent(host)}/sshcert`, b),
@@ -831,7 +832,12 @@ export interface NetworkView {
     docker: { container: string; port: number; proto: string }[];
   };
   keep: NetPort[];
+  /** 有通知渠道订阅“网站打不开”，后台才检查站点能不能打开。siteChecks 的键是站点地址，地址是 IP 的不在里面。 */
+  siteWatch: boolean;
+  siteChecks: Record<string, SiteCheck>;
 }
+/** 一个站点上次检查的结果。at 是 0 表示还没检查过；problem 为空是能打开，private 是域名指向内网、没有检查。 */
+export interface SiteCheck { at: number; problem?: "connect" | "cert" | "http" | "private"; code?: number; ms?: number; error?: string; off?: boolean }
 
 /** 审计外发的设置和现状。 */
 export interface AuditForwardView { kind: "" | "syslog" | "webhook" | string; proto: string; addr: string; url: string; hasToken: boolean; pending: number; lastOk: string; lastError: string; lastErrorAt: string }

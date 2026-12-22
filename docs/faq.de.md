@@ -758,6 +758,12 @@ Apps auf einem Host, der offline ist, werden nicht geprüft; dafür gibt es eine
 
 Meldungen gehen an Kanäle, die „App gestört“ und „App wieder normal“ abonniert haben. Bestehende Kanäle erhalten beide Häkchen beim Upgrade automatisch; ohne abonnierten Kanal findet keine Prüfung statt. Gelesen wird nur der Zustand der Container, nie Logs oder App-Daten.
 
+### Werde ich benachrichtigt, wenn eine Website nicht erreichbar ist?
+
+Ja. Alle 5 Minuten öffnet das Panel die Startseite der Caddy- und Nginx-Sites auf der Seite „Netzwerk“ wie ein gewöhnlicher Besucher. Ist eine Website zweimal in Folge (etwa 10 Minuten) nicht erreichbar, hat sie ein falsches Zertifikat oder liefert sie 5xx (etwa 502), erhalten Sie „Website nicht erreichbar“ und danach „Website wieder erreichbar“. 4xx gilt als in Ordnung, weil viele Websites zuerst eine Anmeldung verlangen. Das letzte Ergebnis und die Antwortzeit stehen unter der Adresse der Website.
+
+Nicht geprüft werden Websites auf einer IP-Adresse, Domains, die auf eine private Adresse zeigen, Hosts, die offline sind, und Websites, deren Prüfung Sie abgeschaltet haben (das Herz in der Zeile der Website). Die Anfrage enthält keine Zugangsdaten, und der Seiteninhalt wird nicht gelesen. Beim Aktualisieren werden beide Meldungen in vorhandenen Kanälen automatisch angehakt; ohne abonnierten Kanal wird nichts geprüft.
+
 ### Wie bringe ich die Metriken nach Prometheus oder Grafana?
 
 Gehen Sie zu Einstellungen → Sicherheit → Metrik-Endpunkt und klicken Sie auf Ausstellen (zuvor bestätigen Sie Ihre Identität). Übertragen Sie dann das Token und die darunter angezeigte Konfiguration in die Konfigurationsdatei von Prometheus. Das Token wird nur einmal angezeigt; bei Verlust stellen Sie es neu aus, das alte funktioniert dann sofort nicht mehr.

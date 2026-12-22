@@ -49,6 +49,47 @@ type appTrack struct {
 	since     time.Time
 }
 
+// healthChange 是一次检查之后要不要说话。
+type healthChange int
+
+const (
+	noChange healthChange = iota
+	wentBad               // 连续两次有问题，该通知了
+	wentGood              // 通知过以后恢复正常
+)
+
+// healthLocked 按“连续两次有问题才通知、恢复了再说一声”记下一次检查的结果，返回这次要不要通知和问题是什么时候开始的。
+// 应用和网站共用。维护中不计数，也不说恢复：结束以后的检查照常判断（通知过的留着标记，好了再说一声）。
+func (h *Hub) healthLocked(states map[string]*appTrack, key, host string, bad bool) (healthChange, time.Time) {
+	t := states[key]
+	if t == nil {
+		t = &appTrack{}
+		states[key] = t
+	}
+	if h.inMaintLocked(host, time.Now()) {
+		if !t.announced {
+			delete(states, key)
+		}
+		return noChange, time.Time{}
+	}
+	if !bad {
+		delete(states, key)
+		if t.announced {
+			return wentGood, t.since
+		}
+		return noChange, time.Time{}
+	}
+	if t.bad == 0 {
+		t.since = time.Now()
+	}
+	t.bad++
+	if t.announced || t.bad < appBadAfter {
+		return noChange, t.since
+	}
+	t.announced = true
+	return wentBad, t.since
+}
+
 // AppHealth 记下一次检查的结果，到了该通知的时候发通知。
 func (h *Hub) AppHealth(c AppCheck) {
 	h.mu.Lock()
@@ -56,41 +97,18 @@ func (h *Hub) AppHealth(c AppCheck) {
 	if h.appState == nil {
 		h.appState = map[string]*appTrack{}
 	}
-	key := c.Host + "/" + c.Instance
-	t := h.appState[key]
-	if t == nil {
-		t = &appTrack{}
-		h.appState[key] = t
-	}
-	// 维护中不计数，也不说恢复：结束以后的检查照常判断（通知过的留着标记，好了再说一声）。
-	if h.inMaintLocked(c.Host, time.Now()) {
-		if !t.announced {
-			delete(h.appState, key)
-		}
-		return
-	}
 	link := "/apps?tab=installed&host=" + c.Host
-	if c.Problem == "" {
-		if t.announced {
-			h.queueLocked(Message{Event: "app.recovered", Severity: OK, Link: link,
-				Title:  i18n.Tx("应用恢复正常：{app}（{host}）", "app", c.Title, "host", c.Host),
-				Fields: []Field{f(i18n.Tx("主机"), c.Host), f(i18n.Tx("实例"), c.Instance)}})
-		}
-		delete(h.appState, key)
-		return
+	switch change, since := h.healthLocked(h.appState, c.Host+"/"+c.Instance, c.Host, c.Problem != ""); change {
+	case wentGood:
+		h.queueLocked(Message{Event: "app.recovered", Severity: OK, Link: link,
+			Title:  i18n.Tx("应用恢复正常：{app}（{host}）", "app", c.Title, "host", c.Host),
+			Fields: []Field{f(i18n.Tx("主机"), c.Host), f(i18n.Tx("实例"), c.Instance)}})
+	case wentBad:
+		h.queueLocked(Message{Event: "app.down", Severity: Crit, Link: link,
+			Title: appTitle(c.Problem, c.Title, c.Host),
+			Fields: []Field{f(i18n.Tx("主机"), c.Host), f(i18n.Tx("实例"), c.Instance),
+				f(i18n.Tx("容器"), clip(c.Detail, 300)), f(i18n.Tx("发现时间"), since.Format("2006-01-02 15:04:05"))}})
 	}
-	if t.bad == 0 {
-		t.since = time.Now()
-	}
-	t.bad++
-	if t.announced || t.bad < appBadAfter {
-		return
-	}
-	t.announced = true
-	h.queueLocked(Message{Event: "app.down", Severity: Crit, Link: link,
-		Title: appTitle(c.Problem, c.Title, c.Host),
-		Fields: []Field{f(i18n.Tx("主机"), c.Host), f(i18n.Tx("实例"), c.Instance),
-			f(i18n.Tx("容器"), clip(c.Detail, 300)), f(i18n.Tx("发现时间"), t.since.Format("2006-01-02 15:04:05"))}})
 }
 
 // AppPause 表示这个实例眼下有人在动它（启停、更新、改设置）：清掉计数，不当成故障。
@@ -106,10 +124,15 @@ func (h *Hub) AppPause(host, instance string) {
 func (h *Hub) AppsSeen(host string, instances map[string]bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	forgetGone(h.appState, host, instances)
+}
+
+// forgetGone 丢掉一台主机上已经不在 seen 里的记录。
+func forgetGone(states map[string]*appTrack, host string, seen map[string]bool) {
 	prefix := host + "/"
-	for key := range h.appState {
-		if len(key) > len(prefix) && key[:len(prefix)] == prefix && !instances[key[len(prefix):]] {
-			delete(h.appState, key)
+	for key := range states {
+		if len(key) > len(prefix) && key[:len(prefix)] == prefix && !seen[key[len(prefix):]] {
+			delete(states, key)
 		}
 	}
 }

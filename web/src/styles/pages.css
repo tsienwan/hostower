@@ -602,3 +602,8 @@
 .bak-opts .hint { padding-left: 23px; }
 .bak-sched { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 @media (max-width: 560px) { .bak-sched { grid-template-columns: repeat(2, minmax(0, 1fr)); } .bak-sched > :first-child { grid-column: 1 / -1; } }
+
+/* 站点表里地址下面的一行：网站检查的结果 */
+.site-table td:nth-child(-n + 2) { white-space: nowrap; }
+.site-check { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-family: var(--sans); font-size: 12px; white-space: nowrap; }
+.site-check-err { max-width: 260px; overflow: hidden; text-overflow: ellipsis; }

@@ -758,6 +758,12 @@ Les applications d'un hôte hors ligne ne sont pas contrôlées ; la mise hors l
 
 Les notifications vont aux canaux abonnés à « Application en panne » et « Application rétablie ». Les canaux existants sont cochés automatiquement lors de la mise à jour ; si aucun canal n'est abonné, le contrôle n'a pas lieu. Il ne lit que l'état des conteneurs, jamais les journaux ni les données des applications.
 
+### Suis-je prévenu quand un site ne s'ouvre plus ?
+
+Oui. Toutes les 5 minutes, le panneau ouvre la page d'accueil des sites Caddy et Nginx de la page « Réseau » comme un visiteur ordinaire. Si un site est injoignable, a un mauvais certificat ou renvoie 5xx (502 par exemple) deux fois de suite (environ 10 minutes), vous recevez « Site inaccessible », puis « Site rétabli » quand il revient. Les réponses 4xx sont considérées comme normales, car beaucoup de sites demandent d'abord une connexion. Le dernier résultat et le temps de réponse s'affichent sous l'adresse du site.
+
+Ne sont pas vérifiés : les sites sur une adresse IP, les domaines qui pointent vers une adresse privée, les hôtes hors ligne et les sites dont vous avez coupé la vérification (le bouton en forme de cœur sur la ligne du site). La requête ne porte aucun identifiant et le contenu de la page n'est pas lu. Lors de la mise à jour, ces deux notifications sont cochées automatiquement sur les canaux existants ; si aucun canal n'y est abonné, rien n'est vérifié.
+
 ### Comment envoyer les métriques vers Prometheus ou Grafana ?
 
 Allez dans Paramètres → Sécurité → Point d'accès aux métriques et cliquez sur Émettre (après avoir vérifié votre identité), puis copiez le jeton et la configuration affichée en dessous dans le fichier de configuration de Prometheus. Le jeton n'est affiché qu'une fois ; en cas de perte, réémettez-le : l'ancien cesse aussitôt de fonctionner.

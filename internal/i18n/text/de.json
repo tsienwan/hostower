@@ -104,5 +104,15 @@
   "容器": "Container",
   "发现时间": "Festgestellt am",
   "免打扰时段里的 {n} 条通知": "{n} Benachrichtigungen aus der Ruhezeit",
-  "更早的 {n} 条没有列出": "{n} ältere nicht aufgeführt"
+  "更早的 {n} 条没有列出": "{n} ältere nicht aufgeführt",
+  "网站返回 {code}：{site}（{host}）": "Website liefert {code}: {site} ({host})",
+  "网站证书有问题：{site}（{host}）": "Zertifikatsproblem der Website: {site} ({host})",
+  "网站打不开：{site}（{host}）": "Website nicht erreichbar: {site} ({host})",
+  "{n} 个网站打不开（{host}）": "{n} Websites nicht erreichbar ({host})",
+  "网站恢复正常：{site}（{host}）": "Website wieder erreichbar: {site} ({host})",
+  "{n} 个网站恢复正常（{host}）": "{n} Websites wieder erreichbar ({host})",
+  "网站": "Website",
+  "网址": "URL",
+  "另外还有": "Weitere",
+  "没有程序在监听": "Kein Programm lauscht auf"
 }

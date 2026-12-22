@@ -32,6 +32,8 @@ var Events = []Event{
 	{"cert.expiring", "host", true},
 	{"app.down", "host", true},
 	{"app.recovered", "host", true},
+	{"site.down", "host", true},
+	{"site.up", "host", true},
 	{"auth.failed", "security", true},
 	{"terminal.opened", "security", false},
 	{"system.paused", "security", true},

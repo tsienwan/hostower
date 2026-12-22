@@ -115,7 +115,8 @@ type Server struct {
 	// appModels 查公开的模型目录（配置 AI 工具时的模型候选）。
 	appModels *apps.ModelCatalog
 	appAuto   *appAuto
-	agentAuto *appAuto // 增强采集程序的自动更新：沿用应用自动更新的“发起过什么”记录
+	sites     siteWatch // 网站检查：要检查哪些站点、上次的结果
+	agentAuto *appAuto  // 增强采集程序的自动更新：沿用应用自动更新的“发起过什么”记录
 }
 
 const cookieName = "hostower_session"
@@ -328,6 +329,7 @@ func (s *Server) Handler() http.Handler {
 	priv("POST /api/v1/notify/{id}/test", s.notifyTest)
 	priv("GET /api/v1/alert-lines", s.alertLines)
 	priv("PUT /api/v1/alert-lines", s.alertLines)
+	priv("PUT /api/v1/hosts/{name}/site-check", s.siteCheckSwitch)
 	priv("PUT /api/v1/hosts/{name}/maintenance", s.hostMaintenance)
 	priv("DELETE /api/v1/hosts/{name}/maintenance", s.hostMaintenance)
 	priv("GET /api/v1/chatbot", s.chatGet)

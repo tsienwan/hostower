@@ -15,6 +15,11 @@ const dict: Record<string, string> = {
   "提前结束维护": "Maintenance ended early",
   "主机进入维护，期间不发它的离线、资源、应用、证书、站点通知": "Host in maintenance; its offline, resource, app, certificate and site notifications are held back",
   "经面板重启": "Reboot from the panel",
+  "关掉的网站检查": "Sites with checks turned off",
+  "你的角色不能改网站检查": "Your role cannot change site checks",
+  "这台主机上没有这个站点": "This host has no such site",
+  "不再检查这个网站能不能打开": "Stopped checking whether this site opens",
+  "恢复检查这个网站能不能打开": "Checking whether this site opens again",
 };
 
 export default dict;

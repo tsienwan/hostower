@@ -15,6 +15,11 @@ const dict: Record<string, string> = {
   "提前结束维护": "Maintenance terminée plus tôt",
   "主机进入维护，期间不发它的离线、资源、应用、证书、站点通知": "Hôte en maintenance ; ses notifications hors ligne, ressources, application, certificat et site sont suspendues",
   "经面板重启": "Redémarrage depuis le panneau",
+  "关掉的网站检查": "Sites dont la vérification est coupée",
+  "你的角色不能改网站检查": "Votre rôle ne permet pas de modifier la vérification des sites",
+  "这台主机上没有这个站点": "Cet hôte n'a pas ce site",
+  "不再检查这个网站能不能打开": "Ce site n'est plus vérifié",
+  "恢复检查这个网站能不能打开": "La vérification de ce site reprend",
 };
 
 export default dict;

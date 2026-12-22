@@ -758,6 +758,12 @@ Apps on an offline host are not checked; going offline has its own notification.
 
 Notifications go to channels subscribed to "App not healthy" and "App back to normal". Existing channels get both ticked on upgrade; when no channel subscribes, the check does not run. It only reads container states, never logs or app data.
 
+### Will I be notified when a website is down?
+
+Yes. Every 5 minutes the panel opens the home page of the Caddy and Nginx sites on the "Network" page like an ordinary visitor. If a site cannot be reached, has a bad certificate or returns 5xx (such as 502) twice in a row (about 10 minutes), you get "Site down", and "Site back up" once it recovers. 4xx answers count as fine, because many sites ask you to sign in first. The last result and response time are shown under the site's address.
+
+Not checked: sites on a bare IP address, domains that point to a private address, hosts that are offline, and sites whose check you turned off (the heart button in the site's row). The request carries no credentials and the page content is not read. When you upgrade, existing channels get both notifications ticked automatically; if no channel subscribes, nothing is checked.
+
 ### How do I feed the metrics into Prometheus or Grafana?
 
 Go to Settings → Security → Metrics endpoint and click Issue (you verify your identity first), then copy the token and the configuration shown below it into your Prometheus configuration file. The token is shown only once; if you lose it, reissue it and the old one stops working at once.

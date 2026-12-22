@@ -108,7 +108,8 @@ type Hub struct {
 	// resState 是资源告警（磁盘、内存、CPU）的跟踪状态，键是“主机|种类”。
 	resState map[string]*resTrack
 	// appState 是应用健康的跟踪状态，键是“主机/实例”（见 apphealth.go）。
-	appState map[string]*appTrack
+	appState  map[string]*appTrack
+	siteState map[string]*appTrack // 站点的“连续几次打不开”，键是 主机/地址
 	// lines 是告警线（见 lines.go）。
 	lines AlertLines
 	// heldNext 是免打扰摘要发送失败后，下次再试的时间（渠道 → 时间）。只有 worker 用。

@@ -21,6 +21,7 @@ var hostTables = []struct{ table, label string }{
 	{"traffic_alerts", "流量提醒记录"},
 	{"resource_alerts", "资源提醒记录"},
 	{"cert_alerts", "证书提醒记录"},
+	{"site_checks_off", "关掉的网站检查"},
 	{"metrics", "监控历史"},
 	{"speedtests", "测速结果"},
 }
@@ -52,6 +53,10 @@ func (s *Server) forgetHost(ctx context.Context, host string) []string {
 		if n, _ := res.RowsAffected(); n > 0 {
 			cleared = append(cleared, t.label)
 		}
+	}
+	s.sites.forget(host)
+	if s.Notify != nil {
+		s.Notify.SitesSeen(host, nil)
 	}
 	// 单独设过的告警线，和没到时间的维护。
 	if s.Notify != nil {

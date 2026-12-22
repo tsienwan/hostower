@@ -15,6 +15,7 @@ import { F2BDialog, LogDialog } from "./NetFail2ban";
 import { AllowDialog, PingDialog, SetupDialog } from "./NetFirewall";
 import { PlanDialog, ReqLink, TLSBadge, activeReq, kindLabel, portText, span } from "./NetShared";
 import { SiteDialog, SiteGuide } from "./NetSite";
+import { SiteCheckButton, SiteCheckHint, SiteCheckLine } from "./SiteCheck";
 import { SSHCertCard } from "./SSHCert";
 
 export function NetworkPanel({ host }: { host: string }) {
@@ -158,7 +159,7 @@ export function NetworkPanel({ host }: { host: string }) {
           {(st.caddy.installed || st.nginx.installed) && !webOpen && <div className="note warn"><TriangleAlert /><span>{t("防火墙没有放行 80 和 443：申请证书和对外提供 HTTPS 都要用到它们。")}</span></div>}
           {st.sites.length === 0 ? ((st.caddy.installed || st.nginx.installed) && <Empty icon={<Globe />} title={t("还没有 Hostower 添加的站点")} />) : (
             <div className="table-wrap">
-              <table className="table">
+              <table className="table site-table">
                 <thead><tr><th>{t("地址")}</th><th>{t("类型")}</th><th>{t("目标")}</th><th>HTTPS</th><th className="act">{t("操作")}</th></tr></thead>
                 <tbody>
                   {st.sites.map((s) => {
@@ -168,18 +169,22 @@ export function NetworkPanel({ host }: { host: string }) {
                     const holder = s.tls !== "http" && m && !/^[\d.]+$/.test(m[1]) && m[2] !== "443"
                       ? st.listen.find((l) => l.port === 443 && l.proc && l.proc !== s.server)?.proc : undefined;
                     const front = holder && !st.sites.some((x) => x.server === holder) ? holder : undefined;
+                    const check = data.siteWatch ? data.siteChecks[s.address] : undefined;
                     const href = `${s.tls === "http" ? "http" : "https"}://${front ? m![1] : s.address}`;
                     return (
                     <tr key={s.address}>
                       <td className="mono"><a href={href} target="_blank" rel="noreferrer noopener" style={{ color: "var(--accent)" }}
                         title={front ? t("443 端口由 {proc} 占用，按域名转到这个站点，所以从 {url} 打开", { proc: front, url: href }) : undefined}>{s.address} <ExternalLink size={12} /></a>
-                        {st.caddy.installed && st.nginx.installed && <span className="muted" style={{ marginLeft: 6, fontSize: 12 }}>{s.server === "nginx" ? "Nginx" : "Caddy"}</span>}</td>
+                        {st.caddy.installed && st.nginx.installed && <span className="muted" style={{ marginLeft: 6, fontSize: 12 }}>{s.server === "nginx" ? "Nginx" : "Caddy"}</span>}
+                        {check && <SiteCheckLine check={check} />}</td>
                       <td>{kindLabel(t, s.kind)}</td>
                       <td className="mono">{s.target}{s.down && <span className="badge warn" style={{ marginLeft: 6 }}
                         title={t("这台主机上没有程序在 {addr} 监听，打开这个站点会显示 502。常见原因：应用停了，或者改过监听地址或端口（比如改成只听隧道地址）。点“修改站点”把转发目标改到应用现在监听的地址。容器关掉了 userland-proxy 时这里可能误报。", { addr: s.target })}>
                         <TriangleAlert />{t("没有程序在监听")}</span>}</td>
                       <td><TLSBadge site={s} />{s.auth && <span className="badge ok" style={{ marginLeft: 6 }} title={t("先经统一登录（Authelia {addr}）", { addr: s.auth })}><ShieldCheck />{t("需要登录")}</span>}</td>
                       <td className="act">
+                        {check && <SiteCheckButton host={host} address={s.address} check={check}
+                          onChange={(c) => setData((d) => d && remember("net:" + host, { ...d, siteChecks: { ...d.siteChecks, [s.address]: c } }))} />}
                         <button className="btn ghost icon sm" title={t("修改站点")} aria-label={t("修改站点")} disabled={!canRoot} onClick={() => setDialog({ editSite: s })}><Pencil /></button>
                         <button className="btn ghost icon sm" title={t("看日志")} aria-label={t("看日志")} onClick={() => setDialog({ log: s.address })}><FileText /></button>
                         <button className="btn ghost icon sm" title={t("撤下站点")} aria-label={t("撤下站点")} onClick={() => setDialog({ unsite: s.address })}><Trash2 /></button>
@@ -192,6 +197,7 @@ export function NetworkPanel({ host }: { host: string }) {
             </div>
           )}
           <p className="hint" style={{ marginBottom: 0 }}>{t("这里只列出 Hostower 添加的站点（/etc/caddy/sites.d、/etc/nginx/conf.d/hostower-*.conf）；主机上原有的站点不受影响。")}</p>
+          {st.sites.length > 0 && <SiteCheckHint on={data.siteWatch} />}
           {(st.caddy.installed || st.nginx.installed || st.caddy.installable) && <SiteGuide nginx={st.nginx.installed} />}
         </div>
       </div>
