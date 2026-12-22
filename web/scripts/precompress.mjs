@@ -45,6 +45,10 @@ export function precompress() {
         br += Math.min(b.length, raw.length);
         gz += Math.min(g.length, raw.length);
       }));
+      // assets 里的文件名带内容摘要，每次构建都是新名字：删掉不属于这次构建的，不然会一直积下去、一起嵌进程序里。
+      const keep = new Set(names.flatMap((n) => [n, n + ".br", n + ".gz"]).map((n) => n.split("\\").join("/")));
+      const assets = join(dir, "assets");
+      if (existsSync(assets)) for (const f of await readdir(assets)) if (!keep.has("assets/" + f)) await rm(join(assets, f), { force: true });
       const kb = (x) => Math.round(x / 1024) + " KB";
       console.log(`预压缩 ${count} 个文件：${kb(before)} → Brotli ${kb(br)}，gzip ${kb(gz)}`);
     },
