@@ -412,6 +412,56 @@ func TestLumiboxOptionalParams(t *testing.T) {
 	}
 }
 
+// Aleph：口令只以变量引用出现，由 Hostower 负责更新；对外地址不填时不带参数（只认本机地址），上手指南跟着变。
+func TestAlephParams(t *testing.T) {
+	a, ok := catalog(t).Get("aleph")
+	if !ok {
+		t.Fatal("目录里没有 aleph")
+	}
+	v, err := a.Values(nil)
+	if err != nil || v["public_url"] != "" {
+		t.Fatalf("默认值不对：%v %v", v, err)
+	}
+	if _, err := a.PlanInstall("aleph", v, nil, ""); err == nil {
+		t.Error("没选加密口令应被拒绝")
+	}
+	in, err := a.PlanInstall("aleph", v, map[string]string{"key": "aleph-key"}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range []string{"ALEPH_KEY: ${ALEPH_KEY}", "ALEPH_MANAGED_BY: hostower", `"127.0.0.1:8660:8660"`, "- data:/data", "read_only: true", "cap_drop: [ALL]", "no-new-privileges:true", "/tmp:size=64m", `user: "65534:65534"`} {
+		if !strings.Contains(in.Compose, w) {
+			t.Errorf("缺少 %q：\n%s", w, in.Compose)
+		}
+	}
+	if strings.Contains(in.Compose, "public-url") {
+		t.Errorf("不填对外地址时不该带 -public-url：\n%s", in.Compose)
+	}
+	if in.Secrets["ALEPH_KEY"] != "aleph-key" || !strings.Contains(in.Command, "cat > .env") || strings.Contains(in.Command, "aleph-key") {
+		t.Errorf("口令要从标准输入写进 .env，命令里不出现：%v\n%s", in.Secrets, in.Command)
+	}
+	v, err = a.Values(map[string]string{"public_url": "https://aleph.example.com"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := a.render(v, "aleph")
+	if err != nil || !strings.Contains(s, `command: ["-public-url", "https://aleph.example.com"]`) {
+		t.Errorf("对外地址没有传进去：%v\n%s", err, s)
+	}
+	g, err := a.GuideFor(Record{App: a.Name, Type: a.Type, Instance: "aleph", Params: v})
+	if err != nil || !strings.Contains(g.Steps[0], "`https://aleph.example.com`") {
+		t.Errorf("上手指南没有跟着对外地址变：%+v %v", g, err)
+	}
+	for _, bad := range []string{"https://aleph.example.com/x", "aleph.example.com", `https://a.example.com", "-reset-login`} {
+		if _, err := a.Values(map[string]string{"public_url": bad}); err == nil {
+			t.Errorf("对外地址 %q 应该被拒绝", bad)
+		}
+	}
+	if f := a.RevealFields("AbC-dEf_1234"); len(f) != 1 || f[0].Value != "AbC-dEf_1234" {
+		t.Errorf("设置码没取出来：%+v", f)
+	}
+}
+
 // 容器版的 Agent：数据只放在命名卷里、不挂主机目录；OpenClaw 容器内外用同一个端口
 // （控制界面默认只认 http://localhost:<这个端口> 这个来源），空数据卷也要能启动。
 func TestAgentContainers(t *testing.T) {

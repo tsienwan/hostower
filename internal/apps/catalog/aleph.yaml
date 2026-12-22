@@ -1,0 +1,83 @@
+apiVersion: hostower/v1
+kind: App
+name: aleph
+version: 0.2.0-1
+title: Aleph
+category: 存储
+icon: sparkles
+logoFill: true
+summary: 个人入口：在手机和电脑上看视频、漫画和小说，存取文件，和 AI 助手聊天，查看主机状态。
+description: 内容和文件来自 Lumibox，主机状态来自 Hostower，聊天接 Hermes Agent、OpenClaw 或 Codex，装好后在它的设置里连接。以非 root 用户（uid 65534）运行，根文件系统只读，不带任何内核能力。设置和转换过的视频保存在名为 data 的 Docker 卷里（卸载并删除数据时一起删）。没有初始密码：第一次启动时在容器日志里打印一个设置码。安装时选的加密口令以后不要换，换了它保存的令牌和动态码密钥就解不开了。
+homepage: https://github.com/tsienwan/aleph # hygiene:allow 项目仓库
+type: compose
+params:
+  - name: bind
+    title: 监听地址
+    type: bind
+    default: 127.0.0.1
+    hint: 127.0.0.1 只能在主机本机访问（配合反向代理或 SSH 隧道）；0.0.0.0 对外开放。
+  - name: port
+    title: 端口
+    type: port
+    default: "8660"
+  - name: public_url
+    title: 对外地址
+    type: string
+    optional: true
+    pattern: "https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?"
+    hint: 例如 https://aleph.example.com，不带路径。不填时只能用 127.0.0.1 或 localhost 打开（比如经 SSH 隧道），从别的地址打开会被拒绝。建议用 https，否则密码会明文传输，Passkey 也用不了。
+  - name: key
+    title: 加密口令
+    type: secret
+    env: ALEPH_KEY
+    hint: 用来加密 Aleph 保存的令牌和动态码密钥，用一段够长的随机字符（比如 openssl rand -hex 32 生成的）。装好以后不要换，换了以前存的就解不开了。
+compose: |
+  services:
+    aleph:
+      image: ghcr.io/tsienwan/aleph:0.2.0
+      restart: unless-stopped
+      user: "65534:65534"
+      ports: ["{{ .bind }}:{{ .port }}:8660"]
+      {{- if .public_url }}
+      command: ["-public-url", "{{ .public_url }}"]
+      {{- end }}
+      environment:
+        ALEPH_KEY: ${ALEPH_KEY}
+        # 告诉 Aleph 由 Hostower 管理：它只检查新版本，升级在 Hostower 里换镜像，两边的版本才一致。
+        ALEPH_MANAGED_BY: hostower
+      volumes:
+        - data:/data
+      read_only: true
+      # 根文件系统只读；转换视频时 ffmpeg 可能要写临时文件
+      tmpfs: ["/tmp:size=64m"]
+      cap_drop: [ALL]
+      security_opt: ["no-new-privileges:true"]
+      healthcheck:
+        test: ["CMD", "/aleph", "-check"]
+        interval: 30s
+        timeout: 3s
+        start_period: 5s
+        retries: 3
+  volumes:
+    data: {}
+guide:
+  open:
+    - title: Aleph 页面
+      panel: true
+      port: "{{ .port }}"
+      bind: "{{ .bind }}"
+  account: 没有初始密码：打开 Aleph，在首次设置的页面填入下面的设置码，再设密码、绑定动态码。
+  reveal:
+    title: 重新读取设置码
+    auto: true
+    command: docker logs {{ .instance }} 2>&1 | grep -a '设置码：' | tail -n 1 | grep -ao '[A-Za-z0-9_-]*$'
+    fields:
+      - label: 设置码
+        pattern: '^([A-Za-z0-9_-]{12,})$'
+    hint: 完成首次设置之前，每次启动都会打印新的设置码。读不到或者提示设置码不对：在“已安装”里重启这个应用，再打开上手指南。
+  steps:
+    - "{{ if .public_url }}用 `{{ .public_url }}` 打开 Aleph，填入设置码，设好密码和动态码。{{ else }}没填对外地址时，Aleph 只接受 127.0.0.1 和 localhost：先建 SSH 隧道，再用 `http://localhost:<本地端口>` 打开，填入设置码，设好密码和动态码。{{ end }}"
+    - 长期使用请用主机页“网络”里的反向代理加 HTTPS，并在“修改设置”里把对外地址改成 https 的地址。
+    - 登录后在 Aleph 的设置里连接 Lumibox、Hostower 和 AI 助手。
+    - 以后的更新在 Hostower 的“已安装”里做；Aleph 自己的设置页只提示新版本，不会自己升级。
+notes: 第一次启动时在容器日志里打印首次设置用的设置码，在“已安装”里打开“上手指南”就能看到。
