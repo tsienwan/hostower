@@ -71,11 +71,11 @@ export default function Palette({ pages, onClose }: { pages: PalettePage[]; onCl
 
   const items = useMemo(() => {
     const out: Item[] = [];
-    const parts: [string, string, number][] = [["?tab=files", "文件", 3], ["?tab=network", "网络", 3], ["?tab=env", "环境", 2], ["/terminal", "终端", 4]];
+    const parts: [string, string, number][] = [["/terminal", "终端", 4], ["?tab=services", "服务@@页签", 3], ["?tab=disk", "磁盘", 3], ["?tab=files", "文件", 3], ["?tab=network", "网络", 3], ["?tab=security", "安全", 3], ["?tab=env", "环境", 2]];
     for (const h of hosts) {
       const to = "/hosts/" + encodeURIComponent(h.name), icon = osIcon(h.status.os) ? <OsIcon os={h.status.os} /> : <Server />, words = `${h.addr} ${h.tags.join(" ")} ${h.status.os ?? ""}`;
       out.push({ id: "host:" + h.name, group: "主机", label: h.name, sub: h.status.known && !h.status.online ? t("离线") : h.status.os ?? h.addr, to, icon, words, base: 9 });
-      for (const [suffix, name, base] of parts) out.push({ id: `host:${h.name}:${name}`, group: "主机", label: `${h.name} · ${t(name)}`, to: to + suffix, icon, words: name, base, part: { host: h.name.toLowerCase(), names: `${name} ${t(name)}`.toLowerCase() } });
+      for (const [suffix, name, base] of parts) out.push({ id: `host:${h.name}:${name}`, group: "主机", label: `${h.name} · ${t(name)}`, to: to + suffix, icon, words: name.split("@@")[0], base, part: { host: h.name.toLowerCase(), names: `${name.split("@@")[0]} ${t(name)}`.toLowerCase() } });
       out.push({ id: `host:${h.name}:容器`, group: "主机", label: `${h.name} · ${t("容器")}`, to: "/containers?host=" + encodeURIComponent(h.name), icon, words: "容器 docker", base: 2, part: { host: h.name.toLowerCase(), names: `容器 docker ${t("容器")}`.toLowerCase() } });
     }
     for (const p of pages) out.push({ id: "page:" + p.to, group: "页面", label: t(p.label), to: p.to, icon: <p.icon />, words: p.label + " " + p.to, base: 6 });
