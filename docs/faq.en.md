@@ -829,6 +829,16 @@ On the host's Network tab, click "Turn on short-lived certificates" on the "SSH 
 - Requirements: OpenSSH 8.2 or newer on the host, a login account that is root or has passwordless sudo, and an accurate host clock. The host the panel itself runs on does not go through SSH and cannot use this.
 - To turn it off, click "Turn off short-lived certificates". The panel only really turns it off after a login with the key has succeeded.
 
+### A service will not start. How do I see why and restart it from the panel?
+
+Open the "Services" tab of that host. Failed ones come first; click a name to see why it exited, what it uses and the last 200 lines of its log, without opening a terminal.
+Start, stop, restart and the start-at-boot switch each create a request that runs once it is approved, like everything else. The page refreshes itself twice afterwards, because some services only exit a second or two after starting.
+
+- **Services that can lock you out**: for SSH, networking, the firewall, private network tunnels, the container engine and the panel itself, stopping or restarting first explains the consequences, and the request is L2, so you verify your identity on the spot.
+- **"On demand"**: such a service has no start-at-boot setting because another service, a timer or a socket starts it, so there is no switch.
+- **The log is empty or incomplete**: the login account needs passwordless sudo (or membership of the `systemd-journal` group) to read all logs.
+- **No list at all**: only systemd is supported. Systems that use OpenRC, such as Alpine, say so; use the terminal there.
+
 ### How do I upgrade system packages or restart a host from the panel?
 
 The **Maintenance** card on the host's **Overview** checks the host with a read-only command, so you don't need to log in to the server:

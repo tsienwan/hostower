@@ -161,7 +161,8 @@ func metadataOnly(c *command) bool {
 	return false
 }
 
-var criticalUnitRe = regexp.MustCompile(`^(ssh|sshd|firewalld|ufw|nftables|iptables|netfilter-persistent|fail2ban|networking|network|NetworkManager|systemd-networkd|systemd-resolved|tailscaled|wg-quick@[A-Za-z0-9_=+.-]{1,15})(\.service|\.socket)?$`)
+var criticalUnitRe = regexp.MustCompile("^(ssh|sshd|firewalld|ufw|nftables|iptables|netfilter-persistent|fail2ban|networking|network|NetworkManager|systemd-networkd|systemd-resolved|tailscaled|wg-quick@[A-Za-z0-9_=+.-]{1,15}|" +
+	"dropbear|dhcpcd|wpa_supplicant|ifup@[A-Za-z0-9_.-]{1,15}|cloudflared|zerotier-one|dbus|dbus-broker|systemd-logind)(\\.service|\\.socket)?$")
 
 var destructiveSQLRe = regexp.MustCompile(`(?i)\b(drop\s+(table|database|schema|index|user)|truncate|delete\s+from|flushall|flushdb|dropdatabase)\b`)
 
@@ -291,8 +292,10 @@ func builtin(e *Engine, v *Verdict, c *command) judged {
 		if len(pos) >= 2 && pos[1] == "status" || c.has("", "status-all") {
 			return readJudged
 		}
-		if len(pos) >= 1 && criticalUnit(pos[0]) {
-			return judged{L2, "service.critical", "影响远程连接或防火墙的服务"}
+		if len(pos) >= 1 {
+			if j := criticalService(pos[0], !allStatic(c.args) || len(pos) < 2 || pos[1] == "stop"); j.lvl > L1 {
+				return j
+			}
 		}
 		return judged{L1, "builtin.change", "变更服务状态"}
 	case "claude", "codex", "gemini", "agy", "antigravity", "dsh", "aider", "opencode", "qwen", "openclaw", "hermes":
@@ -404,7 +407,7 @@ func builtin(e *Engine, v *Verdict, c *command) judged {
 			return readJudged
 		}
 		for _, a := range c.args {
-			if a.text == "1" || a.text == "-1" || criticalUnitRe.MatchString(a.text) || a.text == "systemd" || a.text == "dockerd" {
+			if a.text == "1" || a.text == "-1" || criticalUnitRe.MatchString(a.text) || panelUnitRe.MatchString(a.text) || a.text == "systemd" || a.text == "dockerd" {
 				return judged{L2, "process.critical", "终止关键进程"}
 			}
 		}

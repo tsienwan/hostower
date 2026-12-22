@@ -829,6 +829,16 @@ Klicken Sie im Tab „Netzwerk“ des Hosts auf der Karte „SSH-Anmeldung“ au
 - Voraussetzungen: OpenSSH 8.2 oder neuer auf dem Host, ein Anmeldekonto, das root ist oder sudo ohne Passwort hat, und eine genaue Uhr. Der Host, auf dem das Panel selbst läuft, nutzt kein SSH und kann dies nicht verwenden.
 - Zum Ausschalten klicken Sie auf „Kurzlebige Zertifikate ausschalten“. Das Panel schaltet erst wirklich ab, nachdem eine Anmeldung mit dem Schlüssel gelungen ist.
 
+### Ein Dienst startet nicht. Wie sehe ich den Grund und starte ihn im Panel neu?
+
+Öffnen Sie den Tab „Dienste“ des Hosts. Fehlgeschlagene stehen oben; ein Klick auf den Namen zeigt den Grund des Beendens, den Verbrauch und die letzten 200 Logzeilen, ganz ohne Terminal.
+Starten, Stoppen, Neustarten und der Schalter für den Start beim Booten erzeugen jeweils eine Anfrage, die wie alles andere nach der Genehmigung läuft. Danach aktualisiert sich die Seite zweimal von selbst, weil manche Dienste erst ein, zwei Sekunden nach dem Start aussteigen.
+
+- **Dienste, mit denen Sie sich aussperren können**: Bei SSH, Netzwerk, Firewall, privaten Tunneln, der Container-Engine und dem Panel selbst werden vor Stopp oder Neustart die Folgen erklärt, und die Anfrage ist L2, Sie bestätigen also an Ort und Stelle Ihre Identität.
+- **„Bei Bedarf“**: Ein solcher Dienst hat keine Boot-Einstellung, weil ein anderer Dienst, ein Timer oder ein Socket ihn startet; deshalb gibt es keinen Schalter.
+- **Log leer oder unvollständig**: Um alle Logs zu lesen, braucht das Anmeldekonto sudo ohne Passwort (oder die Gruppe `systemd-journal`).
+- **Gar keine Liste**: Unterstützt wird nur systemd. Systeme mit OpenRC wie Alpine sagen das; dort hilft das Terminal.
+
 ### Wie aktualisiere ich Systempakete oder starte einen Host über das Panel neu?
 
 Die Karte **Wartung** in der **Übersicht** des Hosts prüft den Host mit einem schreibgeschützten Befehl, ohne dass Sie sich am Server anmelden müssen:

@@ -6,4 +6,5 @@
 @import "./styles/look.css"; /* 视觉层：在前面的基础上统一成简约的观感（必须排在它们后面） */
 @import "./styles/tables.css"; /* 表格列宽、文件预览、通知渠道、设置页、聊天命令卡片 */
 @import "./styles/pages.css"; /* 测速、应用市场、月流量等页面 */
+@import "./styles/hostops.css"; /* 主机运维：服务、磁盘占用、数据卷、安全体检、费用 */
 @import "./styles/auth.css"; /* 登录页的分栏布局 */

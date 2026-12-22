@@ -59,6 +59,15 @@ export interface HostMaint {
   user: string; root: boolean; sudo: boolean; docker: boolean; inGroup: boolean; hostname: string; resolves: boolean;
   reboot: boolean; rebootPkgs?: string[]; pm?: "apt" | "dnf"; lists?: number; upgrades: { name: string; version?: string; security?: boolean }[]; security: number;
 }
+export type HostServiceAction = "start" | "stop" | "restart" | "enable" | "disable";
+export interface HostService {
+  unit: string; description?: string; state: "failed" | "restarting" | "running" | "starting" | "stopping" | "exited" | "stopped";
+  boot: "on" | "off" | "static" | "masked"; by?: string; memory?: number; since?: number;
+  /** 停掉它会有特别后果的分类（见 internal/hostsvc 的 Guard）。 */
+  guard?: "panel" | "ssh" | "network" | "tunnel" | "firewall" | "docker" | "base" | "proxy";
+}
+export interface HostServiceDetail extends HostService { pid?: number; cpuSec?: number; tasks?: number; restarts?: number; exitCode?: number; result?: string; path?: string; logs: string }
+export interface HostServices { list: { user: string; root: boolean; sudo: boolean; systemd: boolean; init?: string; services: HostService[] }; panelInDocker: boolean }
 export interface DockerStatus { docker: boolean; compose: boolean; root: boolean; sudo: boolean; user?: string; inGroup: boolean; distro?: string; os?: string }
 
 /** 主机的档位：AI 发起的请求按它放行。 */
@@ -324,6 +333,9 @@ export const api = {
   dockerGroup: (name: string) => call<Req>("POST", `/hosts/${encodeURIComponent(name)}/docker/group`, {}),
   hostMaint: (name: string) => call<HostMaint>("GET", `/hosts/${encodeURIComponent(name)}/maint`),
   hostMaintAction: (name: string, action: HostMaintAction) => call<Req>("POST", `/hosts/${encodeURIComponent(name)}/maint`, { action }),
+  hostServices: (name: string) => call<HostServices>("GET", `/hosts/${encodeURIComponent(name)}/services`),
+  hostService: (name: string, unit: string) => call<HostServiceDetail>("GET", `/hosts/${encodeURIComponent(name)}/services/detail` + q({ unit })),
+  hostServiceAction: (name: string, unit: string, action: HostServiceAction) => call<Req>("POST", `/hosts/${encodeURIComponent(name)}/services`, { unit, action }),
   hostReconnect: (name: string) => call<{ ok: boolean }>("POST", `/hosts/${encodeURIComponent(name)}/reconnect`, {}),
   searchFiles: (host: string, path: string, word: string) => call<{ paths: string[]; truncated: boolean }>("GET", "/files/search" + q({ host, path, q: word })),
   downloadURL: (host: string, path: string) => "/api/v1/files/download" + q({ host, path }),

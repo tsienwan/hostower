@@ -829,6 +829,16 @@ Dans l'onglet Réseau de l'hôte, cliquez sur « Activer les certificats de cour
 - Prérequis : OpenSSH 8.2 ou plus récent sur l'hôte, un compte de connexion root ou disposant de sudo sans mot de passe, et une horloge exacte. L'hôte sur lequel tourne le panneau ne passe pas par SSH et ne peut pas l'utiliser.
 - Pour désactiver, cliquez sur « Désactiver les certificats de courte durée ». Le panneau ne désactive réellement qu'après une connexion réussie avec la clé.
 
+### Un service ne démarre pas. Comment voir pourquoi et le redémarrer depuis le panneau ?
+
+Ouvrez l'onglet « Services » de cet hôte. Les services en échec viennent en premier ; cliquez sur un nom pour voir la cause de l'arrêt, sa consommation et les 200 dernières lignes de son journal, sans ouvrir de terminal.
+Démarrer, arrêter, redémarrer et le réglage au démarrage créent chacun une demande, exécutée une fois approuvée, comme tout le reste. La page s'actualise ensuite deux fois d'elle-même, car certains services ne s'arrêtent qu'une ou deux secondes après leur démarrage.
+
+- **Services qui peuvent vous enfermer dehors** : pour SSH, le réseau, le pare-feu, les tunnels privés, le moteur de conteneurs et le panneau lui-même, l'arrêt ou le redémarrage explique d'abord les conséquences, et la demande est de niveau L2 : vous confirmez votre identité sur place.
+- **« À la demande »** : un tel service n'a pas de réglage au démarrage, car un autre service, une minuterie ou un socket le lance ; il n'y a donc pas d'interrupteur.
+- **Journal vide ou incomplet** : le compte de connexion doit avoir sudo sans mot de passe (ou appartenir au groupe `systemd-journal`) pour lire tous les journaux.
+- **Aucune liste** : seul systemd est pris en charge. Les systèmes qui utilisent OpenRC, comme Alpine, l'indiquent ; passez alors par le terminal.
+
 ### Comment mettre à jour les paquets système ou redémarrer un hôte depuis le panneau ?
 
 La carte **Maintenance** de l'**Aperçu** de l'hôte vérifie l'hôte avec une commande en lecture seule, sans avoir à se connecter au serveur :

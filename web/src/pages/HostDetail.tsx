@@ -12,6 +12,7 @@ import { NetworkPanel } from "./Network";
 import { TrafficCard } from "./Traffic";
 import { LoginsCard } from "./Logins";
 import { EnvPanel } from "./HostEnv";
+import { ServicesPanel } from "./HostServices";
 import { BinaryPreview, TextPreview, previewKind, textKinds, type PreviewKind } from "../preview";
 import { Empty, LevelBadge, Pager, lastOnly, poll, SortTh, Sparkline, StateBadge, TrendChart, Usage, ago, bytes, stamp, rate, uptime, usePaged, useSort, useSteadyOrder, type Series } from "../ui";
 import { lang, ts, useT } from "../i18n";
@@ -25,6 +26,11 @@ const ranges = [
   { key: "live", label: "实时", days: 0 }, { key: "1h", label: "1 小时", days: 0 }, { key: "6h", label: "6 小时", days: 0 },
   { key: "24h", label: "24 小时", days: 1 }, { key: "7d", label: "7 天", days: 7 }, { key: "30d", label: "30 天", days: 30 },
   { key: "90d", label: "90 天", days: 90 }, { key: "1y", label: "1 年", days: 365 },
+];
+
+type Tab = "overview" | "services" | "files" | "network" | "env";
+const tabNames: { key: Tab; label: string }[] = [
+  { key: "overview", label: "概览" }, { key: "services", label: "服务@@页签" }, { key: "files", label: "文件" }, { key: "network", label: "网络" }, { key: "env", label: "环境" },
 ];
 
 const pct = (n: number) => n.toFixed(1) + "%";
@@ -54,8 +60,8 @@ function HostPage({ name }: { name: string }) {
   const requests = useStore((s) => s.requests);
   // 分页记在地址里（?tab=network）：应用页可以直接跳到“网络”。
   const [sp, setSp] = useSearchParams();
-  const tab = (["files", "network", "env"].includes(sp.get("tab") ?? "") ? sp.get("tab") : "overview") as "overview" | "files" | "network" | "env";
-  const setTab = (v: "overview" | "files" | "network" | "env") => setSp(v === "overview" ? {} : { tab: v }, { replace: true });
+  const tab: Tab = tabNames.find((x) => x.key === sp.get("tab"))?.key ?? "overview";
+  const setTab = (v: Tab) => setSp(v === "overview" ? {} : { tab: v }, { replace: true });
   const [editing, setEditing] = useState(false);
   const [speed, setSpeed] = useState<SpeedConfig | null>(null);
   const nav = useNavigate();
@@ -131,10 +137,7 @@ function HostPage({ name }: { name: string }) {
       <div className="content">
         <div className="page">
           <div className="tabs" role="tablist">
-            <button role="tab" aria-selected={tab === "overview"} className={"tab" + (tab === "overview" ? " active" : "")} onClick={() => setTab("overview")}>{t("概览")}</button>
-            <button role="tab" aria-selected={tab === "files"} className={"tab" + (tab === "files" ? " active" : "")} onClick={() => setTab("files")}>{t("文件")}</button>
-            <button role="tab" aria-selected={tab === "network"} className={"tab" + (tab === "network" ? " active" : "")} onClick={() => setTab("network")}>{t("网络")}</button>
-            <button role="tab" aria-selected={tab === "env"} className={"tab" + (tab === "env" ? " active" : "")} onClick={() => setTab("env")}>{t("环境")}</button>
+            {tabNames.map((x) => <button key={x.key} role="tab" aria-selected={tab === x.key} className={"tab" + (tab === x.key ? " active" : "")} onClick={() => setTab(x.key)}>{t(x.label)}</button>)}
           </div>
 
           {tab === "overview" && (
@@ -229,6 +232,7 @@ function HostPage({ name }: { name: string }) {
             </>
           )}
 
+          {tab === "services" && <ServicesPanel host={host.name} online={!!st.online} />}
           {tab === "files" && <Files host={host.name} />}
           {tab === "network" && <NetworkPanel host={host.name} />}
           {tab === "env" && <EnvPanel key={host.name} host={host.name} />}

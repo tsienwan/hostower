@@ -1114,6 +1114,33 @@ L2 socat - UNIX-CONNECT:/run/docker.sock
 L2 systemctl start reboot.target
 L2 systemctl stop 'ssh*'
 L1 systemctl stop 'web*'
+# 面板自己的服务，以及停了以后网络、内网隧道、登录会断的服务
+L2 systemctl stop hostower
+L2 sudo -n systemctl restart hostower.service
+L2 systemctl disable --now hostower
+L2 systemctl stop 'host*'
+L2 service hostower stop
+L2 pkill hostower
+L2 systemctl stop dropbear
+L2 systemctl restart dhcpcd
+L2 systemctl stop wpa_supplicant.service
+L2 systemctl stop ifup@eth0
+L2 systemctl stop cloudflared
+L2 systemctl stop zerotier-one
+L2 systemctl restart dbus
+L2 systemctl stop systemd-logind
+# 停掉容器引擎，主机上的容器全停（面板可能就在里面）；启动和重启照旧是变更
+L2 systemctl stop docker
+L2 sudo -n systemctl stop docker.socket docker
+L2 systemctl disable --now containerd
+L2 systemctl mask podman.socket
+L2 service docker stop
+L1 systemctl restart docker
+L1 service docker restart
+L1 systemctl start docker
+L1 systemctl stop hostower-demo
+L0 systemctl show '*.service' --no-pager -p Id -p ActiveState
+L0 systemctl show hostower.service -p MemoryCurrent
 # 从 dict:// 之类的协议能往内网服务发命令
 L1 curl dict://127.0.0.1:6379/flushall
 L1 curl gopher://127.0.0.1:6379/_x

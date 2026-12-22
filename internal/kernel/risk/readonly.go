@@ -700,17 +700,40 @@ func subcommand(c *command, name string) (p parsedArgs, sure bool) {
 var powerUnitRe = regexp.MustCompile(`^(reboot|poweroff|halt|kexec|shutdown|rescue|emergency|suspend|hibernate|hybrid-sleep|suspend-then-hibernate|soft-reboot|ctrl-alt-del|runlevel[016])\.target$|^systemd-(reboot|poweroff|halt|kexec|suspend|hibernate)\.service$`)
 
 var criticalUnitNames = strings.Fields("ssh.service sshd.service ssh.socket sshd.socket firewalld.service ufw.service nftables.service iptables.service netfilter-persistent.service " +
-	"fail2ban.service networking.service network.service NetworkManager.service systemd-networkd.service systemd-resolved.service tailscaled.service wg-quick@wg0.service")
+	"fail2ban.service networking.service network.service NetworkManager.service systemd-networkd.service systemd-resolved.service tailscaled.service wg-quick@wg0.service " +
+	"dropbear.service dhcpcd.service wpa_supplicant.service ifup@eth0.service cloudflared.service zerotier-one.service dbus.service dbus-broker.service systemd-logind.service")
+
+// panelUnitRe 是面板自己的服务；engineUnitRe 是容器引擎（停掉后容器全停，面板可能就在其中一个容器里）。
+var (
+	panelUnitRe  = regexp.MustCompile(`^hostower(\.service)?$`)
+	engineUnitRe = regexp.MustCompile(`^(docker|containerd|podman)(\.service|\.socket)?$`)
+)
 
 // criticalUnit 报告一个服务名（可以带通配符）会不会碰到远程连接、防火墙相关的服务。
-func criticalUnit(u string) bool {
-	if criticalUnitRe.MatchString(u) {
+func criticalUnit(u string) bool { return unitHits(u, criticalUnitRe, criticalUnitNames...) }
+
+// criticalService 看对一个服务的操作会不会让人连不上主机或面板。stops 表示这个操作会让服务停下（或以后不再自动启动）。
+func criticalService(u string, stops bool) judged {
+	switch {
+	case criticalUnit(u):
+		return judged{L2, "service.critical", "影响远程连接或防火墙的服务"}
+	case unitHits(u, panelUnitRe, "hostower.service"):
+		return judged{L2, "service.critical", "面板自己的服务：停掉或重启后面板会打不开"}
+	case stops && unitHits(u, engineUnitRe, "docker.service", "docker.socket", "containerd.service", "podman.service", "podman.socket"):
+		return judged{L2, "service.critical", "停掉容器引擎：这台主机上的容器都会停"}
+	}
+	return judged{lvl: L1}
+}
+
+// unitHits 报告一个服务名是不是 re 认得的那些；带通配符时看它匹配不匹配得到 names 里的任何一个。
+func unitHits(u string, re *regexp.Regexp, names ...string) bool {
+	if re.MatchString(u) {
 		return true
 	}
 	if !strings.ContainsAny(u, "*?[") {
 		return false
 	}
-	for _, n := range criticalUnitNames {
+	for _, n := range names {
 		for _, pat := range []string{u, u + ".service"} {
 			if ok, err := path.Match(pat, n); ok || err != nil {
 				return true
@@ -733,8 +756,8 @@ func ruleSystemctl(c *command) judged {
 			return judged{L2, "builtin.high", "重启或关闭主机"}
 		}
 		for _, u := range rest[1:] {
-			if criticalUnit(u.text) {
-				return judged{L2, "service.critical", "影响远程连接或防火墙的服务"}
+			if j := criticalService(u.text, systemctlStops[sub]); j.lvl > L1 {
+				return j
 			}
 			if powerUnitRe.MatchString(u.text) {
 				return judged{L2, "builtin.high", "重启或关闭主机"}
@@ -748,6 +771,7 @@ var (
 	systemctlRead = set("status show is-active is-enabled is-failed list-units list-unit-files list-timers list-sockets list-dependencies list-jobs cat " +
 		"get-default show-environment is-system-running")
 	systemctlPower = set("reboot poweroff halt kexec suspend hibernate hybrid-sleep suspend-then-hibernate rescue emergency isolate soft-reboot")
+	systemctlStops = set("stop disable mask kill clean freeze")
 	gitRead        = set("status log diff show rev-parse describe ls-files blame shortlog reflog version")
 	kubectlRead    = set("get describe logs top version cluster-info api-resources api-versions explain")
 	pkgRead        = set("list show search policy info depends rdepends madison showpkg check-update repolist provides version changelog")
