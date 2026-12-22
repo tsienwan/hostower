@@ -80,8 +80,6 @@ func (s *Server) devLogin(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 	s.Auth.Logout(sessionOf(r))
-	// 聊天账号的绑定也是一种“会话”：一起作废。
-	s.bot.unbind(r.Context(), "吊销所有会话")
 	s.clearSession(w)
 	writeJSON(w, 200, map[string]any{"ok": true})
 }
