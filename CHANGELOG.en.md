@@ -4,6 +4,15 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.29.1
+
+### Improvements
+
+- The panel opens faster: its scripts and styles are now compressed with Brotli, so the first visit (and the first one after each upgrade) downloads about 20% less. The PDF preview script, which used to be sent uncompressed, drops from about 1.2 MB to about 0.3 MB. Brotli is used over HTTPS; plain `http://` with an IP address still uses gzip.
+- The single sign-on login page is now compressed too: its scripts and styles drop from about 430 KB to about 100 KB. An Authelia that is already installed does not switch by itself: after upgrading the panel, open its "Edit settings" under "Installed" and submit once (no changes needed), and the login page container moves to this version.
+- These files are compressed at build time, so the tower no longer does it on the fly; the program file is about 4 MB larger as a result.
+- Lumibox in the app catalog is updated to 0.1.38: app passwords and API tokens can be limited to several folders, and its pages open faster.
+
 ## v0.29.0
 
 ### New features
