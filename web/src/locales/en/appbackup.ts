@@ -3,7 +3,7 @@ const dict: Record<string, string> = {
   "备份和恢复": "Back up and restore",
   "备份 {name}": "Back up {name}",
   "马上备份": "Back up now",
-  "把应用的数据打包，存在 {host} 自己的磁盘上（{dir}）。它防的是误删、升级出错；要防主机本身坏掉，再把备份下载或拷到别处。应用的密钥（.env）不进备份。": "Packs the app's data and keeps it on {host}'s own disk ({dir}). This protects against accidental deletion and failed upgrades; to survive losing the host itself, also download the backup or copy it elsewhere. The app's secrets (.env) are not included.",
+  "把应用的数据打包，存在 {host} 自己的磁盘上（{dir}）。它防的是误删、升级出错；要防主机本身坏掉，再把备份复制到另一台主机或下载下来。应用的密钥（.env）不进备份。": "Packs the app's data and keeps it on {host}'s own disk ({dir}). This protects against accidental deletion and failed upgrades; to survive losing the host itself, copy the backup to another host or download it. The app's secrets (.env) are not included.",
   "正在查看这个应用有哪些数据和备份（只读）…": "Checking this app's data and backups (read-only)…",
   "已有的备份": "Existing backups",
   "还没有备份。": "No backups yet.",

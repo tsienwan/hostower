@@ -45,6 +45,7 @@ type simHost struct {
 	ooklaInstalled  bool               // 测速时下载过 Ookla 的程序
 	apps            map[string]*simApp // 应用市场装过的实例
 	netState        *simNet            // 防火墙和 Caddy
+	copies          []simCopy          // 从别的主机复制来的应用备份
 }
 
 // hasCurl：模拟一部分主机上没有 curl，用来演示“先安装再测速”。

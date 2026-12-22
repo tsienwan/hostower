@@ -297,7 +297,7 @@ export function AppMigrateDialog({ host, instance, title, onClose }: { host: str
                 </div>
                 <span className="hint">
                   {check.target.reach === "ok" ? t("已经试过：新主机能连上 {addr}，主机密钥和旧主机的一致。", { addr: check.addr }) : t("留空就用查到的公网地址。两台主机在同一个内网时，可以填内网地址。")}{" "}
-                  {t("迁移时新主机生成一把一次性密钥，旧主机只允许它读取选中的数据{from}，传完就收回。", { from: check.target.ip ? t("、只允许从 {ip} 连进来", { ip: check.target.ip }) : "" })}
+                  {t("迁移时新主机生成一把一次性密钥，旧主机只允许它读取选中的数据{from}，传完就收回。", { from: check.target.from ? t("、只允许从 {ip} 连进来", { ip: check.target.from }) : "" })}
                 </span>
               </div>
             </>

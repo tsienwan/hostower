@@ -1,0 +1,30 @@
+// 英文词典：把应用备份复制到另一台主机（pages/AppBackupCopy.tsx）。
+const dict: Record<string, string> = {
+  "目标主机上已经有这份备份了。": "The target host already has this backup.",
+  "目标主机的剩余空间不够：备份有 {need}，只剩 {free}。": "Not enough free space on the target host: the backup is {need}, only {free} is left.",
+  "目标主机上没有 ssh 或 ssh-keygen。": "The target host has no ssh or ssh-keygen.",
+  "读不到源主机的 SSH 主机密钥。": "Could not read the source host's SSH host key.",
+  "查不到源主机的公网地址，请在下面填一个目标主机能连上的地址。": "Could not find the source host's public address. Enter an address below that the target host can reach.",
+  "目标主机连不上源主机的 SSH（{addr}）。检查地址、端口和防火墙。": "The target host can't reach the source host's SSH ({addr}). Check the address, port and firewall.",
+  "这个地址上的 SSH 主机密钥和源主机的不一样，地址可能填错了。": "The SSH host key at this address differs from the source host's; the address may be wrong.",
+  "取回备份 {name}": "Bring back the backup of {name}",
+  "复制备份 {name}": "Copy the backup of {name}",
+  "取回@@备份": "Bring back",
+  "把 {at} 的这份备份放回应用自己的备份里，之后在“备份和恢复”里照常恢复。放回去的和别的备份一样，会被定时备份按保留的份数清理。": "Puts this backup from {at} back among the app's own backups; then restore it from \"Back up and restore\" as usual. Once back, it is treated like any other backup, and scheduled backups may prune it by the number to keep.",
+  "把 {at} 的这份备份在别的主机上另存一份，防的是这台主机坏掉。目标主机直接从这里拉，不经过面板，写完核对大小和 SHA-256，对不上就删掉。存在它的 {dir}。": "Keeps a copy of this backup from {at} on another host, in case this host is lost. The target host pulls it straight from here, not through the panel, then verifies size and SHA-256 and deletes it if they don't match. Stored in its {dir}.",
+  "没有主机上装着名为 {name} 的这个应用。先在要恢复的主机上装一个，实例名也写 {name}，再回来取。": "No host has this app installed under the name {name}. Install it on the host you want to restore to, with the instance name {name}, then come back.",
+  "源主机": "Source host",
+  "目标主机@@单台": "Target host",
+  "现在还不能复制": "Can't copy yet",
+  "剩余 {free}": "{free} free",
+  "目标主机用这个地址连源主机的 SSH": "Address the target host uses to reach the source host's SSH",
+  "留空就用查到的公网地址。两台主机在同一个内网或隧道里时，可以填那里的地址。": "Leave empty to use the public address that was found. If both hosts share a private network or tunnel, you can enter the address there.",
+  "目标主机用一把一次性密钥来拉，源主机只允许它读这一份备份，传完就收回。": "The target host pulls with a one-time key; the source host lets it read only this backup and revokes it afterwards.",
+  "删除 {host} 上 {at} 的这份备份？它是从 {from} 复制来的，原来那份不受影响。": "Delete this backup from {at} on {host}? It was copied from {from}; the original is not affected.",
+  "从别的主机复制来的备份": "Backups copied from other hosts",
+  "从 {from} 复制到 {host}": "Copied from {from} to {host}",
+  "已经复制到 {hosts}": "Copied to {hosts}",
+  "复制到另一台主机": "Copy to another host",
+};
+
+export default dict;

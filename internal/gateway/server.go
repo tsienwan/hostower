@@ -348,6 +348,7 @@ func (s *Server) Handler() http.Handler {
 	priv("POST /api/v1/apps/configure", s.appConfigure)
 	priv("POST /api/v1/apps/migrate", s.appMigrate)
 	priv("POST /api/v1/apps/backup", s.appBackup)
+	priv("POST /api/v1/apps/backup/copy", s.appBackupCopy)
 	priv("POST /api/v1/apps/expose", s.appExpose)
 	priv("POST /api/v1/dns", s.dnsLookup)
 	priv("POST /api/v1/apps/sso", s.appSSO)

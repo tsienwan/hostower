@@ -9,6 +9,7 @@ import { VerifyCancelled, withVerify } from "../verify";
 import { Select } from "../controls";
 import { PreviewPanel } from "../shared";
 import { AppBackupDialog } from "./AppBackup";
+import { BackupCopies } from "./AppBackupCopy";
 import { AppMigrateDialog } from "./AppMigrate";
 import { AppUpdateDialog } from "./AppUpdate";
 import { AppExposeDialog } from "./AppExpose";
@@ -74,6 +75,12 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
 
   const rows = (data ?? []).flatMap((h) => h.installed.map((x) => ({ ...x, host: h.host, key: h.host + "/" + x.instance })));
   const errors = (data ?? []).filter((h) => h.error);
+  // 一个应用的哪些备份复制到了别的主机：备份名 → 主机。
+  const copiesOf = (host: string, instance: string) => {
+    const m = new Map<string, string[]>();
+    for (const h of data ?? []) for (const c of h.copies ?? []) if (c.from === host && c.instance === instance) m.set(c.name, [...(m.get(c.name) ?? []), h.host]);
+    return m;
+  };
   // 有面板、又没设过面板地址的实例：查它所在主机上的站点，有反向代理到应用端口的就让“打开面板”用站点地址。
   // 面板只在隧道地址上监听的实例，可能是经别的主机的域名公开的：那就把所有主机的站点都查一遍。
   const followRows = rows.filter((r) => panelEntry(r) && !r.panel);
@@ -261,11 +268,12 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
             </div>
           )}
       </div>
+      {data && <BackupCopies data={data} byName={byName} />}
       {configuring && <AppConfigureDialog host={configuring.host} instance={configuring.instance} ai={configuring.ai} onClose={() => setConfiguring(null)} />}
       {sso && <SSODialog host={sso.host} instance={sso.instance} onClose={() => setSSO(null)} />}
       {paneled && <AppPanelDialog row={paneled} title={ts(byName.get(paneled.app)?.title) || paneled.app} onClose={() => setPaneling(null)} onSaved={load} />}
       {(() => { const m = rows.find((r) => r.key === exposing); return m ? <AppExposeDialog host={m.host} instance={m.instance} title={ts(byName.get(m.app)?.title) || m.app} onClose={() => setExposing(null)} /> : null; })()}
-      {(() => { const m = rows.find((r) => r.key === backing); return m ? <AppBackupDialog host={m.host} instance={m.instance} title={ts(byName.get(m.app)?.title) || m.app} onClose={() => setBacking(null)} /> : null; })()}
+      {(() => { const m = rows.find((r) => r.key === backing); return m ? <AppBackupDialog host={m.host} instance={m.instance} title={ts(byName.get(m.app)?.title) || m.app} copies={copiesOf(m.host, m.instance)} onClose={() => setBacking(null)} /> : null; })()}
       {(() => { const m = rows.find((r) => r.key === migrating); return m ? <AppMigrateDialog host={m.host} instance={m.instance} title={ts(byName.get(m.app)?.title) || m.app} onClose={() => setMigrating(null)} /> : null; })()}
       {(() => { const m = rows.find((r) => r.key === mcping); return m ? <AppMCPDialog host={m.host} instance={m.instance} app={byName.get(m.app)} onClose={() => setMcping(null)} /> : null; })()}
       {siting && <AppSiteDialog host={siting.host} port={siting.port} onClose={() => setSiting(null)} />}

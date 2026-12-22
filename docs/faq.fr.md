@@ -456,7 +456,23 @@ Dans « Applications → Installées », le menu « plus » d'une application en
 
 Non inclus : les secrets de l'application (`.env`), les dossiers de l'hôte montés dans le conteneur et les volumes anonymes. Désinstaller une application ne supprime pas ses sauvegardes.
 
-Les sauvegardes sont sur le même hôte que l'application : elles protègent des suppressions accidentelles et des mises à jour ratées. Pour survivre à la perte de l'hôte, téléchargez-les ou copiez-les ailleurs (au-delà de 100 Mo, le téléchargement depuis la page n'est pas possible ; utilisez `scp`).
+Les sauvegardes sont sur le même hôte que l'application : elles protègent des suppressions accidentelles et des mises à jour ratées. Pour survivre à la perte de l'hôte, copiez-les sur un autre hôte (voir la question suivante) ou téléchargez-les (au-delà de 100 Mo, le téléchargement depuis la page n'est pas possible ; utilisez `scp`).
+
+### Comment garder une copie d'une sauvegarde sur un autre hôte, et s'en servir si l'hôte tombe en panne ?
+
+Dans la liste de « Sauvegarde et restauration », cliquez sur « Copier vers un autre hôte », choisissez l'hôte cible puis, une fois la vérification passée, cliquez sur « Copier » et approuvez une fois sur la page web. L'hôte cible récupère la sauvegarde directement sur l'hôte source avec une clé à usage unique, sans passer par le panneau. Il vérifie ensuite la taille et le SHA-256 et supprime la copie en cas d'écart : il ne reste jamais de copie incomplète.
+
+Les copies sont listées sous le tableau de « Applications → Installées », avec leur hôte d'origine et l'hôte où elles se trouvent ; vous pouvez les y supprimer. Les fichiers sont dans `~/.hostower/app-backups-from/<hôte source>/<instance>/` sur l'hôte cible. Les sauvegardes planifiées ne les nettoient pas : supprimez-les vous-même quand vous n'en avez plus besoin.
+
+Pour restaurer à partir d'une copie :
+
+1. Si l'hôte d'origine est toujours là, cliquez sur « Récupérer » et choisissez-le. S'il est perdu, installez d'abord la même application sur un nouvel hôte, avec le même nom d'instance.
+2. Cliquez sur « Récupérer » et choisissez l'hôte où l'application est installée. La sauvegarde rejoint celles de l'application.
+3. Ouvrez « Sauvegarde et restauration » pour cette application et restaurez cette sauvegarde.
+
+Les sauvegardes ne contiennent pas les secrets de l'application (`.env`). Sur un nouvel hôte, saisissez les mêmes secrets qu'avant à l'installation, sinon l'application risque de ne pas pouvoir ouvrir ses propres données. Notez-les ailleurs, ou réutilisez ceux enregistrés dans « Identifiants ».
+
+L'hôte cible doit pouvoir joindre l'hôte source en SSH. Si les deux sont sur le même réseau privé ou tunnel, indiquez cette adresse lors de la vérification. La copie est manuelle ; elle ne peut pas être planifiée.
 
 ### Peut-on sauvegarder les données d'une application avant de la mettre à jour ?
 

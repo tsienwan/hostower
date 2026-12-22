@@ -187,17 +187,9 @@ func (s *Server) doAppBackup(ctx context.Context, a kernel.Actor, in appBackupBo
 			return nil, err
 		}
 		spec := kernel.PlanSpec{Intent: "把 " + in.Host + " 上应用 " + title + " 的数据恢复到备份 " + in.Backup, Snippet: "app-restore:" + ref}
-		view, level := []migrateStepView{}, risk.L0
-		for _, p := range steps {
-			spec.Steps = append(spec.Steps, kernel.PlanStep{Title: p.Title, Host: in.Host, Command: p.Command, Undo: p.Undo, Timeout: p.Timeout})
-			lvl, _ := s.Kernel.Assess(h, p.Command, risk.L0)
-			if p.Undo != "" {
-				ul, _ := s.Kernel.Assess(h, p.Undo, risk.L0)
-				lvl = risk.Max(lvl, ul)
-			}
-			level = risk.Max(level, lvl)
-			view = append(view, migrateStepView{Title: p.Title, Host: in.Host, Command: p.Command, Undo: p.Undo, Level: lvl})
-		}
+		var view []migrateStepView
+		var level risk.Level
+		spec.Steps, view, level = s.planSteps(steps, map[string]string{"": in.Host}, nil) // 恢复的步骤都在同一台主机上，不写 On
 		if in.Mode == "preview" {
 			return map[string]any{"steps": view, "level": level}, nil
 		}

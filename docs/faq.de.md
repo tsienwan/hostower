@@ -456,7 +456,23 @@ Unter „Apps → Installiert“ gibt es im Mehr-Menü einer Container-App „Si
 
 Nicht enthalten: die Geheimnisse der App (`.env`), in den Container eingehängte Host-Ordner und anonyme Volumes. Beim Deinstallieren einer App bleiben ihre Sicherungen erhalten.
 
-Die Sicherungen liegen auf demselben Host wie die App und schützen vor versehentlichem Löschen und misslungenen Upgrades. Gegen den Ausfall des Hosts hilft nur, sie herunterzuladen oder anderswohin zu kopieren (über 100 MB geht das nicht über die Seite; nehmen Sie `scp`).
+Die Sicherungen liegen auf demselben Host wie die App und schützen vor versehentlichem Löschen und misslungenen Upgrades. Gegen den Ausfall des Hosts hilft nur, sie auf einen anderen Host zu kopieren (siehe nächste Frage) oder herunterzuladen (über 100 MB geht das nicht über die Seite; nehmen Sie `scp`).
+
+### Wie lege ich eine App-Sicherung zusätzlich auf einem anderen Host ab, und wie stelle ich sie wieder her, wenn der Host ausfällt?
+
+Klicken Sie in der Liste unter „Sichern und wiederherstellen“ auf „Auf einen anderen Host kopieren“, wählen Sie den Zielhost und nach bestandener Prüfung „Kopieren“; genehmigen Sie das einmal auf der Webseite. Der Zielhost holt die Sicherung mit einem Einmalschlüssel direkt vom Quellhost, nicht über das Panel. Danach prüft er Größe und SHA-256 und löscht die Kopie bei Abweichung, es bleibt also nie eine halbe Kopie liegen.
+
+Kopierte Sicherungen stehen unter der Tabelle in „Apps → Installiert“, mit Herkunftshost und dem Host, auf dem sie liegen; dort lassen sie sich auch löschen. Die Dateien liegen auf dem Zielhost in `~/.hostower/app-backups-from/<Quellhost>/<Instanz>/`. Geplante Sicherungen räumen sie nicht auf; löschen Sie sie selbst, wenn Sie sie nicht mehr brauchen.
+
+So stellen Sie aus einer Kopie wieder her:
+
+1. Gibt es den ursprünglichen Host noch, klicken Sie auf „Zurückholen“ und wählen ihn. Ist er ausgefallen, installieren Sie zuerst dieselbe App mit demselben Instanznamen auf einem neuen Host.
+2. Klicken Sie auf „Zurückholen“ und wählen Sie den Host, auf dem die App installiert ist. Die Sicherung liegt dann wieder bei den eigenen Sicherungen der App.
+3. Öffnen Sie bei dieser App „Sichern und wiederherstellen“ und stellen Sie diese Sicherung wieder her.
+
+Sicherungen enthalten die Geheimnisse der App (`.env`) nicht. Auf einem neuen Host müssen Sie bei der Installation dieselben Geheimnisse wie vorher angeben, sonst kann die App ihre eigenen Daten möglicherweise nicht öffnen. Bewahren Sie sie getrennt auf oder verwenden Sie die unter „Zugangsdaten“ gespeicherten.
+
+Der Zielhost muss den Quellhost per SSH erreichen. Sind beide im selben privaten Netz oder Tunnel, tragen Sie bei der Prüfung die dortige Adresse ein. Kopiert wird nur von Hand; planen lässt es sich nicht.
 
 ### Kann ich die Daten einer App vor dem Aktualisieren sichern?
 

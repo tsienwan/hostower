@@ -456,7 +456,23 @@ Under "Apps → Installed", the more menu of a container app has "Back up and re
 
 Not included: the app's secrets (`.env`), host folders mounted into the container, and anonymous volumes. Uninstalling an app doesn't delete its backups.
 
-Backups live on the same host as the app, so they protect against accidental deletion and failed upgrades. To survive losing the host itself, download the backup or copy it elsewhere (over 100 MB can't be downloaded from the page; use `scp`).
+Backups live on the same host as the app, so they protect against accidental deletion and failed upgrades. To survive losing the host itself, copy the backup to another host (see the next question) or download it (over 100 MB can't be downloaded from the page; use `scp`).
+
+### How do I keep a copy of an app's backup on another host, and restore from it if the host dies?
+
+In the backup list under "Back up and restore", click "Copy to another host", choose the target host and, once the check passes, click "Copy" and approve it once on the web page. The target host pulls straight from the source host with a one-time key, not through the panel. It then verifies size and SHA-256 and deletes the copy if they don't match, so no half-written copy is left.
+
+Copied backups are listed below the table in "Apps → Installed", showing which host they came from and which host they are on; you can delete them there. The files are in `~/.hostower/app-backups-from/<source host>/<instance>/` on the target host. Scheduled backups don't prune them; delete them yourself when you no longer need them.
+
+To restore from a copy:
+
+1. If the original host is still there, click "Bring back" and choose it. If it is gone, first install the same app on a new host with the same instance name.
+2. Click "Bring back" and choose the host that has the app installed. The backup goes back among the app's own backups.
+3. Open "Back up and restore" for that app and restore this backup.
+
+Backups don't contain the app's secrets (`.env`). On a new host, the secrets you enter during installation must be the same as before, or the app may not be able to open its own data. Keep them somewhere safe, or reuse the ones stored under "Credentials".
+
+The target host must be able to reach the source host over SSH. If both are on the same private network or tunnel, enter that address in the check. Copying is manual; it can't be scheduled.
 
 ### Can I back up an app's data before updating it?
 

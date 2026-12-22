@@ -45,7 +45,9 @@ func (s *Server) appCatalog(w http.ResponseWriter, r *http.Request) {
 type hostApps struct {
 	Host      string          `json:"host"`
 	Installed []installedView `json:"installed"`
-	Error     string          `json:"error,omitempty"`
+	// Copies 是从别的主机复制到这台主机上的应用备份。
+	Copies []apps.BackupCopy `json:"copies,omitempty"`
+	Error  string            `json:"error,omitempty"`
 }
 
 type installedView struct {
@@ -117,7 +119,8 @@ func (s *Server) installedOnOpts(ctx context.Context, a kernel.Actor, hosts []st
 				return
 			}
 			list, digests := apps.ParseListDigests(res)
-			briefs, _ := apps.ParseBackups(res)
+			briefs, copies, _ := apps.ParseBackups(res)
+			out[i].Copies = copies
 			for _, x := range list {
 				v := installedView{Installed: x}
 				if b := briefs[x.Instance]; b.Data && x.Type == apps.TypeCompose && x.MovedTo == "" {

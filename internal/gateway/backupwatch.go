@@ -63,7 +63,7 @@ func (s *Server) backupWatchOnce(ctx context.Context, now time.Time) {
 		if err != nil {
 			continue // 离线、暂停执行：主机离线另有通知，这里不猜
 		}
-		briefs, ok := apps.ParseBackups(out)
+		briefs, _, ok := apps.ParseBackups(out)
 		if !ok {
 			continue
 		}

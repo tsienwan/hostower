@@ -612,3 +612,4 @@
 .bak-brief.none { color: var(--text-2); }
 .bak-brief.warn { color: var(--warn); }
 .bak-brief:hover { text-decoration: underline; }
+.bak-from { color: var(--text-2); font-size: 12px; overflow-wrap: anywhere; }

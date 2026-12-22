@@ -63,6 +63,9 @@ func (sh *simHost) appMap() map[string]*simApp {
 
 // appCommand 处理应用市场生成的命令；不是这类命令时 ok 为 false。
 func (s *Sim) appCommand(h inventory.Host, sh *simHost, cmd string) (lines []string, code int, ok bool) {
+	if lines, code, ok := s.copyCommand(h, sh, cmd); ok {
+		return lines, code, true
+	}
 	if lines, code, ok := s.migrateCommand(h, sh, cmd); ok {
 		return lines, code, true
 	}

@@ -29,9 +29,6 @@ const (
 	migratePrepareTimeout = 30 * time.Minute // 拉镜像
 	migrateDataTimeout    = 6 * time.Hour    // 搬数据
 	migrateStartTimeout   = 15 * time.Minute // 启动并等健康检查
-	// migrateKeyHours 是一次性密钥在旧主机上的有效期：比搬数据的超时长一点。正常情况下它在迁移结束时就被删掉了，
-	// 过期时间只是清理没做成时的兜底。
-	migrateKeyHours = 7
 )
 
 var (
@@ -113,10 +110,26 @@ func MigrateSourceCommand(inst string, containers []string) (string, error) {
 			return "", errors.New("容器名不合法")
 		}
 	}
-	return appDataCommand(inst, containers) +
-		"echo '== arch'; uname -m; echo '== user'; id -un; " +
-		"echo '== hostkey'; cat /etc/ssh/ssh_host_ed25519_key.pub; " +
-		"echo '== ip'; curl -4 -s -m 8 https://www.cloudflare.com/cdn-cgi/trace 2>/dev/null | grep '^ip='; echo '== end'", nil
+	return appDataCommand(inst, containers) + "echo '== arch'; uname -m; " + sshSideCommand + "echo '== end'", nil
+}
+
+// sshSideCommand 查出别的主机要连过来时需要的东西：账号、SSH 主机公钥、公网地址。
+const sshSideCommand = "echo '== user'; id -un; " +
+	"echo '== hostkey'; cat /etc/ssh/ssh_host_ed25519_key.pub; " +
+	"echo '== ip'; curl -4 -s -m 8 https://www.cloudflare.com/cdn-cgi/trace 2>/dev/null | grep '^ip='; "
+
+// parseSSHSide 解析 sshSideCommand 的几段；读不出主机公钥、地址时留空，由调用方提示。
+func parseSSHSide(secs map[string][]string) (user, hostKey, ip string) {
+	if u := first(secs["user"]); migrateUserRe.MatchString(u) {
+		user = u
+	}
+	if f := strings.Fields(first(secs["hostkey"])); len(f) >= 2 && hostKeyRe.MatchString(f[0]+" "+f[1]) {
+		hostKey = f[0] + " " + f[1]
+	}
+	if a := net.ParseIP(strings.TrimPrefix(first(secs["ip"]), "ip=")); a != nil && a.To4() != nil {
+		ip = a.String()
+	}
+	return user, hostKey, ip
 }
 
 // appDataCommand 是查清一个容器应用有哪些数据的只读命令：迁移和备份共用。名字由调用方校验过。
@@ -185,14 +198,8 @@ func ParseMigrateSource(inst, out string) (*MigrateSource, error) {
 	if src.Arch = first(secs["arch"]); !migrateArchRe.MatchString(src.Arch) {
 		return nil, errors.New("读不出旧主机的处理器架构")
 	}
-	if src.User = first(secs["user"]); !migrateUserRe.MatchString(src.User) {
+	if src.User, src.HostKey, src.IP = parseSSHSide(secs); src.User == "" {
 		return nil, errors.New("读不出旧主机上执行命令的账号")
-	}
-	if f := strings.Fields(first(secs["hostkey"])); len(f) >= 2 && hostKeyRe.MatchString(f[0]+" "+f[1]) {
-		src.HostKey = f[0] + " " + f[1]
-	}
-	if ip := net.ParseIP(strings.TrimPrefix(first(secs["ip"]), "ip=")); ip != nil && ip.To4() != nil {
-		src.IP = ip.String()
 	}
 	return src, nil
 }
@@ -343,6 +350,8 @@ type MigrateTarget struct {
 	Volumes []string `json:"volumes,omitempty"`
 	FreeKB  int64    `json:"freeKB"`
 	IP      string   `json:"ip,omitempty"`
+	// From 是旧主机会看到的新主机地址：走公网时是公网地址；连的是内网或隧道地址时，是新主机去那里的出口地址。查不到时为空。
+	From string `json:"from,omitempty"`
 	// Missing 是旧主机挂进容器、而新主机上没有的主机路径。
 	Missing []string `json:"missing"`
 	// Reach 是新主机到旧主机 SSH 端口的连通情况：ok | unreachable | mismatch（连上了，但不是那台主机）| unknown。
@@ -376,16 +385,30 @@ func MigrateTargetCommand(inst string, mounts []string, addr string, port int) (
 			return "", err
 		}
 		c += "ssh-keyscan -T 8 -t ed25519 -p " + strconv.Itoa(port) + " " + addr + " 2>/dev/null; "
+		if privateAddr(addr) {
+			c += "echo '== route'; ip -4 route get " + addr + " 2>/dev/null; "
+		}
 	}
 	return c + "echo '== end'", nil
 }
 
+// privateAddr 报告一个地址是不是内网或隧道地址（写的是域名时算不是）。
+func privateAddr(addr string) bool {
+	ip := net.ParseIP(addr)
+	if ip = ip.To4(); ip == nil {
+		return false
+	}
+	return ip.IsPrivate() || ip[0] == 100 && ip[1]&0xc0 == 64
+}
+
+var routeSrcRe = regexp.MustCompile(` src ([0-9.]+)`)
+
 func checkSSHAddr(addr string, port int) error {
 	if !migrateHostRe.MatchString(addr) {
-		return errors.New("旧主机的地址不对：只写 IP 或域名")
+		return errors.New("SSH 地址不对：只写 IP 或域名")
 	}
 	if port < 1 || port > 65535 {
-		return errors.New("旧主机的 SSH 端口不对")
+		return errors.New("SSH 端口不对")
 	}
 	return nil
 }
@@ -419,6 +442,13 @@ func ParseMigrateTarget(out string, mounts []string, hostKey string) (*MigrateTa
 	}
 	if ip := net.ParseIP(strings.TrimPrefix(first(secs["ip"]), "ip=")); ip != nil && ip.To4() != nil {
 		t.IP = ip.String()
+	}
+	t.From = t.IP
+	if route, ok := secs["route"]; ok {
+		t.From = ""
+		if m := routeSrcRe.FindStringSubmatch(strings.Join(route, " ")); m != nil && net.ParseIP(m[1]) != nil {
+			t.From = m[1]
+		}
 	}
 	has := map[string]bool{}
 	for _, l := range secs["mounts"] {
@@ -530,21 +560,12 @@ func (m *Migration) check() error {
 	if !m.hasData() {
 		return nil
 	}
-	if err := checkSSHAddr(m.SrcAddr, m.SrcPort); err != nil {
-		return err
-	}
-	if !migrateUserRe.MatchString(m.SrcUser) {
-		return errors.New("旧主机上的账号名不合法")
-	}
-	if !hostKeyRe.MatchString(m.SrcHostKey) {
-		return errors.New("没有读到旧主机的 SSH 主机公钥（ed25519），新主机没法确认连上的是不是它")
-	}
-	if m.TargetIP != "" {
-		if ip := net.ParseIP(m.TargetIP); ip == nil || ip.To4() == nil {
-			return errors.New("新主机的地址不合法")
-		}
-	}
-	return nil
+	return m.key().check()
+}
+
+func (m *Migration) key() *pullKey {
+	return &pullKey{tag: "hostower-migrate-" + m.Rec.Instance, dir: "~/.hostower/migrate/" + m.Rec.Instance, addr: m.SrcAddr, port: m.SrcPort,
+		user: m.SrcUser, hostKey: m.SrcHostKey, from: m.TargetIP, src: "旧主机"}
 }
 
 func (m *Migration) hasData() bool { return len(m.Volumes)+len(m.Paths) > 0 }
@@ -563,11 +584,9 @@ func (m *Migration) Steps() ([]MigrateStep, error) {
 	}
 	inst := m.Rec.Instance
 	dir := instanceDir(inst)
-	mdir := "~/.hostower/migrate/" + inst
-	tag := "hostower-migrate-" + inst
+	key := m.key()
 	p := " -p " + inst
 	helper := purgeHelperImage
-	dropKey := "sed -i '/ " + tag + "$/d' ~/.ssh/authorized_keys 2>/dev/null"
 
 	// ---- 新主机：拉取同一份镜像，写好配置，建好容器和数据卷，但不启动 ----
 	var prep strings.Builder
@@ -620,41 +639,12 @@ func (m *Migration) Steps() ([]MigrateStep, error) {
 	}
 
 	// ---- 一次性密钥：新主机生成，公钥经面板带到旧主机，私钥不离开新主机 ----
-	known := m.SrcAddr
-	if m.SrcPort != 22 {
-		known = "[" + m.SrcAddr + "]:" + strconv.Itoa(m.SrcPort)
-	}
-	keygen := "command -v ssh >/dev/null 2>&1 && command -v ssh-keygen >/dev/null 2>&1 || { echo 'hostower: 这台主机没有 ssh 或 ssh-keygen 命令'; exit 3; }; " +
-		"umask 077; rm -rf " + mdir + " && mkdir -p " + mdir + " && ssh-keygen -q -t ed25519 -N '' -C " + tag + " -f " + mdir + "/key >/dev/null && " +
-		"printf '%s\\n' " + snippet.Quote(known+" "+m.SrcHostKey) + " > " + mdir + "/known_hosts && cat " + mdir + "/key.pub"
-	steps = append(steps, MigrateStep{Title: "新主机：生成一次性密钥", On: "dst", Command: keygen, Undo: "rm -rf " + mdir})
-
-	// 旧主机上那把密钥只能执行这个脚本。
-	send := `case "$SSH_ORIGINAL_COMMAND" in` + "\n" +
-		"ping) echo hostower-migrate-ok ;;\n" +
-		"data) exec docker run --rm --network none" + m.mounts(":ro") + " " + helper + " tar -C /m -cf - . ;;\n" +
-		"sum) exec docker run --rm --network none" + m.mounts(":ro") + " " + helper + " sh -c '" + sumScript + "' ;;\n" +
-		"*) echo 'hostower: 不认识的请求' >&2; exit 2 ;;\n" +
-		"esac\n"
-	opts := "restrict,"
-	if m.TargetIP != "" {
-		opts += `from=\"` + m.TargetIP + `\",`
-	}
-	allow := `IFS= read -r k; printf '%s\n' "$k" | grep -Eq '^ssh-ed25519 [A-Za-z0-9+/]{40,120}={0,2} ` + tag + `$' || { echo 'hostower: 收到的公钥格式不对'; exit 1; }; ` +
-		"umask 077; mkdir -p " + mdir + " ~/.ssh && cat > " + mdir + "/send <<'" + heredocTag + "' && " +
-		`e="$(date -d "@$(( $(date +%s) + ` + strconv.Itoa(migrateKeyHours*3600) + ` ))" +%Y%m%d%H%M)" && { ` + dropKey + "; true; } && " +
-		`printf '%s\n' "` + opts + `expiry-time=\"$e\",command=\"sh $HOME/.hostower/migrate/` + inst + `/send\" $k" >> ~/.ssh/authorized_keys` + "\n" +
-		send + heredocTag
-	steps = append(steps, MigrateStep{Title: "旧主机：让这把密钥只能读取选中的数据", On: "src", Command: allow, Undo: dropKey + "; rm -rf " + mdir, StdinFrom: len(steps)})
-
-	ssh := `ssh -F /dev/null -i "$HOME/.hostower/migrate/` + inst + `/key" -o UserKnownHostsFile="$HOME/.hostower/migrate/` + inst + `/known_hosts" -o GlobalKnownHostsFile=/dev/null ` +
-		"-o StrictHostKeyChecking=yes -o HostKeyAlgorithms=ssh-ed25519 -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=15 -p " + strconv.Itoa(m.SrcPort) + " " + m.SrcUser + "@" + m.SrcAddr
-	hint := "连不上旧主机 " + m.SrcAddr + "，或者旧主机没有接受这把密钥"
-	if m.TargetIP != "" {
-		hint += "（它只接受从 " + m.TargetIP + " 连过来）"
-	}
-	steps = append(steps, MigrateStep{Title: "新主机：试连旧主机", On: "dst",
-		Command: `[ "$(` + ssh + ` ping)" = hostower-migrate-ok ] || { echo 'hostower: ` + hint + `'; exit 1; }`})
+	steps = append(steps, MigrateStep{Title: "新主机：生成一次性密钥", On: "dst", Command: key.keygen(), Undo: "rm -rf " + key.dir})
+	// 旧主机上那把密钥只能执行这个脚本：打包输出选中的数据、算校验值。
+	send := "data) exec docker run --rm --network none" + m.mounts(":ro") + " " + helper + " tar -C /m -cf - . ;;\n" +
+		"sum) exec docker run --rm --network none" + m.mounts(":ro") + " " + helper + " sh -c '" + sumScript + "' ;;\n"
+	steps = append(steps, MigrateStep{Title: "旧主机：让这把密钥只能读取选中的数据", On: "src", Command: key.allow(send), Undo: key.revoke(), StdinFrom: len(steps)})
+	steps = append(steps, MigrateStep{Title: "新主机：试连旧主机", On: "dst", Command: key.try()})
 	steps = append(steps, stop)
 
 	// 新建容器时 Docker 会把镜像里自带的文件拷进空数据卷：先清空，免得和旧主机的数据混在一起。
@@ -666,12 +656,13 @@ func (m *Migration) Steps() ([]MigrateStep, error) {
 	if len(m.Paths) > 0 {
 		recv += ` -v "$HOME/.hostower/apps/` + inst + `:/m/dir"`
 	}
+	ssh := key.ssh()
 	pull := ssh + " data | docker run --rm -i --network none" + recv + " " + helper + " sh -c 'find /m/vol -mindepth 2 -delete 2>/dev/null; exec tar -C /m -xf -' || { echo 'hostower: 数据没有传完'; exit 1; }; " +
 		`a="$(` + ssh + ` sum)"; b="$(docker run --rm --network none` + m.mounts(":ro") + " " + helper + " sh -c '" + sumScript + `')"; ` +
 		`[ -n "$a" ] && [ "$a" = "$b" ] || { echo 'hostower: 两边的数据对不上'; exit 1; }; echo "hostower: 数据已核对一致 $a"`
 	steps = append(steps, MigrateStep{Title: "新主机：从旧主机直接拉取数据并核对", On: "dst", Command: pull, Timeout: migrateDataTimeout})
 	steps = append(steps, start)
-	steps = append(steps, MigrateStep{Title: "旧主机：收回密钥，标记为已迁出", On: "src", Command: "{ " + dropKey + "; true; }; rm -rf " + mdir + "; " + mark, Undo: unmark})
-	steps = append(steps, MigrateStep{Title: "新主机：收尾", On: "dst", Command: "rm -rf " + mdir + "; rm -f " + dir + "/.migrating"})
+	steps = append(steps, MigrateStep{Title: "旧主机：收回密钥，标记为已迁出", On: "src", Command: "{ " + key.drop() + "; true; }; rm -rf " + key.dir + "; " + mark, Undo: unmark})
+	steps = append(steps, MigrateStep{Title: "新主机：收尾", On: "dst", Command: "rm -rf " + key.dir + "; rm -f " + dir + "/.migrating"})
 	return steps, nil
 }

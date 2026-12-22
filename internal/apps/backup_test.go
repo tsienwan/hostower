@@ -111,20 +111,30 @@ other/other_db
 /home/deploy/.hostower/app-backups/wiki/20261221T033000Z.tar.gz
 /home/deploy/.hostower/app-backups/wiki/before-20261222T033000Z.tar.gz
 /home/deploy/.hostower/app-backups/wiki/mine.tar.gz
+== copies
+/home/deploy/.hostower/app-backups-from/web-2/blog/20261221T033000Z.tar.gz|2048
+/home/deploy/.hostower/app-backups-from/web-2/blog/x;id.tar.gz|1
+== copyinfo
+/home/deploy/.hostower/app-backups-from/web-2/blog/20261221T033000Z.json:"app":"ghost"
+/home/deploy/.hostower/app-backups-from/web-2/blog/20261221T033000Z.json:"version":"5"
+/home/deploy/.hostower/app-backups-from/web-2/blog/20261221T033000Z.json:"version":"参数里的"
 == end
 `
-	got, ok := ParseBackups(out)
+	got, copies, ok := ParseBackups(out)
 	if !ok || !got["wiki"].Data || got["wiki"].Count != 2 || got["wiki"].Newest.Format(backupStamp) != "20261221T033000Z" {
 		t.Fatalf("wiki：%+v", got["wiki"])
 	}
 	if !got["bot"].Data || got["proxy"].Data || got["bot"].Count != 0 || !got["bot"].Newest.IsZero() {
 		t.Fatalf("bot 有数据、proxy 没有：%+v", got)
 	}
+	if len(copies) != 1 || copies[0].From != "web-2" || copies[0].Instance != "blog" || copies[0].App != "ghost" || copies[0].Version != "5" || copies[0].Bytes != 2048 {
+		t.Fatalf("从别的主机复制来的：%+v", copies)
+	}
 	// 接在“已安装”列表后面，不影响列表的解析。
 	if list, digests := ParseListDigests(out); len(list) != 1 || len(list[0].Containers) != 1 || len(digests) != 1 {
 		t.Fatalf("列表解析受了影响：%+v %v", list, digests)
 	}
-	if _, ok := ParseBackups("== volumes\n"); ok {
+	if _, _, ok := ParseBackups("== volumes\n"); ok {
 		t.Error("没跑完的输出不能当成“没有备份”")
 	}
 }

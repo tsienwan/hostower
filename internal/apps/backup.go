@@ -295,9 +295,9 @@ func ParseBackupCheck(inst, out string) (*BackupState, error) {
 	return st, nil
 }
 
-// BackupsCommand 是一次看完这台主机上所有应用的数据和备份的只读命令：“已安装”列表接在 ListCommand 后面一起跑，后台检查单独跑。
+// BackupsCommand 是一次看完这台主机上所有应用的数据、备份，以及从别的主机复制来的备份的只读命令：“已安装”列表接在 ListCommand 后面一起跑，后台检查单独跑。
 const BackupsCommand = `echo '== volumes'; docker volume ls --filter label=` + composeProject + ` --format '{{.Label "` + composeProject + `"}}/{{.Name}}' 2>/dev/null; ` +
-	`echo '== entries'; ls -1d ~/.hostower/apps/*/* 2>/dev/null; echo '== files'; ls -1d ~/.hostower/app-backups/*/*.tar.gz 2>/dev/null; echo '== end'`
+	`echo '== entries'; ls -1d ~/.hostower/apps/*/* 2>/dev/null; echo '== files'; ls -1d ~/.hostower/app-backups/*/*.tar.gz 2>/dev/null; ` + copiesCommand + `echo '== end'`
 
 // BackupBrief 是一个应用的备份概况。
 type BackupBrief struct {
@@ -306,11 +306,11 @@ type BackupBrief struct {
 	Count  int
 }
 
-// ParseBackups 解析 BackupsCommand 的输出：实例 → 概况。命令没跑完时 ok 为 false。
-func ParseBackups(out string) (briefs map[string]BackupBrief, ok bool) {
+// ParseBackups 解析 BackupsCommand 的输出：实例 → 概况，和从别的主机复制来的备份。命令没跑完时 ok 为 false。
+func ParseBackups(out string) (briefs map[string]BackupBrief, copies []BackupCopy, ok bool) {
 	secs := sections(out)
 	if _, ok := secs["end"]; !ok {
-		return nil, false
+		return nil, nil, false
 	}
 	briefs = map[string]BackupBrief{}
 	for _, line := range secs["volumes"] {
@@ -345,7 +345,7 @@ func ParseBackups(out string) (briefs map[string]BackupBrief, ok bool) {
 			b.Newest = at
 		}
 	})
-	return briefs, true
+	return briefs, parseCopies(secs), true
 }
 
 // BackupComposeCommand 是读出一份备份里的 compose 文件的只读命令。

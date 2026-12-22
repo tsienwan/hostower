@@ -419,6 +419,7 @@ export const api = {
   appExpose: (b: AppExposeBody) => call<{ check?: AppExposeCheck; request?: Req }>("POST", "/apps/expose", b),
   /** 应用备份：查看、渲染命令、马上备份、删除、恢复（和服务端的 appBackupBody 对应）。 */
   appBackup: (b: AppBackupBody) => call<{ check?: AppBackupCheck; command?: string; timeoutSec?: number; level?: Level; steps?: PlanStepView[]; request?: Req }>("POST", "/apps/backup", b),
+  appBackupCopy: (b: BackupCopyBody) => call<{ check?: BackupCopyCheck; request?: Req }>("POST", "/apps/backup/copy", b),
   appMigrate: (b: AppMigrateBody) => call<{ check?: AppMigrateCheck; request?: Req }>("POST", "/apps/migrate", b),
   /** 一键把 Agent 接到 Hostower 的 MCP 入口（或断开）；预览不签发令牌。 */
   appMCP: (b: { host: string; instance: string; days?: number; disconnect?: boolean; preview?: boolean }) => call<AppPlanResult>("POST", "/apps/mcp", b),
@@ -704,7 +705,7 @@ export interface AppMigrateCheck {
   app: string; version: string; addr: string; needKB: number;
   source: { images: { ref: string; id: string; pull?: string }[]; items: MigrateItem[]; skipped?: string[]; arch: string; user: string; ip?: string;
     mounts: MigrateMount[]; hostMounts: string[]; loose?: string[]; looseCount?: number };
-  target: { docker: boolean; compose: boolean; ssh: boolean; arch: string; exists: boolean; volumes?: string[]; freeKB: number; ip?: string; missing: string[]; reach: string };
+  target: { docker: boolean; compose: boolean; ssh: boolean; arch: string; exists: boolean; volumes?: string[]; freeKB: number; ip?: string; from?: string; missing: string[]; reach: string };
   secrets: { name: string; title: string }[];
   blockers: string[]; warnings: string[];
   level?: Level; steps?: { title: string; host: string; command: string; undo?: string; level: Level }[];
@@ -731,7 +732,11 @@ export interface AppExposeCheck {
 }
 export interface AppExposeBody { host: string; instance: string; entry: string; domain: string; mode: "check" | "preview" | "submit"; publicUrl?: boolean }
 export interface AppMigrateBody { from: string; instance: string; to: string; addr?: string; items?: string[]; secrets?: Record<string, string>; ack?: boolean; mode: "check" | "preview" | "submit" }
-export interface HostApps { host: string; installed: AppInstalled[]; error?: string }
+export interface HostApps { host: string; installed: AppInstalled[]; copies?: BackupCopy[]; error?: string }
+/** 从 from 那台主机复制来的一份应用备份。 */
+export interface BackupCopy { from: string; instance: string; name: string; app?: string; version?: string; at: string; before?: boolean; bytes: number }
+export interface BackupCopyBody { host: string; from?: string; instance: string; backup: string; to?: string; addr?: string; mode: "check" | "submit" | "delete" }
+export interface BackupCopyCheck { bytes: number; freeKB: number; addr: string; local?: boolean; blockers: string[]; level?: Level; steps?: PlanStepView[] }
 export interface AppInstallTarget { host: string; instance: string; params: Record<string, string>; secrets: Record<string, string>; version?: string; ai?: AIConfig }
 export interface AppInstallBody { app: string; targets: AppInstallTarget[]; preview?: boolean }
 export type AppActionName = "start" | "stop" | "restart" | "update" | "uninstall" | "purge";

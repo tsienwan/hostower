@@ -67,7 +67,7 @@ func (sh *simHost) backupBrief(names []string) []string {
 			files = append(files, "/home/deploy/.hostower/app-backups/"+n+"/"+b.name+".tar.gz")
 		}
 	}
-	return append(append(append(volumes, entries...), files...), "== end")
+	return append(append(append(append(volumes, entries...), files...), sh.copyLines()...), "== end")
 }
 
 func (a *simApp) addBackup(sh *simHost, name, items string) {
