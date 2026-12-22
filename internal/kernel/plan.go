@@ -28,7 +28,7 @@ const (
 	MaxStepTimeout = 6 * time.Hour
 	// MaxStepRelay 是从前面一步的输出送进后面一步标准输入的上限：只够传一行公钥这样的小东西。
 	MaxStepRelay = 4 << 10
-	// undoTimeout 是一条回滚命令的超时。
+	// undoTimeout 是一条回滚命令的超时；这一步自己声明了更长的超时，回滚也用那个（搬过去要多久，搬回来也要多久）。
 	undoTimeout = 10 * time.Minute
 )
 
@@ -221,10 +221,11 @@ func (k *Kernel) runUndo(r *Request, t *Target) {
 	case ex == nil:
 		err = fmt.Errorf("执行器 %q 不可用", h.Executor)
 	default:
-		cctx, cancel := context.WithTimeout(context.Background(), undoTimeout)
+		timeout := max(undoTimeout, time.Duration(t.TimeoutSec)*time.Second)
+		cctx, cancel := context.WithTimeout(context.Background(), timeout)
 		code, err = ex.Exec(cctx, h, t.Undo, &capture{k: k, r: r, t: t, max: k.cfg.MaxOutput, undo: true})
 		if errors.Is(cctx.Err(), context.DeadlineExceeded) {
-			err = fmt.Errorf("超过 %s 未结束，已终止", undoTimeout)
+			err = fmt.Errorf("超过 %s 未结束，已终止", timeout)
 		}
 		cancel()
 	}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/tsienwan/hostower/internal/inventory"
 	"github.com/tsienwan/hostower/internal/kernel"
@@ -228,4 +229,30 @@ func mustParse(t *testing.T, src string) *inventory.Inventory {
 		t.Fatal(err)
 	}
 	return inv
+}
+
+// 命令自己的超时也在摘要里：改了超时，预先批准作废；触发出来的请求用的就是这个超时。
+func TestScheduleTimeout(t *testing.T) {
+	k, _ := setup(t)
+	ctx := context.Background()
+	in := kernel.ScheduleInput{Name: "清理", Cron: "0 3 * * *", TZ: "UTC", Hosts: []string{"web-1"}, Command: "docker image prune -f", TimeoutSec: 3600, Enabled: true}
+	v, err := k.SaveSchedule(ctx, owner3, in, kernel.Proof{Reauthed: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := k.SubmitScheduled(ctx, sched, v.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.State == kernel.StatePending || r.Targets[0].TimeoutSec != 3600 {
+		t.Fatalf("应按预先批准执行，并带上超时：%s %d", r.State, r.Targets[0].TimeoutSec)
+	}
+	in.ID, in.TimeoutSec = v.ID, 7200
+	if _, err := k.SaveSchedule(ctx, owner3, in, kernel.Proof{}); !errors.Is(err, kernel.ErrReauth) {
+		t.Fatalf("改了超时应重新验证身份：%v", err)
+	}
+	in.TimeoutSec = int((kernel.MaxStepTimeout + time.Second) / time.Second)
+	if _, err := k.SaveSchedule(ctx, owner3, in, kernel.Proof{Reauthed: true}); err == nil {
+		t.Fatal("超过上限应拒绝")
+	}
 }

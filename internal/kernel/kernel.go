@@ -319,6 +319,16 @@ type CommandSpec struct {
 	Declared risk.Level // 提交时声明的等级（Snippet 的声明，或面板功能固定的等级）；只参与取最高
 	Strategy Strategy
 	Input    *Input // 送进标准输入的凭据或上传文件
+	// Timeout 是每台主机上这条命令自己的超时；零表示用默认的，最长 MaxStepTimeout。它也进摘要。
+	Timeout time.Duration
+}
+
+// timeoutPart 是声明了超时的命令请求在摘要里多出的一段；没声明时没有这一段。
+func timeoutPart(sec int) []string {
+	if sec == 0 {
+		return nil
+	}
+	return []string{"timeout", strconv.Itoa(sec)}
 }
 
 // Assess 给一条命令在一台主机上判级，没有副作用。
@@ -360,6 +370,10 @@ func (k *Kernel) submitCommand(ctx context.Context, actor Actor, spec CommandSpe
 	if len(spec.Hosts) > k.cfg.MaxHosts {
 		return nil, fmt.Errorf("一次最多 %d 台主机", k.cfg.MaxHosts)
 	}
+	if spec.Timeout < 0 || spec.Timeout > MaxStepTimeout {
+		return nil, fmt.Errorf("命令的超时不能超过 %s", MaxStepTimeout)
+	}
+	timeout := int(spec.Timeout / time.Second)
 	inv := k.Inventory()
 	r := &Request{
 		ID: newID(), Kind: "command", Intent: spec.Intent, Actor: actor,
@@ -382,11 +396,12 @@ func (k *Kernel) submitCommand(ctx context.Context, actor Actor, spec CommandSpe
 			return nil, fmt.Errorf("主机 %s 没有要执行的命令", name)
 		}
 		lvl, fs := k.Assess(h, cmd, spec.Declared)
-		r.Targets = append(r.Targets, &Target{Host: name, Sensitivity: h.Sensitivity, Command: cmd, Level: lvl, Findings: fs, State: "waiting"})
+		r.Targets = append(r.Targets, &Target{Host: name, Sensitivity: h.Sensitivity, Command: cmd, Level: lvl, Findings: fs, State: "waiting", TimeoutSec: timeout})
 		r.Level = risk.Max(r.Level, lvl)
 		parts = append(parts, name, cmd)
 	}
 	parts = append(parts, spec.Input.identity())
+	parts = append(parts, timeoutPart(timeout)...)
 	r.Digest = digest(r.Kind, parts...)
 	return k.admit(ctx, r)
 }

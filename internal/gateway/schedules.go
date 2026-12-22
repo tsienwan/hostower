@@ -85,7 +85,9 @@ type scheduleBody struct {
 	TZ      string   `json:"tz"`
 	Hosts   []string `json:"hosts"`
 	Command string   `json:"command"`
-	Enabled bool     `json:"enabled"`
+	// TimeoutSec 是命令自己的超时（秒），应用备份这类任务会带上；0 表示用默认的。
+	TimeoutSec int  `json:"timeoutSec"`
+	Enabled    bool `json:"enabled"`
 }
 
 // saveSchedule 创建（没有 id）或修改一个定时任务。保存就是批准：内容需要预先批准时要先验证过身份，
@@ -101,7 +103,7 @@ func (s *Server) saveSchedule(w http.ResponseWriter, r *http.Request) {
 	sess := sessionOf(r)
 	verified := s.Auth.Verified(sess)
 	v, err := s.Kernel.SaveSchedule(r.Context(), actor(sess), kernel.ScheduleInput{
-		ID: r.PathValue("id"), Name: in.Name, Cron: in.Cron, TZ: in.TZ, Hosts: in.Hosts, Command: in.Command, Enabled: in.Enabled},
+		ID: r.PathValue("id"), Name: in.Name, Cron: in.Cron, TZ: in.TZ, Hosts: in.Hosts, Command: in.Command, TimeoutSec: in.TimeoutSec, Enabled: in.Enabled},
 		kernel.Proof{Reauthed: verified, DevBypass: verified && sess.Dev})
 	if errors.Is(err, kernel.ErrReauth) {
 		writeErr(w, http.StatusForbidden, auth.ErrNeedVerify.Error())

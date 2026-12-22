@@ -47,7 +47,7 @@ type ScheduleApproval struct {
 	DevBypass bool `json:"devBypass,omitempty"`
 }
 
-// Schedule 是一个定时任务。Cron、TZ、Hosts、Command 是它的内容，创建或修改时定死。
+// Schedule 是一个定时任务。Cron、TZ、Hosts、Command、TimeoutSec 是它的内容，创建或修改时定死。
 type Schedule struct {
 	ID      string   `json:"id"`
 	Name    string   `json:"name"`
@@ -55,7 +55,9 @@ type Schedule struct {
 	TZ      string   `json:"tz"` // IANA 时区名，比如 Asia/Shanghai
 	Hosts   []string `json:"hosts"`
 	Command string   `json:"command"`
-	Enabled bool     `json:"enabled"`
+	// TimeoutSec 是命令自己的超时（秒）；0 表示用默认的。
+	TimeoutSec int  `json:"timeoutSec,omitempty"`
+	Enabled    bool `json:"enabled"`
 
 	CreatedBy string            `json:"createdBy"`
 	CreatedAt time.Time         `json:"createdAt"`
@@ -90,7 +92,9 @@ type ScheduleInput struct {
 	TZ      string
 	Hosts   []string
 	Command string
-	Enabled bool
+	// TimeoutSec 是命令自己的超时（秒）；0 表示用默认的，最长 MaxStepTimeout。
+	TimeoutSec int
+	Enabled    bool
 }
 
 func (k *Kernel) checkScheduleActor(by Actor) error {
@@ -141,7 +145,7 @@ func (s *Schedule) commandSpec() CommandSpec {
 	for _, h := range s.Hosts {
 		cmds[h] = s.Command
 	}
-	return CommandSpec{Hosts: s.Hosts, Commands: cmds, Intent: "定时任务：" + s.Name}
+	return CommandSpec{Hosts: s.Hosts, Commands: cmds, Intent: "定时任务：" + s.Name, Timeout: time.Duration(s.TimeoutSec) * time.Second}
 }
 
 // requestDigest 是这个任务提交出去的请求的摘要（和 submitCommand 里算的是同一个）。
@@ -151,6 +155,7 @@ func (s *Schedule) requestDigest() string {
 		parts = append(parts, h, s.Command)
 	}
 	parts = append(parts, (*Input)(nil).identity())
+	parts = append(parts, timeoutPart(s.TimeoutSec)...)
 	return digest("command", parts...)
 }
 
@@ -220,6 +225,9 @@ func (k *Kernel) SaveSchedule(ctx context.Context, by Actor, in ScheduleInput, p
 	if len(in.Hosts) > k.cfg.MaxHosts {
 		return ScheduleView{}, fmt.Errorf("一次最多 %d 台主机", k.cfg.MaxHosts)
 	}
+	if in.TimeoutSec < 0 || time.Duration(in.TimeoutSec)*time.Second > MaxStepTimeout {
+		return ScheduleView{}, fmt.Errorf("命令的超时不能超过 %s", MaxStepTimeout)
+	}
 	if _, err := cron.Parse(in.Cron); err != nil {
 		return ScheduleView{}, err
 	}
@@ -264,7 +272,7 @@ func (k *Kernel) SaveSchedule(ctx context.Context, by Actor, in ScheduleInput, p
 	} else {
 		next.ID = "sc_" + strings.TrimPrefix(newID(), "rq_")
 	}
-	next.Name, next.Cron, next.TZ, next.Hosts, next.Command, next.Enabled, next.UpdatedAt = in.Name, in.Cron, in.TZ, hosts, in.Command, in.Enabled, now
+	next.Name, next.Cron, next.TZ, next.Hosts, next.Command, next.TimeoutSec, next.Enabled, next.UpdatedAt = in.Name, in.Cron, in.TZ, hosts, in.Command, in.TimeoutSec, in.Enabled, now
 	d := scheduleDigest(next.Cron, next.TZ, next.requestDigest())
 	cleared := next.Approved != nil && next.Approved.Digest != d
 	if cleared {
