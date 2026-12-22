@@ -2,7 +2,7 @@
 
 [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | [English](README.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Français](README.fr.md) | **Deutsch**
 
-**Ein selbst gehosteter Kontrollturm für Ihre Server.** Eine einzelne Person oder ein kleines Team sieht alle Hosts an einem Ort und kann auf ihnen handeln. Jede Änderung durchläuft eine deterministische Risikoprüfung und eine Genehmigung durch einen Menschen und hinterlässt einen überprüfbaren Audit-Nachweis.
+**Ein selbst gehosteter Kontrollturm für Ihre Server.** Eine Person sieht alle ihre Hosts an einem Ort und kann auf ihnen handeln. Jede Änderung durchläuft eine deterministische Risikoprüfung und eine Genehmigung durch einen Menschen und hinterlässt einen überprüfbaren Audit-Nachweis.
 
 ![Agent-Zusammenarbeit: Der Turm verteilt Aufgaben an KI-Coding-Assistenten auf mehreren Hosts](docs/images/screenshots/en/crew.gif)
 
@@ -11,6 +11,8 @@ KI-Coding-Assistenten auf Ihren Hosts folgen denselben Regeln: Jede Aufgabe wird
 Der Name setzt sich aus host + tower zusammen: Ein Leuchtturm sieht jedes Schiff auf dem Wasser und weist ihm den Weg.
 
 Aktuelle Version: **v0.29.1** (siehe [CHANGELOG.en.md](CHANGELOG.en.md)). Solange keine externe Sicherheitsprüfung abgeschlossen ist, betreiben Sie Hostower in einem privaten Netzwerk oder hinter einem Reverse-Proxy, der Benutzer authentifiziert.
+
+Hostower ist für eine einzelne Person gedacht: Es gibt genau ein Konto (den Eigentümer), keine weiteren Mitglieder und keine Berechtigungsstufen. Teilen Sie dieses Konto nicht, denn wer angemeldet ist, kann auf allen Hosts handeln.
 
 ## So funktioniert es
 
@@ -318,7 +320,7 @@ Das Repository enthält nur Code, allgemeine Beispiele und Dokumentation. Echte 
 
 ## Bekannte Einschränkungen
 
-- Die API ist einfaches HTTP/JSON unter `/api/v1`, bislang ohne Stabilitätszusage; es gibt eine einzige Rolle „Eigentümer“ und keine API-Tokens.
+- Die API ist einfaches HTTP/JSON unter `/api/v1`, bislang ohne Stabilitätszusage, und es gibt keine API-Tokens.
 - Hostower erfasst und speichert seine eigenen Messwerte; es bindet weder Prometheus noch andere externe Überwachung an.
 - Der Server gibt nur chinesische Ausgangstexte aus (das Audit-Protokoll ist nur erweiterbar, gespeicherter Text kann also nicht umgeschrieben werden); die Oberfläche übersetzt sie bei der Anzeige. Die Ausgabe der Kommandozeile ist Chinesisch.
 - Zertifikate in den Panel-Einstellungen sind Dateipfade; sie werden nicht automatisch ausgestellt oder erneuert.

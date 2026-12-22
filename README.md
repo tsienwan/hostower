@@ -2,7 +2,7 @@
 
 [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | **English** | [日本語](README.ja.md) | [한국어](README.ko.md) | [Français](README.fr.md) | [Deutsch](README.de.md)
 
-**A self-hosted control tower for your servers.** One person or a small team can see every host in one place and act on them. Every change goes through a deterministic risk check and a human approval, and leaves a verifiable audit trail.
+**A self-hosted control tower for your servers.** One person sees all of their hosts in one place and acts on them. Every change goes through a deterministic risk check and a human approval, and leaves a verifiable audit trail.
 
 ![Agent collaboration map: the tower dispatching tasks to AI coding assistants on several hosts](docs/images/screenshots/en/crew.gif)
 
@@ -11,6 +11,8 @@ AI coding assistants on your hosts work under the same rules: every task is risk
 The name is host + tower: a lighthouse sees every ship on the water and guides them.
 
 Current version: **v0.29.1** (see [CHANGELOG.en.md](CHANGELOG.en.md)). Until it has passed an external security review, run it on a private network or behind a reverse proxy that authenticates users.
+
+Hostower is made for one person: there is a single account (the owner), with no additional members or permission levels. Do not share that account, because anyone who signs in can act on every host.
 
 ## How it works
 
@@ -318,7 +320,7 @@ The repository holds only code, generic examples and documentation. Real invento
 
 ## Known limitations
 
-- The API is plain HTTP/JSON under `/api/v1` with no stability promise yet; there is a single "owner" role and no API tokens.
+- The API is plain HTTP/JSON under `/api/v1` with no stability promise yet, and there are no API tokens.
 - Hostower collects and stores its own metrics; it does not integrate with Prometheus or other external monitoring.
 - The server emits Chinese source strings only (the audit log is append-only, so stored text cannot be rewritten); the UI translates them for display. Command-line output is in Chinese.
 - Certificates in the panel settings are file paths; they are not issued or renewed automatically.

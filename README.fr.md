@@ -2,7 +2,7 @@
 
 [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | [English](README.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | **Français** | [Deutsch](README.de.md)
 
-**Une tour de contrôle auto-hébergée pour vos serveurs.** Une personne seule ou une petite équipe voit tous ses hôtes au même endroit et agit sur eux. Chaque modification passe par une évaluation déterministe du risque et une approbation humaine, et laisse une piste d'audit vérifiable.
+**Une tour de contrôle auto-hébergée pour vos serveurs.** Une personne voit tous ses hôtes au même endroit et agit sur eux. Chaque modification passe par une évaluation déterministe du risque et une approbation humaine, et laisse une piste d'audit vérifiable.
 
 ![Carte de collaboration des agents : la tour distribue des tâches aux assistants de code IA de plusieurs hôtes](docs/images/screenshots/en/crew.gif)
 
@@ -11,6 +11,8 @@ Les assistants de code IA installés sur vos hôtes suivent les mêmes règles :
 Le nom vient de host + tower : un phare voit chaque navire sur l'eau et le guide.
 
 Version actuelle : **v0.29.1** (voir [CHANGELOG.en.md](CHANGELOG.en.md)). Tant que le projet n'a pas passé d'audit de sécurité externe, faites-le tourner sur un réseau privé ou derrière un proxy inverse qui authentifie les utilisateurs.
+
+Hostower est conçu pour une seule personne : il n'y a qu'un compte (le propriétaire), sans autres membres ni niveaux de droits. Ne partagez pas ce compte : toute personne connectée peut agir sur tous les hôtes.
 
 ## Fonctionnement
 
@@ -318,7 +320,7 @@ Le dépôt ne contient que du code, des exemples génériques et de la documenta
 
 ## Limites connues
 
-- L'API est du simple HTTP/JSON sous `/api/v1`, sans garantie de stabilité pour l'instant ; il n'existe qu'un seul rôle, « propriétaire », et pas de jetons d'API.
+- L'API est du simple HTTP/JSON sous `/api/v1`, sans garantie de stabilité pour l'instant, et il n'y a pas de jetons d'API.
 - Hostower collecte et stocke ses propres métriques ; il ne s'intègre pas à Prometheus ni à d'autres outils de supervision externes.
 - Le serveur n'émet que les chaînes source en chinois (le journal d'audit est en ajout seul, le texte enregistré ne peut donc pas être réécrit) ; l'interface les traduit à l'affichage. La sortie de la ligne de commande est en chinois.
 - Les certificats dans les paramètres du panneau sont des chemins de fichiers ; ils ne sont ni émis ni renouvelés automatiquement.
