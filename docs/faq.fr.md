@@ -772,6 +772,12 @@ Si ce n'était pas vous, remplacez tout de suite les clés et le mot de passe de
 La première fois que le panneau examine un hôte, toutes les sources existantes sont considérées comme connues : vous ne recevez pas une avalanche de messages. Les adresses d'un même réseau (IPv4 /24, IPv6 /64) comptent pour une seule source, donc une connexion domestique qui change d'adresse ne vous alerte en général pas sans cesse. Les connexions du panneau et les terminaux ouverts dans le panneau ne comptent pas. Une source absente pendant 180 jours est oubliée et signalée de nouveau à son retour.
 Lire tout le journal demande root ou sudo sans mot de passe ; sinon, seules les connexions ayant ouvert un terminal sont visibles. Si aucun canal n'est abonné, rien n'est vérifié.
 
+### Comment savoir qui est connecté au panneau ?
+
+« Paramètres → Sécurité → Appareils connectés » liste les sessions actuellement ouvertes : l’appareil et le navigateur, l’adresse d’origine, la méthode de connexion, la date de connexion et la dernière utilisation. Celle que vous utilisez est signalée. Les autres peuvent être déconnectées une par une, avec effet immédiat ; leurs terminaux et leurs pages ouverts sont coupés en moins de trente secondes.
+Quand un appareil ou une adresse se connecte avec succès pour la première fois, une notification « Nouvel appareil connecté au panneau » est envoyée (abonnement par défaut). Le même navigateur sur le même système compte comme le même appareil, et le même réseau (IPv4 /24, IPv6 /64) comme la même adresse. Ce qui n’a pas été vu depuis 180 jours est oublié, puis signalé de nouveau à son retour.
+Si vous n’en reconnaissez pas un, déconnectez-le d’abord, puis changez votre mot de passe et vérifiez vos Passkeys et votre application d’authentification ; dans le doute, utilisez « Révoquer toutes les sessions ». Le nom de l’appareil vient de ce que le navigateur déclare lui-même et peut être falsifié : il n’est donné qu’à titre indicatif.
+
 ### Comment envoyer les métriques vers Prometheus ou Grafana ?
 
 Allez dans Paramètres → Sécurité → Point d'accès aux métriques et cliquez sur Émettre (après avoir vérifié votre identité), puis copiez le jeton et la configuration affichée en dessous dans le fichier de configuration de Prometheus. Le jeton n'est affiché qu'une fois ; en cas de perte, réémettez-le : l'ancien cesse aussitôt de fonctionner.

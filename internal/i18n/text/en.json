@@ -120,5 +120,9 @@
   "账号": "Account",
   "认证方式": "Authentication",
   "登录": "Login",
-  "时间": "Time"
+  "时间": "Time",
+  "有新的设备登录了面板": "A new device signed in to the panel",
+  "有人从新的地址登录了面板": "Panel sign-in from a new address",
+  "设备": "Device",
+  "登录方式": "Method"
 }

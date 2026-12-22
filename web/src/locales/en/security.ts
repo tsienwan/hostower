@@ -99,6 +99,18 @@ const dict: Record<string, string> = {
     "Refresh to see the new interface.",
   "刷新页面":
     "Refresh page",
+  "登录着的设备": "Signed-in devices",
+  "当前这个": "This one",
+  "还不知道是什么设备": "Device not known yet",
+  "让“{name}”退出登录？它要重新登录才能再用面板。": "Sign out “{name}”? It will have to sign in again to use the panel.",
+  "让“{name}”退出登录": "Sign out “{name}”",
+  "退出": "Sign out",
+  "已退出": "Signed out",
+  "密码 + 动态码": "Password + authenticator code",
+  "（登录时是 {ip}）": " (signed in from {ip})",
+  "{when}登录": "signed in {when}",
+  "最近使用 {when}": "last used {when}",
+  "有不认识的，先让它退出，再改密码、检查 Passkey。没登录过的设备或地址登录成功时，会按“通知与机器人”里的设置通知你。": "If you see one you don't recognise, sign it out first, then change your password and check your passkeys. When a device or address that has never signed in before signs in, you are notified as set under “Notifications & bot”.",
 };
 
 export default dict;

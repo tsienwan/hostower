@@ -786,6 +786,24 @@ func fromAudit(e audit.Entry, seq int64) (Message, bool) {
 		return Message{Event: "auth.failed", Severity: Crit, Link: "/audit",
 			Title:  i18n.Tx("登录或身份验证失败"),
 			Fields: []Field{f(i18n.Tx("事件"), e.Type), f(i18n.Tx("说明"), clip(e.Message, 200)), f(i18n.Tx("来源"), ipOf(e))}}, true
+	case "auth.login":
+		// 网关在登录过的设备和地址里查过：都见过的不通知。
+		device, _ := e.Detail["device"].(string)
+		newDevice, _ := e.Detail["newDevice"].(bool)
+		newSource, _ := e.Detail["newSource"].(bool)
+		if !newDevice && !newSource {
+			return Message{}, false
+		}
+		title := i18n.Tx("有人从新的地址登录了面板")
+		if newDevice {
+			title = i18n.Tx("有新的设备登录了面板")
+		}
+		method, _ := e.Detail["method"].(string)
+		if n, ok := map[string]string{"passkey": "Passkey", "password+totp": "password + TOTP", "oidc": "OIDC"}[method]; ok {
+			method = n
+		}
+		return Message{Event: "auth.login", Severity: Crit, Link: "/settings?tab=security", Title: title,
+			Fields: []Field{f(i18n.Tx("谁"), who), f(i18n.Tx("设备"), device), f(i18n.Tx("来源"), ipOf(e)), f(i18n.Tx("登录方式"), method)}}, true
 	case "terminal.opened":
 		return Message{Event: "terminal.opened", Severity: Warn, Link: link,
 			Title:  i18n.Tx("有人打开了交互终端"),

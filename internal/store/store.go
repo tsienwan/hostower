@@ -375,6 +375,24 @@ CREATE TABLE login_checks (
 UPDATE notify_channels SET body = json_insert(body, '$.events[#]', 'host.login')
 WHERE json_type(body, '$.events') = 'array';
 `,
+	// v31：登录着面板的设备。会话记下登录时的地址和浏览器、最近使用的时间和地址；login_known 是登录过的设备和网段（毫秒时间戳），
+	// 用来认出陌生的登录。已有的通知渠道加上“新设备登录面板”这个新事件。
+	`
+ALTER TABLE sessions ADD COLUMN ip TEXT NOT NULL DEFAULT '';
+ALTER TABLE sessions ADD COLUMN ua TEXT NOT NULL DEFAULT '';
+ALTER TABLE sessions ADD COLUMN seen_at TEXT NOT NULL DEFAULT '';
+ALTER TABLE sessions ADD COLUMN seen_ip TEXT NOT NULL DEFAULT '';
+CREATE TABLE login_known (
+	user_id    TEXT NOT NULL,
+	kind       TEXT NOT NULL,
+	value      TEXT NOT NULL,
+	first_seen INTEGER NOT NULL,
+	last_seen  INTEGER NOT NULL,
+	PRIMARY KEY (user_id, kind, value)
+) WITHOUT ROWID;
+UPDATE notify_channels SET body = json_insert(body, '$.events[#]', 'auth.login')
+WHERE json_type(body, '$.events') = 'array';
+`,
 }
 
 // SchemaVersion 是当前代码认识的结构版本。

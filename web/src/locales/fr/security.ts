@@ -99,6 +99,18 @@ const dict: Record<string, string> = {
     "Actualisez pour voir la nouvelle interface.",
   "刷新页面":
     "Actualiser la page",
+  "登录着的设备": "Appareils connectés",
+  "当前这个": "Celui-ci",
+  "还不知道是什么设备": "Appareil encore inconnu",
+  "让“{name}”退出登录？它要重新登录才能再用面板。": "Déconnecter « {name} » ? Il faudra s’y reconnecter pour utiliser le panneau.",
+  "让“{name}”退出登录": "Déconnecter « {name} »",
+  "退出": "Déconnecter",
+  "已退出": "Déconnecté",
+  "密码 + 动态码": "Mot de passe + code à usage unique",
+  "（登录时是 {ip}）": " (connexion depuis {ip})",
+  "{when}登录": "connecté {when}",
+  "最近使用 {when}": "utilisé {when}",
+  "有不认识的，先让它退出，再改密码、检查 Passkey。没登录过的设备或地址登录成功时，会按“通知与机器人”里的设置通知你。": "Si vous n’en reconnaissez pas un, déconnectez-le d’abord, puis changez votre mot de passe et vérifiez vos Passkeys. Quand un appareil ou une adresse se connecte pour la première fois, vous êtes prévenu selon les réglages de « Notifications et bot ».",
 };
 
 export default dict;

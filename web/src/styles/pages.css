@@ -607,3 +607,11 @@
 .site-table td:nth-child(-n + 2) { white-space: nowrap; }
 .site-check { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-family: var(--sans); font-size: 12px; white-space: nowrap; }
 .site-check-err { max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+
+/* 登录着面板的设备 */
+.session-row { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--border); }
+.session-row:first-child { padding-top: 0; }
+.session-row > svg { width: 18px; height: 18px; flex: none; }
+.session-row > .btn { flex: none; }
+.session-main { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.session-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-weight: 560; }

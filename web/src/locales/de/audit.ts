@@ -124,6 +124,7 @@ const dict: Record<string, string> = {
   "签发 MCP 令牌": "MCP-Token ausgestellt",
   "吊销 MCP 令牌": "MCP-Token widerrufen",
   "更新失败已退回": "Update fehlgeschlagen, zurückgesetzt",
+  "让设备退出登录": "Gerät abgemeldet",
 };
 
 export default dict;

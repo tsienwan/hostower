@@ -254,6 +254,18 @@ func TestFromAudit(t *testing.T) {
 	if !ok || m.Event != "auth.failed" || !strings.Contains(fieldsKey(m), "192.0.2.7") {
 		t.Fatalf("登录失败应该变成通知：%+v", m)
 	}
+	login := audit.Entry{Type: "auth.login", Actor: "admin", Detail: map[string]any{"ip": "198.51.100.7", "device": "Chrome · Windows", "method": "password"}}
+	if _, ok := fromAudit(login, 1); ok {
+		t.Fatal("登录过的设备和地址不通知")
+	}
+	login.Detail["newSource"] = true
+	if m, ok := fromAudit(login, 1); !ok || m.Event != "auth.login" || !urgent(m) || m.Title.In("zh-CN") != "有人从新的地址登录了面板" || !strings.Contains(fieldsKey(m), "198.51.100.7") {
+		t.Fatalf("新地址要通知：%+v", m)
+	}
+	login.Detail["newDevice"] = true
+	if m, ok := fromAudit(login, 1); !ok || m.Title.In("zh-CN") != "有新的设备登录了面板" || !strings.Contains(fieldsKey(m), "Chrome · Windows") {
+		t.Fatalf("新设备要通知：%+v", m)
+	}
 	if _, ok := fromAudit(audit.Entry{Type: "file.read"}, 1); ok {
 		t.Fatal("普通的审计记录不应该变成通知")
 	}

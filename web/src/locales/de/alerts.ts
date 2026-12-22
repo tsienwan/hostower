@@ -68,6 +68,8 @@ const dict: Record<string, string> = {
   "第一次出现": "Neue Quelle",
   "有人从新地址登录主机": "Host-Anmeldung von neuer Adresse",
   "以前没见过的来源用 SSH 登录成功了；每 10 分钟看一遍各主机的登录日志，面板自己的连接不算": "Eine bisher unbekannte Quelle hat sich per SSH angemeldet; die Anmeldeprotokolle werden alle 10 Minuten gelesen, Verbindungen des Panels zählen nicht",
+  "新设备登录面板": "Neues Gerät am Panel angemeldet",
+  "没登录过面板的设备或地址登录成功了": "Ein Gerät oder eine Adresse, die noch nie am Panel angemeldet war, hat sich erfolgreich angemeldet",
 };
 
 export default dict;

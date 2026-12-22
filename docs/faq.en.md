@@ -772,6 +772,12 @@ If it was not you, replace that account's keys and password right away, and look
 The first time the panel looks at a host, all existing sources count as known, so you do not get a flood of messages. Addresses in the same network (IPv4 /24, IPv6 /64) count as one source, so a home connection that changes its address usually does not keep alerting you. The panel's own connections and terminals opened in the panel do not count. A source that has not appeared for 180 days is forgotten and reported again next time.
 Reading the whole login log needs root or passwordless sudo; without it, only logins that opened a terminal are visible. If no channel subscribes, nothing is checked.
 
+### How do I know who is signed in to the panel?
+
+“Settings → Security → Signed-in devices” lists the sessions that are signed in right now: which device and browser, from which address, how they signed in, when they signed in and when they were last used. The one you are using is marked. You can sign out any of the others individually; it takes effect immediately, and terminals and pages it has open are cut off within half a minute.
+When a device or address that has never signed in before signs in successfully, a “New device signed in to the panel” notification is sent (subscribed by default). The same browser on the same operating system counts as the same device, and the same network (IPv4 /24, IPv6 /64) counts as the same address. Anything not seen for 180 days is forgotten and reported again when it returns.
+If you see one you don't recognise, sign it out first, then change your password and check your passkeys and authenticator; when in doubt, use “Revoke all sessions”. The device name comes from what the browser says about itself and can be faked, so treat it as a hint.
+
 ### How do I feed the metrics into Prometheus or Grafana?
 
 Go to Settings → Security → Metrics endpoint and click Issue (you verify your identity first), then copy the token and the configuration shown below it into your Prometheus configuration file. The token is shown only once; if you lose it, reissue it and the old one stops working at once.

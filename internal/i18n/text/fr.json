@@ -120,5 +120,9 @@
   "账号": "Compte",
   "认证方式": "Authentification",
   "登录": "Connexion",
-  "时间": "Heure"
+  "时间": "Heure",
+  "有新的设备登录了面板": "Un nouvel appareil s’est connecté au panneau",
+  "有人从新的地址登录了面板": "Connexion au panneau depuis une nouvelle adresse",
+  "设备": "Appareil",
+  "登录方式": "Méthode"
 }

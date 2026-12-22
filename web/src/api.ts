@@ -166,6 +166,11 @@ export class ApiError extends Error {
 }
 
 export interface Methods { passkey: boolean; password: boolean; defaultLogin: LoginMethod | ""; defaultVerify: VerifyMethod | "" }
+/** 一个登录着面板的会话。时间是毫秒时间戳；升级前就登录着、还没再用过的没有来源（ip、ua 是空，seenAt 是 0）。 */
+export interface PanelSession {
+  id: string; device: string; ua: string; ip: string; seenIp: string; method: string;
+  createdAt: number; seenAt: number; expiresAt: number; current: boolean;
+}
 export interface AuthFactors {
   passkeys: { id: number; name: string; createdAt: string }[];
   factors: { passkeys: number; totp: boolean; password: boolean; passwordInitial: boolean };
@@ -500,6 +505,8 @@ export const api = {
   passwordLogin: (name: string, password: string) => call<{ user?: User; totp?: boolean; ticket?: string }>("POST", "/auth/password/login", { name, password }),
   passwordTOTP: (ticket: string, code: string) => call<{ user: User }>("POST", "/auth/password/totp", { ticket, code }),
   factors: () => call<AuthFactors>("GET", "/auth/factors"),
+  sessions: () => call<{ sessions: PanelSession[] }>("GET", "/auth/sessions"),
+  endSession: (id: string) => call("DELETE", `/auth/sessions/${id}`),
   setMethods: (m: Methods) => call<{ methods: Methods }>("PUT", "/auth/methods", m),
   setPassword: (password: string) => call("POST", "/auth/password", { password }),
   setUsername: (name: string) => call<{ name: string }>("POST", "/auth/username", { name }),

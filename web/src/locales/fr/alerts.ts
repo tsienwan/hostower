@@ -68,6 +68,8 @@ const dict: Record<string, string> = {
   "第一次出现": "Nouvelle source",
   "有人从新地址登录主机": "Connexion à un hôte depuis une nouvelle adresse",
   "以前没见过的来源用 SSH 登录成功了；每 10 分钟看一遍各主机的登录日志，面板自己的连接不算": "Une source jamais vue s'est connectée en SSH ; les journaux de connexion sont lus toutes les 10 minutes, les connexions du panneau ne comptent pas",
+  "新设备登录面板": "Nouvel appareil connecté au panneau",
+  "没登录过面板的设备或地址登录成功了": "Un appareil ou une adresse encore jamais vus se sont connectés au panneau",
 };
 
 export default dict;

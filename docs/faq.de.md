@@ -772,6 +772,12 @@ Waren Sie es nicht, tauschen Sie sofort Schlüssel und Passwort dieses Kontos au
 Beim ersten Blick auf einen Host gelten alle vorhandenen Quellen als bekannt, Sie erhalten also keine Flut von Meldungen. Adressen im selben Netz (IPv4 /24, IPv6 /64) zählen als eine Quelle, daher meldet sich ein Heimanschluss mit wechselnder Adresse in der Regel nicht ständig. Verbindungen des Panels und im Panel geöffnete Terminals zählen nicht. Eine Quelle, die 180 Tage nicht auftaucht, wird vergessen und beim nächsten Mal wieder gemeldet.
 Das ganze Protokoll lässt sich nur mit root oder sudo ohne Passwort lesen; sonst sind nur Anmeldungen mit geöffnetem Terminal sichtbar. Ohne abonnierten Kanal wird nichts geprüft.
 
+### Wie erfahre ich, wer am Panel angemeldet ist?
+
+„Einstellungen → Sicherheit → Angemeldete Geräte“ zeigt die derzeit angemeldeten Sitzungen: Gerät und Browser, Herkunftsadresse, Anmeldemethode, Zeitpunkt der Anmeldung und letzte Nutzung. Die aktuelle Sitzung ist markiert. Alle anderen lassen sich einzeln abmelden; das wirkt sofort, offene Terminals und Seiten werden innerhalb einer halben Minute getrennt.
+Meldet sich ein Gerät oder eine Adresse zum ersten Mal erfolgreich an, wird die Benachrichtigung „Neues Gerät am Panel angemeldet“ verschickt (standardmäßig abonniert). Derselbe Browser auf demselben Betriebssystem gilt als dasselbe Gerät, dasselbe Netz (IPv4 /24, IPv6 /64) als dieselbe Adresse. Was 180 Tage nicht aufgetaucht ist, wird vergessen und beim nächsten Mal wieder gemeldet.
+Kommt Ihnen eines unbekannt vor, melden Sie es zuerst ab, ändern Sie dann das Passwort und prüfen Sie Passkeys und Authenticator; im Zweifel nutzen Sie „Alle Sitzungen widerrufen“. Der Gerätename beruht auf den Angaben des Browsers und lässt sich fälschen – er ist nur ein Anhaltspunkt.
+
 ### Wie bringe ich die Metriken nach Prometheus oder Grafana?
 
 Gehen Sie zu Einstellungen → Sicherheit → Metrik-Endpunkt und klicken Sie auf Ausstellen (zuvor bestätigen Sie Ihre Identität). Übertragen Sie dann das Token und die darunter angezeigte Konfiguration in die Konfigurationsdatei von Prometheus. Das Token wird nur einmal angezeigt; bei Verlust stellen Sie es neu aus, das alte funktioniert dann sofort nicht mehr.

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/tsienwan/hostower/internal/auth"
 	"github.com/tsienwan/hostower/internal/kernel/audit"
 	"github.com/tsienwan/hostower/internal/oidc"
 )
@@ -70,9 +71,7 @@ func (s *Server) oidcCallback(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/?login_error=failed", http.StatusFound)
 		return
 	}
-	s.audit(r, audit.Entry{Type: "auth.login", Actor: u.Name, Message: "OIDC 登录：" + id.Label(),
-		Detail: map[string]any{"method": "oidc", "sub": id.Subject, "email": id.Email}})
-	s.setSession(w, token)
+	s.loggedIn(w, r, token, u, auth.MethodOIDC, "OIDC 登录："+id.Label(), map[string]any{"sub": id.Subject, "email": id.Email})
 	http.Redirect(w, r, "/", http.StatusFound)
 }
 

@@ -57,8 +57,7 @@ func (s *Server) loginFinish(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	s.audit(r, audit.Entry{Type: "auth.login", Actor: u.Name, Message: "Passkey 登录"})
-	s.setSession(w, token)
+	s.loggedIn(w, r, token, u, auth.MethodPasskey, "Passkey 登录", nil)
 	writeJSON(w, 200, map[string]any{"user": u})
 }
 
@@ -73,8 +72,7 @@ func (s *Server) devLogin(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	s.audit(r, audit.Entry{Type: "auth.login", Actor: u.Name, Message: "开发模式令牌登录（未经 Passkey）"})
-	s.setSession(w, token)
+	s.loggedIn(w, r, token, u, auth.MethodDev, "开发模式令牌登录（未经 Passkey）", nil)
 	writeJSON(w, 200, map[string]any{"user": u})
 }
 

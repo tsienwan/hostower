@@ -185,6 +185,8 @@ func (s *Server) Handler() http.Handler {
 	priv("GET /api/v1/auth/oidc", s.oidcSettings)
 	priv("PUT /api/v1/auth/oidc", s.oidcSettings)
 	priv("POST /api/v1/auth/logout", s.logout)
+	priv("GET /api/v1/auth/sessions", s.authSessions)
+	priv("DELETE /api/v1/auth/sessions/{id}", s.endSession)
 	priv("POST /api/v1/auth/reauth/begin", s.reauthBegin)
 	priv("POST /api/v1/auth/reauth/finish", s.reauthFinish)
 	priv("GET /api/v1/auth/passkeys", s.passkeys)
@@ -524,6 +526,7 @@ func (s *Server) guard(h http.HandlerFunc, mode authMode, limit int64) http.Hand
 				writeErr(w, http.StatusUnauthorized, "未登录")
 				return
 			}
+			s.Auth.Touch(sess, s.client(r))
 			r = r.WithContext(context.WithValue(r.Context(), ctxKey{}, sess))
 		}
 		h(w, r)

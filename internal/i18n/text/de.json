@@ -120,5 +120,9 @@
   "账号": "Konto",
   "认证方式": "Authentifizierung",
   "登录": "Anmeldung",
-  "时间": "Zeit"
+  "时间": "Zeit",
+  "有新的设备登录了面板": "Ein neues Gerät hat sich am Panel angemeldet",
+  "有人从新的地址登录了面板": "Anmeldung am Panel von einer neuen Adresse",
+  "设备": "Gerät",
+  "登录方式": "Methode"
 }
