@@ -8,16 +8,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/tsienwan/hostower/internal/executor"
 	"github.com/tsienwan/hostower/internal/kernel"
 	"github.com/tsienwan/hostower/internal/kernel/risk"
 )
 
 // 派一个只读任务给两台主机上的 Claude Code，批准执行完后让 web-1 上的 Claude 汇总。
 func TestAgentTaskAndSummary(t *testing.T) {
-	old := executor.SimAgentDelay
-	executor.SimAgentDelay = 0
-	t.Cleanup(func() { executor.SimAgentDelay = old })
 	s := appSetup(t)
 	ctx := context.Background()
 	call := func(handler func(w *httptest.ResponseRecorder, body []byte), body any) *httptest.ResponseRecorder {

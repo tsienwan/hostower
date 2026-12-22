@@ -33,6 +33,19 @@ var (
 
 func setup(t *testing.T) (*kernel.Kernel, func() audit.VerifyResult) {
 	t.Helper()
+	return setupSim(t, executor.NewSim())
+}
+
+// setupSlow 的模拟主机一行一行慢慢输出：用来在一步执行到一半时暂停或取消。
+func setupSlow(t *testing.T) (*kernel.Kernel, func() audit.VerifyResult) {
+	t.Helper()
+	sim := executor.NewSim()
+	sim.Paced = true
+	return setupSim(t, sim)
+}
+
+func setupSim(t *testing.T, sim *executor.Sim) (*kernel.Kernel, func() audit.VerifyResult) {
+	t.Helper()
 	dir := t.TempDir()
 	db, err := store.Open(dir)
 	if err != nil {
@@ -44,7 +57,7 @@ func setup(t *testing.T) (*kernel.Kernel, func() audit.VerifyResult) {
 		t.Fatal(err)
 	}
 	k, err := kernel.New(kernel.Config{DataDir: dir}, db, risk.New(), audit.Open(db, nil),
-		executor.Registry{"sim": executor.NewSim()}, inv)
+		executor.Registry{"sim": sim}, inv)
 	if err != nil {
 		t.Fatal(err)
 	}

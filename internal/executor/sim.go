@@ -20,6 +20,9 @@ import (
 // Sim 是模拟主机执行器：不连接任何真实机器，只用于开发模式、演示和测试。
 // 它只在 --dev 下注册。
 type Sim struct {
+	// Paced 让多行输出一行一行慢慢出来，像真主机那样（开发预览用）。测试里不开，免得干等。
+	Paced bool
+
 	mu    sync.Mutex
 	hosts map[string]*simHost
 	start time.Time
@@ -274,7 +277,7 @@ func (s *Sim) Exec(ctx context.Context, h inventory.Host, command string, out io
 	}
 	s.mu.Unlock()
 	for i, line := range lines {
-		if i > 0 && len(lines) > 3 {
+		if s.Paced && i > 0 && len(lines) > 3 {
 			select {
 			case <-ctx.Done():
 				return -1, ctx.Err()
@@ -910,8 +913,8 @@ func (s *Sim) ListDir(ctx context.Context, h inventory.Host, dir string) ([]File
 	return out, nil
 }
 
-// SimAgentDelay 是模拟的 AI 编程助手每输出一行前“想”多久；测试里设成 0。
-var SimAgentDelay = 1100 * time.Millisecond
+// simAgentDelay 是模拟的 AI 编程助手每输出一行前“想”多久。
+const simAgentDelay = 1100 * time.Millisecond
 
 // simAgentRun 报告一条命令是不是在非交互地运行某个 AI 编程助手（gateway 的 agentSpecs 渲染的那几种写法）。
 func simAgentRun(cmd string) bool {
@@ -925,8 +928,8 @@ func simAgentRun(cmd string) bool {
 
 // simLineDelay 是模拟输出两行之间的停顿。AI 编程助手“想”得慢一些（每行一秒多），页面上才看得到它在思考。
 func simLineDelay(command, line string) time.Duration {
-	if SimAgentDelay > 0 && simAgentRun(command) {
-		return SimAgentDelay + time.Duration(len(line)%700)*time.Millisecond
+	if simAgentRun(command) {
+		return simAgentDelay + time.Duration(len(line)%700)*time.Millisecond
 	}
 	return time.Duration(40+len(line)%120) * time.Millisecond
 }

@@ -303,7 +303,7 @@ func TestPlanStepSecret(t *testing.T) {
 
 // 暂停：停在当前这一步，不再执行后面的，也不执行回滚。
 func TestPlanPauseDoesNotUndo(t *testing.T) {
-	k, _ := setup(t)
+	k, _ := setupSlow(t)
 	ctx := context.Background()
 	if err := k.SetPaused(ctx, owner, true); err != nil {
 		t.Fatal(err)
@@ -349,7 +349,7 @@ func TestPlanPauseDoesNotUndo(t *testing.T) {
 
 // 人取消：停下并回滚已经做了的。
 func TestPlanCancelUndoes(t *testing.T) {
-	k, _ := setup(t)
+	k, _ := setupSlow(t)
 	ctx := context.Background()
 	r, err := k.SubmitPlan(ctx, owner, kernel.PlanSpec{Declared: risk.L1, Steps: []kernel.PlanStep{
 		step("web-1", "echo one", "echo undo-one"), step("web-1", "apt update", ""), step("web-1", "echo three", ""),

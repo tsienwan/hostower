@@ -273,7 +273,9 @@ func Open(cfg Config, log *slog.Logger) (*App, error) {
 	}
 	if cfg.Dev {
 		// 模拟执行器只在开发模式注册：生产环境里写 executor: sim 的主机无法执行。
-		execs["sim"] = executor.NewSim()
+		sim := executor.NewSim()
+		sim.Paced = true
+		execs["sim"] = sim
 	}
 	a.Kernel, err = kernel.New(kernel.Config{DataDir: cfg.DataDir, Secret: a.Secrets.Get}, db, risk.New(packs...), alog, execs, inv)
 	if err != nil {
