@@ -51,17 +51,9 @@ type appBackupView struct {
 	Schedule   *backupSchedule  `json:"schedule,omitempty"`
 }
 
-// backupScheduleOf 找出一个应用的定时备份：只在这台主机上、命令正是这个实例的备份命令的那个定时任务。
+// backupScheduleOf 找出一个应用的定时备份（见 backupwatch.go）。
 func (s *Server) backupScheduleOf(host, instance string) *backupSchedule {
-	for _, v := range s.Kernel.Schedules() {
-		if len(v.Hosts) != 1 || v.Hosts[0] != host {
-			continue
-		}
-		if spec, ok := apps.ParseBackupCommand(v.Command); ok && spec.Instance == instance {
-			return &backupSchedule{ScheduleView: v, Spec: spec}
-		}
-	}
-	return nil
+	return s.backupSchedules()[host+"/"+instance]
 }
 
 func (s *Server) appBackup(w http.ResponseWriter, r *http.Request) {
@@ -79,6 +71,19 @@ func (s *Server) appBackup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, res)
+}
+
+// backupState 用一次只读查询看这个应用现在有哪些数据、主机上有哪些备份。
+func (s *Server) backupState(ctx context.Context, a kernel.Actor, host, instance string, containers []string) (*apps.BackupState, error) {
+	check, err := apps.BackupCheckCommand(instance, containers)
+	if err != nil {
+		return nil, err
+	}
+	out, _, err := s.Kernel.Query(ctx, a, host, check)
+	if err != nil {
+		return nil, errors.New(host + "：" + err.Error())
+	}
+	return apps.ParseBackupCheck(instance, out)
 }
 
 func (s *Server) doAppBackup(ctx context.Context, a kernel.Actor, in appBackupBody) (map[string]any, error) {
@@ -116,15 +121,7 @@ func (s *Server) doAppBackup(ctx context.Context, a kernel.Actor, in appBackupBo
 	}
 
 	// 其余的都先看一遍主机上现在的情况，不信页面带回来的结果。
-	check, err := apps.BackupCheckCommand(in.Instance, names)
-	if err != nil {
-		return nil, err
-	}
-	out, _, err := s.Kernel.Query(ctx, a, in.Host, check)
-	if err != nil {
-		return nil, errors.New(in.Host + "：" + err.Error())
-	}
-	st, err := apps.ParseBackupCheck(in.Instance, out)
+	st, err := s.backupState(ctx, a, in.Host, in.Instance, names)
 	if err != nil {
 		return nil, err
 	}
@@ -190,17 +187,9 @@ func (s *Server) doAppBackup(ctx context.Context, a kernel.Actor, in appBackupBo
 			return nil, err
 		}
 		spec := kernel.PlanSpec{Intent: "把 " + in.Host + " 上应用 " + title + " 的数据恢复到备份 " + in.Backup, Snippet: "app-restore:" + ref}
-		view, level := []migrateStepView{}, risk.L0
-		for _, p := range steps {
-			spec.Steps = append(spec.Steps, kernel.PlanStep{Title: p.Title, Host: in.Host, Command: p.Command, Undo: p.Undo, Timeout: p.Timeout})
-			lvl, _ := s.Kernel.Assess(h, p.Command, risk.L0)
-			if p.Undo != "" {
-				ul, _ := s.Kernel.Assess(h, p.Undo, risk.L0)
-				lvl = risk.Max(lvl, ul)
-			}
-			level = risk.Max(level, lvl)
-			view = append(view, migrateStepView{Title: p.Title, Host: in.Host, Command: p.Command, Undo: p.Undo, Level: lvl})
-		}
+		var view []migrateStepView
+		var level risk.Level
+		spec.Steps, view, level = s.planSteps(steps, map[string]string{"": in.Host}, nil) // 恢复的步骤都在同一台主机上，不写 On
 		if in.Mode == "preview" {
 			return map[string]any{"steps": view, "level": level}, nil
 		}

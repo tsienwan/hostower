@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/tsienwan/hostower/internal/apps"
+	"github.com/tsienwan/hostower/internal/inventory"
 	"github.com/tsienwan/hostower/internal/kernel"
 	"github.com/tsienwan/hostower/internal/kernel/risk"
 )
@@ -97,14 +98,56 @@ func splitSSHAddr(s string) (string, int, error) {
 	if h, p, err := net.SplitHostPort(s); err == nil {
 		n, err := strconv.Atoi(p)
 		if err != nil {
-			return "", 0, errors.New("旧主机的 SSH 端口不对")
+			return "", 0, errors.New("SSH 端口不对")
 		}
 		host, port = h, n
 	}
 	if net.ParseIP(host) == nil && strings.Contains(host, ":") {
-		return "", 0, errors.New("旧主机的地址不对：只写 IP 或域名，可以带端口")
+		return "", 0, errors.New("SSH 地址不对：只写 IP 或域名，可以带端口")
 	}
 	return host, port, nil
+}
+
+// sshAddrOf 定下另一台主机用哪个地址连 h：页面填的优先；没填就用查到的公网地址，端口取面板连它用的那个。
+// shown 是页面上显示的写法，没有地址时为空。
+func sshAddrOf(h inventory.Host, ip, override string) (addr string, port int, shown string, err error) {
+	addr, port = ip, 22
+	if _, p, err := net.SplitHostPort(h.Addr); err == nil {
+		if n, err := strconv.Atoi(p); err == nil {
+			port = n
+		}
+	}
+	if strings.TrimSpace(override) != "" {
+		if addr, port, err = splitSSHAddr(override); err != nil {
+			return "", 0, "", err
+		}
+	}
+	if shown = addr; addr != "" && port != 22 {
+		shown = net.JoinHostPort(addr, strconv.Itoa(port))
+	}
+	return addr, port, shown, nil
+}
+
+// planSteps 把渲染好的步骤变成分步请求里的步骤和页面上的预览；hosts 是“src / dst”各是哪台主机，env 是要写 .env 的那一步的标准输入。
+// 每一步的等级取命令和回滚命令里高的那个，和提交后内核判的一样。
+func (s *Server) planSteps(steps []apps.MigrateStep, hosts map[string]string, env *kernel.Input) (out []kernel.PlanStep, view []migrateStepView, level risk.Level) {
+	inv := s.Kernel.Inventory()
+	for _, st := range steps {
+		ps := kernel.PlanStep{Title: st.Title, Host: hosts[st.On], Command: st.Command, Undo: st.Undo, Timeout: st.Timeout, StdinFrom: st.StdinFrom}
+		if st.Env {
+			ps.Input = env
+		}
+		h, _ := inv.Host(ps.Host)
+		lvl, _ := s.Kernel.Assess(h, ps.Command, risk.L0)
+		if ps.Undo != "" {
+			ul, _ := s.Kernel.Assess(h, ps.Undo, risk.L0)
+			lvl = risk.Max(lvl, ul)
+		}
+		level = risk.Max(level, lvl)
+		out = append(out, ps)
+		view = append(view, migrateStepView{Title: ps.Title, Host: ps.Host, Command: ps.Command, Undo: ps.Undo, Level: lvl})
+	}
+	return out, view, level
 }
 
 // composeInstance 从主机上的记录里找一个容器应用的实例，连同它的容器名。迁移和备份都从这里开始。
@@ -169,25 +212,12 @@ func (s *Server) planMigrate(ctx context.Context, a kernel.Actor, in appMigrateB
 		return nil, nil, err
 	}
 
-	// 新主机用哪个地址连旧主机：页面填的优先；没填就用查到的公网地址，端口取面板连它用的那个。
-	addr, port := src.IP, 22
-	if _, p, err := net.SplitHostPort(fromHost.Addr); err == nil {
-		if n, err := strconv.Atoi(p); err == nil {
-			port = n
-		}
-	}
-	if strings.TrimSpace(in.Addr) != "" {
-		if addr, port, err = splitSSHAddr(in.Addr); err != nil {
-			return nil, nil, err
-		}
-	}
 	view := &migrateView{App: inst.App, Version: inst.Version, Source: src, Secrets: []migrateSecret{}, Blockers: []string{}, Warnings: []string{}}
-	if addr != "" {
-		view.Addr = addr
-		if port != 22 {
-			view.Addr = net.JoinHostPort(addr, strconv.Itoa(port))
-		}
+	addr, port, shown, err := sshAddrOf(fromHost, src.IP, in.Addr)
+	if err != nil {
+		return nil, nil, err
 	}
+	view.Addr = shown
 	tcmd, err := apps.MigrateTargetCommand(in.Instance, src.HostMounts, addr, port)
 	if err != nil {
 		return nil, nil, err
@@ -214,7 +244,7 @@ func (s *Server) planMigrate(ctx context.Context, a kernel.Actor, in appMigrateB
 		}
 	}
 	m := &apps.Migration{Rec: inst.Record, Compose: src.Compose, Images: src.Images, SrcAddr: addr, SrcPort: port, SrcUser: src.User,
-		SrcHostKey: src.HostKey, TargetIP: tg.IP, To: in.To}
+		SrcHostKey: src.HostKey, TargetIP: tg.From, To: in.To}
 	seen := map[string]bool{}
 	for _, key := range chosen {
 		it, ok := avail[key]
@@ -333,22 +363,7 @@ func (s *Server) planMigrate(ctx context.Context, a kernel.Actor, in appMigrateB
 		title = app.Title
 	}
 	spec := &kernel.PlanSpec{Intent: "把应用 " + title + "（" + inst.Version + "）从 " + in.From + " 迁到 " + in.To, Snippet: "app-migrate:" + inst.App + "@" + inst.Version}
-	hosts := map[string]string{"src": in.From, "dst": in.To}
-	for _, st := range steps {
-		ps := kernel.PlanStep{Title: st.Title, Host: hosts[st.On], Command: st.Command, Undo: st.Undo, Timeout: st.Timeout, StdinFrom: st.StdinFrom}
-		if st.Env {
-			ps.Input = input
-		}
-		spec.Steps = append(spec.Steps, ps)
-		h, _ := inv.Host(ps.Host)
-		lvl, _ := s.Kernel.Assess(h, ps.Command, risk.L0)
-		if ps.Undo != "" {
-			ul, _ := s.Kernel.Assess(h, ps.Undo, risk.L0)
-			lvl = risk.Max(lvl, ul)
-		}
-		view.Level = risk.Max(view.Level, lvl)
-		view.Steps = append(view.Steps, migrateStepView{Title: ps.Title, Host: ps.Host, Command: ps.Command, Undo: ps.Undo, Level: lvl})
-	}
+	spec.Steps, view.Steps, view.Level = s.planSteps(steps, map[string]string{"src": in.From, "dst": in.To}, input)
 	return view, spec, nil
 }
 

@@ -19,7 +19,7 @@ func TestKeepOldListen(t *testing.T) {
 			t.Fatal(err)
 		}
 		// v20 加的列、v21 之后加的表要先去掉，不然重跑会撞上。
-		if _, err := db.Exec("ALTER TABLE speedtests DROP COLUMN client_ip; DROP TABLE cert_alerts; DROP TABLE schedules; DROP TABLE ssh_cert_hosts; DROP TABLE agent_cards; DROP TABLE agent_dispatches; DROP TABLE host_billing; DROP TABLE host_expiry_alerts; DROP TABLE notify_held; DROP TABLE host_maintenance; DROP TABLE site_checks_off; DROP TABLE login_sources; DROP TABLE login_checks; DROP TABLE login_known; ALTER TABLE sessions DROP COLUMN ip; ALTER TABLE sessions DROP COLUMN ua; ALTER TABLE sessions DROP COLUMN seen_at; ALTER TABLE sessions DROP COLUMN seen_ip; " + fmt.Sprintf("PRAGMA user_version = %d", 18)); err != nil {
+		if _, err := db.Exec("ALTER TABLE speedtests DROP COLUMN client_ip; DROP TABLE cert_alerts; DROP TABLE schedules; DROP TABLE ssh_cert_hosts; DROP TABLE agent_cards; DROP TABLE agent_dispatches; DROP TABLE backup_alerts; DROP TABLE schedule_runs; DROP TABLE host_billing; DROP TABLE host_expiry_alerts; DROP TABLE notify_held; DROP TABLE host_maintenance; DROP TABLE site_checks_off; DROP TABLE login_sources; DROP TABLE login_checks; DROP TABLE login_known; ALTER TABLE sessions DROP COLUMN ip; ALTER TABLE sessions DROP COLUMN ua; ALTER TABLE sessions DROP COLUMN seen_at; ALTER TABLE sessions DROP COLUMN seen_ip; " + fmt.Sprintf("PRAGMA user_version = %d", 18)); err != nil {
 			t.Fatal(err)
 		}
 		db.Close()
@@ -76,7 +76,7 @@ func TestAppSnippetKinds(t *testing.T) {
 		}
 	}
 	// 回到 v23 再打开一次，让 v24 重新跑（v25 只改通知渠道，这里没有渠道，重跑无妨）。
-	if _, err := db.Exec("DROP TABLE agent_cards; DROP TABLE agent_dispatches; DROP TABLE host_billing; DROP TABLE host_expiry_alerts; DROP TABLE notify_held; DROP TABLE host_maintenance; DROP TABLE site_checks_off; DROP TABLE login_sources; DROP TABLE login_checks; DROP TABLE login_known; ALTER TABLE sessions DROP COLUMN ip; ALTER TABLE sessions DROP COLUMN ua; ALTER TABLE sessions DROP COLUMN seen_at; ALTER TABLE sessions DROP COLUMN seen_ip; " + fmt.Sprintf("PRAGMA user_version = %d", 23)); err != nil {
+	if _, err := db.Exec("DROP TABLE agent_cards; DROP TABLE agent_dispatches; DROP TABLE backup_alerts; DROP TABLE schedule_runs; DROP TABLE host_billing; DROP TABLE host_expiry_alerts; DROP TABLE notify_held; DROP TABLE host_maintenance; DROP TABLE site_checks_off; DROP TABLE login_sources; DROP TABLE login_checks; DROP TABLE login_known; ALTER TABLE sessions DROP COLUMN ip; ALTER TABLE sessions DROP COLUMN ua; ALTER TABLE sessions DROP COLUMN seen_at; ALTER TABLE sessions DROP COLUMN seen_ip; " + fmt.Sprintf("PRAGMA user_version = %d", 23)); err != nil {
 		t.Fatal(err)
 	}
 	db.Close()
@@ -96,7 +96,7 @@ func TestAppSnippetKinds(t *testing.T) {
 	}
 }
 
-// v27：已有的通知渠道加上“主机快到期”，原来订阅的不动。
+// v32：已有的通知渠道加上“主机快到期”，原来订阅的不动。
 func TestMigrateHostExpiring(t *testing.T) {
 	dir := t.TempDir()
 	db, err := Open(dir)
@@ -104,7 +104,7 @@ func TestMigrateHostExpiring(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := db.Exec(`INSERT INTO notify_channels (id, created_at, updated_at, body) VALUES ('c1', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z', '{"events":["cert.expiring"]}');
-		DROP TABLE host_billing; DROP TABLE host_expiry_alerts; PRAGMA user_version = 31`); err != nil {
+		DROP TABLE host_billing; DROP TABLE host_expiry_alerts; DROP TABLE backup_alerts; DROP TABLE schedule_runs; PRAGMA user_version = 31`); err != nil {
 		t.Fatal(err)
 	}
 	db.Close()
@@ -113,7 +113,46 @@ func TestMigrateHostExpiring(t *testing.T) {
 	}
 	defer db.Close()
 	var body string
-	if err := db.QueryRow(`SELECT body FROM notify_channels WHERE id = 'c1'`).Scan(&body); err != nil || body != `{"events":["cert.expiring","host.expiring"]}` {
+	if err := db.QueryRow(`SELECT body FROM notify_channels WHERE id = 'c1'`).Scan(&body); err != nil || body != `{"events":["cert.expiring","host.expiring","backup.stale","system.backup"]}` {
 		t.Fatal(body, err)
+	}
+}
+
+// v35：已有请求里属于定时任务的，每个任务取最近 20 条带进执行记录；任务已经删掉的、别的请求和坏掉的内容不带。
+func TestScheduleRunsBackfill(t *testing.T) {
+	dir := t.TempDir()
+	db, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	add := func(id, at, state, body string) {
+		t.Helper()
+		if _, err := db.Exec("INSERT INTO requests (id, created_at, state, body) VALUES (?,?,?,?)", id, at, state, body); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := 0; i < 25; i++ {
+		add(fmt.Sprintf("r%02d", i), fmt.Sprintf("2026-01-%02dT03:30:00Z", i+1), "done", `{"schedule":"sc_1"}`)
+	}
+	add("gone", "2026-01-01T00:00:00Z", "done", `{"schedule":"sc_deleted"}`)
+	add("plain", "2026-01-01T00:00:00Z", "done", `{"intent":"x"}`)
+	add("broken", "2026-01-01T00:00:00Z", "done", `{"schedule":`)
+	if _, err := db.Exec(`INSERT INTO schedules (id, body) VALUES ('sc_1', '{}'); DROP TABLE schedule_runs; PRAGMA user_version = 34`); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	if db, err = Open(dir); err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	var n int
+	var first, last string
+	if err := db.QueryRow("SELECT COUNT(*), (SELECT request FROM schedule_runs ORDER BY id LIMIT 1), (SELECT request FROM schedule_runs ORDER BY id DESC LIMIT 1) FROM schedule_runs WHERE schedule='sc_1'").Scan(&n, &first, &last); err != nil {
+		t.Fatal(err)
+	}
+	var all int
+	db.QueryRow("SELECT COUNT(*) FROM schedule_runs").Scan(&all)
+	if n != 20 || all != 20 || first != "r05" || last != "r24" {
+		t.Fatalf("带过来的记录不对：%d/%d 条，%s 到 %s", n, all, first, last)
 	}
 }

@@ -1,0 +1,62 @@
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { ArrowUpCircle } from "lucide-react";
+import { api, type AppInstalled } from "../api";
+import { fail } from "../store";
+import { Modal } from "../ui";
+import { afterSubmit } from "../quick";
+import { useT } from "../i18n";
+import { rememberBackupFirst, rememberRemoveOld, rememberedBackupFirst, rememberedRemoveOld } from "../removeOld";
+
+/** 更新一个或几个应用实例之前的确认框（应用页和容器页共用）：看清楚更新哪些、换到哪个版本，选要不要先备份数据、要不要删旧镜像。 */
+export function AppUpdateDialog({ rows, onClose, onSubmitted }: { rows: (AppInstalled & { host: string; title: string })[]; onClose: () => void; onSubmitted?: () => void }) {
+  const t = useT();
+  const nav = useNavigate();
+  const [backup, setBackup] = useState(rememberedBackupFirst);
+  const [removeOld, setRemoveOld] = useState(rememberedRemoveOld);
+  const [busy, setBusy] = useState(false);
+  const hasCompose = rows.some((r) => r.type === "compose");
+  const hasData = rows.some((r) => r.backup);
+  const submit = async () => {
+    setBusy(true);
+    if (hasData) rememberBackupFirst(backup);
+    if (hasCompose) rememberRemoveOld(removeOld);
+    try {
+      const r = await api.appAction({ action: "update", targets: rows.map((x) => ({ host: x.host, instance: x.instance })), backup: hasData && backup, removeOld: hasCompose && removeOld });
+      onClose();
+      onSubmitted?.();
+      await afterSubmit(nav, Array.isArray(r.requests) ? r.requests : []);
+    } catch (e) { fail(e); setBusy(false); }
+  };
+  return (
+    <Modal title={rows.length === 1 ? t("更新 {name}", { name: rows[0].title }) : t("更新 {n} 个实例", { n: rows.length })} onClose={onClose}
+      footer={<>
+        <button className="btn" onClick={onClose}>{t("取消")}</button>
+        <button className="btn primary" onClick={submit} disabled={busy}><ArrowUpCircle />{t("更新@@操作")}</button>
+      </>}>
+      <div className="mig-list upd-list">
+        {rows.map((r) => {
+          const to = r.update || r.newer;
+          return (
+            <div key={r.host + "/" + r.instance}>
+              <span className="grow path"><b>{r.title}</b> <span className="muted mono">{r.title === r.instance ? r.host : `${r.instance} · ${r.host}`}</span></span>
+              <span className="mono num upd-ver">{to ? `${r.version} → ${to}` : <>{r.version}{r.rebuilt && <span className="muted"> · {t("镜像有新构建")}</span>}</>}</span>
+            </div>
+          );
+        })}
+      </div>
+      {hasData && (
+        <div className="bak-opts">
+          <label className="check"><input type="checkbox" checked={backup} onChange={(e) => setBackup(e.target.checked)} /><span>{t("先备份数据")}</span></label>
+          <span className="hint">{t("把数据打包存在应用所在的主机上再更新，打包时应用会暂停一会儿；备份没成功就不更新。更新后出了问题，可以在“备份和恢复”里连版本带数据一起换回。")}</span>
+        </div>
+      )}
+      {hasCompose && (
+        <div className="bak-opts">
+          <label className="check"><input type="checkbox" checked={removeOld} onChange={(e) => setRemoveOld(e.target.checked)} /><span>{t("更新成功后删除旧镜像")}</span></label>
+          <span className="hint">{t("新容器启动后才删除。旧镜像还被别的容器使用时 Docker 会拒绝删除，不影响这次更新；删除后要回退到旧版本得重新拉取。")}</span>
+        </div>
+      )}
+    </Modal>
+  );
+}

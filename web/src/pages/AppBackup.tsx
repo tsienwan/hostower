@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArchiveRestore, CalendarClock, Check, ChevronLeft, DatabaseBackup, Download, RefreshCw, Trash2, TriangleAlert } from "lucide-react";
+import { ArchiveRestore, CalendarClock, Check, ChevronLeft, CopyPlus, DatabaseBackup, Download, RefreshCw, Trash2, TriangleAlert } from "lucide-react";
 import { api, type AppBackupBody, type AppBackupCheck, type AppBackupItem, type Level, type PlanStepView } from "../api";
 import { askConfirm } from "../dialogs";
 import { fail, toast, useStore } from "../store";
 import { Select } from "../controls";
-import { LevelBadge, Modal, bytes, stamp } from "../ui";
+import { Modal, bytes, stamp } from "../ui";
 import { VerifyCancelled, withVerify } from "../verify";
 import { afterSubmit } from "../quick";
 import { ts, useT } from "../i18n";
+import { BackupCopyDialog, PlanPreview } from "./AppBackupCopy";
 
 // 应用备份的确认单：看有哪些数据、哪些备份，马上备份、设定时备份、恢复。
 // 命令都由服务端渲染；定时备份存成一个普通的定时任务，保存时照常验证身份。
@@ -28,7 +29,8 @@ export function writeCron(freq: Freq, time: string): string {
 
 const MAX_DOWNLOAD = 100 << 20;
 
-export function AppBackupDialog({ host, instance, title, onClose }: { host: string; instance: string; title: string; onClose: () => void }) {
+/** copies：这个应用的哪些备份已经复制到了哪些主机（备份名 → 主机）。 */
+export function AppBackupDialog({ host, instance, title, copies, onClose }: { host: string; instance: string; title: string; copies: Map<string, string[]>; onClose: () => void }) {
   const t = useT();
   const nav = useNavigate();
   const owner = useStore((s) => s.boot?.user?.role === "owner");
@@ -41,6 +43,8 @@ export function AppBackupDialog({ host, instance, title, onClose }: { host: stri
   const [keep, setKeep] = useState("7");
   const [pause, setPause] = useState(true);
   const [restoring, setRestoring] = useState<AppBackupItem | null>(null);
+  const [copying, setCopying] = useState<AppBackupItem | null>(null);
+  const others = useStore((s) => s.hosts).map((h) => h.name).filter((n) => n !== host);
   const ref = useMemo(() => ({ host, instance }), [host, instance]);
 
   const load = useCallback(async () => {
@@ -96,6 +100,8 @@ export function AppBackupDialog({ host, instance, title, onClose }: { host: stri
 
   if (restoring && check) return <Restore refs={ref} b={restoring} check={check} title={title} busy={busy} onBack={() => setRestoring(null)} onClose={onClose} onSubmit={(withVersion) => submit({ mode: "restore", backup: restoring.name, withVersion })} />;
 
+  if (copying) return <BackupCopyDialog b={{ ...copying, host, instance }} title={title} targets={others} onBack={() => setCopying(null)} onClose={onClose} />;
+
   const freqs = [{ value: "daily", label: t("每天") }, { value: "weekly", label: t("每周日") }, { value: "monthly", label: t("每月 1 日") }, ...(freq === "custom" ? [{ value: "custom", label: sched?.cron ?? "" }] : [])];
   const nothing = !!check && check.items.length === 0;
   return (
@@ -104,7 +110,7 @@ export function AppBackupDialog({ host, instance, title, onClose }: { host: stri
         <button className="btn" onClick={onClose}>{t("关闭")}</button>
         <button className="btn primary" onClick={() => submit({ ...what(), mode: "run" })} disabled={busy || !check || chosen.length === 0}><DatabaseBackup />{t("马上备份")}</button>
       </>}>
-      <div className="hint">{t("把应用的数据打包，存在 {host} 自己的磁盘上（{dir}）。它防的是误删、升级出错；要防主机本身坏掉，再把备份下载或拷到别处。应用的密钥（.env）不进备份。", { host, dir: `~/.hostower/app-backups/${instance}` })}</div>
+      <div className="hint">{t("把应用的数据打包，存在 {host} 自己的磁盘上（{dir}）。它防的是误删、升级出错；要防主机本身坏掉，再把备份复制到另一台主机或下载下来。应用的密钥（.env）不进备份。", { host, dir: `~/.hostower/app-backups/${instance}` })}</div>
       {error && <div className="note crit"><TriangleAlert /><span>{ts(error)}</span></div>}
       {!check && !error && <div className="note"><RefreshCw className="spin" /><span>{t("正在查看这个应用有哪些数据和备份（只读）…")}</span></div>}
       {check && (
@@ -117,9 +123,11 @@ export function AppBackupDialog({ host, instance, title, onClose }: { host: stri
                   <span className="bak-when"><b className="num">{stamp(b.at)}</b>
                     <span className="muted num">{[bytes(b.bytes), b.version].filter(Boolean).join(" · ")}</span></span>
                   {b.before && <span className="badge neutral" title={t("恢复之前自动另存的数据，只留最近两份")}>{t("恢复前另存")}</span>}
+                  {copies.has(b.name) && <span className="badge neutral" title={t("已经复制到 {hosts}", { hosts: copies.get(b.name)!.join(t("、")) })}><CopyPlus />{copies.get(b.name)!.join(t("、"))}</span>}
                   <span className="grow" />
                   <span className="row" style={{ gap: 4 }}>
                     <button className="btn sm" disabled={busy || b.items.length === 0} title={b.items.length === 0 ? ts("这份备份旁边的说明文件读不出来，没法自动恢复") : undefined} onClick={() => setRestoring(b)}><ArchiveRestore />{t("恢复")}</button>
+                    {others.length > 0 && b.items.length > 0 && <button className="btn ghost icon sm" title={t("复制到另一台主机")} aria-label={t("复制到另一台主机")} disabled={busy} onClick={() => setCopying(b)}><CopyPlus /></button>}
                     {b.bytes <= MAX_DOWNLOAD && <a className="btn ghost icon sm" title={t("下载")} aria-label={t("下载")} href={`/api/v1/files/download?host=${encodeURIComponent(host)}&path=${encodeURIComponent(b.path)}`} download><Download /></a>}
                     <button className="btn ghost icon sm" title={t("删除")} aria-label={t("删除")} disabled={busy} onClick={() => remove(b)}><Trash2 /></button>
                   </span>
@@ -230,19 +238,7 @@ function Restore({ refs, b, check, title, busy, onBack, onClose, onSubmit }: {
       )}
       {error && <div className="note crit"><TriangleAlert /><span>{ts(error)}</span></div>}
       <div className="section-title">{t("步骤预览")}</div>
-      {!plan ? !error && <div className="muted"><RefreshCw size={13} className="spin" /> {t("正在准备…")}</div> : (
-        <>
-          <div className="row" style={{ gap: 8 }}><LevelBadge level={plan.level} label /><span className="dim">{t("{n} 步按顺序执行，失败就回滚", { n: plan.steps.length })}</span></div>
-          <ol className="plan-steps">
-            {plan.steps.map((st, i) => (
-              <li key={i}><details><summary><span className="plan-no num">{i + 1}</span><span className="grow">{ts(st.title)}</span><LevelBadge level={st.level} /></summary>
-                <pre className="code"><span className="prompt">$ </span>{st.command}</pre>
-                {st.undo && <><div className="muted" style={{ fontSize: 12, margin: "8px 0 4px" }}>{t("回滚命令（这一步或后面的步骤失败时执行）")}</div><pre className="code"><span className="prompt">$ </span>{st.undo}</pre></>}
-              </details></li>
-            ))}
-          </ol>
-        </>
-      )}
+      {!plan ? !error && <div className="muted"><RefreshCw size={13} className="spin" /> {t("正在准备…")}</div> : <PlanPreview steps={plan.steps} level={plan.level} />}
     </Modal>
   );
 }

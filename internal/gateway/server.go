@@ -87,6 +87,8 @@ type Options struct {
 	OIDC *oidc.Service
 	// AuditArchiveDir 是审计归档文件放在哪里（数据目录下的 audit-archive）。
 	AuditArchiveDir string
+	// DataDir 是数据目录：面板自动备份自己时从这里收、写到这里的 panel-backups。
+	DataDir string
 	// DB 只给聊天入口保存它的设置和绑定用。
 	DB  *sql.DB
 	Web fs.FS // 构建好的前端；可以为 nil
@@ -118,6 +120,8 @@ type Server struct {
 	sites     siteWatch // 网站检查：要检查哪些站点、上次的结果
 	agentAuto *appAuto  // 增强采集程序的自动更新：沿用应用自动更新的“发起过什么”记录
 	checkups  checkups  // 安全体检的结果，只在内存里
+	// panelBackup 是面板自动备份自己的设置和状态（见 panelbackup.go）。
+	panelBackup *panelBackup
 }
 
 const cookieName = "hostower_session"
@@ -140,6 +144,7 @@ func New(o Options) (*Server, error) {
 	s.appRegistry = apps.NewRegistry()
 	s.appModels = apps.NewModelCatalog()
 	s.loadAppAuto()
+	s.loadPanelBackup()
 	s.loadAgentAuto()
 	return s, nil
 }
@@ -308,6 +313,7 @@ func (s *Server) Handler() http.Handler {
 	priv("POST /api/v1/schedules", s.saveSchedule)
 	priv("PUT /api/v1/schedules/{id}", s.saveSchedule)
 	priv("DELETE /api/v1/schedules/{id}", s.deleteSchedule)
+	priv("POST /api/v1/schedules/{id}/run", s.runSchedule)
 	priv("POST /api/v1/schedules/{id}/approve", s.approveSchedule)
 	priv("DELETE /api/v1/schedules/{id}/approve", s.revokeSchedule)
 	priv("GET /api/v1/leak/dns", s.leakDNSGet)
@@ -320,6 +326,9 @@ func (s *Server) Handler() http.Handler {
 	priv("GET /api/v1/audit/archive", s.auditArchiveView)
 	priv("PUT /api/v1/audit/archive", s.auditArchiveSet)
 	priv("POST /api/v1/audit/archive/run", s.auditArchiveRun)
+	priv("GET /api/v1/panel/backup", s.panelBackupGet)
+	priv("PUT /api/v1/panel/backup", s.panelBackupPut)
+	priv("POST /api/v1/panel/backup/run", s.panelBackupNow)
 	priv("GET /api/v1/audit/routine", s.auditRoutine)
 	priv("PUT /api/v1/audit/routine", s.auditRoutine)
 	priv("GET /api/v1/system", s.system)
@@ -369,6 +378,7 @@ func (s *Server) Handler() http.Handler {
 	priv("POST /api/v1/apps/configure", s.appConfigure)
 	priv("POST /api/v1/apps/migrate", s.appMigrate)
 	priv("POST /api/v1/apps/backup", s.appBackup)
+	priv("POST /api/v1/apps/backup/copy", s.appBackupCopy)
 	priv("POST /api/v1/apps/expose", s.appExpose)
 	priv("POST /api/v1/dns", s.dnsLookup)
 	priv("POST /api/v1/apps/sso", s.appSSO)
@@ -681,7 +691,7 @@ func fail(w http.ResponseWriter, err error) {
 		status = http.StatusForbidden
 	case errors.Is(err, kernel.ErrPaused):
 		status = http.StatusServiceUnavailable
-	case errors.Is(err, kernel.ErrNotPending), errors.Is(err, kernel.ErrExpired), errors.Is(err, kernel.ErrDigest):
+	case errors.Is(err, kernel.ErrNotPending), errors.Is(err, kernel.ErrExpired), errors.Is(err, kernel.ErrDigest), errors.Is(err, kernel.ErrScheduleRunning):
 		status = http.StatusConflict
 	case errors.Is(err, kernel.ErrReauth):
 		status = http.StatusPreconditionRequired

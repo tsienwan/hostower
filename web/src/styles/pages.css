@@ -325,6 +325,17 @@
 .sched-facts i { font-style: normal; color: var(--text-3); margin-right: 8px; }
 .sched-facts .warn-text { color: var(--warn); }
 @media (max-width: 760px) { .sched-facts { grid-template-columns: 1fr; } }
+.sched-runs { margin-top: 8px; font-size: 13px; }
+.sched-runs .head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.sched-dots { display: inline-flex; align-items: center; gap: 10px; max-width: 100%; padding: 4px 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.sched-dots .dots { display: inline-flex; gap: 5px; }
+.sched-dots .dots > span { display: inline-flex; }
+.sched-dots .caret { width: 15px; height: 15px; color: var(--text-3); transition: transform 0.15s; }
+.sched-dots[aria-expanded="true"] .caret { transform: rotate(180deg); }
+.sched-runs ul { list-style: none; margin: 8px 0 0; padding: 0; max-height: 340px; overflow: auto; border: 1px solid var(--line); border-radius: 12px; }
+.sched-runs li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 9px 14px; }
+.sched-runs li + li { border-top: 1px solid var(--line); }
+.sched-runs .why { flex-basis: 100%; min-width: 0; color: var(--text-2); overflow-wrap: anywhere; }
 
 /* 主机页的系统维护：标签 | 内容 | 操作，三列一行。 */
 .maint-list { display: flex; flex-direction: column; gap: 10px; }
@@ -615,3 +626,14 @@
 .session-row > .btn { flex: none; }
 .session-main { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .session-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-weight: 560; }
+/* 更新应用的确认框 */
+.upd-list { max-height: 40vh; overflow-y: auto; font-size: 13px; }
+.upd-list .muted { font-size: 12px; }
+.upd-ver { text-align: right; overflow-wrap: anywhere; max-width: 50%; }
+/* “已安装”列表里一行的备份概况 */
+.bak-brief { display: inline-flex; align-items: center; gap: 5px; min-width: 132px; margin-top: 3px; padding: 0; border: 0; background: none; color: var(--text-3); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.bak-brief svg { width: 12px; height: 12px; flex: none; }
+.bak-brief.none { color: var(--text-2); }
+.bak-brief.warn { color: var(--warn); }
+.bak-brief:hover { text-decoration: underline; }
+.bak-from { color: var(--text-2); font-size: 12px; overflow-wrap: anywhere; }

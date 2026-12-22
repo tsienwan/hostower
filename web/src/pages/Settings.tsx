@@ -20,6 +20,7 @@ import { AgentTierSettings } from "./AgentTiers";
 import { LoginSecurity } from "./Security";
 import { SessionsCard } from "./Sessions";
 import { langSetting, languages, setLang, setTimeZone, systemTimeZone, timeZoneOffset, timeZoneSetting, timeZones, ts, useT, type LangMode } from "../i18n";
+import { PanelBackupSettings } from "./PanelBackup";
 
 type Sys = Awaited<ReturnType<typeof api.system>>;
 
@@ -92,7 +93,7 @@ export function SettingsPage() {
                 <RetentionSettings owner={boot.user?.role === "owner"} />
             </section>
 
-            <section className="settings-section" hidden={tab !== "panel"}><PanelSettings dev={boot.dev} /></section>
+            <section className="settings-section" hidden={tab !== "panel"}><PanelSettings dev={boot.dev} /><PanelBackupSettings /></section>
 
             <section className="settings-section" hidden={tab !== "notify"}>
                 <NotifySettings onChange={bumpNotify} />

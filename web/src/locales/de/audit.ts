@@ -125,6 +125,10 @@ const dict: Record<string, string> = {
   "吊销 MCP 令牌": "MCP-Token widerrufen",
   "更新失败已退回": "Update fehlgeschlagen, zurückgesetzt",
   "让设备退出登录": "Gerät abgemeldet",
+  "备份面板": "Panel gesichert",
+  "面板备份失败": "Panel-Sicherung fehlgeschlagen",
+  "面板自动备份": "Automatische Panel-Sicherung",
+  "恢复面板的备份": "Panel-Sicherung wiederhergestellt",
 };
 
 export default dict;

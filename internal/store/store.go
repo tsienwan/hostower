@@ -417,6 +417,40 @@ CREATE TABLE host_expiry_alerts (
 UPDATE notify_channels SET body = json_insert(body, '$.events[#]', 'host.expiring')
 WHERE json_type(body, '$.events') = 'array';
 `,
+	// v33：应用的定时备份没有按时做成时提醒。backup_alerts 是已经提醒过、还没恢复的定时任务，面板重启后不重发；已有的通知渠道加上这个新事件。
+	`
+CREATE TABLE backup_alerts (
+	id TEXT    PRIMARY KEY,
+	ts INTEGER NOT NULL
+) WITHOUT ROWID;
+UPDATE notify_channels SET body = json_insert(body, '$.events[#]', 'backup.stale')
+WHERE json_type(body, '$.events') = 'array';
+`,
+	// v34：面板自动备份自己失败时提醒。已有的通知渠道加上这个新事件。
+	`
+UPDATE notify_channels SET body = json_insert(body, '$.events[#]', 'system.backup')
+WHERE json_type(body, '$.events') = 'array';
+`,
+	// v35：定时任务的执行记录（每个任务只留最近的若干条，给页面显示用）。已有的请求里属于定时任务的，每个任务取最近 20 条带过来。
+	`
+CREATE TABLE schedule_runs (
+	id       INTEGER PRIMARY KEY AUTOINCREMENT,
+	schedule TEXT    NOT NULL,
+	at       TEXT    NOT NULL,
+	state    TEXT    NOT NULL,
+	request  TEXT    UNIQUE,
+	manual   INTEGER NOT NULL DEFAULT 0,
+	ms       INTEGER NOT NULL DEFAULT 0,
+	reason   TEXT    NOT NULL DEFAULT ''
+);
+CREATE INDEX schedule_runs_schedule ON schedule_runs (schedule, id);
+INSERT INTO schedule_runs (schedule, at, state, request)
+SELECT sid, created_at, state, id FROM (
+	SELECT *, ROW_NUMBER() OVER (PARTITION BY sid ORDER BY created_at DESC) AS n FROM (
+		SELECT id, created_at, state, CASE WHEN json_valid(body) THEN json_extract(body, '$.schedule') END AS sid FROM requests
+	) WHERE sid IN (SELECT id FROM schedules)
+) WHERE n <= 20 ORDER BY created_at;
+`,
 }
 
 // SchemaVersion 是当前代码认识的结构版本。

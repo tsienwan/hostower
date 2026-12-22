@@ -75,8 +75,56 @@ func (s *Server) scheduleTick(ctx context.Context, last, now time.Time) int {
 	return fired
 }
 
+// scheduleItem 是页面上的一个定时任务：加上最近的执行记录（新的在前）和最近连着失败了几次。
+type scheduleItem struct {
+	kernel.ScheduleView
+	Runs    []kernel.ScheduleRun `json:"runs"`
+	Failing int                  `json:"failing,omitempty"`
+}
+
 func (s *Server) listSchedules(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, 200, map[string]any{"schedules": s.Kernel.Schedules()})
+	runs, err := s.Kernel.ScheduleRuns(r.Context())
+	if err != nil {
+		writeErr(w, 500, "读取失败")
+		return
+	}
+	out := []scheduleItem{}
+	for _, v := range s.Kernel.Schedules() {
+		it := scheduleItem{ScheduleView: v, Runs: runs[v.ID], Failing: failingRuns(runs[v.ID])}
+		if it.Runs == nil {
+			it.Runs = []kernel.ScheduleRun{}
+		}
+		out = append(out, it)
+	}
+	writeJSON(w, 200, map[string]any{"schedules": out})
+}
+
+// failingRuns 数最近连着失败了几次，遇到成功的为止。
+// 还没结束的、被人拒绝或取消的、跳过的不说明命令好不好：不算失败，也不打断。
+func failingRuns(runs []kernel.ScheduleRun) int {
+	n := 0
+	for _, r := range runs {
+		switch r.State {
+		case string(kernel.StateDone):
+			return n
+		case string(kernel.StateFailed), string(kernel.StateInterrupted), string(kernel.StateExpired), string(kernel.StateRejected), "error":
+			n++
+		}
+	}
+	return n
+}
+
+// runSchedule 是“马上跑一次”：以点的人的身份提交任务里定死的内容，之后和他自己提交的请求一样判级、批准。
+func (s *Server) runSchedule(w http.ResponseWriter, r *http.Request) {
+	if !ownerOnly(w, r) {
+		return
+	}
+	req, err := s.Kernel.SubmitScheduleNow(r.Context(), actor(sessionOf(r)), r.PathValue("id"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"request": req})
 }
 
 type scheduleBody struct {

@@ -33,6 +33,7 @@ const eventNames: Record<string, [string, string]> = {
   "app.recovered": ["应用恢复正常", "“应用不正常”通知发出后又恢复了"],
   "site.down": ["网站打不开", "“网络”页里的站点连不上、证书不对或返回 5xx，连续两次才通知；面板每 5 分钟像普通访客一样打开一次首页"],
   "site.up": ["网站恢复正常", "“网站打不开”通知发出后又能打开了"],
+  "backup.stale": ["应用没有按时备份", "应用的定时备份失败、被跳过，或者超过两个周期没有新备份，提醒一次；每小时检查一遍"],
   "auth.failed": ["登录失败", "Passkey 登录、二次验证、初始化失败，聊天账号配对码输错"],
   "auth.login": ["新设备登录面板", "没登录过面板的设备或地址登录成功了"],
   "host.login": ["有人从新地址登录主机", "以前没见过的来源用 SSH 登录成功了；每 10 分钟看一遍各主机的登录日志，面板自己的连接不算"],
@@ -40,6 +41,7 @@ const eventNames: Record<string, [string, string]> = {
   "system.paused": ["紧急开关", "暂停、恢复执行，吊销所有会话"],
   "secret.changed": ["凭据改动", "SSH 凭据、镜像仓库、应用密钥的新增和删除"],
   "system.update": ["更新", "Hostower 更新完成、更新后没能启动，或因签名不对被拒绝"],
+  "system.backup": ["面板备份失败", "面板每天自动备份自己时没有成功"],
 };
 const groupNames: Record<string, string> = { approval: "审批", run: "执行", host: "主机", security: "安全", system: "系统" };
 

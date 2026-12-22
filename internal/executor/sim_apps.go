@@ -22,6 +22,7 @@ type simApp struct {
 	// migrating 表示这是迁移过来、还没收尾的实例（真机上是应用目录里的 .migrating 标记）。
 	migrating bool
 	backups   []simBackup
+	noData    bool // compose 里没有挂任何数据卷和目录
 }
 
 var (
@@ -62,6 +63,9 @@ func (sh *simHost) appMap() map[string]*simApp {
 
 // appCommand 处理应用市场生成的命令；不是这类命令时 ok 为 false。
 func (s *Sim) appCommand(h inventory.Host, sh *simHost, cmd string) (lines []string, code int, ok bool) {
+	if lines, code, ok := s.copyCommand(h, sh, cmd); ok {
+		return lines, code, true
+	}
 	if lines, code, ok := s.migrateCommand(h, sh, cmd); ok {
 		return lines, code, true
 	}
@@ -114,7 +118,11 @@ func (s *Sim) appCommand(h inventory.Host, sh *simHost, cmd string) (lines []str
 				tail = append(tail, img+"	sha256:0000000000000000000000000000000000000000000000000000000000000000")
 			}
 		}
-		return append(append(lines, "---"), tail...), 0, true
+		lines = append(append(lines, "---"), tail...)
+		if strings.Contains(cmd, "echo '== entries'") {
+			lines = append(lines, sh.backupBrief(names)...)
+		}
+		return lines, 0, true
 
 	case strings.HasPrefix(cmd, "docker compose version"):
 		if !h.HasTag("docker") {
@@ -145,13 +153,14 @@ func (s *Sim) appCommand(h inventory.Host, sh *simHost, cmd string) (lines []str
 			imgs = append(imgs, doc.Services[svc].Image)
 		}
 		apps := sh.appMap()
-		_, existed := apps[rec.Instance]
+		old, existed := apps[rec.Instance]
+		noData := !strings.Contains(body, "volumes:")
 		if m := simMigPrepareRe.FindStringSubmatch(cmd); m != nil {
 			// 迁移的第一步：拉镜像、写配置、建好容器但不启动。目录已经在就失败。
 			if existed {
 				return []string{"mkdir: cannot create directory '/home/deploy/.hostower/apps/" + m[1] + "': File exists"}, 1, true
 			}
-			apps[rec.Instance] = &simApp{record: m0(simRecordRe.FindStringSubmatch(cmd)), services: svcs, images: imgs, stopped: true, migrating: true}
+			apps[rec.Instance] = &simApp{record: m0(simRecordRe.FindStringSubmatch(cmd)), services: svcs, images: imgs, stopped: true, migrating: true, noData: noData}
 			for _, img := range imgs {
 				lines = append(lines, "Status: Downloaded newer image for "+img)
 			}
@@ -160,7 +169,10 @@ func (s *Sim) appCommand(h inventory.Host, sh *simHost, cmd string) (lines []str
 			}
 			return lines, 0, true
 		}
-		apps[rec.Instance] = &simApp{record: m[1], services: svcs, images: imgs}
+		apps[rec.Instance] = &simApp{record: m[1], services: svcs, images: imgs, noData: noData}
+		if existed {
+			apps[rec.Instance].backups = old.backups
+		}
 		lines = []string{"[+] Pulling " + itoa(len(svcs)) + "/" + itoa(len(svcs))}
 		for _, svc := range svcs {
 			lines = append(lines, " ✔ "+svc+" Pulled                                    2.1s")

@@ -56,6 +56,8 @@ L'approbation est liée au contenu : modifier l'heure, le fuseau, les hôtes ou 
 
 Une exécution est ignorée tant que la demande de la précédente n'est pas terminée ; les exécutions manquées pendant l'arrêt du panneau ne sont pas rejouées ; rien n'est déclenché pendant une pause de l'exécution.
 
+« Exécutions récentes », sur la carte de la tâche, montre les 10 derniers résultats. Dépliez pour voir les 20 dernières exécutions : heure, durée, raison de l’échec et demande correspondante ; deux échecs d’affilée ou plus sont signalés. Pour essayer une tâche, utilisez « Exécuter maintenant » : la commande enregistrée est soumise comme une demande à votre nom, approuvée comme toute demande manuelle, sans effet sur la planification. Cela fonctionne aussi pour une tâche désactivée.
+
 Une tâche, c'est une commande. Pour faire plusieurs choses, écrivez `a && b`, ou placez-les dans un script sur l'hôte et appelez-le (ce qui revient à faire aussi confiance à quiconque peut modifier ce script).
 
 ### Quelles opérations sont L3 ? L'IA bloque sur L3 à chaque installation de logiciel
@@ -441,7 +443,7 @@ Pour ne pas approuver chaque mise à jour d'application, activez « Exécuter au
 
 La fenêtre de mise à jour propose « Supprimer l'ancienne image après une mise à jour réussie » : l'ancienne image n'est supprimée qu'après le démarrage du nouveau conteneur, et si un autre conteneur l'utilise encore, Docker refuse sans effet sur la mise à jour. Ce navigateur retient votre choix. Pour revenir en arrière après suppression, retéléchargez l'ancienne version.
 
-Les applications conteneurs de la boutique fonctionnent de la même façon : la même case « Supprimer l'ancienne image après une mise à jour réussie » se trouve au-dessus de la liste « Installées », et les mises à jour lancées depuis la page Applications ou la page Conteneurs la suivent. Avant l'envoi, le panneau lit les images utilisées par chaque conteneur de l'instance : si l'étiquette change, l'ancienne étiquette est supprimée ; si la même étiquette est retéléchargée, l'ancienne image est supprimée par son ID. Les images à supprimer figurent à la fin de la commande de mise à jour, visibles lors de l'approbation.
+Les applications conteneurs de la boutique fonctionnent de la même façon : quand vous mettez une application à jour depuis la page Applications ou la page Conteneurs, la confirmation propose la même case « Supprimer l'ancienne image après une mise à jour réussie ». Avant l'envoi, le panneau lit les images utilisées par chaque conteneur de l'instance : si l'étiquette change, l'ancienne étiquette est supprimée ; si la même étiquette est retéléchargée, l'ancienne image est supprimée par son ID. Les images à supprimer figurent à la fin de la commande de mise à jour, visibles lors de l'approbation.
 
 ### Les anciennes versions d'images s'accumulent. Comment faire le ménage ?
 
@@ -467,7 +469,41 @@ Dans « Applications → Installées », le menu « plus » d'une application en
 
 Non inclus : les secrets de l'application (`.env`), les dossiers de l'hôte montés dans le conteneur et les volumes anonymes. Désinstaller une application ne supprime pas ses sauvegardes.
 
-Les sauvegardes sont sur le même hôte que l'application : elles protègent des suppressions accidentelles et des mises à jour ratées. Pour survivre à la perte de l'hôte, téléchargez-les ou copiez-les ailleurs (au-delà de 100 Mo, le téléchargement depuis la page n'est pas possible ; utilisez `scp`).
+Les sauvegardes sont sur le même hôte que l'application : elles protègent des suppressions accidentelles et des mises à jour ratées. Pour survivre à la perte de l'hôte, copiez-les sur un autre hôte (voir la question suivante) ou téléchargez-les (au-delà de 100 Mo, le téléchargement depuis la page n'est pas possible ; utilisez `scp`).
+
+### Comment garder une copie d'une sauvegarde sur un autre hôte, et s'en servir si l'hôte tombe en panne ?
+
+Dans la liste de « Sauvegarde et restauration », cliquez sur « Copier vers un autre hôte », choisissez l'hôte cible puis, une fois la vérification passée, cliquez sur « Copier » et approuvez une fois sur la page web. L'hôte cible récupère la sauvegarde directement sur l'hôte source avec une clé à usage unique, sans passer par le panneau. Il vérifie ensuite la taille et le SHA-256 et supprime la copie en cas d'écart : il ne reste jamais de copie incomplète.
+
+Les copies sont listées sous le tableau de « Applications → Installées », avec leur hôte d'origine et l'hôte où elles se trouvent ; vous pouvez les y supprimer. Les fichiers sont dans `~/.hostower/app-backups-from/<hôte source>/<instance>/` sur l'hôte cible. Les sauvegardes planifiées ne les nettoient pas : supprimez-les vous-même quand vous n'en avez plus besoin.
+
+Pour restaurer à partir d'une copie :
+
+1. Si l'hôte d'origine est toujours là, cliquez sur « Récupérer » et choisissez-le. S'il est perdu, installez d'abord la même application sur un nouvel hôte, avec le même nom d'instance.
+2. Cliquez sur « Récupérer » et choisissez l'hôte où l'application est installée. La sauvegarde rejoint celles de l'application.
+3. Ouvrez « Sauvegarde et restauration » pour cette application et restaurez cette sauvegarde.
+
+Les sauvegardes ne contiennent pas les secrets de l'application (`.env`). Sur un nouvel hôte, saisissez les mêmes secrets qu'avant à l'installation, sinon l'application risque de ne pas pouvoir ouvrir ses propres données. Notez-les ailleurs, ou réutilisez ceux enregistrés dans « Identifiants ».
+
+L'hôte cible doit pouvoir joindre l'hôte source en SSH. Si les deux sont sur le même réseau privé ou tunnel, indiquez cette adresse lors de la vérification. La copie est manuelle ; elle ne peut pas être planifiée.
+
+### Peut-on sauvegarder les données d'une application avant de la mettre à jour ?
+
+Oui. Quand vous mettez une application à jour depuis la page Applications ou la page Conteneurs, la case « Sauvegarder d'abord les données » est cochée dans la confirmation (votre dernier choix est retenu) : les données sont d'abord archivées sur l'hôte de l'application, et la mise à jour n'a lieu que si cela réussit. L'application est suspendue un court instant pendant l'archivage.
+
+Si la mise à jour se passe mal : dans « Sauvegarde et restauration », choisissez la sauvegarde d'avant la mise à jour et cochez « Revenir aussi à cette version et à ses réglages ». La version et les données reviennent ensemble.
+
+- Cette sauvegarde ne fait qu'ajouter, elle ne supprime pas les anciennes. Si l'application a une sauvegarde planifiée, la prochaine fait le ménage selon le nombre à conserver, et la même sélection de données est utilisée. Sinon, supprimez-les vous-même dans « Sauvegarde et restauration ».
+- Les applications sans données (le proxy SOCKS5, par exemple) et les outils en ligne de commande n'ont pas d'étape de sauvegarde.
+- Les mises à jour lancées automatiquement ne sauvegardent pas d'abord les données : pour pouvoir revenir en arrière, programmez une sauvegarde.
+
+### Comment voir quelles applications n’ont pas de sauvegarde ? Suis-je prévenu si une sauvegarde planifiée échoue ?
+
+Dans « Applications → Installées », chaque application qui a des données affiche une petite ligne sous son nom : l’ancienneté de la dernière sauvegarde, si une sauvegarde est planifiée, ou « Aucune sauvegarde ». Un clic ouvre « Sauvegarde et restauration ». Les applications sans données (le proxy SOCKS5, par exemple) n’ont pas cette ligne.
+
+Quand une sauvegarde planifiée a échoué, a été ignorée ou n’a rien produit depuis plus de deux cycles, cette ligne devient un avertissement et une notification « Sauvegarde d’application en retard » est envoyée. Le panneau vérifie une fois par heure quelles sauvegardes existent réellement sur l’hôte. Un seul rappel par application ; dès qu’il y a une nouvelle sauvegarde (même manuelle), tout redevient normal, sans autre notification. Les hôtes hors ligne sont ignorés ; ils ont leur propre notification.
+
+Lors de la mise à jour, les canaux de notification existants sont abonnés automatiquement. Si aucun canal n’est abonné, la vérification n’a pas lieu, mais la liste affiche toujours l’état.
 
 ### Comment déplacer une application et ses données vers un autre hôte ?
 
@@ -937,6 +973,22 @@ La carte **Maintenance** de l'**Aperçu** de l'hôte vérifie l'hôte avec une c
 - **Redémarrage** : si le système demande un redémarrage et quels paquets l'ont demandé (`/run/reboot-required` sur Debian et Ubuntu). **[Redémarrer]** soumet une demande L2 ; le redémarrage commence une minute après l'approbation (`shutdown -r +1`).
 
 Toutes ces actions exigent que le compte de connexion soit root ou ait sudo sans mot de passe. Chacune crée une demande, et l'approbation montre la commande exacte. Sur un hôte à sensibilité **élevée**, le niveau monte encore d'un cran.
+
+### Comment faire pour que le panneau se sauvegarde automatiquement ?
+
+Activez-le dans « Paramètres → Panneau → Sauvegarde automatique » : choisissez une phrase secrète (au moins 12 caractères), l'heure et le nombre de sauvegardes à garder, puis confirmez votre identité à l'enregistrement. Le panneau se sauvegarde ensuite chaque jour dans `panel-backups/` du répertoire de données et relit chaque fichier pour le vérifier. Vous pouvez aussi cliquer à tout moment sur « Sauvegarder maintenant ». Une sauvegarde contient la base de données, la clé maîtresse, l'audit et les enregistrements de terminal, dans le même format que `hostower backup` en ligne de commande.
+
+- **Notez la phrase secrète ailleurs que dans le panneau.** Le panneau la conserve chiffrée, ne s'en sert que pour créer les sauvegardes et ne l'affiche plus jamais. Si elle est perdue, les sauvegardes sont irrécupérables. Si vous la changez, les sauvegardes précédentes demandent toujours l'ancienne.
+- **Copiez vous-même les fichiers ailleurs.** Ils sont sur la même machine que le panneau et disparaissent avec elle. Ils contiennent la clé maîtresse et ne peuvent donc pas être téléchargés depuis la page web ; récupérez-les sur le serveur :
+
+```bash
+docker compose cp hostower:/data/panel-backups ./panel-backups      # installation en conteneur : dans le répertoire de compose.yaml
+sudo cp -r /var/lib/hostower/panel-backups ./                       # binaire lancé directement : indiquez votre répertoire de données
+```
+
+- **La restauration se fait en ligne de commande** avec `hostower restore` ; voir la question suivante.
+- En cas d'échec, une notification est envoyée (« Échec de la sauvegarde du panneau », abonnement par défaut) et la page des paramètres en indique la raison. Si l'espace libre est insuffisant, rien n'est écrit.
+- Si le panneau était arrêté à l'heure prévue, la sauvegarde est faite après le démarrage suivant. Seules les anciennes sauvegardes automatiques sont supprimées ; celles faites en ligne de commande ne sont pas touchées.
 
 ### Comment sauvegarder le panneau, ou le déplacer vers une autre machine ?
 

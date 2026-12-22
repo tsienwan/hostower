@@ -56,6 +56,8 @@ The approval is bound to the content: changing the time, zone, hosts or command 
 
 A run is skipped while the previous run's request has not finished; runs missed while the panel was down are not replayed; nothing is triggered while execution is paused.
 
+“Recent runs” on the task card shows the last 10 results. Open it to see the last 20 with their time, duration, reason for failure and request; two or more failures in a row are flagged. To try a task first, use “Run now”: it submits the saved command as a request of your own, approved like any manual one, and does not affect the schedule. It also works for disabled tasks.
+
 A task is one command. To do several things, write `a && b`, or put them in a script on the host and call it (which also means trusting whoever can edit that script).
 
 ### Which operations are L3? AI keeps getting stuck on L3 when installing software
@@ -441,7 +443,7 @@ If you don't want to approve every app update, turn on “Run app updates automa
 
 The update dialog has a “Delete the old image after a successful update” checkbox: the old image is deleted only after the new container starts, and if another container still uses it Docker refuses the deletion without affecting the update. This browser remembers the choice. To roll back after deleting it, pull the old version again.
 
-Container apps from the app store work the same way: the same “Delete the old image after a successful update” checkbox sits above the “Installed” list, and app updates from the Apps page or the Containers page follow it. Before submitting, the panel reads the images each container of the instance currently uses: a changed tag has its old tag deleted, and a re-pulled tag has the old image deleted by ID. The images to delete are written at the end of the update command, so you see them when approving.
+Container apps from the app store work the same way: when you update an app from the Apps page or the Containers page, the confirmation has the same “Delete the old image after a successful update” checkbox. Before submitting, the panel reads the images each container of the instance currently uses: a changed tag has its old tag deleted, and a re-pulled tag has the old image deleted by ID. The images to delete are written at the end of the update command, so you see them when approving.
 
 ### Old image versions keep piling up. How do I clean them up?
 
@@ -467,7 +469,41 @@ Under "Apps → Installed", the more menu of a container app has "Back up and re
 
 Not included: the app's secrets (`.env`), host folders mounted into the container, and anonymous volumes. Uninstalling an app doesn't delete its backups.
 
-Backups live on the same host as the app, so they protect against accidental deletion and failed upgrades. To survive losing the host itself, download the backup or copy it elsewhere (over 100 MB can't be downloaded from the page; use `scp`).
+Backups live on the same host as the app, so they protect against accidental deletion and failed upgrades. To survive losing the host itself, copy the backup to another host (see the next question) or download it (over 100 MB can't be downloaded from the page; use `scp`).
+
+### How do I keep a copy of an app's backup on another host, and restore from it if the host dies?
+
+In the backup list under "Back up and restore", click "Copy to another host", choose the target host and, once the check passes, click "Copy" and approve it once on the web page. The target host pulls straight from the source host with a one-time key, not through the panel. It then verifies size and SHA-256 and deletes the copy if they don't match, so no half-written copy is left.
+
+Copied backups are listed below the table in "Apps → Installed", showing which host they came from and which host they are on; you can delete them there. The files are in `~/.hostower/app-backups-from/<source host>/<instance>/` on the target host. Scheduled backups don't prune them; delete them yourself when you no longer need them.
+
+To restore from a copy:
+
+1. If the original host is still there, click "Bring back" and choose it. If it is gone, first install the same app on a new host with the same instance name.
+2. Click "Bring back" and choose the host that has the app installed. The backup goes back among the app's own backups.
+3. Open "Back up and restore" for that app and restore this backup.
+
+Backups don't contain the app's secrets (`.env`). On a new host, the secrets you enter during installation must be the same as before, or the app may not be able to open its own data. Keep them somewhere safe, or reuse the ones stored under "Credentials".
+
+The target host must be able to reach the source host over SSH. If both are on the same private network or tunnel, enter that address in the check. Copying is manual; it can't be scheduled.
+
+### Can I back up an app's data before updating it?
+
+Yes. When you update an app from the Apps page or the Containers page, "Back up the data first" is ticked in the confirmation (your last choice is remembered): the app's data is packed onto its own host first, and the update runs only if that succeeds. The app is paused briefly while packing.
+
+If the update goes wrong: pick the backup from before the update under "Back up and restore" and tick "Also bring back that version and its settings". Version and data then go back together.
+
+- This backup only adds; it never deletes older ones. If the app has a scheduled backup, its next run tidies up to the number it keeps, and the same selection of data is used. Without one, delete old backups yourself under "Back up and restore".
+- Apps without data (the SOCKS5 proxy, for example) and command-line tools have no backup step.
+- Updates started automatically don't back up the data first; for a way back, give the app a scheduled backup.
+
+### How do I see which apps have no backup? Will I be told when a scheduled backup fails?
+
+In Apps → Installed, every app that has data shows a small line under its name: how long ago the last backup was, whether backups are scheduled, or "No backup". Click it to open "Back up and restore". Apps without data (the SOCKS5 proxy, for example) have no such line.
+
+When a scheduled backup failed, was skipped, or produced nothing new for more than two cycles, that line turns into a warning and an "App backup overdue" notification is sent. The panel checks once an hour which backups really exist on the host. You are reminded once per app; as soon as there is a new backup (a manual one counts too) the app is fine again, without another notification. Offline hosts are skipped; being offline has its own notification.
+
+When you upgrade, existing notification channels are subscribed to this automatically. If no channel is subscribed, the check does not run, but the list still shows the state.
 
 ### How do I move an app and its data to another host?
 
@@ -937,6 +973,22 @@ The **Maintenance** card on the host's **Overview** checks the host with a read-
 - **Restart**: whether the system asks for a restart and which packages asked for it (`/run/reboot-required` on Debian and Ubuntu). **[Restart]** submits an L2 request; the restart begins one minute after approval (`shutdown -r +1`).
 
 All of these need the login account to be root or have passwordless sudo. Each creates a request, and the approval shows the exact command. On hosts with **High** sensitivity the level goes up one more step.
+
+### How do I make the panel back itself up automatically?
+
+Turn it on under "Settings → Panel → Automatic backup": set a passphrase (at least 12 characters), the time of day and how many backups to keep, and verify your identity once when saving. The panel then backs itself up every day to `panel-backups/` in the data directory and reads each file back to verify it. You can also click "Back up now" at any time. A backup contains the database, the master key, the audit log and terminal recordings, in the same file format as `hostower backup` on the command line.
+
+- **Keep the passphrase somewhere outside the panel.** The panel stores it encrypted, only uses it to make backups, and never shows it again. If it is lost, the backups can't be restored. If you change it, earlier backups still need the old one.
+- **Copy the files elsewhere yourself.** They are on the same machine as the panel and are lost with it. Backups contain the master key, so they can't be downloaded from the web page; get them on the server:
+
+```bash
+docker compose cp hostower:/data/panel-backups ./panel-backups      # container install: run in the directory with compose.yaml
+sudo cp -r /var/lib/hostower/panel-backups ./                       # running the binary directly: use your own data directory
+```
+
+- **Restore from the command line** with `hostower restore`; see the next question.
+- If an automatic backup fails, a notification is sent ("Panel backup failed", subscribed by default) and the settings page shows the reason. If there isn't enough free space, nothing is written.
+- If the panel was stopped at the scheduled time, it makes the backup after the next start. Only old automatic backups are pruned; files made on the command line are left alone.
 
 ### How do I back up the panel, or move it to another machine?
 

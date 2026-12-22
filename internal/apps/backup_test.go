@@ -64,6 +64,81 @@ func TestBackupCommand(t *testing.T) {
 	}
 }
 
+// 只新增、不删旧的那种（更新之前先备份）：命令里没有删备份的那一段，等级也低一级。
+func TestBackupKeepAll(t *testing.T) {
+	b := BackupSpec{Instance: "wiki", Items: []string{"path:config", "volume:wiki_data"}, Volumes: []string{"wiki_data"}, KeepAll: true, Pause: true}
+	cmd, err := b.Command()
+	if err != nil {
+		t.Fatal(err)
+	}
+	shellOK(t, cmd)
+	if l := level(t, cmd); l != risk.L1 {
+		t.Fatalf("只新增的备份应该是 L1，现在是 %s：%+v", l, risk.New().Classify(cmd).Findings)
+	}
+	if strings.Contains(cmd, "tail -n +") {
+		t.Fatalf("不该删旧的备份：\n%s", cmd)
+	}
+	if got, ok := ParseBackupCommand(cmd); !ok || !got.KeepAll || got.Keep != 0 {
+		t.Fatalf("应该认得出自己渲染的命令：%+v %v", got, ok)
+	}
+	b.Keep = 7
+	if _, err := b.Command(); err == nil {
+		t.Error("只新增和保留份数不能同时给")
+	}
+}
+
+// 一条命令看完所有应用：谁有数据、最近一份备份是什么时候。
+func TestBackupsBrief(t *testing.T) {
+	shellOK(t, ListCommand+"; "+BackupsCommand)
+	if l := level(t, ListCommand+"; "+BackupsCommand); l != risk.L0 {
+		t.Fatalf("应该是只读的：%s %+v", l, risk.New().Classify(BackupsCommand).Findings)
+	}
+	out := `{"app":"wiki","type":"compose","instance":"wiki","version":"2"}
+---
+wiki	wiki-app-1	running	Up 3 minutes
+---
+wiki:2	sha256:0000000000000000000000000000000000000000000000000000000000000000
+== volumes
+wiki/wiki_data
+other/other_db
+== entries
+/home/deploy/.hostower/apps/proxy/app.json
+/home/deploy/.hostower/apps/proxy/compose.yaml
+/home/deploy/.hostower/apps/bot/app.json
+/home/deploy/.hostower/apps/bot/config
+== files
+/home/deploy/.hostower/app-backups/wiki/20261220T033000Z.tar.gz
+/home/deploy/.hostower/app-backups/wiki/20261221T033000Z.tar.gz
+/home/deploy/.hostower/app-backups/wiki/before-20261222T033000Z.tar.gz
+/home/deploy/.hostower/app-backups/wiki/mine.tar.gz
+== copies
+/home/deploy/.hostower/app-backups-from/web-2/blog/20261221T033000Z.tar.gz|2048
+/home/deploy/.hostower/app-backups-from/web-2/blog/x;id.tar.gz|1
+== copyinfo
+/home/deploy/.hostower/app-backups-from/web-2/blog/20261221T033000Z.json:"app":"ghost"
+/home/deploy/.hostower/app-backups-from/web-2/blog/20261221T033000Z.json:"version":"5"
+/home/deploy/.hostower/app-backups-from/web-2/blog/20261221T033000Z.json:"version":"参数里的"
+== end
+`
+	got, copies, ok := ParseBackups(out)
+	if !ok || !got["wiki"].Data || got["wiki"].Count != 2 || got["wiki"].Newest.Format(backupStamp) != "20261221T033000Z" {
+		t.Fatalf("wiki：%+v", got["wiki"])
+	}
+	if !got["bot"].Data || got["proxy"].Data || got["bot"].Count != 0 || !got["bot"].Newest.IsZero() {
+		t.Fatalf("bot 有数据、proxy 没有：%+v", got)
+	}
+	if len(copies) != 1 || copies[0].From != "web-2" || copies[0].Instance != "blog" || copies[0].App != "ghost" || copies[0].Version != "5" || copies[0].Bytes != 2048 {
+		t.Fatalf("从别的主机复制来的：%+v", copies)
+	}
+	// 接在“已安装”列表后面，不影响列表的解析。
+	if list, digests := ParseListDigests(out); len(list) != 1 || len(list[0].Containers) != 1 || len(digests) != 1 {
+		t.Fatalf("列表解析受了影响：%+v %v", list, digests)
+	}
+	if _, _, ok := ParseBackups("== volumes\n"); ok {
+		t.Error("没跑完的输出不能当成“没有备份”")
+	}
+}
+
 func TestBackupList(t *testing.T) {
 	cmd, err := BackupCheckCommand("wiki", []string{"wiki-app-1"})
 	if err != nil {

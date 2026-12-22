@@ -17,12 +17,12 @@ var (
 	simMigDstRe     = regexp.MustCompile(`^echo '== docker'; .*if \[ -e ~/\.hostower/apps/([a-z0-9-]+) \]`)
 	simMigScanRe    = regexp.MustCompile(`ssh-keyscan -T 8 -t ed25519 -p \d+ (\S+) `)
 	simMigUndoRe    = regexp.MustCompile(`^\[ -e ~/\.hostower/apps/([a-z0-9-]+)/\.migrating \] \|\| exit 0;`)
-	simMigKeygenRe  = regexp.MustCompile(`^command -v ssh >/dev/null 2>&1 && command -v ssh-keygen .* -C (hostower-migrate-[a-z0-9-]+) `)
+	simMigKeygenRe  = regexp.MustCompile(`^command -v ssh >/dev/null 2>&1 && command -v ssh-keygen .* -C (hostower-(?:migrate|backup-copy)-[A-Za-z0-9._-]+) `)
 	simMigUpRe      = regexp.MustCompile(`^cd ~/\.hostower/apps/([a-z0-9-]+) && docker compose -p [a-z0-9-]+ up -d --wait`)
 	simMigMarkRe    = regexp.MustCompile(`cd ~/\.hostower/apps/([a-z0-9-]+) && printf '%s\\n' '(\{[^']*\})' > app\.json$`)
 	simMigCleanRe   = regexp.MustCompile(`rm -f ~/\.hostower/apps/([a-z0-9-]+)/\.migrating$`)
 	simMigPullRe    = regexp.MustCompile(`^ssh -F /dev/null -i .* data \| docker run`)
-	simMigQuietRe   = regexp.MustCompile(`^(IFS= read -r k; |sed -i '/ hostower-migrate-|\[ "\$\(ssh -F /dev/null |rm -rf ~/\.hostower/migrate/)`)
+	simMigQuietRe   = regexp.MustCompile(`^(IFS= read -r k; |(?:\{ )?sed -i '/ hostower-(?:migrate|backup-copy)-|\[ "\$\(ssh -F /dev/null |rm -rf ~/\.hostower/(?:migrate|backup-copy)/)`)
 	simMigPrepareRe = regexp.MustCompile(`mkdir ~/\.hostower/apps/([a-z0-9-]+) && cd `)
 )
 
@@ -54,7 +54,7 @@ func (s *Sim) migrateCommand(h inventory.Host, sh *simHost, cmd string) (lines [
 		lines = append(lines, "== mounts")
 		for i, svc := range a.services {
 			c := "/" + inst + "-" + svc + "-1"
-			if i == 0 {
+			if i == 0 && !a.noData {
 				lines = append(lines, c+"|volume|"+inst+"_data|/var/lib/docker/volumes/"+inst+"_data/_data|/data",
 					c+"|bind||/home/deploy/.hostower/apps/"+inst+"/config|/config")
 				// 有的实例还挂了一个主机目录、在挂载之外写了点东西：演示“不会迁移”的提醒。
@@ -76,8 +76,12 @@ func (s *Sim) migrateCommand(h inventory.Host, sh *simHost, cmd string) (lines [
 			}
 			lines = append(lines, simImageID(img)+" "+repo+"@"+simImageID("digest "+img))
 		}
-		lines = append(lines, "== home", "/home/deploy", "== sizes", inst+"_data 1.3GB", "== entries", ".env", "app.json", "compose.yaml", "config",
-			"== du", "4.0K	/home/deploy/.hostower/apps/"+inst+"/app.json", "36K	/home/deploy/.hostower/apps/"+inst+"/config")
+		if a.noData {
+			lines = append(lines, "== home", "/home/deploy", "== sizes", "== entries", "app.json", "compose.yaml", "== du")
+		} else {
+			lines = append(lines, "== home", "/home/deploy", "== sizes", inst+"_data 1.3GB", "== entries", ".env", "app.json", "compose.yaml", "config",
+				"== du", "4.0K	/home/deploy/.hostower/apps/"+inst+"/app.json", "36K	/home/deploy/.hostower/apps/"+inst+"/config")
+		}
 		if strings.Contains(cmd, "echo '== files'") {
 			return append(lines, a.backupSections(sh, inst)...), 0, true
 		}
@@ -94,7 +98,13 @@ func (s *Sim) migrateCommand(h inventory.Host, sh *simHost, cmd string) (lines [
 			lines = append(lines, "yes")
 		}
 		free := int64(float64(sh.diskKB) * (1 - sh.diskUse))
-		lines = append(lines, "== volumes", "== free", "/dev/vda1 "+itoa(int(sh.diskKB))+" "+itoa(int(sh.diskKB-free))+" "+itoa(int(free))+" 40% /", "== ip", "ip="+h.Addr, "== mounts", "== keyscan")
+		lines = append(lines, "== volumes", "== free", "/dev/vda1 "+itoa(int(sh.diskKB))+" "+itoa(int(sh.diskKB-free))+" "+itoa(int(free))+" 40% /", "== ip", "ip="+h.Addr, "== mounts")
+		for _, m := range simMountRe.FindAllStringSubmatch(cmd, -1) {
+			if sh.hasCopy(m[1]) {
+				lines = append(lines, "has "+m[1])
+			}
+		}
+		lines = append(lines, "== keyscan")
 		if m := simMigScanRe.FindStringSubmatch(cmd); m != nil {
 			lines = append(lines, m[1]+" "+simHostKey(m[1]))
 		}

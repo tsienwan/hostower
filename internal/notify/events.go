@@ -35,6 +35,7 @@ var Events = []Event{
 	{"app.recovered", "host", true},
 	{"site.down", "host", true},
 	{"site.up", "host", true},
+	{"backup.stale", "host", true},
 	{"auth.failed", "security", true},
 	{"auth.login", "security", true},
 	{"host.login", "security", true},
@@ -42,6 +43,7 @@ var Events = []Event{
 	{"system.paused", "security", true},
 	{"secret.changed", "security", false},
 	{"system.update", "system", true},
+	{"system.backup", "system", true},
 }
 
 func knownEvent(key string) bool {

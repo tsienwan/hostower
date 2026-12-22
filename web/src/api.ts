@@ -403,7 +403,8 @@ export const api = {
   speedClientNets: (lang: string) => call<{ enabled: boolean; nets?: Record<string, SpeedGeo> }>("GET", `/speedtest/client/nets?lang=${encodeURIComponent(lang)}`),
   leakStart: () => call<LeakStart>("POST", "/leak/start"),
   leakResult: (lang: string, dns = "") => call<LeakResult>("GET", `/leak/result?lang=${encodeURIComponent(lang)}&dns=${encodeURIComponent(dns)}`),
-  schedules: () => call<{ schedules: ScheduleView[] }>("GET", "/schedules"),
+  schedules: () => call<{ schedules: ScheduleItem[] }>("GET", "/schedules"),
+  scheduleRun: (id: string) => call<{ request: Req }>("POST", `/schedules/${encodeURIComponent(id)}/run`),
   scheduleSave: (id: string, b: ScheduleBody) => call<ScheduleView>(id ? "PUT" : "POST", id ? `/schedules/${encodeURIComponent(id)}` : "/schedules", b),
   scheduleDelete: (id: string) => call("DELETE", `/schedules/${encodeURIComponent(id)}`),
   scheduleApprove: (id: string, digest: string) => call<ScheduleView>("POST", `/schedules/${encodeURIComponent(id)}/approve`, { digest }),
@@ -417,6 +418,9 @@ export const api = {
   saveOIDC: (c: OIDCConfig & { secret: string; clearSecret: boolean }) => call<OIDCView>("PUT", "/auth/oidc", c),
   auditArchive: () => call<AuditArchiveView>("GET", "/audit/archive"),
   setAuditArchive: (p: { maxRecords: number; keepDays: number }) => call<AuditArchiveView>("PUT", "/audit/archive", p),
+  panelBackup: () => call<PanelBackupView>("GET", "/panel/backup"),
+  setPanelBackup: (b: { enabled: boolean; at?: string; tz?: string; keep?: number; passphrase?: string }) => call<PanelBackupView>("PUT", "/panel/backup", b),
+  runPanelBackup: () => call<PanelBackupView>("POST", "/panel/backup/run"),
   runAuditArchive: () => call<{ checkpoint: AuditCheckpoint | null }>("POST", "/audit/archive/run"),
   retention: () => call<RetentionView>("GET", "/system/retention"),
   setRetention: (r: Retention) => call<RetentionView>("PUT", "/system/retention", r),
@@ -473,6 +477,7 @@ export const api = {
   appExpose: (b: AppExposeBody) => call<{ check?: AppExposeCheck; request?: Req }>("POST", "/apps/expose", b),
   /** 应用备份：查看、渲染命令、马上备份、删除、恢复（和服务端的 appBackupBody 对应）。 */
   appBackup: (b: AppBackupBody) => call<{ check?: AppBackupCheck; command?: string; timeoutSec?: number; level?: Level; steps?: PlanStepView[]; request?: Req }>("POST", "/apps/backup", b),
+  appBackupCopy: (b: BackupCopyBody) => call<{ check?: BackupCopyCheck; request?: Req }>("POST", "/apps/backup/copy", b),
   appMigrate: (b: AppMigrateBody) => call<{ check?: AppMigrateCheck; request?: Req }>("POST", "/apps/migrate", b),
   /** 一键把 Agent 接到 Hostower 的 MCP 入口（或断开）；预览不签发令牌。 */
   appMCP: (b: { host: string; instance: string; days?: number; disconnect?: boolean; preview?: boolean }) => call<AppPlanResult>("POST", "/apps/mcp", b),
@@ -752,7 +757,9 @@ export const isCliApp = (t: AppType) => t !== "compose";
 export interface AppRecord { app: string; version: string; type: AppType; instance: string; params?: Record<string, string>; tags?: Record<string, string>; bins?: string[]; envs?: string[]; config?: Record<string, string>;
   /** 这个实例已经迁到了哪台主机（迁走以后这里的不再启动、不再更新）。 */
   movedTo?: string }
-export interface AppInstalled extends AppRecord { containers: { name: string; state: string; status: string; ports: string }[]; update?: string; blocked?: string; rebuilt?: boolean; upstream?: string; newer?: string; known: boolean; guide?: AppGuide; panel?: AppPanel }
+export interface AppInstalled extends AppRecord { containers: { name: string; state: string; status: string; ports: string }[]; update?: string; blocked?: string; rebuilt?: boolean; upstream?: string; newer?: string; known: boolean; guide?: AppGuide; panel?: AppPanel; backup?: AppBackupBrief }
+/** 列表上的备份概况；没有数据的应用没有这一项。problem：定时备份没有按时做成。 */
+export interface AppBackupBrief { at?: string; scheduled?: boolean; problem?: "failed" | "skipped" | "late" }
 /** 所有者给实例设的面板地址（和服务端的 apps.PanelSetting 对应）：直接访问时覆盖端口、路径；完整地址；经由 SSH 隧道。 */
 export interface AppPanel { mode: "direct" | "url" | "ssh"; url?: string; port?: string; path?: string; localPort?: string }
 /** 应用迁移：检查结果里旧主机上一个容器实际挂载的一项，以及它的去向。 */
@@ -762,7 +769,7 @@ export interface AppMigrateCheck {
   app: string; version: string; addr: string; needKB: number;
   source: { images: { ref: string; id: string; pull?: string }[]; items: MigrateItem[]; skipped?: string[]; arch: string; user: string; ip?: string;
     mounts: MigrateMount[]; hostMounts: string[]; loose?: string[]; looseCount?: number };
-  target: { docker: boolean; compose: boolean; ssh: boolean; arch: string; exists: boolean; volumes?: string[]; freeKB: number; ip?: string; missing: string[]; reach: string };
+  target: { docker: boolean; compose: boolean; ssh: boolean; arch: string; exists: boolean; volumes?: string[]; freeKB: number; ip?: string; from?: string; missing: string[]; reach: string };
   secrets: { name: string; title: string }[];
   blockers: string[]; warnings: string[];
   level?: Level; steps?: { title: string; host: string; command: string; undo?: string; level: Level }[];
@@ -789,11 +796,21 @@ export interface AppExposeCheck {
 }
 export interface AppExposeBody { host: string; instance: string; entry: string; domain: string; mode: "check" | "preview" | "submit"; publicUrl?: boolean }
 export interface AppMigrateBody { from: string; instance: string; to: string; addr?: string; items?: string[]; secrets?: Record<string, string>; ack?: boolean; mode: "check" | "preview" | "submit" }
-export interface HostApps { host: string; installed: AppInstalled[]; error?: string }
+/** 面板自动备份自己：设置、上一次的结果和已有的备份文件。 */
+export interface PanelBackupView {
+  enabled: boolean; at?: string; tz?: string; keep?: number; next?: string; running: boolean;
+  last?: { at: string; name?: string; error?: string }; dir: string; noKey: boolean; usable: boolean;
+  files: { name: string; at: string; bytes: number; auto: boolean }[];
+}
+export interface HostApps { host: string; installed: AppInstalled[]; copies?: BackupCopy[]; error?: string }
+/** 从 from 那台主机复制来的一份应用备份。 */
+export interface BackupCopy { from: string; instance: string; name: string; app?: string; version?: string; at: string; before?: boolean; bytes: number }
+export interface BackupCopyBody { host: string; from?: string; instance: string; backup: string; to?: string; addr?: string; mode: "check" | "submit" | "delete" }
+export interface BackupCopyCheck { bytes: number; freeKB: number; addr: string; local?: boolean; blockers: string[]; level?: Level; steps?: PlanStepView[] }
 export interface AppInstallTarget { host: string; instance: string; params: Record<string, string>; secrets: Record<string, string>; version?: string; ai?: AIConfig }
 export interface AppInstallBody { app: string; targets: AppInstallTarget[]; preview?: boolean }
 export type AppActionName = "start" | "stop" | "restart" | "update" | "uninstall" | "purge";
-export interface AppActionBody { action: AppActionName; targets: { host: string; instance: string }[]; version?: string; preview?: boolean; removeOld?: boolean }
+export interface AppActionBody { action: AppActionName; targets: { host: string; instance: string }[]; version?: string; preview?: boolean; removeOld?: boolean; backup?: boolean }
 export interface AppAutoStatus { enabled: boolean; running: boolean; intervalHours: number; submitted: number; lastRun?: number; error?: string; exec: { on: boolean; by?: string; at?: string } }
 export interface AppPlanResult {
   level?: Level; targets?: { host: string; command: string; compose?: string; level: Level; findings: Finding[] }[];
@@ -917,3 +934,7 @@ export interface ScheduleView extends ScheduleBody {
   lastRun?: string; lastRequest?: string; lastNote?: string;
   level: Level; digest: string; prior: "ok" | "needed" | "none"; next?: string; problem?: string;
 }
+/** 定时任务的一次执行。state 是请求的状态；没提交成请求的是 skipped（上一次还没结束）或 error。 */
+export interface ScheduleRun { at: string; state: ReqState | "skipped" | "error"; request?: string; manual?: boolean; ms?: number; reason?: string }
+/** 列表里的一项：runs 是最近的执行，新的在前；failing 是最近连着失败了几次。 */
+export interface ScheduleItem extends ScheduleView { runs: ScheduleRun[]; failing?: number }

@@ -6,10 +6,12 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/tsienwan/hostower/internal/apps"
 	"github.com/tsienwan/hostower/internal/kernel"
@@ -43,7 +45,9 @@ func (s *Server) appCatalog(w http.ResponseWriter, r *http.Request) {
 type hostApps struct {
 	Host      string          `json:"host"`
 	Installed []installedView `json:"installed"`
-	Error     string          `json:"error,omitempty"`
+	// Copies 是从别的主机复制到这台主机上的应用备份。
+	Copies []apps.BackupCopy `json:"copies,omitempty"`
+	Error  string            `json:"error,omitempty"`
 }
 
 type installedView struct {
@@ -67,6 +71,16 @@ type installedView struct {
 	Guide *apps.GuideView `json:"guide,omitempty"`
 	// Panel 是所有者给这个实例设的面板地址（没设时为空，按钮按清单和参数拼）。
 	Panel *apps.PanelSetting `json:"panel,omitempty"`
+	// Backup 是数据的备份概况；没有数据的应用没有这一项。
+	Backup *appBackupBrief `json:"backup,omitempty"`
+}
+
+// appBackupBrief 是列表上显示的备份情况。
+type appBackupBrief struct {
+	At        *time.Time `json:"at,omitempty"` // 最近一份备份；没有备份时为空
+	Scheduled bool       `json:"scheduled,omitempty"`
+	// Problem 表示定时备份没有按时做成（notify.BackupFailed 这几种）。
+	Problem string `json:"problem,omitempty"`
 }
 
 // installedOn 在几台主机上并行查询已安装的实例，并查各实例有没有更新（要访问 npm 和镜像仓库）。
@@ -82,6 +96,10 @@ func (s *Server) installedRecords(ctx context.Context, a kernel.Actor, hosts []s
 func (s *Server) installedOnOpts(ctx context.Context, a kernel.Actor, hosts []string, checkUpdates bool) []hostApps {
 	out := make([]hostApps, len(hosts))
 	panels := s.appPanels()
+	var scheds map[string]*backupSchedule
+	if checkUpdates {
+		scheds = s.backupSchedules()
+	}
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, 8)
 	for i, h := range hosts {
@@ -91,14 +109,30 @@ func (s *Server) installedOnOpts(ctx context.Context, a kernel.Actor, hosts []st
 			sem <- struct{}{}
 			defer func() { <-sem }()
 			out[i] = hostApps{Host: h, Installed: []installedView{}}
-			res, _, err := s.Kernel.Query(ctx, a, h, apps.ListCommand)
+			cmd := apps.ListCommand
+			if checkUpdates {
+				cmd += "; " + apps.BackupsCommand
+			}
+			res, _, err := s.Kernel.Query(ctx, a, h, cmd)
 			if err != nil {
 				out[i].Error = err.Error()
 				return
 			}
 			list, digests := apps.ParseListDigests(res)
+			briefs, copies, _ := apps.ParseBackups(res)
+			out[i].Copies = copies
 			for _, x := range list {
 				v := installedView{Installed: x}
+				if b := briefs[x.Instance]; b.Data && x.Type == apps.TypeCompose && x.MovedTo == "" {
+					v.Backup = &appBackupBrief{}
+					if !b.Newest.IsZero() {
+						v.Backup.At = &b.Newest
+					}
+					if sc := scheds[h+"/"+x.Instance]; sc != nil && sc.Enabled {
+						v.Backup.Scheduled = true
+						v.Backup.Problem, _ = s.backupProblem(sc, b.Newest, time.Now())
+					}
+				}
 				if app, ok := s.apps.Get(x.App); ok && app.Type == x.Type {
 					v.Known = true
 					// 主机上记的参数不合法时渲染不出来：不显示指南，别的照常。
@@ -399,6 +433,8 @@ type appActionBody struct {
 	Strategy kernel.Strategy `json:"strategy"`
 	// RemoveOld 只对更新容器应用有效：新容器起来之后删掉不再用的旧镜像（删不掉不算失败）。
 	RemoveOld bool `json:"removeOld"`
+	// Backup 只对更新有效：有数据的容器应用先备份数据再更新，备份没成功就不更新（见 appupdate.go）。
+	Backup bool `json:"backup"`
 }
 
 const actUpdate = "update"
@@ -412,6 +448,17 @@ var appActionNames = map[string]string{
 type actionPlan struct {
 	plan   []plannedTarget
 	intent func(n int) string
+	items  []actionItem
+}
+
+// actionItem 是其中一个实例的那一份：先备份再更新时按实例拆成步骤。
+type actionItem struct {
+	host, instance string
+	name           string // 说明里的写法：更新时带着新版本
+	command        string
+	removing       bool // 成功后会删掉旧镜像
+	rec            apps.Record
+	containers     []string
 }
 
 // planAppAction 渲染对若干实例的操作。实例是什么应用、什么类型，以主机上的 app.json 为准（只读查询），不信调用方传来的。
@@ -439,8 +486,7 @@ func (s *Server) planAppAction(ctx context.Context, a kernel.Actor, action, vers
 		return nil, errors.New("只有更新时才能删除旧镜像")
 	}
 	var plan []plannedTarget
-	names := map[string]bool{}
-	removing := false
+	var items []actionItem
 	for _, ha := range s.installedRecords(ctx, a, hosts) {
 		if ha.Error != "" {
 			return nil, errors.New(ha.Host + "：" + ha.Error)
@@ -463,6 +509,10 @@ func (s *Server) planAppAction(ctx context.Context, a kernel.Actor, action, vers
 			}
 			app, known := s.apps.Get(rec.App)
 			var c string
+			item := actionItem{host: ha.Host, instance: inst, name: inst, rec: *rec}
+			for _, x := range containers {
+				item.containers = append(item.containers, x.Name)
+			}
 			if action == actUpdate {
 				if !known || app.Type != rec.Type {
 					return nil, errors.New(inst + "：目录里没有这个应用，不能更新")
@@ -488,13 +538,13 @@ func (s *Server) planAppAction(ctx context.Context, a kernel.Actor, action, vers
 				if err != nil {
 					return nil, errors.New(inst + "：" + err.Error())
 				}
-				removing = removing || len(apps.OldImages(old, p.Compose)) > 0
+				item.removing = len(apps.OldImages(old, p.Compose)) > 0
 				c = p.Command
 				label := p.Version
 				if len(p.Tags) > 0 {
 					label = strings.Join(sortedValues(p.Tags), ", ")
 				}
-				names[inst+" → "+label] = true
+				item.name = inst + " → " + label
 			} else {
 				pkg := ""
 				if known && app.Npm != nil {
@@ -509,8 +559,9 @@ func (s *Server) planAppAction(ctx context.Context, a kernel.Actor, action, vers
 				if err != nil {
 					return nil, errors.New(inst + "：" + err.Error())
 				}
-				names[inst] = true
 			}
+			item.command = c
+			items = append(items, item)
 			cmds = append(cmds, c)
 		}
 		// 同一台主机上的几个实例依次执行，前一个失败就停。
@@ -525,21 +576,27 @@ func (s *Server) planAppAction(ctx context.Context, a kernel.Actor, action, vers
 		}
 		plan = append(plan, plannedTarget{host: ha.Host, command: cmd})
 	}
-	list := make([]string, 0, len(names))
-	for n := range names {
-		list = append(list, n)
+	return &actionPlan{plan: plan, items: items, intent: func(n int) string { return actionIntent(verb, items, n, "") }}, nil
+}
+
+// actionIntent 是一次操作的说明：动作、实例（同名的只写一次）、几台主机；note 是接在后面的补充。
+func actionIntent(verb string, items []actionItem, hosts int, note string) string {
+	names := make([]string, len(items))
+	removing := false
+	for i, it := range items {
+		names[i] = it.name
+		removing = removing || it.removing
 	}
-	sort.Strings(list)
-	return &actionPlan{plan: plan, intent: func(n int) string {
-		s := verb + "应用实例 " + strings.Join(list, "、")
-		if n > 1 {
-			s += "（" + strconv.Itoa(n) + " 台主机）"
-		}
-		if removing {
-			s += "，成功后删除旧镜像"
-		}
-		return s
-	}}, nil
+	sort.Strings(names)
+	s := verb + "应用实例 " + strings.Join(slices.Compact(names), "、")
+	if hosts > 1 {
+		s += "（" + strconv.Itoa(hosts) + " 台主机）"
+	}
+	s += note
+	if removing {
+		s += "，成功后删除旧镜像"
+	}
+	return s
 }
 
 func (s *Server) appAction(w http.ResponseWriter, r *http.Request) {
@@ -550,6 +607,10 @@ func (s *Server) appAction(w http.ResponseWriter, r *http.Request) {
 	p, err := s.planAppAction(r.Context(), actor(sessionOf(r)), in.Action, in.Version, in.Targets, in.RemoveOld)
 	if err != nil {
 		writeErr(w, 400, err.Error())
+		return
+	}
+	if in.Backup && in.Action == actUpdate {
+		s.updateWithBackup(w, r, p, in.Preview, in.Strategy)
 		return
 	}
 	s.submitPlan(w, r, p.plan, in.Preview, in.Strategy, p.intent, "")

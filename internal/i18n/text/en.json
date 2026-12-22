@@ -131,5 +131,10 @@
   "有新的设备登录了面板": "A new device signed in to the panel",
   "有人从新的地址登录了面板": "Panel sign-in from a new address",
   "设备": "Device",
-  "登录方式": "Method"
+  "登录方式": "Method",
+  "定时备份失败了：{app}（{host}）": "Scheduled backup failed: {app} ({host})",
+  "定时备份被跳过了：{app}（{host}）": "Scheduled backup was skipped: {app} ({host})",
+  "很久没有新的备份了：{app}（{host}）": "No new backup for a long time: {app} ({host})",
+  "最近一份备份": "Latest backup",
+  "面板自动备份失败了": "The panel's automatic backup failed"
 }

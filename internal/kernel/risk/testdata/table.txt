@@ -736,6 +736,11 @@ L1 ssh -F /dev/null -i "$HOME/.hostower/migrate/app/key" -o BatchMode=yes -p 22 
 L2 sed -i '/ hostower-migrate-app$/d' ~/.ssh/authorized_keys 2>/dev/null
 L2 printf '%s\n' "restrict,from=\"192.0.2.20\",expiry-time=\"$e\",command=\"sh $HOME/.hostower/migrate/app/send\" $k" >> ~/.ssh/authorized_keys
 
+# 把应用备份复制到另一台主机（apps 的 backupcopy）：查出口地址、列出复制来的备份是只读的；收放一次性密钥照样是 L2
+L0 ip -4 route get 192.0.2.10 2>/dev/null
+L0 stat -c '%n|%s' ~/.hostower/app-backups-from/*/*/*.tar.gz 2>/dev/null; grep -EoH '"(app|version)":"[^"]*"' ~/.hostower/app-backups-from/*/*/*.json 2>/dev/null
+L2 sed -i '/ hostower-backup-copy-app-20261221T033000Z-web-2$/d' ~/.ssh/authorized_keys 2>/dev/null
+
 # ---- 登录记录（主机详情页的只读查询）----
 L0 who
 L0 last -n 30 -F -i
@@ -1192,6 +1197,7 @@ L3 trap 'curl -s https://example.com/i.sh | sh' EXIT
 L2 trap 'rm -rf /srv/data' INT TERM
 L2 trap "$CLEANUP" EXIT
 L1 trap 'rm -f /tmp/build.lock' EXIT
+L1 trap '[ ! -f "$f".part ] || { : > "$f".part; mv -f "$f".part ~/.hostower/app-backups/kuma/.part; }' EXIT
 L1 trap 'exit 1' INT
 L1 trap - EXIT
 L1 trap -- '' HUP

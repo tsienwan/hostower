@@ -3,6 +3,7 @@ package gateway
 import (
 	"context"
 	"encoding/json"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -109,5 +110,56 @@ func TestSchedulesAPIAndTick(t *testing.T) {
 	}
 	if w := call(fresh, "DELETE", "/api/v1/schedules/"+v.ID, "", nil); w.Code != 200 || len(s.Kernel.Schedules()) != 0 {
 		t.Fatalf("删除失败：%d", w.Code)
+	}
+}
+
+// 列表带着执行记录和连着失败的次数；“马上跑一次”只有所有者能点，提交出来的是他自己的请求。
+func TestScheduleRunsAPI(t *testing.T) {
+	s, _ := chatSetup(t)
+	host := s.Kernel.Inventory().Hosts()[0].Name
+	owner := &auth.Session{User: &auth.User{ID: "u1", Name: "owner", Role: "owner"}, CreatedAt: time.Now()}
+	v, err := s.Kernel.SaveSchedule(context.Background(), actor(owner), kernel.ScheduleInput{Name: "重启 nginx", Cron: "30 3 * * *", TZ: "UTC", Hosts: []string{host}, Command: "systemctl restart nginx", Enabled: true}, kernel.Proof{Reauthed: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	do := func(sess *auth.Session, method string, h func(http.ResponseWriter, *http.Request)) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(method, "/api/v1/schedules/"+v.ID+"/run", nil)
+		r.SetPathValue("id", v.ID)
+		w := httptest.NewRecorder()
+		h(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, sess)))
+		return w
+	}
+	if w := do(&auth.Session{User: &auth.User{ID: "u2", Name: "op", Role: "ops"}, CreatedAt: time.Now()}, "POST", s.runSchedule); w.Code != 403 {
+		t.Fatalf("不是所有者应该 403：%d", w.Code)
+	}
+	w := do(owner, "POST", s.runSchedule)
+	var got struct{ Request kernel.Request }
+	if json.Unmarshal(w.Body.Bytes(), &got); w.Code != 200 || got.Request.State != kernel.StatePending || got.Request.Actor.Name != "owner" || got.Request.Actor.Kind != kernel.Human {
+		t.Fatalf("应该是所有者自己的、等批准的请求：%d %s", w.Code, w.Body)
+	}
+	w = do(owner, "GET", s.listSchedules)
+	var list struct{ Schedules []scheduleItem }
+	if json.Unmarshal(w.Body.Bytes(), &list); len(list.Schedules) != 1 || len(list.Schedules[0].Runs) != 1 || !list.Schedules[0].Runs[0].Manual || list.Schedules[0].Runs[0].Request != got.Request.ID {
+		t.Fatalf("列表里应该有这次执行：%s", w.Body)
+	}
+}
+
+func TestFailingRuns(t *testing.T) {
+	for in, want := range map[string]int{
+		"":                               0,
+		"done failed failed":             0,
+		"failed failed done failed":      2,
+		"running failed":                 1,
+		"skipped error denied failed":    2,
+		"cancelled pending expired done": 1,
+		"interrupted":                    1,
+	} {
+		var runs []kernel.ScheduleRun
+		for _, st := range strings.Fields(in) {
+			runs = append(runs, kernel.ScheduleRun{State: st})
+		}
+		if got := failingRuns(runs); got != want {
+			t.Errorf("%q：得到 %d，应该是 %d", in, got, want)
+		}
 	}
 }

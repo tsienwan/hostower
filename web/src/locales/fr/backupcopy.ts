@@ -1,0 +1,30 @@
+// Dictionnaire français : copier une sauvegarde d’application vers un autre hôte (pages/AppBackupCopy.tsx).
+const dict: Record<string, string> = {
+  "目标主机上已经有这份备份了。": "L’hôte cible a déjà cette sauvegarde.",
+  "目标主机的剩余空间不够：备份有 {need}，只剩 {free}。": "Espace insuffisant sur l’hôte cible : la sauvegarde fait {need}, il ne reste que {free}.",
+  "目标主机上没有 ssh 或 ssh-keygen。": "L’hôte cible n’a pas ssh ou ssh-keygen.",
+  "读不到源主机的 SSH 主机密钥。": "Impossible de lire la clé d’hôte SSH de l’hôte source.",
+  "查不到源主机的公网地址，请在下面填一个目标主机能连上的地址。": "Adresse publique de l’hôte source introuvable. Indiquez ci-dessous une adresse joignable depuis l’hôte cible.",
+  "目标主机连不上源主机的 SSH（{addr}）。检查地址、端口和防火墙。": "L’hôte cible ne joint pas le SSH de l’hôte source ({addr}). Vérifiez l’adresse, le port et le pare-feu.",
+  "这个地址上的 SSH 主机密钥和源主机的不一样，地址可能填错了。": "La clé d’hôte SSH à cette adresse diffère de celle de l’hôte source ; l’adresse est peut-être erronée.",
+  "取回备份 {name}": "Récupérer la sauvegarde de {name}",
+  "复制备份 {name}": "Copier la sauvegarde de {name}",
+  "取回@@备份": "Récupérer",
+  "把 {at} 的这份备份放回应用自己的备份里，之后在“备份和恢复”里照常恢复。放回去的和别的备份一样，会被定时备份按保留的份数清理。": "Remet cette sauvegarde du {at} parmi celles de l’application ; restaurez-la ensuite normalement depuis « Sauvegarde et restauration ». Elle est alors traitée comme les autres et peut être supprimée par les sauvegardes planifiées selon le nombre à conserver.",
+  "把 {at} 的这份备份在别的主机上另存一份，防的是这台主机坏掉。目标主机直接从这里拉，不经过面板，写完核对大小和 SHA-256，对不上就删掉。存在它的 {dir}。": "Garde une copie de cette sauvegarde du {at} sur un autre hôte, au cas où celui-ci serait perdu. L’hôte cible la récupère directement ici, sans passer par le panneau, puis vérifie la taille et le SHA-256 et la supprime en cas d’écart. Emplacement : {dir}.",
+  "没有主机上装着名为 {name} 的这个应用。先在要恢复的主机上装一个，实例名也写 {name}，再回来取。": "Aucun hôte n’a cette application installée sous le nom {name}. Installez-la sur l’hôte où restaurer, avec le nom d’instance {name}, puis revenez.",
+  "源主机": "Hôte source",
+  "目标主机@@单台": "Hôte cible",
+  "现在还不能复制": "Copie impossible pour l’instant",
+  "剩余 {free}": "{free} libres",
+  "目标主机用这个地址连源主机的 SSH": "Adresse utilisée par l’hôte cible pour joindre le SSH de l’hôte source",
+  "留空就用查到的公网地址。两台主机在同一个内网或隧道里时，可以填那里的地址。": "Laissez vide pour utiliser l’adresse publique trouvée. Si les deux hôtes partagent un réseau privé ou un tunnel, indiquez l’adresse correspondante.",
+  "目标主机用一把一次性密钥来拉，源主机只允许它读这一份备份，传完就收回。": "L’hôte cible utilise une clé à usage unique ; l’hôte source ne lui laisse lire que cette sauvegarde et la révoque ensuite.",
+  "删除 {host} 上 {at} 的这份备份？它是从 {from} 复制来的，原来那份不受影响。": "Supprimer cette sauvegarde du {at} sur {host} ? Elle a été copiée depuis {from} ; l’original n’est pas touché.",
+  "从别的主机复制来的备份": "Sauvegardes copiées depuis d’autres hôtes",
+  "从 {from} 复制到 {host}": "Copiée de {from} vers {host}",
+  "已经复制到 {hosts}": "Copiée vers {hosts}",
+  "复制到另一台主机": "Copier vers un autre hôte",
+};
+
+export default dict;

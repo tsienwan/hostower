@@ -19,6 +19,10 @@ const dict: Record<string, string> = {
   "删除 {a} 上应用 {b} 的备份 {c}": "Delete backup {c} of app {b} on {a}",
   "把 {a} 上应用 {b} 的数据恢复到备份 {c}": "Restore the data of app {b} on {a} to backup {c}",
   "命令的超时不能超过 {a}": "The command timeout can't exceed {a}",
+  "备份 {a} 的数据": "Back up the data of {a}",
+  "更新 {a}": "Update {a}",
+  "更新应用实例 {a}，先备份数据": "Update app instance {a}, backing up the data first",
+  "更新应用实例 {a}，先备份数据，成功后删除旧镜像": "Update app instance {a}, backing up the data first, then remove old images",
 };
 
 export default dict;

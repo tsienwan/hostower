@@ -56,6 +56,8 @@ Die Genehmigung ist an den Inhalt gebunden: Wer Zeit, Zone, Hosts oder Befehl ä
 
 Ein Lauf wird übersprungen, solange die Anfrage des vorigen Laufs nicht abgeschlossen ist; Läufe, die während eines Stillstands des Panels fällig waren, werden nicht nachgeholt; während einer Ausführungspause wird nichts ausgelöst.
 
+„Letzte Läufe“ auf der Aufgabenkarte zeigt die letzten 10 Ergebnisse. Aufgeklappt sehen Sie die letzten 20 mit Zeitpunkt, Dauer, Fehlergrund und Anfrage; zwei oder mehr Fehlschläge hintereinander werden markiert. Zum Ausprobieren dient „Jetzt ausführen“: Der gespeicherte Befehl wird als Ihre eigene Anfrage eingereicht und wie jede manuelle genehmigt; der Zeitplan bleibt davon unberührt. Das geht auch bei deaktivierten Aufgaben.
+
 Eine Aufgabe ist ein Befehl. Für mehrere Schritte schreiben Sie `a && b` oder legen sie in ein Skript auf dem Host und rufen es auf (womit Sie auch jedem vertrauen, der dieses Skript ändern kann).
 
 ### Welche Vorgänge sind L3? Die KI bleibt beim Installieren von Software an L3 hängen
@@ -441,7 +443,7 @@ Wer nicht jedes App-Update genehmigen möchte, aktiviert unter Apps → Installi
 
 Im Update-Dialog lässt sich „Altes Image nach erfolgreichem Update löschen“ ankreuzen: Das alte Image wird erst gelöscht, nachdem der neue Container läuft; verwendet es noch ein anderer Container, lehnt Docker das Löschen ab, ohne das Update zu beeinträchtigen. Dieser Browser merkt sich die Wahl. Für ein Zurücksetzen nach dem Löschen muss die alte Version erneut gezogen werden.
 
-Container-Apps aus dem App-Store funktionieren genauso: Über der Liste „Installiert“ lässt sich dasselbe „Altes Image nach erfolgreichem Update löschen“ ankreuzen, und App-Updates von der Apps- oder der Container-Seite folgen dieser Wahl. Vor dem Absenden liest das Panel die Images, die jeder Container der Instanz gerade verwendet: Bei geändertem Tag wird der alte Tag gelöscht, bei erneut gezogenem gleichem Tag das alte Image über seine ID. Die zu löschenden Images stehen am Ende des Update-Befehls und sind bei der Freigabe sichtbar.
+Container-Apps aus dem App-Store funktionieren genauso: Beim Aktualisieren auf der Apps- oder der Container-Seite gibt es in der Rückfrage dasselbe Kästchen „Altes Image nach erfolgreichem Update löschen“. Vor dem Absenden liest das Panel die Images, die jeder Container der Instanz gerade verwendet: Bei geändertem Tag wird der alte Tag gelöscht, bei erneut gezogenem gleichem Tag das alte Image über seine ID. Die zu löschenden Images stehen am Ende des Update-Befehls und sind bei der Freigabe sichtbar.
 
 ### Alte Image-Versionen sammeln sich an. Wie räume ich auf?
 
@@ -467,7 +469,41 @@ Unter „Apps → Installiert“ gibt es im Mehr-Menü einer Container-App „Si
 
 Nicht enthalten: die Geheimnisse der App (`.env`), in den Container eingehängte Host-Ordner und anonyme Volumes. Beim Deinstallieren einer App bleiben ihre Sicherungen erhalten.
 
-Die Sicherungen liegen auf demselben Host wie die App und schützen vor versehentlichem Löschen und misslungenen Upgrades. Gegen den Ausfall des Hosts hilft nur, sie herunterzuladen oder anderswohin zu kopieren (über 100 MB geht das nicht über die Seite; nehmen Sie `scp`).
+Die Sicherungen liegen auf demselben Host wie die App und schützen vor versehentlichem Löschen und misslungenen Upgrades. Gegen den Ausfall des Hosts hilft nur, sie auf einen anderen Host zu kopieren (siehe nächste Frage) oder herunterzuladen (über 100 MB geht das nicht über die Seite; nehmen Sie `scp`).
+
+### Wie lege ich eine App-Sicherung zusätzlich auf einem anderen Host ab, und wie stelle ich sie wieder her, wenn der Host ausfällt?
+
+Klicken Sie in der Liste unter „Sichern und wiederherstellen“ auf „Auf einen anderen Host kopieren“, wählen Sie den Zielhost und nach bestandener Prüfung „Kopieren“; genehmigen Sie das einmal auf der Webseite. Der Zielhost holt die Sicherung mit einem Einmalschlüssel direkt vom Quellhost, nicht über das Panel. Danach prüft er Größe und SHA-256 und löscht die Kopie bei Abweichung, es bleibt also nie eine halbe Kopie liegen.
+
+Kopierte Sicherungen stehen unter der Tabelle in „Apps → Installiert“, mit Herkunftshost und dem Host, auf dem sie liegen; dort lassen sie sich auch löschen. Die Dateien liegen auf dem Zielhost in `~/.hostower/app-backups-from/<Quellhost>/<Instanz>/`. Geplante Sicherungen räumen sie nicht auf; löschen Sie sie selbst, wenn Sie sie nicht mehr brauchen.
+
+So stellen Sie aus einer Kopie wieder her:
+
+1. Gibt es den ursprünglichen Host noch, klicken Sie auf „Zurückholen“ und wählen ihn. Ist er ausgefallen, installieren Sie zuerst dieselbe App mit demselben Instanznamen auf einem neuen Host.
+2. Klicken Sie auf „Zurückholen“ und wählen Sie den Host, auf dem die App installiert ist. Die Sicherung liegt dann wieder bei den eigenen Sicherungen der App.
+3. Öffnen Sie bei dieser App „Sichern und wiederherstellen“ und stellen Sie diese Sicherung wieder her.
+
+Sicherungen enthalten die Geheimnisse der App (`.env`) nicht. Auf einem neuen Host müssen Sie bei der Installation dieselben Geheimnisse wie vorher angeben, sonst kann die App ihre eigenen Daten möglicherweise nicht öffnen. Bewahren Sie sie getrennt auf oder verwenden Sie die unter „Zugangsdaten“ gespeicherten.
+
+Der Zielhost muss den Quellhost per SSH erreichen. Sind beide im selben privaten Netz oder Tunnel, tragen Sie bei der Prüfung die dortige Adresse ein. Kopiert wird nur von Hand; planen lässt es sich nicht.
+
+### Kann ich die Daten einer App vor dem Aktualisieren sichern?
+
+Ja. Beim Aktualisieren auf der Apps- oder der Container-Seite ist in der Rückfrage „Zuerst die Daten sichern“ angekreuzt (die letzte Wahl wird gemerkt): Die Daten der App werden zuerst auf ihrem Host gepackt, und nur wenn das gelingt, wird aktualisiert. Während des Packens hält die App kurz an.
+
+Geht beim Update etwas schief: Unter „Sichern und wiederherstellen“ die Sicherung von vor dem Update wählen und ankreuzen, dass auch die damalige Version samt Einstellungen zurückkommt. Version und Daten sind dann zusammen wieder auf dem Stand von vorher.
+
+- Diese Sicherung kommt nur hinzu, ältere werden nicht gelöscht. Hat die App eine geplante Sicherung, räumt deren nächster Lauf nach der eingestellten Anzahl auf, und es gilt dieselbe Auswahl der Daten. Ohne eine solche löschen Sie alte Sicherungen selbst unter „Sichern und wiederherstellen“.
+- Apps ohne Daten (etwa der SOCKS5-Proxy) und Kommandozeilenwerkzeuge haben keinen Sicherungsschritt.
+- Automatisch gestartete Updates sichern die Daten nicht vorher; wer zurückkönnen will, richtet eine geplante Sicherung ein.
+
+### Woran sehe ich, welche Apps keine Sicherung haben? Werde ich benachrichtigt, wenn eine geplante Sicherung fehlschlägt?
+
+Unter „Apps → Installiert“ steht bei jeder App mit Daten eine kleine Zeile unter dem Namen: wie lange die letzte Sicherung her ist, ob Sicherungen geplant sind, oder „Keine Sicherung“. Ein Klick öffnet „Sichern und wiederherstellen“. Apps ohne Daten (etwa der SOCKS5-Proxy) haben diese Zeile nicht.
+
+Ist eine geplante Sicherung fehlgeschlagen, übersprungen worden oder gibt es seit mehr als zwei Zyklen nichts Neues, wird die Zeile zur Warnung und es kommt die Meldung „App-Sicherung überfällig“. Das Panel prüft stündlich, welche Sicherungen auf dem Host wirklich vorhanden sind. Erinnert wird je App nur einmal; sobald es eine neue Sicherung gibt (auch eine manuelle), ist alles wieder in Ordnung, ohne weitere Meldung. Hosts, die offline sind, werden übersprungen; dafür gibt es eine eigene Meldung.
+
+Beim Aktualisieren werden vorhandene Benachrichtigungskanäle automatisch dafür angemeldet. Ist kein Kanal angemeldet, läuft die Prüfung nicht, die Liste zeigt den Stand trotzdem.
 
 ### Wie verschiebe ich eine App samt Daten auf einen anderen Host?
 
@@ -937,6 +973,22 @@ Die Karte **Wartung** in der **Übersicht** des Hosts prüft den Host mit einem 
 - **Neustart**: ob das System einen Neustart verlangt und welche Pakete ihn verlangt haben (`/run/reboot-required` unter Debian und Ubuntu). **[Neustart]** stellt eine L2-Anfrage; der Neustart beginnt eine Minute nach der Freigabe (`shutdown -r +1`).
 
 Alle Aktionen setzen voraus, dass das Anmeldekonto root ist oder sudo ohne Passwort hat. Jede erzeugt eine Anfrage, und bei der Freigabe sehen Sie den genauen Befehl. Bei Hosts mit Sensibilität **Hoch** steigt die Stufe um eine weitere.
+
+### Wie sichert sich das Panel automatisch selbst?
+
+Schalten Sie es unter „Einstellungen → Panel → Automatische Sicherung“ ein: Passphrase (mindestens 12 Zeichen), Uhrzeit und Anzahl der Sicherungen festlegen und beim Speichern einmal die Identität bestätigen. Danach sichert sich das Panel täglich nach `panel-backups/` im Datenverzeichnis und liest jede Datei zur Prüfung noch einmal ein. Mit „Jetzt sichern“ geht es auch jederzeit von Hand. Eine Sicherung enthält Datenbank, Hauptschlüssel, Audit und Terminal-Aufzeichnungen, im selben Dateiformat wie `hostower backup` auf der Kommandozeile.
+
+- **Notieren Sie die Passphrase außerhalb des Panels.** Das Panel speichert sie verschlüsselt, nutzt sie nur zum Sichern und zeigt sie nie wieder an. Geht sie verloren, lassen sich die Sicherungen nicht wiederherstellen. Nach einer Änderung brauchen frühere Sicherungen weiterhin die alte.
+- **Kopieren Sie die Dateien selbst an einen anderen Ort.** Sie liegen auf derselben Maschine wie das Panel und gehen mit ihr verloren. Sie enthalten den Hauptschlüssel und lassen sich deshalb nicht über die Webseite herunterladen; holen Sie sie auf dem Server:
+
+```bash
+docker compose cp hostower:/data/panel-backups ./panel-backups      # Container-Installation: im Verzeichnis mit compose.yaml ausführen
+sudo cp -r /var/lib/hostower/panel-backups ./                       # Binärdatei direkt: Ihr eigenes Datenverzeichnis einsetzen
+```
+
+- **Wiederhergestellt wird auf der Kommandozeile** mit `hostower restore`; siehe nächste Frage.
+- Schlägt eine automatische Sicherung fehl, kommt eine Benachrichtigung („Panel-Sicherung fehlgeschlagen“, standardmäßig abonniert), und die Einstellungsseite nennt den Grund. Reicht der freie Platz nicht, wird nichts geschrieben.
+- War das Panel zur geplanten Zeit aus, holt es die Sicherung nach dem nächsten Start nach. Aufgeräumt werden nur alte automatische Sicherungen; auf der Kommandozeile erstellte bleiben unberührt.
 
 ### Wie sichere ich das Panel oder ziehe es auf eine andere Maschine um?
 

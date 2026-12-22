@@ -2,18 +2,19 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowRightLeft, ArrowUpCircle, Bot, Box, DatabaseBackup, Ellipsis, Eye, Package, Play, RefreshCw, RotateCw, Search, ExternalLink, Globe, KeyRound, Link2, Plug, Rocket, Settings2, ShieldCheck, Square, Trash2, TriangleAlert } from "lucide-react";
-import { api, isCliApp, type Req, type AIConfig, type AppAutoStatus, type AppActionName, type AppInstalled, type AppItem, type AppPlanResult, type HostApps, type Preview } from "../api";
+import { api, isCliApp, type Req, type AIConfig, type AppAutoStatus, type AppActionName, type AppBackupBrief, type AppInstalled, type AppItem, type AppPlanResult, type HostApps, type Preview } from "../api";
 import { fail, toast, useRequestFinished, useStore } from "../store";
 import { Empty, Modal, ago, stamp } from "../ui";
 import { VerifyCancelled, withVerify } from "../verify";
 import { Select } from "../controls";
 import { PreviewPanel } from "../shared";
 import { AppBackupDialog } from "./AppBackup";
+import { BackupCopies } from "./AppBackupCopy";
 import { AppMigrateDialog } from "./AppMigrate";
+import { AppUpdateDialog } from "./AppUpdate";
 import { AppExposeDialog } from "./AppExpose";
 import { cached, remember } from "../cache";
 import { ts, useT } from "../i18n";
-import { rememberRemoveOld, rememberedRemoveOld } from "../removeOld";
 import { AppGuideDialog, guideUrl } from "./AppGuide";
 import { AppPanelDialog, panelEntry, panelLink, panelSite, usePanelSites } from "./AppPanel";
 import { SSODialog } from "./SSO";
@@ -25,12 +26,12 @@ import { AIConfigForm, AppIcon, ParamInput } from "./AppShared";
 // ---------- 已安装 ----------
 
 /** 还在等批准或正在执行的更新请求涉及哪些实例（主机/实例 → 请求）。
- * 按请求的说明认：服务器写的是“更新应用实例 a、b（2 台主机）…”，自动发起的是“更新应用实例 a → 1.2.3”。 */
+ * 按请求的说明认：服务器写的是“更新应用实例 a → 1.2.3、b → 2.0（2 台主机），…”。 */
 function updatingKeys(reqs: Req[]): Map<string, Req> {
   const out = new Map<string, Req>();
   for (const r of reqs) {
     if ((r.state !== "pending" && r.state !== "running") || !r.intent.startsWith("更新应用实例 ")) continue;
-    const names = r.intent.slice("更新应用实例 ".length).split(/（|，| → /)[0].split("、");
+    const names = r.intent.slice("更新应用实例 ".length).split(/（|，/)[0].split("、").map((n) => n.split(" → ")[0]);
     for (const tg of r.targets) for (const n of names) if (n) out.set(tg.host + "/" + n, r);
   }
   return out;
@@ -74,6 +75,12 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
 
   const rows = (data ?? []).flatMap((h) => h.installed.map((x) => ({ ...x, host: h.host, key: h.host + "/" + x.instance })));
   const errors = (data ?? []).filter((h) => h.error);
+  // 一个应用的哪些备份复制到了别的主机：备份名 → 主机。
+  const copiesOf = (host: string, instance: string) => {
+    const m = new Map<string, string[]>();
+    for (const h of data ?? []) for (const c of h.copies ?? []) if (c.from === host && c.instance === instance) m.set(c.name, [...(m.get(c.name) ?? []), h.host]);
+    return m;
+  };
   // 有面板、又没设过面板地址的实例：查它所在主机上的站点，有反向代理到应用端口的就让“打开面板”用站点地址。
   // 面板只在隧道地址上监听的实例，可能是经别的主机的域名公开的：那就把所有主机的站点都查一遍。
   const followRows = rows.filter((r) => panelEntry(r) && !r.panel);
@@ -110,25 +117,30 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
   const guided = rows.find((r) => r.key === guiding);
   const paneled = rows.find((r) => r.key === paneling && panelEntry(r));
   const toggle = (k: string) => setSel((s) => (s.includes(k) ? s.filter((x) => x !== k) : [...s, k]));
-  const [removeOld, setRemoveOldState] = useState(rememberedRemoveOld);
-  const setRemoveOld = (v: boolean) => { setRemoveOldState(v); rememberRemoveOld(v); };
+  const [updateKeys, setUpdateKeys] = useState<string[] | null>(null);
 
   const run = async (action: AppActionName, keys: string[]) => {
     if (submitting) return;
-    if (action === "update") keys = keys.filter((k) => !updating.has(k));
-    if (keys.length === 0) return;
     setSubmitting(true);
     const targets = keys.map((k) => { const [host, ...rest] = k.split("/"); return { host, instance: rest.join("/") }; });
     try {
-      const r = await api.appAction({ action, targets, removeOld: action === "update" && removeOld && hasCompose(keys) });
+      const r = await api.appAction({ action, targets });
       const reqs = Array.isArray(r.requests) ? r.requests : [];
       setSel([]);
       await afterSubmit(nav, reqs);
     } catch (e) { fail(e); } finally { setSubmitting(false); }
   };
-  const ask = (action: AppActionName, keys: string[]) => (action === "uninstall" || action === "purge" ? setConfirm({ action, keys }) : run(action, keys));
+  const ask = (action: AppActionName, keys: string[]) => {
+    if (action === "update") {
+      keys = keys.filter((k) => !updating.has(k));
+      if (keys.length === 0) return;
+      // 命令行工具没有数据、也没有旧镜像，没什么要选的，直接提交。
+      if (rows.some((r) => keys.includes(r.key) && r.type === "compose")) setUpdateKeys(keys);
+      else run(action, keys);
+    } else if (action === "uninstall" || action === "purge") setConfirm({ action, keys });
+    else run(action, keys);
+  };
   const selRows = rows.filter((r) => sel.includes(r.key));
-  const hasCompose = (keys: string[]) => rows.some((r) => keys.includes(r.key) && r.type === "compose");
   const selCompose = selRows.every((r) => r.type === "compose");
 
   return (
@@ -137,7 +149,7 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
       {updates.length > 0 && (
         <div className="note"><ArrowUpCircle /><span>{t("{n} 个实例有新版本。", { n: updates.length })}
           {[...new Set(updates.filter((r) => r.update).map((r) => byName.get(r.app)?.upgrade?.note).filter(Boolean))].map((n) => <span key={n} className="hint" style={{ display: "block", marginTop: 4 }}>{ts(n!)}</span>)}</span>
-          <button className="btn sm" style={{ marginLeft: "auto" }} disabled={submitting || todo.length === 0} onClick={() => run("update", todo.map((r) => r.key))}>
+          <button className="btn sm" style={{ marginLeft: "auto" }} disabled={submitting || todo.length === 0} onClick={() => ask("update", todo.map((r) => r.key))}>
             {todo.length === 0 ? <><RotateCw className="spin" />{t("更新中")}</> : t("全部更新")}</button></div>
       )}
       {rows.filter((r) => r.blocked).map((r) => (
@@ -152,15 +164,10 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
           <span className="muted num">{rows.length}</span>
           <button className="btn ghost icon sm" onClick={load} disabled={loading} title={t("刷新")} aria-label={t("刷新")}><RefreshCw className={loading ? "spin" : ""} /></button>
           <span className="grow" />
-          {rows.some((r) => r.type === "compose") && (
-            <label className="check" title={t("新容器启动后才删除。旧镜像还被别的容器使用时 Docker 会拒绝删除，不影响这次更新；删除后要回退到旧版本得重新拉取。")}>
-              <input type="checkbox" checked={removeOld} onChange={(e) => setRemoveOld(e.target.checked)} />{t("更新成功后删除旧镜像")}
-            </label>
-          )}
           {sel.length > 0 && (
             <div className="row wrap" style={{ gap: 6 }}>
               <span className="muted">{t("已选 {n} 个", { n: sel.length })}</span>
-              <button className="btn sm" onClick={() => run("update", sel)} disabled={submitting || !selRows.every((r) => r.known)}><ArrowUpCircle />{t("更新")}</button>
+              <button className="btn sm" onClick={() => ask("update", sel)} disabled={submitting || !selRows.every((r) => r.known)}><ArrowUpCircle />{t("更新")}</button>
               {selCompose && <button className="btn sm" onClick={() => run("start", sel)}><Play />{t("启动")}</button>}
               {selCompose && <button className="btn sm" onClick={() => run("stop", sel)}><Square />{t("停止")}</button>}
               <button className="btn sm" onClick={() => ask("uninstall", sel)}><Trash2 />{t("卸载")}</button>
@@ -189,6 +196,7 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
                             <div style={{ minWidth: 0 }}>
                               <div style={{ fontWeight: 560 }}>{ts(app?.title) || r.app}</div>
                               <div className="muted mono" style={{ fontSize: 12 }}>{r.instance}</div>
+                              {r.backup && <BackupBrief b={r.backup} onOpen={() => setBacking(r.key)} />}
                             </div>
                           </div>
                         </td>
@@ -232,7 +240,7 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
                           {r.guide && <button className="btn sm" title={t("上手指南：访问地址、初始账号、接下来几步")} aria-label={t("上手指南")} onClick={() => setGuiding(r.key)}><Rocket /><span className="act-label">{t("上手指南")}</span></button>}
                         </td>
                         <td className="act-slot act-opt">
-                          {(r.update || r.rebuilt || r.newer) && !r.movedTo && !updating.has(r.key) && <button className="btn ghost icon sm act-update" disabled={submitting} title={r.update || r.newer ? t("更新到 {v}", { v: (r.update || r.newer)! }) : t("拉取新构建并重建容器")} aria-label={t("更新")} onClick={() => run("update", [r.key])}><ArrowUpCircle /></button>}
+                          {(r.update || r.rebuilt || r.newer) && !r.movedTo && !updating.has(r.key) && <button className="btn ghost icon sm act-update" disabled={submitting} title={r.update || r.newer ? t("更新到 {v}", { v: (r.update || r.newer)! }) : t("拉取新构建并重建容器")} aria-label={t("更新")} onClick={() => ask("update", [r.key])}><ArrowUpCircle /></button>}
                         </td>
                         <td className="act-slot act-opt">
                           {r.type === "compose" && !r.movedTo && (running > 0
@@ -244,7 +252,7 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
                         </td>
                         <td className="act-slot act-last">
                           <MoreMenu label={t("更多操作")} items={[
-                            (r.update || r.rebuilt || r.newer) && !r.movedTo && !updating.has(r.key) && { icon: <ArrowUpCircle />, label: t("更新"), narrow: true, onClick: () => run("update", [r.key]) },
+                            (r.update || r.rebuilt || r.newer) && !r.movedTo && !updating.has(r.key) && { icon: <ArrowUpCircle />, label: t("更新"), narrow: true, onClick: () => ask("update", [r.key]) },
                             r.type === "compose" && !r.movedTo && (running > 0
                               ? { icon: <Square />, label: t("停止"), narrow: true, onClick: () => run("stop", [r.key]) }
                               : { icon: <Play />, label: t("启动"), narrow: true, onClick: () => run("start", [r.key]) }),
@@ -271,20 +279,34 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
             </div>
           )}
       </div>
+      {data && <BackupCopies data={data} byName={byName} />}
       {configuring && <AppConfigureDialog host={configuring.host} instance={configuring.instance} ai={configuring.ai} onClose={() => setConfiguring(null)} />}
       {sso && <SSODialog host={sso.host} instance={sso.instance} onClose={() => setSSO(null)} />}
       {paneled && <AppPanelDialog row={paneled} title={ts(byName.get(paneled.app)?.title) || paneled.app} onClose={() => setPaneling(null)} onSaved={load} />}
       {(() => { const m = rows.find((r) => r.key === exposing); return m ? <AppExposeDialog host={m.host} instance={m.instance} title={ts(byName.get(m.app)?.title) || m.app} onClose={() => setExposing(null)} /> : null; })()}
-      {(() => { const m = rows.find((r) => r.key === backing); return m ? <AppBackupDialog host={m.host} instance={m.instance} title={ts(byName.get(m.app)?.title) || m.app} onClose={() => setBacking(null)} /> : null; })()}
+      {(() => { const m = rows.find((r) => r.key === backing); return m ? <AppBackupDialog host={m.host} instance={m.instance} title={ts(byName.get(m.app)?.title) || m.app} copies={copiesOf(m.host, m.instance)} onClose={() => setBacking(null)} /> : null; })()}
       {(() => { const m = rows.find((r) => r.key === migrating); return m ? <AppMigrateDialog host={m.host} instance={m.instance} title={ts(byName.get(m.app)?.title) || m.app} onClose={() => setMigrating(null)} /> : null; })()}
       {(() => { const m = rows.find((r) => r.key === mcping); return m ? <AppMCPDialog host={m.host} instance={m.instance} app={byName.get(m.app)} onClose={() => setMcping(null)} /> : null; })()}
       {siting && <AppSiteDialog host={siting.host} port={siting.port} onClose={() => setSiting(null)} />}
       {guided?.guide && <AppGuideDialog host={guided.host} instance={guided.instance} app={byName.get(guided.app)} guide={guided.guide} onClose={() => setGuiding(null)} />}
+      {updateKeys && <AppUpdateDialog rows={rows.filter((r) => updateKeys.includes(r.key)).map((r) => ({ ...r, title: ts(byName.get(r.app)?.title) || r.app }))} onClose={() => setUpdateKeys(null)} onSubmitted={() => setSel([])} />}
       {confirm && (
         <UninstallDialog count={confirm.keys.length} compose={rows.filter((r) => confirm.keys.includes(r.key)).every((r) => r.type === "compose")}
           onClose={() => setConfirm(null)} onSubmit={(purge) => { setConfirm(null); run(purge ? "purge" : "uninstall", confirm.keys); }} />
       )}
     </>
+  );
+}
+
+/** 一行小字：上次备份是多久以前、有没有定时备份、没有备份、定时备份出了什么问题。点开就是“备份和恢复”。 */
+function BackupBrief({ b, onOpen }: { b: AppBackupBrief; onOpen: () => void }) {
+  const t = useT();
+  const text = b.problem === "failed" ? t("定时备份失败了") : b.problem === "skipped" ? t("定时备份被跳过了") : b.problem === "late" ? t("很久没有新的备份")
+    : b.at ? t("上次备份：{when}", { when: ago(b.at) }) : b.scheduled ? t("还没有备份") : t("没有备份");
+  return (
+    <button type="button" className={"bak-brief" + (b.problem ? " warn" : b.at ? "" : " none")} title={b.at ? t("上次备份：{when}", { when: stamp(b.at) }) : undefined} onClick={onOpen}>
+      {b.problem ? <TriangleAlert /> : <DatabaseBackup />}<span>{text}{b.scheduled && !b.problem && <> · {t("定时@@备份")}</>}</span>
+    </button>
   );
 }
 
@@ -355,7 +377,7 @@ function AutoUpdateCard({ onChecked }: { onChecked: () => void }) {
           <div className="setting-row" style={{ marginTop: 12 }}>
             <div>
               <div className="setting-name">{t("应用更新自动执行")}</div>
-              <div className="setting-desc">{t("打开后，自动发起的更新请求只要是 L1 就直接执行，不用再批准；L2 及以上、你自己发起的安装、更新、卸载照常要批准。关着时照常等你批准。在审计里记为“应用更新自动执行”。")}</div>
+              <div className="setting-desc">{t("打开后，自动发起的更新请求只要是 L1 就直接执行，不用再批准；L2 及以上、你自己发起的安装、更新、卸载照常要批准。关着时照常等你批准。在审计里记为“应用更新自动执行”。")}{" "}{t("自动发起的更新不会先备份数据：要留后路，给应用设一个定时备份。")}</div>
               {st.exec.on && st.exec.by && <div className="hint" style={{ marginTop: 4 }}>{t("{by} 于 {at} 打开", { by: st.exec.by, at: stamp(st.exec.at!) })}</div>}
             </div>
             <button role="switch" aria-checked={st.exec.on} aria-label={t("应用更新自动执行")} className={"switch" + (st.exec.on ? " on" : "")}

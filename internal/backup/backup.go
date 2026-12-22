@@ -255,6 +255,9 @@ func addSource(tw *tar.Writer, m *Manifest, src Source) error {
 
 func addFile(tw *tar.Writer, m *Manifest, name, p string, info fs.FileInfo) error {
 	f, err := os.Open(p)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil // 列目录之后被清理掉了（过期的录像之类）
+	}
 	if err != nil {
 		return err
 	}
@@ -277,6 +280,25 @@ func addFile(tw *tar.Writer, m *Manifest, name, p string, info fs.FileInfo) erro
 // Extract 解密备份，把里面的文件写到 dir（必须是空的新目录），核对清单后返回它。
 // allowed 报告一个名字能不能出现在备份里：备份虽然有口令保护，名字仍然只按白名单接受，不会写到 dir 之外。
 func Extract(r io.Reader, passphrase []byte, dir string, allowed func(name string) bool) (*Manifest, error) {
+	return read(r, passphrase, allowed, func(name string) (io.WriteCloser, error) {
+		dst := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(dst), 0o700); err != nil {
+			return nil, err
+		}
+		return os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	})
+}
+
+// Verify 和 Extract 一样把备份从头到尾解开、核对清单，但不写出任何文件。
+func Verify(r io.Reader, passphrase []byte, allowed func(name string) bool) (*Manifest, error) {
+	return read(r, passphrase, allowed, func(string) (io.WriteCloser, error) { return discard{io.Discard}, nil })
+}
+
+type discard struct{ io.Writer }
+
+func (discard) Close() error { return nil }
+
+func read(r io.Reader, passphrase []byte, allowed func(name string) bool, create func(name string) (io.WriteCloser, error)) (*Manifest, error) {
 	head := make([]byte, len(magic)+16+4)
 	if _, err := io.ReadFull(r, head); err != nil || !bytes.Equal(head[:4], magic[:4]) {
 		return nil, errors.New("这不是 Hostower 的备份文件")
@@ -324,11 +346,7 @@ func Extract(r io.Reader, passphrase []byte, dir string, allowed func(name strin
 		if name != hdr.Name || path.IsAbs(name) || strings.HasPrefix(name, "..") || strings.Contains(name, `\`) || !allowed(name) {
 			return nil, fmt.Errorf("备份里有不该出现的文件 %q", hdr.Name)
 		}
-		dst := filepath.Join(dir, filepath.FromSlash(name))
-		if err := os.MkdirAll(filepath.Dir(dst), 0o700); err != nil {
-			return nil, err
-		}
-		f, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+		f, err := create(name)
 		if err != nil {
 			return nil, err
 		}

@@ -131,5 +131,10 @@
   "有新的设备登录了面板": "Un nouvel appareil s’est connecté au panneau",
   "有人从新的地址登录了面板": "Connexion au panneau depuis une nouvelle adresse",
   "设备": "Appareil",
-  "登录方式": "Méthode"
+  "登录方式": "Méthode",
+  "定时备份失败了：{app}（{host}）": "Échec de la sauvegarde planifiée : {app} ({host})",
+  "定时备份被跳过了：{app}（{host}）": "Sauvegarde planifiée ignorée : {app} ({host})",
+  "很久没有新的备份了：{app}（{host}）": "Pas de nouvelle sauvegarde depuis longtemps : {app} ({host})",
+  "最近一份备份": "Dernière sauvegarde",
+  "面板自动备份失败了": "La sauvegarde automatique du panneau a échoué"
 }

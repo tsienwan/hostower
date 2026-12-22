@@ -48,6 +48,7 @@ type simHost struct {
 	services        []*simService      // systemd 服务
 	cleaned         map[string]bool    // 磁盘清理过的几项
 	removedVolumes  map[string]bool    // 删掉的数据卷
+	copies          []simCopy          // 从别的主机复制来的应用备份
 }
 
 // hasCurl：模拟一部分主机上没有 curl，用来演示“先安装再测速”。
