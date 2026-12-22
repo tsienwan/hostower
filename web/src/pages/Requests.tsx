@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
-import { Activity, ArrowLeft, Ban, Check, ChevronDown, ChevronRight, Fingerprint, KeyRound, Rocket, ShieldAlert, ShieldCheck, ShieldX, Square, TriangleAlert, Undo2 } from "lucide-react";
+import { Activity, ArrowLeft, Ban, Check, ChevronDown, ChevronRight, Fingerprint, KeyRound, Rocket, RotateCw, ShieldAlert, ShieldCheck, ShieldX, Square, TriangleAlert, Undo2 } from "lucide-react";
 import { api, ApiError, targetKey, type Finding, type HostTier, type Req, type Target } from "../api";
 import { tierNames } from "./Tiers";
 import { MigrateProgress } from "./AppMigrate";
+import { canRerun, rerunState } from "./Run";
 import { backAfterApproval, fail, seedOutput, toast, upsertRequest, useOutput, useStore } from "../store";
 import { verify } from "../verify";
 import { Empty, LevelBadge, Modal, StateBadge, TargetIcon, ago, b64text, bytes, duration, levelMeta, stamp as clock, targetText } from "../ui";
@@ -169,6 +170,7 @@ export function RequestDetail() {
   for (const tg of r.targets) commands.set(tg.command, [...(commands.get(tg.command) ?? []), tg.host]);
   const findings = distinctFindings(r.targets);
   const started = r.state !== "pending" && r.state !== "rejected" && r.state !== "denied" && r.state !== "expired";
+  const finished = r.state !== "pending" && r.state !== "running";
   const actorKinds: Record<string, string> = { human: t("人"), ai: "AI", token: t("API 令牌"), plugin: t("插件"), system: t("系统") };
 
   // 已经开始执行的请求，大家关心的是进度和结果：实际命令收起来放到下面，要核对时再点开。
@@ -252,6 +254,7 @@ export function RequestDetail() {
         <LevelBadge level={r.level} label />
         <StateBadge state={r.state} />
         <span className="grow" />
+        {finished && canRerun(r) && <Link className="btn" to="/run" state={rerunState(r)} title={t("把同一条命令和主机带到执行页，重新判级、重新提交")}><RotateCw /><span className="hide-sm">{t("再执行一次")}</span></Link>}
         {r.state === "running" && <button className="btn danger" onClick={() => api.cancel(r.id).catch(fail)}><Square />{t("停止")}</button>}
       </div>
       <div className="content">

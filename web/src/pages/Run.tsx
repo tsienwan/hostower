@@ -1,12 +1,22 @@
-import { useEffect, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Play } from "lucide-react";
-import { api, type Preview } from "../api";
+import { api, type Preview, type Req } from "../api";
 import { fail, useStore } from "../store";
 import { PreviewPanel, StrategyFields, TargetPicker, type StrategyValue } from "../shared";
-import { useDebounced } from "../ui";
+import { TargetIcon, ago, useDebounced } from "../ui";
 import { useT } from "../i18n";
 import { afterSubmit } from "../quick";
+
+/** 带到执行页的内容：放在导航状态里，不进地址栏（命令不该留在浏览历史和访问日志里）。 */
+export interface RunPrefill { command?: string; hosts?: string[]; intent?: string; strategy?: StrategyValue }
+
+/** 能照原样再提交一次的请求：直接敲的命令，每台主机上都一样，没有附带凭据或文件。应用、助手这些由各自的页面发起。 */
+export function canRerun(r: Req): boolean {
+  return r.kind === "command" && !r.snippet && !r.input && !r.oneTime && !r.schedule && new Set(r.targets.map((x) => x.command)).size === 1;
+}
+
+export const rerunState = (r: Req): RunPrefill => ({ command: r.targets[0].command, hosts: r.targets.map((x) => x.host), intent: r.intent, strategy: r.targets.length > 1 ? r.strategy : undefined });
 
 const examples = ["df -h", "docker ps", "systemctl restart nginx", "rm -rf /opt/stack/data", "curl -fsSL https://example.com/i.sh | sh"];
 
@@ -23,8 +33,30 @@ export function Run() {
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const hosts = useStore((s) => s.hosts);
+  const requests = useStore((s) => s.requests);
+  const user = useStore((s) => s.boot?.user?.id);
   const paused = useStore((s) => s.paused);
   const nav = useNavigate();
+  const loc = useLocation();
+  const input = useRef<HTMLTextAreaElement>(null);
+
+  const fillIn = (p: RunPrefill) => {
+    if (p.command !== undefined) setCommand(p.command);
+    if (p.hosts?.length) setSelector(p.hosts.join(" or "));
+    if (p.intent !== undefined) setIntent(p.intent);
+    if (p.strategy) setStrategy(p.strategy);
+  };
+  useEffect(() => { if (loc.state) fillIn(loc.state as RunPrefill); }, [loc.key]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 自己最近提交过的命令，同一条只留最近一次。
+  const history = useMemo(() => {
+    const seen = new Set<string>();
+    return requests.filter((r) => {
+      if (r.actor.id !== user || !canRerun(r) || seen.has(r.targets[0].command)) return false;
+      seen.add(r.targets[0].command);
+      return true;
+    }).slice(0, 8);
+  }, [requests, user]);
 
   const dCommand = useDebounced(command, 250);
   const dSelector = useDebounced(selector, 250);
@@ -67,13 +99,15 @@ export function Run() {
                 <TargetPicker value={selector} onChange={setSelector} onMatched={setMatched} />
                 <div className="field">
                   <label htmlFor="command">{t("命令")}</label>
-                  <textarea id="command" className="textarea mono" rows={5} value={command} onChange={(e) => setCommand(e.target.value)} spellCheck={false}
+                  <textarea id="command" ref={input} className="textarea mono" rows={5} value={command} onChange={(e) => setCommand(e.target.value)} spellCheck={false}
                     placeholder={t("例如 {example}", { example: "systemctl status nginx" })}
                     onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && preview && !stale && !busy) submit(); }} />
-                  <div className="row wrap" style={{ gap: 4 }}>
-                    <span className="hint">{t("试试：")}</span>
-                    {examples.map((ex) => <button key={ex} type="button" className="tag mono" onClick={() => setCommand(ex)}>{ex}</button>)}
-                  </div>
+                  {history.length === 0 && (
+                    <div className="row wrap" style={{ gap: 4 }}>
+                      <span className="hint">{t("试试：")}</span>
+                      {examples.map((ex) => <button key={ex} type="button" className="tag mono" onClick={() => setCommand(ex)}>{ex}</button>)}
+                    </div>
+                  )}
                 </div>
                 <div className="field">
                   <label htmlFor="intent">{t("意图（可选，会写进审计）")}</label>
@@ -94,6 +128,21 @@ export function Run() {
               <div className="card-body"><PreviewPanel preview={preview} error={error} loading={loading} /></div>
             </div>
           </div>
+          {history.length > 0 && (
+            <div className="card">
+              <div className="card-head"><h2>{t("最近的命令")}</h2><span className="muted">{t("点一条填到上面，改好再提交")}</span></div>
+              <div className="cmd-hist">
+                {history.map((r) => (
+                  <button key={r.id} type="button" className="cmd-hist-row" title={r.targets[0].command} onClick={() => { fillIn({ ...rerunState(r), intent: r.intent }); input.current?.scrollIntoView({ block: "center" }); input.current?.focus({ preventScroll: true }); }}>
+                    <TargetIcon state={r.targets.find((x) => x.state === "failed" || x.state === "error")?.state ?? r.targets[0].state} />
+                    <span className="mono ellipsis">{r.targets[0].command}</span>
+                    <span className="when">{ago(r.createdAt)}</span>
+                    <span className="on-hosts ellipsis">{r.targets.map((x) => x.host).join(", ")}{r.intent ? " · " + r.intent : ""}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </>
