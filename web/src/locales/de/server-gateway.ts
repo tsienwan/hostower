@@ -572,6 +572,22 @@ const dict: Record<string, string> = {
   "当前这个设备请用“退出登录”": "Für dieses Gerät bitte „Abmelden“ verwenden",
   "读不到登录着的设备": "Angemeldete Geräte konnten nicht gelesen werden",
   "这个会话已经不在了": "Diese Sitzung existiert nicht mehr",
+  "一次删除 1 到 100 个数据卷": "Löschen Sie 1 bis 100 Volumes auf einmal",
+  "主机上没有数据卷 {a}": "Auf diesem Host gibt es kein Volume {a}",
+  "数据卷 {a} 正在被容器 {b} 使用": "Volume {a} wird von Container {b} benutzt",
+  "数据卷 {a} 属于应用 {b}：要连数据一起删，在“应用”页卸载并删除数据": "Volume {a} gehört zur App {b}: Zum Löschen samt Daten deinstallieren Sie sie auf der Seite „Apps“ mit Datenlöschung",
+  "删除数据卷 {a}": "Volume {a} löschen",
+  "删除 {a} 个数据卷：{b}": "{a} Volumes löschen: {b}",
+  "服务商最长 60 个字": "Der Anbieter darf höchstens 60 Zeichen haben",
+  "备注最长 500 个字": "Notizen dürfen höchstens 500 Zeichen haben",
+  "到期日不合法": "Das Ablaufdatum ist ungültig",
+  "续费周期不合法": "Der Zeitraum ist ungültig",
+  "价格只能是数字，最多两位小数": "Der Preis muss eine Zahl mit höchstens zwei Nachkommastellen sein",
+  "币种要用三个字母的代码，比如 USD": "Verwenden Sie einen Währungscode mit drei Buchstaben, z. B. USD",
+  "续费页面要填 https:// 开头的地址": "Die Verlängerungsseite muss mit https:// beginnen",
+  "还没有填到期日": "Es ist kein Ablaufdatum eingetragen",
+  "这台主机填的是不续费": "Für diesen Host ist keine Verlängerung eingetragen",
+  "到期日已经改过了，刷新后再看": "Das Ablaufdatum wurde bereits geändert; bitte neu laden",
 };
 
 export default dict;

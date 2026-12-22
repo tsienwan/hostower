@@ -94,6 +94,9 @@ L1 sort -o /tmp/sorted.txt /tmp/in.txt
 L1 awk '{print > "/tmp/x"}' /tmp/in
 L1 sysctl -w vm.swappiness=10
 L1 journalctl --vacuum-time=7d
+L1 sudo -n journalctl --vacuum-size=200M
+L1 sudo -n apt-get clean
+L1 dnf clean all
 L1 kubectl apply -f deploy.yaml
 L1 psql -c 'select 1'
 L1 if (( x > 1 ; then
@@ -127,12 +130,25 @@ L2 chmod 640 /etc/shadow
 L2 useradd deploy
 L2 sudo -n usermod -aG docker ops
 L2 passwd root
+# passwd -S 只报告密码的状态（锁定、空、已设置），不含密码；后面的名字要么是写死的，要么在 -- 之后，才确定不会变成别的开关
+L0 passwd -S root
+L0 passwd -S -a
+L0 sudo -n passwd -S -- "$u"
+L2 passwd -S "$u"
+L2 passwd -S -d root
+L2 passwd -S -- root -d "$x" && passwd -d root
+L2 passwd -Sd root
+L2 passwd -d root
+L2 passwd -l -S root
 L2 userdel -r deploy
 L2 kill -9 1
 L2 kill -9 -1
 L2 pkill sshd
 L2 docker volume rm pgdata
 L2 docker system prune -af --volumes
+L2 docker image prune -f
+L2 sudo -n docker builder prune -a -f
+L2 sudo -n find /tmp /var/tmp -xdev -type f -mtime +30 -atime +30 -ctime +30 ! -path '*/.*' ! -name '*.lock' ! -name '*.pid' -delete
 L2 docker compose down -v
 L2 docker run --privileged alpine
 L2 docker run -v /:/host alpine
@@ -971,6 +987,10 @@ L2 docker compose run -v /:/h web
 L2 docker service create --mount type=bind,src=/,dst=/h alpine
 L2 docker volume create --opt type=none --opt o=bind --opt device=/ v
 L2 docker volume remove pgdata
+L2 docker volume rm lonely gitea_data
+L0 docker volume ls -q | xargs -r docker volume inspect --format 'volume {{json .}}'
+L2 docker volume ls -q | xargs -r docker volume rm
+L0 timeout 25 docker system df -v --format '{{json .Volumes}}'
 L2 docker plugin install x
 L2 docker exec web rm -rf /data
 L2 docker-compose down -v
@@ -1115,6 +1135,33 @@ L2 socat - UNIX-CONNECT:/run/docker.sock
 L2 systemctl start reboot.target
 L2 systemctl stop 'ssh*'
 L1 systemctl stop 'web*'
+# 面板自己的服务，以及停了以后网络、内网隧道、登录会断的服务
+L2 systemctl stop hostower
+L2 sudo -n systemctl restart hostower.service
+L2 systemctl disable --now hostower
+L2 systemctl stop 'host*'
+L2 service hostower stop
+L2 pkill hostower
+L2 systemctl stop dropbear
+L2 systemctl restart dhcpcd
+L2 systemctl stop wpa_supplicant.service
+L2 systemctl stop ifup@eth0
+L2 systemctl stop cloudflared
+L2 systemctl stop zerotier-one
+L2 systemctl restart dbus
+L2 systemctl stop systemd-logind
+# 停掉容器引擎，主机上的容器全停（面板可能就在里面）；启动和重启照旧是变更
+L2 systemctl stop docker
+L2 sudo -n systemctl stop docker.socket docker
+L2 systemctl disable --now containerd
+L2 systemctl mask podman.socket
+L2 service docker stop
+L1 systemctl restart docker
+L1 service docker restart
+L1 systemctl start docker
+L1 systemctl stop hostower-demo
+L0 systemctl show '*.service' --no-pager -p Id -p ActiveState
+L0 systemctl show hostower.service -p MemoryCurrent
 # 从 dict:// 之类的协议能往内网服务发命令
 L1 curl dict://127.0.0.1:6379/flushall
 L1 curl gopher://127.0.0.1:6379/_x

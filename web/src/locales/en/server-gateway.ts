@@ -570,6 +570,22 @@ const dict: Record<string, string> = {
   "当前这个设备请用“退出登录”": "To sign out this device, use “Sign out”",
   "读不到登录着的设备": "Could not read the signed-in devices",
   "这个会话已经不在了": "This session no longer exists",
+  "一次删除 1 到 100 个数据卷": "Delete between 1 and 100 volumes at a time",
+  "主机上没有数据卷 {a}": "There is no volume {a} on this host",
+  "数据卷 {a} 正在被容器 {b} 使用": "Volume {a} is in use by container {b}",
+  "数据卷 {a} 属于应用 {b}：要连数据一起删，在“应用”页卸载并删除数据": "Volume {a} belongs to the app {b}: to remove it with its data, uninstall it on the Apps page and delete the data",
+  "删除数据卷 {a}": "Delete volume {a}",
+  "删除 {a} 个数据卷：{b}": "Delete {a} volumes: {b}",
+  "服务商最长 60 个字": "The provider can be at most 60 characters",
+  "备注最长 500 个字": "Notes can be at most 500 characters",
+  "到期日不合法": "The expiry date is not valid",
+  "续费周期不合法": "The renewal period is not valid",
+  "价格只能是数字，最多两位小数": "The price must be a number with at most two decimals",
+  "币种要用三个字母的代码，比如 USD": "Use a three-letter currency code, such as USD",
+  "续费页面要填 https:// 开头的地址": "The renewal page must be an address starting with https://",
+  "还没有填到期日": "No expiry date has been filled in",
+  "这台主机填的是不续费": "This host is marked as not renewing",
+  "到期日已经改过了，刷新后再看": "The expiry date has already changed; refresh and check again",
 };
 
 export default dict;

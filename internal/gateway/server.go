@@ -117,6 +117,7 @@ type Server struct {
 	appAuto   *appAuto
 	sites     siteWatch // 网站检查：要检查哪些站点、上次的结果
 	agentAuto *appAuto  // 增强采集程序的自动更新：沿用应用自动更新的“发起过什么”记录
+	checkups  checkups  // 安全体检的结果，只在内存里
 }
 
 const cookieName = "hostower_session"
@@ -218,6 +219,8 @@ func (s *Server) Handler() http.Handler {
 	priv("POST /api/v1/hosts/onboard", s.onboardHost)
 	priv("PUT /api/v1/hosts/{name}", s.updateHost)
 	priv("DELETE /api/v1/hosts/{name}", s.deleteHost)
+	priv("PUT /api/v1/hosts/{name}/billing", s.saveHostBilling)
+	priv("POST /api/v1/hosts/{name}/billing/renew", s.renewHost)
 	priv("POST /api/v1/hosts/{name}/agent", s.hostAgent)
 	priv("GET /api/v1/hosts/{name}/docker", s.hostDocker)
 	priv("GET /api/v1/hosts/{name}/env", s.hostEnv)
@@ -226,9 +229,18 @@ func (s *Server) Handler() http.Handler {
 	priv("POST /api/v1/hosts/{name}/docker/group", s.hostDockerGroup)
 	priv("GET /api/v1/hosts/{name}/maint", s.hostMaint)
 	priv("POST /api/v1/hosts/{name}/maint", s.hostMaintAction)
+	priv("GET /api/v1/hosts/{name}/services", s.hostServices)
+	priv("GET /api/v1/hosts/{name}/services/detail", s.hostService)
+	priv("POST /api/v1/hosts/{name}/services", s.hostServiceAction)
+	priv("GET /api/v1/hosts/{name}/disk", s.hostDisk)
+	priv("GET /api/v1/hosts/{name}/disk/files", s.hostDiskFiles)
+	priv("GET /api/v1/hosts/{name}/disk/clean", s.hostDiskClean)
+	priv("POST /api/v1/hosts/{name}/disk/clean", s.hostDiskCleanRun)
 	priv("POST /api/v1/hosts/{name}/reconnect", s.hostReconnect)
 	priv("GET /api/v1/hosts/{name}/network", s.hostNetwork)
 	priv("GET /api/v1/hosts/{name}/logins", s.hostLogins)
+	priv("GET /api/v1/hosts/{name}/checkup", s.hostCheckup)
+	priv("GET /api/v1/checkups", s.listCheckups)
 	priv("POST /api/v1/hosts/{name}/firewall", s.hostFirewall)
 	priv("POST /api/v1/hosts/{name}/ping", s.hostPing)
 	priv("GET /api/v1/hosts/{name}/sshcert", s.hostSSHCert)
@@ -344,6 +356,7 @@ func (s *Server) Handler() http.Handler {
 	priv("GET /api/v1/containers", s.containers)
 	priv("GET /api/v1/containers/updates", s.containerUpdates)
 	priv("GET /api/v1/containers/logs", s.containerLogs)
+	priv("GET /api/v1/containers/volumes", s.containerVolumes)
 	priv("GET /api/v1/containers/inspect", s.containerInspect)
 	priv("POST /api/v1/containers/action", s.containerAct)
 	priv("GET /api/v1/apps", s.appCatalog)

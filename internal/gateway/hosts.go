@@ -4,7 +4,9 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"time"
 
+	"github.com/tsienwan/hostower/internal/hostbill"
 	"github.com/tsienwan/hostower/internal/inventory"
 	"github.com/tsienwan/hostower/internal/kernel/audit"
 	"github.com/tsienwan/hostower/internal/kernel/risk"
@@ -19,6 +21,7 @@ type hostView struct {
 	Lines notify.Lines `json:"lines,omitempty"`
 	// Maintenance 有值表示这台主机正在维护。
 	Maintenance *notify.Maintenance `json:"maintenance,omitempty"`
+	Billing     *hostbill.Info      `json:"billing,omitempty"` // 服务商、到期日和费用；没填过就没有
 }
 
 type groupView struct {
@@ -34,6 +37,13 @@ func (s *Server) hosts(w http.ResponseWriter, r *http.Request) {
 	if s.Notify != nil {
 		lines, maint = s.Notify.Lines(), s.Notify.Maintenances()
 	}
+	var bills map[string]hostbill.Info
+	if sessionOf(r).User.Role == "owner" { // 费用和续费页面只给所有者看
+		var err error
+		if bills, err = hostbill.All(r.Context(), s.DB, time.Now()); err != nil {
+			s.Log.Warn("读取主机的服务商和费用失败", "err", err)
+		}
+	}
 	hosts := []hostView{}
 	for _, h := range inv.Hosts() {
 		st, ok := status[h.Name]
@@ -44,6 +54,9 @@ func (s *Server) hosts(w http.ResponseWriter, r *http.Request) {
 		hv := hostView{Host: h, Status: st, Lines: lines.Of(h.Name)}
 		if m, ok := maint[h.Name]; ok {
 			hv.Maintenance = &m
+		}
+		if b, ok := bills[h.Name]; ok {
+			hv.Billing = &b
 		}
 		hosts = append(hosts, hv)
 	}

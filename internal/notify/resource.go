@@ -2,6 +2,7 @@ package notify
 
 import (
 	"fmt"
+	"net/url"
 	"strings"
 	"time"
 
@@ -162,7 +163,11 @@ func resourceMessage(r resourceRule, host string, v float64, mount string, since
 		}
 		fields = append(fields, f(name, since.Format("2006-01-02 15:04:05")))
 	}
-	return Message{Event: "host." + r.kind, Severity: sev, Link: "/hosts/" + host, Title: title, Fields: fields}
+	link := "/hosts/" + host
+	if r.kind == "disk" {
+		link += "?tab=disk&path=" + url.QueryEscape(mount) // 直接到能看谁占了空间、能清理的那一页
+	}
+	return Message{Event: "host." + r.kind, Severity: sev, Link: link, Title: title, Fields: fields}
 }
 
 func (h *Hub) resourceAlertedLocked(host, kind string) (bool, time.Time) {

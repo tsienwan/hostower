@@ -24,6 +24,8 @@ var hostTables = []struct{ table, label string }{
 	{"site_checks_off", "关掉的网站检查"},
 	{"login_sources", "登录来源"},
 	{"login_checks", "登录来源检查的时间"},
+	{"host_billing", "服务商和费用"},
+	{"host_expiry_alerts", "到期提醒记录"},
 	{"metrics", "监控历史"},
 	{"speedtests", "测速结果"},
 }
@@ -75,6 +77,7 @@ func (s *Server) forgetHost(ctx context.Context, host string) []string {
 			}
 		}
 	}
+	s.checkups.forget(host)
 	// 内存里的流量配额。
 	if s.Sampler != nil {
 		if _, had := s.Sampler.Quota(host); had {

@@ -570,6 +570,22 @@ const dict: Record<string, string> = {
   "当前这个设备请用“退出登录”": "Pour cet appareil, utilisez « Se déconnecter »",
   "读不到登录着的设备": "Impossible de lire les appareils connectés",
   "这个会话已经不在了": "Cette session n’existe plus",
+  "一次删除 1 到 100 个数据卷": "Supprimez de 1 à 100 volumes à la fois",
+  "主机上没有数据卷 {a}": "Aucun volume {a} sur cet hôte",
+  "数据卷 {a} 正在被容器 {b} 使用": "Le volume {a} est utilisé par le conteneur {b}",
+  "数据卷 {a} 属于应用 {b}：要连数据一起删，在“应用”页卸载并删除数据": "Le volume {a} appartient à l'application {b} : pour tout supprimer, désinstallez-la sur la page « Applications » avec ses données",
+  "删除数据卷 {a}": "Supprimer le volume {a}",
+  "删除 {a} 个数据卷：{b}": "Supprimer {a} volumes : {b}",
+  "服务商最长 60 个字": "Le fournisseur est limité à 60 caractères",
+  "备注最长 500 个字": "Les notes sont limitées à 500 caractères",
+  "到期日不合法": "La date d'expiration n'est pas valide",
+  "续费周期不合法": "La périodicité n'est pas valide",
+  "价格只能是数字，最多两位小数": "Le prix doit être un nombre avec deux décimales au plus",
+  "币种要用三个字母的代码，比如 USD": "Utilisez un code de devise à trois lettres, par exemple USD",
+  "续费页面要填 https:// 开头的地址": "La page de renouvellement doit commencer par https://",
+  "还没有填到期日": "Aucune date d'expiration n'est renseignée",
+  "这台主机填的是不续费": "Cet hôte est indiqué sans renouvellement",
+  "到期日已经改过了，刷新后再看": "La date d'expiration a déjà changé ; actualisez la page",
 };
 
 export default dict;

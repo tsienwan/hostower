@@ -12,6 +12,8 @@ import { NetworkPanel } from "./Network";
 import { TrafficCard } from "./Traffic";
 import { LoginsCard } from "./Logins";
 import { EnvPanel } from "./HostEnv";
+import { DiskPanel } from "./HostDisk";
+import { ServicesPanel } from "./HostServices";
 import { BinaryPreview, TextPreview, previewKind, textKinds, type PreviewKind } from "../preview";
 import { Empty, LevelBadge, Pager, lastOnly, poll, SortTh, Sparkline, StateBadge, TrendChart, Usage, ago, bytes, stamp, rate, uptime, usePaged, useSort, useSteadyOrder, type Series } from "../ui";
 import { lang, ts, useT } from "../i18n";
@@ -19,6 +21,8 @@ import { afterSubmit } from "../quick";
 import { MaintCard } from "../HostMaint";
 import { HostAlertLines } from "./AlertLines";
 import { MaintenanceBadge } from "../Maintenance";
+import { BillingCard } from "./HostBilling";
+import { CheckupCard } from "./HostCheckup";
 import { OsIcon } from "../osicon";
 import { HostSwitch } from "../HostSwitch";
 
@@ -27,6 +31,11 @@ const ranges = [
   { key: "live", label: "实时", days: 0 }, { key: "1h", label: "1 小时", days: 0 }, { key: "6h", label: "6 小时", days: 0 },
   { key: "24h", label: "24 小时", days: 1 }, { key: "7d", label: "7 天", days: 7 }, { key: "30d", label: "30 天", days: 30 },
   { key: "90d", label: "90 天", days: 90 }, { key: "1y", label: "1 年", days: 365 },
+];
+
+type Tab = "overview" | "services" | "disk" | "files" | "network" | "security" | "env";
+const tabNames: { key: Tab; label: string }[] = [
+  { key: "overview", label: "概览" }, { key: "services", label: "服务@@页签" }, { key: "disk", label: "磁盘" }, { key: "files", label: "文件" }, { key: "network", label: "网络" }, { key: "security", label: "安全" }, { key: "env", label: "环境" },
 ];
 
 const pct = (n: number) => n.toFixed(1) + "%";
@@ -56,8 +65,14 @@ function HostPage({ name }: { name: string }) {
   const requests = useStore((s) => s.requests);
   // 分页记在地址里（?tab=network）：应用页可以直接跳到“网络”。
   const [sp, setSp] = useSearchParams();
-  const tab = (["files", "network", "env"].includes(sp.get("tab") ?? "") ? sp.get("tab") : "overview") as "overview" | "files" | "network" | "env";
-  const setTab = (v: "overview" | "files" | "network" | "env") => setSp(v === "overview" ? {} : { tab: v }, { replace: true });
+  const tab: Tab = tabNames.find((x) => x.key === sp.get("tab"))?.key ?? "overview";
+  const setTab = (v: Tab) => setSp(v === "overview" ? {} : { tab: v }, { replace: true });
+  // 手机上分页放不下、要横着滚：当前的那个滚进来（只滚这一条，不动页面）。
+  const tabsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const bar = tabsRef.current, on = bar?.querySelector<HTMLElement>(".tab.active");
+    if (bar && on) bar.scrollLeft += on.getBoundingClientRect().left - bar.getBoundingClientRect().left - (bar.clientWidth - on.offsetWidth) / 2;
+  }, [tab, !!host]);
   const [editing, setEditing] = useState(false);
   const [speed, setSpeed] = useState<SpeedConfig | null>(null);
   const nav = useNavigate();
@@ -133,11 +148,8 @@ function HostPage({ name }: { name: string }) {
       {speed && <SpeedtestDialog hosts={[host.name]} config={speed} onClose={() => setSpeed(null)} />}
       <div className="content">
         <div className="page">
-          <div className="tabs" role="tablist">
-            <button role="tab" aria-selected={tab === "overview"} className={"tab" + (tab === "overview" ? " active" : "")} onClick={() => setTab("overview")}>{t("概览")}</button>
-            <button role="tab" aria-selected={tab === "files"} className={"tab" + (tab === "files" ? " active" : "")} onClick={() => setTab("files")}>{t("文件")}</button>
-            <button role="tab" aria-selected={tab === "network"} className={"tab" + (tab === "network" ? " active" : "")} onClick={() => setTab("network")}>{t("网络")}</button>
-            <button role="tab" aria-selected={tab === "env"} className={"tab" + (tab === "env" ? " active" : "")} onClick={() => setTab("env")}>{t("环境")}</button>
+          <div className="tabs" role="tablist" ref={tabsRef}>
+            {tabNames.map((x) => <button key={x.key} role="tab" aria-selected={tab === x.key} className={"tab" + (tab === x.key ? " active" : "")} onClick={() => setTab(x.key)}>{t(x.label)}</button>)}
           </div>
 
           {tab === "overview" && (
@@ -163,6 +175,8 @@ function HostPage({ name }: { name: string }) {
                   <Fact label={t("最近采样")}>{ago(st.lastSeen)}</Fact>
                 </div>
               </div>
+
+              <BillingCard host={host} />
 
               <MaintCard host={host.name} online={!!st.online} local={host.source === "builtin"} />
 
@@ -195,12 +209,12 @@ function HostPage({ name }: { name: string }) {
 
               {/* 分区通常只有几行，排成多列；容器占用是一张多列的表，单独占一整行，容器名不用截断。 */}
               <div className="card">
-                <div className="card-head"><h2>{t("分区")}</h2><span className="muted num">{st.disks?.length || ""}</span></div>
+                <div className="card-head"><h2>{t("分区")}</h2><span className="muted num">{st.disks?.length || ""}</span><span className="grow" />{!!st.disks?.length && st.online && <button className="btn ghost sm" onClick={() => setTab("disk")}><HardDrive />{t("看看谁占了空间")}</button>}</div>
                 {!st.disks?.length ? <div className="empty sm"><span>{t("还没有分区数据")}</span></div> : (
                   <div className="card-body disk-grid">
                     {st.disks.map((d) => (
                       <div key={d.device + d.mount} className="disk-row">
-                        <div className="cell-2"><span className="mono ellipsis" style={{ fontWeight: 600 }} title={d.mount}>{d.mount}</span><small className="mono ellipsis" title={d.device}>{d.device}</small></div>
+                        <div className="cell-2"><Link className="link-btn mono ellipsis" title={d.mount} to={`?tab=disk&path=${encodeURIComponent(d.mount)}`}>{d.mount}</Link><small className="mono ellipsis" title={d.device}>{d.device}</small></div>
                         <Usage value={d.used} totalKB={d.totalKB} />
                       </div>
                     ))}
@@ -234,8 +248,11 @@ function HostPage({ name }: { name: string }) {
             </>
           )}
 
-          {tab === "files" && <Files host={host.name} />}
+          {tab === "services" && <ServicesPanel host={host.name} online={!!st.online} />}
+          {tab === "disk" && <DiskPanel key={host.name} host={host.name} online={!!st.online} disks={st.disks ?? []} />}
+          {tab === "files" && <Files host={host.name} first={sp.get("path") || "/"} />}
           {tab === "network" && <NetworkPanel host={host.name} />}
+          {tab === "security" && <CheckupCard key={host.name} host={host.name} online={!!st.online} />}
           {tab === "env" && <EnvPanel key={host.name} host={host.name} />}
         </div>
       </div>
@@ -262,9 +279,9 @@ function RecentRow({ id, level, state, command, intent, when, at, actor, ai }: {
   );
 }
 
-function Files({ host }: { host: string }) {
+function Files({ host, first }: { host: string; first: string }) {
   const t = useT();
-  const [path, setPath] = useState("/");
+  const [path, setPath] = useState(first);
   const [entries, setEntries] = useState<FileEntry[] | null>(null);
   const [error, setError] = useState("");
   const [file, setFile] = useState<{ path: string; content?: string; binary?: boolean; size: number; truncated: boolean } | null>(null);
@@ -327,7 +344,8 @@ function Files({ host }: { host: string }) {
     api.listDir(host, p).then((r) => { if (n === seq.current) { setEntries(r.entries); setPath(r.path); } })
       .catch((e) => { if (n === seq.current) { setError(e.message); setEntries([]); } });
   }, [host]);
-  useEffect(() => { load("/"); }, [load]);
+  // 从别的页面带着目录过来时直接打开它（first 只在进来时有意义）。
+  useEffect(() => { load(first); }, [load, first]);
   // 批准后回到这一页：上传或改的文件写完，重新列一遍当前目录。
   useRequestFinished(() => load(path), (r) => (r.kind === "file.write" || r.input?.kind === "upload") && onHost(host)(r));
 

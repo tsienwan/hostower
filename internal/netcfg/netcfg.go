@@ -93,6 +93,8 @@ type DockerPort struct {
 	Container string `json:"container"`
 	Port      int    `json:"port"`
 	Proto     string `json:"proto"`
+	// Inner 是容器里的端口（3308->3306 的 3306），用来认出是什么服务。
+	Inner int `json:"-"`
 }
 
 // Status 是检测结果。
@@ -114,7 +116,9 @@ type Status struct {
 		FWDInstalled bool     `json:"firewalldInstalled"`
 		FWDActive    bool     `json:"firewalldActive"`
 		Rules        []string `json:"rules"` // 放行的端口和服务（原样）
-		Unknown      bool     `json:"unknown"`
+		// Public 是其中对任何来源都放行的（ufw 里限定了来源地址的不算），只给安全体检用。
+		Public  []string `json:"-"`
+		Unknown bool     `json:"unknown"`
 	} `json:"firewall"`
 	Caddy struct {
 		Installed   bool `json:"installed"`
@@ -156,7 +160,7 @@ type Status struct {
 var (
 	listenProcRe = regexp.MustCompile(`users:\(\("([^"]+)"`)
 	ufwRuleRe    = regexp.MustCompile(`^(\S+)\s+(ALLOW|DENY|REJECT|LIMIT)(?:\s+IN)?\s+(.+)$`)
-	dockerPubRe  = regexp.MustCompile(`(?:^|,\s*)(?:0\.0\.0\.0|\[?::\]?):(\d+)->\d+/(tcp|udp)`)
+	dockerPubRe  = regexp.MustCompile(`(?:^|,\s*)(?:0\.0\.0\.0|\[?::\]?):(\d+)->(\d+)/(tcp|udp)`)
 )
 
 // Parse 解析检测脚本的输出。sshPort 是 Hostower 连这台主机用的 SSH 端口（不知道时传 0，就用 sshd_config 里的）。
@@ -215,6 +219,9 @@ func Parse(out string, sshPort int) Status {
 		if m := ufwRuleRe.FindStringSubmatch(l); m != nil && m[1] != "To" {
 			if m[2] == "ALLOW" || m[2] == "LIMIT" {
 				fw.Rules = append(fw.Rules, m[1])
+				if strings.HasPrefix(m[3], "Anywhere") {
+					fw.Public = append(fw.Public, m[1])
+				}
 			}
 		}
 	}
@@ -226,6 +233,7 @@ func Parse(out string, sshPort int) Status {
 		for _, l := range append(sec["firewalld-ports"], sec["firewalld-services"]...) {
 			fw.Rules = append(fw.Rules, strings.Fields(l)...)
 		}
+		fw.Public = append(fw.Public, fw.Rules...)
 	}
 	switch {
 	case fw.UFWActive && fw.FWDActive:
@@ -324,10 +332,11 @@ func Parse(out string, sshPort int) Status {
 		name, ports, _ := strings.Cut(l, "\t")
 		for _, m := range dockerPubRe.FindAllStringSubmatch(ports, -1) {
 			n, _ := strconv.Atoi(m[1])
-			k := name + "/" + m[1] + "/" + m[2]
+			inner, _ := strconv.Atoi(m[2])
+			k := name + "/" + m[1] + "/" + m[3]
 			if !dseen[k] {
 				dseen[k] = true
-				st.Docker = append(st.Docker, DockerPort{Container: name, Port: n, Proto: m[2]})
+				st.Docker = append(st.Docker, DockerPort{Container: name, Port: n, Proto: m[3], Inner: inner})
 			}
 		}
 	}

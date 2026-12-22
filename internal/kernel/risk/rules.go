@@ -161,16 +161,35 @@ func metadataOnly(c *command) bool {
 	return false
 }
 
-var criticalUnitRe = regexp.MustCompile(`^(ssh|sshd|firewalld|ufw|nftables|iptables|netfilter-persistent|fail2ban|networking|network|NetworkManager|systemd-networkd|systemd-resolved|tailscaled|wg-quick@[A-Za-z0-9_=+.-]{1,15})(\.service|\.socket)?$`)
+var criticalUnitRe = regexp.MustCompile("^(ssh|sshd|firewalld|ufw|nftables|iptables|netfilter-persistent|fail2ban|networking|network|NetworkManager|systemd-networkd|systemd-resolved|tailscaled|wg-quick@[A-Za-z0-9_=+.-]{1,15}|" +
+	"dropbear|dhcpcd|wpa_supplicant|ifup@[A-Za-z0-9_.-]{1,15}|cloudflared|zerotier-one|dbus|dbus-broker|systemd-logind)(\\.service|\\.socket)?$")
 
 var destructiveSQLRe = regexp.MustCompile(`(?i)\b(drop\s+(table|database|schema|index|user)|truncate|delete\s+from|flushall|flushdb|dropdatabase)\b`)
 
 var fdiskLike = set("fdisk gdisk cfdisk parted")
 
+// passwdStatus 只认“看密码状态”这几种写法：-S、-S -a、-S <写死的账号>、-S -- <账号…>。
+func passwdStatus(args []word) bool {
+	if len(args) == 0 || !allStatic(args[:1]) || args[0].text != "-S" {
+		return false
+	}
+	rest := args[1:]
+	if len(rest) == 0 {
+		return true
+	}
+	if !allStatic(rest[:1]) {
+		return false
+	}
+	return rest[0].text == "--" || len(rest) == 1 && (rest[0].text == "-a" || !strings.HasPrefix(rest[0].text, "-"))
+}
+
 // builtin 是内置规则表。
 func builtin(e *Engine, v *Verdict, c *command) judged {
 	if strings.HasPrefix(c.name, "mkfs.") || alwaysL3[c.name] {
 		return judged{L3, "blockdev.format", "格式化或直接改写块设备"}
+	}
+	if c.name == "passwd" && passwdStatus(c.args) {
+		return readJudged
 	}
 	if alwaysL2[c.name] {
 		return judged{L2, "builtin.high", "高危操作：" + c.name}
@@ -291,8 +310,10 @@ func builtin(e *Engine, v *Verdict, c *command) judged {
 		if len(pos) >= 2 && pos[1] == "status" || c.has("", "status-all") {
 			return readJudged
 		}
-		if len(pos) >= 1 && criticalUnit(pos[0]) {
-			return judged{L2, "service.critical", "影响远程连接或防火墙的服务"}
+		if len(pos) >= 1 {
+			if j := criticalService(pos[0], !allStatic(c.args) || len(pos) < 2 || pos[1] == "stop"); j.lvl > L1 {
+				return j
+			}
 		}
 		return judged{L1, "builtin.change", "变更服务状态"}
 	case "claude", "codex", "gemini", "agy", "antigravity", "dsh", "aider", "opencode", "qwen", "openclaw", "hermes":
@@ -404,7 +425,7 @@ func builtin(e *Engine, v *Verdict, c *command) judged {
 			return readJudged
 		}
 		for _, a := range c.args {
-			if a.text == "1" || a.text == "-1" || criticalUnitRe.MatchString(a.text) || a.text == "systemd" || a.text == "dockerd" {
+			if a.text == "1" || a.text == "-1" || criticalUnitRe.MatchString(a.text) || panelUnitRe.MatchString(a.text) || a.text == "systemd" || a.text == "dockerd" {
 				return judged{L2, "process.critical", "终止关键进程"}
 			}
 		}

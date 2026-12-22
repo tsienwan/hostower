@@ -1,0 +1,108 @@
+/* 主机页的页签多了，窄屏或文字长的语言排不下：在自己那一条里左右滑，不把后面的页签挤到屏幕外。 */
+.tabs { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.tabs .tab { flex: none; }
+
+/* ---------- 主机页的“服务” ---------- */
+.svc-table { table-layout: fixed; min-width: 760px; }
+.svc-table th:nth-child(2) { width: 150px; }
+.svc-table th:nth-child(3) { width: 156px; }
+.svc-table th:nth-child(4) { width: 110px; }
+.svc-table th.act { width: 140px; text-align: right; }
+.svc-table td { padding-top: 9px; padding-bottom: 9px; }
+.svc-table td.act .act-row { justify-content: flex-end; flex-wrap: nowrap; gap: 2px; }
+.svc-table .link-btn { max-width: 100%; text-align: left; }
+.svc-state { gap: 3px; align-items: flex-start; }
+.svc-log { max-height: 320px; }
+@media (max-width: 760px) {
+  .svc-table { min-width: 0; }
+  .svc-table th:nth-child(2) { width: 128px; }
+  .svc-table th.act { width: 84px; }
+  .svc-table th, .svc-table td { padding-left: 10px; padding-right: 6px; }
+}
+
+/* ---------- 主机页的“磁盘” ---------- */
+.disk-clean { display: flex; flex-direction: column; gap: 14px; }
+.disk-item { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 12px; align-items: center; cursor: pointer; }
+.disk-item input { margin: 0; }
+.disk-item b { font-weight: 600; }
+.disk-item small { white-space: normal; line-height: 1.5; }
+.disk-clean .hint a { color: var(--accent); font-weight: 560; }
+.disk-path { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; padding: 10px 24px; border-bottom: 1px solid var(--line); font-size: 13px; }
+.disk-path .link-btn:disabled { color: var(--text-2); font-weight: 500; cursor: default; }
+.disk-path .link-btn { overflow-wrap: anywhere; }
+.disk-total { margin-left: auto; font-family: var(--sans, inherit); }
+.disk-wait { min-height: 300px; }
+.disk-list { display: flex; flex-direction: column; margin: 0 -8px; }
+.disk-dir { display: grid; grid-template-columns: minmax(0, 1fr) minmax(80px, 34%) 84px 48px; gap: 14px; align-items: center; min-height: 34px; padding: 4px 8px; border: 0; border-radius: 8px; background: none; font: inherit; font-size: 13.5px; color: var(--text); text-align: left; cursor: pointer; }
+.disk-dir:not(.flat):hover { background: var(--hover); }
+.disk-dir:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.disk-dir.flat { cursor: default; }
+.disk-dir.other { grid-template-columns: minmax(0, 1fr) auto; }
+.disk-dir > .num { text-align: right; white-space: nowrap; }
+.disk-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.disk-files { table-layout: fixed; }
+.disk-files td:nth-child(2) { width: 110px; text-align: right; white-space: nowrap; }
+.disk-files td:nth-child(3) { width: 170px; text-align: right; white-space: nowrap; }
+@media (max-width: 760px) {
+  .disk-path { padding: 10px 18px; }
+  .disk-dir { grid-template-columns: minmax(0, 1fr) 64px 72px; gap: 10px; min-height: 40px; }
+  .disk-files td:nth-child(2) { width: 92px; }
+}
+
+/* 容器页的数据卷：手机上“使用情况”并进名称那一列，不用横着滚 */
+.vol-table.img-table { min-width: 0; }
+.vol-table.img-table th:nth-child(3) { width: 200px; }
+.vol-table.img-table th:nth-child(4) { width: 110px; }
+.vol-table.img-table th:nth-child(5) { width: 120px; }
+.vol-table.img-table th.act { width: 64px; }
+.vol-table .vol-name { overflow: hidden; }
+.vol-table .vol-name small { display: block; font-size: 12px; }
+.vol-table .vol-name .badge { margin-top: 3px; }
+.vol-use-sm { display: none; }
+@media (max-width: 760px) {
+  .vol-table.img-table th:nth-child(4) { width: 92px; }
+  .vol-table.img-table th.act { width: 52px; }
+  .vol-use-sm { display: block; margin-top: 4px; }
+}
+
+/* 主机页的安全体检 */
+.chk-list, .att-list { list-style: none; margin: 0; padding: 0; }
+.chk-row { display: grid; grid-template-columns: 116px 1fr auto; gap: 4px 12px; align-items: center; padding: 13px 24px; border-top: 1px solid var(--border); }
+.chk-row > .badge { justify-self: start; }
+.chk-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; line-height: 1.55; overflow-wrap: anywhere; }
+.chk-main > span { font-size: 13px; }
+
+/* 总览的“需要处理” */
+.att-row { display: grid; grid-template-columns: 16px minmax(90px, max-content) 1fr 16px; gap: 12px; align-items: center; padding: 11px 24px; border-top: 1px solid var(--border); color: inherit; }
+.att-row:hover { background: var(--hover); text-decoration: none; }
+.att-row > svg { width: 16px; height: 16px; }
+.att-row > svg.crit { color: var(--crit); }
+.att-row > svg.warn { color: var(--warn); }
+.att-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; color: var(--text-2); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.att-more { padding: 11px 24px; border-top: 1px solid var(--border); width: 100%; }
+@media (max-width: 760px) {
+  .chk-row { grid-template-columns: 1fr auto; padding: 13px 18px; }
+  .chk-main { grid-column: 1 / -1; grid-row: 2; }
+  .chk-row > .btn { grid-row: 1; grid-column: 2; }
+  .att-row { grid-template-columns: 16px 1fr 16px; gap: 4px 10px; padding: 11px 18px; }
+  .att-text { grid-column: 2; grid-row: 2; }
+  .att-row > svg:last-child { grid-column: 3; grid-row: 1; }
+  .att-more { padding: 11px 18px; }
+}
+
+/* 服务商、到期日和费用 */
+.bill { display: flex; flex-wrap: wrap; gap: 14px 40px; margin: 0; padding: 14px 24px 18px; border-top: 1px solid var(--border); }
+.bill > div { min-width: 0; max-width: 100%; }
+.bill > .wide { flex-basis: 100%; }
+.bill dt { font-size: 12px; color: var(--text-3); margin-bottom: 3px; }
+.bill dd { margin: 0; overflow-wrap: anywhere; }
+.bill dd.pre { white-space: pre-wrap; }
+.bill dd.crit { color: var(--crit); }
+.bill dd.warn { color: var(--warn); }
+.bill dd svg { vertical-align: -1px; }
+.bill-price { display: grid; grid-template-columns: minmax(0, 1fr) 112px; gap: 8px; }
+.host-cost { display: flex; flex-wrap: wrap; gap: 2px 10px; padding: 12px 24px; border-top: 1px solid var(--border); font-size: 13px; }
+@media (max-width: 760px) {
+  .bill { gap: 12px 28px; padding: 12px 18px 16px; }
+  .host-cost { padding: 12px 18px; }
+}

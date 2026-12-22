@@ -1,0 +1,33 @@
+// 主机的服务商、到期日和费用
+const dict: Record<string, string> = {
+  "每月": "Monatlich",
+  "每季度": "Vierteljährlich",
+  "每半年": "Halbjährlich",
+  "每年": "Jährlich",
+  "不续费": "Keine Verlängerung",
+  "已经过期 {n} 天（{date}）": "Seit {n} Tag(en) abgelaufen ({date})",
+  "今天到期（{date}）": "Läuft heute ab ({date})",
+  "还有 {n} 天到期（{date}）": "Läuft in {n} Tag(en) ab ({date})",
+  "到期日改成了 {date}": "Neues Ablaufdatum: {date}",
+  "服务商和费用": "Anbieter und Kosten",
+  "把到期日往后推一个周期。只改这里的记录，不会替你付款": "Verschiebt das Ablaufdatum um einen Zeitraum. Ändert nur den Eintrag hier, bezahlt wird nichts",
+  "已续费": "Verlängert",
+  "填写": "Ausfüllen",
+  "记下在哪家买的、什么时候到期、多少钱，快到期时会提醒你。": "Notieren Sie Anbieter, Ablaufdatum und Preis, dann werden Sie rechtzeitig erinnert.",
+  "服务商": "Anbieter",
+  "到期日": "Ablaufdatum",
+  "续费": "Verlängerung",
+  "续费页面": "Verlängerungsseite",
+  "{host} 的服务商和费用": "Anbieter und Kosten von {host}",
+  "续费周期": "Zeitraum",
+  "价格": "Preis",
+  "每次续费的价格": "Preis pro Verlängerung",
+  "每月约 {total}": "Etwa {total} pro Monat",
+  "{n} 台填了价格，按续费周期折算": "{n} Host(s) mit Preis, auf den Monat umgerechnet",
+  "修改服务商和费用": "Anbieter und Kosten geändert",
+  "主机已续费": "Host verlängert",
+  "主机快到期": "Host läuft bald ab",
+  "按主机资料里填的到期日，剩 30、7、3、1 天和过期时各提醒一次；按月续费的从 7 天开始": "Nach dem eingetragenen Ablaufdatum: je eine Erinnerung bei 30, 7, 3 und 1 Tag(en) und beim Ablauf; bei monatlicher Verlängerung ab 7 Tagen",
+};
+
+export default dict;

@@ -447,6 +447,16 @@ Container apps from the app store work the same way: the same “Delete the old 
 
 In the “Images” list on the Containers page, every image is marked “In use” (followed by the containers using it, running or stopped) or “Unused”. Click “Select all unused”, or filter by “Unused” and tick images one by one, then click “Delete”: the selected images become one `docker rmi` command submitted as a single request, which runs only after approval. Images in use can't be ticked and their delete button is disabled; delete the containers using them first. Even if something is misjudged, Docker itself refuses to delete an image a container still references.
 
+### Can I delete volumes? Which ones are unused?
+
+"Volumes" at the bottom of the "Containers" page lists every volume on the host: its size, which containers use it, and when it was created. Volumes of apps installed from the app catalog are marked with the app.
+Volumes no container uses can be deleted, several at a time. The data inside is gone for good, so this is an L2 request and asks you to type the host name.
+
+- Running and stopped containers both count as "in use": stopping a container does not free its volume.
+- Volumes of apps that are still installed cannot be deleted here; to remove an app with its data, choose "Uninstall and delete data" on the "Apps" page. "Left over from the uninstalled app …" marks data kept during uninstall; installing an app with the same name again picks it up.
+- "Anonymous volumes", whose names are long strings of letters and digits, are created automatically when a container names none, and often stay behind after the container is removed. Make sure they hold nothing you need.
+- Docker measures sizes on demand. With many or very large volumes it may not finish, and "—" is shown; the size of network volumes is unknown too.
+
 ### How do I back up an app's data, and restore it when something breaks?
 
 Under "Apps → Installed", the more menu of a container app has "Back up and restore".
@@ -580,6 +590,18 @@ The Authelia from the app catalog sends no email: notifications that would norma
 3. The string between the two dashed lines is the code; enter it on the page. It works once and expires after a few minutes; if you send a new one, read the newest block at the end of the file.
 
 The container writes this file as root and only root can read it, so the host's Files tab cannot open it; use the command above. If you are worried, the revoke link in the notification cancels the code, and you can send a new one.
+
+### What does the security check look at, and what do I do about "Urgent" items?
+
+It is the "Security" tab of a host. It combines existing read-only checks and gives a verdict on each: whether SSH accepts passwords, whether root can sign in with one, accounts without a password, whether the firewall and Fail2ban are running, which ports are open to the outside, whether Docker exposes ports past the firewall, pending security updates, and whether a reboot is needed.
+
+- **Urgent**: likely to end badly if left alone, such as SSH on the public internet accepting passwords without Fail2ban, or a database port open to the world. Only these show up under "Needs attention" on the overview.
+- **Worth fixing**: a risk, but less pressing, or possibly covered elsewhere (ufw is off, but your cloud provider has a security group).
+- **Unknown**: the login account lacks permission, or the system does not provide the information. It does not mean things are fine.
+
+The check changes nothing. The button next to an item takes you to where it can be handled; "Turn off passwords", "Keys only for root" and "Lock these accounts" open the Run page with the command filled in, to be reviewed, submitted and approved as usual. Before turning off passwords, make sure you have a working key yourself; the panel connects with a key or certificate and is not affected.
+
+The overview uses the latest result: a host is checked again only when someone opens the overview and its result is more than a day old. Checking on the "Security" tab updates the overview right away.
 
 ### Can Fail2ban ban me or Hostower?
 
@@ -728,6 +750,17 @@ Open the host's page and, in the "Notifications" row of the "Maintenance" card, 
 
 Approvals, run results, traffic and security notifications such as logins are not affected. When you reboot a host from the panel, it gets 15 minutes automatically.
 
+### The disk is nearly full. How do I find out what fills it, and clean up?
+
+Open the "Disk" tab of that host (the "Disk usage above 90%" notification leads straight there).
+
+- **What takes up space**: go through the directories level by level; click a name to go deeper. Only this one partition is measured, for some twenty seconds at most; if a directory is too large to finish, the ones not measured yet are marked so you can open them separately.
+- **Largest files**: up to 30 files over 50 MB on this partition; click a name to open its directory in "Files".
+- **Safe to clean up**: the package cache, old systemd logs (the latest 200 MB stay), temporary files untouched for 30 days, dangling Docker images and the Docker build cache. Tick what you want and submit; it runs once approved. Temporary files and Docker items make the request L2, because what is deleted cannot be brought back.
+
+The panel does not guess whether anything else may be deleted, and there is no "delete this directory" button. For the usual suspects: remove unused images one by one on the "Containers" page; very large `*-json.log` files under `/var/lib/docker/containers/` are container logs, so give the container a log size limit (`logging.options.max-size` in compose) and recreate it, which also removes the old log.
+If the login account is neither root nor allowed to use sudo without a password, some directories cannot be read and the numbers are too low.
+
 ### When are certificate expiry reminders sent?
 
 The panel checks the certificates on every host every 12 hours and sends one reminder each at 14, 7, 3 and 1 days left and once after expiry; a renewed certificate starts over. It looks at two kinds of certificates:
@@ -748,6 +781,16 @@ Tapping a notification opens the request it is about. It only contains a summary
 - **An HTTPS address is required**; browsers insist on it.
 - **Nothing arrives**: read the reason shown under the channel in Settings. Chrome and most Android browsers relay through Google's service, so a phone that cannot reach Google receives nothing; use Telegram, Feishu, Discord or email instead. After clearing site data or turning notifications off, add the device again.
 - **Who can read it**: the content is encrypted on the panel and only that device can decrypt it. The push service in between only knows that there is a notification.
+
+### Can I be reminded before a host expires? How is the cost worked out?
+
+Yes. On a host's "Summary" tab, find "Provider and cost" and fill in the provider, expiry date, renewal period, price and renewal page (all optional). It works for hosts declared in the configuration file too; the file is not changed.
+
+- **Reminders**: channels subscribed to "Host expiring soon" get one message at 30, 7, 3 and 1 day(s) left and one when the host expires; hosts renewed monthly start at 7 days. Existing channels are subscribed automatically when you upgrade. The same hosts also show up under "Needs attention" on the overview.
+- **After renewing**: click "Renewed" to move the expiry date forward by one period. It only updates the record in the panel and pays for nothing. Do this for hosts with automatic payment as well, or change the date.
+- **Cost**: the monthly total is below the host list on the overview, one figure per currency with no conversion. Quarterly, half-yearly and yearly prices are spread over the months; "Not renewing" is left out.
+
+You enter all of this yourself: the panel does not ask the provider and does not send it to the host. Only the owner can see it, and dates follow the clock of the machine Hostower runs on. Deleting the host clears it.
 
 ### Will I be notified when an app goes down?
 
@@ -873,6 +916,16 @@ On the host's Network tab, click "Turn on short-lived certificates" on the "SSH 
 - Once the certificate is in use you can click "Remove the old key" to delete it from the host's `authorized_keys`; leave it if you want a fallback. After removal, the panel's signing key is the only credential for that host — it lives in the data directory, so back it up.
 - Requirements: OpenSSH 8.2 or newer on the host, a login account that is root or has passwordless sudo, and an accurate host clock. The host the panel itself runs on does not go through SSH and cannot use this.
 - To turn it off, click "Turn off short-lived certificates". The panel only really turns it off after a login with the key has succeeded.
+
+### A service will not start. How do I see why and restart it from the panel?
+
+Open the "Services" tab of that host. Failed ones come first; click a name to see why it exited, what it uses and the last 200 lines of its log, without opening a terminal.
+Start, stop, restart and the start-at-boot switch each create a request that runs once it is approved, like everything else. The page refreshes itself twice afterwards, because some services only exit a second or two after starting.
+
+- **Services that can lock you out**: for SSH, networking, the firewall, private network tunnels, the container engine and the panel itself, stopping or restarting first explains the consequences, and the request is L2, so you verify your identity on the spot.
+- **"On demand"**: such a service has no start-at-boot setting because another service, a timer or a socket starts it, so there is no switch.
+- **The log is empty or incomplete**: the login account needs passwordless sudo (or membership of the `systemd-journal` group) to read all logs.
+- **No list at all**: only systemd is supported. Systems that use OpenRC, such as Alpine, say so; use the terminal there.
 
 ### How do I upgrade system packages or restart a host from the panel?
 

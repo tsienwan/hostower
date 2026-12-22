@@ -30,6 +30,7 @@ var Events = []Event{
 	{"host.memory", "host", true},
 	{"host.cpu", "host", true},
 	{"cert.expiring", "host", true},
+	{"host.expiring", "host", true},
 	{"app.down", "host", true},
 	{"app.recovered", "host", true},
 	{"site.down", "host", true},

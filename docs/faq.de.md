@@ -447,6 +447,16 @@ Container-Apps aus dem App-Store funktionieren genauso: Über der Liste „Insta
 
 In der Liste „Images“ auf der Containerseite ist jedes Image als „In Verwendung“ (gefolgt von den Containern, die es nutzen, laufend oder gestoppt) oder „Unbenutzt“ markiert. Auf „Alle unbenutzten auswählen“ klicken oder nach „Unbenutzt“ filtern und einzeln ankreuzen, dann „Löschen“: Die gewählten Images werden zu einem einzigen `docker rmi`-Befehl, als eine Anfrage eingereicht und erst nach Freigabe ausgeführt. Verwendete Images lassen sich nicht ankreuzen, ihr Löschknopf ist deaktiviert; zuerst die Container löschen, die sie nutzen. Selbst bei einer Fehleinschätzung lehnt Docker das Löschen eines noch referenzierten Images selbst ab.
 
+### Kann ich Volumes löschen? Welche sind ungenutzt?
+
+„Volumes“ unten auf der Seite „Container“ zeigt jedes Volume des Hosts: Größe, welche Container es benutzen und wann es angelegt wurde. Bei Volumes von Apps aus dem App-Katalog steht die App dabei.
+Volumes, die kein Container benutzt, lassen sich löschen, auch mehrere auf einmal. Die Daten darin sind endgültig weg, daher ist es eine L2-Anfrage mit Eingabe des Hostnamens.
+
+- Laufende und gestoppte Container zählen beide als Verwendung: Ein gestoppter Container gibt sein Volume nicht frei.
+- Volumes noch installierter Apps lassen sich hier nicht löschen; wählen Sie dafür „Deinstallieren und Daten löschen“ auf der Seite „Apps“. „Übrig von der deinstallierten App …“ sind bei der Deinstallation behaltene Daten; eine unter gleichem Namen neu installierte App nutzt sie weiter.
+- „Anonyme Volumes“ mit einem langen Namen aus Buchstaben und Ziffern entstehen, wenn ein Container keinen Namen angibt, und bleiben nach dessen Löschung oft zurück. Prüfen Sie, dass nichts Wichtiges darin liegt.
+- Docker misst die Größen bei Bedarf. Bei vielen oder sehr großen Volumes wird es eventuell nicht fertig, dann steht dort „—“; auch die Größe von Netzwerk-Volumes ist unbekannt.
+
 ### Wie sichere ich die Daten einer App, und wie stelle ich sie wieder her?
 
 Unter „Apps → Installiert“ gibt es im Mehr-Menü einer Container-App „Sichern und wiederherstellen“.
@@ -580,6 +590,18 @@ Das Authelia aus dem App-Katalog verschickt keine Mails: Benachrichtigungen, die
 3. Die Zeichenfolge zwischen den beiden gestrichelten Linien ist der Code; geben Sie ihn auf der Seite ein. Er gilt einmal und läuft nach wenigen Minuten ab; wenn Sie einen neuen anfordern, lesen Sie den neuesten Block am Ende der Datei.
 
 Der Container schreibt die Datei als root, und nur root kann sie lesen; im Tab Dateien des Hosts lässt sie sich daher nicht öffnen, nutzen Sie den Befehl oben. Wenn Sie unsicher sind, macht der Widerrufslink in der Benachrichtigung den Code ungültig, und Sie können einen neuen anfordern.
+
+### Was prüft der Sicherheitscheck, und was tun bei „Dringend“?
+
+Es ist der Tab „Sicherheit“ eines Hosts. Er fasst vorhandene, rein lesende Prüfungen zusammen und bewertet jeden Punkt: ob SSH Passwörter akzeptiert, ob root sich so anmelden kann, Konten ohne Passwort, ob Firewall und Fail2ban laufen, welche Ports nach außen offen sind, ob Docker Ports an der Firewall vorbei öffnet, ausstehende Sicherheitsupdates und ob ein Neustart nötig ist.
+
+- **Dringend**: geht unbehandelt leicht schief, etwa öffentliches SSH mit Passwörtern ohne Fail2ban oder ein Datenbankport im öffentlichen Netz. Nur diese Punkte erscheinen in der Übersicht unter „Handlungsbedarf“.
+- **Empfohlen**: ein Risiko, aber weniger eilig oder vielleicht anderswo abgedeckt (ufw ist aus, der Anbieter hat aber eine Sicherheitsgruppe).
+- **Unklar**: Dem Anmeldekonto fehlen Rechte, oder das System liefert die Angabe nicht. Das heißt nicht, dass alles in Ordnung ist.
+
+Die Prüfung ändert nichts. Der Knopf neben einem Punkt führt dorthin, wo er sich beheben lässt; „Passwörter abschalten“, „root nur mit Schlüssel“ und „Konten sperren“ öffnen die Seite „Ausführen“ mit fertigem Befehl, den Sie prüfen, einreichen und wie üblich genehmigen. Stellen Sie vor dem Abschalten der Passwörter sicher, dass Sie selbst einen funktionierenden Schlüssel haben; das Panel verbindet sich mit Schlüssel oder Zertifikat und ist nicht betroffen.
+
+Die Übersicht zeigt das letzte Ergebnis: Ein Host wird nur dann neu geprüft, wenn jemand die Übersicht öffnet und sein Ergebnis älter als ein Tag ist. Eine Prüfung im Tab „Sicherheit“ aktualisiert die Übersicht sofort.
 
 ### Kann Fail2ban mich oder Hostower aussperren?
 
@@ -728,6 +750,17 @@ Jeder Kanal hat seine eigene Ruhezeit; das Telefon kann nachts also still bleibe
 
 Genehmigungen, Ausführungsergebnisse, Traffic und Sicherheitsmeldungen wie Anmeldungen sind nicht betroffen. Bei einem Neustart über das Panel gelten automatisch 15 Minuten.
 
+### Die Festplatte ist fast voll. Wie finde ich heraus, was sie füllt, und räume auf?
+
+Öffnen Sie den Tab „Datenträger“ des Hosts (die Benachrichtigung „Festplattenbelegung über 90 %“ führt direkt dorthin).
+
+- **Was Platz belegt**: Gehen Sie die Verzeichnisse Ebene für Ebene durch; ein Klick auf den Namen führt tiefer. Gemessen wird nur diese eine Partition, höchstens gut zwanzig Sekunden lang; ist ein Verzeichnis zu groß, sind die noch nicht berechneten markiert und lassen sich einzeln öffnen.
+- **Größte Dateien**: bis zu 30 Dateien über 50 MB auf dieser Partition; ein Klick auf den Namen öffnet das Verzeichnis unter „Dateien“.
+- **Kann aufgeräumt werden**: Paket-Cache, alte systemd-Logs (die neuesten 200 MB bleiben), seit 30 Tagen unberührte temporäre Dateien, verwaiste Docker-Images und der Docker-Build-Cache. Ankreuzen und einreichen; ausgeführt wird nach der Genehmigung. Mit temporären Dateien oder Docker-Punkten ist die Anfrage L2, weil Gelöschtes nicht zurückkommt.
+
+Ob sich etwas anderes löschen lässt, beurteilt das Panel nicht, und es gibt keinen Knopf „Dieses Verzeichnis löschen“. Die üblichen Verdächtigen: Ungenutzte Images löschen Sie einzeln auf der Seite „Container“; sehr große `*-json.log` unter `/var/lib/docker/containers/` sind Container-Logs. Geben Sie dem Container eine Obergrenze (`logging.options.max-size` in Compose) und erstellen Sie ihn neu, dann verschwindet auch das alte Log.
+Ist das Anmeldekonto weder root noch darf es sudo ohne Passwort, sind manche Verzeichnisse nicht lesbar und die Zahlen zu niedrig.
+
 ### Wann werden Erinnerungen zum Zertifikatsablauf gesendet?
 
 Das Panel prüft alle 12 Stunden die Zertifikate auf jedem Host und sendet je eine Erinnerung bei 14, 7, 3 und 1 verbleibenden Tagen sowie einmal nach dem Ablauf; bei einem erneuerten Zertifikat beginnt die Zählung von vorn. Es betrachtet zwei Arten von Zertifikaten:
@@ -748,6 +781,16 @@ Ein Tipp auf die Benachrichtigung öffnet die betreffende Anfrage. Sie enthält 
 - **Eine HTTPS-Adresse ist Pflicht**, das verlangen die Browser.
 - **Es kommt nichts an**: den Grund lesen, der in den Einstellungen unter dem Kanal steht. Chrome und die meisten Android-Browser leiten über den Dienst von Google weiter; ein Handy ohne Zugang zu Google empfängt nichts. Dann Telegram, Feishu, Discord oder E-Mail verwenden. Nach dem Löschen der Websitedaten oder dem Entzug der Berechtigung das Gerät erneut hinzufügen.
 - **Wer den Inhalt lesen kann**: Er wird auf dem Panel verschlüsselt, nur dieses Gerät kann ihn entschlüsseln. Der Push-Dienst dazwischen weiß nur, dass es eine Benachrichtigung gibt.
+
+### Werde ich erinnert, bevor ein Host abläuft? Wie werden die Kosten berechnet?
+
+Ja. Tragen Sie im Tab „Überblick“ eines Hosts unter „Anbieter und Kosten“ Anbieter, Ablaufdatum, Zeitraum, Preis und Verlängerungsseite ein (alles optional). Das geht auch bei Hosts aus der Konfigurationsdatei; die Datei bleibt unverändert.
+
+- **Erinnerungen**: Kanäle mit „Host läuft bald ab“ erhalten je eine Nachricht bei 30, 7, 3 und 1 Tag(en) und beim Ablauf; bei monatlicher Verlängerung ab 7 Tagen. Vorhandene Kanäle werden beim Upgrade automatisch dafür angemeldet. Dieselben Hosts erscheinen in der Übersicht unter „Handlungsbedarf“.
+- **Nach dem Verlängern**: „Verlängert“ verschiebt das Ablaufdatum um einen Zeitraum. Es ändert nur den Eintrag im Panel und bezahlt nichts. Klicken Sie auch bei automatischer Zahlung darauf, oder ändern Sie das Datum.
+- **Kosten**: Die Monatssumme steht unter der Hostliste der Übersicht, je Währung und ohne Umrechnung. Preise pro Quartal, Halbjahr und Jahr werden auf Monate verteilt; „Keine Verlängerung“ zählt nicht mit.
+
+Alles tragen Sie selbst ein: Das Panel fragt nicht beim Anbieter nach und schickt nichts an den Host. Nur der Eigentümer sieht die Angaben; maßgeblich ist das Datum des Rechners, auf dem Hostower läuft. Beim Löschen des Hosts werden sie entfernt.
 
 ### Werde ich benachrichtigt, wenn eine App ausfällt?
 
@@ -873,6 +916,16 @@ Klicken Sie im Tab „Netzwerk“ des Hosts auf der Karte „SSH-Anmeldung“ au
 - Sobald das Zertifikat verwendet wird, können Sie mit „Alten Schlüssel entfernen“ den Schlüssel aus `authorized_keys` des Hosts löschen; lassen Sie ihn stehen, wenn Sie eine Rückfallmöglichkeit möchten. Nach dem Entfernen ist der Signaturschlüssel des Panels der einzige Zugang zu diesem Host – er liegt im Datenverzeichnis, sichern Sie es.
 - Voraussetzungen: OpenSSH 8.2 oder neuer auf dem Host, ein Anmeldekonto, das root ist oder sudo ohne Passwort hat, und eine genaue Uhr. Der Host, auf dem das Panel selbst läuft, nutzt kein SSH und kann dies nicht verwenden.
 - Zum Ausschalten klicken Sie auf „Kurzlebige Zertifikate ausschalten“. Das Panel schaltet erst wirklich ab, nachdem eine Anmeldung mit dem Schlüssel gelungen ist.
+
+### Ein Dienst startet nicht. Wie sehe ich den Grund und starte ihn im Panel neu?
+
+Öffnen Sie den Tab „Dienste“ des Hosts. Fehlgeschlagene stehen oben; ein Klick auf den Namen zeigt den Grund des Beendens, den Verbrauch und die letzten 200 Logzeilen, ganz ohne Terminal.
+Starten, Stoppen, Neustarten und der Schalter für den Start beim Booten erzeugen jeweils eine Anfrage, die wie alles andere nach der Genehmigung läuft. Danach aktualisiert sich die Seite zweimal von selbst, weil manche Dienste erst ein, zwei Sekunden nach dem Start aussteigen.
+
+- **Dienste, mit denen Sie sich aussperren können**: Bei SSH, Netzwerk, Firewall, privaten Tunneln, der Container-Engine und dem Panel selbst werden vor Stopp oder Neustart die Folgen erklärt, und die Anfrage ist L2, Sie bestätigen also an Ort und Stelle Ihre Identität.
+- **„Bei Bedarf“**: Ein solcher Dienst hat keine Boot-Einstellung, weil ein anderer Dienst, ein Timer oder ein Socket ihn startet; deshalb gibt es keinen Schalter.
+- **Log leer oder unvollständig**: Um alle Logs zu lesen, braucht das Anmeldekonto sudo ohne Passwort (oder die Gruppe `systemd-journal`).
+- **Gar keine Liste**: Unterstützt wird nur systemd. Systeme mit OpenRC wie Alpine sagen das; dort hilft das Terminal.
 
 ### Wie aktualisiere ich Systempakete oder starte einen Host über das Panel neu?
 

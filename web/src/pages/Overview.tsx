@@ -10,6 +10,8 @@ import { cached, remember } from "../cache";
 import { HostForm } from "../HostForm";
 import { MaintenanceBadge, maintenanceOf } from "../Maintenance";
 import { Tip } from "../controls";
+import { monthlyCost } from "./HostBilling";
+import { AttentionCard } from "./Attention";
 import { NetCell, TrafficRanking } from "./Traffic";
 import { ts, useT } from "../i18n";
 import { OsIcon } from "../osicon";
@@ -55,6 +57,7 @@ export function Overview() {
     disk: (h) => (h.status.online ? h.status.latest?.disk : undefined),
   });
 
+  const cost = useMemo(() => monthlyCost(hosts), [hosts]);
   const online = hosts.filter((h) => h.status.online).length;
   const maint = hosts.filter(maintenanceOf).length;
   const offline = hosts.filter((h) => h.status.known && !h.status.online && !maintenanceOf(h)).length;
@@ -120,6 +123,8 @@ export function Overview() {
               </div>
             </Link>
           </div>
+
+          <AttentionCard />
 
           <SelfCard />
 
@@ -237,6 +242,7 @@ export function Overview() {
                 </table>
               </div>
             )}
+            {cost.count > 0 && <div className="host-cost">{t("每月约 {total}", { total: cost.total.join(" + ") })}<span className="muted">{t("{n} 台填了价格，按续费周期折算", { n: cost.count })}</span></div>}
           </div>
           <TrafficRanking />
         </div>

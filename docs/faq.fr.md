@@ -447,6 +447,16 @@ Les applications conteneurs de la boutique fonctionnent de la même façon : la 
 
 Dans la liste « Images » de la page Conteneurs, chaque image est marquée « Utilisée » (suivie des conteneurs qui l'utilisent, en cours ou arrêtés) ou « Inutilisée ». Cliquez sur « Sélectionner les inutilisées », ou filtrez sur « Inutilisée » et cochez une à une, puis cliquez sur « Supprimer » : les images choisies forment une seule commande `docker rmi`, soumise comme une seule demande et exécutée seulement après approbation. Les images utilisées ne peuvent pas être cochées et leur bouton de suppression est désactivé ; supprimez d'abord les conteneurs qui les utilisent. Même en cas d'erreur d'appréciation, Docker refuse lui-même de supprimer une image encore référencée par un conteneur.
 
+### Puis-je supprimer des volumes ? Lesquels sont inutilisés ?
+
+« Volumes », en bas de la page « Conteneurs », liste chaque volume de l'hôte : sa taille, les conteneurs qui l'utilisent et sa date de création. Les volumes des applications installées depuis le catalogue portent le nom de l'application.
+Ceux qu'aucun conteneur n'utilise peuvent être supprimés, plusieurs à la fois. Les données sont perdues pour de bon : la demande est donc de niveau L2 et exige de saisir le nom de l'hôte.
+
+- Les conteneurs en marche comme arrêtés comptent : arrêter un conteneur ne libère pas son volume.
+- Les volumes d'une application encore installée ne se suppriment pas ici ; pour tout enlever, choisissez « Désinstaller et supprimer les données » sur la page « Applications ». « Reste de l'application désinstallée … » signale des données gardées à la désinstallation ; une application réinstallée sous le même nom les reprend.
+- Les « volumes anonymes », au nom fait d'une longue suite de lettres et de chiffres, sont créés quand un conteneur n'en nomme aucun et restent souvent après sa suppression. Vérifiez qu'ils ne contiennent rien d'utile.
+- Docker calcule les tailles à la demande. Avec beaucoup de volumes ou de très gros, il peut ne pas finir et « — » s'affiche ; la taille des volumes réseau est inconnue aussi.
+
 ### Comment sauvegarder les données d'une application et les restaurer en cas de problème ?
 
 Dans « Applications → Installées », le menu « plus » d'une application en conteneur propose « Sauvegarde et restauration ».
@@ -580,6 +590,18 @@ L’Authelia du catalogue n’envoie pas d’e-mail : les notifications qui part
 3. La chaîne entre les deux lignes de tirets est le code ; saisissez-la sur la page. Il ne sert qu’une fois et expire au bout de quelques minutes ; si vous en renvoyez un, lisez le bloc le plus récent en fin de fichier.
 
 Le conteneur écrit ce fichier en tant que root et seul root peut le lire : l’onglet Fichiers de l’hôte ne peut donc pas l’ouvrir, utilisez la commande ci-dessus. En cas de doute, le lien de révocation de la notification annule le code, et vous pouvez en demander un nouveau.
+
+### Que vérifie le contrôle de sécurité, et que faire des points « Urgent » ?
+
+C'est l'onglet « Sécurité » d'un hôte. Il réunit des contrôles existants, en lecture seule, et conclut point par point : SSH accepte-t-il les mots de passe, root peut-il se connecter ainsi, comptes sans mot de passe, pare-feu et Fail2ban actifs ou non, ports ouverts sur l'extérieur, ports que Docker expose en contournant le pare-feu, mises à jour de sécurité en attente, redémarrage nécessaire.
+
+- **Urgent** : risque réel si rien n'est fait, par exemple un SSH public qui accepte les mots de passe sans Fail2ban, ou un port de base de données ouvert à tous. Seuls ces points apparaissent sous « À traiter » dans la vue d'ensemble.
+- **À corriger** : un risque moins pressant, ou peut-être déjà couvert ailleurs (ufw inactif, mais groupe de sécurité chez l'hébergeur).
+- **Inconnu** : droits insuffisants du compte de connexion, ou information absente du système. Cela ne veut pas dire que tout va bien.
+
+Le contrôle ne modifie rien. Le bouton à côté d'un point mène là où il se règle ; « Désactiver les mots de passe », « root par clé seulement » et « Verrouiller ces comptes » ouvrent la page « Exécuter » avec la commande déjà saisie, à relire, soumettre et faire approuver comme d'habitude. Avant de désactiver les mots de passe, vérifiez que vous avez vous-même une clé qui fonctionne ; le panneau se connecte par clé ou certificat et n'est pas concerné.
+
+La vue d'ensemble reprend le dernier résultat : un hôte n'est revérifié que si quelqu'un ouvre cette page et que son résultat a plus d'un jour. Une vérification depuis l'onglet « Sécurité » la met à jour aussitôt.
 
 ### Fail2ban peut-il me bannir, moi ou Hostower ?
 
@@ -728,6 +750,17 @@ Ouvrez la page de l'hôte et, dans la ligne « Notifications » de la carte « M
 
 Les approbations, les résultats d'exécution, le trafic et les notifications de sécurité comme les connexions ne sont pas concernés. Un redémarrage lancé depuis le panneau donne automatiquement 15 minutes.
 
+### Le disque est presque plein. Comment trouver ce qui le remplit et faire le ménage ?
+
+Ouvrez l'onglet « Disque » de cet hôte (la notification « Utilisation du disque au-dessus de 90 % » y mène directement).
+
+- **Ce qui prend de la place** : parcourez les dossiers niveau par niveau ; cliquez sur un nom pour descendre. Seule cette partition est mesurée, pendant une vingtaine de secondes au plus ; si un dossier est trop gros, ceux qui ne sont pas encore calculés sont signalés et s'ouvrent séparément.
+- **Plus gros fichiers** : jusqu'à 30 fichiers de plus de 50 Mo sur cette partition ; cliquez sur un nom pour ouvrir son dossier dans « Fichiers ».
+- **À nettoyer sans risque** : le cache des paquets, les anciens journaux systemd (les 200 derniers Mo restent), les fichiers temporaires inutilisés depuis 30 jours, les images Docker orphelines et le cache de build Docker. Cochez, soumettez ; l'exécution suit l'approbation. Avec des fichiers temporaires ou des éléments Docker, la demande est de niveau L2, car ce qui est supprimé ne revient pas.
+
+Le panneau ne juge pas si autre chose peut être supprimé, et il n'y a pas de bouton « supprimer ce dossier ». Pour les coupables habituels : supprimez une à une les images inutilisées sur la page « Conteneurs » ; les très gros `*-json.log` sous `/var/lib/docker/containers/` sont des journaux de conteneurs, donnez au conteneur une taille maximale de journal (`logging.options.max-size` dans compose) et recréez-le, l'ancien journal disparaît avec.
+Si le compte de connexion n'est ni root ni autorisé à utiliser sudo sans mot de passe, certains dossiers sont illisibles et les chiffres trop bas.
+
 ### Quand les rappels d'expiration de certificat sont-ils envoyés ?
 
 Le panneau vérifie les certificats de chaque hôte toutes les 12 heures et envoie un rappel à 14, 7, 3 et 1 jour(s) de l'échéance, puis une fois après l'expiration ; un certificat renouvelé repart de zéro. Deux types de certificats sont examinés :
@@ -748,6 +781,16 @@ Toucher une notification ouvre la demande concernée. Elle ne contient qu’un r
 - **Une adresse HTTPS est obligatoire**, les navigateurs l’imposent.
 - **Rien n’arrive** : lisez la raison affichée sous le canal dans les paramètres. Chrome et la plupart des navigateurs Android passent par le service de Google ; un téléphone qui ne peut pas le joindre ne reçoit rien. Utilisez alors Telegram, Feishu, Discord ou l’e-mail. Après avoir effacé les données du site ou retiré l’autorisation, ajoutez de nouveau l’appareil.
 - **Qui peut lire le contenu** : il est chiffré sur le panneau et seul cet appareil peut le déchiffrer. Le service push intermédiaire sait seulement qu’il y a une notification.
+
+### Peut-on être prévenu avant l'expiration d'un hôte ? Comment le coût est-il calculé ?
+
+Oui. Dans l'onglet « Résumé » d'un hôte, renseignez « Fournisseur et coût » : fournisseur, date d'expiration, périodicité, prix et page de renouvellement (tout est facultatif). Cela vaut aussi pour les hôtes déclarés dans le fichier de configuration, qui n'est pas modifié.
+
+- **Rappels** : les canaux abonnés à « Hôte bientôt expiré » reçoivent un message à 30, 7, 3 et 1 jour(s), puis à l'expiration ; à partir de 7 jours pour un renouvellement mensuel. Les canaux existants sont abonnés automatiquement lors de la mise à niveau. Ces hôtes apparaissent aussi sous « À traiter » dans la vue d'ensemble.
+- **Après le renouvellement** : cliquez sur « Renouvelé » pour repousser la date d'une période. Seule la fiche du panneau change, aucun paiement n'est effectué. Faites-le aussi en cas de paiement automatique, ou modifiez la date.
+- **Coût** : le total mensuel figure sous la liste des hôtes de la vue d'ensemble, par devise et sans conversion. Les prix trimestriels, semestriels et annuels sont ramenés au mois ; « Sans renouvellement » n'est pas compté.
+
+Vous saisissez tout vous-même : le panneau n'interroge pas le fournisseur et n'envoie rien à l'hôte. Seul le propriétaire voit ces données, et les dates suivent l'horloge de la machine où tourne Hostower. Supprimer l'hôte les efface.
 
 ### Serai-je prévenu si une application tombe ?
 
@@ -873,6 +916,16 @@ Dans l'onglet Réseau de l'hôte, cliquez sur « Activer les certificats de cour
 - Une fois le certificat utilisé, vous pouvez cliquer sur « Retirer l'ancienne clé » pour la supprimer du fichier `authorized_keys` de l'hôte ; laissez-la si vous voulez une solution de repli. Après le retrait, la clé de signature du panneau est le seul moyen de se connecter à cet hôte : elle se trouve dans le répertoire de données, pensez à le sauvegarder.
 - Prérequis : OpenSSH 8.2 ou plus récent sur l'hôte, un compte de connexion root ou disposant de sudo sans mot de passe, et une horloge exacte. L'hôte sur lequel tourne le panneau ne passe pas par SSH et ne peut pas l'utiliser.
 - Pour désactiver, cliquez sur « Désactiver les certificats de courte durée ». Le panneau ne désactive réellement qu'après une connexion réussie avec la clé.
+
+### Un service ne démarre pas. Comment voir pourquoi et le redémarrer depuis le panneau ?
+
+Ouvrez l'onglet « Services » de cet hôte. Les services en échec viennent en premier ; cliquez sur un nom pour voir la cause de l'arrêt, sa consommation et les 200 dernières lignes de son journal, sans ouvrir de terminal.
+Démarrer, arrêter, redémarrer et le réglage au démarrage créent chacun une demande, exécutée une fois approuvée, comme tout le reste. La page s'actualise ensuite deux fois d'elle-même, car certains services ne s'arrêtent qu'une ou deux secondes après leur démarrage.
+
+- **Services qui peuvent vous enfermer dehors** : pour SSH, le réseau, le pare-feu, les tunnels privés, le moteur de conteneurs et le panneau lui-même, l'arrêt ou le redémarrage explique d'abord les conséquences, et la demande est de niveau L2 : vous confirmez votre identité sur place.
+- **« À la demande »** : un tel service n'a pas de réglage au démarrage, car un autre service, une minuterie ou un socket le lance ; il n'y a donc pas d'interrupteur.
+- **Journal vide ou incomplet** : le compte de connexion doit avoir sudo sans mot de passe (ou appartenir au groupe `systemd-journal`) pour lire tous les journaux.
+- **Aucune liste** : seul systemd est pris en charge. Les systèmes qui utilisent OpenRC, comme Alpine, l'indiquent ; passez alors par le terminal.
 
 ### Comment mettre à jour les paquets système ou redémarrer un hôte depuis le panneau ?
 

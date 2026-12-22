@@ -36,6 +36,14 @@ export interface Host {
   lines?: AlertLines;
   /** 有值表示正在维护：到 until 为止不发它的离线、资源、应用、证书、站点通知。auto 是经面板重启时自动设的。 */
   maintenance?: Maintenance;
+  /** 服务商、到期日和费用；没填过（或不是所有者）就没有。 */
+  billing?: Billing;
+}
+
+/** days 是离到期还有几天（过期是负数）；soon 是该提醒了。 */
+export interface Billing {
+  provider: string; expires: string; cycle: "month" | "quarter" | "half" | "year" | "none"; price: string; currency: string; note: string; url: string;
+  days?: number; soon?: boolean;
 }
 
 export interface Group { name: string; selector?: string; hosts?: string[]; members: string[] }
@@ -63,6 +71,20 @@ export interface HostMaint {
   user: string; root: boolean; sudo: boolean; docker: boolean; inGroup: boolean; hostname: string; resolves: boolean;
   reboot: boolean; rebootPkgs?: string[]; pm?: "apt" | "dnf"; lists?: number; upgrades: { name: string; version?: string; security?: boolean }[]; security: number;
 }
+export type HostServiceAction = "start" | "stop" | "restart" | "enable" | "disable";
+export interface HostService {
+  unit: string; description?: string; state: "failed" | "restarting" | "running" | "starting" | "stopping" | "exited" | "stopped";
+  boot: "on" | "off" | "static" | "masked"; by?: string; memory?: number; since?: number;
+  /** 停掉它会有特别后果的分类（见 internal/hostsvc 的 Guard）。 */
+  guard?: "panel" | "ssh" | "network" | "tunnel" | "firewall" | "docker" | "base" | "proxy";
+}
+export interface HostServiceDetail extends HostService { pid?: number; cpuSec?: number; tasks?: number; restarts?: number; exitCode?: number; result?: string; path?: string; logs: string }
+export interface HostServices { list: { user: string; root: boolean; sudo: boolean; systemd: boolean; init?: string; services: HostService[] }; panelInDocker: boolean }
+/** 一个目录里每个子目录占多少。pending：限定的时间里没算到；mount：另一个文件系统，没算进来。 */
+export interface DiskUsage { path: string; root: boolean; sudo: boolean; missing?: boolean; totalKB: number; filesKB: number; dirs: { name: string; kb: number; pending?: boolean; mount?: boolean }[]; more?: number; partial?: boolean; denied?: boolean }
+export interface DiskFiles { files: { path: string; bytes: number; mtime: number }[]; partial?: boolean; denied?: boolean }
+export interface DiskCleanItem { key: "apt" | "dnf" | "journal" | "tmp" | "images" | "build"; bytes: number; count?: number }
+export interface DiskClean { user: string; root: boolean; sudo: boolean; items: DiskCleanItem[]; unused?: number }
 export interface DockerStatus { docker: boolean; compose: boolean; root: boolean; sudo: boolean; user?: string; inGroup: boolean; distro?: string; os?: string }
 
 /** 主机的档位：AI 发起的请求按它放行。 */
@@ -272,7 +294,9 @@ export interface ContainerDetail {
   env: { key: string; value: string; masked: boolean; fromImage: boolean }[];
   networks: { name: string; ip?: string; aliases?: string[] }[];
 }
-export interface ContainerAction { host: string; action: string; name?: string; image?: string; images?: string[]; registry?: string; upload?: string; deploy?: DeployBody }
+export interface ContainerAction { host: string; action: string; name?: string; image?: string; images?: string[]; volumes?: string[]; registry?: string; upload?: string; deploy?: DeployBody }
+/** 数据卷。app：installed 是还装着的应用的，removed 是应用卸载后留下的；project 是 Compose 项目（应用的实例名）。 */
+export interface Volume { name: string; anonymous?: boolean; driver: string; device?: string; created?: number; project?: string; app?: "installed" | "removed"; usedBy: { name: string; running: boolean }[] }
 export interface UploadInfo { id: string; name: string; size: number; sha256: string }
 export interface PanelField { key: string; env: string; stored: string; effective: string; fromEnv: boolean }
 export interface PanelView {
@@ -306,6 +330,8 @@ export const api = {
   /** 用 root 接入新主机：密码或私钥只用这一次，不保存。返回等批准的接入请求。 */
   onboardHost: (b: Omit<HostBody, "credential"> & OneTimeLogin) => call<{ requests: Req[] }>("POST", "/hosts/onboard", b),
   updateHost: (b: HostBody) => call("PUT", "/hosts/" + encodeURIComponent(b.name), b),
+  saveHostBilling: (name: string, b: Billing) => call("PUT", `/hosts/${encodeURIComponent(name)}/billing`, { provider: b.provider, expires: b.expires, cycle: b.cycle, price: b.price, currency: b.currency, note: b.note, url: b.url }),
+  renewHost: (name: string, expires: string) => call<{ expires: string }>("POST", `/hosts/${encodeURIComponent(name)}/billing/renew`, { expires }),
   deleteHost: (name: string) => call("DELETE", "/hosts/" + encodeURIComponent(name)),
   select: (selector: string) => call<{ hosts: string[] }>("GET", "/select" + q({ selector })),
   classify: (b: SubmitBody) => call<Preview>("POST", "/classify", b),
@@ -340,6 +366,13 @@ export const api = {
   dockerGroup: (name: string) => call<Req>("POST", `/hosts/${encodeURIComponent(name)}/docker/group`, {}),
   hostMaint: (name: string) => call<HostMaint>("GET", `/hosts/${encodeURIComponent(name)}/maint`),
   hostMaintAction: (name: string, action: HostMaintAction) => call<Req>("POST", `/hosts/${encodeURIComponent(name)}/maint`, { action }),
+  hostDisk: (name: string, path: string) => call<DiskUsage>("GET", `/hosts/${encodeURIComponent(name)}/disk` + q({ path })),
+  hostDiskFiles: (name: string, path: string) => call<DiskFiles>("GET", `/hosts/${encodeURIComponent(name)}/disk/files` + q({ path })),
+  hostDiskClean: (name: string) => call<DiskClean>("GET", `/hosts/${encodeURIComponent(name)}/disk/clean`),
+  hostDiskCleanRun: (name: string, items: string[]) => call<Req>("POST", `/hosts/${encodeURIComponent(name)}/disk/clean`, { items }),
+  hostServices: (name: string) => call<HostServices>("GET", `/hosts/${encodeURIComponent(name)}/services`),
+  hostService: (name: string, unit: string) => call<HostServiceDetail>("GET", `/hosts/${encodeURIComponent(name)}/services/detail` + q({ unit })),
+  hostServiceAction: (name: string, unit: string, action: HostServiceAction) => call<Req>("POST", `/hosts/${encodeURIComponent(name)}/services`, { unit, action }),
   hostReconnect: (name: string) => call<{ ok: boolean }>("POST", `/hosts/${encodeURIComponent(name)}/reconnect`, {}),
   searchFiles: (host: string, path: string, word: string) => call<{ paths: string[]; truncated: boolean }>("GET", "/files/search" + q({ host, path, q: word })),
   downloadURL: (host: string, path: string) => "/api/v1/files/download" + q({ host, path }),
@@ -402,6 +435,8 @@ export const api = {
   containerInspect: (host: string, name: string) => call<ContainerDetail>("GET", "/containers/inspect" + q({ host, name })),
   containerLogs: (host: string, name: string) => call<{ logs: string }>("GET", "/containers/logs" + q({ host, name })),
   containerUpdates: (host: string) => call<{ containers: Record<string, ImageNews> }>("GET", "/containers/updates" + q({ host })),
+  volumes: (host: string) => call<{ volumes: Volume[] }>("GET", "/containers/volumes" + q({ host })),
+  volumeSizes: (host: string) => call<{ sizes: Record<string, number> }>("GET", "/containers/volumes" + q({ host, sizes: "1" })),
   containerAction: (b: ContainerAction) => call<Req>("POST", "/containers/action", b),
   apps: () => call<{ apps: AppItem[]; categories: string[] }>("GET", "/apps"),
   appsInstalled: (hosts: string[]) => call<{ hosts: HostApps[] }>("GET", "/apps/installed" + q({ hosts: hosts.join(",") })),
@@ -418,6 +453,8 @@ export const api = {
   hostTools: (name: string) => call<HostTools>("GET", `/hosts/${encodeURIComponent(name)}/tools`),
   appInstall: (b: AppInstallBody) => call<AppPlanResult>("POST", "/apps/install", b),
   appAction: (b: AppActionBody) => call<AppPlanResult>("POST", "/apps/action", b),
+  hostCheckup: (host: string) => call<Checkup>("GET", `/hosts/${encodeURIComponent(host)}/checkup`),
+  checkups: () => call<CheckupAlerts>("GET", "/checkups"),
   hostLogins: (host: string) => call<HostLogins>("GET", `/hosts/${encodeURIComponent(host)}/logins`),
   hostNetwork: (host: string) => call<NetworkView>("GET", `/hosts/${encodeURIComponent(host)}/network`),
   setSiteCheck: (host: string, address: string, on: boolean) => call("PUT", `/hosts/${encodeURIComponent(host)}/site-check`, { address, on }),
@@ -807,6 +844,11 @@ export interface WGBody {
 }
 export interface LineTarget { via: "ipv4" | "ipv6" | "tunnel"; addr: string }
 export interface MetricsTokenView { enabled: boolean; endpoint: string; createdAt?: string; createdBy?: string; token?: string }
+/** 安全体检的一项：why 是结论的代号，文字在 pages/HostCheckup.tsx；fix 是能解决它的命令（带到“执行”页）。 */
+export interface CheckItem { key: string; level: "crit" | "warn" | "unknown" | "ok"; why: string; args?: Record<string, string>; fix?: string }
+export interface Checkup { items: CheckItem[]; at: number }
+/** 有要紧项的主机；checking 表示后台还在查。 */
+export interface CheckupAlerts { hosts: { host: string; items: CheckItem[] }[]; checking: boolean }
 export interface HostLogins {
   sessions: { user: string; tty: string; from: string; at: string; panel?: boolean }[];
   recent: { user: string; tty: string; from: string; at: string; still?: boolean; panel?: boolean; /** 这个来源最近 7 天才第一次出现。 */ new?: boolean }[];

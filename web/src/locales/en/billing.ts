@@ -1,0 +1,33 @@
+// 主机的服务商、到期日和费用
+const dict: Record<string, string> = {
+  "每月": "Monthly",
+  "每季度": "Quarterly",
+  "每半年": "Every 6 months",
+  "每年": "Yearly",
+  "不续费": "Not renewing",
+  "已经过期 {n} 天（{date}）": "Expired {n} day(s) ago ({date})",
+  "今天到期（{date}）": "Expires today ({date})",
+  "还有 {n} 天到期（{date}）": "Expires in {n} day(s) ({date})",
+  "到期日改成了 {date}": "Expiry date is now {date}",
+  "服务商和费用": "Provider and cost",
+  "把到期日往后推一个周期。只改这里的记录，不会替你付款": "Moves the expiry date forward by one period. This only updates the record here; it does not pay for you",
+  "已续费": "Renewed",
+  "填写": "Fill in",
+  "记下在哪家买的、什么时候到期、多少钱，快到期时会提醒你。": "Note where you bought it, when it expires and what it costs, and get a reminder before it runs out.",
+  "服务商": "Provider",
+  "到期日": "Expiry date",
+  "续费": "Renewal",
+  "续费页面": "Renewal page",
+  "{host} 的服务商和费用": "Provider and cost of {host}",
+  "续费周期": "Renewal period",
+  "价格": "Price",
+  "每次续费的价格": "Price per renewal",
+  "每月约 {total}": "About {total} per month",
+  "{n} 台填了价格，按续费周期折算": "{n} host(s) with a price, averaged over their renewal period",
+  "修改服务商和费用": "Changed provider and cost",
+  "主机已续费": "Host renewed",
+  "主机快到期": "Host expiring soon",
+  "按主机资料里填的到期日，剩 30、7、3、1 天和过期时各提醒一次；按月续费的从 7 天开始": "Based on the expiry date you filled in: one reminder at 30, 7, 3 and 1 day(s) left and one when it expires; hosts renewed monthly start at 7 days",
+};
+
+export default dict;
