@@ -720,6 +720,16 @@ Caddy und certbot erneuern normalerweise etwa 30 Tage vor dem Ablauf. Eine Erinn
 
 Erinnerungen gehen an Kanäle, die „Zertifikat läuft bald ab“ abonniert haben. Bestehende Kanäle erhalten das Häkchen beim Upgrade automatisch; ohne abonnierten Kanal findet keine Prüfung statt.
 
+### Kann mich mein Handy sofort informieren, wenn eine Anfrage auf Genehmigung wartet?
+
+Ja. Hostower auf dem Handy oder Rechner öffnen, der die Benachrichtigungen bekommen soll, unter „Einstellungen → Benachrichtigungen & Bot → Kanal hinzufügen“ „Dieses Gerät“ wählen, „Push einschalten“ antippen und die Frage des Browsers mit Zulassen beantworten. Danach erscheint eine Testbenachrichtigung; ist sie zu sehen, funktioniert es.
+Ein Tipp auf die Benachrichtigung öffnet die betreffende Anfrage. Sie enthält nur eine Zusammenfassung, genehmigt wird weiterhin auf der Seite. Für mehrere Geräte jedes einmal auf dem Gerät selbst hinzufügen.
+
+- **iPhone und iPad**: zuerst in Safari „Teilen → Zum Home-Bildschirm“ antippen, dann Hostower vom Home-Bildschirm öffnen und dort hinzufügen (iOS 16.4 oder neuer). Hostower auf dem Home-Bildschirm ist von Safari getrennt, beim ersten Mal ist eine neue Anmeldung nötig.
+- **Eine HTTPS-Adresse ist Pflicht**, das verlangen die Browser.
+- **Es kommt nichts an**: den Grund lesen, der in den Einstellungen unter dem Kanal steht. Chrome und die meisten Android-Browser leiten über den Dienst von Google weiter; ein Handy ohne Zugang zu Google empfängt nichts. Dann Telegram, Feishu, Discord oder E-Mail verwenden. Nach dem Löschen der Websitedaten oder dem Entzug der Berechtigung das Gerät erneut hinzufügen.
+- **Wer den Inhalt lesen kann**: Er wird auf dem Panel verschlüsselt, nur dieses Gerät kann ihn entschlüsseln. Der Push-Dienst dazwischen weiß nur, dass es eine Benachrichtigung gibt.
+
 ### Werde ich benachrichtigt, wenn eine App ausfällt?
 
 Ja. Alle 5 Minuten prüft das Panel die aus dem App-Katalog installierten Container-Apps auf jedem Host und meldet „App gestört“, wenn ein Container abgestürzt ist (Exit-Code weder 0 noch 137/143 vom Stoppen), ständig neu startet, seinen eigenen Health-Check nicht besteht oder ganz fehlt.

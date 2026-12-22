@@ -18,6 +18,19 @@ func (s *Server) notifyList(w http.ResponseWriter, r *http.Request) {
 		"defaults": notify.DefaultEvents(), "available": s.Secrets.Available()})
 }
 
+// notifyPushKey 给出浏览器打开推送时要的公钥（面板的签名密钥第一次用到时生成）。
+func (s *Server) notifyPushKey(w http.ResponseWriter, r *http.Request) {
+	if !ownerOnly(w, r) {
+		return
+	}
+	key, err := s.Notify.PushKey()
+	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]any{"key": key})
+}
+
 func (s *Server) notifySave(w http.ResponseWriter, r *http.Request) {
 	if !ownerOnly(w, r) {
 		return

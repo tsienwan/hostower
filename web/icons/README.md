@@ -5,6 +5,8 @@
 - `web/public/touch-icon-512.png`：页面里声明的主屏幕图标；`web/public/apple-touch-icon.png` 内容一样，是没读到声明时 Safari 去根目录找的兜底。
 - `web/public/favicon-32.png`、`favicon-192.png`、`favicon.ico`：给不认 SVG 的浏览器用的网站图标。
 
+`push-badge.svg` 是安卓通知栏里小图标的原稿（单色剪影），渲染成 96×96、透明底的 `web/public/push-badge.png`。
+
 `web/public/favicon.svg` 是另一份手写的矢量图标（没有底板、跟着深浅模式变色），图形和原稿一致。
 
 生成方法：

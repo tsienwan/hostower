@@ -66,7 +66,7 @@ const dict: Record<string, string> = {
   "删除通知渠道“{name}”？保存的令牌或密码也会一起删掉。": "Supprimer le canal de notification « {name} » ? Son jeton ou mot de passe enregistré sera également supprimé.",
   "已删除": "Supprimé",
   "通知": "Notifications",
-  "把需要你知道的事推送到 Telegram、飞书、Discord 或邮箱": "Recevez ce que vous devez savoir sur Telegram, Feishu, Discord ou par e-mail",
+  "把需要你知道的事推送到手机、Telegram、飞书、Discord 或邮箱": "Recevez ce que vous devez savoir sur votre téléphone, Telegram, Feishu, Discord ou par e-mail",
   "添加渠道": "Ajouter un canal",
   "没有配置主密钥，不能保存令牌和密码，通知渠道暂时用不了。": "Aucune clé maîtresse n'est configurée : les jetons et mots de passe ne peuvent pas être enregistrés et les canaux de notification sont indisponibles.",
   "还没有通知渠道。添加一个之后，审批待办、执行失败、主机离线这些事会推送给你。": "Aucun canal de notification pour l'instant. Ajoutez-en un pour être averti des approbations en attente, des exécutions échouées, des hôtes hors ligne, etc.",

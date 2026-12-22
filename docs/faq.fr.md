@@ -720,6 +720,16 @@ Caddy et certbot renouvellent normalement environ 30 jours avant l'échéance ; 
 
 Les rappels sont envoyés aux canaux abonnés à « Certificat bientôt expiré ». Les canaux existants sont cochés automatiquement lors de la mise à jour ; si aucun canal n'est abonné, la vérification n'a pas lieu.
 
+### Mon téléphone peut-il me prévenir dès qu’une demande attend une approbation ?
+
+Oui. Sur le téléphone ou l’ordinateur qui doit recevoir les notifications, ouvrez Hostower, allez dans « Paramètres → Notifications et bot → Ajouter un canal », choisissez « Cet appareil », touchez « Activer les notifications » et autorisez-les quand le navigateur le demande. Une notification de test s’affiche ensuite : si vous la voyez, tout fonctionne.
+Toucher une notification ouvre la demande concernée. Elle ne contient qu’un résumé ; l’approbation se fait toujours sur la page. Pour plusieurs appareils, ajoutez chacun depuis l’appareil lui-même.
+
+- **iPhone et iPad** : dans Safari, touchez d’abord « Partager → Sur l’écran d’accueil », puis ouvrez Hostower depuis l’écran d’accueil et ajoutez-y le canal (iOS 16.4 ou plus récent). Hostower sur l’écran d’accueil est séparé de Safari : il faut se reconnecter la première fois.
+- **Une adresse HTTPS est obligatoire**, les navigateurs l’imposent.
+- **Rien n’arrive** : lisez la raison affichée sous le canal dans les paramètres. Chrome et la plupart des navigateurs Android passent par le service de Google ; un téléphone qui ne peut pas le joindre ne reçoit rien. Utilisez alors Telegram, Feishu, Discord ou l’e-mail. Après avoir effacé les données du site ou retiré l’autorisation, ajoutez de nouveau l’appareil.
+- **Qui peut lire le contenu** : il est chiffré sur le panneau et seul cet appareil peut le déchiffrer. Le service push intermédiaire sait seulement qu’il y a une notification.
+
 ### Serai-je prévenu si une application tombe ?
 
 Oui. Toutes les 5 minutes, le panneau examine les applications conteneurisées installées depuis le catalogue sur chaque hôte et envoie « Application en panne » quand un conteneur a planté (code de sortie autre que 0, ou 137/143 lors d'un arrêt), redémarre en boucle, échoue à son propre contrôle de santé ou a complètement disparu.

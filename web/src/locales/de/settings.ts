@@ -66,7 +66,7 @@ const dict: Record<string, string> = {
   "删除通知渠道“{name}”？保存的令牌或密码也会一起删掉。": "Benachrichtigungskanal „{name}“ löschen? Das gespeicherte Token bzw. Passwort wird mitgelöscht.",
   "已删除": "Gelöscht",
   "通知": "Benachrichtigungen",
-  "把需要你知道的事推送到 Telegram、飞书、Discord 或邮箱": "Wichtiges per Telegram, Feishu, Discord oder E-Mail zustellen",
+  "把需要你知道的事推送到手机、Telegram、飞书、Discord 或邮箱": "Wichtiges aufs Handy, per Telegram, Feishu, Discord oder E-Mail zustellen",
   "添加渠道": "Kanal hinzufügen",
   "没有配置主密钥，不能保存令牌和密码，通知渠道暂时用不了。": "Es ist kein Hauptschlüssel konfiguriert; Tokens und Passwörter können nicht gespeichert werden, daher sind Benachrichtigungskanäle nicht verfügbar.",
   "还没有通知渠道。添加一个之后，审批待办、执行失败、主机离线这些事会推送给你。": "Noch keine Benachrichtigungskanäle. Fügen Sie einen hinzu, um über ausstehende Genehmigungen, fehlgeschlagene Ausführungen, Offline-Hosts und mehr informiert zu werden.",

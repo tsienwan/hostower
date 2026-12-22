@@ -720,6 +720,16 @@ Caddy and certbot normally renew about 30 days before expiry, so a reminder usua
 
 Reminders go to channels subscribed to "Certificate expiring". Existing channels get it ticked on upgrade; when no channel subscribes, the check does not run.
 
+### Can my phone alert me right away when a request needs approval?
+
+Yes. On the phone or computer that should receive notifications, open Hostower, go to "Settings → Notifications & bot → Add channel", choose "This device", tap "Turn on push" and allow notifications when the browser asks. A test notification appears next; seeing it means it works.
+Tapping a notification opens the request it is about. It only contains a summary; approving still happens on the page. To receive them on several devices, add each device once from that device.
+
+- **iPhone and iPad**: first tap "Share → Add to Home Screen" in Safari, then open Hostower from the Home Screen and add the channel there (iOS 16.4 or later). Hostower on the Home Screen is separate from Safari, so you sign in again the first time.
+- **An HTTPS address is required**; browsers insist on it.
+- **Nothing arrives**: read the reason shown under the channel in Settings. Chrome and most Android browsers relay through Google's service, so a phone that cannot reach Google receives nothing; use Telegram, Feishu, Discord or email instead. After clearing site data or turning notifications off, add the device again.
+- **Who can read it**: the content is encrypted on the panel and only that device can decrypt it. The push service in between only knows that there is a notification.
+
 ### Will I be notified when an app goes down?
 
 Yes. Every 5 minutes the panel looks at the container apps installed from the app catalog on each host and sends "App not healthy" when a container crashed (exit code other than 0, or 137/143 from being stopped), keeps restarting, fails its own health check, or is gone entirely.

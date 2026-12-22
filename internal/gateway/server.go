@@ -321,6 +321,7 @@ func (s *Server) Handler() http.Handler {
 	priv("POST /api/v1/system/update/check", s.updateCheck)
 	priv("POST /api/v1/system/update/apply", s.updateApply)
 	priv("GET /api/v1/notify", s.notifyList)
+	priv("GET /api/v1/notify/webpush", s.notifyPushKey)
 	priv("POST /api/v1/notify", s.notifySave)
 	priv("PUT /api/v1/notify/{id}", s.notifySave)
 	priv("DELETE /api/v1/notify/{id}", s.notifyDelete)

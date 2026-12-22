@@ -1,4 +1,4 @@
-// Package notify 把 Hostower 里发生的事推送到外面：Telegram 机器人、飞书机器人、Discord、邮件。
+// Package notify 把 Hostower 里发生的事推送到外面：手机和浏览器（Web Push）、Telegram 机器人、飞书机器人、Discord、邮件。
 //
 // 它在内核之外，只是一个“听众”：从内核的事件流里听请求和主机状态的变化，从审计的外部副本接口里听安全相关的记录。
 // 它不能发起任何操作，也不能批准任何请求——通知里只有一个回到页面的链接。发送失败只记日志，绝不影响内核。
@@ -31,7 +31,7 @@ import (
 type Channel struct {
 	ID      string   `json:"id"`
 	Name    string   `json:"name"`
-	Kind    string   `json:"kind"` // telegram | feishu | discord | email
+	Kind    string   `json:"kind"` // webpush | telegram | feishu | discord | email
 	Enabled bool     `json:"enabled"`
 	Lang    string   `json:"lang"` // 语言代码，见 web/src/locales/languages.json
 	Events  []string `json:"events"`
@@ -39,6 +39,7 @@ type Channel struct {
 	Hosts    []string      `json:"hosts,omitempty"`
 	Telegram *TelegramConf `json:"telegram,omitempty"`
 	Email    *EmailConf    `json:"email,omitempty"`
+	WebPush  *WebPushConf  `json:"webpush,omitempty"`
 	// HasSecret 报告凭据存储里有没有这个渠道的令牌、地址或密码。
 	HasSecret bool `json:"hasSecret"`
 }
@@ -64,6 +65,10 @@ type Secret struct {
 	Webhook  string `json:"webhook,omitempty"`  // 飞书、Discord 的 Webhook 地址（地址本身就是凭据）
 	Sign     string `json:"sign,omitempty"`     // 飞书的签名密钥（可选）
 	Password string `json:"password,omitempty"` // 邮箱密码或授权码
+	// 浏览器的推送地址和它的加密密钥（地址本身就是凭据）。
+	Endpoint string `json:"endpoint,omitempty"`
+	P256dh   string `json:"p256dh,omitempty"`
+	Auth     string `json:"auth,omitempty"`
 }
 
 // Status 是一个渠道最近的发送情况（只在内存里）。
@@ -88,7 +93,8 @@ type Hub struct {
 	sent     map[string][]time.Time // 渠道 → 最近一分钟的发送时间（限流）
 	recent   map[string]time.Time   // 最近发过的通知（去重）
 
-	queue chan Message
+	queue   chan Message
+	vapidMu sync.Mutex // 生成推送签名密钥时用，免得同时生成两把
 
 	// 状态跟踪
 	reqState  map[string]kernel.State
@@ -192,6 +198,10 @@ func (h *Hub) Save(c Channel, sec Secret) (*Channel, error) {
 	h.mu.Lock()
 	var cur *Channel
 	for _, x := range h.channels {
+		// 同一台设备重新打开推送：改原来的那个，不多出一个（不然每条通知会响两遍）。
+		if c.ID == "" && c.Kind == "webpush" && x.WebPush != nil && x.WebPush.Sub == pushSub(sec.Endpoint) {
+			c.ID = x.ID
+		}
 		if x.ID == c.ID {
 			cur = x
 		}
@@ -226,6 +236,9 @@ func (h *Hub) Save(c Channel, sec Secret) (*Channel, error) {
 	if sec.Password == "" {
 		sec.Password = old.Password
 	}
+	if sec.Endpoint == "" {
+		sec.Endpoint, sec.P256dh, sec.Auth = old.Endpoint, old.P256dh, old.Auth
+	}
 	if err := validate(&c, &sec); err != nil {
 		return nil, err
 	}
@@ -249,7 +262,12 @@ func (h *Hub) Save(c Channel, sec Secret) (*Channel, error) {
 }
 
 func validate(c *Channel, sec *Secret) error {
+	if c.Kind != "webpush" {
+		c.WebPush = nil
+	}
 	switch c.Kind {
+	case "webpush":
+		return validatePush(c, sec)
 	case "telegram":
 		c.Email = nil
 		if c.Telegram == nil || !telegramChatRe.MatchString(strings.TrimSpace(c.Telegram.ChatID)) {
@@ -449,7 +467,7 @@ func (h *Hub) dispatch(ctx context.Context, m Message) {
 		}
 		var err error
 		for attempt := 0; attempt < 3; attempt++ {
-			if err = h.deliver(ctx, c, m); err == nil {
+			if err = h.deliver(ctx, c, m); err == nil || errors.Is(err, errPushGone) {
 				break
 			}
 			select {
@@ -561,6 +579,8 @@ func (h *Hub) deliver(ctx context.Context, c *Channel, m Message) error {
 		base = h.base()
 	}
 	switch c.Kind {
+	case "webpush":
+		return h.sendWebPush(ctx, sec, c, m)
 	case "telegram":
 		return sendTelegram(ctx, sec, c, m, base)
 	case "feishu":

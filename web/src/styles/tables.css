@@ -108,10 +108,12 @@
 .brand-icon { flex: none; display: block; }
 .brand-icon .brand-tile { stroke: rgba(255, 255, 255, 0.18); }
 :root[data-theme="light"] .brand-icon .brand-tile { stroke: rgba(0, 0, 0, 0.1); }
-.brand-icon.email { display: grid; place-items: center; border-radius: 22%; color: #fff; background: linear-gradient(180deg, #a1a1a6, #7c7c80); }
-.brand-icon.email svg { width: 52%; height: 52%; }
+.brand-icon.email, .brand-icon.webpush { display: grid; place-items: center; border-radius: 22%; color: #fff; }
+.brand-icon.webpush { background: linear-gradient(180deg, #409cff, #0071e3); }
+.brand-icon.email { background: linear-gradient(180deg, #a1a1a6, #7c7c80); }
+.brand-icon.email svg, .brand-icon.webpush svg { width: 52%; height: 52%; }
 .nt-err { color: var(--crit) !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.nt-kinds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.nt-kinds { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
 .nt-kind { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 8px; border-radius: 12px; border: 1px solid var(--border-strong); background: var(--surface); font: inherit; font-size: 13px; color: var(--text-2); cursor: pointer; transition: border-color 0.15s, background 0.15s; }
 .nt-kind:hover { background: var(--hover); }
 .nt-kind.on { border-color: var(--primary); color: var(--text); font-weight: 600; box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent); }
@@ -121,7 +123,14 @@
 .nt-event { align-items: flex-start; }
 .nt-event input { margin-top: 3px; }
 .nt-event small { font-size: 12px; color: var(--text-3); }
-@media (max-width: 640px) { .nt-kinds { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  .nt-kinds { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* 窄屏上图标已经说明是哪种渠道、开关已经说明停用了，把地方让给名称；下面那行放不下就换行。 */
+  .nt-kind-name, .nt-off { display: none; }
+  .nt-row { gap: 10px; }
+  .nt-row .cell-2 small.ellipsis { white-space: normal; }
+  .nt-kind:first-child { grid-column: 1 / -1; flex-direction: row; justify-content: center; }
+}
 
 /* ---------- 设置页：左边是分区列表，右边是这一分区的卡片；窄屏时分区变成一行可横向滚动的胶囊 ---------- */
 .settings-layout { display: grid; grid-template-columns: 196px minmax(0, 880px); gap: 28px; align-items: start; }

@@ -1,11 +1,12 @@
 import { Suspense, lazy, useEffect, useState } from "react";
-import { Link, NavLink, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
+import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 import {
   Activity, Bot, Box, CalendarClock, Ellipsis, FolderSync, Gauge, LayoutDashboard, KeyRound, CircleAlert, CircleCheck, FileCode2, LayoutGrid, LogOut, OctagonPause, ScrollText,
   Settings as SettingsIcon, ShieldCheck, SquareTerminal, TriangleAlert, RefreshCw,
 } from "lucide-react";
 import { api } from "./api";
 import { connect, disconnect, fail, loadBoot, refreshHosts, refreshRequests, useStore } from "./store";
+import { onNotificationClick } from "./push";
 import { VerifyHost } from "./verify";
 import { QuickApproveHost } from "./quick";
 import { DialogHost } from "./dialogs";
@@ -96,6 +97,8 @@ function Shell() {
   const paused = useStore((s) => s.paused);
   const pending = useStore((s) => s.requests.filter((r) => r.state === "pending").length);
   const loc = useLocation();
+  const go = useNavigate();
+  useEffect(() => onNotificationClick((link) => go(link)), [go]);
   const [now, setNow] = useState(Date.now());
   // 面板重启过（多半是升级了）：这个页面的脚本可能还是旧版本的。去看一眼现在的首页还引不引用这个页面在用的脚本，
   // 不引用了就提示刷新——不刷新的话，新版本的界面（新的卡片、按钮）看不到，左下角的版本号却已经是新的。

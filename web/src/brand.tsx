@@ -1,13 +1,13 @@
-// 通知渠道的品牌图标，画成和各家应用图标一样的样子，只用来标明是哪个服务。
+// 通知渠道的图标。手机和浏览器推送、邮件用通用图形，其余是品牌图标，画成和各家应用图标一样的样子，只用来标明是哪个服务。
 // 图形来源（都可以自由使用）：
 //   Telegram —— svg-logos（gilbarbara/logos，CC0）
 //   Discord  —— Simple Icons（CC0）
 //   飞书      —— 按字节跳动 IconPark 里飞书新标志（new-lark，Apache-2.0）的几何，用飞书的品牌色重画
 // 都是内联的 SVG，不从任何外部地址加载。
 import { useId } from "react";
-import { Mail } from "lucide-react";
+import { BellRing, Mail } from "lucide-react";
 
-export type BrandKind = "telegram" | "feishu" | "discord" | "email";
+export type BrandKind = "webpush" | "telegram" | "feishu" | "discord" | "email";
 
 export function BrandIcon({ kind, size = 32 }: { kind: BrandKind; size?: number }) {
   const id = useId().replace(/:/g, "");
@@ -44,6 +44,10 @@ export function BrandIcon({ kind, size = 32 }: { kind: BrandKind; size?: number 
             <path fill="#133c9a" d="M17 29C21 29 25 26.9 28 23.4C36 14 41.4 16.8 44 18C38.5 21 40.5 29.6 35 34C30.5 36.3 24 34.5 18 30.5Z" />
           </g>
         </svg>
+      );
+    case "webpush":
+      return (
+        <span className="brand-icon webpush" style={style} aria-hidden="true"><BellRing /></span>
       );
     default:
       return (

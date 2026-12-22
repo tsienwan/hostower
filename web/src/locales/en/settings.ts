@@ -66,7 +66,7 @@ const dict: Record<string, string> = {
   "删除通知渠道“{name}”？保存的令牌或密码也会一起删掉。": "Delete the notification channel \"{name}\"? Its saved token or password is deleted too.",
   "已删除": "Deleted",
   "通知": "Notifications",
-  "把需要你知道的事推送到 Telegram、飞书、Discord 或邮箱": "Push what you need to know to Telegram, Feishu, Discord or email",
+  "把需要你知道的事推送到手机、Telegram、飞书、Discord 或邮箱": "Push what you need to know to your phone, Telegram, Feishu, Discord or email",
   "添加渠道": "Add channel",
   "没有配置主密钥，不能保存令牌和密码，通知渠道暂时用不了。": "No master key is configured, so tokens and passwords cannot be saved and notification channels are unavailable.",
   "还没有通知渠道。添加一个之后，审批待办、执行失败、主机离线这些事会推送给你。": "No notification channels yet. Add one to get pushed pending approvals, failed runs, offline hosts and more.",

@@ -231,12 +231,13 @@ export interface Image { ID: string; Repository: string; Tag: string; Size: stri
 export interface Registry { name: string; server?: string; username?: string; updatedAt: string }
 export interface DeployBody { name: string; image: string; ports: string[]; env: string[]; volumes: string[]; restart: string; replace: boolean; secrets: { env: string; secret: string }[]; removeOld?: string }
 export interface NotifyChannel {
-  id: string; name: string; kind: "telegram" | "feishu" | "discord" | "email"; enabled: boolean; lang: string; // 语言代码，见 locales/languages.json
+  id: string; name: string; kind: "webpush" | "telegram" | "feishu" | "discord" | "email"; enabled: boolean; lang: string; // 语言代码，见 locales/languages.json
   events: string[]; hosts?: string[]; hasSecret: boolean;
   telegram?: { chatId: string };
   email?: { host: string; port: number; security: "tls" | "starttls" | "none"; username?: string; from: string; to: string[] };
+  webpush?: { sub: string; service: string }; // sub 是推送地址的指纹，用来认出“这台设备”
 }
-export interface NotifySecret { token?: string; webhook?: string; sign?: string; password?: string }
+export interface NotifySecret { token?: string; webhook?: string; sign?: string; password?: string; endpoint?: string; p256dh?: string; auth?: string }
 export interface NotifyStatus { lastOk?: number; lastError?: string; lastErrorAt?: number; sent: number; dropped: number }
 export interface NotifyEvent { key: string; group: string; default: boolean }
 export interface UpdateStatus {
@@ -438,6 +439,7 @@ export const api = {
   notifyList: () => call<{ channels: NotifyChannel[]; status: Record<string, NotifyStatus>; events: NotifyEvent[]; defaults: string[]; available: boolean }>("GET", "/notify"),
   notifySave: (c: NotifyChannel, secret: NotifySecret) =>
     c.id ? call<NotifyChannel>("PUT", `/notify/${c.id}`, { ...c, secret }) : call<NotifyChannel>("POST", "/notify", { ...c, secret }),
+  notifyPushKey: () => call<{ key: string }>("GET", "/notify/webpush"),
   notifyDelete: (id: string) => call("DELETE", `/notify/${id}`),
   notifyTest: (id: string) => call("POST", `/notify/${id}/test`),
   chatBot: () => call<ChatBot>("GET", "/chatbot"),

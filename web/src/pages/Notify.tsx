@@ -1,6 +1,6 @@
-// 通知渠道：Telegram 机器人、飞书机器人、Discord、邮件。
+// 通知渠道：这台设备（手机、浏览器推送）、Telegram 机器人、飞书机器人、Discord、邮件。
 // 令牌、Webhook 地址、密码只写不读：编辑时留空表示保持原来的。
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Bell, Pencil, Plus, Send, Trash2, TriangleAlert } from "lucide-react";
 import { BrandIcon } from "../brand";
 import { api, type NotifyChannel, type NotifyEvent, type NotifyStatus } from "../api";
@@ -8,12 +8,13 @@ import { fail, toast, useStore } from "../store";
 import { useCached } from "../cache";
 import { Modal, ago } from "../ui";
 import { Select, TagInput } from "../controls";
+import { deviceName, forget, pushKey, pushProblem, subscribe, thisDevice } from "../push";
 import { lang as uiLang, languages, ts, useT } from "../i18n";
 
 type Kind = NotifyChannel["kind"];
 
 // 值是中文原文，显示时翻译。
-const kindNames: Record<Kind, string> = { telegram: "Telegram 机器人", feishu: "飞书机器人", discord: "Discord", email: "邮件" };
+const kindNames: Record<Kind, string> = { webpush: "手机和浏览器推送", telegram: "Telegram 机器人", feishu: "飞书机器人", discord: "Discord", email: "邮件" };
 const eventNames: Record<string, [string, string]> = {
   "approval.pending": ["有请求等待批准", "L1、L2 的变更提交后，等人批准时"],
   "request.failed": ["执行失败", "有主机执行失败"],
@@ -44,8 +45,10 @@ export function NotifySettings({ onChange }: { onChange?: () => void }) {
   const [data, setData] = useCached<{ channels: NotifyChannel[]; status: Record<string, NotifyStatus>; events: NotifyEvent[]; defaults: string[]; available: boolean }>("settings.notify");
   const [editing, setEditing] = useState<NotifyChannel | "new" | null>(null);
   const [busy, setBusy] = useState("");
+  const [mine, setMine] = useState(""); // 这台设备的推送地址的指纹
   const load = useCallback(() => api.notifyList().then((d) => { setData(d); onChange?.(); }).catch(fail), [onChange]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { thisDevice().then(setMine).catch(() => {}); }, [data]);
   if (!data) return null;
 
   const test = async (c: NotifyChannel) => {
@@ -58,14 +61,14 @@ export function NotifySettings({ onChange }: { onChange?: () => void }) {
   };
   const remove = async (c: NotifyChannel) => {
     if (!confirm(t("删除通知渠道“{name}”？保存的令牌或密码也会一起删掉。", { name: c.name }))) return;
-    try { await api.notifyDelete(c.id); toast(t("已删除")); } catch (e) { fail(e); } finally { load(); }
+    try { await api.notifyDelete(c.id); await forget(c); toast(t("已删除")); } catch (e) { fail(e); } finally { load(); }
   };
 
   return (
     <div className="card">
       <div className="card-head">
         <h2>{t("通知")}</h2>
-        <span className="muted hide-sm">{t("把需要你知道的事推送到 Telegram、飞书、Discord 或邮箱")}</span>
+        <span className="muted hide-sm">{t("把需要你知道的事推送到手机、Telegram、飞书、Discord 或邮箱")}</span>
         <span className="grow" />
         {owner && <button className="btn sm" disabled={!data.available} onClick={() => setEditing("new")}><Plus />{t("添加渠道")}</button>}
       </div>
@@ -82,8 +85,9 @@ export function NotifySettings({ onChange }: { onChange?: () => void }) {
               <div className="cell-2" style={{ minWidth: 0, flex: 1 }}>
                 <span className="row" style={{ gap: 8 }}>
                   <b className="ellipsis">{c.name}</b>
-                  <span className="muted" style={{ fontSize: 12.5 }}>{t(kindNames[c.kind])}</span>
-                  {!c.enabled && <span className="badge neutral">{t("已停用")}</span>}
+                  <span className="muted nt-kind-name" style={{ fontSize: 12.5 }}>{t(kindNames[c.kind])}</span>
+                  {!!mine && c.webpush?.sub === mine && <span className="badge neutral">{t("这台设备")}</span>}
+                  {!c.enabled && <span className="badge neutral nt-off">{t("已停用")}</span>}
                 </span>
                 <small className="ellipsis">
                   {t("订阅 {n} 类通知", { n: c.events.length })}
@@ -117,8 +121,17 @@ function ChannelForm({ initial, events, defaults, onClose, onSaved }: {
   const t = useT();
   const hosts = useStore((s) => s.hosts);
   const editing = !!initial;
-  const [kind, setKind] = useState<Kind>(initial?.kind ?? "telegram");
-  const [name, setName] = useState(initial?.name ?? "");
+  const problem = useMemo(pushProblem, []);
+  const [kind, setKind] = useState<Kind>(initial?.kind ?? "webpush");
+  const [name, setName] = useState(initial?.name ?? deviceName());
+  const pick = (k: Kind) => {
+    // 名字还是自动填的那个（或者空着）就跟着渠道换，自己改过的不动。
+    if (!name || name === deviceName()) setName(k === "webpush" ? deviceName() : "");
+    setKind(k);
+  };
+  // 先把公钥取来：点“打开推送”时少等一步，有的浏览器隔久了就不认这次点击。
+  const key = useRef<Promise<string> | null>(null);
+  useEffect(() => { if (kind === "webpush" && !editing && !problem && !key.current) { key.current = pushKey(); key.current.catch(() => { key.current = null; }); } }, [kind, editing, problem]);
   // 新渠道默认用界面当前的语言（设置里选的，或者跟随系统）。
   const [lang, setLang] = useState(initial?.lang ?? uiLang());
   const [picked, setPicked] = useState<string[]>(initial?.events ?? defaults);
@@ -144,20 +157,24 @@ function ChannelForm({ initial, events, defaults, onClose, onSaved }: {
       const body: Partial<NotifyChannel> = { kind, name, lang, events: picked, hosts: onlyHosts, enabled: initial?.enabled ?? true };
       if (kind === "telegram") body.telegram = { chatId };
       if (kind === "email") body.email = smtp;
-      await api.notifySave({ ...body, id: initial?.id } as NotifyChannel, { token, webhook, sign, password });
-      toast(editing ? t("已保存") : t("已添加，可以点纸飞机按钮发一条测试通知"));
+      const secret = kind !== "webpush" ? { token, webhook, sign, password } : editing ? {} : await subscribe(key.current ?? pushKey());
+      const saved = await api.notifySave({ ...body, id: initial?.id } as NotifyChannel, secret);
+      if (kind === "webpush" && !editing) {
+        // 马上发一条：在这台设备上看到它，就知道真的通了。发不出去也已经存好了，列表里会写明原因。
+        await api.notifyTest(saved.id).then(() => toast(t("推送已打开，这台设备上应该会弹出一条测试通知")), fail);
+      } else toast(editing ? t("已保存") : t("已添加，可以点纸飞机按钮发一条测试通知"));
       onSaved();
     } catch (e) { fail(e); } finally { setBusy(false); }
   };
 
   return (
     <Modal wide title={editing ? t("编辑通知渠道") : t("添加通知渠道")} onClose={onClose}
-      footer={<><button className="btn" onClick={onClose}>{t("取消")}</button><button className="btn primary" disabled={busy || !name.trim()} onClick={save}>{t("保存")}</button></>}>
+      footer={<><button className="btn" onClick={onClose}>{t("取消")}</button><button className="btn primary" disabled={busy || !name.trim() || (kind === "webpush" && !editing && !!problem)} onClick={save}>{kind === "webpush" && !editing ? t("打开推送") : t("保存")}</button></>}>
       {!editing && (
         <div className="nt-kinds" role="radiogroup" aria-label={t("渠道类型")}>
           {(Object.keys(kindNames) as Kind[]).map((k) => (
-            <button key={k} role="radio" aria-checked={kind === k} className={"nt-kind" + (kind === k ? " on" : "")} onClick={() => setKind(k)}>
-              <BrandIcon kind={k} size={36} />{t(kindNames[k])}
+            <button key={k} role="radio" aria-checked={kind === k} className={"nt-kind" + (kind === k ? " on" : "")} onClick={() => pick(k)}>
+              <BrandIcon kind={k} size={36} />{k === "webpush" ? t("这台设备") : t(kindNames[k])}
             </button>
           ))}
         </div>
@@ -168,6 +185,10 @@ function ChannelForm({ initial, events, defaults, onClose, onSaved }: {
           <Select id="nt-lang" value={lang} onChange={setLang} options={languages.map((l) => ({ value: l.code, label: l.label }))} />
         </div>
       </div>
+
+      {kind === "webpush" && !editing && (problem
+        ? <div className="note warn"><TriangleAlert /><span>{t(problem)}</span></div>
+        : <div className="hint">{t("通知直接弹在这台手机或电脑上，不用装别的软件；内容在面板上加密，推送服务看不到。要在几台设备上收，就在每台设备上各添加一次。")}</div>)}
 
       {kind === "telegram" && (
         <>
