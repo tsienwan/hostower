@@ -1,7 +1,7 @@
 apiVersion: hostower/v1
 kind: App
 name: lumibox
-version: 0.1.38-1
+version: 0.2.0-1
 title: Lumibox
 category: 存储
 icon: box
@@ -25,6 +25,12 @@ params:
     optional: true
     pattern: "https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?"
     hint: 例如 https://files.example.com，不带路径。用反向代理加 HTTPS 时一定要填，否则 Passkey 和安全 Cookie 用不了；直接用 http://主机地址:端口 访问时可以不填。
+  - name: alt_urls
+    title: 备用地址
+    type: string
+    optional: true
+    altOf: public_url
+    hint: 可选。同一个 Lumibox 还要从别的地址打开时填，例如 https://cn.files.example.com，多个用空格或逗号分隔，最多 10 个。要先填对外地址；每个都必须是 https，并且是对外地址的子域名（同一个域名换端口也行），不带路径。每个地址各登录一次，Passkey 通用。
   - name: master_key_file
     title: 主密钥文件
     type: string
@@ -34,11 +40,14 @@ params:
 compose: |
   services:
     lumibox:
-      image: ghcr.io/tsienwan/lumibox:0.1.38
+      image: ghcr.io/tsienwan/lumibox:0.2.0
       restart: unless-stopped
       ports: ["{{ .bind }}:{{ .port }}:8650"]
       environment:
         LUMIBOX_PUBLIC_URL: "{{ .public_url }}"
+        {{- if .alt_urls }}
+        LUMIBOX_ALT_URLS: "{{ .alt_urls }}"
+        {{- end }}
         # 告诉 Lumibox 由 Hostower 管理：它只检查新版本，升级在 Hostower 里换镜像，两边的版本才一致。
         LUMIBOX_MANAGED_BY: hostower
         {{- if .master_key_file }}
@@ -76,5 +85,6 @@ guide:
     - 打开 Lumibox，填入初始化令牌，创建管理员账号。
     - 登录后在“存储”里添加对象存储或网盘；“本地目录”只能用数据卷里的路径（/data 下面）。
     - 长期使用请用主机页“网络”里的反向代理加 HTTPS，并在“修改设置”里把对外地址改成 https 的地址。
+    - "{{ if .alt_urls }}备用地址也要能打开：在“网络”里给 `{{ .alt_urls }}` 也加上反向代理站点，转发到 Lumibox 的同一个端口。每个地址各登录一次，Passkey 通用。{{ end }}"
     - 以后的更新在 Hostower 的“已安装”里做；Lumibox 自己的设置页只提示新版本，不会自己升级。
 notes: 第一次启动时在容器日志里打印创建管理员的一次性令牌，在“已安装”里打开“上手指南”就能看到。

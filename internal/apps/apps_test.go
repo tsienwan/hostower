@@ -400,6 +400,19 @@ func TestLumiboxOptionalParams(t *testing.T) {
 			t.Errorf("缺少 %q：\n%s", w, s)
 		}
 	}
+	if strings.Contains(s, "ALT_URLS") {
+		t.Errorf("没填备用地址时不该写进去：\n%s", s)
+	}
+	v, err = a.Values(map[string]string{"public_url": "https://files.example.com", "alt_urls": "https://cn.files.example.com https://files.example.com:8443"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s, err = a.render(v, "lumibox"); err != nil || !strings.Contains(s, `LUMIBOX_ALT_URLS: "https://cn.files.example.com`) || !strings.Contains(s, "https://files.example.com:8443") {
+		t.Errorf("备用地址没有写进去：%v\n%s", err, s)
+	}
+	if _, err := a.Values(map[string]string{"public_url": "https://files.example.com", "alt_urls": "https://files.example.net"}); err == nil {
+		t.Error("别的域名不能当备用地址")
+	}
 	for k, bad := range map[string]string{
 		"public_url":      "https://files.example.com/x",
 		"master_key_file": "/srv/../etc/shadow",
