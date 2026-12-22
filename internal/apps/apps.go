@@ -20,12 +20,15 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net"
 	"net/netip"
+	"net/url"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"text/template"
+	"unicode"
 
 	"gopkg.in/yaml.v3"
 
@@ -190,6 +193,8 @@ type Param struct {
 	Hint    string   `yaml:"hint" json:"hint,omitempty"`
 	// Optional 只用于 string：可以不填，不填时值是空的（不按 pattern 校验）。
 	Optional bool `yaml:"optional" json:"optional,omitempty"`
+	// AltOf 只用于可选的 string：值是一串备用地址（见 altURLs），AltOf 是写在它前面的那个对外地址参数的名字。
+	AltOf string `yaml:"altOf" json:"-"`
 	// Env 是 secret 写进 .env 的变量名，compose 文件里用 ${Env} 引用它。
 	Env string `yaml:"env" json:"env,omitempty"`
 	re  *regexp.Regexp
@@ -334,6 +339,12 @@ func Parse(data []byte) (*App, error) {
 		seen[p.Name] = true
 		if p.Optional && (p.Type != "string" || p.Default != "") {
 			return nil, fmt.Errorf("参数 %s：只有没有默认值的 string 能标成可选", p.Name)
+		}
+		if p.AltOf != "" {
+			if !p.Optional || p.Pattern != "" || p.AltOf == p.Name || !seen[p.AltOf] {
+				return nil, fmt.Errorf("参数 %s：altOf 只能用在可选、不带 pattern 的 string 上，并且指向写在它前面的参数", p.Name)
+			}
+			continue
 		}
 		switch p.Type {
 		case "port":
@@ -571,6 +582,14 @@ func (a *App) Values(in map[string]string) (map[string]string, error) {
 			if v == "" && p.Optional {
 				break
 			}
+			if p.AltOf != "" {
+				alt, err := altURLs(out[p.AltOf], v)
+				if err != nil {
+					return nil, fmt.Errorf("%s：%w", p.Title, err)
+				}
+				v = alt
+				break
+			}
 			if !p.re.MatchString(v) || !plainValue(v) {
 				return nil, fmt.Errorf("%s：格式不对", p.Title)
 			}
@@ -578,6 +597,53 @@ func (a *App) Values(in map[string]string) (map[string]string, error) {
 		out[p.Name] = v
 	}
 	return out, nil
+}
+
+// maxAltURLs 是备用地址的上限。
+const maxAltURLs = 10
+
+// altURLRe 是一个备用地址：https://域名，可以带端口，不带路径。
+var altURLRe = regexp.MustCompile(`^https://((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?::([0-9]{1,5}))?$`)
+
+// altURLs 校验一串备用地址（空格或逗号分隔），规整成逗号分隔的写法：小写、去掉 :443、去掉重复的和对外地址本身。
+// 每个都要是 https，域名和对外地址相同或者是它的子域名（这样 Passkey 在每个地址上都能用）。
+// 不合要求时应用会启动不了、容器一直重启，所以在提交之前就拦住。
+func altURLs(public, raw string) (string, error) {
+	fields := strings.FieldsFunc(raw, func(r rune) bool { return r == ',' || r == '，' || unicode.IsSpace(r) })
+	if len(fields) == 0 {
+		return "", nil
+	}
+	if public == "" {
+		return "", errors.New("要先填对外地址")
+	}
+	pub, err := url.Parse(strings.ToLower(public))
+	if err != nil {
+		return "", errors.New("对外地址不对")
+	}
+	base := pub.Hostname()
+	if net.ParseIP(base) != nil {
+		return "", errors.New("对外地址是 IP 时不能用，先给对外地址配一个域名")
+	}
+	seen := map[string]bool{strings.TrimSuffix(pub.String(), ":443"): true}
+	var out []string
+	for _, f := range fields {
+		u := strings.ToLower(f)
+		m := altURLRe.FindStringSubmatch(u)
+		if m == nil || len(m[1]) > 253 || (m[2] != "" && !validPort(m[2])) {
+			return "", fmt.Errorf("%s 不对，要写成 https:// 加域名，可以带端口，不带路径", f)
+		}
+		if m[1] != base && !strings.HasSuffix(m[1], "."+base) {
+			return "", fmt.Errorf("%s 不是 %s 的子域名", f, base)
+		}
+		if u = strings.TrimSuffix(u, ":443"); !seen[u] {
+			seen[u] = true
+			out = append(out, u)
+		}
+	}
+	if len(out) > maxAltURLs {
+		return "", fmt.Errorf("最多 %d 个", maxAltURLs)
+	}
+	return strings.Join(out, ","), nil
 }
 
 // render 把 compose 模板渲染成最终的文件：填参数、给每个服务打上 com.hostower.app 标签、定好容器名。

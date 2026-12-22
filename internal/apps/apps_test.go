@@ -1,6 +1,7 @@
 package apps
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -459,6 +460,100 @@ func TestAlephParams(t *testing.T) {
 	}
 	if f := a.RevealFields("AbC-dEf_1234"); len(f) != 1 || f[0].Value != "AbC-dEf_1234" {
 		t.Errorf("设置码没取出来：%+v", f)
+	}
+}
+
+// Aleph 的备用地址：不合它要求的写法会让容器启动不了、一直重启，所以提交之前就要拦住。
+func TestAlephAltURLs(t *testing.T) {
+	a, _ := catalog(t).Get("aleph")
+	const pub = "https://aleph.example.com"
+	for in, want := range map[string]string{
+		"": "", " , ": "",
+		"https://cn.aleph.example.com": "https://cn.aleph.example.com",
+		"https://cn.aleph.example.com, https://CN.aleph.example.com:443 https://aleph.example.com https://aleph.example.com:8443": "https://cn.aleph.example.com,https://aleph.example.com:8443",
+		"https://a.aleph.example.com，https://b.c.aleph.example.com":                                                               "https://a.aleph.example.com,https://b.c.aleph.example.com",
+	} {
+		v, err := a.Values(map[string]string{"public_url": pub, "alt_urls": in})
+		if err != nil || v["alt_urls"] != want {
+			t.Errorf("%q：得到 %q %v", in, v["alt_urls"], err)
+			continue
+		}
+		// 规整过的值再校验一次不变：更新和改设置时会重新校验主机上记下的参数。
+		if again, err := a.Values(v); err != nil || again["alt_urls"] != want {
+			t.Errorf("%q 再校验一次变了：%q %v", want, again["alt_urls"], err)
+		}
+		s, err := a.render(v, "aleph")
+		cmd := `command: ["-public-url", "` + pub + `"]`
+		if want != "" {
+			cmd = `command: ["-public-url", "` + pub + `", "-alt-urls", "` + want + `"]`
+		}
+		if err != nil || !strings.Contains(s, cmd) {
+			t.Errorf("启动参数不对，应有 %s：%v\n%s", cmd, err, s)
+		}
+		g, err := a.GuideFor(Record{App: a.Name, Type: a.Type, Instance: "aleph", Params: v})
+		if err != nil || strings.Contains(strings.Join(g.Steps, "\n"), "备用地址") != (want != "") {
+			t.Errorf("填了备用地址才提醒给它加站点：%+v %v", g, err)
+		}
+	}
+	var many []string
+	for i := range maxAltURLs + 1 {
+		many = append(many, fmt.Sprintf("https://a%d.aleph.example.com", i))
+	}
+	if _, err := a.Values(map[string]string{"public_url": pub, "alt_urls": strings.Join(many[:maxAltURLs], " ")}); err != nil {
+		t.Errorf("%d 个应该可以：%v", maxAltURLs, err)
+	}
+	for _, c := range []struct{ public, alt, want string }{
+		{"", "https://cn.aleph.example.com", "备用地址：要先填对外地址"},
+		{"https://192.0.2.1", "https://192.0.2.1:8443", "对外地址是 IP"},
+		{pub, "http://cn.aleph.example.com", "不对"},
+		{pub, "cn.aleph.example.com", "不对"},
+		{pub, "https://cn.aleph.example.com/x", "不对"},
+		{pub, "https://cn.aleph.example.com:99999", "不对"},
+		{pub, "https://u@cn.aleph.example.com", "不对"},
+		{pub, `https://cn.aleph.example.com","-reset-login`, "不对"},
+		{pub, "https://${ALEPH_KEY}.aleph.example.com", "不对"},
+		{pub, "https://cn.example.com", "不是 aleph.example.com 的子域名"},
+		{pub, "https://evilaleph.example.com", "不是 aleph.example.com 的子域名"},
+		{pub, strings.Join(many, " "), "最多 10 个"},
+	} {
+		if _, err := a.Values(map[string]string{"public_url": c.public, "alt_urls": c.alt}); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("对外地址 %q、备用地址 %q 应被拒绝（%s），得到 %v", c.public, c.alt, c.want, err)
+		}
+	}
+}
+
+// 装着 0.2.0 的实例（记录里没有备用地址这个参数）：能直接更新，也能在“修改设置”里补填。
+func TestAlephFrom020(t *testing.T) {
+	a, _ := catalog(t).Get("aleph")
+	old := Record{App: "aleph", Type: TypeCompose, Instance: "aleph", Version: "0.2.0-1", Envs: []string{"ALEPH_KEY"},
+		Params: map[string]string{"bind": "127.0.0.1", "port": "8661", "public_url": "https://aleph.example.com"}}
+	up, err := a.PlanUpdate(old, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range []string{"image: ghcr.io/tsienwan/aleph:" + strings.TrimSuffix(a.Version, "-1") + "\n", `"127.0.0.1:8661:8660"`, `command: ["-public-url", "https://aleph.example.com"]`, "- data:/data", "-p aleph pull && docker compose -p aleph up -d"} {
+		if !strings.Contains(up.Command, w) {
+			t.Errorf("更新命令缺少 %q：\n%s", w, up.Command)
+		}
+	}
+	if strings.Contains(up.Command, "cat > .env") || strings.Contains(up.Command, "alt-urls") {
+		t.Errorf("更新不该动 .env，也不该带备用地址：\n%s", up.Command)
+	}
+	in, err := a.PlanConfigure(old, map[string]string{"alt_urls": "https://cn.aleph.example.com"}, nil)
+	if err != nil || !strings.Contains(in.Command, `"-alt-urls", "https://cn.aleph.example.com"]`) || !strings.Contains(in.Command, "-p aleph pull && ") || strings.Contains(in.Command, "cat > .env") {
+		t.Fatalf("补填备用地址不对：%v\n%+v", err, in)
+	}
+	for _, c := range []string{up.Command, in.Command} {
+		if got := risk.New().Classify(c).Level; got != risk.L1 {
+			t.Errorf("应是 L1，得到 %s", got)
+		}
+	}
+	// 填了备用地址以后又清掉或换掉对外地址：说清楚原因，不写出启动不了的配置。
+	old.Params["alt_urls"] = "https://cn.aleph.example.com"
+	for _, pub := range []string{"", "https://other.example.com"} {
+		if _, err := a.PlanConfigure(old, map[string]string{"public_url": pub}, nil); err == nil || !strings.Contains(err.Error(), "备用地址") {
+			t.Errorf("对外地址改成 %q 时应提示备用地址不合适，得到 %v", pub, err)
+		}
 	}
 }
 
