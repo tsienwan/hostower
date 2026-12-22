@@ -197,6 +197,7 @@ export function InstallDialog({ app, initialHost, onClose }: { app: AppItem; ini
                     <div className="grow" style={{ minWidth: 0 }}>{secretInput(p, common.secrets[p.name] ?? "", (v) => setCommon({ ...common, secrets: { ...common.secrets, [p.name]: v } }), "app-s-" + p.name)}</div>
                     {owner && <button className="btn sm" onClick={() => setNewSecret({ param: p.name, name: `${common.instance || app.name}-${p.name}`.replace(/[^a-z0-9._-]/g, "-"), value: randomSecret() })}><Plus />{t("新建")}</button>}
                   </div>
+                  {p.hint && <span className="hint">{ts(p.hint)}</span>}
                   <span className="hint">{t("值不会出现在命令和审计里：执行时由塔台写进主机上只有登录账号可读的 .env 文件。")}</span>
                 </div>
               ))}

@@ -484,6 +484,7 @@ export function AppConfigureDialog({ host, instance, ai: aiMode, onClose }: { ho
                   {secretParams.map((p) => (
                     <div key={p.name} className="field"><label htmlFor={"cfg-s-" + p.name}>{ts(p.title)}</label>
                       <Select id={"cfg-s-" + p.name} mono value={secrets[p.name] ?? ""} placeholder={t("选择密钥")} onChange={(v) => setSecrets({ ...secrets, [p.name]: v })} options={known.map((k) => ({ value: k, label: k }))} />
+                      {p.hint && <span className="hint">{ts(p.hint)}</span>}
                     </div>
                   ))}
                   {known.length === 0 && <span className="hint">{owner ? <>{t("还没有应用密钥，先到 ")}<Link to="/credentials" style={{ color: "var(--accent)" }}>{t("凭据")}</Link>{t(" 页添加。")}</> : t("还没有应用密钥，请所有者先到 ")}</span>}
