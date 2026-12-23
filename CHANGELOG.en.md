@@ -4,6 +4,24 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.37.0
+
+### Added
+
+- Pick a model and a thinking effort in "Agent collaboration" chats. The choice applies only to the following messages in that chat and doesn't change the assistant's own settings.
+- What you can pick comes from the assistant itself, so you no longer end up with a model it can't use. Models are grouped by provider, showing whether it is connected with an API key or a subscription sign-in, or whether that sign-in has expired; each model shows the levels it supports. The list is read the first time you open it (a read-only query, approved and audited as usual), again after half a day or a configuration change, and whenever you refresh it. Claude Code can't list its models, so you see the ones Anthropic offers now; if your plan doesn't include one, you get an error after sending.
+- Images an assistant mentions in its reply show up right in the chat. PDF, Word, Excel, PowerPoint, CSV and Markdown files open with a click and can be downloaded. Files can be up to 20 MB, every read is audited, and private keys and credential files still can't be read.
+
+### Improved
+
+- The chat page is now a fixed chat window: only the conversation scrolls, while the chat list, title and input box stay in place. Chats, the live map and the agent team have their own tabs.
+- The Anthropic model presets now list the latest generation.
+
+### Fixed
+
+- Text in buttons and tabs sat slightly too low; it now lines up with the icons. "More" in the phone's bottom bar is no longer larger than its neighbors.
+- On the collaboration map, the text for hosts without an assistant no longer overlaps the load bars.
+
 ## v0.36.0
 
 ### Added
