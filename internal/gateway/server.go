@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"log/slog"
 	"net"
@@ -476,6 +477,7 @@ func (s *Server) headers(next http.Handler) http.Handler {
 	const csp = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; " +
 		"connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'"
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		limitBody(w, r)
 		h := w.Header()
 		h.Set("Content-Security-Policy", csp)
 		h.Set("X-Content-Type-Options", "nosniff")
@@ -493,6 +495,36 @@ func (s *Server) headers(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// bodyWait 是收请求体时，等下一段最多等多久。
+var bodyWait = 30 * time.Second
+
+// limitBody 不让人只发请求头、不发完请求体地一直占着连接。每收一段重新计时，所以慢网络上传大文件不受影响。
+// 放在最外层：首页、没有的地址、没登录就被拒绝的请求也会等请求体，一样要管。
+func limitBody(w http.ResponseWriter, r *http.Request) {
+	if r.ContentLength == 0 || r.Body == nil || r.Body == http.NoBody {
+		return
+	}
+	rc := http.NewResponseController(w)
+	// 处理函数一次都不读的，服务器回复之前会自己去读剩下的，也靠这个时限。
+	if rc.SetReadDeadline(time.Now().Add(bodyWait)) == nil {
+		r.Body = &timedBody{r.Body, rc}
+	}
+}
+
+type timedBody struct {
+	io.ReadCloser
+	rc *http.ResponseController
+}
+
+func (b *timedBody) Read(p []byte) (int, error) {
+	b.rc.SetReadDeadline(time.Now().Add(bodyWait)) // 每次去读时重新计时：自己这边写磁盘写得慢，不算对方没发
+	n, err := b.ReadCloser.Read(p)
+	if err == io.EOF {
+		b.rc.SetReadDeadline(time.Time{}) // 收完了，后面处理多久都行
+	}
+	return n, err // 没收完、等超时的都不取消时限：服务器收尾时还会去读剩下的，取消了又会一直等
 }
 
 // api 包装一个接口：限制请求体、校验来源、（需要时）校验会话。
