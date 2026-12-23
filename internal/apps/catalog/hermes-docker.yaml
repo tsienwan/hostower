@@ -1,12 +1,12 @@
 apiVersion: hostower/v1
 kind: App
 name: hermes-docker
-version: 1.0.8-1
+version: 1.1.0-1
 title: Hermes Agent (Docker)
 category: AI 工具
 icon: bot
 summary: 把 Hermes Agent 跑在容器里常驻：提供 OpenAI 兼容接口，一个人装一个实例，互相隔离。
-description: 用官方镜像，容器先以 root 启动整理好数据卷的权限，再降到普通用户（uid 10000）运行。它在容器里干活，碰不到主机上的文件；配置、记忆、会话和登录凭据保存在名为 data 的 Docker 卷里（卸载并删除数据时一起删）。镜像下载约 1.2 GB，解开后占约 3.3 GB 磁盘；空闲时占内存约 450 MB，用浏览器工具时至少要 2 GB。和脚本安装的 Hermes Agent 互不相干，可以同时装。
+description: 用官方镜像，容器先以 root 启动整理好数据卷的权限，再降到普通用户（uid 10000）运行。它在容器里干活，碰不到主机上的文件；配置、记忆、会话和登录凭据保存在名为 data 的 Docker 卷里（卸载并删除数据时一起删）。镜像下载约 1.5 GB，解开后占约 4.1 GB 磁盘；空闲时占内存约 500 MB，用浏览器工具时至少要 2 GB。和脚本安装的 Hermes Agent 互不相干，可以同时装。
 homepage: https://hermes-agent.nousresearch.com/docs/user-guide/docker # hygiene:allow 项目的官方文档地址
 type: compose
 params:
@@ -45,7 +45,7 @@ params:
 compose: |
   services:
     hermes:
-      image: nousresearch/hermes-agent:v1.0.8
+      image: nousresearch/hermes-agent:v1.1.0
       restart: unless-stopped
       # 网页端的开关写在数据卷里的 config.yaml：每次启动按安装参数设好，再启动网关。
       command:
