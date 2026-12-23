@@ -52,7 +52,7 @@ func (s *Server) passwordLogin(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) {
 		return
 	}
-	token, u, ticket, err := s.Auth.PasswordLogin(in.Name, in.Password)
+	token, u, ticket, err := s.Auth.PasswordLogin(in.Name, in.Password, s.client(r).Net)
 	if err != nil {
 		s.audit(r, audit.Entry{Type: "auth.login.failed", Message: "密码登录：" + err.Error(), Detail: map[string]any{"name": clipText(in.Name, 64)}})
 		fail(w, err)

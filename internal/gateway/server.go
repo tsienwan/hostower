@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"strings"
 	"sync"
@@ -27,6 +28,7 @@ import (
 	"github.com/tsienwan/hostower/internal/kernel/audit"
 	"github.com/tsienwan/hostower/internal/kernel/risk"
 	"github.com/tsienwan/hostower/internal/metrics"
+	"github.com/tsienwan/hostower/internal/netcfg"
 	"github.com/tsienwan/hostower/internal/notify"
 	"github.com/tsienwan/hostower/internal/oidc"
 	"github.com/tsienwan/hostower/internal/secrets"
@@ -547,7 +549,7 @@ func (s *Server) guard(h http.HandlerFunc, mode authMode, limit int64) http.Hand
 			t, err := lookup(strings.TrimSpace(tok))
 			if !ok || err != nil || t.Role != "owner" {
 				// 认证失败按来源限速，免得被拿来试令牌。
-				if !s.limiter.allow(from + s.clientIP(r)) {
+				if !s.limiter.allow(from + sourceKey(s.clientIP(r))) {
 					w.Header().Set("Retry-After", "60")
 					writeErr(w, http.StatusTooManyRequests, "尝试过于频繁，请稍后再试")
 					return
@@ -576,7 +578,7 @@ func (s *Server) guard(h http.HandlerFunc, mode authMode, limit int64) http.Hand
 				return
 			}
 			if !s.promAuthorized(r) {
-				if !s.limiter.allow("metrics:" + s.clientIP(r)) {
+				if !s.limiter.allow("metrics:" + sourceKey(s.clientIP(r))) {
 					w.Header().Set("Retry-After", "60")
 					writeErr(w, http.StatusTooManyRequests, "尝试过于频繁，请稍后再试")
 					return
@@ -619,13 +621,30 @@ func (s *Server) guard(h http.HandlerFunc, mode authMode, limit int64) http.Hand
 
 func (s *Server) limited(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if !s.limiter.allow(s.clientIP(r)) {
+		key := sourceKey(s.clientIP(r))
+		if sess := sessionOf(r); sess != nil {
+			// 已经登录的按会话算：看着是同一个来源的人（同一个出口，或者代理没带上真实地址）刷登录页，不能连带让所有者验证不了身份。
+			key = "session:" + sess.TokenHash
+		}
+		if !s.limiter.allow(key) {
 			w.Header().Set("Retry-After", "60")
 			writeErr(w, http.StatusTooManyRequests, "尝试过于频繁，请稍后再试")
 			return
 		}
 		h(w, r)
 	}
+}
+
+// sourceKey 是限速时认的来源：IPv4 用整个地址；IPv6 一家就有一个 /64，按网段算，不然换着地址试等于没限。
+func sourceKey(ip string) string {
+	a, err := netip.ParseAddr(ip)
+	if err != nil {
+		return ip
+	}
+	if a = a.Unmap(); a.Is4() {
+		return a.String()
+	}
+	return netcfg.SourceNet(a)
 }
 
 func (s *Server) clientIP(r *http.Request) string {
@@ -756,6 +775,9 @@ func fail(w http.ResponseWriter, err error) {
 		status = http.StatusConflict
 	case errors.Is(err, kernel.ErrReauth):
 		status = http.StatusPreconditionRequired
+	case errors.Is(err, auth.ErrBusy):
+		status = http.StatusTooManyRequests
+		w.Header().Set("Retry-After", "5")
 	case errors.Is(err, auth.ErrUnauthorized), errors.Is(err, auth.ErrVerification), errors.Is(err, auth.ErrCeremony),
 		errors.Is(err, auth.ErrBadPassword), errors.Is(err, auth.ErrBadCode):
 		status = http.StatusUnauthorized
@@ -779,6 +801,7 @@ type limiter struct {
 	max    int
 	window time.Duration
 	hits   map[string]*hit
+	sweep  time.Time // 下次什么时候清过期的
 }
 
 type hit struct {
@@ -794,7 +817,8 @@ func (l *limiter) allow(key string) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	now := time.Now()
-	if len(l.hits) > 10000 {
+	if len(l.hits) > 10000 && now.After(l.sweep) { // 隔一阵清一次，不在每个请求里把整张表过一遍
+		l.sweep = now.Add(l.window / 4)
 		for k, h := range l.hits {
 			if now.After(h.reset) {
 				delete(l.hits, k)

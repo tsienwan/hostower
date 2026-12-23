@@ -62,6 +62,7 @@ const (
 var (
 	ErrBadPassword     = errors.New("用户名或密码不正确")
 	ErrBadCode         = errors.New("动态码不正确")
+	ErrBusy            = errors.New("正在处理的登录太多了，请过几秒再试")
 	ErrMethodDisabled  = errors.New("这种登录方式没有开启")
 	ErrNeedVerify      = errors.New("需要先验证身份")
 	ErrWeakPassword    = fmt.Errorf("密码至少 %d 个字符", minPassLen)
@@ -272,6 +273,27 @@ func checkPassword(encoded, pw string) bool {
 // dummyHash 用来在用户名不对时也算一次哈希，让“用户名错”和“密码错”花的时间一样。
 var dummyHash = hashPassword("hostower-dummy-password")
 
+// 算一次密码哈希要占 19 MB 内存。不限个数的话，一个来源一口气试 20 次就是 400 MB，小内存的机器会被压垮，
+// 所以登录和验证身份时同时最多算两个（改密码那一次不占名额，只有刚验证过身份的人能做）。
+// 两个名额分开用：别处再怎么大量试，也占不到所有者平时用的那一个。
+var (
+	ownerHash    = make(chan struct{}, 1) // 已经登录的会话，和从登录过的网段来的登录
+	strangerHash = make(chan struct{}, 1) // 别处来的登录
+	hashWait     = 5 * time.Second        // 名额最多等多久
+)
+
+// hashSlot 拿一个算哈希的名额，返回放回去的函数；等太久就返回 ErrBusy，免得排成长队。
+func hashSlot(slot chan struct{}) (func(), error) {
+	t := time.NewTimer(hashWait)
+	defer t.Stop()
+	select {
+	case slot <- struct{}{}:
+		return func() { <-slot }, nil
+	case <-t.C:
+		return nil, ErrBusy
+	}
+}
+
 const passChars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789-_.!@#%^*+="
 
 // GeneratePassword 生成一个 32 位的随机复杂密码。
@@ -438,28 +460,43 @@ func (s *Service) ResetPassword() (string, error) {
 
 // ---------- 失败计数 ----------
 
-// 同一个账号连续失败 5 次之后开始等待：1 分钟，之后每次翻倍，最多 15 分钟。成功一次就清零。
+// 同一份计数连续失败 5 次之后开始等待：1 分钟，之后每次翻倍，最多 15 分钟。成功一次就清零。
+// 登录页和已经登录的会话分开计：不然没登录的人在登录页故意输错，就能让所有者验证不了身份、批不了 L2。
 type failure struct {
 	n     int
 	until time.Time
 }
 
-func (s *Service) locked(userID string) error {
+// verifyKey 是已经登录的会话验证身份时用的那一份。
+func verifyKey(userID string) string { return "verify:" + userID }
+
+// loginKey 是登录页用的那一份，known 报告是不是从登录成功过的网段来的。登录过的网段各算各的，别处输错挡不住所有者；
+// 没登录过的合用一份，来源再分散，能试的总次数也不会变多。
+func (s *Service) loginKey(userID, net string) (key string, known bool) {
+	key = "login:" + userID
+	var n int
+	if net == "" || s.db.QueryRow("SELECT 1 FROM login_known WHERE user_id = ? AND kind = 'net' AND value = ?", userID, net).Scan(&n) != nil {
+		return key, false
+	}
+	return key + "@" + net, true
+}
+
+func (s *Service) locked(key string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if f := s.fails[userID]; f != nil && time.Now().Before(f.until) {
+	if f := s.fails[key]; f != nil && time.Now().Before(f.until) {
 		return fmt.Errorf("失败次数太多，请 %d 秒后再试", int(time.Until(f.until).Seconds())+1)
 	}
 	return nil
 }
 
-func (s *Service) failed(userID string) {
+func (s *Service) failed(key string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	f := s.fails[userID]
+	f := s.fails[key]
 	if f == nil {
 		f = &failure{}
-		s.fails[userID] = f
+		s.fails[key] = f
 	}
 	f.n++
 	if f.n >= 5 {
@@ -471,16 +508,38 @@ func (s *Service) failed(userID string) {
 	}
 }
 
-func (s *Service) succeeded(userID string) {
+func (s *Service) succeeded(key string) {
 	s.mu.Lock()
-	delete(s.fails, userID)
+	delete(s.fails, key)
 	s.mu.Unlock()
+}
+
+// tryPassword 拿到名额后校验一次密码，输错就记在 key 那一份上。
+// 排队时别的请求可能已经把次数用完了，所以轮到时再看一次，不然一口气同时发很多个就能多试。
+func (s *Service) tryPassword(slot chan struct{}, key, hash, pw string) error {
+	if err := s.locked(key); err != nil {
+		return err
+	}
+	done, err := hashSlot(slot)
+	if err != nil {
+		return err
+	}
+	defer done()
+	if err := s.locked(key); err != nil {
+		return err
+	}
+	if !checkPassword(hash, pw) {
+		s.failed(key)
+		return ErrBadPassword
+	}
+	return nil
 }
 
 // ---------- 密码登录 ----------
 
 // PasswordLogin 校验用户名和密码。账号绑了动态码时不直接登录，返回一张 5 分钟内有效的票，用它和动态码换会话。
-func (s *Service) PasswordLogin(name, pw string) (token string, u *User, ticket string, err error) {
+// net 是来源网段，决定失败记在哪一份上（见 loginKey）；认不出来源时为空。
+func (s *Service) PasswordLogin(name, pw, net string) (token string, u *User, ticket string, err error) {
 	if !s.Methods().Password {
 		return "", nil, "", ErrMethodDisabled
 	}
@@ -489,30 +548,37 @@ func (s *Service) PasswordLogin(name, pw string) (token string, u *User, ticket 
 	qerr := s.db.QueryRow(`SELECT u.id, u.name, u.role, p.hash FROM users u JOIN user_passwords p ON p.user_id = u.id WHERE lower(u.name) = lower(?)`,
 		strings.TrimSpace(name)).Scan(&u.ID, &u.Name, &u.Role, &hash)
 	if qerr != nil {
+		done, err := hashSlot(strangerHash)
+		if err != nil {
+			return "", nil, "", err
+		}
+		defer done()
 		checkPassword(dummyHash, pw)
 		return "", nil, "", ErrBadPassword
 	}
-	if err := s.locked(u.ID); err != nil {
-		return "", nil, "", err
+	key, known := s.loginKey(u.ID, net)
+	slot := strangerHash
+	if known {
+		slot = ownerHash
 	}
-	if !checkPassword(hash, pw) {
-		s.failed(u.ID)
-		return "", nil, "", ErrBadPassword
+	if err := s.tryPassword(slot, key, hash, pw); err != nil {
+		return "", nil, "", err
 	}
 	if s.Factors(u.ID).TOTP {
 		ticket = randomToken(16)
 		s.mu.Lock()
-		s.tickets[ticket] = &ticketState{user: u, expires: time.Now().Add(totpTicket)}
+		s.tickets[ticket] = &ticketState{user: u, key: key, expires: time.Now().Add(totpTicket)}
 		s.mu.Unlock()
 		return "", u, ticket, nil
 	}
-	s.succeeded(u.ID)
+	s.succeeded(key)
 	token, err = s.newSession(u.ID, MethodPassword)
 	return token, u, "", err
 }
 
 type ticketState struct {
 	user    *User
+	key     string // 动态码输错记在哪一份上，和密码那一步相同
 	expires time.Time
 	tries   int
 }
@@ -528,17 +594,17 @@ func (s *Service) PasswordTOTP(ticket, code string) (string, *User, error) {
 	}
 	t.tries++
 	s.mu.Unlock()
-	if err := s.locked(t.user.ID); err != nil {
+	if err := s.locked(t.key); err != nil {
 		return "", nil, err
 	}
 	if !s.checkTOTP(t.user.ID, code) {
-		s.failed(t.user.ID)
+		s.failed(t.key)
 		return "", nil, ErrBadCode
 	}
 	s.mu.Lock()
 	delete(s.tickets, ticket)
 	s.mu.Unlock()
-	s.succeeded(t.user.ID)
+	s.succeeded(t.key)
 	token, err := s.newSession(t.user.ID, MethodPasswordTOTP)
 	return token, t.user, err
 }
@@ -677,14 +743,15 @@ func (s *Service) markVerified(sess *Session, l2 bool) {
 
 // VerifyTOTP 用动态码验证身份。算强验证：之后可以批一次 L2。
 func (s *Service) VerifyTOTP(sess *Session, code string) error {
-	if err := s.locked(sess.User.ID); err != nil {
+	key := verifyKey(sess.User.ID)
+	if err := s.locked(key); err != nil {
 		return err
 	}
 	if !s.checkTOTP(sess.User.ID, code) {
-		s.failed(sess.User.ID)
+		s.failed(key)
 		return ErrBadCode
 	}
-	s.succeeded(sess.User.ID)
+	s.succeeded(key)
 	s.markVerified(sess, true)
 	return nil
 }
@@ -695,15 +762,13 @@ func (s *Service) VerifyPassword(sess *Session, pw string) error {
 	if f.Passkeys > 0 || f.TOTP {
 		return ErrVerifyNotOffer
 	}
-	if err := s.locked(sess.User.ID); err != nil {
+	key := verifyKey(sess.User.ID)
+	var hash string // 查不到就是空的，怎么填都不对
+	s.db.QueryRow("SELECT hash FROM user_passwords WHERE user_id = ?", sess.User.ID).Scan(&hash)
+	if err := s.tryPassword(ownerHash, key, hash, pw); err != nil {
 		return err
 	}
-	var hash string
-	if s.db.QueryRow("SELECT hash FROM user_passwords WHERE user_id = ?", sess.User.ID).Scan(&hash) != nil || !checkPassword(hash, pw) {
-		s.failed(sess.User.ID)
-		return ErrBadPassword
-	}
-	s.succeeded(sess.User.ID)
+	s.succeeded(key)
 	s.markVerified(sess, false)
 	return nil
 }

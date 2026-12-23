@@ -100,13 +100,13 @@ func TestInitialPasswordLogin(t *testing.T) {
 		t.Fatal("已经有所有者时不该再生成")
 	}
 	pw := readInitial(t, dir)
-	if _, _, _, err := s.PasswordLogin("admin", pw+"x"); !errors.Is(err, ErrBadPassword) {
+	if _, _, _, err := s.PasswordLogin("admin", pw+"x", ""); !errors.Is(err, ErrBadPassword) {
 		t.Fatal("错的密码应该被拒绝", err)
 	}
-	if _, _, _, err := s.PasswordLogin("nobody", pw); !errors.Is(err, ErrBadPassword) {
+	if _, _, _, err := s.PasswordLogin("nobody", pw, ""); !errors.Is(err, ErrBadPassword) {
 		t.Fatal("不存在的用户名应该和密码错一样报错", err)
 	}
-	tok, u, ticket, err := s.PasswordLogin("Admin", pw)
+	tok, u, ticket, err := s.PasswordLogin("Admin", pw, "")
 	if err != nil || tok == "" || ticket != "" || u.Role != "owner" {
 		t.Fatal("初始密码应该能登录", err)
 	}
@@ -137,9 +137,9 @@ func TestLockoutBackoff(t *testing.T) {
 	s.EnsureOwner("")
 	pw := readInitial(t, dir)
 	for i := 0; i < 5; i++ {
-		s.PasswordLogin("admin", "wrong password!")
+		s.PasswordLogin("admin", "wrong password!", "")
 	}
-	if _, _, _, err := s.PasswordLogin("admin", pw); err == nil || errors.Is(err, ErrBadPassword) {
+	if _, _, _, err := s.PasswordLogin("admin", pw, ""); err == nil || errors.Is(err, ErrBadPassword) {
 		t.Fatal("连续失败 5 次后应该要等一会儿，连对的密码也先不收", err)
 	}
 }
@@ -148,7 +148,7 @@ func TestTOTPFlow(t *testing.T) {
 	s, dir := newService(t)
 	s.EnsureOwner("")
 	pw := readInitial(t, dir)
-	tok, _, _, _ := s.PasswordLogin("admin", pw)
+	tok, _, _, _ := s.PasswordLogin("admin", pw, "")
 	sess, _ := s.Lookup(tok)
 	secret, uri, err := s.TOTPBegin(sess)
 	if err != nil || !strings.HasPrefix(uri, "otpauth://totp/Hostower:admin?secret="+secret) {
@@ -174,7 +174,7 @@ func TestTOTPFlow(t *testing.T) {
 		t.Fatal("有动态码时不能只用密码验证", err)
 	}
 	// 密码登录要多一步动态码。
-	_, _, ticket, err := s.PasswordLogin("admin", pw)
+	_, _, ticket, err := s.PasswordLogin("admin", pw, "")
 	if err != nil || ticket == "" {
 		t.Fatal("绑了动态码后，密码登录应该要求动态码", err)
 	}
@@ -208,7 +208,7 @@ func TestMethodsLockout(t *testing.T) {
 	if err := s.SetMethods(Methods{Passkey: true, Password: true, DefaultLogin: "sms"}, false); err == nil {
 		t.Fatal("不认识的默认方式应该被拒绝")
 	}
-	if _, _, _, err := s.PasswordLogin("admin", "whatever-long-pass"); !errors.Is(err, ErrMethodDisabled) {
+	if _, _, _, err := s.PasswordLogin("admin", "whatever-long-pass", ""); !errors.Is(err, ErrMethodDisabled) {
 		t.Fatal("关掉的方式不能登录", err)
 	}
 }
@@ -217,7 +217,7 @@ func TestResetPassword(t *testing.T) {
 	s, dir := newService(t)
 	s.EnsureOwner("")
 	old := readInitial(t, dir)
-	tok, _, _, _ := s.PasswordLogin("admin", old)
+	tok, _, _, _ := s.PasswordLogin("admin", old, "")
 	s.SetMethods(Methods{Passkey: true, Password: false, DefaultLogin: MethodOIDC}, true)
 	if _, err := s.ResetPassword(); err != nil {
 		t.Fatal(err)
@@ -229,7 +229,7 @@ func TestResetPassword(t *testing.T) {
 	if pw == old || !s.Methods().Password {
 		t.Fatal("应该生成新密码并打开密码登录")
 	}
-	if _, _, _, err := s.PasswordLogin("admin", pw); err != nil {
+	if _, _, _, err := s.PasswordLogin("admin", pw, ""); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -248,10 +248,10 @@ func TestRename(t *testing.T) {
 	if err := s.Rename(id, "tsien.ops"); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, _, err := s.PasswordLogin("admin", pw); err == nil {
+	if _, _, _, err := s.PasswordLogin("admin", pw, ""); err == nil {
 		t.Fatal("改名后旧名字不该还能登录")
 	}
-	if _, _, _, err := s.PasswordLogin("tsien.ops", pw); err != nil {
+	if _, _, _, err := s.PasswordLogin("tsien.ops", pw, ""); err != nil {
 		t.Fatal("改名后应该用新名字登录：", err)
 	}
 	s.db.Exec("INSERT INTO users (id, name, role, created_at) VALUES ('u2', 'other', 'viewer', '2026-01-01T00:00:00Z')")

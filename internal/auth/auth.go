@@ -90,7 +90,7 @@ type Service struct {
 	verified    map[string]time.Time // 会话 → 最近一次验证身份的时间（管理账号安全设置用，5 分钟内有效）
 	l2          map[string]time.Time // 会话 → 最近一次能批 L2 的验证（Passkey 或动态码，只能用一次）
 	devTokens   map[string]bool      // 开发模式会话
-	fails       map[string]*failure  // 账号 → 连续失败次数
+	fails       map[string]*failure  // 哪一份计数（loginKey、verifyKey）→ 连续失败次数
 	tickets     map[string]*ticketState
 	pendingTOTP map[string]*pendingTOTP
 	ttl         time.Duration // 会话时长

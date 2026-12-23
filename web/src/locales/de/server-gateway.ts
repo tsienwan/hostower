@@ -438,6 +438,7 @@ const dict: Record<string, string> = {
   "密码至少 {a} 个字符": "Das Passwort muss mindestens {a} Zeichen lang sein",
   "密码最多 {a} 个字符": "Das Passwort darf höchstens {a} Zeichen lang sein",
   "失败次数太多，请 {a} 秒后再试": "Zu viele Fehlversuche; versuchen Sie es in {a} Sekunden erneut",
+  "正在处理的登录太多了，请过几秒再试": "Zu viele Anmeldungen werden gerade verarbeitet; versuchen Sie es in ein paar Sekunden erneut",
   "密码验证：{a!}": "Bestätigung per Passwort: {a!}",
   "已经绑定了动态码，先解绑再重新绑定": "Es ist bereits ein Authenticator-Code eingerichtet; entfernen Sie ihn, bevor Sie ihn neu einrichten",
   "没有这把 Passkey": "Diesen Passkey gibt es nicht",
