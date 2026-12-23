@@ -7,6 +7,7 @@ import { Download, FileUp, FolderSearch, Search, TriangleAlert, Upload, X } from
 import { api, type CollectHost, type Host } from "../api";
 import { fail, toast, useStore } from "../store";
 import { Empty, bytes } from "../ui";
+import { Select } from "../controls";
 import { ts, useT } from "../i18n";
 import { afterSubmit } from "../quick";
 
@@ -163,10 +164,8 @@ function Collect() {
           </div>
           <div className="field">
             <label htmlFor="col-depth">{t("往下找几层")}</label>
-            <select id="col-depth" className="input" value={depth} onChange={(e) => setDepth(Number(e.target.value))}>
-              <option value={1}>{t("只找这个目录")}</option>
-              {[2, 3, 4, 6, 8].map((n) => <option key={n} value={n}>{t("往下 {n} 层", { n })}</option>)}
-            </select>
+            <Select id="col-depth" value={String(depth)} onChange={(v) => setDepth(Number(v))}
+              options={[1, 2, 3, 4, 6, 8].map((n) => ({ value: String(n), label: n === 1 ? t("只找这个目录") : t("往下 {n} 层", { n }) }))} />
           </div>
         </div>
         <HostPicker picked={hosts} onChange={setHosts} />
