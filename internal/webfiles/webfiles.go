@@ -29,8 +29,8 @@ var types = map[string]string{
 // 按这个顺序挑：Brotli 更小，优先用它。
 var encodings = []struct{ name, ext string }{{"br", ".br"}, {"gzip", ".gz"}}
 
-// accepts 判断 Accept-Encoding 里有没有某种压缩方式；q=0（以及 q=0.0）表示明确拒绝。
-func accepts(header, enc string) bool {
+// Accepts 判断 Accept-Encoding 里有没有某种压缩方式；q=0（以及 q=0.0）表示明确拒绝。
+func Accepts(header, enc string) bool {
 	for _, part := range strings.Split(header, ",") {
 		name, params, _ := strings.Cut(part, ";")
 		if !strings.EqualFold(strings.TrimSpace(name), enc) {
@@ -59,7 +59,7 @@ func Serve(w http.ResponseWriter, r *http.Request, fsys fs.FS, name string) bool
 		return false
 	}
 	for _, enc := range encodings {
-		if accepts(r.Header.Get("Accept-Encoding"), enc.name) && send(w, r, fsys, name+enc.ext, ctype, enc.name) {
+		if Accepts(r.Header.Get("Accept-Encoding"), enc.name) && send(w, r, fsys, name+enc.ext, ctype, enc.name) {
 			return true
 		}
 	}

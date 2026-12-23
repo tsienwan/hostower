@@ -118,7 +118,7 @@ func (s *Server) promTokenCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	out := s.promTokenView()
 	out["token"] = token
-	writeJSON(w, 200, out)
+	writeSecret(w, 200, out)
 }
 
 func (s *Server) promTokenDelete(w http.ResponseWriter, r *http.Request) {

@@ -566,6 +566,8 @@ func (s *Server) guard(h http.HandlerFunc, mode authMode, limit int64) http.Hand
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		r.Body = http.MaxBytesReader(w, r.Body, limit)
+		w, finish := zipJSON(w, r) // 放在上一行之后：请求体超限时，它要用原来的 w 断开连接
+		defer finish()
 		if mode == authMCP || mode == authLink {
 			// MCP 客户端、接进会话的应用都不是浏览器，不带 Origin；带了就必须是本站（防 DNS 重绑定，MCP 规范也这样要求）。
 			// 认证只认请求头里的令牌，浏览器跨站发不出这个头，也就不需要 X-Hostower。不读 Cookie。

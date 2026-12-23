@@ -652,7 +652,7 @@ func (s *Server) mcpTokenCreate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, "写审计失败，没有签发")
 		return
 	}
-	writeJSON(w, 200, map[string]any{"token": token, "info": t, "endpoint": s.PublicURL + "/mcp"})
+	writeSecret(w, 200, map[string]any{"token": token, "info": t, "endpoint": s.PublicURL + "/mcp"})
 }
 
 func (s *Server) mcpTokenRevoke(w http.ResponseWriter, r *http.Request) {

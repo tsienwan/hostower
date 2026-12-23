@@ -695,7 +695,7 @@ func (s *Server) chatGet(w http.ResponseWriter, r *http.Request) {
 	if !ownerOnly(w, r) {
 		return
 	}
-	writeJSON(w, 200, s.chatView(sessionOf(r).User.ID))
+	writeSecret(w, 200, s.chatView(sessionOf(r).User.ID))
 }
 
 func (s *Server) chatPut(w http.ResponseWriter, r *http.Request) {
@@ -751,7 +751,7 @@ func (s *Server) chatPut(w http.ResponseWriter, r *http.Request) {
 	s.audit(r, audit.Entry{Type: "chat.config.updated", Message: "修改聊天命令设置",
 		Detail: map[string]any{"enabled": in.Enabled, "channel": in.Channel, "ttlDays": in.TTLDays, "bindingCleared": prev.Binding != nil && in.Channel != prev.Channel}})
 	b.kick()
-	writeJSON(w, 200, s.chatView(sessionOf(r).User.ID))
+	writeSecret(w, 200, s.chatView(sessionOf(r).User.ID))
 }
 
 func (s *Server) chatPair(w http.ResponseWriter, r *http.Request) {
@@ -775,7 +775,7 @@ func (s *Server) chatPair(w http.ResponseWriter, r *http.Request) {
 	b.pair = &chatPairing{code: string(code), userID: u.ID, userName: u.Name, expires: b.now().Add(pairTTL)}
 	b.mu.Unlock()
 	s.audit(r, audit.Entry{Type: "chat.pair.started", Message: "生成聊天账号配对码"})
-	writeJSON(w, 200, s.chatView(u.ID))
+	writeSecret(w, 200, s.chatView(u.ID))
 }
 
 func (s *Server) chatUnbind(w http.ResponseWriter, r *http.Request) {
@@ -795,5 +795,5 @@ func (s *Server) chatUnbind(w http.ResponseWriter, r *http.Request) {
 	if old != nil {
 		s.audit(r, audit.Entry{Type: "chat.unbound", Message: "解除聊天账号绑定 " + old.ChatName + "：在网页上解除"})
 	}
-	writeJSON(w, 200, s.chatView(sessionOf(r).User.ID))
+	writeSecret(w, 200, s.chatView(sessionOf(r).User.ID))
 }

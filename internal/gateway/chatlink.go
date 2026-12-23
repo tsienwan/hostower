@@ -429,7 +429,7 @@ func (s *Server) chatTokenCreate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, "写审计失败，没有签发")
 		return
 	}
-	writeJSON(w, 200, map[string]any{"token": token, "info": t, "url": s.PublicURL})
+	writeSecret(w, 200, map[string]any{"token": token, "info": t, "url": s.PublicURL})
 }
 
 func (s *Server) chatTokenRevoke(w http.ResponseWriter, r *http.Request) {

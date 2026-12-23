@@ -59,7 +59,7 @@ func (s *Server) passwordLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if ticket != "" {
-		writeJSON(w, 200, map[string]any{"totp": true, "ticket": ticket})
+		writeSecret(w, 200, map[string]any{"totp": true, "ticket": ticket})
 		return
 	}
 	s.loggedIn(w, r, token, u, auth.MethodPassword, "密码登录", nil)
@@ -230,7 +230,7 @@ func (s *Server) totpBegin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// 密钥只在绑定时给这一次，之后只存在凭据存储里，接口不再返回。
-	writeJSON(w, 200, map[string]any{"secret": secret, "uri": uri})
+	writeSecret(w, 200, map[string]any{"secret": secret, "uri": uri})
 }
 
 func (s *Server) totpFinish(w http.ResponseWriter, r *http.Request) {
