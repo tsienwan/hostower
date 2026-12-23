@@ -1,7 +1,7 @@
 // 应用页各部分共用的小组件：图标、参数输入、应用标识、AI 工具的配置表单。
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Activity, Bot, Box, Check, Database, Network, Package, Plus, KeyRound, Shield, Sparkles, SquareTerminal } from "lucide-react";
+import { Activity, Bot, Box, Check, Database, Dices, Network, Package, Plus, KeyRound, Shield, Sparkles, SquareTerminal } from "lucide-react";
 import { api, type AIConfig, type AppItem, type AppParam, type NetworkView } from "../api";
 import { cached, remember } from "../cache";
 import { fail, toast, useStore } from "../store";
@@ -72,6 +72,89 @@ export function ParamInput({ p, id, value, onChange, host }: { p: AppParam; id: 
   return p.type === "enum"
     ? <Select id={id} mono value={value} onChange={onChange} options={(p.options ?? []).map((o) => ({ value: o, label: o }))} />
     : <input id={id} className="input mono" value={value} onChange={(e) => onChange(e.target.value)} spellCheck={false} inputMode={p.type === "port" ? "numeric" : undefined} />;
+}
+
+/** 这一项现在用不用得上：清单里写了 when（“参数名=值”）的，那个参数选了这个值才显示。 */
+export function paramShown(p: AppParam, values: Record<string, string>): boolean {
+  if (!p.when) return true;
+  const i = p.when.indexOf("=");
+  return values[p.when.slice(0, i)] === p.when.slice(i + 1);
+}
+
+/** 只留下现在用得上的参数和密钥；没选的密钥不带上。 */
+export function usedValues(params: AppParam[], values: Record<string, string>, secrets: Record<string, string>) {
+  const on = params.filter((p) => paramShown(p, values));
+  return {
+    params: Object.fromEntries(on.filter((p) => p.type !== "secret").map((p) => [p.name, values[p.name] ?? ""])),
+    secrets: Object.fromEntries(on.filter((p) => p.type === "secret" && secrets[p.name]).map((p) => [p.name, secrets[p.name]])),
+  };
+}
+
+/** 随机生成一个只含字母和数字的密码（在浏览器里生成，保存前你能看到它）。 */
+function randomSecret(n = 24) {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+  const buf = new Uint32Array(n);
+  crypto.getRandomValues(buf);
+  return Array.from(buf, (x) => chars[x % chars.length]).join("");
+}
+
+/** 一个密钥参数：从应用密钥里选一个；所有者可以当场新建，新建的框就开在这一项下面。
+ *  empty 是“不选”的那一项（保持不变、不设）；不给就是必须选。 */
+export function SecretField({ p, id, instance, value, onChange, known, onKnown, empty }: {
+  p: AppParam; id: string; instance: string; value: string; onChange: (v: string) => void; known: string[]; onKnown: (k: string[]) => void; empty?: string;
+}) {
+  const t = useT();
+  const owner = useStore((s) => s.boot?.user?.role === "owner");
+  const [draft, setDraft] = useState<{ name: string; value: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const start = () => {
+    // 名字已经有了就往后编号：同名保存会把原来那个的值换掉。
+    const base = `${instance}-${p.name}`.toLowerCase().replace(/[^a-z0-9._-]/g, "-");
+    let name = base;
+    for (let i = 2; known.includes(name); i++) name = base + "-" + i;
+    setDraft({ name, value: randomSecret() });
+  };
+  const save = async () => {
+    if (!draft) return;
+    setBusy(true);
+    try {
+      await api.putAppSecret(draft.name, draft.value);
+      onKnown((await api.appSecrets()).secrets.map((x) => x.name));
+      onChange(draft.name);
+      setDraft(null);
+      toast(t("已保存应用密钥"));
+    } catch (e) { fail(e); } finally { setBusy(false); }
+  };
+  const opts = known.map((k) => ({ value: k, label: k }));
+  return (
+    <div className="field"><label htmlFor={id}>{ts(p.title)}</label>
+      <div className="row" style={{ gap: 6 }}>
+        <div className="grow" style={{ minWidth: 0 }}>
+          <Select id={id} mono value={value} placeholder={t("选择密钥")} onChange={onChange} options={empty ? [{ value: "", label: empty }, ...opts] : opts} />
+        </div>
+        {owner && !draft && <button className="btn sm" onClick={start}><Plus />{t("新建")}</button>}
+      </div>
+      {draft && (
+        <div className="card app-secret">
+          <div className="section-title">{t("新建应用密钥")}</div>
+          <div className="field"><label htmlFor={id + "-name"}>{t("名称")}</label>
+            <input id={id + "-name"} className="input mono" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} spellCheck={false} /></div>
+          <div className="field"><label htmlFor={id + "-val"}>{t("值")}</label>
+            <div className="row" style={{ gap: 6 }}>
+              <input id={id + "-val"} className="input mono grow" value={draft.value} onChange={(e) => setDraft({ ...draft, value: e.target.value })} spellCheck={false} autoComplete="off" />
+              <button className="btn ghost icon sm" title={t("随机生成")} aria-label={t("随机生成")} onClick={() => setDraft({ ...draft, value: randomSecret() })}><Dices /></button>
+            </div>
+            <span className="hint">{t("保存后就再也读不出来了（只写不读）：需要的话现在把它记到密码管理器里。")}</span>
+          </div>
+          <div className="row" style={{ justifyContent: "flex-end", gap: 6 }}>
+            <button className="btn sm" onClick={() => setDraft(null)}>{t("取消")}</button>
+            <button className="btn primary sm" onClick={save} disabled={busy || !draft.name || !draft.value || draft.value.includes("'")}><Check />{t("保存")}</button>
+          </div>
+        </div>
+      )}
+      {p.hint && <span className="hint">{ts(p.hint)}</span>}
+    </div>
+  );
 }
 
 /** 容器带的应用标签（docker ps 的 Labels 是 “k=v,k=v” 的文本）：返回应用市场的实例名。 */

@@ -23,17 +23,25 @@ params:
     title: 接口密钥
     type: secret
     env: HERMES_API_KEY
-    hint: 调用接口时带的密钥，至少 16 个字符（短了接口不会启动），用一段够长的随机字符（比如 openssl rand -hex 32 生成的）。开了网页端时它也是网页端的登录密码。
+    hint: 调用接口时带的密钥，至少 16 个字符（短了接口不会启动），用一段够长的随机字符（比如 openssl rand -hex 32 生成的）。
   - name: webapp
     title: 网页端
     type: enum
     options: ["off", "on"]
     default: "off"
-    hint: Hermes 自带的网页端，在浏览器里对话、看会话和改设置。开了以后用户名 admin、密码是接口密钥；监听地址和接口一样。
+    hint: Hermes 自带的网页端，在浏览器里对话、看会话和改设置。开了以后用户名是 admin；监听地址和接口一样。
   - name: webapp_port
     title: 网页端端口
     type: port
+    when: webapp=on
     default: "9120"
+  - name: web_password
+    title: 网页端登录密码
+    type: secret
+    env: HERMES_WEB_PASSWORD
+    optional: true
+    when: webapp=on
+    hint: 不设就用接口密钥登录，那样换接口密钥（比如让别的应用连接它）时，登录密码也会跟着变。
 compose: |
   services:
     hermes:
@@ -60,9 +68,9 @@ compose: |
         API_SERVER_HOST: 0.0.0.0
         API_SERVER_KEY: ${HERMES_API_KEY}
         {{- if eq .webapp "on" }}
-        # 网页端监听在容器里的 0.0.0.0，Hermes 要求必须设登录：用户名固定 admin，密码用接口密钥。
+        # 网页端监听在容器里的 0.0.0.0，Hermes 要求必须设登录：用户名固定 admin，密码没单独设时用接口密钥。
         HERMES_DASHBOARD_BASIC_AUTH_USERNAME: admin
-        HERMES_DASHBOARD_BASIC_AUTH_PASSWORD: ${HERMES_API_KEY}
+        HERMES_DASHBOARD_BASIC_AUTH_PASSWORD: ${HERMES_WEB_PASSWORD:-${HERMES_API_KEY}}
         {{- end }}
       volumes:
         - data:/opt/data
@@ -84,7 +92,7 @@ guide:
       bind: "{{ .bind }}"
   account: '没有账号：调用接口时在请求头里带 `Authorization: Bearer 接口密钥`，接口密钥是安装时选的那个。'
   steps:
-    - '{{ if eq .webapp "on" }}网页端：用户名 `admin`，密码是接口密钥。重启容器以后要重新登录一次。{{ end }}'
+    - '{{ if eq .webapp "on" }}网页端：用户名 `admin`，密码是“网页端登录密码”，没单独设时就是接口密钥。重启容器以后要重新登录一次。{{ end }}'
     - 装好后还没有模型。用 API Key：在“已安装”里点“配置 API Key 和模型”，选模型供应商、填 API Key 和模型，保存后马上生效。
     - 用订阅、不用 API Key：在“已安装”里点“订阅登录”，或者在主机的终端里运行 `docker exec -it {{ .instance }} hermes model`，用方向键选供应商（OpenAI Codex 是用 ChatGPT 账号，Nous Portal 是 Nous 的订阅），按提示在自己的浏览器里打开链接、输入代码，再选模型。登录凭据保存在数据卷里，重建容器不用重新登录。
     - 在终端里直接对话用 `docker exec -it {{ .instance }} hermes`；只交代一件事用 `docker exec -it {{ .instance }} hermes chat -q "要做的事"`。

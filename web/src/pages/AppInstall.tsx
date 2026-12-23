@@ -1,7 +1,7 @@
 // 应用的安装对话框：选主机、填参数和密钥，预览后生成安装请求。
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Check, Dices, Eye, Plus, RefreshCw, Search, ShieldAlert, TriangleAlert } from "lucide-react";
+import { Eye, RefreshCw, Search, ShieldAlert, TriangleAlert } from "lucide-react";
 import { api, isCliApp, type AIConfig, type AppInstallTarget, type AppItem, type AppParam, type AppPlanResult, type Preview } from "../api";
 import { fail, toast, useStore } from "../store";
 import { LevelBadge, Modal } from "../ui";
@@ -10,17 +10,9 @@ import { PreviewPanel } from "../shared";
 import { DockerSetup } from "../DockerSetup";
 import { ts, useT } from "../i18n";
 import { afterSubmit } from "../quick";
-import { AIConfigForm, AppIcon, ParamInput, fill } from "./AppShared";
+import { AIConfigForm, AppIcon, ParamInput, SecretField, fill, paramShown, usedValues } from "./AppShared";
 
 // ---------- 安装 ----------
-
-/** 随机生成一个只含字母和数字的密码（在浏览器里生成，保存前你能看到它）。 */
-function randomSecret(n = 24) {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
-  const buf = new Uint32Array(n);
-  crypto.getRandomValues(buf);
-  return Array.from(buf, (x) => chars[x % chars.length]).join("");
-}
 
 interface Row { host: string; instance: string; params: Record<string, string>; secrets: Record<string, string> }
 
@@ -42,7 +34,6 @@ export function InstallDialog({ app, initialHost, onClose }: { app: AppItem; ini
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [sending, setSending] = useState(false);
-  const [newSecret, setNewSecret] = useState<{ param: string; name: string; value: string } | null>(null);
   const [withAI, setWithAI] = useState(false);
   const [ai, setAI] = useState<AIConfig>({ provider: app.ai?.providers[0]?.id ?? "" });
   // 容器应用：每台选中的主机有没有 Docker 和 Compose（null 表示还在检查）。缺的时候不能提交。
@@ -55,7 +46,7 @@ export function InstallDialog({ app, initialHost, onClose }: { app: AppItem; ini
   const rowOf = (h: string): Row => (each && rows[h]) || { ...common, host: h };
   const targets: AppInstallTarget[] = picked.map((h) => {
     const r = rowOf(h);
-    return { host: h, instance: isCliApp(app.type) ? app.name : r.instance.trim(), params: r.params, secrets: r.secrets, version: app.type === "npm" ? version.trim() : undefined, ai: withAI ? ai : undefined };
+    return { host: h, instance: isCliApp(app.type) ? app.name : r.instance.trim(), ...usedValues(params, r.params, r.secrets), version: app.type === "npm" ? version.trim() : undefined, ai: withAI ? ai : undefined };
   });
   const body = { app: app.name, targets };
   const key = JSON.stringify(body);
@@ -84,29 +75,27 @@ export function InstallDialog({ app, initialHost, onClose }: { app: AppItem; ini
       await afterSubmit(nav, reqs, { watch: true });
     } catch (e) { fail(e); } finally { setBusy(false); setSending(false); }
   };
-  const saveSecret = async () => {
-    if (!newSecret) return;
-    try {
-      await api.putAppSecret(newSecret.name, newSecret.value);
-      await loadSecrets();
-      setCommon((c) => ({ ...c, secrets: { ...c.secrets, [newSecret.param]: newSecret.name } }));
-      setRows((rs) => Object.fromEntries(Object.entries(rs).map(([h, r]) => [h, { ...r, secrets: { ...r.secrets, [newSecret.param]: r.secrets[newSecret.param] || newSecret.name } }])));
-      setNewSecret(null);
-      toast(t("已保存应用密钥"));
-    } catch (e) { fail(e); }
+  // 每台主机分别设置过的，密钥还空着的也填上。
+  const pickSecret = (name: string, v: string) => {
+    setCommon((c) => ({ ...c, secrets: { ...c.secrets, [name]: v } }));
+    setRows((rs) => Object.fromEntries(Object.entries(rs).map(([h, r]) => [h, { ...r, secrets: { ...r.secrets, [name]: r.secrets[name] || v } }])));
   };
 
   const shownHosts = hosts.filter((h) => !hostQuery.trim() || h.name.toLowerCase().includes(hostQuery.trim().toLowerCase()) || h.tags.some((x) => x.includes(hostQuery.trim())));
   const pv: Preview | null = preview?.targets ? { level: preview.level!, targets: preview.targets } : null;
   const groups = typeof preview?.requests === "number" ? preview.requests : 0;
-  const plain = params.filter((p) => p.type !== "secret");
-  const secretParams = params.filter((p) => p.type === "secret");
+  // 现在用得上的参数：分别设置时，只要有一台用得上就列出来，用不上的那几格空着。
+  const eachOn = each && picked.length > 1;
+  const used = params.filter((p) => (eachOn ? picked.some((h) => paramShown(p, rowOf(h).params)) : paramShown(p, common.params)));
+  const plain = used.filter((p) => p.type !== "secret");
+  const secretParams = used.filter((p) => p.type === "secret");
 
   // 监听地址可以选主机的隧道地址：每台主机不一样，所以只在装到一台、或者每台分别设置时列出来。
   const paramInput = (p: AppParam, value: string, onChange: (v: string) => void, id: string, host?: string) =>
     <ParamInput p={p} id={id} host={host} value={value} onChange={onChange} />;
-  const secretInput = (_p: AppParam, value: string, onChange: (v: string) => void, id: string) =>
-    <Select id={id} mono value={value} placeholder={t("选择密钥")} onChange={onChange} options={known.map((k) => ({ value: k, label: k }))} />;
+  const secretInput = (p: AppParam, value: string, onChange: (v: string) => void, id: string) =>
+    <Select id={id} mono value={value} placeholder={t("选择密钥")} onChange={onChange}
+      options={[...(p.optional ? [{ value: "", label: t("不设") }] : []), ...known.map((k) => ({ value: k, label: k }))]} />;
 
   return (
     <Modal wide="xl" title={t("安装 {app}", { app: ts(app.title) })} onClose={onClose}
@@ -192,15 +181,10 @@ export function InstallDialog({ app, initialHost, onClose }: { app: AppItem; ini
                 </div>
               ))}
               {secretParams.map((p) => (
-                <div key={p.name} className="field"><label htmlFor={"app-s-" + p.name}>{ts(p.title)}</label>
-                  <div className="row" style={{ gap: 6 }}>
-                    <div className="grow" style={{ minWidth: 0 }}>{secretInput(p, common.secrets[p.name] ?? "", (v) => setCommon({ ...common, secrets: { ...common.secrets, [p.name]: v } }), "app-s-" + p.name)}</div>
-                    {owner && <button className="btn sm" onClick={() => setNewSecret({ param: p.name, name: `${common.instance || app.name}-${p.name}`.replace(/[^a-z0-9._-]/g, "-"), value: randomSecret() })}><Plus />{t("新建")}</button>}
-                  </div>
-                  {p.hint && <span className="hint">{ts(p.hint)}</span>}
-                  <span className="hint">{t("值不会出现在命令和审计里：执行时由塔台写进主机上只有登录账号可读的 .env 文件。")}</span>
-                </div>
+                <SecretField key={p.name} p={p} id={"app-s-" + p.name} instance={common.instance || app.name} value={common.secrets[p.name] ?? ""} onChange={(v) => pickSecret(p.name, v)}
+                  known={known} onKnown={setKnown} empty={p.optional ? t("不设") : undefined} />
               ))}
+              {secretParams.length > 0 && <div className="field" style={{ gridColumn: "1 / -1" }}><span className="hint">{t("值不会出现在命令和审计里：执行时由塔台写进主机上只有登录账号可读的 .env 文件。")}</span></div>}
             </div>
           ) : (
             <div className="table-wrap">
@@ -213,8 +197,8 @@ export function InstallDialog({ app, initialHost, onClose }: { app: AppItem; ini
                       <tr key={h}>
                         <td className="mono">{h}</td>
                         <td><input className="input mono" aria-label={t("实例名")} value={r.instance} onChange={(e) => updateRow(h, (x) => ({ ...x, instance: e.target.value }))} spellCheck={false} /></td>
-                        {plain.map((p) => <td key={p.name}>{paramInput(p, r.params[p.name] ?? "", (v) => updateRow(h, (x) => ({ ...x, params: { ...x.params, [p.name]: v } })), `app-${h}-${p.name}`, h)}</td>)}
-                        {secretParams.map((p) => <td key={p.name}>{secretInput(p, r.secrets[p.name] ?? "", (v) => updateRow(h, (x) => ({ ...x, secrets: { ...x.secrets, [p.name]: v } })), `app-${h}-s-${p.name}`)}</td>)}
+                        {plain.map((p) => <td key={p.name}>{paramShown(p, r.params) && paramInput(p, r.params[p.name] ?? "", (v) => updateRow(h, (x) => ({ ...x, params: { ...x.params, [p.name]: v } })), `app-${h}-${p.name}`, h)}</td>)}
+                        {secretParams.map((p) => <td key={p.name}>{paramShown(p, r.params) && secretInput(p, r.secrets[p.name] ?? "", (v) => updateRow(h, (x) => ({ ...x, secrets: { ...x.secrets, [p.name]: v } })), `app-${h}-s-${p.name}`)}</td>)}
                       </tr>
                     );
                   })}
@@ -226,26 +210,6 @@ export function InstallDialog({ app, initialHost, onClose }: { app: AppItem; ini
             <div className="note"><TriangleAlert /><span>{t("还没有应用密钥，请所有者先到 ")}<Link to="/credentials" style={{ color: "var(--accent)" }}>{t("凭据")}</Link>{t(" 页添加。")}</span></div>
           )}
         </>
-      )}
-
-      {newSecret && (
-        <div className="card app-secret">
-          <div className="section-title">{t("新建应用密钥")}</div>
-          <div className="form-grid">
-            <div className="field"><label htmlFor="ns-name">{t("名称")}</label><input id="ns-name" className="input mono" value={newSecret.name} onChange={(e) => setNewSecret({ ...newSecret, name: e.target.value })} spellCheck={false} /></div>
-            <div className="field"><label htmlFor="ns-val">{t("值")}</label>
-              <div className="row" style={{ gap: 6 }}>
-                <input id="ns-val" className="input mono grow" value={newSecret.value} onChange={(e) => setNewSecret({ ...newSecret, value: e.target.value })} spellCheck={false} autoComplete="off" />
-                <button className="btn ghost icon sm" title={t("随机生成")} aria-label={t("随机生成")} onClick={() => setNewSecret({ ...newSecret, value: randomSecret() })}><Dices /></button>
-              </div>
-              <span className="hint">{t("保存后就再也读不出来了（只写不读）：需要的话现在把它记到密码管理器里。")}</span>
-            </div>
-          </div>
-          <div className="row" style={{ justifyContent: "flex-end", gap: 6 }}>
-            <button className="btn sm" onClick={() => setNewSecret(null)}>{t("取消")}</button>
-            <button className="btn primary sm" onClick={saveSecret} disabled={!newSecret.name || !newSecret.value || newSecret.value.includes("'")}><Check />{t("保存")}</button>
-          </div>
-        </div>
       )}
 
       {app.type === "compose" && picked.map((h) => <DockerSetup key={h} host={h} onReady={(ok) => setDocker((d) => ({ ...d, [h]: ok }))} />)}

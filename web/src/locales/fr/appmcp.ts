@@ -25,6 +25,7 @@ const dict: Record<string, string> = {
   "实例": "Instance",
   "已拒绝，已经告诉 {from}。": "Refusé ; {from} a été prévenu.",
   "已收到接口密钥。它只存成这个实例的应用密钥，不会显示，也不会出现在命令和审计里。": "Clé d'API reçue. Elle est seulement enregistrée comme secret d'application de cette instance ; elle n'est jamais affichée et n'apparaît ni dans les commandes ni dans l'audit.",
+  "网页端没有单独的登录密码，用的就是接口密钥：换了以后，要用 {from} 生成的新密钥才能登录，Hostower 不会显示它。提交前后都可以在“已安装”的“修改设置”里单独设一个网页端登录密码。": "L'interface web n'a pas de mot de passe propre et utilise la clé d'API : après le changement, seule la nouvelle clé générée par {from} permettra de se connecter, et Hostower ne l'affichera pas. Avant ou après l'envoi, vous pouvez définir un mot de passe séparé pour l'interface web dans Installées → Modifier les paramètres.",
   "接口服务已开启：{addr}。结果已经告诉 {from}，可以关掉这个窗口了。": "Serveur d'API activé : {addr}. {from} a été prévenu ; vous pouvez fermer cette fenêtre.",
   "提交后会换掉接口密钥并重建容器，正在进行的对话会中断。请求照常判级，在面板里批准后执行。": "L'envoi remplace la clé d'API et recrée le conteneur ; les conversations en cours sont interrompues. La demande est évaluée comme d'habitude et s'exécute une fois approuvée dans le panneau.",
   "正在等 {from} 交来接口密钥…": "En attente de la clé d'API de {from}…",

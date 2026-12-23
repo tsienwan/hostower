@@ -21,12 +21,13 @@ import { ParamInput } from "./AppShared";
 const V = 1;
 const KEY_RE = /^[A-Za-z0-9._~-]{32,256}$/;
 const DONE: Req["state"][] = ["done", "failed", "denied", "rejected", "expired", "cancelled", "interrupted"];
-type AppWay = { mode: "compose" | "cli"; secret?: string; params?: Record<string, string> };
+type AppWay = { mode: "compose" | "cli"; secret?: string; params?: Record<string, string>; login?: { param: string; env: string } };
 
 /** 能开启接口服务的 Agent：每种列出对应的应用，以及它是容器版（改安装参数）还是命令行版（写 .env）。
- *  容器版的 secret 是装接口密钥的那个安装参数，params 是一并要改的参数；port 是命令行版的默认端口。 */
+ *  容器版的 secret 是装接口密钥的那个安装参数，params 是一并要改的参数；port 是命令行版的默认端口。
+ *  login：param 是打开网页端的那个参数（值为 on），env 是网页端单独的登录密码；没单独设时登录密码就是接口密钥，会跟着换。 */
 const KINDS: Record<string, { title: string; port: string; apps: Record<string, AppWay> }> = {
-  hermes: { title: "Hermes Agent", port: "8642", apps: { "hermes-docker": { mode: "compose", secret: "api_key" }, "hermes-agent": { mode: "cli" } } },
+  hermes: { title: "Hermes Agent", port: "8642", apps: { "hermes-docker": { mode: "compose", secret: "api_key", login: { param: "webapp", env: "HERMES_WEB_PASSWORD" } }, "hermes-agent": { mode: "cli" } } },
   openclaw: { title: "OpenClaw", port: "18789", apps: { "openclaw-docker": { mode: "compose", secret: "token", params: { api: "on" } }, openclaw: { mode: "cli" } } },
 };
 
@@ -199,6 +200,9 @@ export default function AgentLinkPage() {
             </div>
           )}
           {kind === "openclaw" && <div className="note warn"><TriangleAlert /><span>{t("会换掉网关令牌：控制界面和已经连着这个网关的别的客户端都要用新令牌重新登录。新令牌在 {from} 那里，Hostower 不会显示它。", { from })}</span></div>}
+          {slot?.login && slot.rec.params?.[slot.login.param] === "on" && !slot.rec.envs?.includes(slot.login.env) && (
+            <div className="note warn"><TriangleAlert /><span>{t("网页端没有单独的登录密码，用的就是接口密钥：换了以后，要用 {from} 生成的新密钥才能登录，Hostower 不会显示它。提交前后都可以在“已安装”的“修改设置”里单独设一个网页端登录密码。", { from })}</span></div>
+          )}
           <div className="hint">{slot?.mode !== "cli"
             ? t("提交后会换掉接口密钥并重建容器，正在进行的对话会中断。请求照常判级，在面板里批准后执行。")
             : kind === "openclaw"

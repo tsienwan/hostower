@@ -726,7 +726,9 @@ export interface AuditArchiveView {
 }
 
 // ---------- 应用市场 ----------
-export interface AppParam { name: string; title: string; type: "port" | "string" | "enum" | "secret" | "bind"; default?: string; options?: string[]; hint?: string; env?: string; optional?: boolean }
+export interface AppParam { name: string; title: string; type: "port" | "string" | "enum" | "secret" | "bind"; default?: string; options?: string[]; hint?: string; env?: string; optional?: boolean;
+  /** “参数名=值”：那个参数选了这个值，这一项才用得上、才显示。 */
+  when?: string }
 export interface AppItem {
   name: string; version: string; title: string; category: string; icon: string; logo?: string; logoFill?: boolean; summary: string; description: string; preview?: boolean;
   type: AppType; params: AppParam[] | null; npm?: { package: string; version: string; bins: string[]; node: number }; script?: { bins: string[]; home: string }; binary?: { bins: string[] }; notes?: string; permissions: Finding[];

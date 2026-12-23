@@ -25,6 +25,7 @@ const dict: Record<string, string> = {
   "实例": "Instanz",
   "已拒绝，已经告诉 {from}。": "Abgelehnt; {from} wurde benachrichtigt.",
   "已收到接口密钥。它只存成这个实例的应用密钥，不会显示，也不会出现在命令和审计里。": "API-Schlüssel empfangen. Er wird nur als App-Geheimnis dieser Instanz gespeichert, nie angezeigt und erscheint weder in Befehlen noch im Audit-Log.",
+  "网页端没有单独的登录密码，用的就是接口密钥：换了以后，要用 {from} 生成的新密钥才能登录，Hostower 不会显示它。提交前后都可以在“已安装”的“修改设置”里单独设一个网页端登录密码。": "Die Weboberfläche hat kein eigenes Passwort und verwendet den API-Schlüssel: Nach der Änderung können Sie sich nur noch mit dem neuen, von {from} erzeugten Schlüssel anmelden, und Hostower zeigt ihn nicht an. Vor oder nach dem Absenden können Sie unter „Installiert“ → „Einstellungen bearbeiten“ ein eigenes Passwort für die Weboberfläche setzen.",
   "接口服务已开启：{addr}。结果已经告诉 {from}，可以关掉这个窗口了。": "API-Server eingeschaltet: {addr}. {from} wurde benachrichtigt; Sie können dieses Fenster schließen.",
   "提交后会换掉接口密钥并重建容器，正在进行的对话会中断。请求照常判级，在面板里批准后执行。": "Beim Absenden wird der API-Schlüssel ersetzt und der Container neu erstellt; laufende Unterhaltungen werden unterbrochen. Die Anfrage wird wie üblich eingestuft und nach der Freigabe im Panel ausgeführt.",
   "正在等 {from} 交来接口密钥…": "Warte darauf, dass {from} den API-Schlüssel übergibt…",

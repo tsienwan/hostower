@@ -6,7 +6,6 @@ import { api, isCliApp, type Req, type AIConfig, type AppAutoStatus, type AppAct
 import { fail, toast, useRequestFinished, useStore } from "../store";
 import { Empty, Modal, ago, stamp } from "../ui";
 import { VerifyCancelled, withVerify } from "../verify";
-import { Select } from "../controls";
 import { PreviewPanel } from "../shared";
 import { AppBackupDialog } from "./AppBackup";
 import { BackupCopies } from "./AppBackupCopy";
@@ -21,7 +20,7 @@ import { SSODialog } from "./SSO";
 import { AppSiteDialog } from "./NetSite";
 import { AppMCPDialog } from "./AppMCP";
 import { afterSubmit } from "../quick";
-import { AIConfigForm, AppIcon, ParamInput } from "./AppShared";
+import { AIConfigForm, AppIcon, ParamInput, SecretField, paramShown, usedValues } from "./AppShared";
 
 // ---------- 已安装 ----------
 
@@ -435,12 +434,10 @@ function loginLink(host: string, app: string, instance: string): string {
 export function AppConfigureDialog({ host, instance, ai: aiMode, onClose }: { host: string; instance: string; ai?: boolean; onClose: () => void }) {
   const t = useT();
   const nav = useNavigate();
-  const owner = useStore((s) => s.boot?.user?.role === "owner");
   const [app, setApp] = useState<AppItem | null>(null);
   const [rec, setRec] = useState<AppInstalled | null>(null);
   const [error, setError] = useState("");
   const [values, setValues] = useState<Record<string, string>>({});
-  const [changeSecrets, setChangeSecrets] = useState(false);
   const [secrets, setSecrets] = useState<Record<string, string>>({});
   const [known, setKnown] = useState<string[]>([]);
   const [preview, setPreview] = useState<AppPlanResult | null>(null);
@@ -467,10 +464,10 @@ export function AppConfigureDialog({ host, instance, ai: aiMode, onClose }: { ho
   }, [host, instance, t]);
 
   const isAI = !!app && !!app.ai && (isCliApp(app.type) || !!aiMode);
-  const body = isAI ? { host, instance, ai } : { host, instance, params: values, secrets: changeSecrets ? secrets : undefined };
+  const body = isAI ? { host, instance, ai } : { host, instance, ...usedValues(app?.params ?? [], values, secrets) };
   const key = JSON.stringify(body);
   useEffect(() => { setPreview(null); setPerr(""); }, [key]);
-  const params = isAI ? [] : app?.params ?? []; // 配 API Key 和模型时不显示端口这些参数
+  const params = isAI ? [] : (app?.params ?? []).filter((p) => paramShown(p, values)); // 配 API Key 和模型时不显示端口这些参数
   const plain = params.filter((p) => p.type !== "secret");
   const secretParams = params.filter((p) => p.type === "secret");
 
@@ -524,23 +521,11 @@ export function AppConfigureDialog({ host, instance, ai: aiMode, onClose }: { ho
                 {p.hint && <span className="hint">{ts(p.hint)}</span>}
               </div>
             ))}
+            {secretParams.map((p) => (
+              <SecretField key={p.name} p={p} id={"cfg-s-" + p.name} instance={instance} value={secrets[p.name] ?? ""} onChange={(v) => setSecrets({ ...secrets, [p.name]: v })}
+                known={known} onKnown={setKnown} empty={rec.envs?.includes(p.env ?? "") ? t("保持不变") : p.optional ? t("不设") : undefined} />
+            ))}
           </div>
-          {secretParams.length > 0 && (
-            <>
-              <label className="check"><input type="checkbox" checked={changeSecrets} onChange={(e) => setChangeSecrets(e.target.checked)} />{t("更换密钥（不勾选时保持不变）")}</label>
-              {changeSecrets && (
-                <div className="form-grid">
-                  {secretParams.map((p) => (
-                    <div key={p.name} className="field"><label htmlFor={"cfg-s-" + p.name}>{ts(p.title)}</label>
-                      <Select id={"cfg-s-" + p.name} mono value={secrets[p.name] ?? ""} placeholder={t("选择密钥")} onChange={(v) => setSecrets({ ...secrets, [p.name]: v })} options={known.map((k) => ({ value: k, label: k }))} />
-                      {p.hint && <span className="hint">{ts(p.hint)}</span>}
-                    </div>
-                  ))}
-                  {known.length === 0 && <span className="hint">{owner ? <>{t("还没有应用密钥，先到 ")}<Link to="/credentials" style={{ color: "var(--accent)" }}>{t("凭据")}</Link>{t(" 页添加。")}</> : t("还没有应用密钥，请所有者先到 ")}</span>}
-                </div>
-              )}
-            </>
-          )}
           <div className="section-title">{t("判级预览")}</div>
           {!preview && !perr ? <div className="muted" style={{ fontSize: 12.5 }}>{t("点“预览”，看每台主机上实际要执行的命令和风险等级。预览没有任何副作用。")}</div> : <PreviewPanel preview={pv} error={perr} />}
           {!!preview?.notes?.length && <div className="note warn"><TriangleAlert /><span>{preview.notes.map((n, i) => <span key={i}>{i > 0 && <br />}{ts(n)}</span>)}</span></div>}

@@ -191,8 +191,11 @@ type Param struct {
 	Pattern string   `yaml:"pattern" json:"-"`
 	Options []string `yaml:"options" json:"options,omitempty"`
 	Hint    string   `yaml:"hint" json:"hint,omitempty"`
-	// Optional 只用于 string：可以不填，不填时值是空的（不按 pattern 校验）。
+	// Optional 用于 string 和 secret：可以不填。string 不填时值是空的（不按 pattern 校验）；
+	// secret 不选时 .env 里没有这个变量，compose 文件里要写好缺省值（${Env:-…}）。
 	Optional bool `yaml:"optional" json:"optional,omitempty"`
+	// When 写成“参数名=值”：前面那个 enum 参数选了这个值，这一项才用得上，页面上才显示。只影响显示，不影响校验和渲染。
+	When string `yaml:"when" json:"when,omitempty"`
 	// AltOf 只用于可选的 string：值是一串备用地址（见 altURLs），AltOf 是写在它前面的那个对外地址参数的名字。
 	AltOf string `yaml:"altOf" json:"-"`
 	// Env 是 secret 写进 .env 的变量名，compose 文件里用 ${Env} 引用它。
@@ -337,8 +340,18 @@ func Parse(data []byte) (*App, error) {
 			return nil, fmt.Errorf("参数 %q 不合法或重复", p.Name)
 		}
 		seen[p.Name] = true
-		if p.Optional && (p.Type != "string" || p.Default != "") {
-			return nil, fmt.Errorf("参数 %s：只有没有默认值的 string 能标成可选", p.Name)
+		if p.When != "" {
+			name, val, _ := strings.Cut(p.When, "=")
+			ok := false
+			for _, q := range a.Params[:i] {
+				ok = ok || q.Name == name && q.Type == "enum" && contains(q.Options, val)
+			}
+			if !ok {
+				return nil, fmt.Errorf("参数 %s：when 要写成“参数名=值”，指向写在它前面的 enum 参数和它的一个选项", p.Name)
+			}
+		}
+		if p.Optional && (p.Type != "string" && p.Type != "secret" || p.Default != "") {
+			return nil, fmt.Errorf("参数 %s：只有没有默认值的 string 和 secret 能标成可选", p.Name)
 		}
 		if p.AltOf != "" {
 			if !p.Optional || p.Pattern != "" || p.AltOf == p.Name || !seen[p.AltOf] {
@@ -376,6 +389,9 @@ func Parse(data []byte) (*App, error) {
 		case "secret":
 			if a.Type != TypeCompose || !envNameRe.MatchString(p.Env) || p.Default != "" {
 				return nil, fmt.Errorf("密钥参数 %s 需要 env，不能有默认值，只能用在容器应用里", p.Name)
+			}
+			if p.Optional && (strings.Contains(a.Compose, "${"+p.Env+"}") || !strings.Contains(a.Compose, "${"+p.Env+":-")) {
+				return nil, fmt.Errorf("可选的密钥参数 %s 在 compose 里要写成 ${%s:-缺省值}", p.Name, p.Env)
 			}
 		default:
 			return nil, fmt.Errorf("参数 %s 的类型 %q 不认识", p.Name, p.Type)
@@ -838,6 +854,9 @@ func (a *App) PlanInstall(instance string, values, secrets map[string]string, ve
 				continue
 			}
 			s := secrets[p.Name]
+			if s == "" && p.Optional {
+				continue
+			}
 			if !SecretNameRe.MatchString(s) {
 				return nil, fmt.Errorf("%s：请选择一个应用密钥", p.Title)
 			}
@@ -937,8 +956,8 @@ func (a *App) planUpdate(rec Record, version string, upstream map[string]string,
 }
 
 // PlanConfigure 修改一个容器应用实例的设置：按新的参数重新生成 compose 文件，再 docker compose up -d
-// （只有设置变了的容器会被重建，数据目录不动）。secrets 为空表示密钥不变；要换就得把每个密钥参数都选上，
-// 因为 .env 是整份重写的，而主机上只记了变量名、没记用的是哪个应用密钥。
+// （只有设置变了的容器会被重建，数据目录不动）。secrets 里只写要换的（或者补设的可选密钥），
+// 没写的沿用主机上 .env 里原来的那一行：主机上只记了变量名、没记用的是哪个应用密钥，面板没法重新写。
 // 目录里的版本比实例新时，会顺带更新到目录里的版本（先拉取新镜像）。
 func (a *App) PlanConfigure(rec Record, params, secrets map[string]string) (*Install, error) {
 	if rec.App != a.Name || rec.Type != a.Type {
@@ -975,17 +994,24 @@ func (a *App) planCompose(rec Record, values, secrets map[string]string, pull bo
 	in := &Install{Instance: rec.Instance, Version: a.Version, Secrets: map[string]string{}}
 	nrec := Record{App: a.Name, Type: a.Type, Instance: rec.Instance, Version: a.Version, Params: values, Tags: tags}
 	in.Tags = tags
+	var keep []string // 不换的密钥：沿用 .env 里原来的那一行
 	for _, p := range a.Params {
 		if p.Type != "secret" {
 			continue
 		}
-		if len(secrets) > 0 {
-			s := secrets[p.Name]
+		switch s := secrets[p.Name]; {
+		case s != "":
 			if !SecretNameRe.MatchString(s) {
 				return nil, fmt.Errorf("%s：请选择一个应用密钥", p.Title)
 			}
 			in.Secrets[p.Env] = s
-		} else if !contains(rec.Envs, p.Env) {
+		case contains(rec.Envs, p.Env):
+			keep = append(keep, p.Env)
+		case p.Optional:
+			continue
+		case len(secrets) > 0:
+			return nil, fmt.Errorf("%s：请选择一个应用密钥", p.Title)
+		default:
 			return nil, fmt.Errorf("新版本需要新的密钥（%s），请重新安装", p.Title)
 		}
 		nrec.Envs = append(nrec.Envs, p.Env)
@@ -1001,7 +1027,7 @@ func (a *App) planCompose(rec Record, values, secrets map[string]string, pull bo
 	b.WriteString(a.nonlocalBind(values))
 	b.WriteString("umask 077 && cd " + dir + " && ")
 	if len(in.Secrets) > 0 {
-		b.WriteString("cat > .env && ")
+		b.WriteString(writeEnv(keep))
 	}
 	b.WriteString("printf '%s\\n' " + snippet.Quote(recordJSON(nrec)) + " > app.json && ")
 	b.WriteString("cat > compose.yaml <<'" + heredocTag + "' && ")
@@ -1017,6 +1043,23 @@ func (a *App) planCompose(rec Record, values, secrets map[string]string, pull bo
 	b.WriteString(heredocTag)
 	in.Command = b.String()
 	return in, nil
+}
+
+// writeEnv 把标准输入里的新密钥写进 .env，keep 里的变量沿用原来的那一行。
+// 先把要沿用的读出来，写好新的一份再整个换过去；少了哪一个都停下，不动原来的文件。
+// 密钥的值只在 shell 变量里经过，不进命令和输出。
+func writeEnv(keep []string) string {
+	if len(keep) == 0 {
+		return "cat > .env && "
+	}
+	var read, vars []string
+	for i, env := range keep {
+		v := "k" + strconv.Itoa(i)
+		read = append(read, v+`="$(grep '^`+env+`=' .env)"`)
+		vars = append(vars, `"$`+v+`"`)
+	}
+	return "{ " + strings.Join(read, " && ") + " || { echo 'hostower: 主机上的 .env 里没有找到要沿用的密钥，请把每个密钥都重新选一次'; exit 3; }; } && " +
+		"{ cat && printf '%s\\n' " + strings.Join(vars, " ") + "; } > .env.new && mv -f .env.new .env && "
 }
 
 func recordJSON(r Record) string {

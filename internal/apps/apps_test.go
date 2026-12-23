@@ -3,6 +3,9 @@ package apps
 import (
 	"encoding/json"
 	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -143,16 +146,19 @@ func TestRender(t *testing.T) {
 func TestParseRejects(t *testing.T) {
 	head := "apiVersion: hostower/v1\nkind: App\nname: demo\nversion: \"1\"\ntitle: Demo\ncategory: 运维\nicon: box\nsummary: x\ntype: compose\n"
 	for name, body := range map[string]string{
-		"隐含 latest": "compose: |\n  services:\n    a:\n      image: nginx\n",
-		"明写 latest": "compose: |\n  services:\n    a:\n      image: nginx:latest\n",
-		"现场构建":      "compose: |\n  services:\n    a:\n      build: .\n      image: x:1\n",
-		"自带 labels": "compose: |\n  services:\n    a:\n      image: x:1\n      labels: {a: b}\n",
-		"未知字段":      "unknown: 1\ncompose: |\n  services:\n    a:\n      image: x:1\n",
-		"字符串参数没有格式": "params:\n  - {name: p, title: P, type: string}\ncompose: |\n  services:\n    a:\n      image: x:1\n",
-		"可选参数有默认值":  "params:\n  - {name: p, title: P, type: string, pattern: x, optional: true, default: x}\ncompose: |\n  services:\n    a:\n      image: x:1\n",
-		"可选的端口":     "params:\n  - {name: p, title: P, type: port, optional: true}\ncompose: |\n  services:\n    a:\n      image: x:1\n",
-		"密钥有默认值":    "params:\n  - {name: p, title: P, type: secret, env: P, default: x}\ncompose: |\n  services:\n    a:\n      image: x:1\n",
-		"模板引用未知参数":  "compose: |\n  services:\n    a:\n      image: x:{{ .nope }}\n",
+		"隐含 latest":   "compose: |\n  services:\n    a:\n      image: nginx\n",
+		"明写 latest":   "compose: |\n  services:\n    a:\n      image: nginx:latest\n",
+		"现场构建":        "compose: |\n  services:\n    a:\n      build: .\n      image: x:1\n",
+		"自带 labels":   "compose: |\n  services:\n    a:\n      image: x:1\n      labels: {a: b}\n",
+		"未知字段":        "unknown: 1\ncompose: |\n  services:\n    a:\n      image: x:1\n",
+		"字符串参数没有格式":   "params:\n  - {name: p, title: P, type: string}\ncompose: |\n  services:\n    a:\n      image: x:1\n",
+		"可选参数有默认值":    "params:\n  - {name: p, title: P, type: string, pattern: x, optional: true, default: x}\ncompose: |\n  services:\n    a:\n      image: x:1\n",
+		"可选的端口":       "params:\n  - {name: p, title: P, type: port, optional: true}\ncompose: |\n  services:\n    a:\n      image: x:1\n",
+		"密钥有默认值":      "params:\n  - {name: p, title: P, type: secret, env: P, default: x}\ncompose: |\n  services:\n    a:\n      image: x:1\n",
+		"可选密钥没写缺省值":   "params:\n  - {name: p, title: P, type: secret, env: PW, optional: true}\ncompose: |\n  services:\n    a:\n      image: x:1\n      environment: {A: \"${PW}\"}\n",
+		"when 指向不存在的": "params:\n  - {name: p, title: P, type: port, default: \"80\", when: web=on}\ncompose: |\n  services:\n    a:\n      image: x:1\n",
+		"when 不是选项":   "params:\n  - {name: web, title: W, type: enum, options: [a, b], default: a}\n  - {name: p, title: P, type: port, default: \"80\", when: web=on}\ncompose: |\n  services:\n    a:\n      image: x:1\n",
+		"模板引用未知参数":    "compose: |\n  services:\n    a:\n      image: x:{{ .nope }}\n",
 	} {
 		if _, err := Parse([]byte(head + body)); err == nil {
 			t.Errorf("%s：应被拒绝", name)
@@ -783,7 +789,7 @@ func TestHermesWebapp(t *testing.T) {
 			t.Fatal(err)
 		}
 		has := func(x string) bool { return strings.Contains(s, x) }
-		if has("127.0.0.1:9130:9120") != on || has("HERMES_DASHBOARD_BASIC_AUTH_PASSWORD: ${HERMES_API_KEY}") != on {
+		if has("127.0.0.1:9130:9120") != on || has("HERMES_DASHBOARD_BASIC_AUTH_PASSWORD: ${HERMES_WEB_PASSWORD:-${HERMES_API_KEY}}") != on {
 			t.Errorf("网页端 %v 时 compose 不对：\n%s", on, s)
 		}
 		if want := map[bool]string{false: "webapp.enabled false", true: "webapp.enabled true"}[on]; !has(want) {
@@ -806,6 +812,86 @@ func TestHermesWebapp(t *testing.T) {
 	in, err := a.PlanUpdate(old, "")
 	if err != nil || strings.Contains(in.Compose, "9120:9120") || !strings.Contains(in.Compose, "webapp.enabled false") {
 		t.Errorf("老实例应该能直接升级，网页端保持不开：%v", err)
+	}
+}
+
+// 网页端登录密码可以不设；装好以后能单独补设或单独换，接口密钥沿用主机上原来的那一行，不用重新选。
+func TestHermesWebPassword(t *testing.T) {
+	a, _ := catalog(t).Get("hermes-docker")
+	v, err := a.Values(map[string]string{"webapp": "on"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	in, err := a.PlanInstall("hermes", v, map[string]string{"api_key": "k"}, "")
+	if err != nil || len(in.Secrets) != 1 || strings.Contains(in.Command, `"HERMES_WEB_PASSWORD"`) {
+		t.Fatalf("不设网页端密码也应该能装，记录里没有这个变量：%v %+v", err, in)
+	}
+	in, err = a.PlanInstall("hermes", v, map[string]string{"api_key": "k", "web_password": "w"}, "")
+	if err != nil || in.Secrets["HERMES_WEB_PASSWORD"] != "w" || !strings.Contains(in.Command, `"envs":["HERMES_API_KEY","HERMES_WEB_PASSWORD"]`) {
+		t.Fatalf("两个都设：%v %+v", err, in)
+	}
+	if _, err := a.PlanInstall("hermes", v, map[string]string{"web_password": "w"}, ""); err == nil {
+		t.Error("接口密钥必须选")
+	}
+
+	e := risk.New()
+	rec := Record{App: a.Name, Type: TypeCompose, Instance: "hermes", Version: a.Version, Envs: []string{"HERMES_API_KEY"}, Params: v}
+	in, err = a.PlanConfigure(rec, nil, map[string]string{"web_password": "w"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(in.Secrets) != 1 || in.Secrets["HERMES_WEB_PASSWORD"] != "w" || !strings.Contains(in.Command, "grep '^HERMES_API_KEY=' .env") ||
+		!strings.Contains(in.Command, "> .env.new && mv -f .env.new .env && ") || !strings.Contains(in.Command, `"envs":["HERMES_API_KEY","HERMES_WEB_PASSWORD"]`) {
+		t.Errorf("补设网页端密码的命令不对：\n%s", in.Command)
+	}
+	if got := e.Classify(in.Command).Level; got != risk.L1 {
+		t.Errorf("补设密码应是 L1，得到 %s", got)
+	}
+	// 反过来只换接口密钥（一键连接别的应用时就是这样）：网页端密码留着。
+	rec.Envs = []string{"HERMES_API_KEY", "HERMES_WEB_PASSWORD"}
+	in, err = a.PlanConfigure(rec, nil, map[string]string{"api_key": "k2"})
+	if err != nil || len(in.Secrets) != 1 || in.Secrets["HERMES_API_KEY"] != "k2" || !strings.Contains(in.Command, "grep '^HERMES_WEB_PASSWORD=' .env") {
+		t.Errorf("只换接口密钥时网页端密码要留着：%v\n%s", err, in.Command)
+	}
+	// 都换：整份重写；都不换：.env 不动。
+	if in, _ = a.PlanConfigure(rec, nil, map[string]string{"api_key": "k2", "web_password": "w2"}); !strings.Contains(in.Command, "cat > .env && ") || strings.Contains(in.Command, ".env.new") {
+		t.Errorf("都换时应整份重写：\n%s", in.Command)
+	}
+	if in, _ = a.PlanConfigure(rec, map[string]string{"port": "8700"}, nil); strings.Contains(in.Command, ".env") && strings.Contains(in.Command, "cat > .env") || len(in.Secrets) != 0 {
+		t.Errorf("都不换时不该动 .env：\n%s", in.Command)
+	}
+}
+
+// writeEnv 写出来的命令真的在 sh 里跑一遍：换掉的用新值，没换的一字不差；找不到要沿用的就停下，原来的文件不动。
+func TestWriteEnvRuns(t *testing.T) {
+	sh, err := exec.LookPath("sh")
+	if err != nil {
+		t.Skip("没有 sh")
+	}
+	dir := t.TempDir()
+	env := filepath.Join(dir, ".env")
+	old := "A_KEY='old $HOME \"x\" \\n'\nB_KEY='gone'\n"
+	run := func(keep []string) (string, error) {
+		if err := os.WriteFile(env, []byte(old), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		c := exec.Command(sh, "-c", "umask 077 && "+writeEnv(keep)+"echo ok")
+		c.Dir, c.Stdin = dir, strings.NewReader("B_KEY='new'\n")
+		out, err := c.CombinedOutput()
+		raw, _ := os.ReadFile(env)
+		if strings.Contains(string(out), "old") {
+			t.Errorf("密钥的值不该出现在输出里：%s", out)
+		}
+		return string(raw), err
+	}
+	if got, err := run([]string{"A_KEY"}); err != nil || got != "B_KEY='new'\nA_KEY='old $HOME \"x\" \\n'\n" {
+		t.Errorf("只换一个：%v %q", err, got)
+	}
+	if got, err := run(nil); err != nil || got != "B_KEY='new'\n" {
+		t.Errorf("都换：%v %q", err, got)
+	}
+	if got, err := run([]string{"A_KEY", "C_KEY"}); err == nil || got != old {
+		t.Errorf("缺一个应停下、不动原文件：%v %q", err, got)
 	}
 }
 

@@ -306,6 +306,8 @@ services:
 volumes:
   kuma-cache: {}
 HOSTOWER_EOF
+# 修改设置时只换其中一个密钥：别的沿用 .env 里原来的那一行，写好新的一份再换过去，L1
+L1 umask 077 && cd ~/.hostower/apps/hermes && { k0="$(grep '^HERMES_API_KEY=' .env)" || { echo 'hostower: 没有找到要沿用的密钥'; exit 3; }; } && { cat && printf '%s\n' "$k0"; } > .env.new && mv -f .env.new .env && docker compose -p hermes up -d
 # 应用更新并在成功后删除旧镜像：换了标签的删旧标签，同标签重拉的按旧编号删；删不掉不算失败，L1
 L1 docker compose version >/dev/null 2>&1 || { echo 'hostower: 这台主机没有 Docker Compose v2（docker compose 命令）'; exit 3; }; umask 077 && cd ~/.hostower/apps/kuma && printf '%s\n' '{"app":"uptime-kuma","type":"compose","instance":"kuma","version":"2.0.2"}' > app.json && cat > compose.yaml <<'HOSTOWER_EOF' && docker compose -p kuma pull && docker compose -p kuma up -d && { docker rmi louislam/uptime-kuma:2.0.1 sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef || true; }
 services:
