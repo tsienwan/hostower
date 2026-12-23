@@ -24,6 +24,13 @@ const dict: Record<string, string> = {
   "写完重新读一遍时没有通过核对": "Die Prüfung beim erneuten Einlesen ist fehlgeschlagen",
   "在命令行备份面板的数据": "Daten des Panels per Kommandozeile gesichert",
   "在命令行从备份恢复面板的数据": "Daten des Panels per Kommandozeile wiederhergestellt",
+  "没有这份备份，可能已经删掉了": "Diese Sicherung gibt es nicht; vielleicht wurde sie schon gelöscht",
+  "没有删掉：面板写不了备份目录": "Nicht gelöscht: Das Panel kann nicht in den Sicherungsordner schreiben",
+  "设置已保存，但读不出已有的备份": "Einstellungen gespeichert, aber vorhandene Sicherungen sind nicht lesbar",
+  "设置已保存，但写审计失败，旧备份没有删": "Einstellungen gespeichert, aber das Schreiben ins Audit ist fehlgeschlagen; alte Sicherungen wurden nicht gelöscht",
+  "设置已保存，但旧备份没有删掉：面板写不了备份目录": "Einstellungen gespeichert, aber alte Sicherungen wurden nicht gelöscht: Das Panel kann nicht in den Sicherungsordner schreiben",
+  "删除面板的备份：{a}": "Panel-Sicherung löschen: {a}",
+  "删除面板更早的 {a} 份自动备份，只留最近 {b} 份": "Älteste automatische Panel-Sicherungen löschen ({a}), die letzten {b} behalten",
 };
 
 export default dict;

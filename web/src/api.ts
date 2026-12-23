@@ -421,6 +421,7 @@ export const api = {
   panelBackup: () => call<PanelBackupView>("GET", "/panel/backup"),
   setPanelBackup: (b: { enabled: boolean; at?: string; tz?: string; keep?: number; passphrase?: string }) => call<PanelBackupView>("PUT", "/panel/backup", b),
   runPanelBackup: () => call<PanelBackupView>("POST", "/panel/backup/run"),
+  deletePanelBackup: (name: string) => call<PanelBackupView>("DELETE", `/panel/backup/${encodeURIComponent(name)}`),
   runAuditArchive: () => call<{ checkpoint: AuditCheckpoint | null }>("POST", "/audit/archive/run"),
   retention: () => call<RetentionView>("GET", "/system/retention"),
   setRetention: (r: Retention) => call<RetentionView>("PUT", "/system/retention", r),

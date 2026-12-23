@@ -988,7 +988,9 @@ sudo cp -r /var/lib/hostower/panel-backups ./                       # binaire la
 
 - **La restauration se fait en ligne de commande** avec `hostower restore` ; voir la question suivante.
 - En cas d'échec, une notification est envoyée (« Échec de la sauvegarde du panneau », abonnement par défaut) et la page des paramètres en indique la raison. Si l'espace libre est insuffisant, rien n'est écrit.
-- Si le panneau était arrêté à l'heure prévue, la sauvegarde est faite après le démarrage suivant. Seules les anciennes sauvegardes automatiques sont supprimées ; celles faites en ligne de commande ne sont pas touchées.
+- Si le panneau était arrêté à l'heure prévue, la sauvegarde est faite après le démarrage suivant.
+- **Le nombre à garder se change à tout moment** (de 1 à 60). Si vous le baissez, les sauvegardes automatiques plus anciennes sont supprimées dès l'enregistrement ; celles faites en ligne de commande ne sont jamais nettoyées automatiquement.
+- **Supprimez directement dans la liste celles dont vous n'avez plus besoin**, y compris celles faites en ligne de commande. Votre identité est vérifiée avant, et une sauvegarde supprimée ne se récupère pas.
 
 ### Comment sauvegarder le panneau, ou le déplacer vers une autre machine ?
 

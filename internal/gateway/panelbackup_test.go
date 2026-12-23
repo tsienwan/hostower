@@ -129,6 +129,102 @@ func TestPanelBackupSettings(t *testing.T) {
 	}
 }
 
+func TestPanelBackupDelete(t *testing.T) {
+	s, do := panelBackupServer(t)
+	owner := &auth.User{ID: "u1", Name: "owner", Role: "owner"}
+	fresh := &auth.Session{User: owner, CreatedAt: time.Now()}
+	dir := filepath.Join(s.DataDir, panelbackup.DirName)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	const auto, manual = "hostower-auto-20260103-030000.htbk", "hostower-20260101-000000.htbk"
+	outside := filepath.Join(s.DataDir, "hostower-20260102-000000.htbk")
+	for _, p := range []string{filepath.Join(dir, auto), filepath.Join(dir, manual), filepath.Join(dir, "notes.txt"), filepath.Join(dir, auto+".partial"), outside} {
+		if err := os.WriteFile(p, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	del := func(sess *auth.Session, name string) (*httptest.ResponseRecorder, panelBackupView) {
+		r := httptest.NewRequest("DELETE", "/api/v1/panel/backup/x", nil)
+		r.SetPathValue("name", name)
+		w := httptest.NewRecorder()
+		s.panelBackupDelete(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, sess)))
+		var v panelBackupView
+		json.Unmarshal(w.Body.Bytes(), &v)
+		return w, v
+	}
+	op := &auth.Session{User: &auth.User{ID: "u2", Name: "op", Role: "operator"}, CreatedAt: time.Now()}
+	for _, sess := range []*auth.Session{op, {User: owner}} {
+		if w, _ := del(sess, auto); w.Code != 403 {
+			t.Fatalf("不是所有者、没验证身份应该 403：%d", w.Code)
+		}
+	}
+	// 只认列表里有的：别的文件、写到一半的、带路径的都不行。
+	for _, bad := range []string{"", "notes.txt", auto + ".partial", "../hostower-20260102-000000.htbk", "../hostower.db", outside, "hostower-20250101-000000.htbk"} {
+		if w, _ := del(fresh, bad); w.Code != 404 {
+			t.Fatalf("%q 应该 404：%d", bad, w.Code)
+		}
+	}
+	if strings.Contains(auditTypes(t, s), "backup.panel.deleted") {
+		t.Fatal("没删成的不该写审计")
+	}
+	if _, v := do(fresh, "GET", ""); len(v.Files) != 2 {
+		t.Fatalf("还没删过：%+v", v.Files)
+	}
+	if w, v := del(fresh, auto); w.Code != 200 || len(v.Files) != 1 || v.Files[0].Name != manual {
+		t.Fatalf("应该只剩命令行做的：%d %s", w.Code, w.Body)
+	}
+	if log := auditTypes(t, s); !strings.Contains(log, "backup.panel.deleted") || !strings.Contains(log, auto) {
+		t.Fatal("删除要写审计")
+	}
+	if w, _ := del(fresh, auto); w.Code != 404 {
+		t.Fatalf("已经删掉了：%d", w.Code)
+	}
+	// 审计写不进去就不删。
+	s.DB.Exec("DROP TABLE audit")
+	if w, _ := del(fresh, manual); w.Code != 500 {
+		t.Fatalf("写不了审计应该 500：%d", w.Code)
+	}
+	for _, p := range []string{filepath.Join(dir, manual), outside, filepath.Join(dir, "notes.txt")} {
+		if _, err := os.Stat(p); err != nil {
+			t.Fatalf("不该被删：%v", err)
+		}
+	}
+}
+
+// 份数改小时马上删掉多出来的自动备份，命令行做的不动，删了哪些写进审计。
+func TestPanelBackupKeep(t *testing.T) {
+	s, do := panelBackupServer(t)
+	fresh := &auth.Session{User: &auth.User{ID: "u1", Name: "owner", Role: "owner"}, CreatedAt: time.Now()}
+	dir := filepath.Join(s.DataDir, panelbackup.DirName)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range []string{"hostower-auto-20260101-030000.htbk", "hostower-auto-20260102-030000.htbk", "hostower-auto-20260103-030000.htbk", "hostower-20250101-000000.htbk"} {
+		if err := os.WriteFile(filepath.Join(dir, n), []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put := func(keep string) panelBackupView {
+		t.Helper()
+		w, v := do(fresh, "PUT", `{"enabled":true,"at":"03:30","tz":"UTC","keep":`+keep+`,"passphrase":"`+testPanelPass+`"}`)
+		if w.Code != 200 {
+			t.Fatalf("%d %s", w.Code, w.Body)
+		}
+		return v
+	}
+	if v := put("3"); len(v.Files) != 4 || strings.Contains(auditTypes(t, s), "backup.panel.deleted") {
+		t.Fatalf("没超出份数不该删：%+v", v.Files)
+	}
+	v := put("1")
+	if len(v.Files) != 2 || v.Files[0].Name != "hostower-auto-20260103-030000.htbk" || v.Files[1].Auto {
+		t.Fatalf("应只留最新的自动备份和命令行做的：%+v", v.Files)
+	}
+	if log := auditTypes(t, s); !strings.Contains(log, "backup.panel.deleted") || !strings.Contains(log, "hostower-auto-20260101-030000.htbk") {
+		t.Fatal("删了哪些要写进审计")
+	}
+}
+
 func TestPanelBackupDue(t *testing.T) {
 	s, _ := panelBackupServer(t)
 	at := func(v string) time.Time {

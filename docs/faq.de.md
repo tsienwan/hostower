@@ -988,7 +988,9 @@ sudo cp -r /var/lib/hostower/panel-backups ./                       # Binärdate
 
 - **Wiederhergestellt wird auf der Kommandozeile** mit `hostower restore`; siehe nächste Frage.
 - Schlägt eine automatische Sicherung fehl, kommt eine Benachrichtigung („Panel-Sicherung fehlgeschlagen“, standardmäßig abonniert), und die Einstellungsseite nennt den Grund. Reicht der freie Platz nicht, wird nichts geschrieben.
-- War das Panel zur geplanten Zeit aus, holt es die Sicherung nach dem nächsten Start nach. Aufgeräumt werden nur alte automatische Sicherungen; auf der Kommandozeile erstellte bleiben unberührt.
+- War das Panel zur geplanten Zeit aus, holt es die Sicherung nach dem nächsten Start nach.
+- **Die Anzahl lässt sich jederzeit ändern** (1 bis 60). Verringern Sie sie, werden ältere automatische Sicherungen gleich beim Speichern gelöscht; auf der Kommandozeile erstellte werden nie automatisch aufgeräumt.
+- **Nicht mehr benötigte Sicherungen löschen Sie direkt in der Liste**, auch auf der Kommandozeile erstellte. Vorher bestätigen Sie einmal Ihre Identität; gelöschte Sicherungen lassen sich nicht zurückholen.
 
 ### Wie sichere ich das Panel oder ziehe es auf eine andere Maschine um?
 

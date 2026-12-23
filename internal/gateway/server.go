@@ -329,6 +329,7 @@ func (s *Server) Handler() http.Handler {
 	priv("GET /api/v1/panel/backup", s.panelBackupGet)
 	priv("PUT /api/v1/panel/backup", s.panelBackupPut)
 	priv("POST /api/v1/panel/backup/run", s.panelBackupNow)
+	priv("DELETE /api/v1/panel/backup/{name}", s.panelBackupDelete)
 	priv("GET /api/v1/audit/routine", s.auditRoutine)
 	priv("PUT /api/v1/audit/routine", s.auditRoutine)
 	priv("GET /api/v1/system", s.system)

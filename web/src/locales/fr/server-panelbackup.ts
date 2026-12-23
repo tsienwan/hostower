@@ -24,6 +24,13 @@ const dict: Record<string, string> = {
   "写完重新读一遍时没有通过核对": "La relecture de vérification a échoué",
   "在命令行备份面板的数据": "Sauvegarde des données du panneau en ligne de commande",
   "在命令行从备份恢复面板的数据": "Restauration des données du panneau en ligne de commande",
+  "没有这份备份，可能已经删掉了": "Cette sauvegarde n’existe pas ; elle a peut-être déjà été supprimée",
+  "没有删掉：面板写不了备份目录": "Non supprimée : le panneau ne peut pas écrire dans le dossier des sauvegardes",
+  "设置已保存，但读不出已有的备份": "Réglages enregistrés, mais les sauvegardes existantes sont illisibles",
+  "设置已保存，但写审计失败，旧备份没有删": "Réglages enregistrés, mais l’écriture de l’audit a échoué ; les anciennes sauvegardes n’ont pas été supprimées",
+  "设置已保存，但旧备份没有删掉：面板写不了备份目录": "Réglages enregistrés, mais les anciennes sauvegardes n’ont pas été supprimées : le panneau ne peut pas écrire dans leur dossier",
+  "删除面板的备份：{a}": "Supprimer la sauvegarde du panneau : {a}",
+  "删除面板更早的 {a} 份自动备份，只留最近 {b} 份": "Supprimer les sauvegardes automatiques les plus anciennes du panneau ({a}), garder les {b} dernières",
 };
 
 export default dict;

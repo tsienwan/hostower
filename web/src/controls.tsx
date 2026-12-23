@@ -2,7 +2,7 @@
 // 浮层都渲染到 body 上并用视口坐标定位，这样不会被弹窗或面板裁掉。
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronDown, X } from "lucide-react";
+import { Check, ChevronDown, Minus, Plus, X } from "lucide-react";
 import { useT } from "./i18n";
 
 export interface Option { value: string; label: string; hint?: string }
@@ -207,5 +207,37 @@ export function TagInput({ value, onChange, suggestions, id, placeholder, patter
         </div>
       )}
     </div>
+  );
+}
+
+/** 选一个数目：两边的按钮加一减一，也能直接输入；输入的数出了范围，离开时改成最接近的。 */
+export function Stepper({ value, onChange, min, max, id, label, small }: {
+  value: number; onChange: (v: number) => void; min: number; max: number; id?: string; label?: string; small?: boolean;
+}) {
+  const t = useT();
+  const [text, setText] = useState<string | null>(null); // null：没在输入，显示 value
+  const clamp = (n: number) => Math.min(max, Math.max(min, n));
+  const step = (d: number) => { setText(null); onChange(clamp(value + d)); };
+  const type = (s: string) => {
+    const v = s.replace(/\D/g, "").slice(0, String(max).length);
+    setText(v);
+    const n = Number(v);
+    if (v && n >= min && n <= max) onChange(n);
+  };
+  const leave = () => {
+    if (text) onChange(clamp(Number(text)));
+    setText(null);
+  };
+  return (
+    <span className={"stepper" + (small ? " sm" : "")}>
+      <button type="button" title={t("减少")} aria-label={t("减少")} disabled={value <= min} onClick={() => step(-1)}><Minus /></button>
+      <input id={id} aria-label={label} className="num" inputMode="numeric" autoComplete="off" value={text ?? String(value)}
+        onChange={(e) => type(e.target.value)} onBlur={leave} onFocus={(e) => e.target.select()}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); step(e.key === "ArrowUp" ? 1 : -1); }
+          else if (e.key === "Enter") leave();
+        }} />
+      <button type="button" title={t("增加")} aria-label={t("增加")} disabled={value >= max} onClick={() => step(1)}><Plus /></button>
+    </span>
   );
 }

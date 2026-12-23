@@ -29,6 +29,10 @@ const dict: Record<string, string> = {
   "把口令记在面板以外的地方。": "Notez la phrase secrète ailleurs que dans le panneau.",
   "恢复时要输入它，面板不会再显示。口令丢了，备份就恢复不了。": "Elle est demandée à la restauration et n’est plus jamais affichée. Si elle est perdue, les sauvegardes sont irrécupérables.",
   "命令行做的": "en ligne de commande",
+  "这是最后一份，删掉以后面板就没有备份了。": "C’est la dernière : le panneau n’aura plus aucune sauvegarde.",
+  "备份已删除": "Sauvegarde supprimée",
+  "保存后马上删掉更早的 {n} 份自动备份": "L’enregistrement supprime aussitôt les sauvegardes automatiques les plus anciennes ({n})",
+  "1 到 {n} 份，命令行做的不算": "De 1 à {n}, sans compter celles faites en ligne de commande",
 };
 
 export default dict;

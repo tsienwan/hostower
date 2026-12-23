@@ -24,6 +24,13 @@ const dict: Record<string, string> = {
   "写完重新读一遍时没有通过核对": "Reading the backup back for verification failed",
   "在命令行备份面板的数据": "Back up the panel's data from the command line",
   "在命令行从备份恢复面板的数据": "Restore the panel's data from a backup on the command line",
+  "没有这份备份，可能已经删掉了": "No such backup; it may already have been deleted",
+  "没有删掉：面板写不了备份目录": "Not deleted: the panel can't write to the backup folder",
+  "设置已保存，但读不出已有的备份": "Settings saved, but the existing backups could not be read",
+  "设置已保存，但写审计失败，旧备份没有删": "Settings saved, but writing the audit record failed, so old backups were not deleted",
+  "设置已保存，但旧备份没有删掉：面板写不了备份目录": "Settings saved, but old backups were not deleted: the panel can't write to the backup folder",
+  "删除面板的备份：{a}": "Delete panel backup: {a}",
+  "删除面板更早的 {a} 份自动备份，只留最近 {b} 份": "Delete the {a} oldest automatic panel backups, keep the latest {b}",
 };
 
 export default dict;

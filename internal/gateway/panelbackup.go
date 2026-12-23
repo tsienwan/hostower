@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"path/filepath"
 	"sync"
 	"time"
@@ -351,6 +352,53 @@ func (s *Server) panelBackupPut(w http.ResponseWriter, r *http.Request) {
 	p.mu.Lock()
 	p.cfg = &next
 	p.mu.Unlock()
+	// 份数改小了：多出来的现在就删，不等下一次备份。页面上保存之前已经写明要删几份。
+	extra, err := panelbackup.Extra(s.DataDir, next.Keep)
+	if err != nil {
+		writeErr(w, 500, "设置已保存，但读不出已有的备份")
+		return
+	}
+	if len(extra) > 0 {
+		names := make([]string, len(extra))
+		for i, it := range extra {
+			names[i] = it.Name
+		}
+		if err := s.auditErr(r, audit.Entry{Type: "backup.panel.deleted", Message: fmt.Sprintf("删除面板更早的 %d 份自动备份，只留最近 %d 份", len(extra), next.Keep),
+			Detail: map[string]any{"files": names}}); err != nil {
+			writeErr(w, 500, "设置已保存，但写审计失败，旧备份没有删")
+			return
+		}
+		if _, err := panelbackup.Prune(s.DataDir, next.Keep); err != nil {
+			s.Log.Error("删除面板的旧备份失败", "err", err)
+			writeErr(w, 500, "设置已保存，但旧备份没有删掉：面板写不了备份目录")
+			return
+		}
+	}
+	s.panelBackupStatus(w)
+}
+
+// panelBackupDelete 删掉一份面板的备份，命令行做的也能删。删了就少一条退路，所以和改设置一样要当场验证身份、先写审计。
+func (s *Server) panelBackupDelete(w http.ResponseWriter, r *http.Request) {
+	if !ownerOnly(w, r) || !s.requireVerified(w, r) {
+		return
+	}
+	it, ok, err := panelbackup.Find(s.DataDir, r.PathValue("name"))
+	if err != nil {
+		writeErr(w, 500, "读不出已有的备份")
+		return
+	}
+	if !ok {
+		writeErr(w, 404, "没有这份备份，可能已经删掉了")
+		return
+	}
+	if !s.mustAudit(w, r, "backup.panel.deleted", "删除面板的备份："+it.Name, map[string]any{"file": it.Name, "bytes": it.Bytes}) {
+		return
+	}
+	if err := panelbackup.Remove(s.DataDir, it); err != nil && !errors.Is(err, os.ErrNotExist) {
+		s.Log.Error("删除面板的备份失败", "file", it.Name, "err", err)
+		writeErr(w, 500, "没有删掉：面板写不了备份目录")
+		return
+	}
 	s.panelBackupStatus(w)
 }
 

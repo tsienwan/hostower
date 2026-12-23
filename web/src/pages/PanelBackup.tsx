@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { Archive, DatabaseBackup, Pencil, TriangleAlert } from "lucide-react";
+import { Archive, DatabaseBackup, Pencil, Trash2, TriangleAlert } from "lucide-react";
 import { api, type PanelBackupView } from "../api";
 import { askConfirm } from "../dialogs";
-import { Select } from "../controls";
+import { Stepper } from "../controls";
 import { useCached } from "../cache";
 import { fail, toast, useStore } from "../store";
 import { Modal, ago, bytes, stamp } from "../ui";
@@ -13,12 +13,14 @@ import { systemTimeZone, ts, useT } from "../i18n";
 // 这里只看得到文件名和大小：备份里有主密钥，没有下载的入口，要到服务器上拿。口令只写不读。
 
 const MIN_PASS = 12;
+const MAX_KEEP = 60;
 
 export function PanelBackupSettings() {
   const t = useT();
   const owner = useStore((s) => s.boot?.user?.role === "owner");
   const [v, setV] = useCached<PanelBackupView>("settings.panelBackup");
   const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(false);
   const load = useCallback(() => api.panelBackup().then(setV).catch(() => {}), [setV]);
   useEffect(() => { if (owner) load(); }, [owner, load]);
   useEffect(() => {
@@ -29,6 +31,14 @@ export function PanelBackupSettings() {
   if (!owner || !v) return null;
 
   const run = async () => { try { setV(await api.runPanelBackup()); } catch (e) { fail(e); } };
+  const remove = async (f: PanelBackupView["files"][number]) => {
+    const text = t("删除 {at} 的备份？删掉就找不回来了。", { at: stamp(f.at) }) + (v.files.length === 1 ? " " + t("这是最后一份，删掉以后面板就没有备份了。") : "");
+    if (!(await askConfirm(text, { danger: true, confirmLabel: t("删除") }))) return;
+    setBusy(true);
+    try { setV(await withVerify(() => api.deletePanelBackup(f.name))); toast(t("备份已删除")); }
+    catch (e) { if (!(e instanceof VerifyCancelled)) { fail(e); load(); } }
+    finally { setBusy(false); }
+  };
   return (
     <div className="card">
       <div className="card-head"><h2>{t("自动备份")}</h2><span className="muted hide-sm">{t("数据库、主密钥、审计和终端录像，用口令加密")}</span></div>
@@ -56,11 +66,12 @@ export function PanelBackupSettings() {
         {v.files.length > 0 && (
           <div className="arch-list">
             {v.files.map((f) => (
-              <div key={f.name} className="arch-row">
+              <div key={f.name} className="arch-row del">
                 <Archive />
-                <span className="num ellipsis" title={f.name}>{stamp(f.at)}{!f.auto && <span className="muted"> · {t("命令行做的")}</span>}</span>
+                <span className="arch-when num" title={f.name}><span>{stamp(f.at)}</span>{!f.auto && <span className="muted">{t("命令行做的")}</span>}</span>
                 <span className="muted num">{bytes(f.bytes)}</span>
                 <span className="muted hide-sm">{ago(f.at)}</span>
+                <button className="btn ghost icon sm" title={t("删除")} aria-label={t("删除")} disabled={busy} onClick={() => remove(f)}><Trash2 /></button>
               </div>
             ))}
           </div>
@@ -86,6 +97,7 @@ function PanelBackupDialog({ v, onSaved, onClose }: { v: PanelBackupView; onSave
   const [busy, setBusy] = useState(false);
   const tz = systemTimeZone();
   const short = pass !== "" && [...pass].length < MIN_PASS;
+  const extra = Math.max(0, v.files.filter((f) => f.auto).length - keep);
   const differ = again !== "" && again !== pass;
   const ready = !!at && (pass === "" ? v.enabled : !short && again === pass);
   const put = async (b: Parameters<typeof api.setPanelBackup>[0], done: string) => {
@@ -107,7 +119,8 @@ function PanelBackupDialog({ v, onSaved, onClose }: { v: PanelBackupView; onSave
       <div className="form-grid">
         <div className="field"><label htmlFor="pb-at">{t("每天几点")}</label><input id="pb-at" className="input num" type="time" value={at} onChange={(e) => setAt(e.target.value)} /><span className="hint">{tz}</span></div>
         <div className="field"><label htmlFor="pb-keep">{t("留最近几份")}</label>
-          <Select id="pb-keep" value={String(keep)} onChange={(x) => setKeep(Number(x))} options={[...new Set([3, 7, 14, 30, keep])].sort((a, b) => a - b).map((n) => ({ value: String(n), label: t("{n} 份", { n }) }))} /></div>
+          <Stepper id="pb-keep" value={keep} onChange={setKeep} min={1} max={MAX_KEEP} />
+          <span className={"hint" + (extra > 0 ? " warn-text" : "")}>{extra > 0 ? t("保存后马上删掉更早的 {n} 份自动备份", { n: extra }) : t("1 到 {n} 份，命令行做的不算", { n: MAX_KEEP })}</span></div>
       </div>
       <div className="field"><label htmlFor="pb-pass">{v.enabled ? t("换口令（留空就不换）") : t("口令")}</label>
         <input id="pb-pass" className="input mono" type="password" autoComplete="new-password" value={pass} onChange={(e) => setPass(e.target.value)} />

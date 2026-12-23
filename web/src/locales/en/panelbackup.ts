@@ -29,6 +29,10 @@ const dict: Record<string, string> = {
   "把口令记在面板以外的地方。": "Write the passphrase down somewhere outside the panel.",
   "恢复时要输入它，面板不会再显示。口令丢了，备份就恢复不了。": "You need it to restore, and the panel never shows it again. If it is lost, the backups can't be restored.",
   "命令行做的": "from the command line",
+  "这是最后一份，删掉以后面板就没有备份了。": "This is the last one; without it the panel has no backup.",
+  "备份已删除": "Backup deleted",
+  "保存后马上删掉更早的 {n} 份自动备份": "Saving deletes the {n} oldest automatic backups right away",
+  "1 到 {n} 份，命令行做的不算": "1 to {n}; those made from the command line don't count",
 };
 
 export default dict;

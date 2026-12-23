@@ -242,27 +242,56 @@ func List(dataDir string) ([]Item, error) {
 	return out, nil
 }
 
-// Prune 只留最近 keep 份面板自己做的备份，返回删掉了哪些。命令行做的不动。
-func Prune(dataDir string, keep int) ([]string, error) {
+// Extra 返回只留最近 keep 份时多出来的那些面板自己做的备份。命令行做的不算。
+func Extra(dataDir string, keep int) ([]Item, error) {
 	items, err := List(dataDir)
 	if err != nil {
 		return nil, err
 	}
-	var removed []string
+	var extra []Item
 	n := 0
 	for _, it := range items {
 		if !it.Auto {
 			continue
 		}
-		if n++; n <= keep {
-			continue
+		if n++; n > keep {
+			extra = append(extra, it)
 		}
-		if err := os.Remove(filepath.Join(dataDir, DirName, it.Name)); err != nil {
+	}
+	return extra, nil
+}
+
+// Prune 只留最近 keep 份面板自己做的备份，返回删掉了哪些。命令行做的不动。
+func Prune(dataDir string, keep int) ([]string, error) {
+	extra, err := Extra(dataDir, keep)
+	if err != nil {
+		return nil, err
+	}
+	var removed []string
+	for _, it := range extra {
+		// 列出来之后刚被人在页面上删掉的，等于已经清理了。
+		if err := Remove(dataDir, it); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return removed, err
 		}
 		removed = append(removed, it.Name)
 	}
 	return removed, nil
+}
+
+// Find 按文件名找一份已有的备份。只认 List 列得出来的，所以名字里带不进路径。
+func Find(dataDir, name string) (Item, bool, error) {
+	items, err := List(dataDir)
+	for _, it := range items {
+		if it.Name == name {
+			return it, true, nil
+		}
+	}
+	return Item{}, false, err
+}
+
+// Remove 删掉一份备份。it 要来自 List 或 Find。
+func Remove(dataDir string, it Item) error {
+	return os.Remove(filepath.Join(dataDir, DirName, it.Name))
 }
 
 // cleanStale 删掉中途断掉（比如进程被杀）留下的快照和半份备份。快照是没加密的，不能一直留着；一天以内的可能是正在做的，不动。

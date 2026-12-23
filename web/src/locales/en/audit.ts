@@ -147,6 +147,7 @@ const dict: Record<string, string> = {
   "增强采集自动更新@@审计": "Collector auto-update changed",
   "应用更新自动执行@@审计": "App auto-update changed",
   "修改审批档位": "Approval tier changed",
+  "删除面板的备份": "Panel backup deleted",
 };
 
 export default dict;

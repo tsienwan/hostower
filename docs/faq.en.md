@@ -988,7 +988,9 @@ sudo cp -r /var/lib/hostower/panel-backups ./                       # running th
 
 - **Restore from the command line** with `hostower restore`; see the next question.
 - If an automatic backup fails, a notification is sent ("Panel backup failed", subscribed by default) and the settings page shows the reason. If there isn't enough free space, nothing is written.
-- If the panel was stopped at the scheduled time, it makes the backup after the next start. Only old automatic backups are pruned; files made on the command line are left alone.
+- If the panel was stopped at the scheduled time, it makes the backup after the next start.
+- **You can change how many to keep at any time** (1 to 60). With a lower number, older automatic backups are deleted as soon as you save; files made on the command line are never pruned automatically.
+- **Delete backups you don't need right in the list**, including those made on the command line. You verify your identity first, and a deleted backup can't be recovered.
 
 ### How do I back up the panel, or move it to another machine?
 
