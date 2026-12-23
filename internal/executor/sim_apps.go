@@ -172,6 +172,9 @@ func (s *Sim) appCommand(h inventory.Host, sh *simHost, cmd string) (lines []str
 		apps[rec.Instance] = &simApp{record: m[1], services: svcs, images: imgs, noData: noData}
 		if existed {
 			apps[rec.Instance].backups = old.backups
+		} else {
+			apps[rec.Instance].backups = sh.leftBackups[rec.Instance]
+			delete(sh.leftBackups, rec.Instance)
 		}
 		lines = []string{"[+] Pulling " + itoa(len(svcs)) + "/" + itoa(len(svcs))}
 		for _, svc := range svcs {
@@ -299,6 +302,12 @@ func (s *Sim) appCommand(h inventory.Host, sh *simHost, cmd string) (lines []str
 		case "stop":
 			a.stopped = true
 		case "down":
+			if len(a.backups) > 0 && !strings.HasSuffix(cmd, " && rm -rf ~/.hostower/app-backups/"+m[1]) {
+				if sh.leftBackups == nil {
+					sh.leftBackups = map[string][]simBackup{}
+				}
+				sh.leftBackups[m[1]] = a.backups
+			}
 			delete(sh.apps, m[1])
 		}
 		for _, svc := range a.services {

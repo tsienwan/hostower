@@ -73,6 +73,10 @@ type installedView struct {
 	Panel *apps.PanelSetting `json:"panel,omitempty"`
 	// Backup 是数据的备份概况；没有数据的应用没有这一项。
 	Backup *appBackupBrief `json:"backup,omitempty"`
+	// Backups 是主机上这个应用有几份备份，连恢复前自动另存的：卸载时据此决定要不要问“连备份一起删除”。
+	Backups int `json:"backups,omitempty"`
+	// BackupSchedule 表示它设过定时备份（停用的不算）：卸载不会停掉定时任务。
+	BackupSchedule bool `json:"backupSchedule,omitempty"`
 }
 
 // appBackupBrief 是列表上显示的备份情况。
@@ -123,6 +127,11 @@ func (s *Server) installedOnOpts(ctx context.Context, a kernel.Actor, hosts []st
 			out[i].Copies = copies
 			for _, x := range list {
 				v := installedView{Installed: x}
+				if x.Type == apps.TypeCompose {
+					v.Backups = briefs[x.Instance].Files
+					sc := scheds[h+"/"+x.Instance]
+					v.BackupSchedule = sc != nil && sc.Enabled
+				}
 				if b := briefs[x.Instance]; b.Data && x.Type == apps.TypeCompose && x.MovedTo == "" {
 					v.Backup = &appBackupBrief{}
 					if !b.Newest.IsZero() {
@@ -435,6 +444,8 @@ type appActionBody struct {
 	RemoveOld bool `json:"removeOld"`
 	// Backup 只对更新有效：有数据的容器应用先备份数据再更新，备份没成功就不更新（见 appupdate.go）。
 	Backup bool `json:"backup"`
+	// DropBackups 只对卸载容器应用有效：卸载成功后把主机上这个应用的备份也删掉。
+	DropBackups bool `json:"dropBackups"`
 }
 
 const actUpdate = "update"
@@ -443,6 +454,9 @@ var appActionNames = map[string]string{
 	apps.ActStart: "启动", apps.ActStop: "停止", apps.ActRestart: "重启", actUpdate: "更新",
 	apps.ActUninstall: "卸载", apps.ActPurge: "卸载并删除数据：",
 }
+
+// dropBackupNames 是连备份一起删时的说法。
+var dropBackupNames = map[string]string{apps.ActUninstall: "卸载并删除备份：", apps.ActPurge: "卸载并删除数据和备份："}
 
 // actionPlan 是一次对若干实例的操作，渲染好了每台主机上的命令。
 type actionPlan struct {
@@ -462,11 +476,18 @@ type actionItem struct {
 }
 
 // planAppAction 渲染对若干实例的操作。实例是什么应用、什么类型，以主机上的 app.json 为准（只读查询），不信调用方传来的。
-// removeOld 只对更新容器应用有效：先用只读查询读出各容器现在用的镜像，把要删的旧镜像明文拼进更新命令的最后。
-func (s *Server) planAppAction(ctx context.Context, a kernel.Actor, action, version string, targets []appTarget, removeOld bool) (*actionPlan, error) {
+// 选项各只对一种操作有效：RemoveOld 只对更新，先用只读查询读出各容器现在用的镜像，把要删的旧镜像明文拼进更新命令的最后；
+// DropBackups 只对卸载容器应用，在卸载命令的最后删掉主机上这个应用的备份。
+func (s *Server) planAppAction(ctx context.Context, a kernel.Actor, in appActionBody) (*actionPlan, error) {
+	action, targets := in.Action, in.Targets
 	verb, ok := appActionNames[action]
 	if !ok {
 		return nil, errors.New("未知的操作")
+	}
+	if in.DropBackups {
+		if verb, ok = dropBackupNames[action]; !ok {
+			return nil, errors.New("只有卸载时才能连备份一起删除")
+		}
 	}
 	if len(targets) == 0 || len(targets) > maxAppTargets {
 		return nil, errors.New("请选择 1 到 " + strconv.Itoa(maxAppTargets) + " 个实例")
@@ -482,7 +503,7 @@ func (s *Server) planAppAction(ctx context.Context, a kernel.Actor, action, vers
 		}
 		want[t.Host] = append(want[t.Host], t.Instance)
 	}
-	if removeOld && action != actUpdate {
+	if in.RemoveOld && action != actUpdate {
 		return nil, errors.New("只有更新时才能删除旧镜像")
 	}
 	var plan []plannedTarget
@@ -517,12 +538,12 @@ func (s *Server) planAppAction(ctx context.Context, a kernel.Actor, action, vers
 				if !known || app.Type != rec.Type {
 					return nil, errors.New(inst + "：目录里没有这个应用，不能更新")
 				}
-				v := version
+				v := in.Version
 				if v == "" {
 					v = s.appRegistry.Target(ctx, app)
 				}
 				var old []apps.ImageInUse
-				if removeOld && rec.Type == apps.TypeCompose && len(containers) > 0 {
+				if in.RemoveOld && rec.Type == apps.TypeCompose && len(containers) > 0 {
 					var err error
 					if old, err = s.imagesInUse(ctx, a, ha.Host, containers); err != nil {
 						return nil, errors.New(inst + "：" + err.Error())
@@ -558,6 +579,16 @@ func (s *Server) planAppAction(ctx context.Context, a kernel.Actor, action, vers
 				}
 				if err != nil {
 					return nil, errors.New(inst + "：" + err.Error())
+				}
+				if in.DropBackups {
+					if rec.Type != apps.TypeCompose {
+						return nil, errors.New(inst + "：这个应用没有备份")
+					}
+					drop, err := apps.BackupsDropCommand(inst)
+					if err != nil {
+						return nil, errors.New(inst + "：" + err.Error())
+					}
+					c += " && " + drop
 				}
 			}
 			item.command = c
@@ -604,7 +635,7 @@ func (s *Server) appAction(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) {
 		return
 	}
-	p, err := s.planAppAction(r.Context(), actor(sessionOf(r)), in.Action, in.Version, in.Targets, in.RemoveOld)
+	p, err := s.planAppAction(r.Context(), actor(sessionOf(r)), in)
 	if err != nil {
 		writeErr(w, 400, err.Error())
 		return

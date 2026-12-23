@@ -467,7 +467,7 @@ Under "Apps → Installed", the more menu of a container app has "Back up and re
 - **A scheduled backup** is an ordinary scheduled task: you verify your identity once when saving it, and it then runs on time; it also shows on the "Schedules" page. If an app update adds or removes volumes, the backup fails and asks you to save it again rather than silently leaving something out.
 - **Restore**: stops the app, saves the current data, puts the backup's data in place and starts the app. If any step fails, everything goes back to how it was. After a bad update, you can also tick "Also bring back that version and its settings".
 
-Not included: the app's secrets (`.env`), host folders mounted into the container, and anonymous volumes. Uninstalling an app doesn't delete its backups.
+Not included: the app's secrets (`.env`), host folders mounted into the container, and anonymous volumes. Uninstalling an app keeps its backups by default, so you can still restore them after reinstalling with the same instance name. If you don't want them, tick "Also delete the backups" in the uninstall dialog. Uninstalling doesn't stop a scheduled backup; stop it on the Schedules page.
 
 Backups live on the same host as the app, so they protect against accidental deletion and failed upgrades. To survive losing the host itself, copy the backup to another host (see the next question) or download it (over 100 MB can't be downloaded from the page; use `scp`).
 

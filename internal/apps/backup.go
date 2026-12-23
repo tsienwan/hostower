@@ -303,7 +303,7 @@ const BackupsCommand = `echo '== volumes'; docker volume ls --filter label=` + c
 type BackupBrief struct {
 	Data   bool      // 有数据卷，或者应用目录里有面板自己的文件之外的东西
 	Newest time.Time // 最近一份备份的时间，恢复前自动另存的不算；没有备份时是零值
-	Count  int
+	Files  int       // 备份的份数，连恢复前自动另存的
 }
 
 // ParseBackups 解析 BackupsCommand 的输出：实例 → 概况，和从别的主机复制来的备份。命令没跑完时 ok 为 false。
@@ -337,10 +337,12 @@ func ParseBackups(out string) (briefs map[string]BackupBrief, copies []BackupCop
 	})
 	each("files", func(b *BackupBrief, name string) {
 		m := backupNameRe.FindStringSubmatch(strings.TrimSuffix(name, ".tar.gz"))
-		if m == nil || m[1] != "" {
+		if m == nil {
 			return
 		}
-		b.Count++
+		if b.Files++; m[1] != "" {
+			return
+		}
 		if at, err := time.Parse(backupStamp, m[2]); err == nil && at.After(b.Newest) {
 			b.Newest = at
 		}
@@ -363,6 +365,15 @@ func BackupDeleteCommand(inst, name string) (string, error) {
 	}
 	p := backupDir(inst) + "/" + name
 	return "rm -f " + p + ".tar.gz " + p + ".json " + p + ".compose.yaml", nil
+}
+
+// BackupsDropCommand 删掉一个应用在这台主机上的全部备份，包括恢复之前自动另存的；接在卸载命令后面，卸载成功了才删。
+// 目录是面板建的，里面只有备份。复制到别的主机上的不动。
+func BackupsDropCommand(inst string) (string, error) {
+	if !InstanceRe.MatchString(inst) {
+		return "", errors.New("实例名不合法")
+	}
+	return "rm -rf " + backupDir(inst), nil
 }
 
 // AppRestore 是一次恢复的内容。

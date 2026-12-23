@@ -123,7 +123,7 @@ export function Containers() {
       {dialog && typeof dialog === "object" && "app" in dialog && (dialog.update
         ? appInfo[dialog.app] && <AppUpdateDialog rows={[{ ...appInfo[dialog.app], host, title: dialog.app }]} onClose={() => setDialog(null)} />
         : dialog.uninstall
-        ? <AppUninstallDialog host={host} instance={dialog.app} onClose={() => setDialog(null)} />
+        ? <AppUninstallDialog host={host} instance={dialog.app} row={appInfo[dialog.app]} onClose={() => setDialog(null)} />
         : <AppConfigureDialog host={host} instance={dialog.app} onClose={() => setDialog(null)} />)}
       {dialog === "pull" && <PullDialog onClose={() => setDialog(null)} onSubmit={(image) => act({ action: "pull", image })} />}
       {dialog === "deploy" && <DeployDialog preset={preset} onClose={() => setDialog(null)} onSubmit={(deploy) => act({ action: "deploy", deploy })} />}

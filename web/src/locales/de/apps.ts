@@ -80,6 +80,11 @@ const dict: Record<string, string> = {
   "只有所有者能修改": "Nur der Eigentümer kann das ändern",
   "应用自动发起更新": "Automatische App-Update-Anfragen",
   "正在提交…": "Wird gesendet…",
+  "卸载并删除备份": "Deinstallieren und Sicherungen löschen",
+  "卸载并删除数据和备份": "Deinstallieren, Daten und Sicherungen löschen",
+  "连备份一起删除（{n} 份，不可恢复，是高危操作）": "Auch die Sicherungen löschen ({n}, unwiderruflich, riskant)",
+  "不勾就留在主机上，以后用同样的实例名重新安装还能用它恢复。复制到别的主机的不受影响。": "Sonst bleiben sie auf dem Host und lassen sich nach einer Neuinstallation mit demselben Instanznamen wiederherstellen. Kopien auf anderen Hosts bleiben erhalten.",
+  "设过定时备份。卸载不会停掉它，到点还会运行，不要的话先到“定时”页停掉。": "Eine Sicherung ist geplant. Das Deinstallieren stoppt sie nicht, sie läuft weiter; wenn Sie sie nicht mehr brauchen, stoppen Sie sie zuerst auf der Seite „Zeitpläne“.",
 };
 
 export default dict;

@@ -467,7 +467,7 @@ Dans « Applications → Installées », le menu « plus » d'une application en
 - **Une sauvegarde planifiée** est une tâche planifiée ordinaire : vous vérifiez votre identité une fois à l'enregistrement, puis elle s'exécute à l'heure ; elle apparaît aussi sur la page « Planification ». Si une mise à jour ajoute ou retire des volumes, la sauvegarde échoue et demande à être réenregistrée au lieu d'oublier quelque chose en silence.
 - **Restauration** : arrête l'application, enregistre les données actuelles, remet celles de la sauvegarde et redémarre. Si une étape échoue, tout revient à l'état d'avant. Après une mise à jour ratée, vous pouvez aussi cocher « Revenir aussi à cette version et à ses réglages ».
 
-Non inclus : les secrets de l'application (`.env`), les dossiers de l'hôte montés dans le conteneur et les volumes anonymes. Désinstaller une application ne supprime pas ses sauvegardes.
+Non inclus : les secrets de l'application (`.env`), les dossiers de l'hôte montés dans le conteneur et les volumes anonymes. Désinstaller une application garde ses sauvegardes par défaut : vous pourrez les restaurer après une réinstallation sous le même nom d'instance. Si vous n'en voulez plus, cochez « Supprimer aussi les sauvegardes » dans la fenêtre de désinstallation. La désinstallation n'arrête pas une sauvegarde planifiée ; arrêtez-la dans la page « Planification ».
 
 Les sauvegardes sont sur le même hôte que l'application : elles protègent des suppressions accidentelles et des mises à jour ratées. Pour survivre à la perte de l'hôte, copiez-les sur un autre hôte (voir la question suivante) ou téléchargez-les (au-delà de 100 Mo, le téléchargement depuis la page n'est pas possible ; utilisez `scp`).
 

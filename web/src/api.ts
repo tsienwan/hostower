@@ -758,7 +758,9 @@ export const isCliApp = (t: AppType) => t !== "compose";
 export interface AppRecord { app: string; version: string; type: AppType; instance: string; params?: Record<string, string>; tags?: Record<string, string>; bins?: string[]; envs?: string[]; config?: Record<string, string>;
   /** 这个实例已经迁到了哪台主机（迁走以后这里的不再启动、不再更新）。 */
   movedTo?: string }
-export interface AppInstalled extends AppRecord { containers: { name: string; state: string; status: string; ports: string }[]; update?: string; blocked?: string; rebuilt?: boolean; upstream?: string; newer?: string; known: boolean; guide?: AppGuide; panel?: AppPanel; backup?: AppBackupBrief }
+export interface AppInstalled extends AppRecord { containers: { name: string; state: string; status: string; ports: string }[]; update?: string; blocked?: string; rebuilt?: boolean; upstream?: string; newer?: string; known: boolean; guide?: AppGuide; panel?: AppPanel; backup?: AppBackupBrief;
+  /** 主机上有几份备份（连恢复前自动另存的）、有没有开着的定时备份：卸载时要用。 */
+  backups?: number; backupSchedule?: boolean }
 /** 列表上的备份概况；没有数据的应用没有这一项。problem：定时备份没有按时做成。 */
 export interface AppBackupBrief { at?: string; scheduled?: boolean; problem?: "failed" | "skipped" | "late" }
 /** 所有者给实例设的面板地址（和服务端的 apps.PanelSetting 对应）：直接访问时覆盖端口、路径；完整地址；经由 SSH 隧道。 */
@@ -811,7 +813,9 @@ export interface BackupCopyCheck { bytes: number; freeKB: number; addr: string; 
 export interface AppInstallTarget { host: string; instance: string; params: Record<string, string>; secrets: Record<string, string>; version?: string; ai?: AIConfig }
 export interface AppInstallBody { app: string; targets: AppInstallTarget[]; preview?: boolean }
 export type AppActionName = "start" | "stop" | "restart" | "update" | "uninstall" | "purge";
-export interface AppActionBody { action: AppActionName; targets: { host: string; instance: string }[]; version?: string; preview?: boolean; removeOld?: boolean; backup?: boolean }
+export interface AppActionBody { action: AppActionName; targets: { host: string; instance: string }[]; version?: string; preview?: boolean; removeOld?: boolean; backup?: boolean;
+  /** 卸载时连主机上的备份一起删。 */
+  dropBackups?: boolean }
 export interface AppAutoStatus { enabled: boolean; running: boolean; intervalHours: number; submitted: number; lastRun?: number; error?: string; exec: { on: boolean; by?: string; at?: string } }
 export interface AppPlanResult {
   level?: Level; targets?: { host: string; command: string; compose?: string; level: Level; findings: Finding[] }[];

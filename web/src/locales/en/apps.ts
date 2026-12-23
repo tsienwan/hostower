@@ -80,6 +80,11 @@ const dict: Record<string, string> = {
   "只有所有者能修改": "Only the owner can change this",
   "应用自动发起更新": "App auto-update requests",
   "正在提交…": "Submitting…",
+  "卸载并删除备份": "Uninstall and delete backups",
+  "卸载并删除数据和备份": "Uninstall and delete data and backups",
+  "连备份一起删除（{n} 份，不可恢复，是高危操作）": "Also delete the backups ({n}, irreversible, high-risk)",
+  "不勾就留在主机上，以后用同样的实例名重新安装还能用它恢复。复制到别的主机的不受影响。": "Otherwise they stay on the host and can be restored after reinstalling with the same instance name. Copies on other hosts are not affected.",
+  "设过定时备份。卸载不会停掉它，到点还会运行，不要的话先到“定时”页停掉。": "A backup is scheduled. Uninstalling doesn't stop it and it will still run; if you no longer need it, stop it on the “Schedules” page first.",
 };
 
 export default dict;

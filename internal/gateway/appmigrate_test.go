@@ -113,10 +113,10 @@ func TestAppMigrate(t *testing.T) {
 	if old == nil || old.MovedTo != "web-2" || old.Containers[0].State != "exited" {
 		t.Fatalf("旧主机上应停着并标记已迁出：%+v", old)
 	}
-	if _, err := s.planAppAction(ctx, testOwner, apps.ActStart, "", []appTarget{{Host: "web-1", Instance: inst}}, false); err == nil {
+	if _, err := s.planAppAction(ctx, testOwner, appActionBody{Action: apps.ActStart, Targets: []appTarget{{Host: "web-1", Instance: inst}}}); err == nil {
 		t.Error("迁出的实例不应能再启动")
 	}
-	if _, err := s.planAppAction(ctx, testOwner, apps.ActPurge, "", []appTarget{{Host: "web-1", Instance: inst}}, false); err != nil {
+	if _, err := s.planAppAction(ctx, testOwner, appActionBody{Action: apps.ActPurge, Targets: []appTarget{{Host: "web-1", Instance: inst}}}); err != nil {
 		t.Errorf("迁出的实例应能清理：%v", err)
 	}
 	if _, _, err := s.planMigrate(ctx, testOwner, body); err == nil {

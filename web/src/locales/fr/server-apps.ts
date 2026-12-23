@@ -154,6 +154,12 @@ const dict: Record<string, string> = {
   "引用了宿主机上的敏感文件": "Fait référence à un fichier sensible de l’hôte",
   "沿用别的容器的挂载，看不到挂了什么": "Reprend les montages d’un autre conteneur : impossible de voir ce qui est monté",
   "由宿主机上的外部程序来启动，等于在宿主机上执行命令": "Démarré par un programme externe de l’hôte, ce qui revient à exécuter une commande sur l’hôte",
+  "卸载并删除备份：应用实例 {a}": "Désinstaller et supprimer les sauvegardes : l’instance {a}",
+  "卸载并删除备份：应用实例 {a}（{b} 台主机）": "Désinstaller et supprimer les sauvegardes : l’instance {a} ({b} hôtes)",
+  "卸载并删除数据和备份：应用实例 {a}": "Désinstaller et supprimer données et sauvegardes : l’instance {a}",
+  "卸载并删除数据和备份：应用实例 {a}（{b} 台主机）": "Désinstaller et supprimer données et sauvegardes : l’instance {a} ({b} hôtes)",
+  "只有卸载时才能连备份一起删除": "Les sauvegardes ne peuvent être supprimées en même temps que lors d’une désinstallation",
+  "这个应用没有备份": "Cette application n’a pas de sauvegarde",
 };
 
 export default dict;

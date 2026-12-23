@@ -119,12 +119,12 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
   const toggle = (k: string) => setSel((s) => (s.includes(k) ? s.filter((x) => x !== k) : [...s, k]));
   const [updateKeys, setUpdateKeys] = useState<string[] | null>(null);
 
-  const run = async (action: AppActionName, keys: string[]) => {
+  const run = async (action: AppActionName, keys: string[], dropBackups = false) => {
     if (submitting) return;
     setSubmitting(true);
     const targets = keys.map((k) => { const [host, ...rest] = k.split("/"); return { host, instance: rest.join("/") }; });
     try {
-      const r = await api.appAction({ action, targets });
+      const r = await api.appAction({ action, targets, dropBackups });
       const reqs = Array.isArray(r.requests) ? r.requests : [];
       setSel([]);
       await afterSubmit(nav, reqs);
@@ -291,8 +291,8 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
       {guided?.guide && <AppGuideDialog host={guided.host} instance={guided.instance} app={byName.get(guided.app)} guide={guided.guide} onClose={() => setGuiding(null)} />}
       {updateKeys && <AppUpdateDialog rows={rows.filter((r) => updateKeys.includes(r.key)).map((r) => ({ ...r, title: ts(byName.get(r.app)?.title) || r.app }))} onClose={() => setUpdateKeys(null)} onSubmitted={() => setSel([])} />}
       {confirm && (
-        <UninstallDialog count={confirm.keys.length} compose={rows.filter((r) => confirm.keys.includes(r.key)).every((r) => r.type === "compose")}
-          onClose={() => setConfirm(null)} onSubmit={(purge) => { setConfirm(null); run(purge ? "purge" : "uninstall", confirm.keys); }} />
+        <UninstallDialog count={confirm.keys.length} rows={rows.filter((r) => confirm.keys.includes(r.key))}
+          onClose={() => setConfirm(null)} onSubmit={(purge, dropBackups) => { setConfirm(null); run(purge ? "purge" : "uninstall", confirm.keys, dropBackups); }} />
       )}
     </>
   );
@@ -310,16 +310,28 @@ function BackupBrief({ b, onOpen }: { b: AppBackupBrief; onOpen: () => void }) {
   );
 }
 
-function UninstallDialog({ count, compose, onClose, onSubmit }: { count: number; compose: boolean; onClose: () => void; onSubmit: (purge: boolean) => void }) {
+/** 卸载前问清楚要不要连数据、备份一起删，两样都默认留着。主机上有备份时才问备份。 */
+function UninstallDialog({ count, rows, onClose, onSubmit }: { count: number; rows: AppInstalled[]; onClose: () => void; onSubmit: (purge: boolean, dropBackups: boolean) => void }) {
   const t = useT();
   const [purge, setPurge] = useState(false);
+  const [drop, setDrop] = useState(false);
+  const compose = rows.every((r) => r.type === "compose");
+  const backups = compose ? rows.reduce((n, r) => n + (r.backups ?? 0), 0) : 0;
+  const label = purge && drop ? t("卸载并删除数据和备份") : drop ? t("卸载并删除备份") : t(actionLabel[purge ? "purge" : "uninstall"]);
   return (
     <Modal title={t("卸载 {n} 个实例", { n: count })} onClose={onClose}
-      footer={<><button className="btn" onClick={onClose}>{t("取消")}</button><button className={"btn " + (purge ? "danger" : "primary")} onClick={() => onSubmit(purge)}>{t(actionLabel[purge ? "purge" : "uninstall"])}</button></>}>
+      footer={<><button className="btn" onClick={onClose}>{t("取消")}</button><button className={"btn " + (purge || drop ? "danger" : "primary")} onClick={() => onSubmit(purge, drop)}>{label}</button></>}>
       <p className="dim">{compose
         ? t("默认停掉并移除容器，数据目录留在主机上（~/.hostower/apps/<实例名>），以后用同样的实例名重新安装就能接着用。")
         : t("移除命令和 npm 包，工具自己的配置（比如家目录里的登录信息）不动。")}</p>
       {compose && <label className="check"><input type="checkbox" checked={purge} onChange={(e) => setPurge(e.target.checked)} />{t("连数据一起删除（不可恢复，是高危操作）")}</label>}
+      {backups > 0 && (
+        <div className="bak-opts">
+          <label className="check"><input type="checkbox" checked={drop} onChange={(e) => setDrop(e.target.checked)} />{t("连备份一起删除（{n} 份，不可恢复，是高危操作）", { n: backups })}</label>
+          <span className="hint">{t("不勾就留在主机上，以后用同样的实例名重新安装还能用它恢复。复制到别的主机的不受影响。")}</span>
+        </div>
+      )}
+      {rows.some((r) => r.backupSchedule) && <div className="note warn"><TriangleAlert /><span>{t("设过定时备份。卸载不会停掉它，到点还会运行，不要的话先到“定时”页停掉。")}</span></div>}
     </Modal>
   );
 }
@@ -399,12 +411,12 @@ function AutoUpdateCard({ onChecked }: { onChecked: () => void }) {
 }
 
 /** 应用市场实例的卸载（容器页也用它）：提交后跳到请求页。 */
-export function AppUninstallDialog({ host, instance, onClose }: { host: string; instance: string; onClose: () => void }) {
+export function AppUninstallDialog({ host, instance, row, onClose }: { host: string; instance: string; row?: AppInstalled; onClose: () => void }) {
   const nav = useNavigate();
   return (
-    <UninstallDialog count={1} compose onClose={onClose} onSubmit={async (purge) => {
+    <UninstallDialog count={1} rows={row ? [row] : []} onClose={onClose} onSubmit={async (purge, dropBackups) => {
       try {
-        const r = await api.appAction({ action: purge ? "purge" : "uninstall", targets: [{ host, instance }] });
+        const r = await api.appAction({ action: purge ? "purge" : "uninstall", targets: [{ host, instance }], dropBackups });
         onClose();
         const reqs = Array.isArray(r.requests) ? r.requests : [];
         await afterSubmit(nav, reqs);

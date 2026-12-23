@@ -78,6 +78,16 @@ func TestBuiltinLevels(t *testing.T) {
 			if got := e.Classify(cmd).Level; got != risk.L2 {
 				t.Errorf("%s 连数据删除应是 L2，得到 %s", a.Name, got)
 			}
+			// 连备份一起删：只卸载、留着数据时也是 L2。
+			drop, err := BackupsDropCommand(rec.Instance)
+			if err != nil || !strings.HasSuffix(drop, "/app-backups/"+rec.Instance) {
+				t.Fatalf("%s：%q %v", a.Name, drop, err)
+			}
+			for _, c := range []string{un, cmd} {
+				if got := e.Classify(c + " && " + drop).Level; got != risk.L2 {
+					t.Errorf("%s 连备份删除应是 L2，得到 %s", a.Name, got)
+				}
+			}
 		}
 	}
 	if got := e.Classify(ListCommand).Level; got != risk.L0 {

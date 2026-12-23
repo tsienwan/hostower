@@ -467,7 +467,7 @@ Unter „Apps → Installiert“ gibt es im Mehr-Menü einer Container-App „Si
 - **Eine geplante Sicherung** ist eine gewöhnliche geplante Aufgabe: Beim Speichern bestätigen Sie einmal Ihre Identität, danach läuft sie pünktlich; sie steht auch auf der Seite „Zeitpläne“. Kommen durch ein App-Update Volumes hinzu oder fallen weg, schlägt die Sicherung fehl und bittet um erneutes Speichern, statt stillschweigend etwas auszulassen.
 - **Wiederherstellung**: hält die App an, sichert die jetzigen Daten, setzt die Daten der Sicherung ein und startet die App. Schlägt ein Schritt fehl, wird der vorherige Zustand wiederhergestellt. Nach einem misslungenen Update lässt sich auch „Auch die damalige Version und ihre Einstellungen zurückholen“ ankreuzen.
 
-Nicht enthalten: die Geheimnisse der App (`.env`), in den Container eingehängte Host-Ordner und anonyme Volumes. Beim Deinstallieren einer App bleiben ihre Sicherungen erhalten.
+Nicht enthalten: die Geheimnisse der App (`.env`), in den Container eingehängte Host-Ordner und anonyme Volumes. Beim Deinstallieren einer App bleiben ihre Sicherungen standardmäßig erhalten und lassen sich nach einer Neuinstallation mit demselben Instanznamen wiederherstellen. Brauchen Sie sie nicht mehr, setzen Sie im Deinstallationsdialog den Haken bei „Auch die Sicherungen löschen“. Eine geplante Sicherung wird durch das Deinstallieren nicht gestoppt; stoppen Sie sie auf der Seite „Zeitpläne“.
 
 Die Sicherungen liegen auf demselben Host wie die App und schützen vor versehentlichem Löschen und misslungenen Upgrades. Gegen den Ausfall des Hosts hilft nur, sie auf einen anderen Host zu kopieren (siehe nächste Frage) oder herunterzuladen (über 100 MB geht das nicht über die Seite; nehmen Sie `scp`).
 

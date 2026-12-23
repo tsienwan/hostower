@@ -91,7 +91,13 @@ func (sh *simHost) backupCommand(cmd string) (lines []string, code int, ok bool)
 		if a == nil {
 			return missing(spec.Instance)
 		}
-		name := time.Now().UTC().Format("20060102T150405Z")
+		// 模拟的备份一眨眼就做完：同一秒里做了几份时往后错一秒，免得重名。
+		at := time.Now().UTC()
+		name := at.Format("20060102T150405Z")
+		for slices.ContainsFunc(a.backups, func(b simBackup) bool { return b.name == name }) {
+			at = at.Add(time.Second)
+			name = at.Format("20060102T150405Z")
+		}
 		a.addBackup(sh, name, string(spec.Items))
 		var kept []simBackup
 		n := 0
@@ -155,7 +161,7 @@ func (sh *simHost) backupCommand(cmd string) (lines []string, code int, ok bool)
 	}
 	if m := simBakRemoveRe.FindStringSubmatch(cmd); m != nil {
 		if a := apps[m[1]]; a != nil {
-			a.backups = slices.DeleteFunc(a.backups, func(b simBackup) bool { return b.name == m[2] })
+			a.backups = slices.DeleteFunc(a.backups, func(b simBackup) bool { return strings.Contains(cmd, "/"+b.name+".tar.gz") })
 		}
 		return nil, 0, true
 	}

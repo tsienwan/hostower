@@ -154,6 +154,12 @@ const dict: Record<string, string> = {
   "引用了宿主机上的敏感文件": "References a sensitive file on the host",
   "沿用别的容器的挂载，看不到挂了什么": "Reuses another container's mounts, so what is mounted cannot be seen",
   "由宿主机上的外部程序来启动，等于在宿主机上执行命令": "Started by an external program on the host, which equals running a command on the host",
+  "卸载并删除备份：应用实例 {a}": "Uninstall and delete backups: app instance {a}",
+  "卸载并删除备份：应用实例 {a}（{b} 台主机）": "Uninstall and delete backups: app instance {a} ({b} hosts)",
+  "卸载并删除数据和备份：应用实例 {a}": "Uninstall and delete data and backups: app instance {a}",
+  "卸载并删除数据和备份：应用实例 {a}（{b} 台主机）": "Uninstall and delete data and backups: app instance {a} ({b} hosts)",
+  "只有卸载时才能连备份一起删除": "Backups can only be deleted along when uninstalling",
+  "这个应用没有备份": "This app has no backups",
 };
 
 export default dict;

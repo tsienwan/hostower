@@ -209,7 +209,7 @@ func TestAppAutoWithdrawStale(t *testing.T) {
 	}
 	// 人自己点了更新并批准执行。
 	redis, _ := s.apps.Get("redis")
-	p, err := s.planAppAction(ctx, testOwner, actUpdate, redis.Version, []appTarget{{Host: "web-1", Instance: "cache"}}, false)
+	p, err := s.planAppAction(ctx, testOwner, appActionBody{Action: actUpdate, Version: redis.Version, Targets: []appTarget{{Host: "web-1", Instance: "cache"}}})
 	if err != nil {
 		t.Fatal(err)
 	}

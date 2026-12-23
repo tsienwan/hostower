@@ -139,3 +139,71 @@ func TestAppRestoreRollback(t *testing.T) {
 		t.Fatalf("应用应重新运行：%+v", c)
 	}
 }
+
+// 卸载时可以连备份一起删；不勾就留着，重新装同名的还能用。
+func TestUninstallDropBackups(t *testing.T) {
+	s := appSetup(t)
+	ctx := context.Background()
+	inst := "uptime-kuma"
+	target := []appTarget{{Host: "web-1", Instance: inst}}
+	backups := func() (files int, scheduled bool) {
+		t.Helper()
+		for _, x := range s.installedOn(ctx, testOwner, []string{"web-1"})[0].Installed {
+			if x.Instance == inst {
+				return x.Backups, x.BackupSchedule
+			}
+		}
+		t.Fatal("没有这个实例")
+		return
+	}
+	uninstall := func(in appActionBody, intent string) {
+		t.Helper()
+		in.Targets = target
+		p, err := s.planAppAction(ctx, testOwner, in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := p.intent(1); got != intent {
+			t.Errorf("说明应是 %q，得到 %q", intent, got)
+		}
+		if got := strings.HasSuffix(p.plan[0].command, " && rm -rf ~/.hostower/app-backups/"+inst); got != in.DropBackups {
+			t.Errorf("删备份的命令不对：%s", p.plan[0].command)
+		}
+		runApproved(t, s, "web-1", p.plan[0].command)
+	}
+
+	installPlain(t, s, "web-1", inst)
+	if n, _ := backups(); n != 0 {
+		t.Fatalf("还没有备份：%d", n)
+	}
+	dailyBackup(t, s, "web-1", inst)
+	sc := s.backupScheduleOf("web-1", inst)
+	r, err := s.Kernel.SubmitScheduled(ctx, scheduleActor(sc.Schedule), sc.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitState(t, s, r.ID, kernel.StateDone)
+	if n, on := backups(); n != 1 || !on {
+		t.Fatalf("应有一份备份和定时备份：%d %v", n, on)
+	}
+
+	// 连数据一起删但没勾备份：备份还在。
+	uninstall(appActionBody{Action: apps.ActPurge}, "卸载并删除数据：应用实例 "+inst)
+	installPlain(t, s, "web-1", inst)
+	if n, _ := backups(); n != 1 {
+		t.Fatalf("没勾选就不该删备份：%d", n)
+	}
+	uninstall(appActionBody{Action: apps.ActUninstall, DropBackups: true}, "卸载并删除备份：应用实例 "+inst)
+	installPlain(t, s, "web-1", inst)
+	if n, _ := backups(); n != 0 {
+		t.Fatalf("勾选了就该删掉备份：%d", n)
+	}
+	uninstall(appActionBody{Action: apps.ActPurge, DropBackups: true}, "卸载并删除数据和备份：应用实例 "+inst)
+
+	installPlain(t, s, "web-1", inst)
+	for _, act := range []string{apps.ActStop, actUpdate} {
+		if _, err := s.planAppAction(ctx, testOwner, appActionBody{Action: act, Targets: target, DropBackups: true}); err == nil {
+			t.Errorf("%s 不该能删备份", act)
+		}
+	}
+}

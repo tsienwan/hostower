@@ -121,10 +121,10 @@ other/other_db
 == end
 `
 	got, copies, ok := ParseBackups(out)
-	if !ok || !got["wiki"].Data || got["wiki"].Count != 2 || got["wiki"].Newest.Format(backupStamp) != "20261221T033000Z" {
+	if !ok || !got["wiki"].Data || got["wiki"].Files != 3 || got["wiki"].Newest.Format(backupStamp) != "20261221T033000Z" {
 		t.Fatalf("wiki：%+v", got["wiki"])
 	}
-	if !got["bot"].Data || got["proxy"].Data || got["bot"].Count != 0 || !got["bot"].Newest.IsZero() {
+	if !got["bot"].Data || got["proxy"].Data || got["bot"].Files != 0 || !got["bot"].Newest.IsZero() {
 		t.Fatalf("bot 有数据、proxy 没有：%+v", got)
 	}
 	if len(copies) != 1 || copies[0].From != "web-2" || copies[0].Instance != "blog" || copies[0].App != "ghost" || copies[0].Version != "5" || copies[0].Bytes != 2048 {
@@ -177,6 +177,19 @@ wiki_data
 	}
 	if _, err := ParseBackupCheck("wiki", "== files\n"); err == nil {
 		t.Fatal("没跑完的检查应该报错")
+	}
+}
+
+// 卸载时一起删备份：只删这个实例自己的目录，名字不合法就不给命令。
+func TestBackupsDropCommand(t *testing.T) {
+	cmd, err := BackupsDropCommand("kuma")
+	if err != nil || !strings.HasSuffix(cmd, "/.hostower/app-backups/kuma") && !strings.HasSuffix(cmd, `/.hostower/app-backups/kuma"`) {
+		t.Fatalf("命令不对：%q %v", cmd, err)
+	}
+	for _, bad := range []string{"", ".", "..", "../x", "a/b", "a b", "a;id", "*", "~", "$HOME"} {
+		if cmd, err := BackupsDropCommand(bad); err == nil {
+			t.Errorf("实例名 %q 不该通过，得到 %q", bad, cmd)
+		}
 	}
 }
 
