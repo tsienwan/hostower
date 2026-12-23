@@ -343,7 +343,8 @@ button.tag:hover, a.tag:hover { color: var(--text); border-color: var(--border-s
 .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--border); }
 .secret-box { font-family: var(--mono); font-size: 15px; padding: 16px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--bg) 60%, transparent); border: 1px dashed var(--border-strong); text-align: center; letter-spacing: 0.04em; overflow-wrap: anywhere; user-select: all; }
 .note { display: flex; gap: 10px; padding: 9px 12px; border-radius: var(--r-sm); font-size: 13px; background: var(--hover); color: var(--text-2); border: 1px solid var(--border); }
-.note svg { width: 16px; height: 16px; flex: none; margin-top: 3px; }
+/* 只管提示条自己的图标：里面的按钮和标签按各自的大小居中，不跟着往下偏 */
+.note svg:where(:not(.btn > svg, .badge > svg)) { width: 16px; height: 16px; flex: none; margin-top: 3px; }
 .note.warn { background: var(--warn-soft); color: var(--warn); border-color: color-mix(in srgb, var(--warn) 22%, transparent); }
 .note.crit { background: var(--crit-soft); color: var(--crit); border-color: color-mix(in srgb, var(--crit) 22%, transparent); }
 .note.ok { background: var(--ok-soft); color: var(--ok); border-color: color-mix(in srgb, var(--ok) 22%, transparent); }

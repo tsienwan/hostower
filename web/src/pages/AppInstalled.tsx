@@ -1,7 +1,7 @@
 // “已安装”这一栏：各主机上的实例、启停更新卸载、自动更新，以及容器页也用的卸载和配置对话框。
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowRightLeft, ArrowUpCircle, Bot, Box, DatabaseBackup, Ellipsis, Eye, Package, Play, RefreshCw, RotateCw, Search, ExternalLink, Globe, KeyRound, Link2, Plug, Rocket, Settings2, ShieldCheck, Square, Trash2, TriangleAlert } from "lucide-react";
+import { ArrowRightLeft, ArrowUpCircle, Bot, Box, DatabaseBackup, Ellipsis, Eye, Package, Play, RefreshCw, RotateCw, Search, ExternalLink, Globe, KeyRound, Link2, Loader, Plug, Rocket, Settings2, ShieldCheck, Square, Trash2, TriangleAlert } from "lucide-react";
 import { api, isCliApp, type Req, type AIConfig, type AppAutoStatus, type AppActionName, type AppBackupBrief, type AppInstalled, type AppItem, type AppPlanResult, type HostApps, type Preview } from "../api";
 import { fail, toast, useRequestFinished, useStore } from "../store";
 import { Empty, Modal, ago, stamp } from "../ui";
@@ -150,7 +150,7 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
         <div className="note"><ArrowUpCircle /><span>{t("{n} 个实例有新版本。", { n: updates.length })}
           {[...new Set(updates.filter((r) => r.update).map((r) => byName.get(r.app)?.upgrade?.note).filter(Boolean))].map((n) => <span key={n} className="hint" style={{ display: "block", marginTop: 4 }}>{ts(n!)}</span>)}</span>
           <button className="btn sm" style={{ marginLeft: "auto" }} disabled={submitting || todo.length === 0} onClick={() => ask("update", todo.map((r) => r.key))}>
-            {todo.length === 0 ? <><RotateCw className="spin" />{t("更新中")}</> : t("全部更新")}</button></div>
+            {todo.length === 0 ? <><Loader className="spin" />{t("更新中")}</> : t("全部更新")}</button></div>
       )}
       {rows.filter((r) => r.blocked).map((r) => (
         <div key={r.key + "-blocked"} className="note warn"><TriangleAlert /><span>
@@ -204,7 +204,7 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
                         <td>
                           <span className="mono">{r.version}</span>
                           {r.tags && Object.keys(r.tags).length > 0 && <span className="muted mono" title={t("按上游的新版本换过镜像标签；目录收录更新的版本后会回到按目录更新。")}> · {Object.values(r.tags).join(", ")}</span>}
-                          {updating.has(r.key) && <Link className="badge" style={{ marginLeft: 6 }} to={`/requests/${updating.get(r.key)!.id}`}><RotateCw className={updating.get(r.key)!.state === "running" ? "spin" : ""} />{updating.get(r.key)!.state === "running" ? t("更新中") : t("等待批准")}</Link>}
+                          {updating.has(r.key) && <Link className="badge" style={{ marginLeft: 6 }} to={`/requests/${updating.get(r.key)!.id}`}>{updating.get(r.key)!.state === "running" ? <Loader className="spin" /> : <RotateCw />}{updating.get(r.key)!.state === "running" ? t("更新中") : t("等待批准")}</Link>}
                           {r.update && !r.movedTo && !updating.has(r.key) && <span className="badge accent" style={{ marginLeft: 6 }} title={app?.upgrade?.note ? ts(app.upgrade.note) : undefined}><ArrowUpCircle />{t("可更新到 {v}", { v: r.update })}</span>}
                           {r.rebuilt && !r.newer && !r.movedTo && <span className="badge accent" style={{ marginLeft: 6 }} title={t("同一个镜像标签在仓库里有了新的构建（通常是小版本或安全修复），更新会重新拉取并重建容器。")}><ArrowUpCircle />{t("镜像有新构建")}</span>}
                           {r.newer && !r.update && !r.movedTo && !updating.has(r.key) && <span className="badge accent" style={{ marginLeft: 6 }} title={t("上游在同一大版本里发布了新版本，目录还没收录：更新会换成新的镜像标签、按原来的设置重建容器，数据不动。")}><ArrowUpCircle />{t("可更新到 {v}", { v: r.newer })}</span>}
