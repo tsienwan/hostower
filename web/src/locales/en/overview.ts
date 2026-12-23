@@ -14,7 +14,7 @@ const dict: Record<string, string> = {
   "{n} 台告警": "{n} with alerts",
   "全部正常": "All healthy",
   "待审批": "Pending approval",
-  "等你批准": "Waiting for you to approve",
+  "等你批准": "Waiting for you",
   "近 24 小时操作": "Runs, last 24h",
   "{n} 次失败": "{n} failed",
   "次": "runs",
