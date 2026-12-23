@@ -14,7 +14,7 @@ const dict: Record<string, string> = {
   "权限": "Berechtigungen",
   "允许修改工作目录里的文件": "Änderungen an Dateien im Arbeitsverzeichnis erlauben",
   "只放开工作目录里的修改；执行别的命令、改别处的文件仍会被拒绝。": "Nur Änderungen im Arbeitsverzeichnis sind erlaubt; andere Befehle auszuführen oder Dateien anderswo zu ändern wird weiterhin abgelehnt.",
-  "只读：助手只能看、不能改，要它执行命令时会被拒绝。": "Nur lesen: Der Assistent kann nur schauen, nichts ändern; soll er Befehle ausführen, wird das abgelehnt.",
+  "助手只能看、不能改，要它执行命令时会被拒绝。": "Der Assistent kann nur schauen, nichts ändern; soll er Befehle ausführen, wird das abgelehnt.",
   "这几台主机上没看到 {agent}：{hosts}。可以先在应用目录里装上并配置好，否则那几台会执行失败。": "{agent} wurde auf diesen Hosts nicht gefunden: {hosts}. Zuerst aus dem Katalog installieren und konfigurieren, sonst schlagen diese Hosts fehl.",
   "去安装": "Installieren",
   "提交后变成一个请求，批准后才会运行；每台主机的输出实时显示在请求页上。": "Das Einreichen erzeugt eine Anfrage, die erst nach Genehmigung läuft; die Ausgabe jedes Hosts erscheint live auf der Anfrageseite.",

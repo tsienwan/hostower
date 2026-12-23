@@ -14,7 +14,7 @@ const dict: Record<string, string> = {
   "权限": "Permissions",
   "允许修改工作目录里的文件": "Allow changes to files in the working directory",
   "只放开工作目录里的修改；执行别的命令、改别处的文件仍会被拒绝。": "Only changes inside the working directory are allowed; running other commands or changing files elsewhere is still refused.",
-  "只读：助手只能看、不能改，要它执行命令时会被拒绝。": "Read-only: the assistant can look but not change anything; asking it to run commands is refused.",
+  "助手只能看、不能改，要它执行命令时会被拒绝。": "The assistant can look but not change anything; asking it to run commands is refused.",
   "这几台主机上没看到 {agent}：{hosts}。可以先在应用目录里装上并配置好，否则那几台会执行失败。": "{agent} wasn't found on these hosts: {hosts}. Install and configure it from the catalog first, or those hosts will fail.",
   "去安装": "Install",
   "提交后变成一个请求，批准后才会运行；每台主机的输出实时显示在请求页上。": "Submitting creates a request that runs only after approval; each host's output is shown live on the request page.",

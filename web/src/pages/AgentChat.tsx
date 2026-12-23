@@ -5,6 +5,7 @@
 // 还没指定主 Agent 时先指定：面板按“接没接入 MCP、助手种类、主机负载”推荐一个，所有者点一下、当场验证后生效。
 // 工作目录默认用助手卡片上的；没登记的助手要手填；容器版在容器里运行，不用工作目录。
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowDown, ArrowUp, Box, Check, ChevronDown, ChevronRight, CircleSlash, Copy, Crown, ExternalLink, FolderOpen, History, Lock, Pencil, Plus, Sigma, Sparkles, Square, Trash2, TriangleAlert, Users, X } from "lucide-react";
 import { api, type AgentChat, type ChatBrief, type ChatPeer, type ChatReply, type ChatSend, type ChatTune, type ChatTurn, type CrewInfo, type Level, type Req } from "../api";
@@ -15,6 +16,7 @@ import { askConfirm } from "../dialogs";
 import { Select } from "../controls";
 import { Markdown } from "../markdown";
 import { LevelBadge, ago } from "../ui";
+import { usePopUp } from "../popup";
 import { afterSubmit, approveHere, canApproveHere } from "../quick";
 import { useKeyboardFit } from "../keyboard";
 import { ts, useT } from "../i18n";
@@ -336,11 +338,54 @@ function Thinking({ since }: { since?: string }) {
 
 type Who = { host: string; kind: string; container?: string; card?: Slot["card"]; provider?: string; model?: string };
 
+/** 工作目录：在主机上直接运行的助手才有；need 是还没有目录可用、必须填。 */
+interface Dir { value: string; set: (v: string) => void; hint: string; need: boolean }
+
+/** 权限和目录：输入框左下的一个小按钮，写着现在的选择，点开是一张小面板。 */
+function OptPicker({ choice, locked, write, setWrite, dir }: { choice: boolean; locked: boolean; write: boolean; setWrite: (v: boolean) => void; dir?: Dir }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const { btn, pop } = usePopUp(open, () => setOpen(false), "left");
+  const path = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (open && dir?.need && matchMedia("(pointer: fine)").matches) path.current?.focus(); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [Icon, label] = dir?.need ? [FolderOpen, t("填工作目录")] : write ? [Pencil, t("可改文件")] : choice || locked ? [Lock, t("只读")] : [FolderOpen, t("工作目录")];
+  const row = (on: boolean, name: string, desc: string, act: () => void) => (
+    <button type="button" role="radio" aria-checked={on} className={"tune-row opt" + (on ? " on" : "")} onClick={act}><Check size={14} className="tune-tick" /><span>{name}<small>{desc}</small></span></button>
+  );
+  return (
+    <>
+      <button ref={btn} type="button" className={"chat-tune chat-opt" + (open ? " open" : "") + (dir?.need ? " need" : "")} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Icon size={13} /><span>{label}{dir?.value.trim() && <i className="mono">{dir.value.trim()}</i>}</span><ChevronDown size={13} />
+      </button>
+      {open && createPortal(
+        <div ref={pop} className="tune-pop" role="dialog" aria-label={label}>
+          {choice && (
+            <div className="tune-sec opts" role="radiogroup" aria-label={t("权限")}>
+              <div className="tune-head"><span className="tune-title">{t("权限")}</span></div>
+              <div className="tune-list">
+                {row(!write, t("只读"), t("助手只能看、不能改，要它执行命令时会被拒绝。"), () => setWrite(false))}
+                {row(write, t("可改文件"), t("只放开工作目录里的修改；执行别的命令、改别处的文件仍会被拒绝。"), () => setWrite(true))}
+              </div>
+            </div>
+          )}
+          {dir && (
+            <div className="tune-sec">
+              <div className="tune-head"><span className="tune-title">{t("工作目录")}</span></div>
+              <label className="tune-find"><FolderOpen size={14} />
+                <input ref={path} className="mono" value={dir.value} onChange={(e) => dir.set(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") setOpen(false); }} aria-label={t("工作目录")} placeholder={dir.hint} spellCheck={false} autoCapitalize="off" enterKeyHint="done" />
+              </label>
+            </div>
+          )}
+        </div>, document.body)}
+    </>
+  );
+}
+
 /** 输入框：文字、权限（助手分只读和可改文件时才有）、模型和思考强度、要填工作目录时的目录、预计等级、发送或停止。
  * extra 放在输入框上面；start 是这个会话上一条用的模型和思考强度，新会话没有，用上次给这种助手选的。 */
-function Composer({ who, busy, onStop, placeholder, make, send, start, ready = true, tools, extra, note }: {
+function Composer({ who, busy, onStop, placeholder, make, send, start, ready = true, dir, extra, note }: {
   who: Who[]; busy?: boolean; onStop?: () => void; placeholder: string; make: (text: string, write: boolean, tune: ChatTune) => ChatSend; start?: ChatTune; send: (body: ChatSend) => Promise<boolean>;
-  ready?: boolean; tools?: ReactNode; extra?: (set: (text: string) => void, empty: boolean) => ReactNode; note?: ReactNode;
+  ready?: boolean; dir?: Dir; extra?: (set: (text: string) => void, empty: boolean) => ReactNode; note?: ReactNode;
 }) {
   const t = useT();
   const [text, setText] = useState("");
@@ -391,20 +436,15 @@ function Composer({ who, busy, onStop, placeholder, make, send, start, ready = t
             submit();
           }} />
         <div className="chat-bar">
-          {choice && (
-            <div className="seg sm" role="radiogroup" aria-label={t("权限")}>
-              <button role="radio" aria-checked={!canWrite} className={!canWrite ? "on" : ""} title={t("只读：助手只能看、不能改，要它执行命令时会被拒绝。")} onClick={() => setWrite(false)}>{t("只读")}</button>
-              <button role="radio" aria-checked={canWrite} className={canWrite ? "on" : ""} title={t("只放开工作目录里的修改；执行别的命令、改别处的文件仍会被拒绝。")} onClick={() => setWrite(true)}>{t("可改文件")}</button>
-            </div>
-          )}
-          {locked && <span className="chat-lock"><Lock size={12} />{t("只读")}</span>}
-          <TunePicker who={who} value={tune} onChange={(v) => { setTune(v); rememberTune(kinds, v); }} />
-          {tools}
-          <span className="grow" />
+          {choice || dir ? <OptPicker choice={choice} locked={locked} write={canWrite} setWrite={setWrite} dir={dir} />
+            : locked && <span className="chat-lock"><Lock size={13} />{t("只读")}</span>}
           {level && <span className="task-level" title={t("按现在的内容估的等级；提交后照常判级")}><span className="hide-sm">{t("预计")}</span> <LevelBadge level={level} /></span>}
-          {busy
-            ? <button className="chat-send stop" onClick={onStop} title={t("停止")} aria-label={t("停止")}><Square /></button>
-            : <button className="chat-send" disabled={!ok} onClick={submit} title={t("发送（Enter），换行用 Shift + Enter")} aria-label={t("发送")}><ArrowUp /></button>}
+          <div className="chat-go">
+            <TunePicker who={who} value={tune} onChange={(v) => { setTune(v); rememberTune(kinds, v); }} />
+            {busy
+              ? <button className="chat-send stop" onClick={onStop} title={t("停止")} aria-label={t("停止")}><Square /></button>
+              : <button className="chat-send" disabled={!ok} onClick={submit} title={t("发送（Enter），换行用 Shift + Enter")} aria-label={t("发送")}><ArrowUp /></button>}
+          </div>
         </div>
       </div>
       {note && <div className="chat-note">{note}</div>}
@@ -509,15 +549,10 @@ function NewChat({ slots, lead, loading, info, send }: { slots: Slot[]; lead?: S
           {starters.map(([label, text]) => <button key={label} className="task-starter" title={text} onClick={() => set(text)}>{label}</button>)}
         </div>
       )}
-      tools={onHost.length > 0 && (
-        <label className="chat-dir" title={t("工作目录")}><FolderOpen size={13} />
-          <input className="mono" value={dir} onChange={(e) => setDir(e.target.value)} aria-label={t("工作目录")} spellCheck={false}
-            placeholder={onHost.some((s) => !s.card?.dir) ? "/srv/app" : t("用各助手卡片上的目录")} />
-        </label>
-      )}
+      dir={onHost.length ? { value: dir, set: setDir, need: needDir, hint: onHost.some((s) => !s.card?.dir) ? "/srv/app" : t("用各助手卡片上的目录") } : undefined}
       note={needDir ? t("有没登记的助手，要填一个工作目录。")
-        : toLead ? t("交给主 Agent：它自己做，或者再分给合适的助手；它分出去的每个任务照常判级、审批。")
-        : t("每条消息照常判级、审批；接着聊时，会把前面的对话一起带给它。")} />
+        : toLead ? t("主 Agent 自己做，或者分给合适的助手；每个任务照常判级、审批。")
+        : t("每条消息照常判级、审批；接着聊会带上前面的对话。")} />
   </>;
 }
 

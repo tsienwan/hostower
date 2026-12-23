@@ -122,12 +122,16 @@
 /* 输入框 */
 .chat-compose { flex: none; padding: 6px 24px 14px; overflow: hidden; scrollbar-gutter: stable both-edges; } /* 和上面对话的两边对齐 */
 .chat-compose > .chat-col { display: flex; flex-direction: column; gap: 10px; }
-.chat-box { display: flex; flex-direction: column; border: 1px solid var(--border-strong); border-radius: 16px; background: color-mix(in srgb, var(--bg) 35%, transparent); transition: border-color 0.2s, box-shadow 0.2s; }
-.chat-box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-.chat-box textarea { width: 100%; min-height: 44px; padding: 11px 14px 6px; border: 0; outline: 0; background: none; color: var(--text); font: inherit; font-size: 14px; line-height: 1.6; resize: none; box-shadow: none; }
+/* 输入框：一张平的圆角卡片，只有一条细边线，点进去边线深一点 */
+.chat-box { display: flex; flex-direction: column; border-radius: 22px; background: var(--surface-solid); box-shadow: inset 0 0 0 1px var(--border-strong); transition: box-shadow 0.2s; }
+.chat-box:focus-within { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 26%, transparent); }
+.chat-box textarea { width: 100%; min-height: 54px; padding: 15px 18px 6px; border: 0; outline: 0; background: none; color: var(--text); font: inherit; font-size: 15px; line-height: 1.6; resize: none; box-shadow: none; }
 .chat-box textarea::placeholder { color: var(--text-3); }
-.chat-bar { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 8px 8px; }
-.chat-bar .seg { flex: none; }
+/* 只有一排：左边权限和目录、预计等级，右边模型和发送。模型名太长时在按钮里折行，不截短 */
+.chat-bar { display: flex; align-items: center; gap: 4px; min-width: 0; padding: 4px 10px 10px 8px; }
+.chat-go { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex: 1 1 0; min-width: 0; margin-left: auto; }
+.chat-bar .task-level { flex: none; margin-left: 2px; }
+.chat-bar > .task-level:first-child { margin-left: 10px; }
 /* 选助手：名字和主机写不下就换行，不截短 */
 .chat-page .task-pick-name { flex-wrap: wrap; row-gap: 3px; }
 .chat-page .tp-name { white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
@@ -135,41 +139,60 @@
 .chat-page .task-pick-where { white-space: normal; overflow-wrap: anywhere; line-height: 1.4; }
 
 /* 模型和思考强度 */
-.chat-tune { display: inline-flex; align-items: center; gap: 5px; flex: 0 1 auto; min-width: 0; height: 28px; padding: 0 9px; border: 0; border-radius: 9px; background: none; color: var(--text-2); font: inherit; font-size: 12.5px; line-height: 1; cursor: pointer; transition: background-color 0.15s, color 0.15s; }
-.chat-tune:hover, .chat-tune.open { background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--text); }
-.chat-tune.set { color: var(--accent); }
-.chat-tune svg { flex: none; }
-.chat-tune span { min-width: 0; line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tune-pop { position: fixed; z-index: 40; display: flex; flex-direction: column; gap: 14px; padding: 14px; overflow: auto; border-radius: 16px; background: var(--raised); box-shadow: 0 0 0 1px var(--border), var(--shadow); animation: tune-in 0.14s ease-out; }
+.chat-tune { display: inline-flex; align-items: center; gap: 5px; flex: 0 1 auto; min-width: 0; min-height: 34px; padding: 0 9px 0 10px; border: 0; border-radius: 17px; background: none; color: var(--text); font: inherit; font-size: 13px; cursor: pointer; transition: background-color 0.15s; }
+.chat-tune:hover, .chat-tune.open { background: color-mix(in srgb, var(--text) 8%, transparent); }
+.chat-tune svg { flex: none; color: var(--text-3); }
+.chat-tune span { min-width: 0; line-height: 1.3; overflow-wrap: anywhere; text-align: right; }
+.chat-tune b { display: inline-block; max-width: 100%; font-weight: inherit; }
+.chat-tune i { display: inline-block; margin-left: 7px; font-style: normal; color: var(--text-3); }
+.chat-opt { color: var(--text-2); }
+.chat-opt span { text-align: left; }
+.chat-opt i { font-size: 12px; }
+.chat-opt.need, .chat-opt.need svg { color: var(--warn); }
+.tune-pop { position: fixed; z-index: 40; display: flex; flex-direction: column; overflow: auto; border-radius: 18px; background: var(--modal); box-shadow: 0 0 0 1px var(--modal-edge), 0 0 0 0.5px var(--border-strong), inset 0 1px 0 var(--modal-hi), var(--shadow); animation: tune-in 0.14s ease-out; }
 @keyframes tune-in { from { opacity: 0; transform: translateY(4px); } }
-.tune-sec { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: none; }
-.tune-head { display: flex; align-items: center; gap: 8px; min-height: 22px; }
-.tune-title { flex: none; font-size: 12px; font-weight: 600; line-height: 1.3; color: var(--text-3); }
-.tune-at { flex: 1; min-width: 0; text-align: right; font-size: 11.5px; line-height: 1.3; color: var(--text-3); overflow-wrap: anywhere; }
-.tune-head .btn { margin: -4px -6px -4px -4px; }
-.tune-levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: 6px; }
-.tune-levels button { min-height: 32px; padding: 5px 4px; border: 1px solid var(--border); border-radius: 10px; background: none; color: var(--text-2); font: inherit; font-size: 12.5px; line-height: 1.3; cursor: pointer; }
-.tune-levels button:hover { color: var(--text); border-color: var(--border-strong); }
-.tune-levels button.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
-.tune-models { flex: 0 1 auto; }
+.tune-sec { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: none; padding: 12px 14px 14px; }
+.tune-sec + .tune-sec { border-top: 1px solid var(--line); }
+.tune-head { display: flex; align-items: center; gap: 6px; min-height: 22px; padding: 0 3px; }
+.tune-title { flex: none; font-size: 12.5px; font-weight: 600; line-height: 1.4; color: var(--text-2); }
+.tune-at { flex: 1; min-width: 0; text-align: right; font-size: 11.5px; line-height: 1.4; color: var(--text-3); overflow-wrap: anywhere; }
+.tune-head .btn { margin: -4px -6px -4px 0; }
+/* 思考强度：一条连着的格子，选中的那格浮起来；列数按字宽算，见 levelCols */
+.tune-levels { display: grid; gap: 2px; padding: 3px; border-radius: 11px; background: color-mix(in srgb, var(--text) 6%, transparent); }
+.tune-levels button { min-width: 0; min-height: 30px; padding: 4px 2px; border: 0; border-radius: 8px; background: none; color: var(--text-2); font: inherit; font-size: 12.5px; line-height: 1.3; cursor: pointer; transition: background-color 0.15s, color 0.15s; }
+.tune-levels button:hover { color: var(--text); }
+.tune-levels button.on { background: var(--primary); color: #fff; font-weight: 600; }
+.tune-models { flex: 0 1 auto; padding-bottom: 0; }
 .tune-models:has(.tune-list) { min-height: 150px; }
-.tune-models .input { flex: none; }
-.tune-list { flex: 0 1 auto; max-height: 300px; min-height: 40px; overflow: auto; display: flex; flex-direction: column; gap: 3px; margin: 0 -4px; padding: 0 4px 14px; mask-image: linear-gradient(#000 calc(100% - 18px), transparent); }
+.tune-models > :last-child:not(.tune-list) { margin-bottom: 14px; }
+.tune-find { display: flex; align-items: center; gap: 8px; flex: none; height: 34px; padding: 0 11px; border-radius: 10px; background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text-3); }
+.tune-find svg { flex: none; }
+.tune-find input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: var(--text); font: inherit; font-size: 13px; }
+.tune-find input::placeholder { color: var(--text-3); }
+.tune-find:focus-within { box-shadow: 0 0 0 1.5px var(--accent); }
+.tune-list { flex: 0 1 auto; max-height: 300px; min-height: 40px; overflow: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 2px; margin: 0 -14px; padding: 0 8px 10px; mask-image: linear-gradient(#000 calc(100% - 10px), transparent); }
 .tune-list.fixed { flex-basis: 290px; }
-.tune-group { display: flex; flex-direction: column; gap: 3px; flex: none; }
-.tune-from { display: flex; align-items: center; gap: 8px; padding: 10px 32px 3px 10px; font-size: 12px; line-height: 1.4; color: var(--text-3); }
-.tune-from b { flex: 1; min-width: 0; font-weight: 600; color: var(--text-2); overflow-wrap: anywhere; }
-.tune-from span { flex: none; display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; }
-.tune-from span i { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
+.tune-group { display: flex; flex-direction: column; gap: 2px; flex: none; }
+.tune-from { display: flex; align-items: baseline; gap: 10px; padding: 10px 10px 4px 32px; font-size: 11.5px; line-height: 1.4; color: var(--text-3); }
+.tune-from b { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.tune-from span { flex: none; }
 .tune-from .warn { color: var(--warn); }
-.tune-from .warn i { background: var(--warn); }
-.tune-group > .tune-hint { padding: 0 10px 4px; }
-.tune-row { display: flex; align-items: center; gap: 8px; flex: none; min-height: 32px; padding: 5px 10px; border: 0; border-radius: 9px; background: none; color: var(--text); font: inherit; font-size: 13px; line-height: 1.4; text-align: left; cursor: pointer; }
-.tune-row > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.tune-row > .mono { font-size: 12.5px; }
-.tune-row i { flex: none; font-style: normal; font-size: 11.5px; color: var(--text-3); }
+.tune-group > .tune-hint { padding: 0 10px 4px 32px; }
+.tune-list > .tune-hint { padding: 8px 10px 0 32px; }
+/* 一行：打勾在左边固定一列，名字对齐，右边的说明都靠右 */
+.tune-row { display: flex; align-items: center; gap: 8px; flex: none; min-height: 34px; padding: 6px 10px; border: 0; border-radius: 10px; background: none; color: var(--text); font: inherit; font-size: 13.5px; line-height: 1.4; text-align: left; cursor: pointer; }
+.tune-row > span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.tune-row > .id { font-variant-ligatures: none; }
+.tune-sec.opts { padding-bottom: 8px; }
+.tune-sec.opts .tune-list { min-height: 0; padding-bottom: 0; mask-image: none; }
+.tune-row.opt { align-items: flex-start; padding-block: 9px; }
+.tune-row.opt .tune-tick { margin-top: 3px; }
+.tune-row small { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; line-height: 1.5; color: var(--text-3); }
+.tune-row i { flex: 0 1 auto; max-width: 60%; font-style: normal; font-size: 12px; text-align: right; color: var(--text-3); overflow-wrap: anywhere; }
+.tune-row > .id + i { flex: none; white-space: nowrap; }
 .tune-row:hover { background: var(--hover); }
-.tune-row.on { background: var(--accent-soft); }
+.tune-row.on { background: var(--accent-soft); font-weight: 600; }
+.tune-row.on i { font-weight: 400; color: var(--text-2); }
 .tune-row .tune-tick { flex: none; color: var(--accent); visibility: hidden; }
 .tune-row.on .tune-tick { visibility: visible; }
 .tune-hint { font-size: 12px; line-height: 1.5; color: var(--text-3); }
@@ -179,20 +202,14 @@
 .tune-note.bad svg { color: var(--warn); }
 .tune-note a { flex: none; color: var(--accent); }
 .tune-note .btn { flex: none; align-self: center; }
-.chat-lock { display: inline-flex; align-items: center; gap: 5px; padding-left: 6px; font-size: 12.5px; color: var(--text-3); }
-.chat-dir { display: inline-flex; align-items: center; gap: 6px; height: 28px; min-width: 0; flex: 0 1 260px; padding: 0 10px; border-radius: 9px; background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text-3); }
-.chat-dir svg { flex: none; }
-.chat-dir input { width: 100%; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: var(--text); font-size: 12px; }
-.chat-dir input::placeholder { color: var(--text-3); font-family: var(--sans, inherit); }
-.chat-dir:focus-within { box-shadow: 0 0 0 1.5px var(--accent); }
-.chat-send { display: grid; place-items: center; flex: none; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: var(--primary); color: #fff; cursor: pointer; transition: background-color 0.2s, opacity 0.2s, transform 0.15s; }
-.chat-send svg { width: 17px; height: 17px; }
-.chat-send:hover:not(:disabled) { background: var(--primary-hover); }
+.chat-lock { display: inline-flex; align-items: center; gap: 5px; min-height: 34px; padding: 0 10px; font-size: 13px; color: var(--text-3); }
+.chat-send { display: grid; place-items: center; flex: none; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: var(--text); color: var(--bg); cursor: pointer; transition: background-color 0.2s, color 0.2s, opacity 0.2s, transform 0.15s; }
+.chat-send svg { width: 18px; height: 18px; }
+.chat-send:hover:not(:disabled) { opacity: 0.86; }
 .chat-send:active:not(:disabled) { transform: scale(0.93); }
-.chat-send:disabled { opacity: 0.35; cursor: default; }
-.chat-send.stop { background: color-mix(in srgb, var(--text) 14%, transparent); color: var(--text); }
+.chat-send:disabled { background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--text-3); cursor: default; }
 .chat-send.stop svg { width: 12px; height: 12px; fill: currentColor; }
-.chat-note { padding: 0 4px; font-size: 12px; line-height: 1.5; color: var(--text-3); }
+.chat-note { padding: 0 18px; text-align: center; text-wrap: balance; font-size: 12px; line-height: 1.5; color: var(--text-3); }
 
 @media (max-width: 760px) {
   .chat-page { grid-template-columns: minmax(0, 1fr); }
@@ -218,12 +235,14 @@
   .chat-reply > :not(.chat-who) { margin-left: 0; }
   .chat-compose { padding: 4px 12px 8px; scrollbar-gutter: auto; }
   .chat-box textarea { font-size: 16px; } /* 小于 16px 时 iPhone 会在点输入框时放大整页 */
-  .chat-dir input, .tune-pop .input { font-size: 16px; }
-  /* 手机上目录单独一行 */
-  .chat-bar { flex-wrap: wrap; }
-  .chat-dir { order: -1; flex: 1 1 100%; height: 34px; }
-  .chat-tune { max-width: calc(100% - 44px); height: 32px; } /* 放不下时整个换到下一行，不截短 */
-  .chat-bar .grow { flex: 0 1 0; margin-left: auto; }
+  .tune-find input { font-size: 16px; }
+  .chat-box textarea { min-height: 50px; padding: 14px 18px 4px; }
+  .chat-bar { gap: 2px; padding: 2px 8px 8px; }
+  .chat-tune { gap: 4px; padding-right: 6px; }
+  .chat-opt { flex: none; }
+  .chat-opt span { white-space: nowrap; }
+  .chat-opt i { display: none; } /* 目录点开再看，把一排的地方留给模型 */
+  .chat-note { padding: 0 4px; }
   .chat-sum-who { flex: 1 1 100%; width: auto; }
   .chat-sum .btn { width: 100%; justify-content: center; }
   .chat-pic img { max-height: 300px; }
