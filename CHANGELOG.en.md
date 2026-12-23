@@ -4,6 +4,24 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.38.0
+
+### Added
+
+- See how an assistant got to its answer. Above each reply in a chat there is now a "Thinking · Tool calls" line, collapsed by default. Open it to see the thinking, what the assistant said along the way and every tool it used, in order; open a tool for its parameters and result. While the assistant is running, that line says what it is doing. How much you see depends on the assistant: Claude Code and Codex give a summary of their thinking, Hermes Agent's thinking appears once it has finished, Antigravity shows only tools, and OpenClaw only tool names.
+- Let another app of yours, such as Aleph v0.8.0, join your "Agent collaboration" chats, so you can read them and carry on from either side. Issue a token under "Settings → Security → Chat access" and enter it in that app. The app can't approve requests, open terminals or change settings. Messages sent from it count as started by an AI and are rated and approved as usual; you can set a mode just for it under "Assistant approval modes".
+
+### Improved
+
+- The chat's input box and model menu have a new, more compact layout on desktop and phone.
+- On a request's page, assistant tasks now show the steps and the reply, with the raw output one click away. Exit codes are no longer shown there; the audit log still has them.
+- When a command's output exceeds the limit, its beginning and end are kept. Before, only the beginning was kept and the final result was lost.
+- Claude Code commands that carry temporary settings (`--settings`) now need L2 approval, because such settings can loosen the assistant's permissions. Using them only to show thinking summaries is exempt.
+
+### Fixed
+
+- Providers that aren't signed in to Hermes Agent no longer appear among the models you can pick. Before, signing in to Google alone also listed GPT, Claude and other models that couldn't be used.
+
 ## v0.37.0
 
 ### Added
