@@ -71,7 +71,6 @@ const dict: Record<string, string> = {
 
   "执行@@请求": "Exécution",
   "{ok} / {n} 成功": "{ok} / {n} réussi(s)",
-  "退出码 {code}": "Code de sortie {code}",
   "审计 #{seq}": "Audit n° {seq}",
   "已写入。旧内容备份在塔台数据目录：": "Écrit. L'ancien contenu est sauvegardé dans le répertoire de données de la tour : ",
   "已写入。这是一个新文件，没有旧内容需要备份。": "Écrit. Il s'agit d'un nouveau fichier, il n'y a donc pas d'ancien contenu à sauvegarder.",

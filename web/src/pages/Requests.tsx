@@ -352,7 +352,6 @@ export function RequestDetail() {
                         {plan && <b>{current.step}. {ts(current.title)}</b>}
                         <b className="mono">{current.host}</b>
                         <span className="dim">{t(targetText[current.state])}</span>
-                        {current.exitCode !== undefined && <span className={"badge " + (current.exitCode === 0 ? "neutral" : "crit")}>{t("退出码 {code}", { code: current.exitCode })}</span>}
                         {current.endedAt && <span className="muted">{duration(current.startedAt, current.endedAt)}</span>}
                         <span className="grow" />
                         {current.auditSeq ? <Link to="/audit" className="muted" style={{ fontSize: 12 }}>{t("审计 #{seq}", { seq: current.auditSeq })}</Link> : null}
