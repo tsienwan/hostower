@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -217,6 +218,17 @@ var mcpTools = []mcpTool{
 		Annotations: map[string]any{"readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}},
 }
 
+// quietTools 是只读的工具名：它们只是来查一下，属于“日常查看”，要不要写审计看所有者的设置（默认不写）。
+var quietTools = func() []string {
+	var out []string
+	for _, t := range slices.Concat(mcpTools, crewTools) {
+		if v, _ := t.Annotations["readOnlyHint"].(bool); v {
+			out = append(out, t.Name)
+		}
+	}
+	return out
+}()
+
 // errToolArgs 表示参数不对；它和执行出错一样回给模型，让它改了再试。
 var errToolArgs = errors.New("参数不对")
 
@@ -232,7 +244,8 @@ func decodeArgs(raw json.RawMessage, v any) error {
 	return nil
 }
 
-// mcpCall 执行一次工具调用。每次调用先写审计，写不进去就不执行。
+// mcpCall 执行一次工具调用。提交、取消、派任务这些每次先写审计，写不进去就不执行；只读的查询属于日常查看，要不要写看所有者的设置。
+// 没有权限的调用不管是不是只读，永远记录。
 func (s *Server) mcpCall(r *http.Request, name string, args json.RawMessage) (any, *rpcError) {
 	t := mcpTokenOf(r)
 	a := mcpActor(t)
@@ -243,23 +256,33 @@ func (s *Server) mcpCall(r *http.Request, name string, args json.RawMessage) (an
 	if !known {
 		return nil, &rpcError{-32602, "没有这个工具：" + clipText(name, 64)}
 	}
-	if _, err := s.Kernel.Audit().Append(r.Context(), audit.Entry{Type: "mcp.call", Actor: a.Name, ActorKind: string(a.Kind), Entry: "mcp",
+	// 每次都重新核对：主 Agent 换了，旧的立即失去这些工具。
+	denied := isCrewTool(name) && !s.isMain(t)
+	entry := audit.Entry{Type: "mcp.call", Actor: a.Name, ActorKind: string(a.Kind), Entry: "mcp",
 		Message: clipRunes(kernel.Redact(name+" "+string(args)), 200),
-		Detail:  map[string]any{"tool": name, "token": t.ID, "owner": t.UserName, "ip": s.clientIP(r)}}); err != nil {
+		Detail:  map[string]any{"tool": name, "token": t.ID, "owner": t.UserName, "ip": s.clientIP(r)}}
+	var err error
+	if slices.Contains(quietTools, name) && !denied {
+		err = s.Kernel.AuditMCPQuery(r.Context(), entry)
+	} else {
+		if denied {
+			entry.Detail["denied"] = true
+		}
+		_, err = s.Kernel.Audit().Append(r.Context(), entry)
+	}
+	if err != nil {
 		s.Log.Error("写审计失败", "err", err)
 		return toolResult(nil, errors.New("写审计失败，没有执行")), nil
 	}
 	ctx := r.Context()
 	if isCrewTool(name) {
-		// 每次都重新核对：主 Agent 换了，旧的立即失去这些工具。
-		if !s.isMain(t) {
-			return toolResult(nil, errors.New("只有主 Agent 能用这个工具；所有者可以在 Agent 协作页指定主 Agent")), nil
+		if denied {
+			return toolResult(nil, errors.New("只有主 Agent 能用这个工具；所有者可以在“助手”页指定主 Agent")), nil
 		}
 		out, err := s.crewCall(ctx, a, name, args)
 		return toolResult(out, err), nil
 	}
 	var out any
-	var err error
 	switch name {
 	case "list_hosts":
 		if err = decodeArgs(args, &struct{}{}); err == nil {

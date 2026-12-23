@@ -3,6 +3,7 @@ package gateway
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -203,24 +204,39 @@ func TestMCPSubmitApprove(t *testing.T) {
 		t.Fatalf("L3 应该等所有者批准：%v %s", rej, e)
 	}
 
-	// 审计：请求记的是 entry=mcp、actorKind=ai；每次工具调用都有一条 mcp.call。
-	recs, err := s.Kernel.Audit().List(ctx, 0, 500)
-	if err != nil {
+	// 审计：请求记的是 entry=mcp、actorKind=ai；提交、取消每次一条 mcp.call，被拒的也算。
+	// 只读的查询属于日常查看，默认不写；没有权限的调用（这个令牌不是主 Agent）哪怕是只读的也写。
+	if _, e := call(t, s, tok, "list_agents", map[string]any{}); e == "" {
+		t.Fatal("不是主 Agent 不该能列助手")
+	}
+	count := func() (submitted int, tools map[string]int) {
+		recs, err := s.Kernel.Audit().List(ctx, 0, 500)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tools = map[string]int{}
+		for _, rec := range recs {
+			var e audit.Entry
+			json.Unmarshal(rec.Body, &e)
+			if e.Type == "request.submitted" && e.RequestID == id && e.Entry == "mcp" && e.ActorKind == "ai" {
+				submitted++
+			}
+			if e.Entry == "mcp" && strings.HasPrefix(e.Type, "mcp.") {
+				tools[fmt.Sprint(e.Type, " ", e.Detail["tool"])]++
+			}
+		}
+		return
+	}
+	submitted, tools := count()
+	if submitted != 1 || tools["mcp.call submit_command"] < 3 || tools["mcp.call cancel_request"] == 0 || tools["mcp.call list_agents"] != 1 || len(tools) != 3 {
+		t.Fatalf("审计不对：submitted=%d %v", submitted, tools)
+	}
+	if err := s.Kernel.SetAuditRoutine(ctx, testOwner, true); err != nil {
 		t.Fatal(err)
 	}
-	var submitted, calls int
-	for _, rec := range recs {
-		var e audit.Entry
-		json.Unmarshal(rec.Body, &e)
-		if e.Type == "request.submitted" && e.RequestID == id && e.Entry == "mcp" && e.ActorKind == "ai" {
-			submitted++
-		}
-		if e.Type == "mcp.call" && e.Entry == "mcp" {
-			calls++
-		}
-	}
-	if submitted != 1 || calls < 8 {
-		t.Fatalf("审计不对：submitted=%d calls=%d", submitted, calls)
+	call(t, s, tok, "list_requests", map[string]any{})
+	if _, tools = count(); tools["mcp.query list_requests"] != 1 || len(tools) != 4 {
+		t.Fatalf("打开“记录日常查看”以后应该记下只读查询：%v", tools)
 	}
 	if res, err := audit.Verify(ctx, s.DB); err != nil || !res.OK {
 		t.Fatalf("哈希链应该完整：%+v %v", res, err)

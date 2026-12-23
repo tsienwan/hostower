@@ -114,7 +114,7 @@ const dict: Record<string, string> = {
   "记录日常查看": "Routineansichten erfassen",
   "日常查看开始写入审计": "Routineansichten werden jetzt im Audit erfasst",
   "日常查看不再写入审计": "Routineansichten werden nicht mehr im Audit erfasst",
-  "翻目录、列容器、看容器日志和配置、搜文件这类只读查看要不要也写进审计。默认不记：它们数量很多，会淹没关键操作，也让审计越长越快。": "Ob lesende Ansichten wie Verzeichnisse durchsuchen, Container auflisten, Container-Logs und -Konfiguration ansehen und Dateien suchen ebenfalls im Audit erfasst werden. Standardmäßig aus: Es sind sehr viele, sie überdecken die wichtigen Vorgänge und lassen das Audit schnell wachsen.",
+  "翻目录、列容器、看容器日志和配置、搜文件，以及接入的 AI 助手来查主机和请求状态，这类只读查看要不要也写进审计。默认不记：它们数量很多，会淹没关键操作，也让审计越长越快。": "Ob lesende Ansichten wie Verzeichnisse durchsuchen, Container auflisten, Container-Logs und -Konfiguration ansehen, Dateien suchen sowie Abfragen von Host- und Anfragestatus durch verbundene KI-Assistenten ebenfalls im Audit erfasst werden. Standardmäßig aus: Es sind sehr viele, sie überdecken die wichtigen Vorgänge und lassen das Audit schnell wachsen.",
   "不受这个开关影响、永远记录的：登录、提交和批准、每一次执行、打开终端、读取和下载文件内容、上传、改设置。开关本身的每次改动也会记录。": "Unabhängig von diesem Schalter immer erfasst: Anmeldungen, Einreichungen und Genehmigungen, jede Ausführung, das Öffnen eines Terminals, Lesen und Herunterladen von Dateiinhalten, Uploads und Änderungen an Einstellungen. Jede Änderung dieses Schalters wird ebenfalls erfasst.",
   "有新版本 {v}": "Neue Version {v}",
   "自动更新": "Automatische Updates",

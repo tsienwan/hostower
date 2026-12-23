@@ -183,9 +183,9 @@ func (l *Log) List(ctx context.Context, before int64, limit int) ([]Record, erro
 	return out, rows.Err()
 }
 
-// Routine 是“日常查看”类的记录：翻目录、页面上的只读查询（列容器、看日志、看容器配置、搜文件）。
+// Routine 是“日常查看”类的记录：翻目录、页面上的只读查询（列容器、看日志、看容器配置、搜文件）、MCP 助手的只读查询（列主机、看指标、查请求状态）。
 // 它们要不要写进审计由所有者的一个设置决定，默认不写；写了的话，页面也默认不显示，免得把关键操作淹没。
-var Routine = []string{"file.list", "query"}
+var Routine = []string{"file.list", "query", "mcp.query"}
 
 // Filter 是页面查询审计的条件。
 type Filter struct {
@@ -193,10 +193,12 @@ type Filter struct {
 	Text string
 	// Types 是和搜索词对得上的事件类型：记录的类型在里面也算匹配。只在 Text 不为空时有意义。
 	Types []string
-	// All 为 false 时不返回日常查看类的记录。
-	All    bool
-	Limit  int
-	Offset int
+	// All 为 false 时不返回日常查看类的记录，也不返回 QuietTools 里那些 MCP 工具的调用（越权被拒的除外）。
+	All bool
+	// QuietTools 是只读的 MCP 工具。审计记录不能改写，链里有些只读查询记成了 mcp.call，靠工具名认出来。
+	QuietTools []string
+	Limit      int
+	Offset     int
 }
 
 // Page 按条件查询一页，最新的在前；同时返回符合条件的总数。
@@ -213,6 +215,12 @@ func (l *Log) Page(ctx context.Context, f Filter) ([]Record, int, error) {
 		where += " AND json_extract(body, '$.type') NOT IN (" + marks + ")"
 		for _, t := range Routine {
 			args = append(args, t)
+		}
+		if len(f.QuietTools) > 0 {
+			where += " AND NOT (json_extract(body, '$.type') = 'mcp.call' AND json_extract(body, '$.detail.denied') IS NULL AND COALESCE(json_extract(body, '$.detail.tool'), '') IN (" + strings.TrimSuffix(strings.Repeat("?,", len(f.QuietTools)), ",") + "))"
+			for _, t := range f.QuietTools {
+				args = append(args, t)
+			}
 		}
 	}
 	if text := strings.TrimSpace(f.Text); text != "" {

@@ -250,7 +250,7 @@ function AuditSettings() {
         <div className="row" style={{ alignItems: "flex-start", gap: 20 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div className="setting-name">{t("记录日常查看")}</div>
-            <div className="setting-desc">{t("翻目录、列容器、看容器日志和配置、搜文件这类只读查看要不要也写进审计。默认不记：它们数量很多，会淹没关键操作，也让审计越长越快。")}</div>
+            <div className="setting-desc">{t("翻目录、列容器、看容器日志和配置、搜文件，以及接入的 AI 助手来查主机和请求状态，这类只读查看要不要也写进审计。默认不记：它们数量很多，会淹没关键操作，也让审计越长越快。")}</div>
             <div className="setting-desc" style={{ marginTop: 6 }}>{t("不受这个开关影响、永远记录的：登录、提交和批准、每一次执行、打开终端、读取和下载文件内容、上传、改设置。开关本身的每次改动也会记录。")}</div>
           </div>
           <button role="switch" aria-checked={record} aria-label={t("记录日常查看")} className={"switch" + (record ? " on" : "")} disabled={busy} onClick={toggle}><span /></button>

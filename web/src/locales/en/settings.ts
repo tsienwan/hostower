@@ -114,7 +114,7 @@ const dict: Record<string, string> = {
   "记录日常查看": "Record routine viewing",
   "日常查看开始写入审计": "Routine viewing is now recorded in the audit log",
   "日常查看不再写入审计": "Routine viewing is no longer recorded in the audit log",
-  "翻目录、列容器、看容器日志和配置、搜文件这类只读查看要不要也写进审计。默认不记：它们数量很多，会淹没关键操作，也让审计越长越快。": "Whether read-only viewing such as browsing directories, listing containers, viewing container logs and configuration, and searching files is also written to the audit log. Off by default: there are many of them, they bury the key actions, and they make the log grow quickly.",
+  "翻目录、列容器、看容器日志和配置、搜文件，以及接入的 AI 助手来查主机和请求状态，这类只读查看要不要也写进审计。默认不记：它们数量很多，会淹没关键操作，也让审计越长越快。": "Whether read-only viewing such as browsing directories, listing containers, viewing container logs and configuration, searching files, and connected AI assistants looking up hosts and request status is also written to the audit log. Off by default: there are many of them, they bury the key actions, and they make the log grow quickly.",
   "不受这个开关影响、永远记录的：登录、提交和批准、每一次执行、打开终端、读取和下载文件内容、上传、改设置。开关本身的每次改动也会记录。": "Always recorded regardless of this switch: sign-ins, submissions and approvals, every execution, opening a terminal, reading and downloading file contents, uploads, and setting changes. Every change to this switch is recorded too.",
   "有新版本 {v}": "New version {v}",
   "自动更新": "Automatic updates",

@@ -58,7 +58,7 @@ type Kernel struct {
 	execs  executor.Registry
 	inv    atomic.Pointer[inventory.Inventory]
 	paused atomic.Bool
-	// auditRoutine：日常查看（翻目录、页面上的只读查询）要不要写审计。所有者的设置，默认不写。
+	// auditRoutine：日常查看（翻目录、页面和 MCP 助手的只读查询）要不要写审计。所有者的设置，默认不写。
 	auditRoutine atomic.Bool
 	// 主机的档位（见 tier.go）：所有者的设置，决定 AI 发起的哪些请求能按策略放行。
 	tierMu      sync.RWMutex
@@ -736,8 +736,8 @@ func (k *Kernel) SetPaused(ctx context.Context, by Actor, paused bool) error {
 // AuditRoutine 报告日常查看是否写审计。
 func (k *Kernel) AuditRoutine() bool { return k.auditRoutine.Load() }
 
-// SetAuditRoutine 设置日常查看（翻目录、页面上的只读查询）要不要写审计。
-// 这是审计写入上唯一的开关：它只管 audit.Routine 里的那两类只读记录，改动本身一定写审计；
+// SetAuditRoutine 设置日常查看（翻目录、页面上的只读查询、MCP 助手的只读查询）要不要写审计。
+// 这是审计写入上唯一的开关：它只管 audit.Routine 里的那几类只读记录，改动本身一定写审计；
 // 读文件内容、下载、上传、执行、批准、登录、改设置这些，无论它开还是关都照常记录。
 func (k *Kernel) SetAuditRoutine(ctx context.Context, by Actor, on bool) error {
 	msg, val := "日常查看不再写入审计", "0"
@@ -762,6 +762,13 @@ func (k *Kernel) routine(ctx context.Context, e audit.Entry) error {
 	}
 	_, err := k.audit.Append(ctx, e)
 	return err
+}
+
+// AuditMCPQuery 记一次 MCP 助手的只读查询（列主机、看指标、查请求状态）。它和翻目录一样属于日常查看，设置为不记录时什么都不写。
+// 类型固定在这里写死：网关不能借它把别的事记成日常查看。
+func (k *Kernel) AuditMCPQuery(ctx context.Context, e audit.Entry) error {
+	e.Type = "mcp.query"
+	return k.routine(ctx, e)
 }
 
 // sortForRun 把高敏感主机排到最后。

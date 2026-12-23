@@ -27,7 +27,7 @@ func (s *Server) auditList(w http.ResponseWriter, r *http.Request) {
 			types = append(types, t)
 		}
 	}
-	recs, total, err := s.Kernel.Audit().Page(r.Context(), audit.Filter{Text: q.Get("q"), Types: types, All: q.Get("scope") == "all", Limit: size, Offset: page * size})
+	recs, total, err := s.Kernel.Audit().Page(r.Context(), audit.Filter{Text: q.Get("q"), Types: types, All: q.Get("scope") == "all", QuietTools: quietTools, Limit: size, Offset: page * size})
 	if err != nil {
 		writeErr(w, 500, "读取审计失败")
 		return

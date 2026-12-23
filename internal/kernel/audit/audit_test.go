@@ -66,6 +66,32 @@ func TestDeleteDetected(t *testing.T) {
 	}
 }
 
+// MCP 助手的只读查询在“关键操作”里不显示；提交命令、越权被拒的调用照常显示。
+func TestPageQuietTools(t *testing.T) {
+	db, err := store.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ctx := context.Background()
+	log := audit.Open(db, nil)
+	for i := 0; i < 3; i++ {
+		log.Append(ctx, audit.Entry{Type: "mcp.call", Message: "list_requests {}", Detail: map[string]any{"tool": "list_requests"}})
+		log.Append(ctx, audit.Entry{Type: "mcp.query", Message: "list_requests {}", Detail: map[string]any{"tool": "list_requests"}})
+	}
+	log.Append(ctx, audit.Entry{Type: "mcp.call", Message: "list_hosts {}", Detail: map[string]any{"tool": "list_hosts", "denied": true}})
+	log.Append(ctx, audit.Entry{Type: "mcp.call", Message: "submit_command {}", Detail: map[string]any{"tool": "submit_command"}})
+	log.Append(ctx, audit.Entry{Type: "mcp.call", Message: "没有写工具名"})
+	log.Append(ctx, audit.Entry{Type: "exec.host", Detail: map[string]any{"tool": "list_requests"}})
+	quiet := []string{"list_requests", "list_hosts"}
+	if _, total, err := log.Page(ctx, audit.Filter{QuietTools: quiet}); err != nil || total != 4 {
+		t.Fatalf("关键操作：total=%d err=%v", total, err)
+	}
+	if _, total, _ := log.Page(ctx, audit.Filter{All: true, QuietTools: quiet}); total != 10 {
+		t.Fatalf("全部：total=%d", total)
+	}
+}
+
 // 页面查询：默认不显示日常查看类的记录，可以搜索，可以分页；记录本身一条都不少。
 func TestPage(t *testing.T) {
 	db, err := store.Open(t.TempDir())

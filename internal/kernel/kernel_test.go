@@ -471,6 +471,9 @@ func TestRoutineAuditSetting(t *testing.T) {
 	if _, _, err := k.Query(ctx, owner, "web-1", "docker ps"); err != nil {
 		t.Fatal(err)
 	}
+	if err := k.AuditMCPQuery(ctx, audit.Entry{Actor: "claude-code", Message: "list_requests {}"}); err != nil {
+		t.Fatal(err)
+	}
 	if got := count(); got != base {
 		t.Fatalf("关着的时候日常查看不应该写审计：%d → %d", base, got)
 	}
@@ -497,8 +500,11 @@ func TestRoutineAuditSetting(t *testing.T) {
 	if _, _, err := k.Query(ctx, owner, "web-1", "docker ps"); err != nil {
 		t.Fatal(err)
 	}
-	if got := count(); got != base+3 || !k.AuditRoutine() {
-		t.Fatalf("打开之后应该多三条：%d → %d", base, got)
+	if err := k.AuditMCPQuery(ctx, audit.Entry{Actor: "claude-code", Message: "list_requests {}"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := count(); got != base+4 || !k.AuditRoutine() {
+		t.Fatalf("打开之后应该多四条：%d → %d", base, got)
 	}
 	// 关掉：只多一条改动记录。
 	base = count()
