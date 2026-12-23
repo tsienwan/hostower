@@ -463,7 +463,7 @@ Volumes, die kein Container benutzt, lassen sich löschen, auch mehrere auf einm
 
 Unter „Apps → Installiert“ gibt es im Mehr-Menü einer Container-App „Sichern und wiederherstellen“.
 
-- **Sicherung**: packt die gewählten Volumes und die Dateien im App-Ordner in ein Archiv, das auf dem Host der App unter `~/.hostower/app-backups/<Instanz>/` bleibt. Standardmäßig wird die App dabei angehalten, damit Datenbankdateien stimmig bleiben, und läuft danach von selbst weiter. Sofort sichern oder täglich, wöchentlich oder monatlich, wobei nur die letzten Sicherungen bleiben.
+- **Sicherung**: packt die gewählten Volumes und die Dateien im App-Ordner in ein Archiv, das auf dem Host der App unter `~/.hostower/app-backups/<Instanz>/` bleibt. Standardmäßig wird die App dabei angehalten, damit Datenbankdateien stimmig bleiben, und läuft danach von selbst weiter. Sofort sichern oder täglich, wöchentlich oder monatlich, wobei nur die letzten Sicherungen bleiben (wie viele, legen Sie selbst fest: 1 bis 60). Haben sich viele angesammelt, löscht „Alte aufräumen“ auf einmal alle bis auf die letzten; auch einzelne Sicherungen lassen sich löschen.
 - **Eine geplante Sicherung** ist eine gewöhnliche geplante Aufgabe: Beim Speichern bestätigen Sie einmal Ihre Identität, danach läuft sie pünktlich; sie steht auch auf der Seite „Zeitpläne“. Kommen durch ein App-Update Volumes hinzu oder fallen weg, schlägt die Sicherung fehl und bittet um erneutes Speichern, statt stillschweigend etwas auszulassen.
 - **Wiederherstellung**: hält die App an, sichert die jetzigen Daten, setzt die Daten der Sicherung ein und startet die App. Schlägt ein Schritt fehl, wird der vorherige Zustand wiederhergestellt. Nach einem misslungenen Update lässt sich auch „Auch die damalige Version und ihre Einstellungen zurückholen“ ankreuzen.
 
@@ -493,7 +493,8 @@ Ja. Beim Aktualisieren auf der Apps- oder der Container-Seite ist in der Rückfr
 
 Geht beim Update etwas schief: Unter „Sichern und wiederherstellen“ die Sicherung von vor dem Update wählen und ankreuzen, dass auch die damalige Version samt Einstellungen zurückkommt. Version und Daten sind dann zusammen wieder auf dem Stand von vorher.
 
-- Diese Sicherung kommt nur hinzu, ältere werden nicht gelöscht. Hat die App eine geplante Sicherung, räumt deren nächster Lauf nach der eingestellten Anzahl auf, und es gilt dieselbe Auswahl der Daten. Ohne eine solche löschen Sie alte Sicherungen selbst unter „Sichern und wiederherstellen“.
+- Diese Sicherung kommt standardmäßig nur hinzu, ältere werden nicht gelöscht. Um die Anzahl zu begrenzen, setzen Sie im selben Dialog den Haken bei „Sicherungen je App begrenzen“ und legen die Anzahl fest (sie wird gemerkt): Nach einem erfolgreichen Update werden ältere gelöscht. Gibt es welche zu löschen, wird das Update als riskante Aktion (L2) genehmigt.
+- Für Apps mit geplanter Sicherung gilt diese Anzahl nicht: Der nächste geplante Lauf räumt nach seiner eigenen Anzahl auf, und es gilt dieselbe Auswahl der Daten.
 - Apps ohne Daten (etwa der SOCKS5-Proxy) und Kommandozeilenwerkzeuge haben keinen Sicherungsschritt.
 - Automatisch gestartete Updates sichern die Daten nicht vorher; wer zurückkönnen will, richtet eine geplante Sicherung ein.
 

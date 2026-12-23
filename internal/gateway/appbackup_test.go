@@ -86,7 +86,26 @@ func TestAppBackup(t *testing.T) {
 		t.Fatalf("应只剩恢复前另存的那份：%+v", v.Backups)
 	}
 
+	// 清理：只留最近几份，恢复前另存的不算；没有多出来的就不提交。
+	for i := 0; i < 3; i++ {
+		approve(do(appBackupBody{Mode: "run", Items: items, Keep: 10}), kernel.StateDone)
+	}
+	v = check()
+	if len(v.Backups) != 4 {
+		t.Fatalf("应有三份加上恢复前另存的：%+v", v.Backups)
+	}
+	pruned := approve(do(appBackupBody{Mode: "prune", Keep: 2}), kernel.StateDone)
+	if !strings.HasSuffix(pruned.Intent, "更早的 1 份备份，只留最近 2 份") || strings.Contains(pruned.Targets[0].Command, "before-") {
+		t.Errorf("清理的说明或命令不对：%s\n%s", pruned.Intent, pruned.Targets[0].Command)
+	}
+	if v = check(); len(v.Backups) != 3 {
+		t.Fatalf("应只删最早的那份：%+v", v.Backups)
+	}
+
 	for _, bad := range []appBackupBody{
+		{Host: "web-1", Instance: inst, Mode: "prune", Keep: 2},
+		{Host: "web-1", Instance: inst, Mode: "prune", Keep: 0},
+		{Host: "web-1", Instance: inst, Mode: "prune", Keep: 61},
 		{Host: "web-1", Instance: inst, Mode: "run", Items: []string{"volume:nope"}, Keep: 3},
 		{Host: "web-1", Instance: inst, Mode: "run", Items: items, Keep: 0},
 		{Host: "web-1", Instance: inst, Mode: "restore", Backup: "20200101T000000Z"},

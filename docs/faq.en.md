@@ -463,7 +463,7 @@ Volumes no container uses can be deleted, several at a time. The data inside is 
 
 Under "Apps → Installed", the more menu of a container app has "Back up and restore".
 
-- **Backup**: packs the volumes you select and the files in the app's folder into one archive, kept on the app's own host in `~/.hostower/app-backups/<instance>/`. The app is paused while packing by default so that database files stay consistent, and continues by itself. Back up right away, or every day, week or month, keeping only the latest few.
+- **Backup**: packs the volumes you select and the files in the app's folder into one archive, kept on the app's own host in `~/.hostower/app-backups/<instance>/`. The app is paused while packing by default so that database files stay consistent, and continues by itself. Back up right away, or every day, week or month, keeping only the latest few (you choose how many, 1 to 60). When backups pile up, "Clean up old ones" deletes all but the latest few in one go; you can also delete a single backup.
 - **A scheduled backup** is an ordinary scheduled task: you verify your identity once when saving it, and it then runs on time; it also shows on the "Schedules" page. If an app update adds or removes volumes, the backup fails and asks you to save it again rather than silently leaving something out.
 - **Restore**: stops the app, saves the current data, puts the backup's data in place and starts the app. If any step fails, everything goes back to how it was. After a bad update, you can also tick "Also bring back that version and its settings".
 
@@ -493,7 +493,8 @@ Yes. When you update an app from the Apps page or the Containers page, "Back up 
 
 If the update goes wrong: pick the backup from before the update under "Back up and restore" and tick "Also bring back that version and its settings". Version and data then go back together.
 
-- This backup only adds; it never deletes older ones. If the app has a scheduled backup, its next run tidies up to the number it keeps, and the same selection of data is used. Without one, delete old backups yourself under "Back up and restore".
+- By default this backup only adds and doesn't delete older ones. To limit the number, tick "Limit backups kept per app" in the same dialog and set how many (remembered for next time): older ones are deleted after a successful update. When there are any to delete, the update is approved as a high-risk operation (L2).
+- Apps with a scheduled backup aren't affected by that number: the next scheduled run tidies up to the number it keeps, and the same selection of data is used.
 - Apps without data (the SOCKS5 proxy, for example) and command-line tools have no backup step.
 - Updates started automatically don't back up the data first; for a way back, give the app a scheduled backup.
 

@@ -83,6 +83,21 @@ func TestUpdateWithBackup(t *testing.T) {
 		t.Fatal("更新前应各留下一份备份")
 	}
 
+	// 只留最近几份：更新成功后多一步，删的是提交时列出来的那几份；没有要删的就不多这一步，还是 L1。
+	one := `"backup":true,"targets":[{"host":"web-1","instance":"kuma-2"}]}`
+	if r := postAction(t, s, `{"action":"update","backupKeep":2,`+one)[0]; len(r.Targets) != 2 || r.Level != risk.L1 {
+		t.Fatalf("还没超出份数：%d 步 %s", len(r.Targets), r.Level)
+	}
+	st, err := s.backupState(ctx, testOwner, "web-1", "kuma-2", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r = postAction(t, s, `{"action":"update","backupKeep":1,`+one)[0]
+	if len(r.Targets) != 3 || r.Level != risk.L2 || !strings.HasSuffix(r.Intent, "，先备份数据，成功后删除更早的备份") || r.Targets[2].Title != "删除 kuma-2 更早的备份" || !strings.HasPrefix(r.Targets[2].Command, "rm -f ") ||
+		!strings.Contains(r.Targets[2].Command, "/kuma-2/"+st.Backups[0].Name+".tar.gz") {
+		t.Fatalf("应多一步删掉更早的：%s %+v", r.Level, r.Targets)
+	}
+
 	// 不勾、或者操作不是更新：照旧是普通命令。
 	if r := postAction(t, s, `{"action":"update","targets":[{"host":"web-2","instance":"uptime-kuma"}]}`)[0]; r.Kind != "command" {
 		t.Fatalf("没勾先备份应是普通命令：%s", r.Kind)
@@ -134,5 +149,13 @@ func TestUpdateBackupItems(t *testing.T) {
 	r := postAction(t, s, `{"action":"update","backup":true,"targets":[{"host":"web-1","instance":"uptime-kuma"}]}`)[0]
 	if cmd := r.Targets[0].Command; !strings.Contains(cmd, `"items":["path:config"]`) || !strings.Contains(cmd, `"keepAll":true`) {
 		t.Fatalf("应沿用定时备份选的数据：\n%s", cmd)
+	}
+	// 份数也按定时备份自己的，不会被更新时选的份数删掉。
+	if _, err := s.Kernel.Approve(ctx, r.ID, testOwner, kernel.Proof{Digest: r.Digest}); err != nil {
+		t.Fatal(err)
+	}
+	waitState(t, s, r.ID, kernel.StateDone)
+	if r := postAction(t, s, `{"action":"update","backup":true,"backupKeep":1,"targets":[{"host":"web-1","instance":"uptime-kuma"}]}`)[0]; len(r.Targets) != 2 {
+		t.Fatalf("设过定时备份的不该在更新时清理：%+v", r.Targets)
 	}
 }

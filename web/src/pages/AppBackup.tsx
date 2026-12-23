@@ -4,7 +4,7 @@ import { ArchiveRestore, CalendarClock, Check, ChevronLeft, CopyPlus, DatabaseBa
 import { api, type AppBackupBody, type AppBackupCheck, type AppBackupItem, type Level, type PlanStepView } from "../api";
 import { askConfirm } from "../dialogs";
 import { fail, toast, useStore } from "../store";
-import { Select } from "../controls";
+import { Select, Stepper } from "../controls";
 import { Modal, bytes, stamp } from "../ui";
 import { VerifyCancelled, withVerify } from "../verify";
 import { afterSubmit } from "../quick";
@@ -28,6 +28,7 @@ export function writeCron(freq: Freq, time: string): string {
 }
 
 const MAX_DOWNLOAD = 100 << 20;
+const MAX_KEEP = 60;
 
 /** copies：这个应用的哪些备份已经复制到了哪些主机（备份名 → 主机）。 */
 export function AppBackupDialog({ host, instance, title, copies, onClose }: { host: string; instance: string; title: string; copies: Map<string, string[]>; onClose: () => void }) {
@@ -40,9 +41,10 @@ export function AppBackupDialog({ host, instance, title, copies, onClose }: { ho
   const [items, setItems] = useState<string[] | null>(null); // null：还没动过，按定时备份的来，没有就全选
   const [freq, setFreq] = useState<Freq>("daily");
   const [time, setTime] = useState("03:30");
-  const [keep, setKeep] = useState("7");
+  const [keep, setKeep] = useState(7);
   const [pause, setPause] = useState(true);
   const [restoring, setRestoring] = useState<AppBackupItem | null>(null);
+  const [pruning, setPruning] = useState(false);
   const [copying, setCopying] = useState<AppBackupItem | null>(null);
   const others = useStore((s) => s.hosts).map((h) => h.name).filter((n) => n !== host);
   const ref = useMemo(() => ({ host, instance }), [host, instance]);
@@ -54,7 +56,7 @@ export function AppBackupDialog({ host, instance, title, copies, onClose }: { ho
       setCheck(c);
       if (c.schedule) {
         const r = readCron(c.schedule.cron);
-        setFreq(r.freq); setTime(r.time); setKeep(String(c.schedule.spec.keep)); setPause(c.schedule.spec.pause);
+        setFreq(r.freq); setTime(r.time); setKeep(c.schedule.spec.keep); setPause(c.schedule.spec.pause);
       }
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
   }, [ref]);
@@ -64,7 +66,7 @@ export function AppBackupDialog({ host, instance, title, copies, onClose }: { ho
   const sched = check?.schedule;
   const chosen = items ?? (sched ? all.filter((k) => sched.spec.items.includes(k)) : all);
   const toggle = (k: string) => setItems(chosen.includes(k) ? chosen.filter((x) => x !== k) : all.filter((x) => x === k || chosen.includes(x)));
-  const what = (): Partial<AppBackupBody> => ({ items: chosen, keep: Number(keep), pause });
+  const what = (): Partial<AppBackupBody> => ({ items: chosen, keep, pause });
 
   const submit = async (body: Partial<AppBackupBody> & Pick<AppBackupBody, "mode">) => {
     setBusy(true);
@@ -100,6 +102,8 @@ export function AppBackupDialog({ host, instance, title, copies, onClose }: { ho
 
   if (restoring && check) return <Restore refs={ref} b={restoring} check={check} title={title} busy={busy} onBack={() => setRestoring(null)} onClose={onClose} onSubmit={(withVersion) => submit({ mode: "restore", backup: restoring.name, withVersion })} />;
 
+  if (pruning && check) return <Prune title={title} backups={check.backups} keep={sched?.enabled ? sched.spec.keep : 3} busy={busy} onBack={() => setPruning(false)} onClose={onClose} onSubmit={(n) => submit({ mode: "prune", keep: n })} />;
+
   if (copying) return <BackupCopyDialog b={{ ...copying, host, instance }} title={title} targets={others} onBack={() => setCopying(null)} onClose={onClose} />;
 
   const freqs = [{ value: "daily", label: t("每天") }, { value: "weekly", label: t("每周日") }, { value: "monthly", label: t("每月 1 日") }, ...(freq === "custom" ? [{ value: "custom", label: sched?.cron ?? "" }] : [])];
@@ -115,7 +119,8 @@ export function AppBackupDialog({ host, instance, title, copies, onClose }: { ho
       {!check && !error && <div className="note"><RefreshCw className="spin" /><span>{t("正在查看这个应用有哪些数据和备份（只读）…")}</span></div>}
       {check && (
         <>
-          <div className="section-title">{t("已有的备份")}</div>
+          <div className="bak-head"><span className="section-title">{t("已有的备份")}</span>
+            {check.backups.filter((b) => !b.before).length > 1 && <button className="btn ghost sm" disabled={busy} onClick={() => setPruning(true)}><Trash2 />{t("清理旧的")}</button>}</div>
           {check.backups.length === 0 ? <div className="muted">{t("还没有备份。")}</div> : (
             <div className="mig-list bak-list">
               {check.backups.map((b) => (
@@ -174,7 +179,7 @@ export function AppBackupDialog({ host, instance, title, copies, onClose }: { ho
               <div className="bak-sched">
                 <div className="field"><label htmlFor="bak-freq">{t("多久一次")}</label><Select id="bak-freq" value={freq} onChange={(v) => setFreq(v as Freq)} options={freqs} /></div>
                 <div className="field"><label htmlFor="bak-time">{t("几点")}</label><input id="bak-time" className="input num" type="time" value={time} disabled={freq === "custom"} onChange={(e) => setTime(e.target.value || "03:30")} /></div>
-                <div className="field"><label htmlFor="bak-keep">{t("保留最近")}</label><Select id="bak-keep" value={keep} onChange={setKeep} options={[...new Set(["3", "7", "14", "30", keep])].map(Number).sort((a, b) => a - b).map((n) => ({ value: String(n), label: t("{n} 份", { n }) }))} /></div>
+                <div className="field"><label htmlFor="bak-keep">{t("保留最近")}</label><Stepper id="bak-keep" value={keep} onChange={setKeep} min={1} max={MAX_KEEP} /></div>
               </div>
               {sched && (
                 <div className={"note " + (sched.prior === "ok" && sched.enabled && !sched.problem ? "ok" : "warn")}>{sched.prior === "ok" && sched.enabled && !sched.problem ? <Check /> : <TriangleAlert />}
@@ -194,6 +199,35 @@ export function AppBackupDialog({ host, instance, title, copies, onClose }: { ho
           )}
         </>
       )}
+    </Modal>
+  );
+}
+
+/** 只留最近几份：改份数时列表上直接标出哪些会删掉，看清楚再提交。恢复前自动另存的不算。 */
+function Prune({ title, backups, keep: initial, busy, onBack, onClose, onSubmit }: {
+  title: string; backups: AppBackupItem[]; keep: number; busy: boolean; onBack: () => void; onClose: () => void; onSubmit: (keep: number) => void;
+}) {
+  const t = useT();
+  const rows = backups.filter((b) => !b.before);
+  const [keep, setKeep] = useState(Math.min(initial, rows.length));
+  const gone = rows.slice(keep);
+  return (
+    <Modal title={t("清理 {name} 的旧备份", { name: title })} onClose={onClose}
+      footer={<>
+        <button className="btn" onClick={onBack}><ChevronLeft />{t("返回")}</button>
+        <button className="btn danger" disabled={busy || gone.length === 0} onClick={() => onSubmit(keep)}><Trash2 />{t("删除 {n} 份", { n: gone.length })}</button>
+      </>}>
+      <div className="bak-keep"><label htmlFor="bak-prune">{t("保留最近")}</label><Stepper small id="bak-prune" value={keep} onChange={setKeep} min={1} max={rows.length} /><span className="muted num">{t("共 {n} 份", { n: rows.length })}</span></div>
+      <div className="mig-list bak-list upd-list">
+        {rows.map((b, i) => (
+          <div key={b.name} className={i < keep ? undefined : "gone"}>
+            <span className="bak-when"><b className="num">{stamp(b.at)}</b><span className="muted num">{[bytes(b.bytes), b.version].filter(Boolean).join(" · ")}</span></span>
+            <span className="grow" />
+            {i >= keep && <span className="badge crit">{t("会删掉")}</span>}
+          </div>
+        ))}
+      </div>
+      <div className="hint">{gone.length > 0 ? t("腾出 {size}，删掉就找不回来了。复制到别的主机的不受影响。", { size: bytes(gone.reduce((n, b) => n + b.bytes, 0)) }) : t("现在没有要删的，减少份数再看。")}</div>
     </Modal>
   );
 }

@@ -32,9 +32,8 @@ const (
 
 // 可以选的保留份数。
 const (
-	BackupKeepMin     = 1
-	BackupKeepMax     = 60
-	BackupKeepDefault = 7
+	BackupKeepMin = 1
+	BackupKeepMax = 60
 	// keepBefore 是“恢复之前自动另存的”保留几份。
 	keepBefore = 2
 )
@@ -358,13 +357,35 @@ func BackupComposeCommand(inst, name string) (string, error) {
 	return "cat " + backupDir(inst) + "/" + name + ".compose.yaml", nil
 }
 
-// BackupDeleteCommand 删除一份备份。
-func BackupDeleteCommand(inst, name string) (string, error) {
-	if !InstanceRe.MatchString(inst) || !backupNameRe.MatchString(name) {
+// BackupDeleteCommand 删除一份或几份备份，每一份都写出名字。
+func BackupDeleteCommand(inst string, names ...string) (string, error) {
+	if !InstanceRe.MatchString(inst) || len(names) == 0 {
 		return "", errors.New("备份的名字不合法")
 	}
-	p := backupDir(inst) + "/" + name
-	return "rm -f " + p + ".tar.gz " + p + ".json " + p + ".compose.yaml", nil
+	cmd := "rm -f"
+	for _, name := range names {
+		if !backupNameRe.MatchString(name) {
+			return "", errors.New("备份的名字不合法")
+		}
+		p := backupDir(inst) + "/" + name
+		cmd += " " + p + ".tar.gz " + p + ".json " + p + ".compose.yaml"
+	}
+	return cmd, nil
+}
+
+// Extra 返回只留最近 keep 份时多出来的那些备份的名字。恢复前自动另存的不算，它另有份数（见 keepBefore）。
+func (st *BackupState) Extra(keep int) []string {
+	var names []string
+	n := 0
+	for _, b := range st.Backups { // 新的在前
+		if b.Before {
+			continue
+		}
+		if n++; n > keep {
+			names = append(names, b.Name)
+		}
+	}
+	return names
 }
 
 // BackupsDropCommand 删掉一个应用在这台主机上的全部备份，包括恢复之前自动另存的；接在卸载命令后面，卸载成功了才删。

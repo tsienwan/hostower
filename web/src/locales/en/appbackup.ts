@@ -25,7 +25,6 @@ const dict: Record<string, string> = {
   "每月 1 日": "On the 1st of each month",
   "几点": "Time",
   "保留最近": "Keep the latest",
-  "{n} 份": "{n} backups",
   "定时备份已停用。": "The scheduled backup is turned off.",
   "定时备份没有对得上的批准，到点会生成等待批准的请求。重新保存一次就好。": "The scheduled backup has no matching approval, so each run waits for approval. Saving it again fixes this.",
   "定时备份开着，下一次 {at}。": "Scheduled backup is on; next run {at}.",
@@ -63,6 +62,15 @@ const dict: Record<string, string> = {
   "应用的定时备份失败、被跳过，或者超过两个周期没有新备份，提醒一次；每小时检查一遍": "An app's scheduled backup failed, was skipped, or produced nothing new for more than two cycles. Reminds you once; checked every hour",
   "面板备份失败": "Panel backup failed",
   "面板每天自动备份自己时没有成功": "The panel's daily automatic backup of itself did not succeed",
+  "清理旧的": "Clean up old ones",
+  "清理 {name} 的旧备份": "Clean up old backups of {name}",
+  "删除 {n} 份": "Delete {n}",
+  "共 {n} 份": "of {n}",
+  "会删掉": "Will be deleted",
+  "腾出 {size}，删掉就找不回来了。复制到别的主机的不受影响。": "Frees {size}. Deleted backups can't be recovered; copies on other hosts are not affected.",
+  "现在没有要删的，减少份数再看。": "Nothing to delete at this number; lower it to see what would go.",
+  "每个应用最多留几份备份": "Limit backups kept per app",
+  "更新成功后删掉更早的，删掉就找不回来了；有要删的时，这次更新按高危操作审批。设过定时备份的应用按它自己保留的份数。": "Older ones are deleted after a successful update and can't be recovered; when there are any to delete, the update is approved as a high-risk operation. Apps with a scheduled backup follow their own number.",
 };
 
 export default dict;

@@ -6,23 +6,30 @@ import { fail } from "../store";
 import { Modal } from "../ui";
 import { afterSubmit } from "../quick";
 import { useT } from "../i18n";
-import { rememberBackupFirst, rememberRemoveOld, rememberedBackupFirst, rememberedRemoveOld } from "../removeOld";
+import { Stepper } from "../controls";
+import { rememberBackupFirst, rememberBackupKeep, rememberBackupLimit, rememberRemoveOld, rememberedBackupFirst, rememberedBackupKeep, rememberedBackupLimit, rememberedRemoveOld } from "../removeOld";
 
 /** 更新一个或几个应用实例之前的确认框（应用页和容器页共用）：看清楚更新哪些、换到哪个版本，选要不要先备份数据、要不要删旧镜像。 */
 export function AppUpdateDialog({ rows, onClose, onSubmitted }: { rows: (AppInstalled & { host: string; title: string })[]; onClose: () => void; onSubmitted?: () => void }) {
   const t = useT();
   const nav = useNavigate();
   const [backup, setBackup] = useState(rememberedBackupFirst);
+  const [limit, setLimit] = useState(rememberedBackupLimit);
+  const [keep, setKeep] = useState(rememberedBackupKeep);
   const [removeOld, setRemoveOld] = useState(rememberedRemoveOld);
   const [busy, setBusy] = useState(false);
   const hasCompose = rows.some((r) => r.type === "compose");
   const hasData = rows.some((r) => r.backup);
+  // 设过定时备份的按它自己的份数清理；全都设过时就不用问了。
+  const canLimit = rows.some((r) => r.backup && !r.backupSchedule);
+  const limited = hasData && backup && canLimit && limit;
   const submit = async () => {
     setBusy(true);
     if (hasData) rememberBackupFirst(backup);
+    if (hasData && backup && canLimit) { rememberBackupLimit(limit); rememberBackupKeep(keep); }
     if (hasCompose) rememberRemoveOld(removeOld);
     try {
-      const r = await api.appAction({ action: "update", targets: rows.map((x) => ({ host: x.host, instance: x.instance })), backup: hasData && backup, removeOld: hasCompose && removeOld });
+      const r = await api.appAction({ action: "update", targets: rows.map((x) => ({ host: x.host, instance: x.instance })), backup: hasData && backup, backupKeep: limited ? keep : undefined, removeOld: hasCompose && removeOld });
       onClose();
       onSubmitted?.();
       await afterSubmit(nav, Array.isArray(r.requests) ? r.requests : []);
@@ -49,6 +56,15 @@ export function AppUpdateDialog({ rows, onClose, onSubmitted }: { rows: (AppInst
         <div className="bak-opts">
           <label className="check"><input type="checkbox" checked={backup} onChange={(e) => setBackup(e.target.checked)} /><span>{t("先备份数据")}</span></label>
           <span className="hint">{t("把数据打包存在应用所在的主机上再更新，打包时应用会暂停一会儿；备份没成功就不更新。更新后出了问题，可以在“备份和恢复”里连版本带数据一起换回。")}</span>
+        </div>
+      )}
+      {hasData && canLimit && (
+        <div className="bak-opts">
+          <div className="bak-keep">
+            <label className="check"><input type="checkbox" checked={backup && limit} disabled={!backup} onChange={(e) => setLimit(e.target.checked)} /><span>{t("每个应用最多留几份备份")}</span></label>
+            {limited && <Stepper small label={t("每个应用最多留几份备份")} value={keep} onChange={setKeep} min={1} max={60} />}
+          </div>
+          <span className="hint">{t("更新成功后删掉更早的，删掉就找不回来了；有要删的时，这次更新按高危操作审批。设过定时备份的应用按它自己保留的份数。")}</span>
         </div>
       )}
       {hasCompose && (

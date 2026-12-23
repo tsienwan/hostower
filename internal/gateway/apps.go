@@ -444,6 +444,8 @@ type appActionBody struct {
 	RemoveOld bool `json:"removeOld"`
 	// Backup 只对更新有效：有数据的容器应用先备份数据再更新，备份没成功就不更新（见 appupdate.go）。
 	Backup bool `json:"backup"`
+	// BackupKeep 只在 Backup 时有效：更新成功后每个应用只留最近几份备份，0 表示都留着。设过定时备份的按它自己的份数，不管这里。
+	BackupKeep int `json:"backupKeep"`
 	// DropBackups 只对卸载容器应用有效：卸载成功后把主机上这个应用的备份也删掉。
 	DropBackups bool `json:"dropBackups"`
 }
@@ -641,7 +643,7 @@ func (s *Server) appAction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if in.Backup && in.Action == actUpdate {
-		s.updateWithBackup(w, r, p, in.Preview, in.Strategy)
+		s.updateWithBackup(w, r, p, in.BackupKeep, in.Preview, in.Strategy)
 		return
 	}
 	s.submitPlan(w, r, p.plan, in.Preview, in.Strategy, p.intent, "")

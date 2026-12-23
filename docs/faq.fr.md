@@ -463,7 +463,7 @@ Ceux qu'aucun conteneur n'utilise peuvent être supprimés, plusieurs à la fois
 
 Dans « Applications → Installées », le menu « plus » d'une application en conteneur propose « Sauvegarde et restauration ».
 
-- **Sauvegarde** : regroupe les volumes choisis et les fichiers du dossier de l'application dans une archive gardée sur son propre hôte, dans `~/.hostower/app-backups/<instance>/`. Par défaut l'application est mise en pause pendant la copie, pour que les fichiers de base de données restent cohérents, puis reprend seule. Lancez-la tout de suite, ou chaque jour, semaine ou mois, en ne gardant que les dernières.
+- **Sauvegarde** : regroupe les volumes choisis et les fichiers du dossier de l'application dans une archive gardée sur son propre hôte, dans `~/.hostower/app-backups/<instance>/`. Par défaut l'application est mise en pause pendant la copie, pour que les fichiers de base de données restent cohérents, puis reprend seule. Lancez-la tout de suite, ou chaque jour, semaine ou mois, en ne gardant que les dernières (de 1 à 60, à vous de choisir). Quand elles s'accumulent, « Nettoyer les anciennes » ne laisse que les dernières en une fois ; vous pouvez aussi en supprimer une seule.
 - **Une sauvegarde planifiée** est une tâche planifiée ordinaire : vous vérifiez votre identité une fois à l'enregistrement, puis elle s'exécute à l'heure ; elle apparaît aussi sur la page « Planification ». Si une mise à jour ajoute ou retire des volumes, la sauvegarde échoue et demande à être réenregistrée au lieu d'oublier quelque chose en silence.
 - **Restauration** : arrête l'application, enregistre les données actuelles, remet celles de la sauvegarde et redémarre. Si une étape échoue, tout revient à l'état d'avant. Après une mise à jour ratée, vous pouvez aussi cocher « Revenir aussi à cette version et à ses réglages ».
 
@@ -493,7 +493,8 @@ Oui. Quand vous mettez une application à jour depuis la page Applications ou la
 
 Si la mise à jour se passe mal : dans « Sauvegarde et restauration », choisissez la sauvegarde d'avant la mise à jour et cochez « Revenir aussi à cette version et à ses réglages ». La version et les données reviennent ensemble.
 
-- Cette sauvegarde ne fait qu'ajouter, elle ne supprime pas les anciennes. Si l'application a une sauvegarde planifiée, la prochaine fait le ménage selon le nombre à conserver, et la même sélection de données est utilisée. Sinon, supprimez-les vous-même dans « Sauvegarde et restauration ».
+- Par défaut, cette sauvegarde ne fait qu'ajouter, elle ne supprime pas les anciennes. Pour en limiter le nombre, cochez « Limiter les sauvegardes gardées par application » dans la même fenêtre et indiquez combien en garder (le choix est retenu) : les plus anciennes sont supprimées après une mise à jour réussie. S'il y en a à supprimer, la mise à jour est approuvée comme opération à haut risque (L2).
+- Ce nombre ne s'applique pas aux applications qui ont une sauvegarde planifiée : la prochaine fait le ménage selon son propre nombre à conserver, et la même sélection de données est utilisée.
 - Les applications sans données (le proxy SOCKS5, par exemple) et les outils en ligne de commande n'ont pas d'étape de sauvegarde.
 - Les mises à jour lancées automatiquement ne sauvegardent pas d'abord les données : pour pouvoir revenir en arrière, programmez une sauvegarde.
 

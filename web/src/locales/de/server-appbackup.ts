@@ -23,6 +23,10 @@ const dict: Record<string, string> = {
   "更新 {a}": "{a} aktualisieren",
   "更新应用实例 {a}，先备份数据": "App-Instanz {a} aktualisieren, vorher Daten sichern",
   "更新应用实例 {a}，先备份数据，成功后删除旧镜像": "App-Instanz {a} aktualisieren, vorher Daten sichern, danach alte Images löschen",
+  "没有多出来的备份": "Es gibt keine überzähligen Sicherungen",
+  "删除 {a} 上应用 {b} 更早的 {c} 份备份，只留最近 {d} 份": "Älteste Sicherungen der App {b} auf {a} löschen ({c}), die letzten {d} behalten",
+  "删除 {a} 更早的备份": "Ältere Sicherungen von {a} löschen",
+  "更新应用实例 {a}，先备份数据，成功后删除更早的备份": "App-Instanz {a} aktualisieren, vorher Daten sichern, danach ältere Sicherungen löschen",
 };
 
 export default dict;

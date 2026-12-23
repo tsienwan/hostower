@@ -25,7 +25,6 @@ const dict: Record<string, string> = {
   "每月 1 日": "Am 1. jedes Monats",
   "几点": "Uhrzeit",
   "保留最近": "Aufbewahren",
-  "{n} 份": "{n} Sicherungen",
   "定时备份已停用。": "Die geplante Sicherung ist deaktiviert.",
   "定时备份没有对得上的批准，到点会生成等待批准的请求。重新保存一次就好。": "Für die geplante Sicherung fehlt eine passende Freigabe; jeder Lauf wartet auf Freigabe. Einmal neu speichern genügt.",
   "定时备份开着，下一次 {at}。": "Geplante Sicherung ist an; nächster Lauf {at}.",
@@ -63,6 +62,15 @@ const dict: Record<string, string> = {
   "应用的定时备份失败、被跳过，或者超过两个周期没有新备份，提醒一次；每小时检查一遍": "Die geplante Sicherung einer App ist fehlgeschlagen, wurde übersprungen oder hat seit mehr als zwei Zyklen nichts Neues geliefert: eine Erinnerung; stündlich geprüft",
   "面板备份失败": "Panel-Sicherung fehlgeschlagen",
   "面板每天自动备份自己时没有成功": "Die tägliche automatische Sicherung des Panels ist fehlgeschlagen",
+  "清理旧的": "Alte aufräumen",
+  "清理 {name} 的旧备份": "Alte Sicherungen von {name} aufräumen",
+  "删除 {n} 份": "{n} löschen",
+  "共 {n} 份": "von {n}",
+  "会删掉": "Wird gelöscht",
+  "腾出 {size}，删掉就找不回来了。复制到别的主机的不受影响。": "Gibt {size} frei. Gelöschte Sicherungen lassen sich nicht zurückholen; Kopien auf anderen Hosts bleiben erhalten.",
+  "现在没有要删的，减少份数再看。": "Bei dieser Anzahl wird nichts gelöscht; verringern Sie sie.",
+  "每个应用最多留几份备份": "Sicherungen je App begrenzen",
+  "更新成功后删掉更早的，删掉就找不回来了；有要删的时，这次更新按高危操作审批。设过定时备份的应用按它自己保留的份数。": "Ältere werden nach erfolgreichem Update unwiderruflich gelöscht; gibt es solche, wird das Update als riskante Aktion freigegeben. Apps mit geplanter Sicherung behalten ihre eigene Anzahl.",
 };
 
 export default dict;

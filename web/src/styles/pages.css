@@ -618,6 +618,11 @@
 .bak-when .muted { font-size: 12px; overflow-wrap: anywhere; }
 .bak-opts { display: flex; flex-direction: column; gap: 4px; }
 .bak-opts .hint { padding-left: 23px; }
+.bak-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; }
+.bak-keep { display: flex; align-items: center; gap: 10px; min-height: 28px; }
+.bak-keep > .stepper { flex: none; }
+.bak-list > .gone { color: var(--text-3); }
+.bak-list > .gone b { font-weight: 500; text-decoration: line-through; }
 .bak-sched { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 @media (max-width: 560px) { .bak-sched { grid-template-columns: repeat(2, minmax(0, 1fr)); } .bak-sched > :first-child { grid-column: 1 / -1; } }
 

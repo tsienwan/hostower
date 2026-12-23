@@ -3,6 +3,7 @@ package gateway
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -20,7 +21,7 @@ import (
 type appBackupBody struct {
 	Host     string `json:"host"`
 	Instance string `json:"instance"`
-	// Mode：check 查看 | command 只渲染备份命令（存成定时任务用）| run 马上备份 | delete 删除一份 |
+	// Mode：check 查看 | command 只渲染备份命令（存成定时任务用）| run 马上备份 | delete 删除一份 | prune 只留最近 Keep 份 |
 	// preview 预览恢复的步骤 | restore 提交恢复。
 	Mode string `json:"mode"`
 	// 备份的内容。
@@ -156,6 +157,20 @@ func (s *Server) doAppBackup(ctx context.Context, a kernel.Actor, in appBackupBo
 			return map[string]any{"command": cmd, "level": lvl, "timeoutSec": int(apps.BackupTimeout / time.Second)}, nil
 		}
 		return submit(cmd, "备份 "+in.Host+" 上应用 "+title+" 的数据", "app-backup:"+ref, apps.BackupTimeout)
+
+	case "prune":
+		if in.Keep < apps.BackupKeepMin || in.Keep > apps.BackupKeepMax {
+			return nil, errors.New("保留的份数要在 1 到 60 之间")
+		}
+		extra := st.Extra(in.Keep)
+		if len(extra) == 0 {
+			return nil, errors.New("没有多出来的备份")
+		}
+		cmd, err := apps.BackupDeleteCommand(in.Instance, extra...)
+		if err != nil {
+			return nil, err
+		}
+		return submit(cmd, fmt.Sprintf("删除 %s 上应用 %s 更早的 %d 份备份，只留最近 %d 份", in.Host, title, len(extra), in.Keep), "app-backup-delete:"+ref, 0)
 
 	case "preview", "restore":
 		var from *apps.AppBackup

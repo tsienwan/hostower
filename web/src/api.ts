@@ -779,7 +779,7 @@ export interface AppMigrateCheck {
 }
 export interface PlanStepView { title: string; host: string; command: string; undo?: string; level: Level }
 export interface AppBackupBody {
-  host: string; instance: string; mode: "check" | "command" | "run" | "delete" | "preview" | "restore";
+  host: string; instance: string; mode: "check" | "command" | "run" | "delete" | "prune" | "preview" | "restore";
   items?: string[]; keep?: number; pause?: boolean; backup?: string; withVersion?: boolean;
 }
 /** 主机上的一份备份；before 表示它是恢复之前自动另存的。 */
@@ -814,6 +814,8 @@ export interface AppInstallTarget { host: string; instance: string; params: Reco
 export interface AppInstallBody { app: string; targets: AppInstallTarget[]; preview?: boolean }
 export type AppActionName = "start" | "stop" | "restart" | "update" | "uninstall" | "purge";
 export interface AppActionBody { action: AppActionName; targets: { host: string; instance: string }[]; version?: string; preview?: boolean; removeOld?: boolean; backup?: boolean;
+  /** 更新前备份时，更新成功后每个应用只留最近几份；不填就都留着。 */
+  backupKeep?: number;
   /** 卸载时连主机上的备份一起删。 */
   dropBackups?: boolean }
 export interface AppAutoStatus { enabled: boolean; running: boolean; intervalHours: number; submitted: number; lastRun?: number; error?: string; exec: { on: boolean; by?: string; at?: string } }

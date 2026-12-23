@@ -25,7 +25,6 @@ const dict: Record<string, string> = {
   "每月 1 日": "Le 1er de chaque mois",
   "几点": "Heure",
   "保留最近": "Garder les dernières",
-  "{n} 份": "{n} sauvegardes",
   "定时备份已停用。": "La sauvegarde planifiée est désactivée.",
   "定时备份没有对得上的批准，到点会生成等待批准的请求。重新保存一次就好。": "La sauvegarde planifiée n'a pas d'approbation correspondante : chaque exécution attend une approbation. Enregistrez-la à nouveau.",
   "定时备份开着，下一次 {at}。": "Sauvegarde planifiée active ; prochaine exécution {at}.",
@@ -63,6 +62,15 @@ const dict: Record<string, string> = {
   "应用的定时备份失败、被跳过，或者超过两个周期没有新备份，提醒一次；每小时检查一遍": "La sauvegarde planifiée d’une application a échoué, a été ignorée ou n’a rien produit depuis plus de deux cycles : un seul rappel ; vérifié toutes les heures",
   "面板备份失败": "Échec de la sauvegarde du panneau",
   "面板每天自动备份自己时没有成功": "La sauvegarde quotidienne automatique du panneau n’a pas abouti",
+  "清理旧的": "Nettoyer les anciennes",
+  "清理 {name} 的旧备份": "Nettoyer les anciennes sauvegardes de {name}",
+  "删除 {n} 份": "Supprimer ({n})",
+  "共 {n} 份": "sur {n}",
+  "会删掉": "Sera supprimée",
+  "腾出 {size}，删掉就找不回来了。复制到别的主机的不受影响。": "Libère {size}. Les sauvegardes supprimées sont irrécupérables ; les copies sur d’autres hôtes ne sont pas touchées.",
+  "现在没有要删的，减少份数再看。": "Rien à supprimer avec ce nombre ; diminuez-le pour voir ce qui partirait.",
+  "每个应用最多留几份备份": "Limiter les sauvegardes gardées par application",
+  "更新成功后删掉更早的，删掉就找不回来了；有要删的时，这次更新按高危操作审批。设过定时备份的应用按它自己保留的份数。": "Les plus anciennes sont supprimées après une mise à jour réussie, sans retour possible ; s’il y en a, la mise à jour est approuvée comme opération à haut risque. Les applications avec sauvegarde planifiée suivent leur propre nombre.",
 };
 
 export default dict;
