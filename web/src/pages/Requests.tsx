@@ -30,7 +30,7 @@ function RequestTable({ rows, back }: { rows: Req[]; back?: boolean }) {
     <div className="table-wrap">
       <table className="table req-table">
         <thead>
-          <tr><th style={{ width: 64 }}>{t("等级")}</th><th>{t("操作@@请求")}</th><th style={{ width: "16%" }}>{t("目标")}</th><th className="hide-sm" style={{ width: "13%" }}>{t("发起人")}</th><th style={{ width: 128 }}>{t("状态")}</th><th style={{ width: 112 }}>{t("时间")}</th></tr>
+          <tr><th style={{ width: 64 }}>{t("等级")}</th><th>{t("操作@@请求")}</th><th style={{ width: "16%" }}>{t("目标")}</th><th className="hide-sm" style={{ width: "13%" }}>{t("发起人")}</th><th className="req-state">{t("状态")}</th><th style={{ width: 112 }}>{t("时间")}</th></tr>
         </thead>
         <tbody>
           {rows.map((r) => (
@@ -40,10 +40,10 @@ function RequestTable({ rows, back }: { rows: Req[]; back?: boolean }) {
                 {/* 有意图（应用安装、主机维护、AI 写的说明……）就只显示意图，具体命令点进去看；
                     没写意图的（手敲的命令）命令本身就是内容。 */}
                 {r.intent
-                  ? <><div className="ellipsis">{ts(r.intent)}</div>{r.kind === "file.write" && r.file?.path && <div className="muted mono ellipsis" style={{ fontSize: 12 }}>{r.file.path}</div>}</>
-                  : <div className="mono ellipsis">{summary(r)}</div>}
+                  ? <><div className="ellipsis">{ts(r.intent)}</div>{r.kind === "file.write" && r.file?.path && <div className="muted ellipsis" style={{ fontSize: 12 }}>{r.file.path}</div>}</>
+                  : <div className="ellipsis">{summary(r)}</div>}
               </td>
-              <td className="mono dim" style={{ whiteSpace: "nowrap" }}>{hostsLabel(r)}</td>
+              <td className="dim req-hosts"><div className="ellipsis" title={[...new Set(r.targets.map((x) => x.host))].join(", ")}>{hostsLabel(r)}</div></td>
               <td className="hide-sm dim">{ts(r.actor.name)}</td>
               <td><StateBadge state={r.state} /></td>
               <td className="muted" style={{ whiteSpace: "nowrap" }} title={clock(r.createdAt)}>{ago(r.createdAt)}</td>

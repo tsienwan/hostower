@@ -118,17 +118,18 @@ export function AuditPage() {
                         const b = r.body;
                         return (
                           <tr key={r.seq} className="click" onClick={() => setOpen(r)}>
-                            <td className="mono muted">{r.seq}</td>
-                            <td className="mono dim" style={{ whiteSpace: "nowrap" }}>{stamp(r.ts)}</td>
+                            <td className="num muted">{r.seq}</td>
+                            <td className="num dim" style={{ whiteSpace: "nowrap" }}>{stamp(r.ts)}</td>
                             <td><span className={"badge " + typeTone(b.type)}>{t(typeNames[b.type] ?? b.type)}</span></td>
                             <td>{b.level ? <LevelBadge level={b.level} /> : <span className="muted">—</span>}</td>
                             <td><div className="ellipsis">{b.approver ? t("{name}（批准）", { name: ts(b.approver) }) : ts(b.actor) || <span className="muted">{t("系统")}</span>}</div></td>
-                            <td className="mono dim"><div className="ellipsis">{b.host ?? (Array.isArray(b.detail?.hosts) ? hostsText(b.detail!.hosts as string[]) : "")}</div></td>
+                            <td className="dim"><div className="ellipsis">{b.host ?? (Array.isArray(b.detail?.hosts) ? hostsText(b.detail!.hosts as string[]) : "")}</div></td>
                             <td>
-                              {/* 有命令时命令在上、说明在下；没有命令时说明就是主要内容，不再灰着显示。 */}
+                              {/* 有命令时命令在上、说明在下；没有命令时说明就是主要内容，不再灰着显示。
+                                  表里统一用普通字体，不和等宽字体混排；逐字核对命令看详情，那里是等宽的。 */}
                               {b.command
-                                ? <><div className="ellipsis mono" title={ts(b.command)}>{ts(b.command)}</div>{(b.message || b.intent) && <div className="ellipsis muted" style={{ fontSize: 12 }}>{ts(b.message || b.intent)}</div>}</>
-                                : <div className="ellipsis" title={ts(b.message || b.intent)}>{ts(b.message || b.intent) || (b.requestId ? <span className="mono muted">{t("请求 {id}", { id: b.requestId })}</span> : <span className="muted">—</span>)}</div>}
+                                ? <><div className="ellipsis" title={ts(b.command)}>{ts(b.command)}</div>{(b.message || b.intent) && <div className="ellipsis muted" style={{ fontSize: 12 }}>{ts(b.message || b.intent)}</div>}</>
+                                : <div className="ellipsis" title={ts(b.message || b.intent)}>{ts(b.message || b.intent) || (b.requestId ? <span className="muted">{t("请求 {id}", { id: b.requestId })}</span> : <span className="muted">—</span>)}</div>}
                             </td>
                           </tr>
                         );

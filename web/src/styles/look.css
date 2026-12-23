@@ -457,12 +457,12 @@ h1, h2, h3, .brand-name, .stat-value, .metric-val { letter-spacing: -0.022em; }
 .recent-table { table-layout: fixed; }
 .recent-table th:nth-child(1) { width: 72px; }
 .recent-table th:nth-child(3) { width: 160px; }
-.recent-table th:nth-child(4) { width: 120px; }
+.recent-table th:nth-child(4) { width: 172px; }
 .recent-table th:nth-child(5) { width: 110px; }
 .recent-title { font-weight: 560; }
 .recent-cmd { font-size: 12px; margin-top: 2px; }
 @media (max-width: 760px) {
-  .recent-table th:nth-child(1) { width: 48px; }
+  .recent-table th:nth-child(1) { width: 58px; }
   .recent-table th:nth-child(4) { width: 108px; }
 }
 .banner { backdrop-filter: none; -webkit-backdrop-filter: none; border-bottom: 0; font-weight: 500; }

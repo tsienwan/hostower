@@ -270,7 +270,7 @@ function RecentRow({ id, level, state, command, intent, when, at, actor, ai }: {
       <td>{level}</td>
       <td>
         <div className="ellipsis recent-title" title={title}>{title}</div>
-        {intent && command && <div className="mono muted ellipsis recent-cmd" title={command}>{command}</div>}
+        {intent && command && <div className="muted ellipsis recent-cmd" title={command}>{command}</div>}
       </td>
       <td className="hide-sm"><div className="ellipsis">{actor}{ai && <span className="muted">{" · AI"}</span>}</div></td>
       <td>{state}</td>

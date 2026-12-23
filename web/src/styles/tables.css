@@ -317,6 +317,7 @@
 .settings-section[hidden] { display: none; }
 
 /* 请求列表：“操作”列吃掉多出来的宽度（长命令用省略号），其余列固定宽度、靠左，时间不再贴在最右边。 */
+.req-table .req-state { width: 172px; }
 @media (min-width: 761px) { .req-table { table-layout: fixed; } .req-table td.req-action { max-width: 0; } }
 @media (max-width: 760px) { .req-table td.req-action { max-width: 200px; } }
 
