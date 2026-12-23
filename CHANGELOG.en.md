@@ -4,6 +4,49 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.39.0
+
+### Added
+
+- **Bots**: create several bots in one containerized Hermes Agent. You decide each one's name, look, personality and duties, and each has its own instructions, memory and chats. Talk to them one by one or let the main agent assign them tasks, and delete the ones you no longer need. Choose "New bot" under "Assistant → Team"; the panel doesn't come with any bots of its own.
+- Bots in the same Hermes know about each other. When something belongs to a teammate, a bot asks that teammate by itself and tells you the result; the line above the reply says who it asked.
+- Give a bot **scheduled work**: write down what to do and when, and the result arrives in the chat like any other message. You verify your identity when saving, and again whenever you change it.
+- **Group chats**: put several assistants in one group. Everyone answers what you say; mention someone with `@` and only they answer. Groups can have a name.
+- Search inside a chat, or search all your chats. "Library" collects the images and documents each assistant has given you, with the date and time.
+- Automatic app updates can back up the data first and remove the old image afterwards. Both are off by default; turn them on in the auto-update card under "Apps → Installed". If the backup fails, the app isn't updated.
+- Apps connected to your chats (Aleph v0.10.0 and later) can also rename chats and groups and create bots. Whether you have to approve a new bot depends on the mode you set for that app under "Assistant approval modes". Editing and deleting bots is only possible in the panel.
+
+### Security
+
+- Someone deliberately entering wrong passwords on the sign-in page can no longer stop you from approving L2 requests or opening terminals while you are signed in, or from signing in on a network you have signed in from before.
+- A flood of simultaneous sign-in attempts no longer makes the panel's memory use balloon. If it is too busy it asks you to try again in a few seconds, and a slot is kept free for networks you have signed in from before; guessing many one-time codes at once still counts as five tries at most. Sign-in attempts over IPv6 are rate-limited per /64 network, so switching addresses no longer helps an attacker.
+- Connections that never finish sending their request are closed after 30 seconds without data; slow uploads of large files are unaffected.
+- When a reverse proxy adds the client address as a separate header line (as HAProxy does), a forged address can no longer be used to get around sign-in rate limits. nginx and Caddy were never affected.
+
+### Improved
+
+- "Agent collaboration" is now called "Assistant", and chats are listed by who you talk to: one row per assistant. Open it to continue where you left off, or start a new topic for something else.
+- **Read-only queries from AI assistants are no longer written to the audit log by default** (listing hosts, reading metrics, checking a request's status), so an app that asks every minute doesn't bury the important entries. You can turn them on under "Settings → Audit". Submitting, canceling, assigning tasks and calls without permission are always recorded.
+- The main agent can't be removed by accident: you can replace it with another assistant but not clear it, and its card and app can't be deleted until you do. Its avatar wears a crown.
+- A new look: buttons, pop-ups, the terminal toolbar and the sign-in page are clear glass, and the phone's bottom bar is a floating capsule. Grays are neutral, and date and time pickers and hover tips have their own style.
+- **App catalog brought up to date**: Aleph 0.10.0, Lumibox 0.4.3, Hermes Agent 1.1.0, Claude Code 2.1.357, Codex 0.180.0, Antigravity CLI 1.6.3, OpenClaw 2026.12.18, 3X-UI 3.13.0, LiteLLM 1.115.0 and n8n 3.7.5. Read the note on the install page before upgrading 3X-UI. Antigravity CLI no longer publishes builds for Alpine (musl), so new versions can't be installed there. From 1.1.0, Hermes Agent can no longer install skills from skills.sh or ClawHub; skills you already have keep working but get no more updates.
+- When Codex may edit files, commands that leave its sandbox are always refused. Since 0.180.0 Codex lets another AI approve them by default; the panel turns that off, and a command of your own that turns it on needs L2 approval.
+- Long chats open faster: the latest 20 messages are shown first, and "N earlier messages" loads more without moving what you are reading. Find and search results still reach the oldest messages. An open chat also no longer re-renders every few seconds, so phones stay cooler.
+- The panel uses less mobile data: large API responses are compressed (the app catalog drops from 125 KB to 43 KB). New tokens, keys, initial passwords and host file contents are not compressed.
+- When installing Lumibox from the catalog or changing its settings, you can enter the reverse proxy's address (`LUMIBOX_TRUSTED_PROXIES`). If your Lumibox sits behind a reverse proxy, add it under "Edit settings" after upgrading.
+- With a large audit log, opening the overview or the audit page no longer slows down other pages, and the library opens faster when you have many chats.
+- The overview uses less power: usage bars jump straight to the new value, and pages stop polling in the background and refresh as soon as you return.
+
+### Fixed
+
+- `hermes` commands with options such as `-m` or `--provider` before the subcommand were rated too low. They are now rated by the actual subcommand.
+- The Hermes Agent install notes are now translated in every language.
+- More commands that delete Hermes memories, chats or checkpoints now need L2 approval. So do commands that send its bots or logs elsewhere, and commands run directly on a host that loosen its approvals or create its scheduled jobs. Scripts run through `docker exec` are rated by what they contain.
+- In a narrow window, the right side of the collaboration map is no longer cut off.
+- Text you type right after sending the first message of a new topic is no longer lost, and the "failed to send" notice no longer covers the send button.
+- An old audit entry that can't be read no longer makes upgrading, opening the audit page or verification fail; it is shown as it is.
+- While you are scrolled back in a chat, a new message from scheduled work or another app no longer jumps the page to the bottom.
+
 ## v0.38.0
 
 ### Added
