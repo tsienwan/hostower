@@ -4,6 +4,13 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.32.1
+
+### Fixes
+
+- In languages other than Chinese, the status in the Activity list and in "Recent operations" on the host page (such as "Awaiting approval") no longer overlaps the time next to it. Long target hosts in the Activity list and long states in the container list no longer run into the next column either.
+- The Audit, Activity and "Recent operations" lists now use a single font instead of switching between monospaced and regular rows. Commands are still shown in a monospaced font when you open the details.
+
 ## v0.32.0
 
 ### New features
