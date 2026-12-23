@@ -1,6 +1,6 @@
 // Markdown 的安全显示：不解析里面的 HTML，外部图片不加载，只有 http(s) 链接能点。文件预览和助手的回复共用。
 // 解析库用到时才下载，下载完之前显示 loading。showTags：HTML 标签当成普通文字显示出来（助手回复里的 <名称> 不能丢），不给就略去。
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { memo, useEffect, useRef, useState, type ReactNode } from "react";
 import { useT } from "./i18n";
 
 type Mods = { Md: typeof import("react-markdown").default; gfm: typeof import("remark-gfm").default };
@@ -28,7 +28,9 @@ function Table({ children }: { children?: ReactNode }) {
   return <table ref={ref} className={more ? "more" : undefined} onScroll={look}>{children}</table>;
 }
 
-export function Markdown({ text, className, loading, showTags }: { text: string; className: string; loading: ReactNode; showTags?: boolean }) {
+type Props = { text: string; className: string; loading: ReactNode; showTags?: boolean };
+
+function MarkdownView({ text, className, loading, showTags }: Props) {
   const t = useT();
   const [mods, setMods] = useState<Mods | null>(loaded);
   useEffect(() => {
@@ -58,3 +60,7 @@ export function Markdown({ text, className, loading, showTags }: { text: string;
     </div>
   );
 }
+
+/** 内容没变就不重新解析：会话页每几秒就因为主机状态刷新一次，一段长对话全部重来一遍手机会发烫。
+ * loading 每次都是新的，只在解析库下载完之前用，不参与比较；换语言由组件里的 useT 自己触发。 */
+export const Markdown = memo(MarkdownView, (a, b) => a.text === b.text && a.className === b.className && a.showTags === b.showTags);
