@@ -1,5 +1,6 @@
 // 派任务：先写要做什么，再挑交给谁，最后定权限。
 // 默认交给主 Agent（它自己做，或者用 MCP 工具再分给合适的助手）；点了具体的助手就只交给它们（可以多选，各自去做）。
+// 每个助手只列一次：主 Agent 不在后面再列一遍；和别的助手一起选时，各自去做同一件事。
 // 还没指定主 Agent 时先指定：面板按“接没接入 MCP、助手种类、主机负载”推荐一个，所有者点一下、当场验证后生效。
 // 工作目录默认用助手卡片上的；没登记的助手要手填；容器版在容器里运行，不用工作目录。
 // 选中的助手按“种类 + 工作目录”分组（容器版每个单独一组），每组提交一个请求，判级、审批、审计照常。
@@ -140,10 +141,16 @@ export function TaskComposer({ crews, info, setInfo }: { crews: Record<string, H
   };
   // 助手多的时候先显示登记过的、选中的和前几个，其余收起来。
   const FOLD = 6;
-  const shown = all ? slots : slots.filter((s, i) => i < FOLD || !!s.card || picked.includes(key(s)));
-  const hidden = slots.length - shown.length;
+  const rest = lead ? slots.filter((s) => key(s) !== key(lead)) : slots;
+  const shown = all ? rest : rest.filter((s, i) => i < FOLD || !!s.card || picked.includes(key(s)));
+  const hidden = rest.length - shown.length;
   useEffect(() => { if (!sent) return; const id = setTimeout(() => setSent(0), 1400); return () => clearTimeout(id); }, [sent]);
-  const toggle = (k: string) => setPicked((p) => (p.includes(k) ? p.filter((x) => x !== k) : [...p, k]));
+  // 只剩主 Agent 时等于没点别人，回到默认：交给它，由它分派。
+  const toggle = (k: string) => setPicked((p) => {
+    const next = p.includes(k) ? p.filter((x) => x !== k) : [...p, k];
+    return lead && next.length === 1 && next[0] === key(lead) ? [] : next;
+  });
+  const leadOn = toLead || (!!lead && picked.includes(key(lead)));
 
   return (
     <div className={"card composer task-composer" + (sent ? " sent" : "") + (busy ? " busy" : "")}>
@@ -190,17 +197,17 @@ export function TaskComposer({ crews, info, setInfo }: { crews: Record<string, H
         </div>
 
         <div className="field">
-          <label>{t("交给谁")}<span className="muted" style={{ fontWeight: 400 }}>{picked.length ? " · " + t("已选 {n} 个", { n: picked.length }) : toLead ? " · " + t("默认交给主 Agent；点具体的助手就只交给它们") : " · " + t("可以多选，同一件事各自去做")}</span></label>
+          <label>{t("交给谁")}<span className="muted" style={{ fontWeight: 400 }}>{picked.length ? " · " + t("已选 {n} 个", { n: picked.length }) : !toLead ? " · " + t("可以多选，同一件事各自去做") : rest.length > 0 ? " · " + t("默认交给主 Agent；点具体的助手就只交给它们") : ""}</span></label>
           {slots.length === 0 ? (
             <span className="hint">{t("还没检测到能交任务的助手。")} <Link to="/apps">{t("去应用里安装")}</Link></span>
           ) : (
             <div className="task-picks" role="group" aria-label={t("交给谁")}>
               {lead && (
-                <button className={"task-pick lead" + (toLead ? " on" : "") + (working.has(key(lead)) ? " busy" : "")} style={{ "--c": tint(lead.kind), "--i": 0 } as CSSProperties} aria-pressed={toLead} onClick={() => setPicked([])} title={t("主 Agent 自己做，或者再分给合适的助手，最后汇总成一份回复")}>
+                <button className={"task-pick lead" + (leadOn ? " on" : "") + (working.has(key(lead)) ? " busy" : "") + (offline(lead.host) ? " off" : "")} style={{ "--c": tint(lead.kind), "--i": 0 } as CSSProperties} aria-pressed={leadOn} onClick={() => { if (!toLead) toggle(key(lead)); }} title={t("主 Agent 自己做，或者再分给合适的助手，最后汇总成一份回复")}>
                   {face(lead)}
                   <span className="task-pick-text">
-                    <span className="task-pick-name"><Crown size={13} className="task-pick-crown" /><span className="tp-name">{t("主 Agent")}</span></span>
-                    <span className="task-pick-where">{where(lead, true)}</span>
+                    <span className="task-pick-name"><Crown size={13} className="task-pick-crown" /><span className="tp-name">{t("主 Agent")}</span>{lead.container && <span className="tp-role box" title={t("容器版")}><Box size={9} aria-label={t("容器版")} /></span>}</span>
+                    <span className="task-pick-where">{lead.card && !offline(lead.host) && !working.has(key(lead)) ? <>{lead.card.name} · <span className="mono">{lead.host}</span></> : where(lead, true)}</span>
                   </span>
                   <span className="task-pick-check" aria-hidden><Check size={11} strokeWidth={3} /></span>
                 </button>

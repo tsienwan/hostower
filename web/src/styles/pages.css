@@ -567,6 +567,8 @@
 @media (max-width: 760px) {
   .task-picks { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .task-pick { padding: 8px 26px 8px 8px; gap: 8px; border-radius: 12px; }
+  /* 只有一个助手时占满一行，名字不截断。 */
+  .task-pick:only-child { grid-column: 1 / -1; padding-right: 34px; }
   .tp-ava { width: 30px; height: 30px; }
   .task-pick .tp-ava .agent-face, .task-pick .tp-ava .agent-face.sm { width: 22px; height: 22px; font-size: 11px; }
   .task-pick-check { right: 6px; }
