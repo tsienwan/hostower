@@ -52,6 +52,10 @@ export function bubbles(text: string): string[] {
   return out.length > 6 ? [text] : out;
 }
 
+/** 往前再画 step 条，从第几条画起；剩下不到十条的一起画了，不为几条留个按钮。 */
+const back = (from: number, step: number) => (from - step > 10 ? from - step : 0);
+
+/** 外面按话题给 key：换话题就重新来，从最近的画起。key 前面加了字，和旁边输入框的 key 不重。 */
 export function Thread({ chat, group, nameOf, whereOf, mate, older, onOlder, requests, onSummary, onRetry, find, setFind }: {
   chat: AgentChat; group: boolean; nameOf: (p: Named) => string; whereOf: (p: Named) => string; mate: (host: string, profile: string) => string; older?: ChatBrief; onOlder: () => void; requests: Req[];
   onSummary: (who: string) => Promise<boolean>; onRetry?: (turn: ChatTurn, r: ChatReply) => Promise<boolean>; find: FindIn | null; setFind: (f: FindIn | null) => void;
@@ -60,6 +64,9 @@ export function Thread({ chat, group, nameOf, whereOf, mate, older, onOlder, req
   const box = useRef<HTMLDivElement>(null);
   const col = useRef<HTMLDivElement>(null);
   const [away, setAway] = useState(false); // 离最下面有一段距离：给一个回到最新的按钮
+  // 一开始只画最近 20 条，更早的点按钮再画：一百条全画出来，手机要卡好几秒。记的是第几条，来新的不影响它。
+  const [from, setFrom] = useState(() => (find ? 0 : back(chat.turns.length, 20)));
+  if (find && from) setFrom(0); // 查找、从搜索结果进来：全部画出来才找得到；关掉查找也不收回去
   const last = chat.turns.at(-1)!;
   // 打开话题、发出新的一条、回复到了的时候，把最后一条对到上面来，从头看；自己往回翻着看时不打断。
   const at = useRef("");
@@ -68,9 +75,11 @@ export function Thread({ chat, group, nameOf, whereOf, mate, older, onOlder, req
   const mark = chat.id + ":" + chat.turns.length;
   const done = last.replies.filter((r) => !isOpen(r)).length;
   const lastTop = () => (col.current?.querySelector<HTMLElement>(".chat-turn.last")?.offsetTop ?? 0) - parseFloat(getComputedStyle(box.current!).paddingTop);
+  const seen = useRef({ top: 0, tall: 0 }); // 上次看到的滚动位置和对话高度
   const look = () => {
     const el = box.current;
     if (!el) return;
+    seen.current = { top: el.scrollTop, tall: col.current?.offsetHeight ?? 0 };
     const left = el.scrollHeight - el.scrollTop - el.clientHeight;
     near.current = left < 160;
     end.current = left < 8;
@@ -79,11 +88,22 @@ export function Thread({ chat, group, nameOf, whereOf, mate, older, onOlder, req
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
-    const fresh = at.current !== mark;
+    // 自己发的才跳过去：往回翻着看时，定时工作、别的应用发来的一条不打断。
+    const fresh = !at.current || (at.current !== mark && !last.auto && !last.via);
     at.current = mark;
     if (!find && (fresh || near.current)) el.scrollTop = lastTop();
     look();
   }, [mark, done]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 上面多画了一截：往下挪同样多，正在看的那几行留在原地。
+  const drawn = useRef(from), held = useRef(false);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el || !col.current || drawn.current === from) return;
+    drawn.current = from;
+    held.current = true;
+    el.scrollTop = seen.current.top + col.current.offsetHeight - seen.current.tall;
+    look();
+  }, [from]);
   // 图片取回来时内容会往下长：本来就在最下面的话跟着往下，不往回跳，也不越过最后一条的开头。
   // 键盘弹起、输入框变高时能看的地方变矮：本来停在最底下的话还停在最底下，正在看的那几行不会被盖住。
   useEffect(() => {
@@ -92,7 +112,8 @@ export function Thread({ chat, group, nameOf, whereOf, mate, older, onOlder, req
     const ro = new ResizeObserver((list) => {
       const bottom = el.scrollHeight - el.clientHeight;
       if (end.current && list.some((x) => x.target === el)) el.scrollTop = bottom;
-      else if (near.current) el.scrollTop = Math.max(el.scrollTop, Math.min(lastTop(), bottom));
+      else if (near.current && !held.current) el.scrollTop = Math.max(el.scrollTop, Math.min(lastTop(), bottom));
+      held.current = false; // 刚才变高是因为上面多画了，不是最后一条变长
       look();
     });
     ro.observe(col.current);
@@ -107,8 +128,10 @@ export function Thread({ chat, group, nameOf, whereOf, mate, older, onOlder, req
   return (
     <div className="chat-view">
       <div className="chat-scroll" ref={box} onScroll={look}><div className="chat-col" ref={col}>
-        {older && <button className="chat-older" data-nofind onClick={onOlder}><ChevronUp size={14} /><span>{t("上一个话题")} · {older.title}</span></button>}
+        {from > 0 && <button className="chat-older" data-nofind onClick={() => { look(); setFrom(back(from, 40)); }}><ChevronUp size={14} /><span>{t("更早的还有 {n} 条", { n: from })}</span></button>}
+        {!from && older && <button className="chat-older" data-nofind onClick={onOlder}><ChevronUp size={14} /><span>{t("上一个话题")} · {older.title}</span></button>}
         {chat.turns.map((turn, i) => {
+          if (i < from) return null;
           const gap = !turn.auto && (i === 0 || Date.parse(turn.at) - Date.parse(chat.turns[i - 1].at) > 3600_000);
           return <Turn key={i} chat={chat.id} n={i} last={i === chat.turns.length - 1} stamp={gap} group={group} turn={turn} nameOf={nameOf} whereOf={whereOf} mate={mate} requests={requests} onRetry={onRetry} />;
         })}

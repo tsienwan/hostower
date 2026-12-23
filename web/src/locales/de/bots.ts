@@ -58,6 +58,7 @@ const dict: Record<string, string> = {
   "{n} 个成员": "{n} Mitglieder",
   "{n} 日": "{n}.",
   "上一个话题": "Vorheriges Thema",
+  "更早的还有 {n} 条": "{n} ältere Nachrichten",
   "上一处": "Vorheriger Treffer",
   "下一处": "Nächster Treffer",
   "上次没有成功": "Der letzte Lauf hat nicht geklappt",

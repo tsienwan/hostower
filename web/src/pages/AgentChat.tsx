@@ -389,7 +389,7 @@ function Talk({ p, people, chat, id, boxKey, chats, narrow, owner, setInfo, bots
       </header>
     )}
     {id
-      ? chat ? <Thread chat={chat} group={group} nameOf={nameOf} whereOf={whereOf} mate={(host, profile) => bots.find((b) => b.host === host && b.profile === profile)?.card?.name ?? profile} older={older} onOlder={() => { setFind(null); go({ chat: older.id }); }} requests={requests} find={find} setFind={setFind} onRetry={p.gone ? undefined : again}
+      ? chat ? <Thread key={"thread:" + chat.id} chat={chat} group={group} nameOf={nameOf} whereOf={whereOf} mate={(host, profile) => bots.find((b) => b.host === host && b.profile === profile)?.card?.name ?? profile} older={older} onOlder={() => { setFind(null); go({ chat: older.id }); }} requests={requests} find={find} setFind={setFind} onRetry={p.gone ? undefined : again}
         onSummary={(by) => send({ chat: id, text: t("下面是同一个任务在几台主机上分别执行的结果，按主机分段。请对比各台的结论：哪些一致、哪些不一致、需要人注意什么，最后给出简短的建议。"), summary: by })} />
         : <div className="chat-view">{broken && <div className="chat-scroll"><div className="chat-col mid chat-nobody"><Unread onRetry={reload} /></div></div>}</div>
       : <div className="chat-view"><div className="chat-scroll"><div className="chat-col mid chat-start">
