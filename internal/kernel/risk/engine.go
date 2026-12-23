@@ -838,7 +838,8 @@ func (e *Engine) stmt(v *Verdict, s *syntax.Stmt, cx scope) {
 					}
 				}
 			}
-			if !shells[target.name] && !interpreters[target.name] {
+			inside := containerShell(target)
+			if !shells[target.name] && !interpreters[target.name] && !inside {
 				continue
 			}
 			body := r.Hdoc
@@ -846,7 +847,16 @@ func (e *Engine) stmt(v *Verdict, s *syntax.Stmt, cx scope) {
 				body = r.Word
 			}
 			w := renderWord(body)
-			if shells[target.name] && w.static {
+			if inside && w.static {
+				// 和 docker exec 容器 sh -c '…' 一样：只把高危的带出来，容器里的 AI 助手不算。
+				inner := e.classify(w.text, cx.deeper())
+				for _, f := range inner.Findings {
+					if f.Level >= L2 && !strings.HasPrefix(f.Rule, "agent.") {
+						f.Level = L2
+						v.add(f)
+					}
+				}
+			} else if shells[target.name] && w.static {
 				inner := e.classify(w.text, cx.deeper())
 				for _, f := range inner.Findings {
 					v.add(f)
@@ -867,13 +877,17 @@ func (e *Engine) pipe(v *Verdict, b *syntax.BinaryCmd) {
 		return
 	}
 	r := resolve(renderArgs(c.Args))
+	text := clip(nodeText(b))
+	if containerShell(r) {
+		v.add(Finding{Command: text, Level: L2, Rule: "pipe.shell", Reason: "管道内容交给解释器执行，无法静态判定"})
+		return
+	}
 	if !shells[r.name] && !interpreters[r.name] {
 		return
 	}
 	if _, _, hasScript, hasFile := scriptArg(r.args); hasScript || hasFile {
 		return
 	}
-	text := clip(nodeText(b))
 	if containsFetch(b.X) {
 		v.add(Finding{Command: text, Level: L3, Rule: "pipe.remote-shell", Reason: "把下载的内容直接交给解释器执行（先下载成文件、看过再执行，一般按 L1 处理）"})
 		return

@@ -7,6 +7,7 @@ const dict: Record<string, string> = {
   "汇总 {a} 的结果（{b}）": "Ergebnisse von {a} zusammenfassen ({b})",
   "运行 AI 编程助手：它会按自己的权限设置读写文件、访问网络": "Führt einen KI-Coding-Assistenten aus: Er liest und schreibt Dateien und greift aufs Netzwerk zu, gemäß seinen eigenen Berechtigungseinstellungen",
   "让 AI 编程助手跳过权限确认或沙箱，等于让它在主机上随意执行命令": "Einen KI-Coding-Assistenten Berechtigungsabfragen oder die Sandbox überspringen zu lassen heißt, ihn beliebige Befehle auf dem Host ausführen zu lassen",
+  "Codex 会让另一个 AI 替人批准越出沙箱的命令，等于让它在主机上随意执行命令": "Codex würde eine andere KI Befehle genehmigen lassen, die die Sandbox verlassen; das heißt, es könnte beliebige Befehle auf dem Host ausführen",
   "AI 编程助手的参数看不全，无法确认有没有跳过权限确认": "Die Argumente des KI-Coding-Assistenten sind nicht vollständig einsehbar; ob Berechtigungsabfragen übersprungen werden, lässt sich nicht bestätigen",
   "写审计失败，没有暂存": "Audit-Eintrag konnte nicht geschrieben werden; die Datei wurde nicht zwischengespeichert",
   "写审计失败，没有取消：{a}": "Audit-Eintrag konnte nicht geschrieben werden; nicht abgebrochen: {a}",

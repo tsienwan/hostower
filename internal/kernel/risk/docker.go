@@ -189,8 +189,14 @@ func containerRun(e *Engine, verb string, args []word) judged {
 	// 容器里的命令：exec 进的是正在用的容器，run 挂了数据卷的能动卷里的数据，这两种按里面的命令加严到 L2。
 	if p.ok() && len(p.pos) > 1 && (mounted || verb == "exec") {
 		var inner Verdict
-		if f := e.classifyCall(&inner, p.pos[1:], joinWords(p.pos[1:]), scope{depth: 1}, false); f != nil {
-			inner.add(*f)
+		judge := func(args []word) {
+			if f := e.classifyCall(&inner, args, joinWords(args), scope{depth: 1}, false); f != nil {
+				inner.add(*f)
+			}
+		}
+		judge(p.pos[1:])
+		if verb != "exec" && strings.Contains(p.pos[0].text, "hermes-agent") { // 这个镜像的入口把参数交给 hermes
+			judge(append([]word{{text: "hermes", static: true}}, p.pos[1:]...))
 		}
 		for _, f := range inner.Findings {
 			// 容器里的 AI 助手碰不到宿主机上的文件，不按“在主机上随意执行命令”算。
@@ -200,6 +206,39 @@ func containerRun(e *Engine, verb string, args []word) judged {
 		}
 	}
 	return judged{L1, "builtin.change", "变更容器"}
+}
+
+// containerShell 看是不是让容器里的 shell 从标准输入读脚本（docker exec -i 容器 sh）：没带脚本，也没给脚本文件。
+func containerShell(r resolved) bool {
+	args := r.args
+	switch r.name {
+	case "docker", "podman", "nerdctl":
+		p := parseArgs(args, dockerGlobal, false)
+		if args = p.pos; len(args) > 0 && args[0].text == "container" {
+			args = args[1:]
+		} else if len(args) > 0 && args[0].text == "compose" {
+			p = parseArgs(args[1:], composeGlobal, false)
+			args = p.pos
+		}
+	case "docker-compose", "podman-compose":
+		p := parseArgs(args, composeGlobal, false)
+		args = p.pos
+	default:
+		return false
+	}
+	if len(args) == 0 || args[0].text != "exec" {
+		return false
+	}
+	p := parseArgs(args[1:], dockerRun, false)
+	if len(p.pos) < 2 {
+		return false
+	}
+	in := resolve(p.pos[1:])
+	if !shells[in.name] {
+		return false
+	}
+	_, _, script, file := scriptArg(in.args)
+	return !script && (!file || (&command{args: in.args}).has("s"))
 }
 
 // mountRisk 判断把宿主机的这个位置挂进容器要不要紧，返回理由；空串表示不要紧（命名卷、普通目录）。

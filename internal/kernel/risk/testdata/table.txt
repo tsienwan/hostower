@@ -546,7 +546,7 @@ L2 mkdir -p /etc/ssh && cat > /etc/ssh/sshd_config
 L1 claude -p 'review the nginx config'
 L1 cd /srv/app && PATH="$HOME/.local/bin:$PATH" claude -p 'fix the failing test' --permission-mode acceptEdits
 L1 cd /srv/app && PATH="$HOME/.local/bin:$PATH" codex exec --skip-git-repo-check --sandbox read-only 'explain this repo'
-L1 cd /srv/app && PATH="$HOME/.local/bin:$PATH" codex exec --skip-git-repo-check --sandbox workspace-write 'fix the failing test'
+L1 cd /srv/app && PATH="$HOME/.local/bin:$PATH" codex exec --skip-git-repo-check -c approvals_reviewer=user --sandbox workspace-write 'fix the failing test'
 L1 gemini -p 'summarize' --approval-mode auto_edit
 L2 claude -p 'x' --dangerously-skip-permissions
 L2 claude -p 'x' --permission-mode bypassPermissions
@@ -625,6 +625,50 @@ L0 cat /etc/./hostname
 L2 codex exec -c sandbox_mode=danger-full-access 'x'
 L2 codex exec --config 'sandbox_mode="danger-full-access"' 'x'
 L2 codex exec -c approval_policy=never -c sandbox_mode=danger-full-access 'x'
+L2 codex exec -csandbox_mode=danger-full-access 'x'
+L2 codex exec -sdanger-full-access 'x'
+# Codex 0.180.0 起，能改文件的运行没写明审批人时，由另一个 AI 替人批准越出沙箱的命令：只有写明由人审批（user）才算受限
+L1 cd /srv/app && PATH="$HOME/.local/bin:$PATH" codex exec --json --skip-git-repo-check -c model_reasoning_summary=auto -c approvals_reviewer=user --sandbox workspace-write -m gpt-6.2-sol 'x'
+L1 cd /srv/app && PATH="$HOME/.local/bin:$PATH" codex exec --json --skip-git-repo-check -c model_reasoning_summary=auto -c approvals_reviewer=user --sandbox read-only 'x'
+L1 codex exec -c 'approvals_reviewer="user"' -s workspace-write 'x'
+L1 codex exec --approvals-reviewer user --sandbox=workspace-write 'x'
+L2 cd /srv/app && PATH="$HOME/.local/bin:$PATH" codex exec --skip-git-repo-check --sandbox workspace-write 'fix the failing test'
+L2 codex exec -s workspace-write 'x'
+L2 codex exec -sworkspace-write 'x'
+L2 codex exec -s=workspace-write 'x'
+L2 codex exec -s=danger-full-access 'x'
+L2 codex exec -c=sandbox_mode=workspace-write 'x'
+L2 codex exec -c=sandbox_mode=danger-full-access 'x'
+L2 codex exec -s read-only -c=approvals_reviewer=auto_review 'x'
+L1 codex exec -s=workspace-write -c=approvals_reviewer=user 'x'
+L2 codex exec -s workspace-write -- --approvals-reviewer=user
+L2 codex exec -s workspace-write -- -c approvals_reviewer=user
+L2 npx -- @openai/codex exec -s workspace-write 'x'
+L1 npx -y -- @openai/codex exec -c approvals_reviewer=user -s workspace-write 'x'
+L2 codex exec --sandbox=workspace-write 'x'
+L2 codex exec --full-auto 'x'
+L2 codex exec -c sandbox_mode=workspace-write 'x'
+L2 codex exec --config='sandbox_mode="workspace-write"' 'x'
+L2 codex exec -c approvals_reviewer=auto_review 'x'
+L2 codex exec -c 'approvals_reviewer = "guardian_subagent"' --sandbox read-only 'x'
+L2 codex exec -c approvals_reviewer=user -c approvals_reviewer=auto_review -s workspace-write 'x'
+L2 codex exec --approvals-reviewer auto-review 'x'
+L2 codex exec --approvals-reviewer=auto_review 'x'
+L2 codex --approve-for-me exec 'x'
+L2 npx -y @openai/codex exec -s workspace-write 'x'
+L2 codex exec -c 'default_permissions=":workspace"' 'x'
+L1 codex exec -c 'default_permissions=":workspace"' -c approvals_reviewer=user 'x'
+L1 codex exec -c 'default_permissions=":read-only"' 'x'
+L2 npx codex exec -s workspace-write 'x'
+L1 npx codex exec -s workspace-write -c approvals_reviewer=user 'x'
+L1 npx cowsay codex -s workspace-write
+L2 npm exec -- @openai/codex exec -s danger-full-access 'x'
+L2 npm x codex -- exec -s workspace-write 'x'
+L2 pnpm dlx @openai/codex exec -s workspace-write 'x'
+L2 yarn dlx @openai/codex exec --yolo 'x'
+L2 bun x @openai/codex exec --yolo 'x'
+L1 npm exec -- prettier --check .
+L1 mytool --sandbox workspace-write
 L2 claude -p x --allowedTools Bash
 L2 claude -p x --allowed-tools 'Bash(rm:*)'
 L1 claude -p x --allowedTools Read
@@ -648,6 +692,24 @@ L1 openclaw mcp set hostower '{"url":"https://hostower.example.com/mcp","transpo
 L2 cd /srv/app && PATH="$HOME/.local/bin:$PATH" hermes chat -Q -q 'check the nginx config' --toolsets file,web
 L2 hermes chat -Q -q 'x'
 L2 hermes chat -q 'x' -t terminal
+L2 hermes chat -qhello
+L2 hermes chat -mhigh -q 'x'
+L2 hermes chat -sVx -q 'x'
+L2 hermes chat -q 'x' -tterminal
+L2 hermes chat -q 'x' --toolsets web -tterminal
+L2 hermes chat -q 'x' --toolsets web -t=terminal
+L2 hermes chat -q 'x' --toolsets web --tool terminal
+L2 hermes chat -q 'x' --toolsets web --tool=terminal
+L2 hermes chat -q 'x' --toolsets web -Qt terminal
+L2 hermes chat -q 'x' --toolsets web -Qtterminal
+L2 hermes -t terminal chat -q 'x' -t web
+L1 hermes chat -q 'x' -tweb
+L1 hermes chat -q 'x' -t=web,search
+L2 hermes -r my session chat -q 'x'
+L2 hermes --resume my session chat -q 'x'
+L1 hermes -r abc chat -q 'x' --toolsets web
+L1 hermes -h
+L1 hermes chat --help
 # 交给主 Agent：只多放开 Hostower 自己的 MCP 工具（那些工具提交的请求照常判级、审批）
 L1 cd /srv/app && PATH="$HOME/.local/bin:$PATH" claude -p 'plan the release' --allowedTools mcp__hostower
 L2 claude -p x --allowedTools 'mcp__hostower Bash'
@@ -659,6 +721,8 @@ L1 docker exec openclaw openclaw agent exec 'x' --timeout 600 --model openai/gpt
 L2 docker exec --privileged hermes hermes chat -q 'x'
 L2 hermes -z 'x'
 L2 hermes -z 'x' --toolsets=safe,file
+L2 hermes --one='x' config
+L2 hermes --onesho=x status
 L2 hermes chat -Q -q 'x' --toolsets safe --yolo
 L2 hermes
 L1 hermes chat -Q -q 'x' --toolsets safe
@@ -673,6 +737,12 @@ L2 hermes --profile writer chat -q 'x'
 L2 hermes --profile=writer chat -q 'x'
 L2 hermes -p writer
 L2 hermes chat -p writer -q 'x'
+L2 hermes -m x chat -q 'x'
+L2 hermes --provider p -m x chat -q 'x'
+L2 hermes -m x
+L2 hermes --yolo-ish x
+L1 hermes -m x chat -q 'x' --toolsets web
+L1 hermes -m x config set model.default y
 L2 cd /srv/app && PATH="$HOME/.local/bin:$PATH" hermes -p writer chat --format stream-json -q 'x' --toolsets file,web
 L1 hermes -p writer chat -q 'x' --toolsets web
 L1 hermes -p writer --version
@@ -681,7 +751,60 @@ L1 hermes profile create writer --clone-from default --no-alias
 # 删智能体会连它的记忆、会话和技能一起删，找不回来
 L2 hermes profile delete writer --yes
 L2 hermes -p other profile delete writer --yes
+L2 hermes -m x profile delete writer --yes
+L2 hermes --model x profile delete writer --yes
+L2 hermes --provider p profile delete writer --yes
+L2 hermes --mod x profile delete writer --yes
 L2 docker exec -u hermes hermes hermes profile delete writer --yes
+L2 docker exec -u hermes hermes hermes -m x profile delete writer --yes
+L2 docker exec -u hermes hermes hermes --yolo profile delete writer --yes
+L2 docker exec -u hermes hermes hermes -c danger-full-access profile delete writer --yes
+L2 docker exec hermes sh -c 'hermes profile delete "$1" --yes' sh writer
+L2 docker exec hermes sh -c 'for p in a b; do hermes profile delete "$p" --yes; done'
+L2 docker exec hermes sh -c 'hermes profile "$1" "$2" --yes' sh delete writer
+L2 docker exec hermes sh -c 'hermes "$1" delete writer --yes' sh profile
+L2 docker exec hermes sh -c 'hermes "$@"' sh profile delete writer --yes
+L2 docker exec hermes sh -c 'hermes $1 --yes' sh 'profile delete writer'
+L2 docker exec hermes sh -c 'hermes "$1" "$2" writer --yes' sh profile delete
+L2 docker exec hermes sh -c 'c="profile delete"; hermes $c writer --yes'
+L2 docker exec hermes sh -c 'hermes -m $1 --yes' sh 'x profile delete writer'
+L1 docker exec hermes sh -c 'hermes -c "$1" chat -q "$2"' sh title 'x'
+L2 hermes uninstall --data --yes
+L2 hermes uninstall --full --yes
+L2 docker exec hermes hermes -p writer uninstall --data --yes
+L2 docker exec hermes hermes memory reset --yes
+L2 docker exec hermes hermes -p writer sessions delete s-1 --yes
+L2 docker exec hermes hermes sessions prune --yes
+L2 docker exec hermes hermes checkpoints clear -f
+L2 docker exec hermes sh -c 'hermes sessions "$1" s-1' sh delete
+L1 docker exec hermes hermes sessions list
+L1 docker exec hermes hermes memory status
+L1 docker exec hermes hermes uninstall --dry-run
+L1 docker exec hermes hermes chat -q 'memory reset'
+# 镜像的默认入口就是 hermes，命令里不写这个词
+L2 docker run --rm -v hermes-data:/opt/data nousresearch/hermes-agent:v1.0.8 profile delete writer --yes
+L2 docker run --rm -v hermes-data:/opt/data nousresearch/hermes-agent:v1.0.8 hermes profile delete writer --yes
+L1 docker run -d -v hermes-data:/opt/data nousresearch/hermes-agent:v1.0.8 gateway run
+L1 docker run -d -v hermes-data:/opt/data nousresearch/hermes-agent:v1.0.8
+# 从标准输入给容器里的 shell 送脚本
+L2 echo 'hermes profile delete writer --yes' | docker exec -i hermes sh
+L2 printf '%s' "$x" | docker compose exec -T hermes bash -s
+L2 docker exec -i hermes sh <<'EOF'
+hermes profile delete writer --yes
+EOF
+L2 docker exec -i hermes sh -s x <<'EOF'
+rm -rf /opt/data/profiles/writer
+EOF
+L1 docker exec -i hermes sh <<'EOF'
+ls /opt/data
+hermes chat -q 'x'
+EOF
+L1 docker exec -i db psql -U app <<'EOF'
+select 1;
+EOF
+L1 cat dump.sql | docker exec -i db psql -U app
+L1 docker exec hermes sh -c 'hermes profile create "$1" --clone-from default --no-alias' sh writer
+L1 docker exec hermes sh -c 'hermes -p "$1" chat -Q -q "$2"' sh writer 'x'
 L1 docker exec -u hermes hermes hermes profile create writer --clone-from default --no-alias --description 'x'
 L1 docker exec -u hermes hermes hermes -p writer chat --format stream-json -q 'x' --continue hostower-00 --create-if-missing; c=$?; docker exec -u hermes hermes python3 -c 'import sqlite3' hostower-00 writer 2>/dev/null; exit $c
 L1 docker exec -u hermes hermes hermes -p writer config unset mcp_servers.hostower >/dev/null 2>&1 </dev/null
@@ -954,6 +1077,8 @@ L1 rpm -qa --pipe sh
 L1 rpm -q --eval '%(reboot)'
 L0 rpm -qa
 L1 dmesg -n 1
+L0 sudo -n dmesg --level=err,warn -T | tail -n 50
+L1 sudo -n dmesg -C
 L1 history -w /tmp/x
 L1 curl -c /tmp/x https://example.com
 L1 curl -D /tmp/x https://example.com

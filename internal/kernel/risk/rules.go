@@ -3,6 +3,7 @@ package risk
 import (
 	"encoding/json"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -323,6 +324,13 @@ func builtin(e *Engine, v *Verdict, c *command) judged {
 		if lvl, rule, reason := agentUnrestricted(c); lvl == L2 {
 			return judged{lvl, rule, reason}
 		}
+	case "npm", "pnpm", "yarn", "bun":
+		// npm exec、pnpm dlx、bun x 和 npx 一样。
+		if i := slices.IndexFunc(c.args, func(a word) bool { return set("exec x dlx")[a.text] }); i >= 0 {
+			if lvl, rule, reason := agentUnrestricted(&command{name: "npx", args: c.args[i+1:]}); lvl == L2 {
+				return judged{lvl, rule, reason}
+			}
+		}
 	case "docker", "podman", "nerdctl", "docker-compose", "podman-compose":
 		return ruleDocker(e, c)
 	case "sshd":
@@ -534,6 +542,12 @@ func ruleFind(e *Engine, v *Verdict, c *command) judged {
 // 或者被沙箱限制在工作目录里），算变更；跳过权限确认或沙箱就等于让它在主机上随意执行命令，算高危。
 // 参数看不全（来自变量）的也按高危处理：看不出有没有夹带跳过的开关。
 func ruleAIAgent(c *command) judged {
+	// 放在最前面：在容器里跑的助手，下面那些“没有限制”的理由都不算数，删除不能跟着一起漏掉。
+	if c.name == "hermes" {
+		if reason := hermesDeletes(c); reason != "" {
+			return judged{L2, "data.delete", reason}
+		}
+	}
 	for _, a := range c.args {
 		if !a.static {
 			return judged{L2, "agent.dynamic", "AI 编程助手的参数看不全，无法确认有没有跳过权限确认"}
@@ -541,12 +555,6 @@ func ruleAIAgent(c *command) judged {
 	}
 	if lvl, rule, reason := agentUnrestricted(c); lvl == L2 {
 		return judged{lvl, rule, reason}
-	}
-	if c.name == "hermes" {
-		// 删智能体（profile）会连它的记忆、会话和技能一起删。
-		if pos := hermesPos(c); len(pos) > 1 && pos[0] == "profile" && pos[1] == "delete" {
-			return judged{L2, "data.delete", "删除 Hermes 的智能体，连同它的记忆、会话和技能，无法恢复"}
-		}
 	}
 	if lvl, rule, reason := agentUnconfined(c); lvl == L2 {
 		return judged{lvl, rule, reason}
@@ -609,24 +617,21 @@ func agentUnconfined(c *command) (Level, string, string) {
 		}
 		return L2, "agent.unconfined", "Antigravity CLI 没有指定 plan 或 accept-edits 模式：它默认自己改文件、执行命令，不再确认"
 	case "hermes":
-		if c.has("V", "version") || c.has("h", "help") {
-			return L0, "", ""
-		}
-		if pos = hermesPos(c); !(len(pos) == 0 || pos[0] == "chat" || c.has("z", "oneshot")) {
-			return L0, "", ""
-		}
-		sets, found := "", false
-		for i, a := range c.args {
-			switch {
-			case (a.text == "-t" || a.text == "--toolsets") && i+1 < len(c.args):
-				sets, found = c.args[i+1].text, true
-			case strings.HasPrefix(a.text, "--toolsets="):
-				sets, found = strings.TrimPrefix(a.text, "--toolsets="), true
+		// 只认单独写的：-qhello、-sVx 里的字母是别的选项的值。
+		for _, a := range c.args {
+			if a.text == "--" {
+				break
+			}
+			if set("-h --help -V --version")[a.text] {
+				return L0, "", ""
 			}
 		}
-		if found && sets != "" {
+		if pos, unsure := hermesPos(c); !(len(pos) == 0 || pos[0] == "chat" || unsure || c.has("z", "oneshot") || c.abbr("oneshot")) {
+			return L0, "", ""
+		}
+		if sets := hermesToolsets(c); len(sets) > 0 {
 			ok := true
-			for _, t := range strings.Split(sets, ",") {
+			for _, t := range strings.Split(strings.Join(sets, ","), ",") {
 				if !set("safe web search vision todo")[t] {
 					ok = false
 				}
@@ -640,17 +645,104 @@ func agentUnconfined(c *command) (Level, string, string) {
 	return L0, "", ""
 }
 
-// hermesPos 是 hermes 的子命令和后面的参数：-p、--profile 选用哪个智能体，跟着的名字不算。
-func hermesPos(c *command) []string {
-	rest := &command{name: c.name}
+// hermes 写在子命令前面的选项：带值的，跟着的那个词是它的值；不带值的，跟着的才是子命令。
+// -r、--resume 不在里面：会话名可以是几个词，说不准从哪个词起是子命令。
+var (
+	hermesValued = set("-p --profile -z --oneshot -m --model --provider --reasoning -t --toolsets --in -s --skills --usage-file --cpu-profile")
+	hermesBare   = set("-h --help --version -w --worktree --yolo --tui --native --cli --dev --accept-hooks --pass-session-id --checkpoints --ignore-user-config --ignore-rules --safe-mode --no-restore-cwd")
+)
+
+// hermesPos 是 hermes 的子命令和后面的参数，选项的值不算。unsure：第一个词前面是不认识的选项，说不准它是子命令还是那个选项的值。
+func hermesPos(c *command) (pos []string, unsure bool) {
+	rest, last := &command{name: c.name}, ""
 	for i := 0; i < len(c.args); i++ {
-		if a := c.args[i].text; a == "-p" || a == "--profile" {
+		a := c.args[i].text
+		if hermesValued[a] {
 			i++
 			continue
 		}
 		rest.args = append(rest.args, c.args[i])
+		if pos == nil {
+			if pos = rest.pos(); len(pos) > 0 {
+				unsure = strings.HasPrefix(last, "-") && !strings.Contains(last, "=") && !hermesBare[last]
+			}
+		}
+		last = a
 	}
-	return rest.pos()
+	return rest.pos(), unsure
+}
+
+// hermesDeletes 看是不是删智能体（profile delete，会连它的记忆、会话和技能一起删）或者删它的数据，是就返回理由。
+// 前面夹着什么选项都不放过，只要有挨着的这两个词就算；子命令来自变量、看不出是什么的，也按删除算。
+func hermesDeletes(c *command) string {
+	pos, _ := hermesPos(c)
+	has := func(a, b string) bool { return adjacent(pos, a, b) || adjacent(c.pos(), a, b) }
+	if has("profile", "delete") {
+		return "删除 Hermes 的智能体，连同它的记忆、会话和技能，无法恢复"
+	}
+	if has("memory", "reset") || has("sessions", "delete") || has("sessions", "prune") || has("checkpoints", "clear") ||
+		c.anyPos("uninstall") && c.abbr("full", "data") {
+		return "删除 Hermes 的数据（记忆、会话、回滚点或全部），无法恢复"
+	}
+	const unclear = "看不出让 Hermes 做什么，可能会删掉它的智能体或数据"
+	groups := set("profile memory sessions checkpoints")
+	for i := 1; i < len(c.args); i++ {
+		a, b := c.args[i-1], c.args[i]
+		if a.static && groups[a.text] && !b.static || !a.static && b.static && b.text == "delete" {
+			return unclear
+		}
+	}
+	// 第一个不是选项、也不是选项的值的词就是子命令。加了引号的变量只能是一个词，能当选项的值；没加引号的可能拆成好几个。
+	for i := 0; i < len(c.args); i++ {
+		a := c.args[i]
+		switch {
+		case !a.static:
+			return unclear
+		case hermesValued[a.text] || set("-c --continue -r --resume")[a.text] && i+1 < len(c.args) && !c.args[i+1].static:
+			i++
+			if i < len(c.args) && c.args[i].split {
+				return unclear
+			}
+		case !strings.HasPrefix(a.text, "-"):
+			return ""
+		}
+	}
+	return ""
+}
+
+// hermesToolsets 是命令里给 hermes 指定的每一份工具集。写法看不懂的记成 "?"，不会被当成受限的。
+func hermesToolsets(c *command) []string {
+	var out []string
+	for i, a := range c.args {
+		name, val, joined := strings.Cut(a.text, "=")
+		switch {
+		case name == "-t" || name == "--toolsets":
+			if !joined && i+1 < len(c.args) {
+				val = c.args[i+1].text
+			}
+			out = append(out, val)
+		case strings.HasPrefix(name, "--"):
+			// 选项名可以只写前几个字母
+			if len(name) > 2 && strings.HasPrefix("--toolsets", name) {
+				out = append(out, "?")
+			}
+		case strings.HasPrefix(name, "-t"):
+			out = append(out, a.text[2:])
+		case strings.HasPrefix(name, "-") && strings.Contains(a.text, "t"):
+			out = append(out, "?") // 几个短选项连着写，里面可能有 -t
+		}
+	}
+	return out
+}
+
+// adjacent 看参数里有没有挨着的 a、b 两个词。
+func adjacent(args []string, a, b string) bool {
+	for i := 1; i < len(args); i++ {
+		if args[i-1] == a && args[i] == b {
+			return true
+		}
+	}
+	return false
 }
 
 // deniesRuntime 看一份 OpenClaw 的覆盖配置是不是把命令执行整组禁掉了（tools.deny 里有 group:runtime）。
@@ -689,10 +781,10 @@ func agentUnrestricted(c *command) (Level, string, string) {
 		case t == "--dangerously-skip-permissions", t == "--dangerously-bypass-approvals-and-sandbox", t == "--yolo",
 			c.name == "gemini" && t == "-y",
 			(t == "--permission-mode" && next == "bypassPermissions") || t == "--permission-mode=bypassPermissions",
-			((t == "--sandbox" || t == "-s") && next == "danger-full-access") || t == "--sandbox=danger-full-access",
+			((t == "--sandbox" || t == "-s") && next == "danger-full-access") || t == "--sandbox=danger-full-access" || t == "-sdanger-full-access" || t == "-s=danger-full-access",
 			(t == "--approval-mode" && next == "yolo") || t == "--approval-mode=yolo",
 			(t == "-c" || t == "--config") && strings.Contains(next, "danger-full-access"),
-			strings.HasPrefix(t, "--config=") && strings.Contains(t, "danger-full-access"),
+			(strings.HasPrefix(t, "--config=") || strings.HasPrefix(t, "-c")) && strings.Contains(t, "danger-full-access"),
 			(t == "--allowedTools" || t == "--allowed-tools") && strings.Contains(next, "Bash"),
 			(strings.HasPrefix(t, "--allowedTools=") || strings.HasPrefix(t, "--allowed-tools=")) && strings.Contains(t, "Bash"):
 			return L2, "agent.unrestricted", "让 AI 编程助手跳过权限确认或沙箱，等于让它在主机上随意执行命令"
@@ -700,7 +792,61 @@ func agentUnrestricted(c *command) (Level, string, string) {
 			return L2, "agent.unrestricted", "Claude Code 带着临时设置运行，无法确认它没有放开权限"
 		}
 	}
+	if codexSelfApproves(c) {
+		return L2, "agent.unrestricted", "Codex 会让另一个 AI 替人批准越出沙箱的命令，等于让它在主机上随意执行命令"
+	}
 	return L0, "", ""
+}
+
+// codexSelfApproves 看 Codex 要越出沙箱时，会不会由另一个 AI 替人批准：明写了这样的审批人，
+// 或者能改文件（workspace-write）却没写明由人审批——0.180.0 起后一种默认就是 AI 审批。
+func codexSelfApproves(c *command) bool {
+	codex := c.name == "codex"
+	write, human, ended := false, false, false
+	for i, a := range c.args {
+		ended = ended || codex && a.text == "--"                                                                                       // 后面的都是提示词，写在那里的“由人审批”不算数
+		codex = codex || strings.Contains(a.text, "openai/codex") || a.text == "codex" && len((&command{args: c.args[:i]}).pos()) == 0 // npx @openai/codex、npx codex
+		key, val, joined := strings.Cut(a.text, "=")
+		next := ""
+		if i+1 < len(c.args) {
+			next = c.args[i+1].text
+		}
+		if !joined {
+			val = next
+		}
+		switch {
+		case key == "--approve-for-me":
+			return codex
+		case key == "--full-auto", key == "-sworkspace-write":
+			write = true
+		case key == "--sandbox", key == "-s":
+			write = write || val == "workspace-write"
+			continue
+		case key == "--approvals-reviewer":
+			if val != "user" {
+				return codex
+			}
+			human = human || !ended
+			continue
+		case key == "-c", key == "--config":
+			key, val, _ = strings.Cut(val, "=")
+		case strings.HasPrefix(key, "-c") && joined:
+			key = key[2:]
+		default:
+			continue
+		}
+		val = strings.Trim(val, " \t\"'")
+		switch strings.TrimSpace(key) {
+		case "sandbox_mode", "default_permissions":
+			write = write || val == "workspace-write" || val == ":workspace"
+		case "approvals_reviewer":
+			if val != "user" {
+				return codex
+			}
+			human = human || !ended
+		}
+	}
+	return codex && write && !human
 }
 
 // onlyShowsThinking 看一份 Claude Code 的临时设置是不是只有“显示思考摘要”这一项。

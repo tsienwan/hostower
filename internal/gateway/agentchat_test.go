@@ -87,7 +87,7 @@ func TestChatCommands(t *testing.T) {
 		{"claude", false, risk.L1, "claude -p ", "--permission-mode"},
 		{"claude", true, risk.L1, "--permission-mode acceptEdits", ""},
 		{"codex", false, risk.L1, "--sandbox read-only", ""},
-		{"codex", true, risk.L1, "--sandbox workspace-write", ""},
+		{"codex", true, risk.L1, "-c approvals_reviewer=user --sandbox workspace-write", ""},
 		// Antigravity CLI 不写模式就是自己改文件、跑命令，所以两种情况都要明写。
 		{"agy", false, risk.L1, "--mode plan", ""},
 		{"agy", true, risk.L1, "--mode accept-edits", ""},

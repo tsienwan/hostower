@@ -102,7 +102,8 @@ var agentSpecs = map[string]agentSpec{
 		if write {
 			mode = "workspace-write"
 		}
-		return agentPath + "codex exec --json --skip-git-repo-check -c model_reasoning_summary=auto --sandbox " + mode + tune + " " + snippet.Quote(p)
+		// 写明由人审批：不写的话，新版 Codex 会让另一个 AI 批准越出沙箱的命令；非交互时没有人可问，就是拒绝。
+		return agentPath + "codex exec --json --skip-git-repo-check -c model_reasoning_summary=auto -c approvals_reviewer=user --sandbox " + mode + tune + " " + snippet.Quote(p)
 	}},
 	// agy 非交互运行时不指定模式就是 auto（自己改文件、自己跑命令），所以两种情况都明写模式：
 	// 只读用 plan（只调查、出方案），允许修改用 accept-edits（只放开工作目录里的修改，命令仍要确认，非交互时就是拒绝）。

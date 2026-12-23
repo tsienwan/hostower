@@ -7,6 +7,7 @@ const dict: Record<string, string> = {
   "汇总 {a} 的结果（{b}）": "Synthèse des résultats de {a} ({b})",
   "运行 AI 编程助手：它会按自己的权限设置读写文件、访问网络": "Exécute un assistant de code IA : il lit et écrit des fichiers et accède au réseau selon ses propres réglages de permissions",
   "让 AI 编程助手跳过权限确认或沙箱，等于让它在主机上随意执行命令": "Faire ignorer à un assistant de code IA les confirmations de permission ou le bac à sable revient à le laisser exécuter n’importe quelle commande sur l’hôte",
+  "Codex 会让另一个 AI 替人批准越出沙箱的命令，等于让它在主机上随意执行命令": "Codex laisserait une autre IA approuver les commandes qui sortent du bac à sable, ce qui revient à le laisser exécuter n’importe quelle commande sur l’hôte",
   "AI 编程助手的参数看不全，无法确认有没有跳过权限确认": "Les arguments de l’assistant de code IA ne sont pas entièrement visibles ; impossible de confirmer s’il ignore les confirmations de permission",
   "写审计失败，没有暂存": "Impossible d'écrire le journal d'audit : le fichier n'a pas été mis en attente",
   "写审计失败，没有取消：{a}": "Impossible d'écrire le journal d'audit : non annulé : {a}",
