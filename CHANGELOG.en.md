@@ -4,6 +4,13 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.33.1
+
+### Fixed
+
+- Lumibox in the app catalog is updated to 0.3.2, which fixes two ways to lose a file and one password problem: renaming `a.txt` to an existing `A.txt` overwrote the latter; changing only the case of a file name from a WebDAV client deleted the file on case-insensitive storage such as SMB or OneDrive; and after a folder was renamed or moved, its password and deny rules stopped applying.
+- If you already have Lumibox, we recommend updating it under "Installed"; your sign-ins and settings are kept. For folders renamed before the update, the settings are still on the old path, so please check them in Lumibox.
+
 ## v0.33.0
 
 ### New features
