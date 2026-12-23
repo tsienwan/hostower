@@ -58,7 +58,7 @@ func (s *Server) readFile(w http.ResponseWriter, r *http.Request) {
 	} else {
 		out["binary"] = true
 	}
-	writeJSON(w, 200, out)
+	writeSecret(w, 200, out) // 配置文件里常有密码
 }
 
 func (s *Server) writeFile(w http.ResponseWriter, r *http.Request) {

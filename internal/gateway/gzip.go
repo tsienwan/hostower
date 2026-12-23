@@ -12,7 +12,7 @@ import (
 
 // 接口返回的 JSON 压缩后再发：手机走流量打开面板时，主机列表、应用目录这些数据比页面脚本还大。
 // 只压 JSON，而且一个网络包装不下的才压；下载、测速的数据、指标和实时连接都原样发。
-// 带着新令牌、密钥、初始密码的响应用 writeSecret 发，不压缩：密文的长短不能透露内容。
+// 带着新令牌、密钥、初始密码的响应和读出来的文件内容用 writeSecret 发，不压缩：密文的长短不能透露内容。
 
 // gzipMin 是多大才压：更小的一个网络包就装下了，压了也不会更快。
 const gzipMin = 1400
@@ -104,7 +104,7 @@ func (g *gzipJSON) finish() {
 	}
 }
 
-// writeSecret 和 writeJSON 一样，只是不压缩：响应里带着刚签发的令牌、密钥、配对码或初始密码时用它。
+// writeSecret 和 writeJSON 一样，只是不压缩：响应里带着刚签发的令牌、密钥、配对码、初始密码或主机上的文件内容时用它。
 func writeSecret(w http.ResponseWriter, status int, v any) {
 	if g, ok := w.(*gzipJSON); ok {
 		g.plain = true

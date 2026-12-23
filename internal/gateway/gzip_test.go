@@ -199,3 +199,14 @@ func TestGzipRealAPI(t *testing.T) {
 	}
 	c.CloseNow()
 }
+
+// 主机上的文件常常就是带着密码的配置，读出来的内容不压缩。
+func TestGzipSkipsFileContent(t *testing.T) {
+	s := appSetup(t)
+	w := httptest.NewRecorder()
+	g := &gzipJSON{ResponseWriter: w}
+	s.readFile(g, asOwner(httptest.NewRequest("GET", "/api/v1/files/content?host=web-1&path=/etc/hostname", nil)))
+	if w.Code != 200 || !strings.Contains(w.Body.String(), "web-1") || !g.plain {
+		t.Fatalf("%d %s，不压缩 %v", w.Code, w.Body, g.plain)
+	}
+}
