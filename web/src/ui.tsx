@@ -394,7 +394,7 @@ export function SortTh<T>({ s, k, desc, children, className, style }: { s: Sorte
 
 /**
  * 定时刷新：每 ms 毫秒调一次 load，另外在切回页面、网络恢复、实时连接重新连上时立即补一次——
- * 页面在后台时浏览器会推迟定时器，电脑睡眠唤醒后要等一个周期才会刷新，期间出错的提示会一直挂着。
+ * 页面在后台时不请求（没人看，手机上白费流量和电），所以切回来要马上补上；电脑睡眠唤醒后也不用等一个周期。
  * 返回清理函数，直接交给 useEffect。
  */
 /**
@@ -408,8 +408,8 @@ export function lastOnly(): () => () => boolean {
 }
 
 export function poll(load: () => void, ms: number): () => void {
-  const timer = setInterval(load, ms);
   const onShow = () => { if (document.visibilityState === "visible") load(); };
+  const timer = setInterval(onShow, ms);
   document.addEventListener("visibilitychange", onShow);
   window.addEventListener("online", load);
   window.addEventListener("hostower:reconnected", load);
