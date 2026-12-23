@@ -528,6 +528,9 @@ func (s *Server) planAppAction(ctx context.Context, a kernel.Actor, in appAction
 			if rec == nil {
 				return nil, fmt.Errorf("%s 上没有实例 %s", ha.Host, inst)
 			}
+			if _, removing := dropBackupNames[action]; removing && s.mainInstance(ha, inst, rec.App) {
+				return nil, errors.New(inst + "：它是主 Agent，先在“助手”里替换成别的助手才能卸载")
+			}
 			if rec.MovedTo != "" && (action == apps.ActStart || action == apps.ActRestart || action == actUpdate) {
 				// 两边同时跑同一份数据会各写各的：迁出的实例只能停着，确认新的没问题后清理。
 				return nil, errors.New(inst + "：这个实例已经迁到 " + rec.MovedTo + "，这里的不能再启动或更新")
@@ -602,6 +605,21 @@ func (s *Server) planAppAction(ctx context.Context, a kernel.Actor, in appAction
 		plan = append(plan, plannedTarget{host: ha.Host, command: inOrder(cmds)})
 	}
 	return &actionPlan{plan: plan, items: items, intent: func(n int) string { return actionIntent(verb, items, n, "") }}, nil
+}
+
+// mainInstance 看这个应用实例是不是主 Agent。一键接入的令牌名写着是哪个实例，这台主机上有对得上的就只认它；
+// 都对不上（令牌是自己起的名字）时，容器版的按主机和种类对。
+func (s *Server) mainInstance(ha hostApps, inst, app string) bool {
+	m := s.crewMainNow()
+	if m == nil {
+		return false
+	}
+	for _, x := range ha.Installed {
+		if mcpTokenNameFor(ha.Host, x.Instance) == m.Name {
+			return x.Instance == inst
+		}
+	}
+	return boxedAgents[app] != "" && m.is(ha.Host, boxedAgents[app], inst)
 }
 
 // inOrder 把同一台主机上的几条命令接成一条：依次执行，前一条失败就停。

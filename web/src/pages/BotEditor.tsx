@@ -3,7 +3,7 @@
 // 新建、修改、删除在服务端都是普通请求（internal/gateway/bots.go），照常判级和审批；删除是高危，就地输入主机名确认。
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, Check, Dices, ListPlus, LoaderCircle, Trash2, TriangleAlert } from "lucide-react";
+import { ArrowLeft, Check, Dices, ListPlus, LoaderCircle, Palette, Trash2, TriangleAlert } from "lucide-react";
 import { api, type BotCard, type ChatTune, type CrewInfo } from "../api";
 import { fail, toast, useStore } from "../store";
 import { Select } from "../controls";
@@ -11,6 +11,7 @@ import { askConfirm } from "../dialogs";
 import { VerifyCancelled, withVerify } from "../verify";
 import { afterSubmit, approveHere, canApproveHere } from "../quick";
 import { ts, useT } from "../i18n";
+import { Modal } from "../ui";
 import { AgentFace } from "./agentmeta";
 import { BotFace, faceColor, faceColors, faceShapes, parseFace, randomFace } from "./BotFace";
 import { TunePicker } from "./ChatTune";
@@ -56,11 +57,12 @@ export function BotEditor({ id, crews, loading, info, setInfo, close }: { id: st
   const [persona, setPersona] = useState("");
   const [face, setFace] = useState(() => randomFace());
   const [tune, setTune] = useState<ChatTune>({});
+  const [dress, setDress] = useState(false); // 手机上挑形状和颜色的弹窗
   const [busy, setBusy] = useState(false);
   const fill = (b: BotCard) => { setName(b.name); setDuty(b.duty ?? ""); setPersona(b.persona ?? ""); setFace(b.face); setTune({ model: b.model, effort: b.effort, provider: b.provider }); };
   useEffect(() => { if (bot) fill(bot); }, [bot?.host, bot?.profile, bot?.at]); // eslint-disable-line react-hooks/exhaustive-deps
   const removeBot = useBotDelete(setInfo);
-  const chat = (b: BotCard) => nav("/agents?bot=" + encodeURIComponent(botID(b)), { replace: true });
+  const chat = (b: BotCard) => nav("/agents?with=" + encodeURIComponent(b.host + "/hermes/" + b.profile), { replace: true });
   useEffect(() => { if (making?.ready) chat(making); }, [making?.ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = async () => {
@@ -77,7 +79,7 @@ export function BotEditor({ id, crews, loading, info, setInfo, close }: { id: st
     } catch (e) { if (!(e instanceof VerifyCancelled)) fail(e); } finally { setBusy(false); }
   };
 
-  const back = <button className="btn ghost sm bot-back" onClick={close}><ArrowLeft />{t("返回")}</button>;
+  const back = <button className="btn sm" onClick={close}><ArrowLeft />{t("返回")}</button>;
   if (!owner) return <div className="bot-none"><span className="muted">{t("只有所有者能新建智能体。")}</span>{back}</div>;
   if (id && !bot) return <div className="bot-none"><span className="muted">{info ? t("没有这个智能体，可能已经删掉了。") : t("加载中…")}</span>{info && back}</div>;
   if (!id && !at && !made) {
@@ -93,22 +95,25 @@ export function BotEditor({ id, crews, loading, info, setInfo, close }: { id: st
   const job = (making ?? bot)?.job;
   if (making && (botJobOpen(making) || making.ready)) return <Making b={making} />;
 
-  const [shape, color] = parseFace(face);
   const host = bot ?? at;
   const failed = job && !botJobOpen(making ?? bot) ? job : undefined;
   return (
     <div className="bot-ed">
-      <div className="bot-ed-head">{back}<h2>{bot ? t("设定 {name}", { name: bot.name }) : t("新建智能体")}</h2></div>
+      {/* 主按钮和标题一行，往下滑也一直在，不用滑到底才找得到 */}
+      <div className="bot-ed-head">{back}<h2>{bot ? t("设定 {name}", { name: bot.name }) : t("新建智能体")}</h2>
+        <button className="btn primary" disabled={busy || !name.trim() || botJobOpen(bot)} onClick={save}>{busy ? <LoaderCircle className="spin" /> : <Check />}{bot?.ready ? t("保存") : t("新建@@智能体")}</button>
+      </div>
       <aside className="card bot-look">
         <div className="bot-stage"><BotFace face={face} size={116} live follow /></div>
         <b className="bot-look-name">{name.trim() || t("还没起名字")}</b>
-        <div className="bot-shapes" role="radiogroup" aria-label={t("形状")}>
-          {faceShapes.map((s, i) => <button key={s} type="button" role="radio" aria-checked={s === shape} aria-label={t("形状") + " " + (i + 1)} className={"bf-hover" + (s === shape ? " on" : "")} onClick={() => setFace(s + "." + color)}><BotFace face={s + "." + color} size={34} /></button>)}
+        <FacePick face={face} onPick={setFace} />
+        <div className="bot-acts">
+          <button type="button" className="btn ghost sm bot-dress" onClick={() => setDress(true)}><Palette />{t("换个样子")}</button>
+          <button type="button" className="btn ghost sm" onClick={() => setFace(randomFace(face))}><Dices />{t("随机换一个")}</button>
         </div>
-        <div className="bot-colors" role="radiogroup" aria-label={t("颜色")}>
-          {faceColors.map((c, i) => <button key={c} type="button" role="radio" aria-checked={c === color} aria-label={t("颜色") + " " + (i + 1)} className={c === color ? "on" : ""} onClick={() => setFace(shape + "." + c)}><i style={{ background: faceColor("." + c) }} /></button>)}
-        </div>
-        <button type="button" className="btn ghost sm bot-dice" onClick={() => setFace(randomFace(face))}><Dices />{t("随机换一个")}</button>
+        {dress && <Modal title={t("换个样子")} onClose={() => setDress(false)} footer={<button className="btn primary" onClick={() => setDress(false)}><Check />{t("完成")}</button>}>
+          <div className="bot-look bot-dressing"><div className="bot-stage"><BotFace face={face} size={96} live /></div><FacePick face={face} onPick={setFace} /></div>
+        </Modal>}
       </aside>
       <div className="card bot-form">
         {failed && (
@@ -143,14 +148,25 @@ export function BotEditor({ id, crews, loading, info, setInfo, close }: { id: st
             <Select value={at!.host + "/" + at!.container} onChange={setHome} options={homes.map((h) => ({ value: h.host + "/" + h.container, label: h.host + (homes.filter((x) => x.host === h.host).length > 1 ? " · " + h.container : "") + (h.online ? "" : " · " + t("离线")) }))} />
           </div>}
         </div>
-        <div className="bot-foot">
-          {bot && <button className="btn ghost danger" disabled={busy || botJobOpen(bot)} onClick={() => removeBot(bot, close)}><Trash2 />{t("删除")}</button>}
-          <span className="grow" />
-          <button className="btn" onClick={close}>{t("取消")}</button>
-          <button className="btn primary" disabled={busy || !name.trim() || botJobOpen(bot)} onClick={save}>{busy ? <LoaderCircle className="spin" /> : <Check />}{bot?.ready ? t("保存") : t("新建@@智能体")}</button>
-        </div>
+        {bot && <div className="bot-foot"><button className="btn ghost danger" disabled={busy || botJobOpen(bot)} onClick={() => removeBot(bot, close)}><Trash2 />{t("删除")}</button></div>}
       </div>
     </div>
+  );
+}
+
+/** 挑形状和颜色：电脑上一直摆在旁边，手机上在弹窗里。 */
+function FacePick({ face, onPick }: { face: string; onPick: (f: string) => void }) {
+  const t = useT();
+  const [shape, color] = parseFace(face);
+  return (
+    <>
+      <div className="bot-shapes" role="radiogroup" aria-label={t("形状")}>
+        {faceShapes.map((s, i) => <button key={s} type="button" role="radio" aria-checked={s === shape} aria-label={t("形状") + " " + (i + 1)} className={"bf-hover" + (s === shape ? " on" : "")} onClick={() => onPick(s + "." + color)}><BotFace face={s + "." + color} size={34} /></button>)}
+      </div>
+      <div className="bot-colors" role="radiogroup" aria-label={t("颜色")}>
+        {faceColors.map((c, i) => <button key={c} type="button" role="radio" aria-checked={c === color} aria-label={t("颜色") + " " + (i + 1)} className={c === color ? "on" : ""} onClick={() => onPick(shape + "." + c)}><i style={{ background: faceColor("." + c) }} /></button>)}
+      </div>
+    </>
   );
 }
 

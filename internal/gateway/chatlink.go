@@ -17,11 +17,12 @@ import (
 	"github.com/tsienwan/hostower/internal/kernel/risk"
 )
 
-// 会话入口：让所有者自己的另一个应用（例如 Aleph）接进“Agent 协作”的会话，两边看到的是同一份、都能接着说。
+// 会话入口：让所有者自己的另一个应用（例如 Aleph）接进“助手”的会话，两边看到的是同一份、都能接着说。
 //
 // 它是网关的一个入口，不是旁路：对方用所有者在网页上签发的会话令牌认证（apiLink），网关核对令牌有效、签发人仍然是所有者，
 // 才构造 kernel.Actor（Kind 是 AI，Entry 是 "chatlink"，不能批准），之后照常走 Submit* → 判级 → 审批。
-// 它只能：列出助手和它们能用的模型，看和发签发人自己的会话，取回复里提到的文件，停止它自己发出的消息。
+// 它只能：列出助手和它们能用的模型，看、找和发签发人自己的会话，取回复里提到的文件，停止它自己发出的消息，
+// 在容器版 Hermes 里新建智能体（linkbots.go，不能改也不能删）。
 // 这里没有批准、拒绝、恢复执行、开终端、读写别的文件、看别的请求、改设置、凭据和档位的接口，也不能删会话。
 // 会话只存在 Hostower 一份；令牌只存摘要；签发、吊销和每次发送都写审计，写不进去就不发。
 
@@ -136,7 +137,7 @@ func (s *Server) linkCrewList(ctx context.Context, a kernel.Actor) ([]linkAgent,
 			g.CanWrite = g.CanWrite && !card.readOnly()
 		}
 		if m != nil && p.Profile == "" {
-			g.Lead = m.Host == p.Host && m.Kind == p.Kind || m.Host == "" && p.Container != "" && mcpTokenNameFor(p.Host, p.Container) == m.Name
+			g.Lead = m.is(p.Host, p.Kind, p.Container)
 		}
 		out = append(out, g)
 	}
@@ -181,7 +182,8 @@ func (s *Server) linkAgents(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Query().Get("bots") != "1" {
 		list = slices.DeleteFunc(list, func(g linkAgent) bool { return g.Profile != "" })
 	}
-	writeJSON(w, 200, map[string]any{"agents": list})
+	// newBots、names 告诉对方这个版本能不能新建智能体、能不能改会话和群的名字。
+	writeJSON(w, 200, map[string]any{"agents": list, "newBots": true, "names": true})
 }
 
 // linkModels 返回一个助手能用的模型：只给上次读到的，不会因为来问就到主机上读。
@@ -221,6 +223,7 @@ type linkBrief struct {
 	Open    []string   `json:"open"`
 	Waiting bool       `json:"waiting"`
 	Bad     bool       `json:"bad"`
+	Last    string     `json:"last"`
 }
 
 type linkWait struct {
@@ -238,7 +241,7 @@ type linkView struct {
 }
 
 func linkBriefOf(b chatBrief) linkBrief {
-	v := linkBrief{ID: b.ID, Title: b.Title, Lead: b.Lead, Peers: []linkPeer{}, At: b.At, Open: b.Open, Bad: b.Bad}
+	v := linkBrief{ID: b.ID, Title: b.Title, Lead: b.Lead, Peers: []linkPeer{}, At: b.At, Open: b.Open, Bad: b.Bad, Last: b.Last}
 	for _, p := range b.Peers {
 		v.Peers = append(v.Peers, linkPeer{p.Host, p.Kind, p.Profile, p.Name, p.Face})
 	}
@@ -271,6 +274,11 @@ func (s *Server) linkChats(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
+	groups, err := s.chatGroups(chatActor(r).ID)
+	if err != nil {
+		fail(w, err)
+		return
+	}
 	out := make([]linkBrief, len(list))
 	for i, b := range list {
 		out[i] = linkBriefOf(b)
@@ -280,7 +288,14 @@ func (s *Server) linkChats(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	writeJSON(w, 200, map[string]any{"chats": out})
+	writeJSON(w, 200, map[string]any{"chats": out, "groups": groups})
+}
+
+// linkTitle 给会话改名，和网页上改的是同一个名字。
+func (s *Server) linkTitle(w http.ResponseWriter, r *http.Request) {
+	if c := s.chatRetitle(w, r); c != nil {
+		writeJSON(w, 200, map[string]any{"title": c.Title})
+	}
 }
 
 func (s *Server) linkChat(w http.ResponseWriter, r *http.Request) {
@@ -298,6 +313,7 @@ func (s *Server) linkSend(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Chat   string   `json:"chat"`
 		Agents []string `json:"agents"`
+		To     []string `json:"to"`
 		Text   string   `json:"text"`
 		Write  bool     `json:"write"`
 		agentTune
@@ -306,7 +322,7 @@ func (s *Server) linkSend(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a, t := chatActor(r), linkTokenOf(r)
-	msg := chatMessage{Chat: in.Chat, Text: in.Text, Write: in.Write, agentTune: in.agentTune}
+	msg := chatMessage{Chat: in.Chat, Text: in.Text, To: in.To, Write: in.Write, agentTune: in.agentTune}
 	if in.Chat == "" {
 		list, err := s.linkCrewList(r.Context(), a)
 		if err != nil {

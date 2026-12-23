@@ -103,6 +103,12 @@ func simPDF(lines ...string) []byte {
 	return b.Bytes()
 }
 
+// simMemory 是模拟智能体的记忆文件，写法和 Hermes 的一样（一条一条用 § 隔开）。
+var simMemory = map[string]string{
+	"MEMORY.md": "每篇笔记先给三个标题让用户挑，再写正文。\n§\n标签最多 6 个，第一个放“周末去哪儿”。",
+	"USER.md":   "有两个孩子，周末喜欢短途自驾。\n§\n说话喜欢短句，不要感叹号。",
+}
+
 // simDockerCp 模拟 docker cp 容器:路径 -：把那个文件打成 tar 送到标准输出。认不出这条命令时返回 false。
 func simDockerCp(command string, files map[string][]byte, out io.Writer) (int, bool) {
 	rest, ok := strings.CutPrefix(command, "docker cp ")
@@ -115,6 +121,9 @@ func simDockerCp(command string, files map[string][]byte, out io.Writer) (int, b
 	}
 	_, p, _ := strings.Cut(strings.Trim(src, "'"), ":")
 	data, ok := files[p]
+	if m := simMemory[path.Base(p)]; !ok && m != "" && strings.Contains(p, "/profiles/") {
+		data, ok = []byte(m), true // 智能体的记忆：每个都有一点，好看到资料库里的样子
+	}
 	if !ok {
 		return 1, true
 	}

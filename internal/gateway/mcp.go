@@ -617,11 +617,13 @@ func (s *Server) mcpTokens(w http.ResponseWriter, r *http.Request) {
 	type tokenView struct {
 		auth.MCPToken
 		Linked bool `json:"linked,omitempty"`
+		Main   bool `json:"main,omitempty"` // 主 Agent 在用
 	}
+	m := s.crewMainNow()
 	out := make([]tokenView, len(list))
 	for i, t := range list {
 		_, err := s.Secrets.Get(mcpSecretName(t.ID))
-		out[i] = tokenView{t, err == nil}
+		out[i] = tokenView{t, err == nil, m != nil && m.Name == t.Name}
 	}
 	writeJSON(w, 200, map[string]any{"tokens": out, "endpoint": s.PublicURL + "/mcp"})
 }

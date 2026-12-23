@@ -123,7 +123,7 @@ var agentSpecs = map[string]agentSpec{
 		return agentPath + "openclaw agent exec " + snippet.Quote(p) + " --json --timeout 600" + tune + " --config-override " + snippet.Quote(override)
 	}},
 	"hermes": {title: "Hermes Agent", model: "-m", provider: "--provider", effort: "--reasoning", efforts: efforts("none", "minimal", "ultra"), run: func(p string, _ bool, tune string) string {
-		return hermesRun(agentPath, "", p, tune+" --toolsets file,web")
+		return hermesRun(agentPath, "", p, tune+" --toolsets file,web", false)
 	}},
 }
 
@@ -137,15 +137,19 @@ for calls, text in db.execute("select tool_calls, coalesce(reasoning, reasoning_
 
 // hermesRun 是运行一次 Hermes 的命令：给这次会话起一个不会重复的名字，执行完按名字取出思考内容。
 // 取不到思考不算失败，退出码还是 Hermes 自己的。profile 非空就是和这个智能体说。
-func hermesRun(prefix, profile, prompt, flags string) string {
+// timed 是定时任务的命令：它会反复运行，名字里加上运行时的时间，每次都是新的一次会话。
+func hermesRun(prefix, profile, prompt, flags string, timed bool) string {
 	b := make([]byte, 6)
 	rand.Read(b)
-	name := "hostower-" + hex.EncodeToString(b)
+	name, set := "hostower-"+hex.EncodeToString(b), ""
+	if timed {
+		name, set = `"$n"`, "n="+name+"-$(date +%s); "
+	}
 	pick := ""
 	if profile != "" {
 		pick, profile = "-p "+profile+" ", " "+profile
 	}
-	return prefix + "hermes " + pick + "chat --format stream-json -q " + snippet.Quote(prompt) + flags + " --continue " + name + " --create-if-missing; " +
+	return set + prefix + "hermes " + pick + "chat --format stream-json -q " + snippet.Quote(prompt) + flags + " --continue " + name + " --create-if-missing; " +
 		"c=$?; " + prefix + "python3 -c " + snippet.Quote(hermesThoughts) + " " + name + profile + " 2>/dev/null; exit $c"
 }
 
@@ -201,7 +205,7 @@ func agentCommand(p chatPeer, prompt string, write, lead bool, tune agentTune) (
 		check := containerUp(container)
 		switch kind {
 		case "hermes":
-			return check + hermesRun(exec, p.Profile, prompt, flags), nil
+			return check + hermesRun(exec, p.Profile, prompt, flags, p.timed), nil
 		default: // openclaw：在容器里也照样禁掉命令执行，默认连写文件也禁掉
 			return check + exec + strings.TrimPrefix(spec.run(prompt, write, flags), agentPath), nil
 		}

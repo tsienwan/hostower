@@ -41,6 +41,9 @@ type agentStep struct {
 	Output string `json:"output,omitempty"`
 	Ms     int64  `json:"ms,omitempty"`
 	State  string `json:"state,omitempty"` // running、failed；空表示做完了
+	// Who、Face 只有找队友（Act 是 ask）才有：找的是哪个智能体。这时 Tool 是它的编号，Title 是问的话，Output 是它的回答。
+	Who  string `json:"who,omitempty"`
+	Face string `json:"face,omitempty"`
 
 	id string
 }
@@ -49,9 +52,10 @@ type agentStep struct {
 type agentRun struct {
 	Answer string      `json:"-"`
 	Steps  []agentStep `json:"steps"`
-	Tools  int         `json:"tools"`         // 用了几次工具
-	Think  bool        `json:"think"`         // 有没有思考的内容
-	Cut    bool        `json:"cut,omitempty"` // 过程太长，中间省略了
+	Tools  int         `json:"tools"`           // 用了几次工具
+	Think  bool        `json:"think"`           // 有没有思考的内容
+	Cut    bool        `json:"cut,omitempty"`   // 过程太长，中间省略了
+	Asked  []string    `json:"asked,omitempty"` // 找过哪些队友（智能体的编号）
 }
 
 // agentAnswer 从一次运行的输出里取出回复正文。认不出格式时原样返回，不丢内容。
@@ -161,6 +165,9 @@ func (p *runParser) done() agentRun {
 			r.Tools++
 		}
 		r.Think = r.Think || s.Kind == "think"
+		if s.Act == "ask" && !slices.Contains(r.Asked, s.Tool) {
+			r.Asked = append(r.Asked, s.Tool)
+		}
 		r.Steps = append(r.Steps, s)
 	}
 	if n := len(r.Steps); n > maxSteps {
@@ -384,11 +391,24 @@ func (p *runParser) hermes(line []byte) {
 			delete(p.ids, e.ID) // 没有编号时按名字对，同名的后一次算新的
 		}
 		p.use(e.ID, e.Name, e.Input)
+		if s := &p.steps[len(p.steps)-1]; s.id == e.ID && s.Act == "run" {
+			if who, text := teamAsk(s.Title); who != "" {
+				s.Act, s.Tool, s.Title, s.Args = "ask", who, text, ""
+			}
+		}
 	case "tool_result":
 		if e.ID == "" {
 			e.ID = e.Name
 		}
-		p.result(e.ID, hermesOutput(e.Output), e.Ms, e.IsError)
+		out, failed := hermesOutput(e.Output), e.IsError
+		if i, ok := p.ids[e.ID]; ok && p.steps[i].Act == "ask" {
+			var r struct {
+				Code int `json:"exit_code"`
+			}
+			json.Unmarshal([]byte(e.Output), &r)
+			out, failed = strings.TrimSpace(teamNoiseRe.ReplaceAllString(out, "")), failed || r.Code != 0
+		}
+		p.result(e.ID, out, e.Ms, failed)
 	case "result":
 		p.answer = e.Text
 		if e.Error != "" {
@@ -616,6 +636,28 @@ func hermesOutput(s string) string {
 	return strings.Join(parts, "\n")
 }
 
+var (
+	// teamAskRe 认出智能体找队友的那条命令（见 teamNote）。
+	teamAskRe = regexp.MustCompile(`^(?:\S*/)?hermes\s+(?:-p|--profile)[\s=]+["']?([a-z0-9][a-z0-9-]{0,39})["']?\s+chat\s`)
+	// teamDocRe 取出 <<EOF 后面的正文；开头那句“来自队友「某某」：”是说给队友听的，页面上不用再写。
+	teamDocRe  = regexp.MustCompile(`(?s)<<-?\s*["']?\w+["']?[^\n]*\n(.*?)\n?\s*\w+\s*$`)
+	teamFromRe = regexp.MustCompile(`^\s*来自队友「[^」\n]*」[：:]\s*`)
+	// teamNoiseRe 是 Hermes 夹在回答前后的几行说明：接着哪个会话、会话编号。
+	teamNoiseRe = regexp.MustCompile(`(?m)^(?:↪ |↻ |(?i:session(?:[_ ]id)?:)).*\n?`)
+)
+
+// teamAsk 看一条终端命令是不是在找队友：返回队友的编号和说的话。
+func teamAsk(cmd string) (who, text string) {
+	m := teamAskRe.FindStringSubmatch(strings.TrimSpace(cmd))
+	if m == nil {
+		return "", ""
+	}
+	if d := teamDocRe.FindStringSubmatch(cmd); d != nil {
+		return m[1], strings.TrimSpace(teamFromRe.ReplaceAllString(d[1], ""))
+	}
+	return m[1], ""
+}
+
 var shellRe = regexp.MustCompile(`^(?:/\S*/)?(?:ba|z)?sh -l?c (?s:(.+))$`)
 
 // unwrapShell 去掉 Codex 在命令外面套的那层 bash -lc '…'，只留它真正要跑的命令。
@@ -692,5 +734,12 @@ func (s *Server) requestSteps(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	writeJSON(w, 200, map[string]any{"kind": kind, "answer": run.Answer, "steps": run.Steps, "tools": run.Tools, "think": run.Think, "cut": run.Cut})
+	for i, st := range run.Steps {
+		if st.Act == "ask" {
+			if c, err := s.crewCard(host, kind, st.Tool); err == nil && c != nil {
+				run.Steps[i].Who, run.Steps[i].Face = c.Name, c.Face
+			}
+		}
+	}
+	writeJSON(w, 200, map[string]any{"kind": kind, "answer": run.Answer, "steps": run.Steps, "tools": run.Tools, "think": run.Think, "cut": run.Cut, "asked": run.Asked})
 }

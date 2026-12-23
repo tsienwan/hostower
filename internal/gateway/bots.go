@@ -1,23 +1,28 @@
 package gateway
 
 import (
+	"cmp"
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/tsienwan/hostower/internal/apps"
+	"github.com/tsienwan/hostower/internal/executor"
 	"github.com/tsienwan/hostower/internal/kernel"
 	"github.com/tsienwan/hostower/internal/snippet"
 )
 
 // 智能体：在一个 Hermes 里分出来的几个“人”，各有自己的身份设定、记忆、会话和技能（Hermes 叫 profile）。
 //   - 一个智能体就是一张带 Profile 的助手卡片（crew.go），只有所有者能在网页上当场验证后新建、修改、删除，每次写审计。
+//     接进来的应用（会话令牌）也能新建，但不能改、不能删，见 linkbots.go。
 //     叫什么、是什么性格、管哪些事、哪些事要先问，全由所有者自己写，这里不预设任何智能体。
 //   - 新建、修改、删除都是普通的命令请求，照常走 Submit*、判级和审批；命令只在 Hermes 的容器里动它自己的目录。
 //     删除会连记忆、会话和技能一起删，按高危（L2）批准。请求做完了卡片才算数（botSettle）。
@@ -106,7 +111,7 @@ func (s *Server) botSettle(c *agentCard, body string) (gone bool) {
 		j.State, j.Error = "failed", "没有做完就中断了"
 		if t != nil {
 			if out := strings.TrimSpace(ansiRe.ReplaceAllString(t.Output, "")); out != "" {
-				j.Error = strings.TrimPrefix(lastLines(out, 3), "hostower: ")
+				j.Error = botWhy(out)
 			} else if t.Error != "" {
 				j.Error = t.Error
 			}
@@ -116,6 +121,22 @@ func (s *Server) botSettle(c *agentCard, body string) (gone bool) {
 		s.DB.Exec(`UPDATE agent_cards SET body = ? WHERE host = ? AND kind = ? AND profile = ? AND body = ?`, string(b), c.Host, c.Kind, c.Profile, body)
 	}
 	return false
+}
+
+// botWhy 从命令的输出里取没做成的原因：命令自己写的那一句，前面 Hermes 说了什么就把它的最后一行接在后面。
+func botWhy(out string) string {
+	lines := strings.FieldsFunc(out, func(r rune) bool { return r == '\n' || r == '\r' })
+	for i := len(lines) - 1; i >= 0; i-- {
+		if why, ok := strings.CutPrefix(lines[i], "hostower: "); ok {
+			if i > 0 {
+				if said := strings.TrimSpace(lines[i-1]); said != "" {
+					why += "：" + clipBytes(said, 300)
+				}
+			}
+			return why
+		}
+	}
+	return lastLines(out, 3)
 }
 
 // newProfile 给智能体起一个 Hermes 里用的编号：名字里有英文就带上，后面加一段随机的，不会和已有的重名。
@@ -236,7 +257,64 @@ func (s *Server) botSync(host, container string, model bool) string {
 	if model && follow != "" {
 		cmd += " && " + exec + "sh -c " + snippet.Quote(`m=$(hermes config get model --json) || exit 1; for p in "$@"; do [ ! -d "/opt/data/profiles/$p" ] || hermes -p "$p" config set --force model "$m" >/dev/null || exit 1; done`) + " sh" + follow + " </dev/null"
 	}
-	return cmd + " || { echo 'hostower: 设置已经生效，但没能带给它的智能体：到“Agent 协作”里打开智能体再存一次'; exit 1; }"
+	return cmd + " || { echo 'hostower: 设置已经生效，但没能带给它的智能体：到“助手”里打开智能体再存一次'; exit 1; }"
+}
+
+// ---------- 队友 ----------
+
+// 同一个 Hermes 里的智能体能自己找彼此帮忙：每次对话都告诉它有哪些队友、各管什么、怎么找，要不要找由它自己决定。
+//   - 找的办法是 Hermes 自己的命令行：往队友那里发一句，等它答完。队友用它自己的设定、记忆和技能回答，
+//     这一来一回记在队友自己的会话记录里。
+//   - 话只在这个 Hermes 的容器里走，碰不到主机，也不经过 Hostower 的令牌。别的主机、别的 Hermes 里的助手要由主 Agent 派任务。
+//   - 队友收到的话里没有这份名单，所以它不会再去找别人，不会互相问个没完。
+//   - 每个话题里每一对队友各用一条会话：前面问过什么记得住，不同话题不混，也不会两个人同时用一条而打架。
+
+const maxTeam = 12
+
+// teamThread 是 thread 这个话题里 p 找队友时用的会话名。
+func teamThread(thread string, p chatPeer) string {
+	return "hostower-" + thread + "-" + cmp.Or(p.Profile, p.Kind)
+}
+
+// teamNote 是放在提示最前面的那一段。只有容器版 Hermes 和它里面的智能体有；没有队友就是空的。
+// me 是它自己叫什么（带「」），here 是已经在这个群聊里的，不用另外去找。
+func (s *Server) teamNote(p chatPeer, me, thread string, here []chatPeer) string {
+	if p.Kind != "hermes" || p.Container == "" {
+		return ""
+	}
+	cards, err := s.crewCards()
+	if err != nil {
+		return ""
+	}
+	list, n := "", 0
+	for _, c := range cards {
+		if c.Host != p.Host || c.Container != p.Container || c.Profile == "" || !c.Ready || n == maxTeam ||
+			slices.ContainsFunc(append(here, p), func(x chatPeer) bool { return x.key() == peerKey(c.Host, c.Kind, c.Profile) }) {
+			continue
+		}
+		n++
+		list += "- 「" + c.Name + "」（编号 " + c.Profile + "）"
+		if c.Duty != "" {
+			list += "：" + clipText(strings.Join(strings.Fields(c.Duty), " "), 80)
+		}
+		list += "\n"
+	}
+	if list == "" {
+		return ""
+	}
+	return "你有这些队友，各有自己的专长和记忆：\n" + list +
+		"需要谁的专长，或者我让你去问谁、交给谁时，自己在终端里运行下面这一段（换掉编号和内容，超时设成 600 秒），等它答完再接着做：\n" +
+		"hermes -p 编号 chat --in ~ -c " + teamThread(thread, p) + " --create-if-missing -Q --query-file - <<'EOF'\n" +
+		"来自队友" + me + "：要它做什么，带上它需要知道的背景\nEOF\n" +
+		"它看不到我们的对话。自己能答好的就不要问；用了谁的结果，在回答里说一声。\n\n"
+}
+
+// withTeam 把队友那一段放到提示前面，再标出从哪里开始是我说的话。
+func withTeam(team, prompt string) string {
+	if team != "" && !strings.Contains(prompt, "我现在说：\n") {
+		team += "我现在说：\n"
+	}
+	return team + prompt
 }
 
 // ---------- 接口 ----------
@@ -280,32 +358,50 @@ func (c *agentCard) detail() map[string]any {
 		"persona": clipText(c.Persona, 300), "model": c.Model, "effort": c.Effort}
 }
 
-// botSubmit 提交一次新建、修改或删除，把请求记到卡片上。
+// botVerb 是请求和审计里的说法，botLine 是审计里的一整句。
+var botVerb = map[string]string{"create": "新建智能体 ", "update": "修改智能体 ", "delete": "删除智能体 "}
+
+func (c *agentCard) botLine(op string) string {
+	return botVerb[op] + c.Name + "（" + c.Host + " 上的 " + c.Container + "）"
+}
+
+var errBotSave = errors.New("保存智能体失败")
+
+// botSend 提交一次新建、修改或删除，把请求记到卡片上。by 是写在卡片上的人。审计由调用方在这之前写好。
+func (s *Server) botSend(ctx context.Context, a kernel.Actor, by, op, cmd string, c *agentCard) ([]*kernel.Request, error) {
+	reqs, err := s.submitPlanned(ctx, a, []plannedTarget{{host: c.Host, command: cmd}}, kernel.Strategy{}, func(int) string { return botVerb[op] + c.Name }, "agent-bot:"+op)
+	if err != nil {
+		return nil, err
+	}
+	c.V, c.By, c.At = 1, by, time.Now().UTC()
+	c.Job = &botJob{Op: op, Request: reqs[0].ID, State: string(kernel.StatePending)}
+	if err := s.cardSave(*c); err != nil {
+		s.Log.Error("保存智能体失败", "err", err)
+		return nil, errBotSave
+	}
+	s.botChanged()
+	return reqs, nil
+}
+
+// botSubmit 是网页上的新建、修改或删除：写审计、提交、把结果告诉页面。
 func (s *Server) botSubmit(w http.ResponseWriter, r *http.Request, op string, c *agentCard) {
 	cmd, err := botCommand(op, c)
 	if err != nil {
 		writeErr(w, 400, err.Error())
 		return
 	}
-	verb := map[string]string{"create": "新建智能体 ", "update": "修改智能体 ", "delete": "删除智能体 "}[op]
-	msg := verb + c.Name + "（" + c.Host + " 上的 " + c.Container + "）"
-	if !s.mustAudit(w, r, "agents.bot", msg, c.detail()) {
+	if !s.mustAudit(w, r, "agents.bot", c.botLine(op), c.detail()) {
 		return
 	}
-	intent := func(int) string { return verb + c.Name }
-	reqs, err := s.submitPlanned(r.Context(), actor(sessionOf(r)), []plannedTarget{{host: c.Host, command: cmd}}, kernel.Strategy{}, intent, "agent-bot:"+op)
+	reqs, err := s.botSend(r.Context(), actor(sessionOf(r)), sessionOf(r).User.Name, op, cmd, c)
+	if errors.Is(err, errBotSave) {
+		writeErr(w, 500, err.Error())
+		return
+	}
 	if err != nil {
 		fail(w, err)
 		return
 	}
-	c.V, c.By, c.At = 1, sessionOf(r).User.Name, time.Now().UTC()
-	c.Job = &botJob{Op: op, Request: reqs[0].ID, State: string(kernel.StatePending)}
-	if err := s.cardSave(*c); err != nil {
-		s.Log.Error("保存智能体失败", "err", err)
-		writeErr(w, 500, "保存智能体失败")
-		return
-	}
-	s.botChanged()
 	writeJSON(w, 200, map[string]any{"bot": c, "requests": reqs})
 }
 
@@ -394,6 +490,35 @@ func (s *Server) botUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.botSubmit(w, r, "update", c)
+}
+
+// botMemory 读一个智能体自己记下的东西：Hermes 分两份存，一份是它做事记住的，一份是关于你的。
+// 只读显示，照常走读文件的接口，每读一次写一条审计；还没记过的那份没有文件，就不列。
+func (s *Server) botMemory(w http.ResponseWriter, r *http.Request) {
+	c, err := s.crewCard(r.PathValue("host"), "hermes", r.PathValue("profile"))
+	if err != nil || c == nil || c.Profile == "" || !c.Ready {
+		writeErr(w, 404, "没有这个智能体")
+		return
+	}
+	type note struct {
+		Name string `json:"name"`
+		Text string `json:"text"`
+	}
+	out := []note{}
+	for _, f := range []string{"MEMORY.md", "USER.md"} {
+		data, err := s.Kernel.PreviewContainerFile(r.Context(), actor(sessionOf(r)), c.Host, c.Container, "/opt/data/profiles/"+c.Profile+"/memories/"+f)
+		if errors.Is(err, executor.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		if text := strings.TrimSpace(string(data)); text != "" {
+			out = append(out, note{f, text})
+		}
+	}
+	writeJSON(w, 200, map[string]any{"notes": out})
 }
 
 // botDelete 删除一个智能体，连同它的记忆、会话和技能。keep=1 只从面板的列表里移走，不动 Hermes：

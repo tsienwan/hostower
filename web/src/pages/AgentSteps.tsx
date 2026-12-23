@@ -1,19 +1,20 @@
 // 助手这一次是怎么做的：思考、中途说的话、用过的工具。平时收成一行（“思考过程 · 用了 3 次工具”），点开才取、才显示；
 // 正在运行时这一行写着它在做什么，点开能看到一步一步长出来。每个工具还能再点开，看参数和结果。
 // 过程是助手在主机上产生的内容：一律按纯文本或 Markdown 渲染，不当网页显示。
-import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronDown, Eye, FileText, Folder, Globe, Lightbulb, ListChecks, MessageSquareText, Pencil, Search, SquareTerminal, Users, Wrench, type LucideIcon } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { ChevronDown, Eye, FileText, Folder, Globe, Lightbulb, ListChecks, MessageSquareText, MessagesSquare, Pencil, Search, SquareTerminal, Users, Wrench, type LucideIcon } from "lucide-react";
 import { api, type AgentRun, type AgentStep, type Target } from "../api";
 import { useOutput } from "../store";
 import { Markdown } from "../markdown";
 import { useT } from "../i18n";
+import { BotFace } from "./BotFace";
 
 /** 这个请求是不是在运行助手（agent:claude 这样的来源标记）。 */
 export const isAgentRun = (snippet?: string) => /^agent:(claude|codex|agy|openclaw|hermes)(\/[a-z0-9-]+)?$/.test(snippet ?? "");
 
 const acts: Record<string, [LucideIcon, string]> = {
   run: [SquareTerminal, "运行命令"], read: [FileText, "读取文件"], list: [Folder, "查看目录"], edit: [Pencil, "修改文件"],
-  search: [Search, "搜索内容"], web: [Globe, "上网查"], task: [Users, "交给子助手"], plan: [ListChecks, "列计划"],
+  search: [Search, "搜索内容"], web: [Globe, "上网查"], task: [Users, "交给子助手"], plan: [ListChecks, "列计划"], ask: [MessagesSquare, "问了 {name}"],
 };
 
 export const took = (ms: number) => { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? s + "s" : Math.floor(s / 60) + "m " + String(s % 60).padStart(2, "0") + "s"; };
@@ -64,8 +65,8 @@ function Clock({ since }: { since?: string }) {
   return since ? <span className="mono steps-clock">{took(Date.now() - Date.parse(since))}</span> : null;
 }
 
-/** 一行摘要和点开后的过程。think、tools 是会话里记下的；不给就从过程里数。 */
-export function AgentSteps({ request, host, live = false, since, think, tools, eager = false }: { request: string; host: string; live?: boolean; since?: string; think?: boolean; tools?: number; eager?: boolean }) {
+/** 一行摘要和点开后的过程。think、tools 是会话里记下的；不给就从过程里数。asked 是找过哪些队友（名字）；face 是运行时放在最前面的头像。 */
+export function AgentSteps({ request, host, live = false, since, think, tools, asked, eager = false, face }: { request: string; host: string; live?: boolean; since?: string; think?: boolean; tools?: number; asked?: string[]; eager?: boolean; face?: ReactNode }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const { run, failed, retry } = useRun(request, host, live, open || eager);
@@ -73,11 +74,14 @@ export function AgentSteps({ request, host, live = false, since, think, tools, e
   const last = run?.steps.at(-1);
   const now = live && last?.kind === "tool" && last.state === "running" ? last : undefined;
   const n = tools ?? run?.tools ?? 0;
-  const label = [(think ?? run?.think) && t("思考过程"), n > 0 && t("用了 {n} 次工具", { n })].filter(Boolean).join(" · ") || t("过程");
+  // 找队友也是一次工具，单独写出来，不重复数。
+  const mates = asked ?? [...new Set((run?.steps ?? []).flatMap((s) => (s.act === "ask" ? [s.who ?? s.tool ?? ""] : [])))];
+  const used = n - (run?.steps.filter((s) => s.act === "ask").length ?? mates.length);
+  const label = [(think ?? run?.think) && t("思考过程"), mates.length > 0 && t("问了 {name}", { name: mates.join(t("、")) }), used > 0 && t("用了 {n} 次工具", { n: used })].filter(Boolean).join(" · ") || t("过程");
   if (!has && !live) return null;
-  const Icon = (think ?? run?.think) ? Lightbulb : Wrench;
+  const Icon = mates.length ? MessagesSquare : (think ?? run?.think) ? Lightbulb : Wrench;
   const line = live
-    ? <><Dots /><span className="steps-now">{now ? <>{now.act ? t(acts[now.act][1]) : toolName(now)}{now.title && <span className="mono">{now.title.split("\n")[0]}</span>}</> : t("正在思考")}</span><Clock since={since} /></>
+    ? <>{face ?? <Dots />}<span className="steps-now">{now?.act === "ask" ? t("正在问 {name}", { name: now.who ?? now.tool ?? "" }) : now ? <>{now.act ? t(acts[now.act][1]) : toolName(now)}{now.title && <span className="mono">{now.title.split("\n")[0]}</span>}</> : t("正在思考")}</span><Clock since={since} /></>
     : <><Icon size={14} /><span>{label}</span></>;
   return (
     <div className={"steps-box" + (open && has ? " open" : "")}>
@@ -117,6 +121,7 @@ function Step({ s }: { s: AgentStep }) {
       </li>
     );
   }
+  if (s.act === "ask") return <Asked s={s} />;
   const [Icon, name] = acts[s.act ?? ""] ?? [Wrench, ""];
   const more = !!(s.args || s.output || (s.title && (s.title.length > 90 || s.title.includes("\n"))));
   const head = (
@@ -140,6 +145,23 @@ function Step({ s }: { s: AgentStep }) {
             {s.output && <><span className="step-cap">{t("结果")}</span><pre tabIndex={0}>{s.output}</pre></>}
           </div>
         )}
+      </div>
+    </li>
+  );
+}
+
+/** 去问了队友：写出问了谁、问的什么，它的回答点开看。 */
+function Asked({ s }: { s: AgentStep }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const head = <><span className="step-name">{t(s.state === "running" ? "正在问 {name}" : "问了 {name}", { name: s.who ?? s.tool ?? "" })}</span>{s.state === "failed" && <span className="step-bad">{t("没有成功")}</span>}{s.state === "running" && <Dots />}{!!s.ms && <span className="mono step-ms">{quick(s.ms)}</span>}{s.output && <ChevronDown size={13} className="steps-chev" />}</>;
+  return (
+    <li className={"step ask" + (s.state === "failed" ? " bad" : "")}>
+      <span className="step-icon"><BotFace face={s.face} size={22} live={s.state === "running"} mood="busy" /></span>
+      <div className="step-tool">
+        {s.output ? <button type="button" className="step-head" aria-expanded={open} onClick={() => setOpen(!open)}>{head}</button> : <div className="step-head">{head}</div>}
+        {s.title && <p className="step-said">{s.title}</p>}
+        {open && s.output && <Markdown showTags text={s.output} className="pv-markdown step-text step-answer" loading={<div className="step-text plain">{s.output}</div>} />}
       </div>
     </li>
   );

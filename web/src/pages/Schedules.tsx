@@ -1,8 +1,9 @@
 // 定时任务：到了时间，把一条创建时就定死的命令照常提交（判级、审批、留痕都和手动提交一样）。
 // L1 的任务可以由所有者预先批准内容，之后到点自动执行；改了内容批准就作废。命令、主机名都是纯文本显示。
+// 智能体的定时工作也列在这里：显示让它做的事而不是命令，要改就到和它的会话里改。
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { CalendarClock, Check, ChevronDown, Pencil, Play, Plus, ShieldCheck, Trash2, TriangleAlert } from "lucide-react";
+import { CalendarClock, Check, ChevronDown, MessageCircle, Pencil, Play, Plus, ShieldCheck, Trash2, TriangleAlert } from "lucide-react";
 import { api, type ScheduleItem, type ScheduleRun, type ScheduleView, type Target } from "../api";
 import { askConfirm } from "../dialogs";
 import { fail, toast, useStore } from "../store";
@@ -10,6 +11,8 @@ import { LevelBadge, Modal, StateBadge, TargetIcon, duration, stamp } from "../u
 import { afterSubmit } from "../quick";
 import { VerifyCancelled, withVerify } from "../verify";
 import { ts, useT } from "../i18n";
+import { botChatURL } from "./BotTeam";
+import { whenLabel } from "./ChatExtras";
 import { HostPicker } from "./FileSync";
 
 const PRESETS: [string, string][] = [
@@ -164,26 +167,28 @@ export function Schedules() {
           {list?.map((s) => (
             <div key={s.id} className={"card sched" + (s.enabled ? "" : " off")}>
               <div className="card-head wrap">
-                <h2>{s.name}</h2>
+                <h2>{s.bot?.name || s.name}</h2>
                 <LevelBadge level={s.level} label />
                 {prior(s)}
                 {!s.enabled && <span className="badge neutral">{t("已停用")}</span>}
                 <span className="grow" />
-                {owner && <>
+                {owner && <span className="sched-acts">
                   <button className="btn sm" disabled={busy === s.id} onClick={() => toggle(s)}>{s.enabled ? t("停用") : t("启用")}</button>
-                  <button className="btn ghost icon sm" title={t("修改")} aria-label={t("修改")} onClick={() => setEdit(s)}><Pencil /></button>
+                  {s.bot ? !s.bot.gone && <Link className="btn ghost icon sm" title={t("到会话里修改")} aria-label={t("到会话里修改")} to={botChatURL(s.bot) + "&tasks=1"}><MessageCircle /></Link>
+                    : <button className="btn ghost icon sm" title={t("修改")} aria-label={t("修改")} onClick={() => setEdit(s)}><Pencil /></button>}
                   <button className="btn ghost icon sm" title={t("删除")} aria-label={t("删除")} disabled={busy === s.id} onClick={() => remove(s)}><Trash2 /></button>
-                </>}
+                </span>}
               </div>
               <div className="card-body">
-                <pre className="code">{s.command}</pre>
+                {s.bot ? <p className="sched-task">{s.bot.task}</p> : <pre className="code">{s.command}</pre>}
+                {s.bot?.gone && <div className="note warn" style={{ marginBottom: 10 }}><TriangleAlert /><span>{t("这个智能体已经删掉了，到点不再运行。")}</span></div>}
                 <div className="sched-facts">
-                  <span><i>{t("时间")}</i><b className="mono">{s.cron}</b> <span className="muted">{s.tz}</span></span>
+                  <span><i>{t("时间")}</i>{s.bot ? <b>{whenLabel(s.cron)}</b> : <b className="mono">{s.cron}</b>} <span className="muted">{s.tz}</span></span>
                   <span><i>{t("主机")}</i><span className="mono">{s.hosts.join("、")}</span></span>
                   <span><i>{t("下一次")}</i>{s.next ? stamp(s.next) : "—"}</span>
                   <span><i>{t("上一次")}</i>{s.lastRun ? <>{stamp(s.lastRun)}{s.lastRequest && <> · <Link to={"/requests/" + s.lastRequest}>{t("查看请求")}</Link></>}{s.lastNote && <> · <span className="warn-text">{ts(s.lastNote)}</span></>}</> : "—"}</span>
                 </div>
-                <Runs runs={s.runs} failing={s.failing} busy={busy === s.id} onRun={owner && !s.problem ? () => run(s) : undefined} />
+                <Runs runs={s.runs} failing={s.failing} busy={busy === s.id} onRun={owner && !s.problem && !s.bot?.gone ? () => run(s) : undefined} />
                 {s.problem && <div className="note warn" style={{ marginTop: 10 }}><TriangleAlert /><span>{ts(s.problem)}</span></div>}
                 {s.prior === "ok" && s.approved && (
                   <div className="hint" style={{ marginTop: 10 }}>

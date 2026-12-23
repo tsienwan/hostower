@@ -2,6 +2,7 @@ package gateway
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -55,6 +56,10 @@ func TestCrew(t *testing.T) {
 	}
 	if !listed(tok, "dispatch_task") || listed(tok2, "dispatch_task") {
 		t.Fatal("只有主 Agent 有派发工具")
+	}
+	// 指定过以后只能替换，不能取消。
+	if w := web(s.crewSetMain, "PUT", `{"name":""}`); w.Code != 400 || s.crewMainNow() == nil {
+		t.Fatalf("主 Agent 不能取消：%d", w.Code)
 	}
 
 	// 没登记的助手不能交。
@@ -124,5 +129,42 @@ func TestCrew(t *testing.T) {
 	}
 	if w := web(s.crewDeleteCard, "DELETE", "", "web-1", "codex"); w.Code != 200 {
 		t.Fatalf("删除卡片失败：%d", w.Code)
+	}
+}
+
+// 主 Agent 只能替换，不能删除：它的卡片删不掉，装着它的应用实例也不能卸载。
+func TestMainAgentStays(t *testing.T) {
+	m := &crewMain{Name: "web-1.hermes", Host: "web-1", Kind: "hermes"}
+	for _, c := range []struct {
+		m                    *crewMain
+		host, kind, instance string
+		want                 bool
+	}{
+		{m, "web-1", "hermes", "hermes", true},
+		{m, "web-2", "hermes", "hermes", false},
+		{m, "web-1", "codex", "", false},
+		{&crewMain{Name: "web-1.hermes"}, "web-1", "hermes", "hermes", true}, // 没填主机的按一键接入的令牌名对
+		{&crewMain{Name: "laptop"}, "web-1", "hermes", "hermes", false},
+		{nil, "web-1", "hermes", "hermes", false},
+	} {
+		if got := c.m.is(c.host, c.kind, c.instance); got != c.want {
+			t.Errorf("%+v 对 %s/%s/%s：%v", c.m, c.host, c.kind, c.instance, got)
+		}
+	}
+	// 同一台主机上装了两个容器版 Hermes：令牌名对得上哪个就只拦哪个，自己起名的令牌才都拦。
+	s := appSetup(t)
+	ha := hostApps{Host: "web-1", Installed: make([]installedView, 2)}
+	ha.Installed[0].Instance, ha.Installed[1].Instance = "hermes-docker", "hermes-test"
+	for _, c := range []struct {
+		name, inst string
+		want       bool
+	}{{"web-1.hermes-docker", "hermes-docker", true}, {"web-1.hermes-docker", "hermes-test", false}, {"laptop", "hermes-test", true}} {
+		b, _ := json.Marshal(crewMain{V: 1, Name: c.name, Host: "web-1", Kind: "hermes"})
+		if _, err := s.DB.Exec(`INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, crewMainKey, string(b)); err != nil {
+			t.Fatal(err)
+		}
+		if got := s.mainInstance(ha, c.inst, "hermes-docker"); got != c.want {
+			t.Errorf("主 Agent 是 %s 时 %s：%v", c.name, c.inst, got)
+		}
 	}
 }

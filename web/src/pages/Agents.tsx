@@ -1,4 +1,4 @@
-// Agent 协作，分三页：会话（AgentChat.tsx）是和主机上的 AI 编程助手聊天派任务，同一件事可以交给好几个、并排看回复，再让其中一个汇总；
+// 助手，分三页：会话（AgentChat.tsx）是和主机上的 AI 编程助手聊天派任务，同一件事可以交给好几个、并排看回复，再让其中一个汇总；
 // 助手团队（AgentCrew.tsx）登记助手、指定主 Agent；协作图实时画出塔台和各台主机之间正在发生的事（下发命令、分发文件、助手在思考、助手经由哪台网关调模型）。
 // 这一页没有自己的执行通道：派发和汇总都是请求，判级、审批、审计照常；图上的东西全部来自已有的数据。
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -285,7 +285,7 @@ function CrewFlow({ crews, loading }: { crews: Record<string, HostCrew>; loading
                 <span className="fh-main">
                   <span className="fh-dot" aria-hidden="true" />
                   <Link className="fh-name mono" to={`/hosts/${encodeURIComponent(h.name)}`} onClick={(e) => e.stopPropagation()}>{h.name}</Link>
-                  {gws.map((g) => <span key={g.instance} className={"fh-gw hide-sm" + (g.running ? "" : " off")} title={(gateways[g.app]?.title ?? g.app) + " · " + g.instance}><Network />{gateways[g.app]?.title ?? g.app}</span>)}
+                  {gws.length > 0 && <span className="fh-gws hide-sm">{gws.map((g) => <span key={g.instance} className={"fh-gw" + (g.running ? "" : " off")} title={(gateways[g.app]?.title ?? g.app) + " · " + g.instance}><Network />{gateways[g.app]?.title ?? g.app}</span>)}</span>}
                 </span>
                 <HostFaces list={crew?.agents ?? []} doing={doing} tip={(x) => {
                   const meta = agents.find((g) => g.id === x.id)!;
@@ -315,7 +315,7 @@ function CrewFlow({ crews, loading }: { crews: Record<string, HostCrew>; loading
 
 // ---------- 各主机的助手 ----------
 
-const views = [{ id: "chat", title: "会话@@助手" }, { id: "map", title: "协作图" }, { id: "team", title: "助手团队" }] as const;
+const views = [{ id: "chat", title: "会话@@助手" }, { id: "map", title: "协作图" }, { id: "team", title: "团队" }] as const;
 
 export function AgentsPage() {
   const t = useT();
@@ -382,32 +382,34 @@ export function AgentsPage() {
   // 智能体建好、改好、删掉都在后台做：请求一有变化就重新取一次；推送断了的话，做完之前每 4 秒看一次。
   const requests = useStore((s) => s.requests);
   const jobs = requests.filter((r) => r.snippet?.startsWith("agent-bot:")).map((r) => r.id + r.state).join();
-  const making = !!crewInfo?.bots.some(botJobOpen);
+  const making = !!crewInfo?.bots.some(botJobOpen), got = !!crewInfo;
   useEffect(() => {
     let on = true;
     const load = () => { api.crew().then((r) => { if (on) setCrewInfo(r); }).catch(() => {}); };
     load();
-    const timer = making ? setInterval(load, 4000) : 0;
-    return () => { on = false; clearInterval(timer); };
-  }, [jobs, making]);
+    // 名单一次都没读到时也过一会儿再读，不然会一直停在“正在读取…”。
+    const timer = making || !got ? setInterval(load, 4000) : 0;
+    window.addEventListener("hostower:reconnected", load);
+    return () => { on = false; clearInterval(timer); window.removeEventListener("hostower:reconnected", load); };
+  }, [jobs, making, got]);
   const loading = installed === null || (probing && Object.keys(crews).every((h) => !crews[h].agents.length));
   return (
     <Logos.Provider value={logos}>
       <div className={"topbar agents-top" + (view === "chat" && !editing ? " chatting" : "")}>
-        <h1>{t("Agent 协作")}</h1>
+        <h1>{t("助手@@导航")}</h1>
         <div className="tabs" role="tablist">
           {views.map((v) => <button key={v.id} role="tab" aria-selected={!editing && view === v.id} className={"tab" + (!editing && view === v.id ? " active" : "")} onClick={() => show(v.id)}>{t(v.title)}</button>)}
         </div>
       </div>
       {editing ? (
         <div className="content"><div className="page"><BotEditor key={params.get("id") ?? ""} id={params.get("id") ?? ""} crews={crews} loading={installed === null} info={crewInfo} setInfo={setCrewInfo} close={() => (inside ? nav(-1) : nav("/agents?view=team", { replace: true }))} /></div></div>
-      ) : view === "chat" ? <AgentChats crews={crews} loading={loading} info={crewInfo} setInfo={setCrewInfo} /> : (
+      ) : view === "chat" ? <AgentChats crews={crews} loading={loading} checking={installed === null || probing} info={crewInfo} setInfo={setCrewInfo} /> : (
         <div className="content">
           <div className="page">
             {view === "map" ? <>
               <p className="lede">{t("实时显示塔台在给哪台主机下发什么、哪个助手正在思考、助手经由哪台网关调用模型。")}</p>
               <CrewFlow crews={crews} loading={loading} />
-            </> : <CrewTeam crews={crews} info={crewInfo} setInfo={setCrewInfo} />}
+            </> : <CrewTeam crews={crews} checking={installed === null || probing} info={crewInfo} setInfo={setCrewInfo} />}
           </div>
         </div>
       )}

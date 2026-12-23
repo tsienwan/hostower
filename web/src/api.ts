@@ -114,10 +114,11 @@ export interface TierInfo { default: TierSetting; hosts: (HostTier & { name: str
 /** 智能体带 profile、名字和头像；其他助手没有。 */
 export interface ChatPeer { host: string; kind: string; dir?: string; container?: string; profile?: string; name?: string; face?: string }
 /** state：等批准 pending、在跑 running，结束后是 ok / failed / error / skipped，或者请求自己的结果；lost 是找不到记录了。name、face 由页面按智能体补上。 */
-export interface ChatReply { host: string; kind: string; profile?: string; name?: string; face?: string; request: string; state: string; text?: string; start?: string; end?: string; files?: string[]; think?: boolean; tools?: number }
-/** 助手做的一步。act 是归好类的动作（run、read、edit…），认不出的没有，显示 tool（它自己的名字）。 */
-export interface AgentStep { kind: "think" | "say" | "tool"; text?: string; act?: string; tool?: string; title?: string; args?: string; output?: string; ms?: number; state?: "running" | "failed" }
-export interface AgentRun { kind: string; answer: string; steps: AgentStep[]; tools: number; think: boolean; cut?: boolean }
+export interface ChatReply { host: string; kind: string; profile?: string; name?: string; face?: string; request: string; state: string; text?: string; start?: string; end?: string; files?: string[]; think?: boolean; tools?: number; asked?: string[] }
+/** 助手做的一步。act 是归好类的动作（run、read、edit…），认不出的没有，显示 tool（它自己的名字）。
+ * act 是 ask 时是智能体去问了队友：tool 是队友的编号，who、face 是它的名字和头像，title 是问的话，output 是回答。 */
+export interface AgentStep { kind: "think" | "say" | "tool"; text?: string; act?: string; tool?: string; title?: string; args?: string; output?: string; ms?: number; state?: "running" | "failed"; who?: string; face?: string }
+export interface AgentRun { kind: string; answer: string; steps: AgentStep[]; tools: number; think: boolean; cut?: boolean; asked?: string[] }
 /** 用哪个模型、想多深；空表示跟随助手自己的设置。 */
 /** 这一条用的模型和思考强度；provider 只有同时登录几家供应商的 Hermes 才带。 */
 export interface ChatTune { model?: string; effort?: string; provider?: string }
@@ -128,12 +129,19 @@ export interface AgentCaps {
 }
 /** request 是正在读取的请求；efforts 是这种助手的命令行认的全部档位。 */
 export interface AgentModels { caps: AgentCaps | null; at?: string; request: string; state: string; error: string; efforts: string[] }
-/** via 是从哪个接入的应用发的（会话令牌的名称），在网页上发的没有。 */
-export interface ChatTurn extends ChatTune { via?: string; at: string; text: string; write?: boolean; summary?: boolean; replies: ChatReply[] }
+/** via 是从哪个接入的应用发的（会话令牌的名称），在网页上发的没有；to 是群聊里点了名的那几个；auto 是定时工作到点自动发的。 */
+export interface ChatTurn extends ChatTune { via?: string; to?: string[]; auto?: boolean; at: string; text: string; write?: boolean; summary?: boolean; replies: ChatReply[] }
 export interface AgentChat { id: string; title: string; lead?: boolean; peers: ChatPeer[]; at: string; turns: ChatTurn[] }
-export interface ChatBrief { id: string; title: string; lead?: boolean; peers: ChatPeer[]; at: string; open: string[]; bad?: boolean }
-/** chat 为空是新开一个会话，要带 peers；summary 是让哪个助手（主机/种类）汇总上一条里各个助手的回复。 */
-export interface ChatSend extends ChatTune { chat?: string; peers?: ChatPeer[]; lead?: boolean; text: string; write?: boolean; summary?: string }
+/** last 是最后一句：有回复就是回复的开头。 */
+export interface ChatBrief { id: string; title: string; lead?: boolean; peers: ChatPeer[]; at: string; open: string[]; bad?: boolean; last: string }
+/** 搜到的一个会话：turn 是最近一处在第几条（-1 是只有标题里有），who 是谁说的（空是自己），n 是一共几处。 */
+export interface ChatHit extends ChatBrief { turn: number; who: string; text: string; n: number }
+/** 资料库里的一个文件：谁在哪个会话的第几条里交出来的。 */
+export interface ChatMade { chat: string; title: string; turn: number; at: string; host: string; kind: string; profile?: string; path: string }
+/** 智能体的一件定时工作：底下是一个定时任务，task 是让它做的事，chat 是结果放在哪个会话。 */
+export interface BotTask extends ScheduleItem { task: string; chat?: string }
+/** chat 为空是新开一个会话，要带 peers；summary 是让哪个助手（主机/种类）汇总上一条里各个助手的回复；to 是群聊里只问哪几个。 */
+export interface ChatSend extends ChatTune { chat?: string; peers?: ChatPeer[]; lead?: boolean; text: string; write?: boolean; summary?: string; to?: string[] }
 
 export interface Req {
   id: string; kind: "command" | "file.write" | "terminal" | "plan"; intent: string; actor: Actor; snippet?: string;
@@ -349,6 +357,8 @@ export interface OneTimeLogin { user: string; password?: string; privateKey?: st
 
 export interface HostBody { name: string; addr: string; executor: string; credential: string; tags: string[]; sensitivity: string }
 
+const botPath = (host: string, profile: string) => `/crew/bots/${encodeURIComponent(host)}/${encodeURIComponent(profile)}`;
+
 export const api = {
   bootstrap: () => call<Bootstrap>("GET", "/bootstrap"),
   hosts: () => call<{ hosts: Host[]; groups: Group[] }>("GET", "/hosts"),
@@ -417,7 +427,9 @@ export const api = {
   fileDistribute: (body: { hosts: string[]; dir: string; files: { name: string; upload: string }[] }) => call<{ requests?: Req[]; error?: string }>("POST", "/files/distribute", body),
   /** 按文件名规则列出各台主机上的文件（只读查询）。query 是 hosts、dir、pattern、depth 拼好的查询串。 */
   /** 和主机上的 AI 编程助手的会话：发一条消息就是提交请求，preview 只看判级。 */
-  agentChats: () => call<{ chats: ChatBrief[] }>("GET", "/agents/chats"),
+  /** groups 是给群起的名字：成员的编号排好序用 + 连起来 → 名字。 */
+  agentChats: () => call<{ chats: ChatBrief[]; groups: Record<string, string> }>("GET", "/agents/chats"),
+  nameGroup: (peers: ChatPeer[], name: string) => call<{ name: string }>("PUT", "/agents/groups", { peers: peers.map(({ host, kind, profile }) => ({ host, kind, profile })), name }),
   agentChat: (id: string) => call<AgentChat>("GET", "/agents/chats/" + encodeURIComponent(id)),
   /** 一次助手运行的过程；正在运行的也能取，读到哪里算哪里。 */
   agentSteps: (request: string, host: string) => call<AgentRun>("GET", "/requests/" + encodeURIComponent(request) + "/steps" + q({ host })),
@@ -429,6 +441,15 @@ export const api = {
   /** 一个助手能用的模型和思考强度（上次读到的）；readAgentModels 提交读取的请求。 */
   agentModels: (p: ChatPeer) => call<AgentModels>("GET", "/agents/models" + q({ host: p.host, kind: p.kind, container: p.container, profile: p.profile })),
   readAgentModels: (peers: ChatPeer[]) => call<{ requests: Req[] }>("POST", "/agents/models", { peers }),
+  renameChat: (id: string, title: string) => call<AgentChat>("PUT", `/agents/chats/${encodeURIComponent(id)}/title`, { title }),
+  findChats: (word: string) => call<{ chats: ChatHit[] }>("GET", "/agents/chats/search" + q({ q: word })),
+  /** 一个助手（keys 是它的编号；几个就是群聊）在各个会话里交出来的文件。 */
+  chatLibrary: (keys: string[]) => call<{ files: ChatMade[] }>("GET", "/agents/library?" + keys.map((k) => "key=" + encodeURIComponent(k)).join("&")),
+  /** 智能体自己记下来的东西（Hermes 的记忆文件）。 */
+  botMemory: (host: string, profile: string) => call<{ notes: { name: string; text: string }[] }>("GET", botPath(host, profile) + "/memory"),
+  botTasks: (host: string, profile: string) => call<{ tasks: BotTask[] }>("GET", botPath(host, profile) + "/tasks"),
+  saveBotTask: (host: string, profile: string, id: string, b: { task: string; cron: string; tz: string; enabled: boolean }) => call<BotTask>(id ? "PUT" : "POST", botPath(host, profile) + "/tasks" + (id ? "/" + encodeURIComponent(id) : ""), b),
+  deleteBotTask: (host: string, profile: string, id: string) => call("DELETE", botPath(host, profile) + "/tasks/" + encodeURIComponent(id)),
   deleteChat: (id: string) => call("DELETE", "/agents/chats/" + encodeURIComponent(id)),
   fileCollect: (query: string) => call<{ hosts: CollectHost[]; limit: number }>("GET", "/files/collect?" + query),
   writeFile: (host: string, path: string, content: string, intent: string) => call<Req>("PUT", "/files/content", { host, path, content, intent }),
@@ -657,7 +678,7 @@ async function getCredential(options: unknown): Promise<string> {
 
 /** MCP 令牌（外部 AI 助手连 /mcp 用）。令牌本体只在签发时返回一次。expiresAt 没有表示永久。 */
 /** linked：一键接入签发的令牌（面板存着它，写进了某个 Agent）。 */
-export type MCPToken = { id: string; userId: string; userName: string; name: string; createdAt: string; expiresAt?: string; lastUsedAt?: string; linked?: boolean };
+export type MCPToken = { id: string; userId: string; userName: string; name: string; createdAt: string; expiresAt?: string; lastUsedAt?: string; linked?: boolean; main?: boolean };
 
 /** 聊天命令（Telegram 机器人）的设置、绑定和运行状态。 */
 export type ChatBot = {
@@ -998,4 +1019,5 @@ export interface ScheduleView extends ScheduleBody {
 /** 定时任务的一次执行。state 是请求的状态；没提交成请求的是 skipped（上一次还没结束）或 error。 */
 export interface ScheduleRun { at: string; state: ReqState | "skipped" | "error"; request?: string; manual?: boolean; ms?: number; reason?: string }
 /** 列表里的一项：runs 是最近的执行，新的在前；failing 是最近连着失败了几次。 */
-export interface ScheduleItem extends ScheduleView { runs: ScheduleRun[]; failing?: number }
+/** bot 非空是智能体的定时工作：在和它的会话里改；gone 是智能体已经删掉了，到点不再运行。 */
+export interface ScheduleItem extends ScheduleView { runs: ScheduleRun[]; failing?: number; bot?: { host: string; profile: string; name?: string; task: string; gone?: boolean } }

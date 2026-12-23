@@ -156,6 +156,39 @@ func TestCapsFlow(t *testing.T) {
 	}
 }
 
+// 群聊里有同一台主机上两个 Hermes 容器的智能体时各读各的，不共用一个请求。
+func TestCapsTwoContainers(t *testing.T) {
+	s := appSetup(t)
+	var list []chatPeer
+	for _, x := range [][3]string{{"web-1", "hermes-a", "bot-1a2b3c"}, {"web-1", "hermes-b", "bot-4d5e6f"}, {"web-2", "hermes-a", "bot-7a8b9c"}} {
+		if err := s.cardSave(agentCard{V: 1, Host: x[0], Kind: "hermes", Role: "general", Container: x[1], Profile: x[2], Name: x[2], botCard: botCard{Face: "ghost.rose", Ready: true}}); err != nil {
+			t.Fatal(err)
+		}
+		list = append(list, chatPeer{Host: x[0], Kind: "hermes", Container: x[1], Profile: x[2]})
+	}
+	in, err := json.Marshal(map[string]any{"peers": list})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := httptest.NewRecorder()
+	s.agentModelsRead(w, asOwner(httptest.NewRequest("POST", "/api/v1/agents/models", bytes.NewReader(in))))
+	var out struct{ Requests []*kernel.Request }
+	if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil || w.Code != 200 || len(out.Requests) != 2 {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	for i, name := range []string{"hermes-a", "hermes-b"} {
+		if got := out.Requests[i].Targets[0].Command; !strings.Contains(got, name) {
+			t.Errorf("第 %d 个请求该读 %s：%s", i+1, name, got)
+		}
+		if row := s.capsLoad(context.Background(), chatPeer{Host: "web-1", Kind: "hermes", Container: name}); row.request != out.Requests[i].ID {
+			t.Errorf("%s 记的是 %s，应该是 %s", name, row.request, out.Requests[i].ID)
+		}
+	}
+	if len(out.Requests[0].Targets) != 2 {
+		t.Errorf("两台主机上的照旧合成一个请求：%+v", out.Requests[0].Targets)
+	}
+}
+
 // 没批准、没读成时留着上一次的清单，并记下原因。
 func TestCapsKeepsLast(t *testing.T) {
 	s := appSetup(t)

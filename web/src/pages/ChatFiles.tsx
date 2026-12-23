@@ -20,30 +20,39 @@ const docs: Record<string, { label: string; icon: LucideIcon; tone: string }> = 
 };
 
 export function ReplyFiles({ chat, turn, r }: { chat: string; turn: number; r: ChatReply }) {
+  return r.files?.length ? <FileCards files={r.files.map((path) => ({ path, url: api.chatFileURL(chat, turn, r, path) }))} /> : null;
+}
+
+/** 一组文件：图片是缩略图，别的是卡片，点开就看。note 是资料库里交给你的时间：写在卡片的种类后面、图片的名字下面。回复和资料库共用。 */
+export function FileCards({ files }: { files: { path: string; url: string; note?: string }[] }) {
   const t = useT();
-  const [open, setOpen] = useState<string | null>(null);
-  const files = r.files ?? [];
-  if (!files.length) return null;
-  const url = (p: string) => api.chatFileURL(chat, turn, r, p);
-  const isPic = (p: string) => previewKind(p) === "image";
-  const pics = files.filter(isPic), rest = files.filter((p) => !isPic(p));
+  const [open, setOpen] = useState<{ path: string; url: string } | null>(null);
+  const pics = files.filter((f) => previewKind(f.path) === "image"), rest = files.filter((f) => !pics.includes(f));
   return (
     <div className="chat-files">
-      {pics.length > 0 && <div className={"chat-pics" + (pics.length > 1 ? " many" : "")}>{pics.map((p) => <Picture key={p} url={url(p)} path={p} onOpen={() => setOpen(p)} />)}</div>}
-      {rest.length > 0 && (
-        <div className="chat-docs">
-          {rest.map((p) => {
-            const d = docs[ext(p)] ?? docs.md;
-            const kind = previewKind(p);
-            const body = <><span className={"chat-doc-icon " + d.tone}><d.icon /></span><span className="chat-doc-text"><b>{base(p)}</b><span>{d.label}</span></span></>;
-            // 页面上看不了的（压缩包、旧版 Office）点了就是下载。
-            return kind && kind !== "legacy"
-              ? <button key={p} type="button" className="chat-doc" title={p} onClick={() => setOpen(p)}>{body}</button>
-              : <a key={p} className="chat-doc" title={p} href={url(p)} download={base(p)}>{body}<Download className="chat-doc-dl" aria-label={t("下载")} /></a>;
+      {pics.length > 0 && (
+        <div className={"chat-pics" + (pics[0].note ? " shelf" : pics.length > 1 ? " many" : "")}>
+          {pics.map((f) => {
+            const pic = <Picture key={f.url} url={f.url} path={f.path} onOpen={() => setOpen(f)} />;
+            return f.note ? <figure key={f.url}>{pic}<figcaption><b>{base(f.path)}</b><span>{f.note}</span></figcaption></figure> : pic;
           })}
         </div>
       )}
-      {open && <FileView url={url(open)} path={open} onClose={() => setOpen(null)} />}
+      {rest.length > 0 && (
+        <div className="chat-docs">
+          {rest.map((f) => {
+            const p = f.path;
+            const d = docs[ext(p)] ?? docs.md;
+            const kind = previewKind(p);
+            const body = <><span className={"chat-doc-icon " + d.tone}><d.icon /></span><span className="chat-doc-text"><b>{base(p)}</b><span>{f.note ? d.label + " · " + f.note : d.label}</span></span></>;
+            // 页面上看不了的（压缩包、旧版 Office）点了就是下载。
+            return kind && kind !== "legacy"
+              ? <button key={f.url} type="button" className="chat-doc" title={p} onClick={() => setOpen(f)}>{body}</button>
+              : <a key={f.url} className="chat-doc" title={p} href={f.url} download={base(p)}>{body}<Download className="chat-doc-dl" aria-label={t("下载")} /></a>;
+          })}
+        </div>
+      )}
+      {open && <FileView url={open.url} path={open.path} onClose={() => setOpen(null)} />}
     </div>
   );
 }

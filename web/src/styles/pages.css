@@ -278,11 +278,17 @@
 .docker-fix-cmd { gap: 6px; padding: 8px 10px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--text) 6%, transparent); }
 .docker-fix-cmd code { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 12.5px; }
 
-/* 登录框底部：左边版本号，右边语言选择 */
-.auth-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12px; }
-.auth-lang { display: flex; align-items: center; gap: 6px; color: var(--text-3); }
-.auth-lang > svg { width: 14px; height: 14px; flex: none; }
-.auth-lang .select-btn { height: 30px; min-width: 132px; font-size: 12.5px; }
+/* 登录页：右上角一个圆玻璃按钮换深浅色，表单下面居中一块玻璃胶囊换语言，再下面是版本号 */
+.auth-foot { display: flex; flex-direction: column; align-items: center; gap: 14px; margin-top: 6px; font-size: 12px; text-align: center; }
+.auth-corner { position: absolute; z-index: 4; top: calc(16px + env(safe-area-inset-top)); right: calc(16px + env(safe-area-inset-right)); }
+.auth-corner .btn.icon.sm { width: 40px; height: 40px; background: var(--glass); box-shadow: var(--glass-rim); color: var(--text); }
+.auth-corner .btn.icon.sm:is(:hover, [aria-expanded="true"]):not(:disabled) { background: var(--glass-on); }
+.auth-corner .btn svg { width: 19px; height: 19px; }
+.lang-pill.btn { gap: 8px; height: 40px; padding: 0 14px; color: var(--text-2); font-size: 14px; }
+.lang-pill.btn[aria-expanded="true"] { background: var(--glass-on); color: var(--text); }
+.lang-pill svg { width: 16px; height: 16px; }
+.lang-pill svg:last-child { width: 14px; height: 14px; opacity: 0.7; }
+.pop-anchor:has(> .lang-pill) > .menu { right: auto; left: 50%; min-width: 200px; margin-left: -100px; transform-origin: bottom center; }
 
 /* 主机上没有 Docker 时的提示：说明在左，按钮在右 */
 .docker-setup { align-items: flex-start; }
@@ -328,11 +334,20 @@
 /* ---------- 定时任务 ---------- */
 .sched + .sched { margin-top: 14px; }
 .sched.off .code, .sched.off .sched-facts { opacity: .6; }
+.sched-acts { display: inline-flex; align-items: center; gap: 6px; }
+.sched-task { margin: 0; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--text) 4%, transparent); font-size: 13.5px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sched.off .sched-task { opacity: .6; }
 .sched-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 20px; margin-top: 12px; font-size: 13px; }
 .sched-facts > span { min-width: 0; overflow-wrap: anywhere; }
 .sched-facts i { font-style: normal; color: var(--text-3); margin-right: 8px; }
 .sched-facts .warn-text { color: var(--warn); }
-@media (max-width: 760px) { .sched-facts { grid-template-columns: 1fr; } }
+@media (max-width: 760px) {
+  .sched-facts { grid-template-columns: 1fr; }
+  /* 说明占满一行，按钮排在下面，不把字挤成窄条 */
+  .root-hint { flex-wrap: wrap; }
+  .root-hint > .grow { flex: 1 1 calc(100% - 26px); }
+  .root-hint > .btn { margin-left: 26px; }
+}
 .sched-runs { margin-top: 8px; font-size: 13px; }
 .sched-runs .head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .sched-dots { display: inline-flex; align-items: center; gap: 10px; max-width: 100%; padding: 4px 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
@@ -364,7 +379,7 @@
 .card-toggle svg { width: 16px; height: 16px; color: var(--text-2); flex: none; }
 .card-toggle:hover svg { color: var(--text); }
 
-/* ---------- Agent 协作：助手团队 ---------- */
+/* ---------- 助手：助手团队 ---------- */
 .crew-head { flex-wrap: wrap; row-gap: 8px; }
 .crew-main { display: inline-flex; align-items: center; gap: 7px; height: 30px; max-width: 100%; padding: 0 12px; border-radius: 999px; border: 1px dashed var(--border-strong); background: transparent; color: var(--text-2); font: inherit; font-size: 12.5px; cursor: pointer; transition: border-color 0.2s, background 0.2s; }
 .crew-main:hover:not(:disabled) { border-color: var(--accent); }
@@ -376,19 +391,25 @@
 .crew-main-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .crew-lede { font-size: 13px; }
 
-.crew-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
-.crew-tile { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px; border-radius: 12px; background: color-mix(in srgb, var(--text) 3.5%, transparent); border: 1px solid var(--border); transition: border-color 0.2s, transform 0.2s; }
-.crew-tile:hover { border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); }
-.crew-tile-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.crew-tile-top .agent-face { width: 32px; height: 32px; font-size: 14px; }
-.crew-tile-top .agent-face.logo img { width: 20px; height: 20px; }
-.crew-tile-id { flex: 1; min-width: 0; }
-.crew-tile-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.crew-tile-where { font-size: 12px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.crew-tile-duty { font-size: 13px; line-height: 1.55; color: var(--text-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: calc(13px * 1.55 * 2); }
-.crew-tile-dir { font-size: 12px; color: var(--text-3); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.crew-tile-dir svg { vertical-align: -2px; margin-right: 6px; }
-.crew-tile-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--border); font-size: 12.5px; }
+.crew-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+/* 一张卡片：左边头像，右边名字、管什么、在哪；整张点一下就聊，右上角是“更多” */
+.crew-card { position: relative; display: flex; flex-direction: column; min-width: 0; border-radius: 16px; background: color-mix(in srgb, var(--text) 4%, transparent); transition: background-color 0.18s; }
+.crew-card:hover { background: color-mix(in srgb, var(--c, var(--text)) 9%, color-mix(in srgb, var(--text) 4%, transparent)); }
+.crew-card-main { display: flex; align-items: flex-start; gap: 14px; flex: 1; min-width: 0; padding: 16px 16px 15px; border: 0; border-radius: inherit; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.crew-card-main:disabled { cursor: default; }
+.crew-card-main > .bot-face { margin: -2px -2px 0; }
+.crew-card-text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.crew-card-name { display: flex; align-items: center; gap: 8px; min-height: 22px; min-width: 0; }
+.crew-card.has-more .crew-card-name { padding-right: 26px; }
+.crew-card-name b { min-width: 0; font-size: 14.5px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.crew-card-name .badge { flex: none; }
+.crew-card-duty { margin-top: 2px; font-size: 13px; line-height: 1.55; color: var(--text-2); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.crew-card-meta { margin-top: 7px; font-size: 12px; line-height: 1.5; color: var(--text-3); overflow-wrap: anywhere; }
+.crew-card-dir { display: block; font-size: 11.5px; }
+.crew-card-meta .warn-text { display: inline-flex; align-items: center; gap: 5px; color: var(--warn); }
+.crew-card-more { position: absolute; top: 11px; right: 10px; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-3); cursor: pointer; transition: background-color 0.15s, color 0.15s; }
+.crew-card-more:hover, .crew-card-more.open { background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--text); }
+.crew-card-act { display: flex; gap: 8px; padding: 0 16px 14px 82px; margin-top: -4px; }
 .crew-busy { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); }
 .crew-busy .dot { background: var(--accent); }
 
@@ -421,7 +442,6 @@
 
 @media (max-width: 640px) {
   .crew-grid { grid-template-columns: 1fr; }
-  .crew-tile-duty { min-height: 0; }
   .crew-head .grow { display: none; }
   .crew-main { width: 100%; justify-content: flex-start; }
   .crew-log-row { grid-template-columns: auto 1fr auto; row-gap: 2px; }
@@ -437,64 +457,23 @@
 .crew-dlg-head .agent-face { width: 36px; height: 36px; font-size: 15px; }
 .crew-dlg-head .agent-face.logo img { width: 22px; height: 22px; }
 
-/* ---------- Agent 协作：选助手 ---------- */
-.task-starters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--text-3); }
-.task-starter { height: 26px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--text-2); font: inherit; font-size: 12px; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: border-color 0.2s, color 0.2s; }
-.task-starter:hover { border-color: var(--accent); color: var(--text); }
-.task-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
-.task-pick { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border); background: transparent; color: var(--text-2); font: inherit; text-align: left; cursor: pointer; transition: border-color 0.2s, background 0.2s, box-shadow 0.2s; }
-.task-pick:hover { border-color: var(--border-strong); background: var(--surface-2); }
-.task-pick.on { border-color: var(--primary); background: var(--accent-soft); color: var(--text); box-shadow: 0 0 0 1px var(--primary) inset; }
-.task-pick .agent-face { width: 26px; height: 26px; }
-.task-pick-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.task-pick-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.task-pick-where { font-size: 11.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.task-pick { position: relative; padding-right: 32px; }
-.task-pick-check { position: absolute; top: 50%; right: 10px; margin-top: -9px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--primary); color: #fff; box-shadow: 0 0 0 2px var(--surface-solid, var(--surface)); transform: scale(0); opacity: 0; transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.15s; pointer-events: none; }
-.task-pick.on .task-pick-check { transform: scale(1); opacity: 1; }
-.task-pick.more { padding-right: 10px; justify-content: center; gap: 6px; border-style: dashed; color: var(--text-3); font-size: 12.5px; }
-.task-pick.more:hover { color: var(--text); }
-@media (max-width: 640px) {
-  .task-picks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .task-pick { padding: 7px 8px; gap: 8px; }
-  .task-pick .agent-face { width: 22px; height: 22px; }
-}
-
-/* 选助手和助手团队的动效：进场依次浮现、点选弹一下、提交时按钮扫光、派出后卡片亮一圈。“减少动态效果”时全部停下。 */
+/* 助手团队的动效：进场依次浮现。“减少动态效果”时停下。 */
 @keyframes task-in { from { opacity: 0; transform: translateY(6px) scale(0.98); } }
-@keyframes task-press { 0% { transform: scale(1); } 40% { transform: scale(0.95); } 100% { transform: scale(1); } }
-@keyframes task-sweep { from { background-position: -60% 0; } to { background-position: 160% 0; } }
-@keyframes task-hint { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
-.task-pick { animation: task-in 0.35s ease-out both; animation-delay: calc(min(var(--i, 0), 12) * 25ms); }
-.task-pick:active { animation: task-press 0.22s ease-out; }
-.task-pick.on .agent-face { transform: scale(1.08); }
-.task-pick .agent-face { transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1); }
-.task-starter { transition: border-color 0.2s, color 0.2s, transform 0.2s; }
-.task-starter:hover { transform: translateY(-1px); }
-.task-starters > svg { animation: task-hint 2.4s ease-in-out infinite; color: var(--primary); }
 .crew-grid > *, .crew-chips > * { animation: task-in 0.4s ease-out both; }
 .crew-grid > :nth-child(2), .crew-chips > :nth-child(2) { animation-delay: 40ms; }
 .crew-grid > :nth-child(3), .crew-chips > :nth-child(3) { animation-delay: 80ms; }
 .crew-grid > :nth-child(4), .crew-chips > :nth-child(4) { animation-delay: 120ms; }
 .crew-grid > :nth-child(n+5), .crew-chips > :nth-child(n+5) { animation-delay: 160ms; }
-.crew-tile { transition: border-color 0.2s, transform 0.25s, box-shadow 0.25s; }
-.crew-tile:hover { transform: translateY(-2px); box-shadow: 0 10px 24px -14px rgba(0, 0, 0, 0.6); border-color: var(--border-strong); }
-.crew-tile .agent-face { transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); }
-.crew-tile:hover .agent-face { transform: rotate(-6deg) scale(1.06); }
 .crew-main svg { transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); }
 .crew-main:hover svg { transform: translateY(-2px) rotate(-10deg); }
-.crew-chip:active, .crew-tile .btn:active { transform: scale(0.95); }
+.crew-chip:active { transform: scale(0.95); }
 @media (prefers-reduced-motion: reduce) {
-  .task-pick, .crew-grid > *, .crew-chips > *, .task-starters > svg, .task-pick:active { animation: none; }
-  .task-pick-check, .task-pick .agent-face, .crew-tile, .crew-tile .agent-face, .crew-main svg, .task-starter { transition: none; }
-  .crew-tile:hover, .task-starter:hover { transform: none; }
-  .crew-tile:hover .agent-face, .crew-main:hover svg { transform: none; }
+  .crew-grid > *, .crew-chips > * { animation: none; }
+  .crew-main svg { transition: none; }
+  .crew-main:hover svg { transform: none; }
 }
 .task-level { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-3); animation: fade 0.25s ease-out; }
-/* 选助手：主 Agent 那一格，和还没指定主 Agent 时的引导 */
-.task-pick.lead { border-color: color-mix(in srgb, var(--warn) 40%, var(--border)); }
-.task-pick.lead.on { border-color: var(--primary); }
-.task-pick-crown { color: var(--warn); margin-right: 4px; vertical-align: -1px; }
+/* 还没指定主 Agent 时的引导 */
 .lead-setup-head { display: flex; align-items: flex-start; gap: 12px; }
 .lead-setup-head > svg { color: var(--warn); flex: none; margin-top: 2px; }
 .lead-setup-head > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
@@ -513,52 +492,6 @@
 .lead-other-go { color: var(--muted); transition: transform 0.18s ease; }
 .lead-other:hover .lead-other-go { transform: translateX(2px); }
 @media (prefers-reduced-motion: reduce) { .lead-other-go { transition: none; } }
-/* 选助手时的卡片：头像带一圈助手自己的颜色和状态点，悬停时浮起来，选中时头像弹一下、底色带一点它的颜色 */
-.task-picks { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
-.task-pick { --c: var(--primary); gap: 12px; padding: 10px 34px 10px 12px; border-radius: 14px; overflow: hidden; isolation: isolate;
-  background: linear-gradient(120deg, color-mix(in srgb, var(--c) 9%, transparent), transparent 55%);
-  transition: border-color 0.2s, box-shadow 0.25s, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s; }
-.task-pick::before { content: ""; position: absolute; z-index: -1; left: -30px; top: 50%; width: 90px; height: 90px; margin-top: -45px; border-radius: 50%; background: var(--c); opacity: 0.1; filter: blur(22px); transition: opacity 0.25s, transform 0.35s; }
-.task-pick:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--c) 45%, var(--border)); background: linear-gradient(120deg, color-mix(in srgb, var(--c) 14%, transparent), transparent 60%); box-shadow: 0 10px 24px -14px var(--c); }
-.task-pick:hover::before { opacity: 0.2; transform: scale(1.25); }
-.task-pick.on { background: linear-gradient(120deg, color-mix(in srgb, var(--c) 16%, transparent), var(--accent-soft) 70%); box-shadow: 0 0 0 1px var(--primary) inset, 0 10px 24px -16px var(--primary); }
-.task-pick.off { opacity: 0.55; }
-.tp-ava { position: relative; flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: color-mix(in srgb, var(--c) 14%, transparent); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--c) 55%, transparent); transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s; }
-.task-pick .tp-ava .agent-face, .task-pick .tp-ava .agent-face.sm { width: 28px; height: 28px; font-size: 13px; }
-.task-pick:hover .tp-ava { transform: rotate(-8deg) scale(1.06); }
-.task-pick.on .tp-ava { transform: scale(1.08); box-shadow: 0 0 0 2px var(--c), 0 0 14px -2px var(--c); }
-.task-pick.on .agent-face { transform: none; }
-.tp-dot { position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 2px var(--surface-solid, var(--surface)); }
-.tp-dot.off { background: var(--text-3); }
-.tp-dot.busy { background: var(--primary); animation: tp-pulse 1.2s ease-in-out infinite; }
-.task-pick.busy .tp-ava::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 1.5px solid transparent; border-top-color: var(--c); border-right-color: color-mix(in srgb, var(--c) 40%, transparent); animation: tp-spin 1.1s linear infinite; }
-.task-pick-name { display: flex; align-items: center; gap: 6px; overflow: visible; }
-.tp-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tp-role { flex: none; display: inline-flex; align-items: center; gap: 3px; height: 17px; padding: 0 6px; border-radius: 999px; font-size: 10.5px; font-weight: 500; color: var(--text-2); background: color-mix(in srgb, var(--text) 8%, transparent); }
-.tp-role.dev { color: var(--accent); background: var(--accent-soft); }
-.tp-role.box { padding: 0 4px; }
-.tp-working { display: inline-flex; align-items: center; gap: 5px; color: var(--primary); }
-.task-pick.lead { border-color: color-mix(in srgb, var(--warn) 45%, var(--border)); }
-.task-pick.lead .task-pick-crown { margin-right: 0; flex: none; animation: tp-bob 2.4s ease-in-out infinite; transform-origin: 50% 90%; }
-.task-pick.lead::after { content: ""; position: absolute; z-index: -1; inset: 0; background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--warn) 16%, transparent) 50%, transparent 70%); background-size: 250% 100%; animation: task-sweep 4.5s linear infinite; pointer-events: none; }
-@keyframes tp-pulse { 0%, 100% { box-shadow: 0 0 0 2px var(--surface-solid, var(--surface)), 0 0 0 2px color-mix(in srgb, var(--primary) 60%, transparent); } 50% { box-shadow: 0 0 0 2px var(--surface-solid, var(--surface)), 0 0 0 6px transparent; } }
-@keyframes tp-spin { to { transform: rotate(360deg); } }
-@keyframes tp-bob { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-1.5px) rotate(-8deg); } }
-@media (max-width: 760px) {
-  .task-picks { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .task-pick { padding: 8px 26px 8px 8px; gap: 8px; border-radius: 12px; }
-  /* 只有一个助手时占满一行，名字不截断。 */
-  .task-pick:only-child { grid-column: 1 / -1; padding-right: 34px; }
-  .tp-ava { width: 30px; height: 30px; }
-  .task-pick .tp-ava .agent-face, .task-pick .tp-ava .agent-face.sm { width: 22px; height: 22px; font-size: 11px; }
-  .task-pick-check { right: 6px; }
-  .tp-role { display: none; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .tp-dot.busy, .task-pick.busy .tp-ava::after, .task-pick.lead .task-pick-crown, .task-pick.lead::after { animation: none; }
-  .task-pick, .tp-ava, .task-pick::before { transition: none; }
-  .task-pick:hover, .task-pick:hover .tp-ava { transform: none; }
-}
 
 /* 给别的应用开启 Agent 接口服务（/link/agent） */
 .link-page { max-width: 640px; }
@@ -586,9 +519,6 @@
 .host-switch-search input { flex: 1; min-width: 0; border: 0; background: none; outline: none; color: var(--text); font: inherit; font-size: 13px; }
 .host-switch-search input::placeholder { color: var(--text-3); }
 .host-switch-off { flex: none; font-size: 12px; color: var(--crit); }
-.host-step { display: inline-flex; gap: 2px; margin-left: -6px; }
-.host-step .btn { width: 28px; height: 28px; padding: 0; color: var(--text-3); }
-.host-step .btn:hover { color: var(--text); }
 @media (max-width: 760px) {
   .host-switch { max-width: calc(100vw - 150px); height: 32px; }
   .host-switch-pop .listbox-item { min-height: 42px; }
@@ -632,11 +562,9 @@
 .bak-brief:hover { text-decoration: underline; }
 .bak-from { color: var(--text-2); font-size: 12px; overflow-wrap: anywhere; }
 
-/* ---------- Agent 协作：智能体 ---------- */
+/* ---------- 助手：智能体 ---------- */
 .agent-face-bot { flex: none; }
-.task-pick .tp-ava .bot-face { width: 27px; height: 27px; }
 .crew-log-row .bot-face { width: 20px; height: 20px; }
-.crew-chip.solid { border-style: solid; text-decoration: none; }
 
 /* 还没建过智能体时的说明 */
 .bot-empty { display: flex; align-items: center; gap: 20px; }
@@ -646,25 +574,14 @@
 .bot-empty b { font-size: 14.5px; }
 .bot-empty .muted { font-size: 13px; line-height: 1.6; }
 
-/* 智能体的卡片：上半块点开就聊，下面一行是设定和删除 */
-.bot-tile { padding: 0; gap: 0; overflow: hidden; }
-.bot-tile-main { display: flex; flex-direction: column; gap: 10px; flex: 1; min-width: 0; padding: 14px 14px 12px; border: 0; background: none; transition: background-color 0.2s; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.bot-tile-main:enabled:hover { background: color-mix(in srgb, var(--c) 10%, transparent); }
-.bot-tile-main:disabled { cursor: default; }
-.bot-tile .crew-tile-id, .bot-tile .crew-tile-id > span { display: block; }
-.bot-tile .crew-tile-where svg { vertical-align: -1px; }
-.bot-tile .crew-tile-foot { margin: 0; padding: 8px 10px 8px 14px; min-height: 47px; }
-.bot-model { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
-.bot-tile .crew-tile-foot .row { flex: none; }
-.bot-bad { display: flex; gap: 7px; padding: 0 14px 12px; font-size: 12.5px; line-height: 1.5; color: var(--warn); }
-.bot-bad svg { flex: none; margin-top: 3px; }
-.bot-bad i { display: block; font-style: normal; color: var(--text-2); overflow-wrap: anywhere; }
-
 /* 新建和设定：左边挑头像，右边填内容 */
 .bot-ed { display: grid; grid-template-columns: 264px minmax(0, 640px); gap: 16px; justify-content: center; align-items: start; width: 100%; }
-.bot-ed-head { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.bot-ed-head { position: sticky; top: 0; z-index: 4; grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; min-width: 0; margin: -6px 0 0; padding: 6px 0; }
+/* 滑动时内容从标题下面过：盖住标题这一行和它上面的留白，下沿慢慢淡出 */
+.bot-ed-head::before { content: ""; position: absolute; z-index: -1; inset: -32px -12px -6px; background: linear-gradient(var(--bg) 84%, transparent); pointer-events: none; }
+.bot-ed-head > .btn { flex: none; }
+.bot-ed-head > .btn.primary { margin-left: auto; }
 .bot-ed-head h2 { margin: 0; font-size: 18px; font-weight: 650; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bot-back { margin-left: -8px; }
 .bot-look { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 22px 18px 14px; }
 .bot-stage { display: grid; place-items: center; width: 100%; height: 150px; }
 .bot-stage .bot-face { cursor: pointer; }
@@ -674,10 +591,12 @@
 .bot-colors { grid-template-columns: repeat(5, 1fr); gap: 2px; padding: 0 12px; }
 .bot-colors button { height: 30px; border-radius: 50%; }
 .bot-shapes button:hover { background: var(--hover); }
-.bot-shapes button.on { border-color: var(--primary); background: var(--accent-soft); }
+.bot-shapes button.on { border-color: var(--solid); background: color-mix(in srgb, var(--text) 6%, transparent); }
 .bot-colors i { width: 18px; height: 18px; border-radius: 50%; transition: box-shadow 0.15s, transform 0.15s; }
 .bot-colors button:hover i { transform: scale(1.12); }
-.bot-colors button.on i { box-shadow: 0 0 0 2px var(--surface-solid), 0 0 0 4px var(--primary); }
+.bot-colors button.on i { box-shadow: 0 0 0 2px var(--surface-solid), 0 0 0 4px var(--solid); }
+.bot-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.bot-dress { display: none; }
 .bot-form { display: flex; flex-direction: column; gap: 18px; padding: 20px; min-width: 0; }
 .bot-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; font-size: 12.5px; color: var(--text-2); font-weight: 540; }
 #bot-persona { min-height: 176px; line-height: 1.7; resize: vertical; }
@@ -685,7 +604,7 @@
 .bot-more.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .bot-tune .chat-tune { width: 100%; height: 38px; justify-content: space-between; padding: 0 12px; border: 1px solid var(--border); border-radius: 9px; font-size: 13px; }
 .bot-tune .chat-tune:hover, .bot-tune .chat-tune.open { border-color: var(--border-strong); }
-.bot-foot { display: flex; align-items: center; gap: 8px; padding-top: 2px; }
+.bot-foot { padding-top: 2px; }
 .bot-foot .btn.ghost.danger { border-color: transparent; margin-left: -8px; }
 .bot-err { display: block; margin-top: 4px; color: var(--text-2); overflow-wrap: anywhere; }
 .bot-none { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; min-height: min(460px, 60vh); text-align: center; }
@@ -696,21 +615,25 @@
 @keyframes bot-bar { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
 @media (max-width: 760px) {
   .bot-ed { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .bot-look { display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: center; gap: 8px 14px; padding: 14px; }
-  .bot-stage { width: 92px; height: 92px; grid-row: 1 / 3; }
-  .bot-stage .bot-face { width: 84px; height: 84px; }
+  .bot-look:not(.bot-dressing) { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center; gap: 2px 14px; padding: 12px 14px; }
+  .bot-look:not(.bot-dressing) .bot-stage { width: 76px; height: 76px; grid-row: 1 / 3; }
+  .bot-look:not(.bot-dressing) .bot-face { width: 68px; height: 68px; }
+  .bot-look:not(.bot-dressing) :is(.bot-shapes, .bot-colors) { display: none; }
   .bot-look-name { text-align: left; align-self: end; }
-  .bot-dice { grid-area: 2 / 2; justify-self: start; align-self: start; margin-left: -10px; }
-  .bot-shapes { grid-area: 3 / 1 / auto / -1; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+  .bot-acts { justify-content: flex-start; align-self: start; margin-left: -10px; }
+  .bot-dress { display: inline-flex; }
+  .bot-dressing { padding: 0; }
+  .bot-dressing .bot-stage { height: 112px; }
+  .bot-shapes { grid-template-columns: repeat(6, 1fr); gap: 4px; }
   .bot-shapes button { height: 50px; }
-  .bot-colors { grid-area: 4 / 1 / auto / -1; grid-template-columns: repeat(10, 1fr); padding: 0; }
+  .bot-colors { grid-template-columns: repeat(10, 1fr); padding: 0; }
   .bot-colors button { height: 36px; }
   .bot-colors i { width: 22px; height: 22px; }
+  #bot-persona { min-height: 148px; field-sizing: content; max-height: 60vh; }
   .bot-form { padding: 14px; gap: 16px; }
   .bot-more.two { grid-template-columns: 1fr; }
   .bot-empty { flex-direction: column; text-align: center; gap: 14px; }
   .bot-empty .btn { width: 100%; justify-content: center; }
-  .task-pick .tp-ava .bot-face { width: 22px; height: 22px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .bot-bar i { animation: none; }

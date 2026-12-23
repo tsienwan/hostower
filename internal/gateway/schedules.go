@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/tsienwan/hostower/internal/auth"
@@ -65,9 +67,16 @@ func (s *Server) scheduleTick(ctx context.Context, last, now time.Time) int {
 			if !sp.Match(m.In(loc)) {
 				continue
 			}
+			task, bot := s.botTaskOf(sc.ID)
+			if bot && s.botGone(task) {
+				break // 智能体已经删掉了
+			}
 			fired++
-			if _, err := s.Kernel.SubmitScheduled(ctx, scheduleActor(sc.Schedule), sc.ID); err != nil {
+			req, err := s.Kernel.SubmitScheduled(ctx, scheduleActor(sc.Schedule), sc.ID)
+			if err != nil {
 				s.Log.Warn("定时任务没有提交成", "schedule", sc.Name, "err", err)
+			} else if bot {
+				s.botTaskRan(task, req)
 			}
 			break
 		}
@@ -80,6 +89,23 @@ type scheduleItem struct {
 	kernel.ScheduleView
 	Runs    []kernel.ScheduleRun `json:"runs"`
 	Failing int                  `json:"failing,omitempty"`
+	// Bot 非空表示这是一个智能体的定时工作（bottasks.go），在和它的会话里改。
+	Bot *scheduleBot `json:"bot,omitempty"`
+}
+
+type scheduleBot struct {
+	Host    string `json:"host"`
+	Profile string `json:"profile"`
+	Name    string `json:"name,omitempty"` // 智能体现在的名字
+	Task    string `json:"task"`
+	Gone    bool   `json:"gone,omitempty"` // 智能体已经删掉了，到点不再运行
+}
+
+func itemOf(v kernel.ScheduleView, runs []kernel.ScheduleRun) scheduleItem {
+	if runs == nil {
+		runs = []kernel.ScheduleRun{}
+	}
+	return scheduleItem{ScheduleView: v, Runs: runs, Failing: failingRuns(runs)}
 }
 
 func (s *Server) listSchedules(w http.ResponseWriter, r *http.Request) {
@@ -88,11 +114,19 @@ func (s *Server) listSchedules(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, "读取失败")
 		return
 	}
+	bound, err := s.botTaskRows()
+	if err != nil {
+		writeErr(w, 500, "读取失败")
+		return
+	}
 	out := []scheduleItem{}
 	for _, v := range s.Kernel.Schedules() {
-		it := scheduleItem{ScheduleView: v, Runs: runs[v.ID], Failing: failingRuns(runs[v.ID])}
-		if it.Runs == nil {
-			it.Runs = []kernel.ScheduleRun{}
+		it := itemOf(v, runs[v.ID])
+		if b, ok := bound[v.ID]; ok {
+			it.Bot = &scheduleBot{Host: b.host, Profile: b.profile, Task: b.task, Gone: s.botGone(b)}
+			if c, err := s.crewCard(b.host, "hermes", b.profile); err == nil && c != nil {
+				it.Bot.Name = c.Name
+			}
 		}
 		out = append(out, it)
 	}
@@ -119,10 +153,18 @@ func (s *Server) runSchedule(w http.ResponseWriter, r *http.Request) {
 	if !ownerOnly(w, r) {
 		return
 	}
+	task, bot := s.botTaskOf(r.PathValue("id"))
+	if bot && s.botGone(task) {
+		writeErr(w, 409, "这个智能体已经删掉了")
+		return
+	}
 	req, err := s.Kernel.SubmitScheduleNow(r.Context(), actor(sessionOf(r)), r.PathValue("id"))
 	if err != nil {
 		fail(w, err)
 		return
+	}
+	if bot {
+		s.botTaskRan(task, req)
 	}
 	writeJSON(w, 200, map[string]any{"request": req})
 }
@@ -148,6 +190,15 @@ func (s *Server) saveSchedule(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) {
 		return
 	}
+	if _, bot := s.botTaskOf(r.PathValue("id")); bot {
+		// 停用、启用和改时间可以，命令和主机要到和它的会话里改。
+		for _, v := range s.Kernel.Schedules() {
+			if v.ID == r.PathValue("id") && (strings.TrimSpace(in.Command) != v.Command || !slices.Equal(in.Hosts, v.Hosts)) {
+				writeErr(w, 400, "这是智能体的定时工作，到和它的会话里改")
+				return
+			}
+		}
+	}
 	sess := sessionOf(r)
 	verified := s.Auth.Verified(sess)
 	v, err := s.Kernel.SaveSchedule(r.Context(), actor(sess), kernel.ScheduleInput{
@@ -172,6 +223,7 @@ func (s *Server) deleteSchedule(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
+	s.unbindBotTask(r.PathValue("id"))
 	writeJSON(w, 200, map[string]any{"ok": true})
 }
 

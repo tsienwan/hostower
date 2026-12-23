@@ -669,10 +669,11 @@ func (s *Server) agentModelsRead(w http.ResponseWriter, r *http.Request) {
 	type group struct {
 		kind  string
 		boxed bool
+		n     int // 同一台主机上的第几个容器：一个请求里每台主机只有一条命令
 	}
 	var order []group
 	plans, who := map[group][]plannedTarget{}, map[group][]chatPeer{}
-	asked := map[string]bool{}
+	asked, nth := map[string]bool{}, map[string]int{}
 	for _, p := range in.Peers {
 		// 同一个 Hermes 里的几个智能体用的是同一份清单，读一次就够。
 		if k := p.Host + "/" + p.Kind + "/" + p.Container; asked[k] {
@@ -692,7 +693,12 @@ func (s *Server) agentModelsRead(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, 400, err.Error())
 			return
 		}
-		g := group{p.Kind, p.Container != ""}
+		g := group{p.Kind, p.Container != "", 0}
+		if g.boxed {
+			at := p.Host + "/" + p.Kind
+			g.n = nth[at]
+			nth[at]++
+		}
 		if _, ok := plans[g]; !ok {
 			order = append(order, g)
 		}

@@ -112,8 +112,10 @@ type Server struct {
 	promLimiter *limiter
 	// linkLimiter 按会话令牌限速。
 	linkLimiter *limiter
-	link        linkCrew
-	bot         *chatBot
+	// linkBotLimiter 按会话令牌限制一小时能新建几个智能体。
+	linkBotLimiter *limiter
+	link           linkCrew
+	bot            *chatBot
 	// 应用市场：内置目录，以及查 npm 最新版本（检测命令行工具的更新）。
 	apps        *apps.Catalog
 	appRegistry *apps.Registry
@@ -139,7 +141,7 @@ func New(o Options) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Server{Options: o, origin: auth.Origin(u), secure: u.Scheme == "https", limiter: newLimiter(20, time.Minute), mcpLimiter: newLimiter(mcpPerMinute, time.Minute), promLimiter: newLimiter(promPerMinute, time.Minute), linkLimiter: newLimiter(linkPerMinute, time.Minute)}
+	s := &Server{Options: o, origin: auth.Origin(u), secure: u.Scheme == "https", limiter: newLimiter(20, time.Minute), mcpLimiter: newLimiter(mcpPerMinute, time.Minute), promLimiter: newLimiter(promPerMinute, time.Minute), linkLimiter: newLimiter(linkPerMinute, time.Minute), linkBotLimiter: newLimiter(linkBotsPerHour, time.Hour)}
 	s.origins = map[string]bool{s.origin: true}
 	for _, a := range o.AltOrigins {
 		s.origins[a] = true
@@ -289,7 +291,11 @@ func (s *Server) Handler() http.Handler {
 	priv("GET /api/v1/agents/chats", s.agentChatList)
 	priv("POST /api/v1/agents/chats", s.agentChatSend)
 	priv("GET /api/v1/agents/chats/{id}", s.agentChatGet)
+	priv("GET /api/v1/agents/chats/search", s.agentChatFind)
+	priv("PUT /api/v1/agents/chats/{id}/title", s.agentChatTitle)
 	priv("DELETE /api/v1/agents/chats/{id}", s.agentChatDelete)
+	priv("PUT /api/v1/agents/groups", s.agentGroupName)
+	priv("GET /api/v1/agents/library", s.agentLibrary)
 	priv("GET /api/v1/agents/chats/{id}/file", s.agentChatFile)
 	priv("GET /api/v1/agents/models", s.agentModels)
 	priv("POST /api/v1/agents/models", s.agentModelsRead)
@@ -300,6 +306,11 @@ func (s *Server) Handler() http.Handler {
 	priv("POST /api/v1/crew/bots", s.botCreate)
 	priv("PUT /api/v1/crew/bots/{host}/{profile}", s.botUpdate)
 	priv("DELETE /api/v1/crew/bots/{host}/{profile}", s.botDelete)
+	priv("GET /api/v1/crew/bots/{host}/{profile}/memory", s.botMemory)
+	priv("GET /api/v1/crew/bots/{host}/{profile}/tasks", s.botTaskList)
+	priv("POST /api/v1/crew/bots/{host}/{profile}/tasks", s.botTaskSave)
+	priv("PUT /api/v1/crew/bots/{host}/{profile}/tasks/{id}", s.botTaskSave)
+	priv("DELETE /api/v1/crew/bots/{host}/{profile}/tasks/{id}", s.botTaskDelete)
 	priv("GET /api/v1/crew/memory", s.crewMemory)
 	priv("GET /api/v1/files/collect", s.fileCollect)
 	priv("GET /api/v1/files/collect/download", s.fileCollectDownload)
@@ -430,15 +441,21 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /mcp", s.apiMCP(s.mcpNoStream))
 	mux.Handle("DELETE /mcp", s.apiMCP(s.mcpNoStream))
 
-	// 会话入口：所有者自己的另一个应用用会话令牌接进“Agent 协作”的会话，见 chatlink.go。
+	// 会话入口：所有者自己的另一个应用用会话令牌接进“助手”的会话，见 chatlink.go。
 	priv("GET /api/v1/chat-tokens", s.chatTokens)
 	priv("POST /api/v1/chat-tokens", s.chatTokenCreate)
 	priv("DELETE /api/v1/chat-tokens/{id}", s.chatTokenRevoke)
 	mux.Handle("GET /chatlink/v1/agents", s.apiLink(s.linkAgents))
 	mux.Handle("GET /chatlink/v1/models", s.apiLink(s.linkModels))
+	mux.Handle("POST /chatlink/v1/bots", s.apiLink(s.linkBotCreate))
+	mux.Handle("GET /chatlink/v1/bots/{host}/{profile}", s.apiLink(s.linkBotGet))
 	mux.Handle("GET /chatlink/v1/chats", s.apiLink(s.linkChats))
 	mux.Handle("POST /chatlink/v1/chats", s.apiLink(s.linkSend))
+	mux.Handle("GET /chatlink/v1/chats/search", s.apiLink(s.agentChatFind))
+	mux.Handle("GET /chatlink/v1/library", s.apiLink(s.agentLibrary))
 	mux.Handle("GET /chatlink/v1/chats/{id}", s.apiLink(s.linkChat))
+	mux.Handle("PUT /chatlink/v1/chats/{id}/title", s.apiLink(s.linkTitle))
+	mux.Handle("PUT /chatlink/v1/groups", s.apiLink(s.agentGroupName))
 	mux.Handle("POST /chatlink/v1/chats/{id}/stop", s.apiLink(s.linkStop))
 	mux.Handle("GET /chatlink/v1/chats/{id}/file", s.apiLink(s.agentChatFile))
 

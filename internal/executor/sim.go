@@ -465,6 +465,11 @@ func (s *Sim) canned(h inventory.Host, sh *simHost, command string) ([]string, i
 		return out, 0
 	case simBotCommand(cmd) != nil:
 		return simBotCommand(cmd), 0
+	case strings.HasPrefix(cmd, "dmesg"):
+		// 普通账号读不了内核日志：看得到页面上“权限不够”的说明和加 sudo 重试的按钮。
+		return []string{"dmesg: read kernel buffer failed: Operation not permitted"}, 1
+	case strings.HasPrefix(cmd, "sudo -n dmesg"):
+		return []string{"[二 12月 23 08:12:04 2025] EXT4-fs (sda1): warning: mounting unchecked fs, running e2fsck is recommended"}, 0
 	case simAgentModels(cmd) != nil:
 		return simAgentModels(cmd), 0
 	case simAgentRun(cmd) && (strings.Contains(cmd, `PATH="$HOME/.local/bin:$PATH" `) || strings.Contains(cmd, "docker exec ")):
@@ -951,6 +956,8 @@ func simAgentAnswer(host, cmd string, seed float64, files map[string][]byte) []s
 	out := simAskFiles(ask, files)
 	switch {
 	case out != nil:
+	case simTeammate(cmd, ask) != nil:
+		out = []string{simTeamAnswer(simTeammate(cmd, ask)[0], zh)}
 	case simBotChatRe.MatchString(cmd):
 		_, _, a := simBotAnswer(zh)
 		out = []string{a}
@@ -970,7 +977,7 @@ func simAgentAnswer(host, cmd string, seed float64, files map[string][]byte) []s
 			"",
 			"Clean up the hosts above 85% disk use first, then look at the rest.",
 		}
-	case strings.Contains(cmd, "我现在说：\n") && zh:
+	case strings.Contains(cmd, "之前的对话，请接着往下聊") && zh:
 		out = []string{
 			"可以。`/var/log` 里 30 天以前的日志一共 3.2 GB，删掉以后 `/var` 会降到 61%：",
 			"",
@@ -980,7 +987,7 @@ func simAgentAnswer(host, cmd string, seed float64, files map[string][]byte) []s
 			"",
 			"我只有只读权限，没有执行。要我来做的话，把权限改成“可改文件”再说一声。",
 		}
-	case strings.Contains(cmd, "我现在说：\n"):
+	case strings.Contains(cmd, "之前的对话，请接着往下聊"):
 		out = []string{
 			"Yes. Logs older than 30 days in `/var/log` add up to 3.2 GB; removing them brings `/var` down to 61%:",
 			"",
@@ -1050,6 +1057,12 @@ func simAgentEvents(cmd string, zh bool, answer string) []string {
 		use := func(id, name string, in m, out string, ms int) []string {
 			return []string{j(m{"type": "tool_use", "name": name, "tool_call_id": id, "input": in}),
 				j(m{"type": "tool_result", "name": name, "tool_call_id": id, "output": j(m{"output": out}), "duration_ms": ms, "is_error": false})}
+		}
+		if mate := simTeammate(cmd, cmd[max(0, strings.LastIndex(cmd, "我现在说：\n")):]); mate != nil {
+			ev := append([]string{j(m{"type": "system", "subtype": "init"}), j(m{"type": "text", "text": say("这个她更拿手，我去问一声。", "That's their area. Let me ask.")})},
+				use("a", "terminal", m{"command": simTeamCommand(mate[1], zh), "timeout": 600}, simTeamReply(zh), 6400)...)
+			return append(ev, j(m{"type": "result", "exit_code": 0, "text": answer}), "session_id: 20260110_093000_1a2b3c",
+				j(m{"type": "reasoning", "ids": []string{"a"}, "text": say("这件事队友更清楚，把背景带上，让对方给一份能直接用的。", "A teammate knows this better. I'll pass on the context and ask for something ready to use.")}))
 		}
 		if simBotChatRe.MatchString(cmd) {
 			note, think, _ := simBotAnswer(zh)

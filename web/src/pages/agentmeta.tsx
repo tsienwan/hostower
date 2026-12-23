@@ -1,4 +1,4 @@
-// 各种 AI 编程助手的元数据和头像，Agent 协作页和助手团队共用。
+// 各种 AI 编程助手的元数据和头像，助手页和助手团队共用。
 import { createContext, useContext } from "react";
 
 export type AgentID = "claude" | "codex" | "agy" | "dsh" | "openclaw" | "hermes";
@@ -15,13 +15,14 @@ export const agents: { id: AgentID; title: string; app?: string; docker?: string
 /** 应用名 → 目录里的官方图标（data: 地址）。目录还没取到时是空的，头像先显示字母。 */
 export const Logos = createContext<Record<string, string>>({});
 
-/** 助手的头像：白底上放官方图标；目录里没有图标的退回彩色底加字母。 */
-export function AgentFace({ id, size }: { id: AgentID; size?: "sm" | "xs" }) {
+/** 助手的头像：白底上放官方图标；目录里没有图标的退回彩色底加字母。px 直接给边长（像素）。 */
+export function AgentFace({ id, size, px }: { id: AgentID; size?: "sm" | "xs"; px?: number }) {
   const logos = useContext(Logos);
   const a = agents.find((g) => g.id === id)!;
   const cls = "agent-face" + (size ? " " + size : "");
   const logo = a.app ? logos[a.app] : undefined;
-  if (logo) return <span className={cls + " logo"} aria-hidden="true"><img src={logo} alt="" /></span>;
-  return <span className={cls} style={{ background: a.color }} aria-hidden="true">{a.letter}</span>;
+  const box = px ? { width: px, height: px, margin: 0, fontSize: px * 0.46 } : undefined;
+  if (logo) return <span className={cls + " logo"} style={box} aria-hidden="true"><img src={logo} alt="" /></span>;
+  return <span className={cls} style={{ background: a.color, ...box }} aria-hidden="true">{a.letter}</span>;
 }
 

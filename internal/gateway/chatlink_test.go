@@ -115,7 +115,7 @@ func TestChatLinkAuth(t *testing.T) {
 			t.Errorf("%s：%d", name, w.Code)
 		}
 	}
-	if w := link(s, tok, "GET", "/chatlink/v1/chats", nil); w.Code != 200 || w.Body.String() != `{"chats":[]}`+"\n" {
+	if w := link(s, tok, "GET", "/chatlink/v1/chats", nil); w.Code != 200 || w.Body.String() != `{"chats":[],"groups":{}}`+"\n" {
 		t.Fatalf("会话令牌：%d %s", w.Code, w.Body)
 	}
 	// 会话令牌进不了别的地方。
@@ -237,6 +237,23 @@ func TestChatLinkTalk(t *testing.T) {
 	w = link(s, tok, "POST", "/chatlink/v1/chats/"+c.ID+"/stop", nil)
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"cancelled"`) {
 		t.Fatalf("停止：%d %s", w.Code, w.Body)
+	}
+	// 能给自己的会话和群改名，和网页上是同一个名字；别人的会话改不了。
+	if w := link(s, tok, "PUT", "/chatlink/v1/chats/"+c.ID+"/title", map[string]any{"title": " 看看  磁盘 "}); w.Code != 200 || w.Body.String() != `{"title":"看看 磁盘"}`+"\n" || chatRead(t, s, c.ID).Title != "看看 磁盘" {
+		t.Fatalf("改会话名：%d %s", w.Code, w.Body)
+	}
+	other := agentChat{V: 1, ID: "ch-00000000000000fe", Title: "别人的", Peers: peers("web-1/claude"), Turns: []chatTurn{}}
+	if err := s.chatSave("u2", &other); err != nil {
+		t.Fatal(err)
+	}
+	if w := link(s, tok, "PUT", "/chatlink/v1/chats/"+other.ID+"/title", map[string]any{"title": "x"}); w.Code != 404 {
+		t.Fatalf("别人的会话应 404：%d", w.Code)
+	}
+	if w := link(s, tok, "PUT", "/chatlink/v1/groups", map[string]any{"name": "巡检组", "peers": []map[string]string{{"host": "web-1", "kind": "codex"}, {"host": "web-1", "kind": "claude"}}}); w.Code != 200 {
+		t.Fatalf("改群名：%d %s", w.Code, w.Body)
+	}
+	if w := link(s, tok, "GET", "/chatlink/v1/chats", nil); !strings.Contains(w.Body.String(), `"groups":{"web-1/claude+web-1/codex":"巡检组"}`) {
+		t.Fatalf("列表里的群名：%s", w.Body)
 	}
 	// 列表里还是一个会话。
 	if w := link(s, tok, "GET", "/chatlink/v1/chats", nil); strings.Count(w.Body.String(), `"id"`) != 1 {

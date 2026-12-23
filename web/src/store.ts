@@ -14,9 +14,11 @@ interface State {
   paused: boolean;
   live: boolean;
   toasts: Toast[];
+  /** 会话在别处有了变化（智能体的定时工作到点自己开始了）：会话页看到它变了就重新取。 */
+  chatsAt: number;
 }
 
-let state: State = { boot: null, hosts: [], groups: [], hostsLoaded: false, requests: [], paused: false, live: false, toasts: [] };
+let state: State = { boot: null, hosts: [], groups: [], hostsLoaded: false, requests: [], paused: false, live: false, toasts: [], chatsAt: 0 };
 const listeners = new Set<() => void>();
 
 function set(patch: Partial<State>) {
@@ -232,7 +234,8 @@ export function connect() {
       }
       case "system": {
         // 系统事件不止“暂停”一种（档位、定时任务变了也会推）：只有带着 paused 的才改暂停状态。
-        const d = ev.data as { paused?: boolean; maintenance?: boolean };
+        const d = ev.data as { paused?: boolean; maintenance?: boolean; chats?: boolean };
+        if (d.chats) set({ chatsAt: Date.now() });
         if (d.maintenance) refreshHosts().catch(() => {});
         if (typeof d.paused === "boolean") set({ paused: d.paused });
         break;

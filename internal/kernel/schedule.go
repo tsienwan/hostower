@@ -58,6 +58,8 @@ type Schedule struct {
 	// TimeoutSec 是命令自己的超时（秒）；0 表示用默认的。
 	TimeoutSec int  `json:"timeoutSec,omitempty"`
 	Enabled    bool `json:"enabled"`
+	// Source 是触发出来的请求的来源标记（Request.Snippet），只用于留痕和显示。
+	Source string `json:"source,omitempty"`
 
 	CreatedBy string            `json:"createdBy"`
 	CreatedAt time.Time         `json:"createdAt"`
@@ -95,6 +97,8 @@ type ScheduleInput struct {
 	// TimeoutSec 是命令自己的超时（秒）；0 表示用默认的，最长 MaxStepTimeout。
 	TimeoutSec int
 	Enabled    bool
+	// Source 是来源标记；空表示不改。
+	Source string
 }
 
 func (k *Kernel) checkScheduleActor(by Actor) error {
@@ -145,7 +149,7 @@ func (s *Schedule) commandSpec() CommandSpec {
 	for _, h := range s.Hosts {
 		cmds[h] = s.Command
 	}
-	return CommandSpec{Hosts: s.Hosts, Commands: cmds, Intent: "定时任务：" + s.Name, Timeout: time.Duration(s.TimeoutSec) * time.Second}
+	return CommandSpec{Hosts: s.Hosts, Commands: cmds, Intent: "定时任务：" + s.Name, Snippet: s.Source, Timeout: time.Duration(s.TimeoutSec) * time.Second}
 }
 
 // requestDigest 是这个任务提交出去的请求的摘要（和 submitCommand 里算的是同一个）。
@@ -273,6 +277,9 @@ func (k *Kernel) SaveSchedule(ctx context.Context, by Actor, in ScheduleInput, p
 		next.ID = "sc_" + strings.TrimPrefix(newID(), "rq_")
 	}
 	next.Name, next.Cron, next.TZ, next.Hosts, next.Command, next.TimeoutSec, next.Enabled, next.UpdatedAt = in.Name, in.Cron, in.TZ, hosts, in.Command, in.TimeoutSec, in.Enabled, now
+	if in.Source != "" {
+		next.Source = in.Source
+	}
 	d := scheduleDigest(next.Cron, next.TZ, next.requestDigest())
 	cleared := next.Approved != nil && next.Approved.Digest != d
 	if cleared {

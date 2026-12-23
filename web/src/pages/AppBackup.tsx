@@ -5,6 +5,7 @@ import { api, type AppBackupBody, type AppBackupCheck, type AppBackupItem, type 
 import { askConfirm } from "../dialogs";
 import { fail, toast, useStore } from "../store";
 import { Select, Stepper } from "../controls";
+import { TimeField } from "../datefield";
 import { Modal, bytes, stamp } from "../ui";
 import { VerifyCancelled, withVerify } from "../verify";
 import { afterSubmit } from "../quick";
@@ -178,7 +179,7 @@ export function AppBackupDialog({ host, instance, title, copies, onClose }: { ho
               <div className="section-title">{t("定时备份")}</div>
               <div className="bak-sched">
                 <div className="field"><label htmlFor="bak-freq">{t("多久一次")}</label><Select id="bak-freq" value={freq} onChange={(v) => setFreq(v as Freq)} options={freqs} /></div>
-                <div className="field"><label htmlFor="bak-time">{t("几点")}</label><input id="bak-time" className="input num" type="time" value={time} disabled={freq === "custom"} onChange={(e) => setTime(e.target.value || "03:30")} /></div>
+                <div className="field"><label htmlFor="bak-time">{t("几点")}</label><TimeField id="bak-time" value={time} disabled={freq === "custom"} onChange={setTime} /></div>
                 <div className="field"><label htmlFor="bak-keep">{t("保留最近")}</label><Stepper id="bak-keep" value={keep} onChange={setKeep} min={1} max={MAX_KEEP} /></div>
               </div>
               {sched && (

@@ -1,4 +1,4 @@
-// 会话接入：给自己的另一个应用（比如 Aleph）签发会话令牌，让它接进“Agent 协作”的会话。
+// 会话接入：给自己的另一个应用（比如 Aleph）签发会话令牌，让它接进“助手”的会话。
 // 从那边发的消息照常判级、审批；令牌只在签发时显示一次。
 import { useCallback, useEffect, useState } from "react";
 import { Check, MessagesSquare, X } from "lucide-react";
@@ -39,7 +39,7 @@ export function ChatLinkSettings({ owner }: { owner: boolean }) {
     <div className="card">
       <div className="card-head">
         <h2>{t("会话接入")}</h2>
-        <span className="muted hide-sm">{t("让自己的另一个应用（比如 Aleph）接进“Agent 协作”的会话")}</span>
+        <span className="muted hide-sm">{t("让自己的另一个应用（比如 Aleph）接进“助手”的会话")}</span>
       </div>
       <div className="card-body">
         <TokenForm first="aleph" busy={busy} issue={issue} desc={t("一个应用用一个令牌，把它和面板的地址一起填进那个应用。从那边发的消息算这个名称发起的，照常判级、审批；要让只读以外的不用每次批准，到“助手的档位”里给它设。令牌只显示一次，签发前要先验证身份。")} />

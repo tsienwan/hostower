@@ -148,8 +148,9 @@ func TestChatConversation(t *testing.T) {
 			if !strings.Contains(cmd, "我：看看这台主机的负载") || !strings.Contains(cmd, tg.Host+" 整体正常") || !strings.Contains(cmd, "一致的地方") || !strings.Contains(cmd, "我现在说：\n那要不要清理日志？") {
 				t.Errorf("前文不对：%s", cmd)
 			}
-			if tg.Host == "web-2" && strings.Contains(cmd, "web-1 整体正常") {
-				t.Errorf("不应该带别的助手说的话：%s", cmd)
+			// 群聊里看得到别人说了什么，也写明是谁说的、自己是谁。
+			if tg.Host == "web-2" && (!strings.Contains(cmd, "「Claude Code（web-1）」：") || !strings.Contains(cmd, "web-1 整体正常") || !strings.Contains(cmd, "你是「Claude Code（web-2）」")) {
+				t.Errorf("群聊里应该看得到别人说的：%s", cmd)
 			}
 		}
 	}
@@ -249,7 +250,7 @@ func TestChatAccess(t *testing.T) {
 func TestChatPrompt(t *testing.T) {
 	p := chatPeer{Host: "web-1", Kind: "claude"}
 	c := &agentChat{}
-	if got := chatPrompt(c, p, "你好"); got != "你好" {
+	if got := chatPrompt(c, p, "你好", nil); got != "你好" {
 		t.Fatalf("第一条不应该加东西：%q", got)
 	}
 	add := func(q, a, state string) {
@@ -260,7 +261,7 @@ func TestChatPrompt(t *testing.T) {
 	}
 	add("被拒绝的", "", "denied")
 	add("最后一问", "做到一半", "failed")
-	got := chatPrompt(c, p, "继续")
+	got := chatPrompt(c, p, "继续", nil)
 	if len(got) > maxPastTotal+1024 || !strings.Contains(got, "更早的省略了") || strings.Contains(got, "第A问") || !strings.Contains(got, "第T问") {
 		t.Errorf("前文没有按上限留最近的：%d 字节", len(got))
 	}
@@ -367,6 +368,153 @@ func TestChatFile(t *testing.T) {
 		}
 		if want := map[string]int{"claude": 1, "hermes": 2}[p.Kind]; n != want {
 			t.Errorf("%s：审计里有 %d 条读文件，应该是 %d", p.Kind, n, want)
+		}
+	}
+}
+
+// 群聊里点了名就只有它回答，别人下次也看得到这一句；列表里有最后一句；能改名、能按内容找；资料库列出交出来的文件。
+func TestChatGroupFindLibrary(t *testing.T) {
+	s := appSetup(t)
+	w, res := chatPost(s, map[string]any{"peers": peers("web-1/claude", "web-2/claude"), "to": []string{"web-2/claude"}, "text": "只问 web-2：露营 100% 要带什么"})
+	if w.Code != 200 || len(res.Requests) != 1 || len(res.Requests[0].Targets) != 1 || res.Requests[0].Targets[0].Host != "web-2" {
+		t.Fatalf("点名：%d %s", w.Code, w.Body)
+	}
+	if cmd := res.Requests[0].Targets[0].Command; !strings.Contains(cmd, "这是一个群聊，成员有：「Claude Code（web-1）」、「Claude Code（web-2）」。你是「Claude Code（web-2）」") {
+		t.Fatalf("第一条也要说明是群聊：%s", cmd)
+	}
+	id := res.Chat.ID
+	chatApprove(t, s, res.Requests)
+	c := chatRead(t, s, id)
+	if len(c.Turns[0].To) != 1 || len(c.Turns[0].Replies) != 1 {
+		t.Fatalf("记下点了谁：%+v", c.Turns[0])
+	}
+	for _, bad := range []map[string]any{{"chat": id, "text": "x", "to": []string{"web-3/claude"}}, {"chat": id, "text": "x", "to": []string{"web-1/claude", "nope"}}} {
+		if w, _ := chatPost(s, bad); w.Code != 400 {
+			t.Errorf("不在群里的不能点名：%d", w.Code)
+		}
+	}
+	w, res = chatPost(s, map[string]any{"chat": id, "text": "都说说", "to": []string{"web-1/claude", "web-2/claude"}})
+	if w.Code != 200 || len(res.Requests[0].Targets) != 2 || res.Chat.Turns[1].To != nil {
+		t.Fatalf("全点了就是都回答：%d %s", w.Code, w.Body)
+	}
+	if cmd := res.Requests[0].Targets[0].Command; !strings.Contains(cmd, "我（对「Claude Code（web-2）」说）：只问 web-2") {
+		t.Fatalf("没点到的也看得到：%s", cmd)
+	}
+	chatApprove(t, s, res.Requests)
+
+	do := func(h http.HandlerFunc, method, path, body string) (int, map[string]any) {
+		r := httptest.NewRequest(method, path, strings.NewReader(body))
+		r.SetPathValue("id", id)
+		sess := &auth.Session{User: &auth.User{ID: "u1", Name: "owner", Role: "owner"}}
+		w := httptest.NewRecorder()
+		h(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, sess)))
+		var out map[string]any
+		json.Unmarshal(w.Body.Bytes(), &out)
+		return w.Code, out
+	}
+	_, list := do(s.agentChatList, "GET", "/x", "")
+	if last := list["chats"].([]any)[0].(map[string]any)["last"].(string); !strings.Contains(last, "30 天以前") {
+		t.Fatalf("最后一句：%q", last)
+	}
+	// 群名：按成员记，几个话题共用；留空就回到写成员的名字
+	pair := `"peers":[{"host":"web-2","kind":"claude"},{"host":"web-1","kind":"claude"}]`
+	for _, bad := range []string{`{"name":"x","peers":[{"host":"web-1","kind":"claude"}]}`, `{"name":"x","peers":[{"host":"web-1","kind":"claude"},{"host":"nope","kind":"claude"}]}`, `{"name":"` + strings.Repeat("长", 41) + `",` + pair + `}`} {
+		if code, _ := do(s.agentGroupName, "PUT", "/x", bad); code != 400 {
+			t.Errorf("群名不该存下：%d %s", code, bad)
+		}
+	}
+	const both2 = "web-1/claude+web-2/claude"
+	for _, x := range [][2]string{{" 露营  小队 ", "露营 小队"}, {"", ""}, {"露营队", "露营队"}} {
+		if code, out := do(s.agentGroupName, "PUT", "/x", `{"name":"`+x[0]+`",`+pair+`}`); code != 200 || out["name"] != x[1] {
+			t.Fatalf("起群名 %q：%d %v", x[0], code, out)
+		}
+		_, list := do(s.agentChatList, "GET", "/x", "")
+		if got, _ := list["groups"].(map[string]any)[both2].(string); got != x[1] {
+			t.Fatalf("群名 %q：%v", x[1], list["groups"])
+		}
+	}
+	if m, err := s.chatGroups("u2"); err != nil || len(m) != 0 {
+		t.Fatalf("别人看不到你起的群名：%v %v", m, err)
+	}
+	if code, _ := do(s.agentChatTitle, "PUT", "/x", `{"title":" "}`); code != 400 {
+		t.Fatalf("空名字：%d", code)
+	}
+	if code, out := do(s.agentChatTitle, "PUT", "/x", `{"title":" 周末  露营 "}`); code != 200 || out["title"] != "周末 露营" {
+		t.Fatalf("改名：%d %v", code, out)
+	}
+	for q, want := range map[string]int{"露营 100% 要": 0, "WEB-2 整体正常": 0, "周末 露": -1} {
+		code, out := do(s.agentChatFind, "GET", "/x?q="+url.QueryEscape(q), "")
+		hits, _ := out["chats"].([]any)
+		if code != 200 || len(hits) != 1 || int(hits[0].(map[string]any)["turn"].(float64)) != want {
+			t.Fatalf("找 %q：%d %v", q, code, out)
+		}
+	}
+	for _, q := range []string{"没说过的", "100_", "\""} {
+		if _, out := do(s.agentChatFind, "GET", "/x?q="+url.QueryEscape(q), ""); len(out["chats"].([]any)) != 0 {
+			t.Fatalf("%q 不该找到：%v", q, out)
+		}
+	}
+	// 英文以外有大小写的字母也不分大小写：数据库的 LIKE 认不出 Ü 和 ü 是一个字。
+	umlaut := chatRead(t, s, id)
+	umlaut.Turns[1].Text = "都说说：Übersicht"
+	if err := s.chatSave("u1", &umlaut); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{"Übersicht", "übersicht", "ÜBER"} {
+		if _, out := do(s.agentChatFind, "GET", "/x?q="+url.QueryEscape(q), ""); len(out["chats"].([]any)) != 1 {
+			t.Fatalf("找 %q：%v", q, out)
+		}
+	}
+	if code, _ := do(s.agentChatFind, "GET", "/x?q=", ""); code != 400 {
+		t.Fatalf("空的：%d", code)
+	}
+
+	c.Turns[0].Replies[0].Text = "做好了：/srv/app/out/清单.pdf"
+	c.Turns = append(c.Turns, c.Turns[0])
+	if err := s.chatSave("u1", &c); err != nil {
+		t.Fatal(err)
+	}
+	both := "/x?key=" + url.QueryEscape("web-1/claude") + "&key=" + url.QueryEscape("web-2/claude")
+	for path, want := range map[string]int{"/x?key=web-2/claude": 1, "/x?key=web-1/claude": 0, both: 1, "/x?key=web-2/claude&key=web-1/codex": 0} {
+		code, out := do(s.agentLibrary, "GET", path, "")
+		files, _ := out["files"].([]any)
+		if code != 200 || len(files) != want {
+			t.Fatalf("资料库 %s：%d %v", path, code, out)
+		}
+		if want == 1 && (files[0].(map[string]any)["path"] != "/srv/app/out/清单.pdf" || files[0].(map[string]any)["turn"].(float64) != 1) {
+			t.Fatalf("同一个文件只列最近那次：%v", files)
+		}
+	}
+
+	// 旧话题里交过同一个文件，后来又说过话：排在前面的是它，但资料库列的还是新交出来的那份
+	old := c
+	old.ID, old.Turns = "ch-00000000000000ee", []chatTurn{c.Turns[0], {At: c.Turns[1].At.Add(time.Hour), Text: "还在吗"}}
+	old.Turns[0].At = c.Turns[0].At.Add(-time.Hour)
+	if err := s.chatSave("u1", &old); err != nil {
+		t.Fatal(err)
+	}
+	_, out := do(s.agentLibrary, "GET", "/x?key=web-2/claude", "")
+	if files, _ := out["files"].([]any); len(files) != 1 || files[0].(map[string]any)["chat"] != c.ID {
+		t.Fatalf("同一个文件只列最近交出来的：%v", out)
+	}
+	id = old.ID
+	if code, _ := do(s.agentChatDelete, "DELETE", "/x", ""); code != 204 {
+		t.Fatalf("删除：%d", code)
+	}
+
+	// 最后一个话题删掉，群名也跟着去掉
+	other := c
+	other.ID = "ch-00000000000000ff"
+	if err := s.chatSave("u1", &other); err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range []struct{ id, want string }{{other.ID, "露营队"}, {c.ID, ""}} {
+		id = x.id
+		if code, _ := do(s.agentChatDelete, "DELETE", "/x", ""); code != 204 {
+			t.Fatalf("删除 %s：%d", x.id, code)
+		}
+		if m, _ := s.chatGroups("u1"); m[both2] != x.want {
+			t.Fatalf("删除 %s 以后的群名：%v", x.id, m)
 		}
 	}
 }

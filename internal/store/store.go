@@ -493,6 +493,34 @@ INSERT INTO agent_cards_next (host, kind, body) SELECT host, kind, body FROM age
 DROP TABLE agent_cards;
 ALTER TABLE agent_cards_next RENAME TO agent_cards;
 `,
+	// v40：会话列表要显示最后一句：有回复就是回复的开头，没有就是发出去的那句。
+	`
+UPDATE agent_chats SET brief = json_set(brief, '$.last', substr(COALESCE(
+	(SELECT json_extract(r.value, '$.text') FROM json_each(body, '$.turns[#-1].replies') r
+		WHERE json_extract(r.value, '$.state') = 'ok' AND json_extract(r.value, '$.text') <> '' LIMIT 1),
+	json_extract(body, '$.turns[#-1].text'), ''), 1, 200))
+WHERE json_valid(brief) AND json_valid(body);
+`,
+	// v41：智能体的定时工作：哪个定时任务是哪个智能体的、让它做什么、结果放进谁的哪个会话。时间和命令在 schedules 里。
+	`
+CREATE TABLE bot_tasks (
+	schedule TEXT PRIMARY KEY,
+	user TEXT NOT NULL,
+	host TEXT NOT NULL,
+	profile TEXT NOT NULL,
+	task TEXT NOT NULL,
+	chat TEXT NOT NULL DEFAULT ''
+) WITHOUT ROWID;
+`,
+	// v42：给群起的名字。几个助手一起聊过就是一个群，members 是成员的编号排好序用 + 连起来。
+	`
+CREATE TABLE chat_groups (
+	user TEXT NOT NULL,
+	members TEXT NOT NULL,
+	name TEXT NOT NULL,
+	PRIMARY KEY (user, members)
+) WITHOUT ROWID;
+`,
 }
 
 // SchemaVersion 是当前代码认识的结构版本。

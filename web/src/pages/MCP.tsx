@@ -47,7 +47,7 @@ export function MCPSettings({ owner }: { owner: boolean }) {
     } finally { setBusy(false); }
   };
   const revoke = async (tk: MCPToken) => {
-    if (!(await askConfirm(t("吊销后，用令牌 {name} 的 AI 助手立刻连不上 Hostower。", { name: tk.name })))) return;
+    if (!(await askConfirm(tk.main ? t("令牌 {name} 是主 Agent 在用的：吊销后它立刻连不上，也就没有主 Agent 了。只想换一个的话，到“助手”里替换。", { name: tk.name }) : t("吊销后，用令牌 {name} 的 AI 助手立刻连不上 Hostower。", { name: tk.name })))) return;
     setBusy(true);
     try {
       await api.mcpTokenRevoke(tk.id);

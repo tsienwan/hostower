@@ -225,4 +225,15 @@ func TestUninstallDropBackups(t *testing.T) {
 			t.Errorf("%s 不该能删备份", act)
 		}
 	}
+
+	// 主 Agent 所在的实例只能先替换再卸载；停止、重启不受影响。
+	if err := s.writeCrewMain(crewMain{Name: mcpTokenNameFor("web-1", inst)}, "owner"); err != nil {
+		t.Fatal(err)
+	}
+	for act, blocked := range map[string]bool{apps.ActUninstall: true, apps.ActPurge: true, apps.ActStop: false} {
+		_, err := s.planAppAction(ctx, testOwner, appActionBody{Action: act, Targets: target})
+		if got := err != nil && strings.Contains(err.Error(), "主 Agent"); got != blocked {
+			t.Errorf("主 Agent 在的实例，%s：%v", act, err)
+		}
+	}
 }

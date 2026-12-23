@@ -5,11 +5,13 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/tsienwan/hostower/internal/auth"
+	"github.com/tsienwan/hostower/internal/inventory"
 	"github.com/tsienwan/hostower/internal/kernel"
 	"github.com/tsienwan/hostower/internal/kernel/risk"
 )
@@ -251,10 +253,370 @@ func TestBotFailed(t *testing.T) {
 	if got.Ready || got.Job == nil || got.Job.State != "failed" || got.Job.Error == "" {
 		t.Fatalf("%+v", got.Job)
 	}
+	for out, want := range map[string]string{
+		"hostower: 改不了智能体的 .env":                            "改不了智能体的 .env",
+		"a\nError: no space left\nhostower: Hermes 没有建成智能体": "Hermes 没有建成智能体：Error: no space left",
+		"docker: permission denied":                         "docker: permission denied",
+	} {
+		if why := botWhy(out); why != want {
+			t.Errorf("%q → %q", out, why)
+		}
+	}
 	if code, out := botWeb(t, s, s.botDelete, "DELETE", "/web-1/"+c.Profile+"?keep=1", "", true); code != 200 || len(out["requests"].([]any)) != 0 {
 		t.Fatalf("%d %v", code, out)
 	}
 	if got, _ = s.crewCard("web-1", "hermes", c.Profile); got != nil {
 		t.Fatal("应该移走了")
+	}
+}
+
+// 接进来的应用新建智能体：命令由这边定，照常判级；没设档位就等人批准，设成自动就一步建好；只能新建，不能改、删。
+func TestChatLinkNewBot(t *testing.T) {
+	s, tok := linkSetup(t)
+	other, _, err := s.Auth.CreateChatToken("u1", "other", 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	type res struct{ Bot linkBot }
+	post := func(token string, body map[string]any) (int, linkBot, string) {
+		t.Helper()
+		w := link(s, token, "POST", "/chatlink/v1/bots", body)
+		var out res
+		json.Unmarshal(w.Body.Bytes(), &out)
+		return w.Code, out.Bot, w.Body.String()
+	}
+	get := func(token, profile string) (int, linkBot) {
+		w := link(s, token, "GET", "/chatlink/v1/bots/web-2/"+profile, nil)
+		var out res
+		json.Unmarshal(w.Body.Bytes(), &out)
+		return w.Code, out.Bot
+	}
+	body := func(more map[string]any) map[string]any {
+		b := map[string]any{"host": "web-2", "name": "写手", "duty": "选题", "persona": "发布前先问我", "face": "ball.teal"}
+		for k, v := range more {
+			b[k] = v
+		}
+		return b
+	}
+	if w := link(s, tok, "GET", "/chatlink/v1/agents", nil); !strings.Contains(w.Body.String(), `"newBots":true`) {
+		t.Fatalf("要告诉对方能新建：%s", w.Body)
+	}
+	// 网页的登录进不来；没有 Hermes 的主机、不合规的内容、想自己指定容器或编号的，都不行。
+	if w := link(s, "", "POST", "/chatlink/v1/bots", body(nil)); w.Code != 401 {
+		t.Fatalf("没有令牌：%d", w.Code)
+	}
+	for _, bad := range []map[string]any{{"host": "web-1"}, {"host": "nope"}, {"name": " "}, {"face": "<b>"}, {"model": "a b"}, {"container": "evil"}, {"profile": "default"}, {"dir": "/srv"}} {
+		if code, _, out := post(tok, body(bad)); code != 400 {
+			t.Errorf("%v 应该 400：%d %s", bad, code, out)
+		}
+	}
+	if n := len(s.Kernel.List(10)); n != 0 {
+		t.Fatalf("没通过的不该提交请求：%d", n)
+	}
+
+	// 没设档位：等人批准，令牌自己批准不了；命令和网页上新建的一样。
+	code, b, out := post(tok, body(nil))
+	if code != 200 || b.State != "pending" || b.Wait == nil || b.Wait.Level != "L1" || b.Name != "写手" || strings.Contains(out, "hermes-docker") {
+		t.Fatalf("新建：%d %s", code, out)
+	}
+	q, err := s.Kernel.Get(b.Wait.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := agentCard{Host: "web-2", Kind: "hermes", Container: "hermes-docker", Profile: b.Profile, Name: "写手", Duty: "选题", botCard: botCard{Persona: "发布前先问我"}}
+	want, _ := botCommand("create", &c)
+	if a := q.Actor; a.Kind != kernel.AI || a.Entry != "chatlink" || a.Name != "aleph" || a.CanApprove || q.Targets[0].Command != want || q.Snippet != "agent-bot:create" {
+		t.Fatalf("请求不对：%+v %s", q.Actor, q.Targets[0].Command)
+	}
+	if _, err := s.Kernel.Approve(context.Background(), q.ID, q.Actor, kernel.Proof{Digest: q.Digest, Reauthed: true}); err == nil {
+		t.Fatal("令牌不能批准自己的请求")
+	}
+	if code, x := get(tok, b.Profile); code != 200 || x.State != "pending" || x.Wait == nil {
+		t.Fatalf("进度：%d %+v", code, x)
+	}
+	if code, _ := get(other, b.Profile); code != 404 {
+		t.Fatalf("别的令牌看不到进度：%d", code)
+	}
+	if code, _, _ := post(tok, body(map[string]any{"retry": b.Profile})); code != 409 {
+		t.Fatalf("还在等批准时不能再来：%d", code)
+	}
+
+	// 拒绝了可以改一改再来，用的还是同一个编号；批准以后就建好，谁都能看到。
+	if _, err := s.Kernel.Deny(context.Background(), q.ID, testOwner, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, x := get(tok, b.Profile); x.State != "denied" || x.Wait != nil {
+		t.Fatalf("拒绝以后：%+v", x)
+	}
+	if code, _, _ := post(other, body(map[string]any{"retry": b.Profile})); code != 404 {
+		t.Fatalf("别的令牌不能接着建：%d", code)
+	}
+	code, again, out := post(tok, body(map[string]any{"retry": b.Profile, "name": "小写手"}))
+	if code != 200 || again.Profile != b.Profile || again.Name != "小写手" {
+		t.Fatalf("再来一次：%d %s", code, out)
+	}
+	approveIt(t, s, again.Wait.ID)
+	if code, x := get(other, b.Profile); code != 200 || x.State != "ready" {
+		t.Fatalf("建好以后：%d %+v", code, x)
+	}
+	if code, _, _ := post(tok, body(map[string]any{"retry": b.Profile})); code != 404 {
+		t.Fatalf("建好的不能再改：%d", code)
+	}
+	for _, m := range []string{"PUT", "DELETE", "PATCH"} {
+		if w := link(s, tok, m, "/chatlink/v1/bots/web-2/"+b.Profile, body(nil)); w.Code == 200 {
+			t.Errorf("%s 不该有：%d", m, w.Code)
+		}
+	}
+	if x := linkSay(t, s, tok, map[string]any{"agents": []string{"web-2/hermes/" + b.Profile}, "text": "在吗"}); x.Turns[0].Replies[0].Profile != b.Profile {
+		t.Fatalf("建好就能聊：%+v", x)
+	}
+
+	// 所有者给这个令牌设成自动：不用等，直接就建好了；另一个令牌照旧等批准。
+	owner := testOwner
+	owner.MaxLevel = risk.L3
+	if err := s.Kernel.SetAgentTiers(context.Background(), owner, []kernel.AgentTierChange{{Agent: "aleph", Tier: kernel.TierAuto}}); err != nil {
+		t.Fatal(err)
+	}
+	code, b, out = post(tok, body(map[string]any{"name": "管家"}))
+	if code != 200 || b.Wait != nil {
+		t.Fatalf("自动档：%d %s", code, out)
+	}
+	for i := 0; b.State != "ready" && i < 100; i++ {
+		time.Sleep(20 * time.Millisecond)
+		_, b = get(tok, b.Profile)
+	}
+	if b.State != "ready" || auditCount(t, s, "approval.policy") != 1 {
+		t.Fatalf("自动档应该一步建好：%+v", b)
+	}
+	if code, b, _ = post(other, body(nil)); code != 200 || b.State != "pending" {
+		t.Fatalf("没设档位的令牌要等批准：%d %+v", code, b)
+	}
+	if n := auditCount(t, s, "agents.bot"); n != 4 {
+		t.Fatalf("每次新建都要写审计：%d", n)
+	}
+}
+
+// 等级不是 L1 的不提交；一小时有上限。
+func TestChatLinkNewBotLimits(t *testing.T) {
+	s, tok := linkSetup(t)
+	send := func() int {
+		return link(s, tok, "POST", "/chatlink/v1/bots", map[string]any{"host": "web-2", "name": "写手", "face": "ball.teal"}).Code
+	}
+	s.linkBotLimiter = newLimiter(2, time.Hour)
+	for i, want := range []int{200, 200, 429} {
+		if code := send(); code != want {
+			t.Fatalf("第 %d 次：%d，应该是 %d", i+1, code, want)
+		}
+	}
+	s.linkBotLimiter = newLimiter(2, time.Hour)
+	n := len(s.Kernel.List(100))
+	inv, err := inventory.Parse([]byte(strings.Replace(appInventory, "addr: 192.0.2.11,", "addr: 192.0.2.11, sensitivity: high,", 1)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Kernel.SetInventory(inv)
+	if code := send(); code != 403 || len(s.Kernel.List(100)) != n {
+		t.Fatalf("被主机敏感度抬到 L2 的不能提交：%d", code)
+	}
+}
+
+// 智能体知道同一个 Hermes 里有哪些队友；它找了谁、问了什么、对方怎么答，都读得出来。
+func TestBotTeam(t *testing.T) {
+	s, _ := linkSetup(t)
+	mk := func(host, profile, name, duty string, ready bool) agentCard {
+		c := agentCard{V: 1, Host: host, Kind: "hermes", Container: "hermes-docker", Profile: profile, Name: name, Duty: duty, Role: "build", botCard: botCard{Ready: ready, Face: "bloom.pink"}}
+		b, _ := json.Marshal(c)
+		if _, err := s.DB.Exec(`INSERT INTO agent_cards (host, kind, profile, body) VALUES (?, 'hermes', ?, ?)`, host, profile, string(b)); err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	a := mk("web-1", "life-aa11bb", "生活管家", "日常安排", true)
+	b := mk("web-1", "camp-cc22dd", "露营达人", "装备和\n路线", true)
+	mk("web-1", "later-ee33ff", "还没建好", "", false)
+	mk("web-2", "far-001122", "别的主机上的", "", true)
+
+	w, res := chatPost(s, map[string]any{"peers": []map[string]string{{"host": "web-1", "kind": "hermes", "profile": a.Profile}}, "text": "周末去露营，问问露营达人要带什么"})
+	if w.Code != 200 {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	cmd := res.Requests[0].Targets[0].Command
+	if !strings.Contains(cmd, "- 「露营达人」（编号 camp-cc22dd）：装备和 路线\n") || strings.Contains(cmd, "还没建好") || strings.Contains(cmd, "别的主机上的") || strings.Contains(cmd, "- 「生活管家」") ||
+		!strings.Contains(cmd, " -c hostower-"+res.Chat.ID+"-life-aa11bb ") || !strings.Contains(cmd, "来自队友「生活管家」：") || !strings.Contains(cmd, "我现在说：\n周末去露营") {
+		t.Fatalf("队友名单不对：%s", cmd)
+	}
+	if lvl := risk.New().Classify(cmd).Level; lvl != risk.L1 {
+		t.Fatalf("名单不该影响判级：%v", lvl)
+	}
+	chatApprove(t, s, res.Requests)
+	c := chatRead(t, s, res.Chat.ID)
+	if r := c.Turns[0].Replies[0]; len(r.Asked) != 1 || r.Asked[0] != b.Profile || !strings.Contains(r.Text, "问过露营达人了") {
+		t.Fatalf("没记下找过谁：%+v", r)
+	}
+	r := httptest.NewRequest("GET", "/x?host=web-1", nil)
+	r.SetPathValue("id", res.Requests[0].ID)
+	rec := httptest.NewRecorder()
+	s.requestSteps(rec, r)
+	var run agentRun
+	json.Unmarshal(rec.Body.Bytes(), &run)
+	i := slices.IndexFunc(run.Steps, func(x agentStep) bool { return x.Act == "ask" })
+	if i < 0 {
+		t.Fatalf("过程里没有找队友：%s", rec.Body)
+	}
+	if x := run.Steps[i]; x.Who != "露营达人" || x.Face != "bloom.pink" || !strings.HasPrefix(x.Title, "周末想带两个孩子") || !strings.HasPrefix(x.Output, "- 住") || strings.Contains(x.Output, "session") || x.State != "" {
+		t.Fatalf("找队友这一步：%+v", x)
+	}
+
+	// 群里已经有的不用另外去找；全在群里就没有名单。
+	w, res = chatPost(s, map[string]any{"peers": []map[string]string{{"host": "web-1", "kind": "hermes", "profile": a.Profile}, {"host": "web-1", "kind": "hermes", "profile": b.Profile}}, "text": "你好"})
+	if w.Code != 200 || strings.Contains(res.Requests[0].Targets[0].Command, "你有这些队友") {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	for in, want := range map[string][2]string{
+		"hermes -p camp-1 chat -c x -Q -q '你好'":                                       {"camp-1", ""},
+		"hermes --profile=\"camp-1\" chat -Q --query-file - <<EOF\n来自队友「甲」：一\n二\nEOF": {"camp-1", "一\n二"},
+		"hermes -p camp-1 config get model":                                           {"", ""}, "echo hermes -p camp-1 chat x": {"", ""},
+	} {
+		if who, text := teamAsk(in); who != want[0] || text != want[1] {
+			t.Errorf("%q → %q %q", in, who, text)
+		}
+	}
+	long := `{"type":"tool_use","name":"terminal","tool_call_id":"1","input":{"command":"hermes -p camp-1 chat -Q -q x"}}` + "\n" + `{"type":"tool_result","name":"terminal","tool_call_id":"1","output":"{\"output\":\"Unknown profile\",\"exit_code\":1}"}`
+	if got := readAgentRun("hermes", long); got.Steps[0].State != "failed" || got.Steps[0].Act != "ask" {
+		t.Errorf("没问成要标出来：%+v", got.Steps)
+	}
+}
+
+// 智能体的定时工作：保存要当场验证，到点自动执行，结果像它发来的消息一样进会话；命令只能在这里改；智能体删掉以后不再运行。
+func TestBotTasks(t *testing.T) {
+	s, _ := linkSetup(t)
+	card := agentCard{V: 1, Host: "web-1", Kind: "hermes", Container: "hermes-docker", Profile: "news-aa11bb", Name: "早报", Role: "build", botCard: botCard{Ready: true, Face: "bloom.pink"}}
+	b, _ := json.Marshal(card)
+	if _, err := s.DB.Exec(`INSERT INTO agent_cards (host, kind, profile, body) VALUES ('web-1', 'hermes', 'news-aa11bb', ?)`, string(b)); err != nil {
+		t.Fatal(err)
+	}
+	call := func(h http.HandlerFunc, method, id, body string, sess *auth.Session) (int, botTask) {
+		r := httptest.NewRequest(method, "/x", strings.NewReader(body))
+		r.SetPathValue("host", "web-1")
+		r.SetPathValue("profile", "news-aa11bb")
+		r.SetPathValue("id", id)
+		w := httptest.NewRecorder()
+		h(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, sess)))
+		var out botTask
+		json.Unmarshal(w.Body.Bytes(), &out)
+		return w.Code, out
+	}
+	owner := &auth.User{ID: "u1", Name: "owner", Role: "owner"}
+	fresh, stale := &auth.Session{User: owner, CreatedAt: time.Now()}, &auth.Session{User: owner}
+	body := `{"task":"整理今天的科技新闻","cron":"0 8 * * *","tz":"UTC","enabled":true}`
+	if code, _ := call(s.botTaskSave, "POST", "", body, stale); code != 403 || len(s.Kernel.Schedules()) != 0 {
+		t.Fatalf("没验证身份应该 403：%d", code)
+	}
+	if code, _ := call(s.botTaskSave, "POST", "", body, &auth.Session{User: &auth.User{ID: "u2", Role: "ops"}, CreatedAt: time.Now()}); code != 403 {
+		t.Fatalf("不是所有者应该 403：%d", code)
+	}
+	code, v := call(s.botTaskSave, "POST", "", body, fresh)
+	if code != 200 || v.Prior != "ok" || v.Level != risk.L1 || v.Name != "早报：整理今天的科技新闻" || v.Source != "agent:hermes/news-aa11bb" {
+		t.Fatalf("新建：%d %+v", code, v)
+	}
+	if !strings.Contains(v.Command, "-$(date +%s); docker exec -u hermes hermes-docker hermes -p news-aa11bb chat") || !strings.Contains(v.Command, ` --continue "$n" --create-if-missing`) || !strings.Contains(v.Command, "不要等我回答") {
+		t.Fatalf("命令：%s", v.Command)
+	}
+	at := func(hm string) time.Time {
+		x, _ := time.Parse("2006-01-02 15:04", "2027-03-05 "+hm)
+		return x
+	}
+	fire := func() (row botTaskRow, req *kernel.Request) {
+		t.Helper()
+		if n := s.scheduleTick(context.Background(), at("07:59"), at("08:00")); n != 1 {
+			t.Fatalf("应该触发一次：%d", n)
+		}
+		row, _ = s.botTaskOf(v.ID)
+		c, err := s.chatLoad("u1", row.chat)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return row, waitState(t, s, c.Turns[len(c.Turns)-1].Replies[0].Request, kernel.StateDone)
+	}
+	row, req := fire()
+	if req.Snippet != "agent:hermes/news-aa11bb" || len(req.Approvals) != 1 || req.Approvals[0].By != kernel.ScheduleApprover {
+		t.Fatalf("应该按预先批准执行：%+v", req)
+	}
+	c := chatRead(t, s, row.chat)
+	if x := c.Turns[0]; !x.Auto || x.Text != "整理今天的科技新闻" || x.Replies[0].State != "ok" || x.Replies[0].Text == "" || c.Title != "整理今天的科技新闻" || c.Peers[0].Name != "早报" {
+		t.Fatalf("结果没有进会话：%+v", c)
+	}
+	// 第二次接在同一个会话里；会话删掉了就新开一个。
+	if again, _ := fire(); again.chat != row.chat || len(chatRead(t, s, row.chat).Turns) != 2 {
+		t.Fatal("应该接在同一个会话里")
+	}
+	// 上一条还没回复完时也新开一个：停止和未读都只看最后一条。
+	busy := chatRead(t, s, row.chat)
+	_, wait := chatPost(s, map[string]any{"chat": row.chat, "text": "接着说"})
+	if len(wait.Requests) != 1 {
+		t.Fatalf("发不出去：%+v", wait)
+	}
+	if next, _ := fire(); next.chat == row.chat || len(chatRead(t, s, row.chat).Turns) != len(busy.Turns)+1 {
+		t.Fatal("上一条还没回复完时应该新开一个会话")
+	}
+	s.DB.Exec(`DELETE FROM agent_chats`)
+	if next, _ := fire(); next.chat == row.chat || next.chat == "" {
+		t.Fatal("会话没有了应该新开一个")
+	}
+	// 改时间、停用启用不换命令；要做的事变了才换。
+	code, off := call(s.botTaskSave, "PUT", v.ID, strings.Replace(body, "true", "false", 1), stale)
+	if code != 200 || off.Command != v.Command || off.Enabled || off.Chat == "" {
+		t.Fatalf("停用：%d %+v", code, off)
+	}
+	if code, _ = call(s.botTaskSave, "PUT", v.ID, strings.Replace(body, "科技", "体育", 1), stale); code != 403 {
+		t.Fatalf("改了要做的事要重新验证：%d", code)
+	}
+	if code, off = call(s.botTaskSave, "PUT", v.ID, strings.Replace(body, "科技", "体育", 1), fresh); code != 200 || !strings.Contains(off.Command, "体育") || off.Prior != "ok" {
+		t.Fatalf("改内容：%d %+v", code, off)
+	}
+	// 定时页上不能换掉它的命令，时间可以改。
+	general := func(cmd string) int {
+		in, _ := json.Marshal(map[string]any{"name": off.Name, "cron": "0 9 * * *", "tz": "UTC", "hosts": off.Hosts, "command": cmd, "enabled": true})
+		code, _ := call(s.saveSchedule, "PUT", v.ID, string(in), fresh)
+		return code
+	}
+	if general("uptime") != 400 || general(off.Command) != 200 {
+		t.Fatal("定时页上只能改时间")
+	}
+	if got := s.Kernel.Schedules()[0]; got.Source != "agent:hermes/news-aa11bb" || got.Cron != "0 9 * * *" {
+		t.Fatalf("改时间不该丢掉来源：%+v", got)
+	}
+	// 改设定的请求还没做完时，看、停、改时间照旧，只有换内容要等。
+	card.Job = &botJob{Op: "update", Request: wait.Requests[0].ID}
+	b, _ = json.Marshal(card)
+	s.DB.Exec(`UPDATE agent_cards SET body = ?`, string(b))
+	if code, _ := call(s.botTaskList, "GET", "", "", fresh); code != 200 {
+		t.Fatalf("改动没做完时也要看得到：%d", code)
+	}
+	if code, _ := call(s.botTaskSave, "PUT", v.ID, strings.NewReplacer("科技", "体育", "true", "false").Replace(body), fresh); code != 200 {
+		t.Fatalf("改动没做完时也要能停：%d", code)
+	}
+	if code, _ := call(s.botTaskSave, "PUT", v.ID, strings.Replace(body, "科技", "天气", 1), fresh); code != 409 {
+		t.Fatalf("换内容要等：%d", code)
+	}
+	if code := general(off.Command); code != 200 {
+		t.Fatalf("再打开：%d", code)
+	}
+	if n := botTaskName(strings.Repeat("名", 40), strings.Repeat("做", 30)); len(n) > 120 || !strings.HasSuffix(n, "…："+strings.Repeat("做", 20)+"…") {
+		t.Fatalf("名字太长要截短：%d %s", len(n), n)
+	}
+	// 智能体没了：到点不运行，也不能手动跑。
+	s.DB.Exec(`DELETE FROM agent_cards WHERE profile = 'news-aa11bb'`)
+	if n := s.scheduleTick(context.Background(), at("08:59"), at("09:00")); n != 0 {
+		t.Fatal("智能体删掉以后不该再运行")
+	}
+	if code, _ := call(s.runSchedule, "POST", v.ID, "", fresh); code != 409 {
+		t.Fatalf("删掉以后不能手动跑：%d", code)
+	}
+	if code, _ := call(s.deleteSchedule, "DELETE", v.ID, "", fresh); code != 200 {
+		t.Fatal("删除失败")
+	}
+	if _, ok := s.botTaskOf(v.ID); ok {
+		t.Fatal("定时任务删掉以后记录也要去掉")
 	}
 }

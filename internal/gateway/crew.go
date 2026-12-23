@@ -229,7 +229,7 @@ func (s *Server) dispatchViews(list []dispatch) []dispatchView {
 	return out
 }
 
-// crewInfo 是 Agent 协作页要的：卡片、智能体、主 Agent、可以当主 Agent 的令牌、最近的派发。
+// crewInfo 是 助手页要的：卡片、智能体、主 Agent、可以当主 Agent 的令牌、最近的派发。
 func (s *Server) crewInfo(w http.ResponseWriter, r *http.Request) {
 	all, err := s.crewCards()
 	if err != nil {
@@ -355,6 +355,10 @@ func (s *Server) crewDeleteCard(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 404, "没有这张助手卡片")
 		return
 	}
+	if m := s.crewMainNow(); m.is(host, kind, prev.Container) {
+		writeErr(w, 409, prev.Name+" 是主 Agent，先替换成别的助手才能删它的卡片")
+		return
+	}
 	if !s.mustAudit(w, r, "agents.card", "删除助手卡片 "+prev.Name+"（"+host+"）", map[string]any{"host": host, "kind": kind, "deleted": true}) {
 		return
 	}
@@ -366,7 +370,16 @@ func (s *Server) crewDeleteCard(w http.ResponseWriter, r *http.Request) {
 	s.crewInfo(w, r)
 }
 
-// crewSetMain 指定、更换或取消主 Agent（一个现有的 MCP 令牌）。更换后旧的立即失去主 Agent 的工具。
+// is 看这个助手是不是主 Agent：指定时填过主机和种类的按它对，没填的按一键接入的令牌名对。
+func (m *crewMain) is(host, kind, instance string) bool {
+	if m == nil {
+		return false
+	}
+	return m.Host == host && m.Kind == kind && host != "" || m.Host == "" && instance != "" && mcpTokenNameFor(host, instance) == m.Name
+}
+
+// crewSetMain 指定或替换主 Agent（一个现有的 MCP 令牌）。替换后旧的立即失去主 Agent 的工具。
+// 指定过以后只能替换，不能取消：总要有一个接任务的。唯一的例外是它的令牌被吊销（见 forgetAgent），令牌泄露时要能马上停掉。
 func (s *Server) crewSetMain(w http.ResponseWriter, r *http.Request) {
 	if !ownerOnly(w, r) || !s.requireVerified(w, r) {
 		return
@@ -380,7 +393,8 @@ func (s *Server) crewSetMain(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if in.Name == "" {
-		in.Host, in.Kind = "", ""
+		writeErr(w, 400, "主 Agent 只能替换成别的助手，不能取消")
+		return
 	}
 	if in.Host != "" || in.Kind != "" {
 		if _, ok := s.Kernel.Inventory().Host(in.Host); !ok {
@@ -392,21 +406,16 @@ func (s *Server) crewSetMain(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if in.Name != "" {
-		t, err := s.findMCPToken(in.Name)
-		if err != nil {
-			writeErr(w, 500, "读取 MCP 令牌失败")
-			return
-		}
-		if t == nil {
-			writeErr(w, 400, "没有名为 "+in.Name+" 的 MCP 令牌")
-			return
-		}
+	t, err := s.findMCPToken(in.Name)
+	if err != nil {
+		writeErr(w, 500, "读取 MCP 令牌失败")
+		return
+	}
+	if t == nil {
+		writeErr(w, 400, "没有名为 "+in.Name+" 的 MCP 令牌")
+		return
 	}
 	label := func(name, host, kind string) string {
-		if name == "" {
-			return "没有"
-		}
 		if host != "" {
 			return name + "（" + host + " · " + agentSpecs[kind].title + "）"
 		}
@@ -763,7 +772,14 @@ func (s *Server) crewDispatch(ctx context.Context, a kernel.Actor, host, kind, p
 	if !validPrompt(prompt) {
 		return nil, errors.New("任务加上卡片里的说明太长了，把 task 写短一些")
 	}
-	cmd, err := agentCommand(chatPeer{Host: host, Kind: kind, Profile: profile, Container: c.Container, Dir: strings.TrimSpace(dir)}, prompt, write, false, agentTune{})
+	idb := make([]byte, 8)
+	rand.Read(idb)
+	id := "t-" + hex.EncodeToString(idb)
+	to := chatPeer{Host: host, Kind: kind, Profile: profile, Container: c.Container, Dir: strings.TrimSpace(dir)}
+	if profile != "" {
+		prompt = s.teamNote(to, "「"+c.Name+"」", id, nil) + prompt
+	}
+	cmd, err := agentCommand(to, prompt, write, false, agentTune{})
 	if err != nil {
 		return nil, err
 	}
@@ -776,9 +792,7 @@ func (s *Server) crewDispatch(ctx context.Context, a kernel.Actor, host, kind, p
 	if err != nil {
 		return nil, err
 	}
-	idb := make([]byte, 8)
-	rand.Read(idb)
-	rec := dispatch{V: 1, ID: "t-" + hex.EncodeToString(idb), Main: a.Name, Host: host, Kind: kind, Profile: profile, Card: c.Name, Task: task, Write: write, RequestID: req.ID, At: time.Now().UTC()}
+	rec := dispatch{V: 1, ID: id, Main: a.Name, Host: host, Kind: kind, Profile: profile, Card: c.Name, Task: task, Write: write, RequestID: req.ID, At: time.Now().UTC()}
 	b, _ := json.Marshal(rec)
 	out := mcpRequestView(req, false)
 	out["taskId"] = rec.ID
