@@ -10,7 +10,7 @@
 
 名前は host + tower です。灯台は海上のすべての船を照らし、進む方向を示します。
 
-現在のバージョン：**v0.33.1**（変更履歴は [CHANGELOG.en.md](CHANGELOG.en.md) を参照）。外部のセキュリティレビューを通過するまでは、社内ネットワーク内か、本人確認を行うリバースプロキシの背後でのみ使用することをおすすめします。
+現在のバージョン：**v0.34.0**（変更履歴は [CHANGELOG.en.md](CHANGELOG.en.md) を参照）。外部のセキュリティレビューを通過するまでは、社内ネットワーク内か、本人確認を行うリバースプロキシの背後でのみ使用することをおすすめします。
 
 Hostower は一人で使うためのものです。アカウントは一つ（所有者）だけで、メンバーの追加や権限の区分はありません。このアカウントを他の人と共有しないでください。サインインした人は、すべてのホストを操作できます。
 
@@ -81,10 +81,10 @@ Docker と Docker Compose v2 が入った Linux サーバーで、root（また�
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh)
 ```
 
-特定のバージョンを入れるには、タグ（例：`v0.33.1`）を付けます。
+特定のバージョンを入れるには、タグ（例：`v0.34.0`）を付けます。
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.33.1
+bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.34.0
 ```
 
 ホストモード版（動作中のマシンも管理し、特権コンテナーとして動作）を入れるには `--host` を付けます。
@@ -115,10 +115,10 @@ bash install.sh
 
 | イメージ | 用途 |
 | --- | --- |
-| `ghcr.io/tsienwan/hostower:0.33.1` | 既定イメージ：非 root、ルートファイルシステムは読み取り専用、シェルなし。SSH でホストを管理します（動作中のマシン自体も、通常の SSH ホストとして追加します）。推奨。 |
-| `ghcr.io/tsienwan/hostower:0.33.1-host` | ホストモード版：動作中のマシンも組み込みの `local` ホストとして管理します。特権コンテナーとして動作し、そのマシンでのコマンドは root で実行されます。 |
+| `ghcr.io/tsienwan/hostower:0.34.0` | 既定イメージ：非 root、ルートファイルシステムは読み取り専用、シェルなし。SSH でホストを管理します（動作中のマシン自体も、通常の SSH ホストとして追加します）。推奨。 |
+| `ghcr.io/tsienwan/hostower:0.34.0-host` | ホストモード版：動作中のマシンも組み込みの `local` ホストとして管理します。特権コンテナーとして動作し、そのマシンでのコマンドは root で実行されます。 |
 
-`0` と `latest`（ホストモード版は `0-host` と `latest-host`）は常に最新リリースを指します。本番環境では `0.33.1` のように具体的なバージョンを固定してください。
+`0` と `latest`（ホストモード版は `0-host` と `latest-host`）は常に最新リリースを指します。本番環境では `0.34.0` のように具体的なバージョンを固定してください。
 
 ### 1. 起動
 

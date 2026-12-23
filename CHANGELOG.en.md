@@ -4,6 +4,20 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.34.0
+
+### New features
+
+- Delete panel backups right on the page: each entry under "Settings → Panel → Automatic backup" now has a delete button, and you verify your identity first. Change how many to keep at any time (1 to 60); a lower number takes effect as soon as you save. Backups made on the command line are never pruned automatically.
+- When uninstalling an app you can tick "Also delete the backups". It's off by default: backups stay on the host and can be restored after reinstalling with the same instance name. If a backup is scheduled, you are reminded that uninstalling doesn't stop it.
+- When updating apps you can limit the backups kept per app: older ones are deleted after a successful update. There's no limit by default, and your choice is remembered. When there are backups to delete, the update is approved as a high-risk operation; apps with a scheduled backup follow their own number.
+- "Back up and restore" has a new "Clean up old ones" button that deletes all but the latest few in one go after showing you which ones will go.
+
+### Fixed
+
+- The spinning "Updating" icon now lines up with its text and no longer wobbles; icons and text in badges and small buttons share the same center line too.
+- On phones, long button labels at the bottom of a dialog wrap instead of pushing "Cancel" off the screen.
+
 ## v0.33.1
 
 ### Fixed
