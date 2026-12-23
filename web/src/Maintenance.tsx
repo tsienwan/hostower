@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Wrench } from "lucide-react";
 import { api, type Host, type Maintenance } from "./api";
 import { fail, refreshHosts, toast, useStore } from "./store";
+import { DateTimeField } from "./datefield";
 import { formatStamp, t as tr, useT, wallTime } from "./i18n";
 import { Modal } from "./ui";
 
@@ -96,7 +97,7 @@ function MaintenanceDialog({ host, onClose }: { host: string; onClose: () => voi
       </div>
       {pick === "custom" && (
         <div className="field"><label htmlFor="mt-until">{t("维护到")}</label>
-          <input id="mt-until" className="input num" type="datetime-local" style={{ maxWidth: 240 }} value={custom} onChange={(e) => setCustom(e.target.value)} />
+          <DateTimeField id="mt-until" value={custom} min={formatStamp(now).slice(0, 10)} onChange={setCustom} />
         </div>
       )}
       <div className="col" style={{ gap: 6, paddingBottom: 12 }}>

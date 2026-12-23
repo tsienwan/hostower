@@ -27,7 +27,6 @@ const dict: Record<string, string> = {
   "暂时连不上身份提供方，请稍后再试。": "Der Identitätsanbieter ist derzeit nicht erreichbar. Bitte versuchen Sie es später erneut.",
   "还没有完成初始化：先用 Passkey 注册所有者。": "Die Einrichtung ist noch nicht abgeschlossen: Registrieren Sie zuerst den Eigentümer mit einem Passkey.",
   "单点登录失败，详情记在审计里。": "Single Sign-on fehlgeschlagen; Details stehen im Audit.",
-  "跟随浏览器": "Browsersprache",
 };
 
 export default dict;

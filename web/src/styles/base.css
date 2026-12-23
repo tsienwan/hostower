@@ -20,7 +20,7 @@
 
 /* ---------- 布局 ---------- */
 /* 固定铺满视口：整页本身不滚，只有内容区滚。否则手机浏览器收起工具栏时整页会被带着滚，底部导航跟着滑出屏幕。 */
-.shell { position: fixed; inset: 0; z-index: 1; display: grid; grid-template-columns: 236px 1fr; }
+.shell { position: fixed; inset: 0; z-index: 1; display: grid; grid-template-columns: 236px 1fr; padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
 .side {
   display: flex; flex-direction: column; gap: 3px; padding: 18px 12px 14px; min-height: 0;
   border-right: 1px solid var(--border);
@@ -50,7 +50,7 @@
 .conn { display: flex; align-items: center; gap: 9px; font-size: 12px; color: var(--text-3); padding: 0 4px; }
 .pop-anchor { position: relative; }
 .menu { position: absolute; right: 0; z-index: 30; min-width: 148px; padding: 4px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--raised);
-  backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); box-shadow: 0 16px 40px -16px rgba(0, 0, 0, 0.55); animation: pop 0.2s var(--ease) both; }
+  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); box-shadow: 0 16px 40px -16px rgba(0, 0, 0, 0.55); animation: pop 0.2s var(--ease) both; }
 .menu.top { bottom: calc(100% + 6px); transform-origin: bottom right; }
 .menu.bottom { top: calc(100% + 6px); transform-origin: top right; }
 .menu-item { display: flex; align-items: center; gap: 10px; width: 100%; height: 32px; padding: 0 10px; border: 0; border-radius: 5px; background: transparent; color: var(--text-2); font-size: 13px; cursor: pointer; text-align: left; transition: background 0.15s, color 0.15s; }
@@ -79,7 +79,7 @@
 .page > *:nth-child(4) { animation-delay: 0.18s; }
 .page > *:nth-child(n + 5) { animation-delay: 0.24s; }
 @keyframes rise { from { transform: translateY(10px); } }
-.banner { display: flex; align-items: center; gap: 10px; padding: 9px 32px; font-size: 13px; border-bottom: 1px solid var(--border); backdrop-filter: blur(var(--blur)); -webkit-backdrop-filter: blur(var(--blur)); }
+.banner { display: flex; align-items: center; gap: 10px; padding: 9px 32px; font-size: 13px; border-bottom: 1px solid var(--border); -webkit-backdrop-filter: blur(var(--blur)); backdrop-filter: blur(var(--blur)); }
 .banner.crit { background: var(--crit-soft); color: var(--crit); }
 .banner.warn { background: var(--warn-soft); color: var(--warn); }
 .banner svg { width: 15px; height: 15px; flex: none; }
@@ -88,7 +88,7 @@
 .card {
   position: relative; border: 1px solid var(--border); border-radius: var(--r);
   background: var(--surface);
-  backdrop-filter: blur(var(--blur)) saturate(1.25); -webkit-backdrop-filter: blur(var(--blur)) saturate(1.25);
+  -webkit-backdrop-filter: blur(var(--blur)) saturate(1.25); backdrop-filter: blur(var(--blur)) saturate(1.25);
   box-shadow: var(--card-shadow);
   transition: border-color 0.3s, box-shadow 0.3s, transform 0.3s var(--ease);
 }
@@ -112,10 +112,10 @@ a.card:hover { transform: translateY(-1px); }
 .btn:hover:not(:disabled) { border-color: color-mix(in srgb, var(--accent) 55%, var(--border-strong)); background: var(--accent-soft); }
 .btn:active:not(:disabled) { transform: scale(0.97); }
 .btn:disabled, .btn[aria-disabled="true"] { opacity: 0.4; cursor: not-allowed; }
-.btn.primary { background: var(--primary); border-color: transparent; color: var(--accent-ink); font-weight: 600; }
-.btn.primary:hover:not(:disabled) { background: var(--primary-hover); border-color: transparent; }
-.btn.danger { color: var(--crit); border-color: color-mix(in srgb, var(--crit) 40%, transparent); }
-.btn.danger:hover:not(:disabled) { background: var(--crit-soft); border-color: var(--crit); }
+.btn.primary { background: var(--solid); border-color: transparent; color: var(--on-solid); font-weight: 600; }
+.btn.primary:hover:not(:disabled) { background: var(--solid-hover); border-color: transparent; }
+.btn.danger { color: var(--crit); }
+.btn.danger:hover:not(:disabled) { background: var(--crit-soft); }
 .btn.danger-solid { background: var(--crit); color: #fff; border-color: transparent; font-weight: 600; }
 .btn.danger-solid:hover:not(:disabled) { background: var(--crit); filter: brightness(1.08); border-color: transparent; }
 .btn.ghost { border-color: transparent; background: transparent; color: var(--text-2); }
@@ -135,13 +135,14 @@ a.card:hover { transform: translateY(-1px); }
 .input:hover, .textarea:hover, .select:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--border-strong)); }
 .input:focus, .textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .input::placeholder, .textarea::placeholder { color: var(--text-3); }
+input:placeholder-shown { text-overflow: ellipsis; }
 .input.mono, .textarea.mono { font-size: 13px; }
 .field { display: flex; flex-direction: column; gap: 8px; }
 .field > label { font-size: 12.5px; color: var(--text-2); font-weight: 540; }
 .field .hint { font-size: 12.5px; color: var(--text-3); }
 .search { position: relative; }
-.search svg { position: absolute; left: 11px; top: 10px; width: 15px; height: 15px; color: var(--text-3); pointer-events: none; }
-.search .input { padding-left: 34px; }
+.search svg { position: absolute; left: 12px; top: 0; bottom: 0; margin: auto 0; width: 15px; height: 15px; color: var(--text-3); pointer-events: none; }
+.search .input { padding-left: 35px; }
 /* 宽度只到文字为止：放在竖排的容器里时不被拉满一行，否则点这一行的空白处也会勾上。 */
 .check { display: inline-flex; align-items: center; gap: 8px; width: fit-content; max-width: 100%; color: var(--text-2); cursor: pointer; user-select: none; }
 .check input { accent-color: var(--accent); width: 15px; height: 15px; margin: 0; flex: none; }
@@ -184,7 +185,7 @@ button.tag:hover, a.tag:hover { color: var(--text); border-color: var(--border-s
 .table { width: 100%; border-collapse: collapse; }
 .table th { text-align: left; font-size: 12px; font-weight: 500; letter-spacing: 0; color: var(--text-3); padding: 11px 14px; border-bottom: 1px solid var(--border); white-space: nowrap; }
 .table td { padding: 12px 14px; border-bottom: 1px solid var(--border); vertical-align: middle; transition: background 0.2s; }
-.table tr:last-child td { border-bottom: none; }
+.table tr:last-child td, .table tbody tr:last-child th { border-bottom: none; }
 .table tbody tr.click { cursor: pointer; }
 .table tbody tr.click:hover td { background: var(--hover); }
 .table tbody tr.click td:first-child { box-shadow: inset 2px 0 0 transparent; transition: background 0.2s, box-shadow 0.25s; }
@@ -200,7 +201,7 @@ button.tag:hover, a.tag:hover { color: var(--text); border-color: var(--border-s
 .stat-icon { grid-row: 1 / span 2; width: 38px; height: 38px; border-radius: 8px; display: grid; place-items: center; color: var(--accent); background: var(--accent-soft); border: 1px solid var(--border); }
 .stat-icon svg { width: 18px; height: 18px; }
 .stat-label { font-size: 12.5px; color: var(--text-2); }
-.stat-line { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.stat-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; min-width: 0; } /* 放不下时后半句换到下一行，不裁掉 */
 .stat-value { font-size: 24px; font-weight: 620; letter-spacing: -0.01em; line-height: 1.25; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .stat-value small { font-size: 13px; font-weight: 480; letter-spacing: 0; margin-left: 4px; color: var(--text-3); }
 .stat-foot { font-size: 12.5px; color: var(--text-3); display: flex; align-items: center; gap: 7px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -225,7 +226,7 @@ button.tag:hover, a.tag:hover { color: var(--text); border-color: var(--border-s
 .metric-sub { font-size: 12.5px; color: var(--text-3); font-variant-numeric: tabular-nums; margin-top: 1px; white-space: nowrap; }
 .metric-val { font-size: 24px; font-weight: 620; letter-spacing: -0.01em; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .metric-val small { font-size: 13px; color: var(--text-3); font-weight: 500; margin-left: 4px; letter-spacing: 0; }
-.metric-stats { display: flex; align-items: center; gap: 14px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; }
+.metric-stats { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .metric-stats b { color: var(--text-2); font-weight: 560; }
 .facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .fact { padding: 12px 18px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); min-width: 0; }
@@ -242,9 +243,8 @@ button.tag:hover, a.tag:hover { color: var(--text); border-color: var(--border-s
   position: relative; background: var(--term-bg); color: var(--term-ink); border-radius: var(--r-sm); border: 1px solid var(--border);
   font-family: var(--mono); font-size: 12.5px; line-height: 1.7; padding: 14px 16px;
   white-space: pre-wrap; word-break: break-all; overflow: auto; max-height: 440px; margin: 0;
-  box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.35);
 }
-.term:empty::before { content: attr(data-empty); color: #5b6784; }
+.term:empty::before { content: attr(data-empty); color: var(--text-3); }
 .code { font-family: var(--mono); font-size: 13px; background: color-mix(in srgb, var(--bg) 60%, transparent); border: 1px solid var(--border); border-radius: var(--r-sm); padding: 12px 14px; white-space: pre-wrap; word-break: break-all; line-height: 1.65; margin: 0; }
 .code .prompt { color: var(--accent-3); user-select: none; }
 .diff { font-family: var(--mono); font-size: 12.5px; line-height: 1.65; border: 1px solid var(--border); border-radius: var(--r-sm); overflow: auto; max-height: 440px; background: color-mix(in srgb, var(--bg) 60%, transparent); }
@@ -310,18 +310,19 @@ button.tag:hover, a.tag:hover { color: var(--text); border-color: var(--border-s
 @keyframes breathe { 50% { opacity: 0.4; } }
 
 /* ---------- 浮层 ---------- */
-.overlay { position: fixed; inset: 0; background: var(--overlay); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); display: grid; place-items: center; z-index: 50; padding: 24px; animation: fade 0.25s ease both; }
+.overlay { position: fixed; inset: 0; background: var(--overlay); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); display: grid; place-items: center; z-index: 50; padding: 24px; animation: fade 0.25s ease both; }
 @keyframes fade { from { opacity: 0; } }
 .modal { width: min(520px, 100%); background: var(--raised); border-radius: 12px; border: 1px solid var(--border-strong); box-shadow: var(--shadow); display: flex; flex-direction: column; max-height: 90vh; animation: pop 0.3s var(--ease) both; }
 @keyframes pop { from { opacity: 0; transform: translateY(14px) scale(0.97); } }
 .modal-head { padding: 20px 24px 0; font-size: 16px; font-weight: 640; }
 .modal-body { padding: 14px 24px 4px; overflow: auto; display: flex; flex-direction: column; gap: 16px; }
 .modal-foot { padding: 20px 24px; display: flex; justify-content: flex-end; gap: 10px; }
-.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(600px, 100%); background: var(--raised); box-shadow: var(--shadow); z-index: 51; display: flex; flex-direction: column; backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); animation: slide 0.4s var(--ease) both; }
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(600px, 100%); background: var(--raised); box-shadow: var(--shadow); z-index: 51; display: flex; flex-direction: column; -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); animation: slide 0.4s var(--ease) both; }
 @keyframes slide { from { transform: translateX(40px); opacity: 0; } }
 .drawer-head { display: flex; align-items: center; gap: 12px; padding: 18px 24px; border-bottom: 1px solid var(--border); }
 .drawer-body { padding: 24px; overflow: auto; display: flex; flex-direction: column; gap: 22px; }
-.toasts { position: fixed; right: 24px; bottom: 24px; display: flex; flex-direction: column; gap: 10px; z-index: 60; }
+/* --chat-foot 是会话输入框的高度：提示在它上面，不盖住发送按钮 */
+.toasts { position: fixed; right: 24px; bottom: calc(var(--chat-foot, 0px) + 24px); display: flex; flex-direction: column; gap: 10px; z-index: 60; }
 .toast { padding: 10px 14px; border-radius: 8px; background: var(--raised); box-shadow: var(--shadow); max-width: 400px; display: flex; gap: 10px; align-items: flex-start; backdrop-filter: blur(20px); animation: pop 0.35s var(--ease) both; }
 .toast svg { width: 16px; height: 16px; flex: none; margin-top: 3px; }
 .toast.err svg { color: var(--crit); }
@@ -388,7 +389,7 @@ button.tag:hover, a.tag:hover { color: var(--text); border-color: var(--border-s
 .combo-chev svg { width: 15px; height: 15px; transition: transform 0.2s var(--ease); }
 .combo.open .combo-chev svg { transform: rotate(180deg); }
 .listbox { position: fixed; z-index: 80; padding: 4px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--raised); overflow: auto;
-  backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); box-shadow: var(--shadow); animation: fade 0.12s ease both; }
+  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); box-shadow: var(--shadow); animation: fade 0.12s ease both; }
 .listbox-item { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 6px 10px; border-radius: 5px; color: var(--text-2); cursor: pointer; }
 .listbox-item.active { background: var(--hover); color: var(--text); }
 .listbox-item.on { color: var(--text); }
@@ -398,8 +399,10 @@ button.tag:hover, a.tag:hover { color: var(--text); border-color: var(--border-s
 /* ---------- 提示框 ---------- */
 .tip-anchor { display: flex; min-width: 0; }
 .modal.wide { width: min(760px, 100%); }
-.tip { position: fixed; z-index: 90; transform: translate(-50%, -100%); padding: 8px 11px; border-radius: 7px; border: 1px solid var(--border-strong); background: var(--raised);
-  backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); box-shadow: var(--shadow); font-size: 12.5px; line-height: 1.55; color: var(--text-2); pointer-events: none; white-space: nowrap; animation: fade 0.12s ease both; }
+.tip { position: fixed; z-index: 90; transform: translate(-50%, -100%); padding: 9px 13px; border: 0; border-radius: 12px; background: var(--popover); box-shadow: 0 0 0 1px var(--border-strong), 0 12px 30px -12px rgba(0, 0, 0, 0.45);
+  font-size: 12.5px; line-height: 1.55; color: var(--text-2); pointer-events: none; white-space: nowrap; animation: fade 0.12s ease both; }
+/* 一句话的提示（所有 title，见 tips.ts）：长的自己换行 */
+.tip-text { inset: auto; margin: 0; width: max-content; max-width: min(340px, calc(100vw - 16px)); max-height: min(320px, calc(100vh - 16px)); overflow: hidden; transform: none; color: var(--text); white-space: pre-line; overflow-wrap: anywhere; text-wrap: pretty; }
 .tip.below { transform: translate(-50%, 0); }
 .tip b { color: var(--text); font-weight: 600; }
 .tip-grid { display: grid; grid-template-columns: auto auto; gap: 2px 14px; }

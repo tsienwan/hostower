@@ -2,7 +2,7 @@
 const dict: Record<string, string> = {
   "{name}（已停止）": "{name} (arrêté)",
   "匿名卷是容器没指定名字时自动建的，删掉容器后常常留下来。删除前先确认里面没有要留的数据": "Les volumes anonymes sont créés quand un conteneur n'en nomme aucun et restent souvent après sa suppression. Vérifiez qu'ils ne contiennent rien d'utile avant de supprimer",
-  "选中没人用的匿名卷（{n}）": "Sélectionner les volumes anonymes inutilisés ({n})",
+  "选中没人用的匿名卷": "Sélectionner les volumes anonymes inutilisés",
   "搜索数据卷、项目或容器": "Volume, projet ou conteneur",
   "搜索数据卷": "Rechercher un volume",
   "还没有数据卷": "Aucun volume",

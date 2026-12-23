@@ -7,6 +7,16 @@ const dict: Record<string, string> = {
   "已有标签：": "Existing tags:",
   "减少": "Decrease",
   "增加": "Increase",
+  "选一天": "Pick a date",
+  "上个月": "Previous month",
+  "下个月": "Next month",
+  "上一年": "Previous year",
+  "下一年": "Next year",
+  "清除": "Clear",
+  "今天": "Today",
+  "选时间": "Pick a time",
+  "时@@几点": "Hour",
+  "分@@几分": "Minute",
 };
 
 export default dict;

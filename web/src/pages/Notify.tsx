@@ -8,6 +8,7 @@ import { fail, toast, useStore } from "../store";
 import { useCached } from "../cache";
 import { Modal, ago } from "../ui";
 import { Select, TagInput } from "../controls";
+import { TimeField } from "../datefield";
 import { deviceName, forget, pushKey, pushProblem, subscribe, thisDevice } from "../push";
 import { lang as uiLang, languages, timeZone, timeZoneOffset, ts, useT } from "../i18n";
 
@@ -284,9 +285,9 @@ function ChannelForm({ initial, events, defaults, onClose, onSaved }: {
         </div>
         {quietOn && (
           <div className="nt-quiet">
-            <input className="input num" type="time" aria-label={t("免打扰开始")} value={quiet.from} onChange={(e) => setQuiet({ ...quiet, from: e.target.value })} />
+            <TimeField label={t("免打扰开始")} value={quiet.from} onChange={(from) => setQuiet({ ...quiet, from })} />
             <span>{t("到@@免打扰")}</span>
-            <input className="input num" type="time" aria-label={t("免打扰结束")} value={quiet.to} onChange={(e) => setQuiet({ ...quiet, to: e.target.value })} />
+            <TimeField label={t("免打扰结束")} value={quiet.to} onChange={(to) => setQuiet({ ...quiet, to })} />
             <span className="muted">{quiet.tz} · {timeZoneOffset(quiet.tz)}</span>
             {quiet.tz !== timeZone() && <button className="btn ghost sm" onClick={() => setQuiet({ ...quiet, tz: timeZone() })}>{t("改用 {tz}", { tz: timeZone() })}</button>}
           </div>

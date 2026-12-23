@@ -1,13 +1,13 @@
 /* ---------- 快速跳转（Ctrl/⌘+K） ---------- */
-.nav-search { display: flex; align-items: center; gap: 9px; height: 34px; margin: 0 0 10px; padding: 0 8px 0 12px; border: 0; border-radius: 9px; background: color-mix(in srgb, var(--text) 5%, transparent); color: var(--text-3); font: 500 13.5px/1 var(--sans); cursor: pointer; transition: background 0.18s var(--ease), color 0.18s; }
-.nav-search:hover { background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--text-2); }
+.nav-search { display: flex; align-items: center; gap: 9px; height: 34px; margin: 0 0 10px; padding: 0 8px 0 12px; border: 0; border-radius: 17px; background: var(--glass); box-shadow: var(--glass-rim); color: var(--text-3); font: 500 13.5px/1 var(--sans); cursor: pointer; transition: background 0.18s var(--ease), color 0.18s; }
+.nav-search:hover { background: var(--glass-on); color: var(--text-2); }
 .nav-search svg { width: 16px; height: 16px; flex: none; }
 .nav-search .t { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.4; }
-.nav-search .kbd { flex: none; border: 0; background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--text-3); }
+.nav-search .kbd { flex: none; border: 0; background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--text-2); }
 @media (max-width: 760px) { .nav-search { display: none; } }
 
 .pal-overlay { place-items: start center; padding: min(14vh, 130px) 24px 24px; animation-duration: 0.14s; }
-.pal { width: min(620px, 100%); max-height: min(560px, 72vh); display: flex; flex-direction: column; overflow: hidden; border-radius: 16px; background: var(--popover); box-shadow: 0 0 0 1px var(--modal-edge), 0 0 0 0.5px var(--border-strong), var(--shadow); animation: pal-in 0.16s var(--ease) both; }
+.pal { width: min(620px, 100%); max-height: min(560px, 72vh); display: flex; flex-direction: column; overflow: hidden; border-radius: 18px; background: var(--glass-pop); -webkit-backdrop-filter: blur(10px) saturate(1.6); backdrop-filter: blur(10px) saturate(1.6); box-shadow: var(--glass-rim), var(--shadow); animation: pal-in 0.16s var(--ease) both; }
 @keyframes pal-in { from { opacity: 0; transform: translateY(-6px) scale(0.99); } }
 .pal-input { display: flex; align-items: center; gap: 12px; height: 54px; padding: 0 18px; border-bottom: 1px solid var(--line); flex: none; }
 .pal-input svg { width: 19px; height: 19px; color: var(--text-3); flex: none; }
@@ -28,7 +28,7 @@
 .pal-item.on .pal-enter { opacity: 1; }
 @media (max-width: 760px) {
   /* 手机上占满整屏：键盘弹出后列表还有足够的地方，结果不会躲在键盘后面。 */
-  .pal-overlay { padding: 0; place-items: stretch; background: var(--popover); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .pal-overlay { padding: 0; place-items: stretch; background: var(--popover); -webkit-backdrop-filter: none; backdrop-filter: none; }
   .pal { width: 100%; max-height: none; height: 100%; border-radius: 0; box-shadow: none; animation: none; padding-top: env(safe-area-inset-top); }
   .pal-input { height: 56px; padding: 0 8px 0 16px; }
   .pal-close { display: inline-flex; }
@@ -50,8 +50,8 @@
 .cmd-hist-row .on-hosts { grid-column: 2 / -1; color: var(--text-3); font-size: 12px; }
 
 /* ---------- 终端录像回放 ---------- */
-.replay, .replay-poster { border-radius: var(--r-sm); overflow: hidden; border: 1px solid var(--line); background: #05070c; }
-:root[data-theme="light"] .replay, :root[data-theme="light"] .replay-poster { background: #fbfcfe; }
+.replay, .replay-poster { border-radius: var(--r-sm); overflow: hidden; border: 1px solid var(--line); background: #121212; }
+:root[data-theme="light"] .replay, :root[data-theme="light"] .replay-poster { background: #fbfbfb; }
 .replay-screen { position: relative; min-height: 220px; max-height: min(56vh, 620px); padding: 10px 12px; overflow: auto; cursor: pointer; overscroll-behavior: contain; }
 .replay-screen .xterm-viewport { background-color: transparent !important; overflow-y: hidden !important; }
 .replay-msg { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; color: var(--text-3); text-align: center; cursor: default; }
@@ -72,12 +72,12 @@
 /* ---------- 手机终端：按键条、键盘弹出时的布局 ---------- */
 .term-keys { display: flex; gap: 6px; padding: 7px 8px; border-top: 1px solid var(--line); background: var(--surface-solid); overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; flex: none; }
 .term-keys::-webkit-scrollbar { display: none; }
-.term-key { flex: none; display: grid; place-items: center; min-width: 40px; height: 36px; padding: 0 10px; border: 0; border-radius: 9px; background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); font: 550 13px/1 var(--mono); touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.term-key { flex: none; display: grid; place-items: center; min-width: 40px; height: 36px; padding: 0 10px; border: 0; border-radius: 12px; background: var(--glass); box-shadow: var(--glass-rim); color: var(--text); font: 550 13px/1 var(--mono); touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 .term-key svg { width: 16px; height: 16px; }
-.term-key:active { background: color-mix(in srgb, var(--text) 18%, transparent); }
-.term-key.on { background: var(--primary); color: #fff; }
+.term-key:active { background: var(--glass-on); }
+.term-key.on { background: var(--solid); color: var(--on-solid); }
 .kb-open .shell { bottom: auto; height: var(--vvh, 100%); }
-@media (max-width: 760px) { .kb-open .side, .kb-open .mobile-head { display: none; } .kb-open .term-content { padding: 0; } .kb-open .term-frame { border-radius: 0; border-left: 0; border-right: 0; } }
+@media (max-width: 760px) { :root.kb-open { --dock: 0px; } .kb-open .side, .kb-open .mobile-head { display: none; } .kb-open .term-content { padding: 0; } .kb-open .term-frame { border-radius: 0; border-left: 0; border-right: 0; } }
 
 /* 弹窗里有不换行的长命令时，不让它把弹窗撑得比屏幕还宽。 */
 .overlay { grid-template-columns: minmax(0, 1fr); }

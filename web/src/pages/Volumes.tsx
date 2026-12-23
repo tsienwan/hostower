@@ -83,7 +83,7 @@ export function VolumeTable({ host, tick, onAct }: { host: string; /** 变一次
             <button className="btn sm ghost" onClick={() => setSel([])}>{t("取消选择")}</button>
           </div>
         ) : anon.length > 1 && (
-          <button className="btn sm" title={t("匿名卷是容器没指定名字时自动建的，删掉容器后常常留下来。删除前先确认里面没有要留的数据")} onClick={() => { setSel(anon.slice(0, 100)); setFilter("unused"); paged.setPage(0); }}><SquareCheck />{t("选中没人用的匿名卷（{n}）", { n: anon.length })}</button>
+          <button className="btn sm" title={t("匿名卷是容器没指定名字时自动建的，删掉容器后常常留下来。删除前先确认里面没有要留的数据")} onClick={() => { setSel(anon.slice(0, 100)); setFilter("unused"); paged.setPage(0); }}><SquareCheck />{t("选中没人用的匿名卷")}<span className="btn-n">{anon.length}</span></button>
         )}
         {all.length > 0 && <div className="search" style={{ width: 240, maxWidth: "100%" }}>
           <Search />

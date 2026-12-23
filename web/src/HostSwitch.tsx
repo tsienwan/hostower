@@ -119,7 +119,7 @@ export function HostSwitch({ current }: { current: string }) {
         <ChevronDown className="chev" />
       </button>
       {prev && next && (
-        <span className="host-step">
+        <span className="host-step tool-set">
           <button type="button" className="btn ghost icon sm" onClick={() => step(-1)} title={t("上一台：{name}（[ 键）", { name: prev })} aria-label={t("上一台：{name}", { name: prev })}><ChevronLeft /></button>
           <button type="button" className="btn ghost icon sm" onClick={() => step(1)} title={t("下一台：{name}（] 键）", { name: next })} aria-label={t("下一台：{name}", { name: next })}><ChevronRight /></button>
         </span>

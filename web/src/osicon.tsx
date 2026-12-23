@@ -53,8 +53,7 @@ export function OsIcon({ os, reserve }: { os?: string; reserve?: boolean }) {
   const ic = osIcon(os);
   if (!ic) return reserve ? <span className="os-icon" aria-hidden /> : null;
   return (
-    <svg className="os-icon" viewBox="0 0 24 24" aria-hidden focusable="false">
-      <title>{ic.title}</title>
+    <svg className="os-icon" viewBox="0 0 24 24" aria-hidden focusable="false" data-tip={ic.title}>
       <path d={ic.path} />
     </svg>
   );

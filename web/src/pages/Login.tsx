@@ -1,10 +1,9 @@
 import { useState } from "react";
-import { Fingerprint, KeyRound, Languages, LogIn, Smartphone, TriangleAlert } from "lucide-react";
+import { Fingerprint, KeyRound, LogIn, Smartphone, TriangleAlert } from "lucide-react";
 import { api, type Bootstrap, type LoginMethod } from "../api";
 import { loadBoot } from "../store";
-import { ThemeSwitch } from "../fx";
-import { Select } from "../controls";
-import { languages, langSetting, setLang, useT, type LangMode } from "../i18n";
+import { LangSwitch, ThemeSwitch } from "../fx";
+import { useT } from "../i18n";
 
 // OIDC 登录失败时，回调把人带回登录页，地址里只有一个简短的错误代码。值是中文原文，显示时翻译。
 const oidcErrors: Record<string, string> = {
@@ -24,20 +23,6 @@ function takeLoginError(): string {
   p.delete("login_error");
   history.replaceState(null, "", location.pathname + (p.size ? "?" + p : ""));
   return oidcErrors[code] ?? oidcErrors.failed;
-}
-
-const themeCorner = <div className="row" style={{ position: "fixed", top: 16, right: 16, zIndex: 2, gap: 2 }}><ThemeSwitch placement="bottom" /></div>;
-
-/** 登录框底部的语言选择：默认“跟随浏览器”，选了之后记在这台浏览器上，登录后也沿用。 */
-function LoginLang() {
-  const t = useT();
-  const options = [{ value: "system", label: t("跟随浏览器") }, ...languages.map((l) => ({ value: l.code, label: l.label }))];
-  return (
-    <div className="auth-lang" title={t("语言")}>
-      <Languages aria-hidden="true" />
-      <Select value={langSetting()} onChange={(v) => setLang(v as LangMode)} options={options} />
-    </div>
-  );
 }
 
 export function Login({ boot }: { boot: Bootstrap }) {
@@ -96,7 +81,7 @@ export function Login({ boot }: { boot: Bootstrap }) {
         </div>
       </aside>
       <main className="auth-pane">
-      {themeCorner}
+      <div className="auth-corner"><ThemeSwitch placement="bottom" /></div>
       <div className="auth-card">
         <div className="col">
           <h1>{t("登录")}</h1>
@@ -159,12 +144,12 @@ export function Login({ boot }: { boot: Bootstrap }) {
         )}
         {error && <div className="note crit" role="alert"><TriangleAlert /><span>{error}</span></div>}
         <div className="auth-foot">
+          <LangSwitch placement="top" named />
           <span className="muted">
             Hostower {boot.version}
             {boot.build?.status === "signed" && <span title={t("发布签名校验通过")} aria-label={t("发布签名校验通过")}> ✓</span>}
             {boot.source && <> · <a href={boot.source} target="_blank" rel="noreferrer noopener">AGPL-3.0</a></>}
           </span>
-          <LoginLang />
         </div>
       </div>
       </main>

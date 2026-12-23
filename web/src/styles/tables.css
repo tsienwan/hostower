@@ -37,6 +37,8 @@
 :root:where(:not([data-platform="apple"])) .chat-tune > svg { margin-bottom: 2px; }
 /* 按钮在一行里不被挤窄：它的文字不换行，挤窄了只会被截掉。放不下时由所在的行换行。 */
 .btn { flex-shrink: 0; }
+/* 按钮里的数量：小圆标，不写成带括号的文字（全角括号两边自带空白，看着歪）。 */
+.btn-n { display: inline-grid; place-items: center; min-width: 19px; height: 19px; padding: 0 6px; border-radius: 10px; background: color-mix(in srgb, currentColor 18%, transparent); font-size: 12px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
 /* 只放图标的按钮是正圆，排在挤的地方也不被压扁。手机上按钮整体加高了（方便点），宽度跟着加到一样。 */
 .btn.icon { flex: none; }
 @media (max-width: 760px) {
@@ -134,7 +136,7 @@
 .nt-event input { margin-top: 3px; }
 .nt-event small { font-size: 12px; color: var(--text-3); }
 .nt-quiet { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; font-size: 13px; }
-.nt-quiet .input { width: 120px; }
+.nt-quiet .time-field { width: 120px; }
 /* 告警线：设置页上一行一台主机；编辑框里一行一种资源。 */
 .al-item > b { flex: 0 0 110px; font-weight: 600; }
 .al-values { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 12px; font-size: 13px; }
@@ -150,7 +152,7 @@
   .al-item > b { flex: 1 1 0; }
   .al-item .al-values { order: 3; flex: 1 0 100%; grid-template-columns: minmax(0, 1fr); }
   .al-values > span:empty { display: none; }
-  .al-fields .input { width: 54px; }
+  .al-fields .input { width: 58px; padding-inline: 8px; }
   .al-span { width: 102px; }
 }
 @media (max-width: 640px) {
@@ -169,7 +171,7 @@
 .settings-nav button { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 6px 12px; line-height: 1.35; border: 0; border-radius: 10px; background: none; font: inherit; font-size: 13.5px; color: var(--text-2); text-align: left; cursor: pointer; transition: background 0.15s, color 0.15s; }
 .settings-nav button svg { width: 16px; height: 16px; flex: none; }
 .settings-nav button:hover { background: var(--hover); color: var(--text); }
-.settings-nav button.on { background: var(--accent-soft); color: var(--primary); font-weight: 600; }
+.settings-nav button.on { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); font-weight: 600; }
 .settings-main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .settings-main .card-head h2 { white-space: nowrap; flex: none; }
 .settings-main .card-head > .muted { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -343,6 +345,7 @@
 .agent-tier-table td.agent-tier-cell.sel { box-shadow: inset 0 0 0 2px var(--accent); background: var(--accent-soft); }
 .agent-tier-table td.agent-tier-cell .muted { margin-left: 4px; font-weight: 400; }
 .agent-tier-bar { position: sticky; bottom: 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-solid); }
+@media (max-width: 760px) { .agent-tier-bar { bottom: calc(var(--dock) + 8px); } }
 .agent-tier-table th, .agent-tier-table td { white-space: nowrap; }
 .agent-tier-table th:first-child, .agent-tier-table td:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface-solid); }
 /* 签发令牌：名称、期限、按钮排成一行，按钮不被挤窄。 */

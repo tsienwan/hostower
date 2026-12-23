@@ -412,7 +412,7 @@ export function SpeedtestPage() {
         <h1>{t("测速")}</h1>
         <span className="muted hide-sm">{data ? (data.ookla?.accepted ? t("默认用 Speedtest by Ookla，也可以选 Cloudflare") : t("Speedtest by Ookla 需要所有者先接受许可协议；在那之前用 Cloudflare")) : ""}</span>
         <span className="grow" />
-        <button className="btn" disabled={!data || picked.length === 0} onClick={() => setDialog(picked)}><Gauge />{t("测速所选（{n}）", { n: picked.length })}</button>
+        <button className="btn" disabled={!data || picked.length === 0} onClick={() => setDialog(picked)}><Gauge />{t("测速所选")}{picked.length > 0 && <span className="btn-n">{picked.length}</span>}</button>
         <button className="btn primary" disabled={!data || online.length === 0} onClick={() => setDialog(online)}><Gauge />{t("全部在线主机")}</button>
       </div>
       <div className="content">

@@ -144,7 +144,7 @@ function Shell() {
           <Search /><span className="t">{t("快速跳转")}</span><span className="kbd">{paletteKey}</span>
         </button>
         {nav.map((n) => (
-          <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => "nav-item" + (n.main ? "" : " nav-sec") + (isActive || (n.to === "/" && loc.pathname.startsWith("/hosts")) ? " active" : "")}>
+          <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => "nav-item" + (n.main ? "" : " nav-sec") + (!more && (isActive || (n.to === "/" && loc.pathname.startsWith("/hosts"))) ? " active" : "")}>
             <n.icon />
             <span className="t">{"short" in n && n.short ? <><span className="t-long">{t(n.label)}</span><span className="t-short">{t(n.short)}</span></> : t(n.label)}</span>
             {n.count && pending > 0 && <span className="nav-count" aria-label={t("{n} 个待审批", { n: pending })}>{pending}</span>}
@@ -158,12 +158,7 @@ function Shell() {
           <Ellipsis /><span className="t">{t("更多")}</span>
         </button>
         <div className="side-foot">
-          <div className="row" style={{ alignItems: "flex-start", gap: 2 }}>
-            <SideClock />
-            <span className="grow" />
-            <LangSwitch placement="top" />
-            <ThemeSwitch placement="top" />
-          </div>
+          <SideClock />
           {/* 连接状态和运行时长合成一行；版本号只在正式版时显示，本地构建的版本名（比如 local）放进提示里。 */}
           <div className="conn" title={(live ? t("实时通道已连接") : t("实时通道断开，正在重连")) + "\n" + t("塔台版本 {version}，启动于 {time}", { version: boot.version, time: stamp(boot.started) })}>
             <span className={"dot " + (live ? "ok" : "warn pulse")} />
@@ -176,7 +171,11 @@ function Shell() {
               <div className="ellipsis" style={{ fontWeight: 580 }}>{boot.user!.name}</div>
               {/^v?\d/.test(boot.version) && <div className="muted mono ellipsis" style={{ fontSize: 12 }}>{boot.version.startsWith("v") ? boot.version : "v" + boot.version}</div>}
             </div>
-            <button className="btn ghost icon sm" onClick={logout} title={t("退出登录")} aria-label={t("退出登录")}><LogOut /></button>
+            <div className="tool-set">
+              <LangSwitch placement="top" />
+              <ThemeSwitch placement="top" />
+              <button className="btn ghost icon sm" onClick={logout} title={t("退出登录")} aria-label={t("退出登录")}><LogOut /></button>
+            </div>
           </div>
         </div>
       </aside>
@@ -200,10 +199,13 @@ function Shell() {
           <span className={"dot " + (live ? "ok" : "warn")} title={live ? t("实时连接") : t("正在重连")} />
           <span className="grow" />
           <MobileClock />
-          <button className="btn ghost icon sm" onClick={palette.show} title={t("快速跳转")} aria-label={t("快速跳转")}><Search /></button>
-          <LangSwitch placement="bottom" />
-          <ThemeSwitch placement="bottom" />
-          <button className="btn ghost icon sm" onClick={logout} title={t("退出登录")} aria-label={t("退出登录")}><LogOut /></button>
+          {/* 几个图标合成一块玻璃，不各画一个圈 */}
+          <div className="tool-set">
+            <button className="btn ghost icon sm" onClick={palette.show} title={t("快速跳转")} aria-label={t("快速跳转")}><Search /></button>
+            <LangSwitch placement="bottom" />
+            <ThemeSwitch placement="bottom" />
+            <button className="btn ghost icon sm" onClick={logout} title={t("退出登录")} aria-label={t("退出登录")}><LogOut /></button>
+          </div>
         </div>
         {paused && (
           <div className="banner crit" role="alert">

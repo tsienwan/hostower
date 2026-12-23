@@ -4,7 +4,6 @@ const dict: Record<string, string> = {
   "仅入站": "Nur eingehend",
   "入站 + 出站": "Eingehend + ausgehend",
   "入站、出站取较大值": "Größerer Wert von ein- und ausgehend",
-  "本周期流量 {used} / {limit}，还剩 {days} 天": "Traffic in diesem Zeitraum {used} / {limit}, noch {days} Tage",
   "流量": "Traffic",
   "流量图": "Traffic-Diagramm",
   "按天": "Pro Tag",
@@ -56,6 +55,8 @@ const dict: Record<string, string> = {
   "设置流量配额": "Traffic-Kontingent festlegen",
   "取消流量配额": "Traffic-Kontingent entfernen",
   "计入配额：{mode}": "Gezählt: {mode}",
+  "本周期流量": "Datenverkehr im Zeitraum",
+  "还剩": "Verbleibend",
 };
 
 export default dict;

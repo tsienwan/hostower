@@ -1,13 +1,13 @@
 // 月流量：主机页的流量卡片（本周期用量、按天 / 按月的柱状图、配额设置），总览上的小进度条和流量排行。
 // 数据都来自采样时已经记下的网卡计数器，这里不会去主机上执行任何东西。
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Activity, Settings2, TriangleAlert } from "lucide-react";
 import { api, type DayTraffic, type HostTraffic, type Quota, type QuotaMode, type QuotaStatus, type TrafficView } from "../api";
 import { fail, toast, useStore } from "../store";
 import { useCached } from "../cache";
 import { Modal, SortTh, bytes, lastOnly, pctText, poll, useSort } from "../ui";
-import { Select } from "../controls";
+import { Select, Tip } from "../controls";
 import { askConfirm } from "../dialogs";
 import { useT } from "../i18n";
 
@@ -39,16 +39,22 @@ const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padSt
  * 上面一行是上下行速率；细条是本周期流量配额用掉的比例，百分比和额度用小字写在细条下面，不占高度，
  * 所以这一格再多一行字，细条也不会被挤到下面去。没设配额时只有速率，细条的位置留空。 */
 export function NetCell({ q, rx, tx }: { q?: QuotaStatus; rx: string; tx: string }) {
-  const t = useT();
   const tone = q ? quotaTone(q) : "";
   const v = q ? Math.max(0, Math.min(100, q.pct)) : 0;
-  return (
-    <div className="usage net-cell" title={q ? t("本周期流量 {used} / {limit}，还剩 {days} 天", { used: quotaBytes(q.used, q), limit: quotaBytes(q.limit, q), days: q.daysLeft.toFixed(1) }) : undefined}>
+  const cell = (
+    <div className="usage net-cell">
       <div className="net-rates num"><span><i>↓ </i>{rx}</span><span><i>↑ </i>{tx}</span></div>
       <div className="meter-track" style={q ? undefined : { visibility: "hidden" }}>{q && <div className={`meter-fill ${tone}`} style={{ width: `${v}%` }} />}</div>
       {q && <div className="net-quota num"><b className={tone}>{pctText(q.pct)}</b><span>{quotaBytes(q.used, q).replace(/ \S+$/, "")} / {quotaBytes(q.limit, q)}</span></div>}
     </div>
   );
+  return q ? <QuotaTip q={q}>{cell}</QuotaTip> : cell;
+}
+
+/** 悬停在流量配额上：用了多少、一共多少、这个周期还剩几天。 */
+function QuotaTip({ q, children }: { q: QuotaStatus; children: ReactNode }) {
+  const t = useT();
+  return <Tip content={<><div className="tip-title">{t("本周期流量")}</div><div className="tip-grid"><span>{t("已用")}</span><span>{quotaBytes(q.used, q)}</span><span>{t("配额")}</span><span>{quotaBytes(q.limit, q)}</span><span>{t("还剩")}</span><span>{t("{n} 天", { n: q.daysLeft.toFixed(1) })}</span></div></>}>{children}</Tip>;
 }
 
 /** 流量排行表里的小进度条：百分比数字 + 细条，不只靠颜色。 */
@@ -57,12 +63,12 @@ export function QuotaMini({ q }: { q: QuotaStatus }) {
   const tone = quotaTone(q);
   const v = Math.max(0, Math.min(100, q.pct));
   return (
-    <div className="usage quota-mini" title={t("本周期流量 {used} / {limit}，还剩 {days} 天", { used: quotaBytes(q.used, q), limit: quotaBytes(q.limit, q), days: q.daysLeft.toFixed(1) })}>
+    <QuotaTip q={q}><div className="usage quota-mini">
       {/* 写出计入配额的用量：配额只算出站（或取较大值）时，它和旁边的“合计”不一样，百分比按的是它。 */}
       <div className="usage-top"><b className={tone}>{pctText(q.pct)}</b><span>{quotaBytes(q.used, q).replace(/ \S+$/, "")} / {quotaBytes(q.limit, q)}</span></div>
       <div className="meter-track"><div className={`meter-fill ${tone}`} style={{ width: `${v}%` }} /></div>
       <div className="quota-mode">{t("计入配额：{mode}", { mode: t(modeNames[q.mode]) })}</div>
-    </div>
+    </div></QuotaTip>
   );
 }
 
@@ -201,7 +207,6 @@ function TrafficBars({ bars, fmt, empty }: { bars: Bar[]; fmt: (v: number) => st
           const cx = slot * i + slot / 2;
           return (
             <g key={b.key} onMouseEnter={() => setHover(i)} opacity={hover >= 0 && hover !== i ? 0.55 : 1}>
-              <title>{`${b.title}  ↓ ${fmt(b.in)}  ↑ ${fmt(b.out)}`}</title>
               <rect x={slot * i} y={0} width={slot} height={H} fill="transparent" />
               {!b.future && <>
                 <rect x={cx - bw - 1} y={y(b.in)} width={bw} height={Math.max(0, H - pad - y(b.in))} rx="2" fill="var(--accent)" />

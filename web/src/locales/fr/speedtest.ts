@@ -10,7 +10,7 @@ const dict: Record<string, string> = {
   "测速会从主机向 {server} 下载和上传数据，被判为 L1：发起后要批准才会执行。主机上需要有 curl。": "Le test télécharge depuis {server} et y envoie des données à partir de l'hôte ; il est donc classé L1 : il ne s'exécute qu'après approbation. L'hôte doit disposer de curl.",
   "测速": "Test de débit",
   "测速服务器：{server}": "Serveur de test : {server}",
-  "测速所选（{n}）": "Tester la sélection ({n})",
+  "测速所选": "Tester la sélection",
   "全部在线主机": "Tous les hôtes en ligne",
   "有一个测速请求（{n} 台）在等待批准。": "Une demande de test de débit ({n} hôtes) attend une approbation. ",
   "正在测速（{n} 台），完成后结果会出现在下面。": "Test de {n} hôtes en cours ; les résultats apparaîtront ci-dessous une fois terminés. ",

@@ -3,6 +3,7 @@ import { Archive, DatabaseBackup, Pencil, Trash2, TriangleAlert } from "lucide-r
 import { api, type PanelBackupView } from "../api";
 import { askConfirm } from "../dialogs";
 import { Stepper } from "../controls";
+import { TimeField } from "../datefield";
 import { useCached } from "../cache";
 import { fail, toast, useStore } from "../store";
 import { Modal, ago, bytes, stamp } from "../ui";
@@ -117,7 +118,7 @@ function PanelBackupDialog({ v, onSaved, onClose }: { v: PanelBackupView; onSave
         <button className="btn primary" disabled={busy || !ready} onClick={() => put({ enabled: true, at, tz, keep, passphrase: pass || undefined }, t("自动备份已保存"))}>{t("保存")}</button>
       </>}>
       <div className="form-grid">
-        <div className="field"><label htmlFor="pb-at">{t("每天几点")}</label><input id="pb-at" className="input num" type="time" value={at} onChange={(e) => setAt(e.target.value)} /><span className="hint">{tz}</span></div>
+        <div className="field"><label htmlFor="pb-at">{t("每天几点")}</label><TimeField id="pb-at" value={at} onChange={setAt} /><span className="hint">{tz}</span></div>
         <div className="field"><label htmlFor="pb-keep">{t("留最近几份")}</label>
           <Stepper id="pb-keep" value={keep} onChange={setKeep} min={1} max={MAX_KEEP} />
           <span className={"hint" + (extra > 0 ? " warn-text" : "")}>{extra > 0 ? t("保存后马上删掉更早的 {n} 份自动备份", { n: extra }) : t("1 到 {n} 份，命令行做的不算", { n: MAX_KEEP })}</span></div>

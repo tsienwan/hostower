@@ -80,9 +80,9 @@ export function Containers() {
 
   return (
     <>
-      <div className="topbar">
+      <div className="topbar ctr-top">
         <h1>{t("容器")}</h1>
-        <div style={{ width: 200, maxWidth: "50vw" }}><Select mono value={host} onChange={(v) => setSp({ host: v })} options={hostOptions} placeholder={t("选择主机")} /></div>
+        <div className="ctr-host"><Select mono value={host} onChange={(v) => setSp({ host: v })} options={hostOptions} placeholder={t("选择主机")} /></div>
         <button className="btn ghost icon" onClick={load} disabled={loading || !host} title={t("刷新")} aria-label={t("刷新")}><RefreshCw className={loading ? "spin" : ""} /></button>
         <span className="grow" />
         <button className="btn" onClick={() => setDialog("registries")}><KeyRound /><span className="hide-sm">{t("镜像仓库")}</span></button>
@@ -213,7 +213,7 @@ function ImageTable({ host, images: all, containers, onAct, onDeploy }: {
             <button className="btn sm ghost" onClick={() => setSel([])}>{t("取消选择")}</button>
           </div>
         ) : unusedRefs.length > 0 && (
-          <button className="btn sm" title={t("选中所有没有容器在用的镜像，再一次提交删除")} onClick={() => { setSel(unusedRefs); setFilter("unused"); paged.setPage(0); }}><SquareCheck />{t("选中全部未使用的（{n}）", { n: unusedRefs.length })}</button>
+          <button className="btn sm" title={t("选中所有没有容器在用的镜像，再一次提交删除")} onClick={() => { setSel(unusedRefs); setFilter("unused"); paged.setPage(0); }}><SquareCheck />{t("选中全部未使用的")}<span className="btn-n">{unusedRefs.length}</span></button>
         )}
         <div className="search" style={{ width: 240, maxWidth: "100%" }}>
           <Search />

@@ -1,9 +1,9 @@
 // 小部件：背景层、主题切换、语言切换、标志、数字滚动。
 import { useEffect, useId, useRef, useState } from "react";
-import { Check, Languages, Monitor, Moon, Sun } from "lucide-react";
+import { Check, ChevronsUpDown, Languages, Monitor, Moon, Sun } from "lucide-react";
 import type { Host } from "./api";
 import { setThemeMode, useThemeMode, type ThemeMode } from "./theme";
-import { langSetting, languages, setLang, useT, type LangMode } from "./i18n";
+import { lang, langSetting, languages, setLang, useT, type LangMode } from "./i18n";
 
 const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -81,7 +81,7 @@ export function CountUp({ value }: { value: number }) {
     const start = performance.now(), a = from.current, d = 700;
     let raf = 0;
     const tick = (t: number) => {
-      const p = Math.min(1, (t - start) / d);
+      const p = Math.max(0, Math.min(1, (t - start) / d)); // 第一帧的时间可能比 start 还早一点，不能算出负数
       const v = Math.round(a + (value - a) * (1 - Math.pow(1 - p, 3)));
       from.current = v;
       setShown(v);
@@ -132,7 +132,8 @@ export function Logo({ size = 28 }: { size?: number }) {
 }
 
 /** 语言切换：一个图标按钮，点开后选择。 */
-export function LangSwitch({ placement = "top" }: { placement?: "top" | "bottom" }) {
+/** named：不是一个小图标，而是写着当前语言的胶囊（登录页用）。 */
+export function LangSwitch({ placement = "top", named }: { placement?: "top" | "bottom"; named?: boolean }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -148,7 +149,9 @@ export function LangSwitch({ placement = "top" }: { placement?: "top" | "bottom"
   const options: { mode: LangMode; label: string }[] = [{ mode: "system", label: t("跟随系统") }, ...languages.map((l) => ({ mode: l.code as LangMode, label: l.label }))];
   return (
     <div className="pop-anchor" ref={ref}>
-      <button className="btn ghost icon sm" aria-haspopup="menu" aria-expanded={open} aria-label={t("语言")} title={t("语言")} onClick={() => setOpen(!open)}><Languages /></button>
+      <button type="button" className={named ? "btn lang-pill" : "btn ghost icon sm"} aria-haspopup="menu" aria-expanded={open} aria-label={t("语言")} title={named ? undefined : t("语言")} onClick={() => setOpen(!open)}>
+        <Languages />{named && <><span>{languages.find((l) => l.code === lang())?.label}</span><ChevronsUpDown /></>}
+      </button>
       {open && (
         <div className={"menu " + placement} role="menu" aria-label={t("语言")}>
           {options.map((o) => (

@@ -2,7 +2,8 @@
 import { useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { api, type Billing, type Host } from "../api";
-import { Select } from "../controls";
+import { Combo, Select } from "../controls";
+import { DateField } from "../datefield";
 import { lang, useT } from "../i18n";
 import { fail, refreshHosts, toast, useStore } from "../store";
 import { Modal } from "../ui";
@@ -100,12 +101,11 @@ function BillingDialog({ host, onClose }: { host: Host; onClose: () => void }) {
       <div className="form-grid">
         <div className="field">
           <label htmlFor="b-provider">{t("服务商")}</label>
-          <input id="b-provider" className="input" list="b-providers" maxLength={60} value={b.provider} onChange={(e) => set("provider")(e.target.value)} autoComplete="off" autoFocus />
-          <datalist id="b-providers">{[...new Set(others.map((x) => x.provider).filter(Boolean))].map((p) => <option key={p} value={p} />)}</datalist>
+          <Combo id="b-provider" value={b.provider} onChange={(v) => set("provider")(v.slice(0, 60))} options={[...new Set(others.map((x) => x.provider).filter(Boolean))]} />
         </div>
         <div className="field">
           <label htmlFor="b-expires">{t("到期日")}</label>
-          <input id="b-expires" className="input" type="date" value={b.expires} onChange={(e) => set("expires")(e.target.value)} />
+          <DateField id="b-expires" value={b.expires} onChange={set("expires")} />
         </div>
         <div className="field">
           <label htmlFor="b-cycle">{t("续费周期")}</label>
