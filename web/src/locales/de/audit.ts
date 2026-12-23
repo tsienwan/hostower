@@ -111,6 +111,7 @@ const dict: Record<string, string> = {
   "OIDC 设置": "OIDC-Einstellungen",
   "。第 1～{n} 条已归档到数据目录的 audit-archive/，从那里接着校验": ". Die Einträge 1–{n} wurden nach audit-archive/ im Datenverzeichnis archiviert; die Prüfung setzt dort fort",
   "审计归档": "Audit archiviert",
+  "读不懂的记录": "Nicht lesbarer Eintrag",
   "审计归档条件": "Einstellungen der Audit-Archivierung",
   "请求 {id}": "Anfrage {id}",
   "测速保留规则": "Aufbewahrung der Geschwindigkeitstests",

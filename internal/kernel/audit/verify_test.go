@@ -101,6 +101,8 @@ func TestVerifyFindsTampering(t *testing.T) {
 			"删掉中间一大段": fmt.Sprintf("DELETE FROM audit WHERE seq BETWEEN %d AND %d", first+500, first+800),
 			"删掉开头一大段": "DELETE FROM audit WHERE seq <= 600",
 			"最后一条挪了号": fmt.Sprintf("UPDATE audit SET seq = %d WHERE seq = %d", last+7, last),
+			"最前面塞一条":  "INSERT INTO audit (seq, ts, version, prev_hash, hash, body) VALUES (-9223372036854775808, '', 1, '', '', '{}')",
+			"前面塞一条":   "INSERT INTO audit (seq, ts, version, prev_hash, hash, body) VALUES (0, '', 1, '', '', '{}')",
 		} {
 			exec(t, db, q)
 			same(t, name, true)
@@ -292,6 +294,8 @@ func TestIndexOnUpgrade(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// 库被外面塞进一条坏的也要能升级：这时更需要打开面板、更需要能校验。
+	exec(t, db, "INSERT INTO audit (seq, ts, version, prev_hash, hash, body) VALUES (6, '', 1, '', '', 'not json')")
 	before := onePass(t, db)
 	exec(t, db, "DROP INDEX audit_kind")
 	exec(t, db, "PRAGMA user_version = 42")
@@ -300,8 +304,11 @@ func TestIndexOnUpgrade(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	if after, err := Verify(context.Background(), db); err != nil || after != before || after.Count != 5 {
+	if after, err := Verify(context.Background(), db); err != nil || after != before || after.Count != 5 || after.BrokenAt != 6 {
 		t.Fatalf("升级前后应该一样：%+v %+v %v", before, after, err)
+	}
+	if recs, total, err := Open(db, nil).Page(context.Background(), Filter{QuietTools: []string{"list_hosts"}, Limit: 10}); err != nil || total != 6 || len(recs) != 6 {
+		t.Fatalf("坏的一条也要列出来、数进去：%d 条，共 %d，%v", len(recs), total, err)
 	}
 	if _, err := db.Exec("UPDATE audit SET body = '{}' WHERE seq = 3"); err == nil {
 		t.Fatal("UPDATE 应被触发器拒绝")

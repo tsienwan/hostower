@@ -111,6 +111,7 @@ const dict: Record<string, string> = {
   "OIDC 设置": "OIDC settings",
   "。第 1～{n} 条已归档到数据目录的 audit-archive/，从那里接着校验": ". Records 1–{n} were archived to audit-archive/ in the data directory; verification continues from there",
   "审计归档": "Audit archived",
+  "读不懂的记录": "Unreadable record",
   "审计归档条件": "Audit archive settings",
   "请求 {id}": "Request {id}",
   "测速保留规则": "Speed test retention",

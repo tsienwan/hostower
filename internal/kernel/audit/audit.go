@@ -13,7 +13,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"math"
 	"strconv"
 	"strings"
 	"sync"
@@ -206,17 +205,24 @@ type Filter struct {
 	Offset     int
 }
 
+// 取类型、是否被拒、工具名。内容不是合法 JSON 的（只可能是库被外面改过）类型当成空的，照样列出来、数进总数。
+const (
+	kindOf   = "CASE WHEN json_valid(body) THEN json_extract(body, '$.type') ELSE '' END"
+	deniedOf = "CASE WHEN json_valid(body) THEN json_extract(body, '$.detail.denied') END"
+	toolOf   = "CASE WHEN json_valid(body) THEN json_extract(body, '$.detail.tool') END"
+)
+
 // where 把条件写成 SQL。取类型、是否被拒、工具名的三个表达式和 audit_kind 索引（store 的迁移）里的写法一字不差，改一处要两处一起改，否则索引用不上。
 func (f Filter) where() (string, []any) {
 	where, args := "1=1", []any{}
 	if !f.All {
 		marks := strings.TrimSuffix(strings.Repeat("?,", len(Routine)), ",")
-		where += " AND json_extract(body, '$.type') NOT IN (" + marks + ")"
+		where += " AND " + kindOf + " NOT IN (" + marks + ")"
 		for _, t := range Routine {
 			args = append(args, t)
 		}
 		if len(f.QuietTools) > 0 {
-			where += " AND NOT (json_extract(body, '$.type') = 'mcp.call' AND json_extract(body, '$.detail.denied') IS NULL AND COALESCE(json_extract(body, '$.detail.tool'), '') IN (" + strings.TrimSuffix(strings.Repeat("?,", len(f.QuietTools)), ",") + "))"
+			where += " AND NOT (" + kindOf + " = 'mcp.call' AND " + deniedOf + " IS NULL AND COALESCE(" + toolOf + ", '') IN (" + strings.TrimSuffix(strings.Repeat("?,", len(f.QuietTools)), ",") + "))"
 			for _, t := range f.QuietTools {
 				args = append(args, t)
 			}
@@ -227,7 +233,7 @@ func (f Filter) where() (string, []any) {
 		cond := "body LIKE ? ESCAPE '\\'"
 		args = append(args, "%"+esc+"%")
 		if len(f.Types) > 0 {
-			cond += " OR json_extract(body, '$.type') IN (" + strings.TrimSuffix(strings.Repeat("?,", len(f.Types)), ",") + ")"
+			cond += " OR " + kindOf + " IN (" + strings.TrimSuffix(strings.Repeat("?,", len(f.Types)), ",") + ")"
 			for _, t := range f.Types {
 				args = append(args, t)
 			}
@@ -302,6 +308,10 @@ func Verify(ctx context.Context, db *sql.DB) (VerifyResult, error) {
 	}
 }
 
+func gap(want, got int64) string {
+	return fmt.Sprintf("序号不连续：期望 %d，实际 %d（有记录被删除）", want, got)
+}
+
 // verifyFrom 从检查点 cp 后面开始算到最后一条；没有归档过时 cp 是空的，从第一条开始。
 func verifyFrom(ctx context.Context, db *sql.DB, cp Checkpoint) (VerifyResult, error) {
 	res := VerifyResult{OK: true, Head: Genesis, Archived: cp.Upto}
@@ -309,7 +319,16 @@ func verifyFrom(ctx context.Context, db *sql.DB, cp Checkpoint) (VerifyResult, e
 		res.Head = cp.Hash
 	}
 	prev, want := res.Head, cp.Upto+1
-	for at := int64(math.MinInt64); ; { // 不从 cp.Upto 开始读：检查点之前不该还有记录，有就是被动过
+	// 检查点之前不该还有记录，有就是被动过。
+	var first sql.NullInt64
+	if err := db.QueryRowContext(ctx, "SELECT MIN(seq) FROM audit").Scan(&first); err != nil {
+		return res, err
+	}
+	if first.Valid && first.Int64 < want {
+		res.OK, res.BrokenAt, res.Message = false, first.Int64, gap(want, first.Int64)
+		return res, nil
+	}
+	for at := cp.Upto; ; {
 		list, err := readAfter(ctx, db, at, verifyBatch)
 		if err != nil {
 			return res, err
@@ -317,7 +336,7 @@ func verifyFrom(ctx context.Context, db *sql.DB, cp Checkpoint) (VerifyResult, e
 		for _, r := range list {
 			switch {
 			case r.Seq != want:
-				res.Message = fmt.Sprintf("序号不连续：期望 %d，实际 %d（有记录被删除）", want, r.Seq)
+				res.Message = gap(want, r.Seq)
 			case r.PrevHash != prev:
 				res.Message = "prev_hash 与上一条记录的哈希不一致"
 			case chainHash(prev, r.Seq, r.TS, r.Version, r.Body) != r.Hash:

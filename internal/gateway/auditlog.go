@@ -1,6 +1,7 @@
 package gateway
 
 import (
+	"encoding/json"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -31,6 +32,11 @@ func (s *Server) auditList(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeErr(w, 500, "读取审计失败")
 		return
+	}
+	for i, r := range recs { // 内容不是合法 JSON 的原样放进说明里：不然整页都发不出去，偏偏这时最需要看
+		if !json.Valid(r.Body) {
+			recs[i].Body, _ = json.Marshal(map[string]string{"type": "unreadable", "message": string(r.Body)})
+		}
 	}
 	writeJSON(w, 200, map[string]any{"records": recs, "total": total})
 }

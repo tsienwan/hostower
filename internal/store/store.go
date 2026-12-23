@@ -523,8 +523,9 @@ CREATE TABLE chat_groups (
 `,
 	// v43：审计页要数出“关键操作”有多少条，记录多了以后不能每次都把每条的内容读出来解析。
 	// 三个表达式和 audit.Filter 拼查询条件时写的一字不差，否则用不上。索引不改记录，哈希链和触发器都不变。
+	// 先看是不是合法的 JSON：库被外面改坏一条的时候，更要能升级、能打开面板去校验。
 	`
-CREATE INDEX audit_kind ON audit (json_extract(body, '$.type'), json_extract(body, '$.detail.denied'), json_extract(body, '$.detail.tool'));
+CREATE INDEX audit_kind ON audit (CASE WHEN json_valid(body) THEN json_extract(body, '$.type') ELSE '' END, CASE WHEN json_valid(body) THEN json_extract(body, '$.detail.denied') END, CASE WHEN json_valid(body) THEN json_extract(body, '$.detail.tool') END);
 `,
 }
 
