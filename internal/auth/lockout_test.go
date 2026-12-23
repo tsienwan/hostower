@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -178,5 +179,50 @@ func TestLockoutBurst(t *testing.T) {
 	wg.Wait()
 	if tried != 5 {
 		t.Fatalf("同时发 20 个，应该只试了 5 次，实际 %d 次", tried)
+	}
+}
+
+// 动态码也一样：同时发很多个，只有 5 个真的比对。会话里验证身份和登录第二步各测一遍。
+func TestLockoutBurstTOTP(t *testing.T) {
+	s, sess, pw := ownerAt(t)
+	secret, _, err := s.TOTPBegin(sess)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := base32.StdEncoding.WithPadding(base32.NoPadding).DecodeString(secret)
+	if err := s.TOTPFinish(sess, totpAt(raw, time.Now().Unix()/totpPeriod)); err != nil {
+		t.Fatal(err)
+	}
+	var tickets []string
+	for range 20 {
+		_, _, ticket, err := s.PasswordLogin("admin", pw, netAway)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tickets = append(tickets, ticket)
+	}
+	for name, try := range map[string]func(i int) error{
+		"验证身份": func(int) error { return s.VerifyTOTP(sess, "12345") },
+		"登录第二步": func(i int) error {
+			_, _, err := s.PasswordTOTP(tickets[i], "12345")
+			return err
+		},
+	} {
+		var wg sync.WaitGroup
+		var tried atomic.Int64
+		start := make(chan struct{})
+		for i := range tickets {
+			wg.Go(func() {
+				<-start
+				if errors.Is(try(i), ErrBadCode) {
+					tried.Add(1)
+				}
+			})
+		}
+		close(start)
+		wg.Wait()
+		if tried.Load() != 5 {
+			t.Errorf("%s：同时发 20 个，应该只比对 5 次，实际 %d 次", name, tried.Load())
+		}
 	}
 }

@@ -484,7 +484,23 @@ func (s *Service) loginKey(userID, net string) (key string, known bool) {
 func (s *Service) locked(key string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if f := s.fails[key]; f != nil && time.Now().Before(f.until) {
+	return s.fails[key].wait()
+}
+
+// take 在同一把锁里看要不要等，并先记一次失败：同时来很多个也只有 5 个能往下走。对了由 succeeded 清掉。
+// 动态码只有 6 位，比对又很快：先看、比完再记的话，一起到的几十个都能猜一次。
+func (s *Service) take(key string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.fails[key].wait(); err != nil {
+		return err
+	}
+	s.count(key)
+	return nil
+}
+
+func (f *failure) wait() error {
+	if f != nil && time.Now().Before(f.until) {
 		return fmt.Errorf("失败次数太多，请 %d 秒后再试", int(time.Until(f.until).Seconds())+1)
 	}
 	return nil
@@ -493,6 +509,11 @@ func (s *Service) locked(key string) error {
 func (s *Service) failed(key string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.count(key)
+}
+
+// count 记一次失败，调用时已经拿着 s.mu。
+func (s *Service) count(key string) {
 	f := s.fails[key]
 	if f == nil {
 		f = &failure{}
@@ -594,11 +615,10 @@ func (s *Service) PasswordTOTP(ticket, code string) (string, *User, error) {
 	}
 	t.tries++
 	s.mu.Unlock()
-	if err := s.locked(t.key); err != nil {
+	if err := s.take(t.key); err != nil {
 		return "", nil, err
 	}
 	if !s.checkTOTP(t.user.ID, code) {
-		s.failed(t.key)
 		return "", nil, ErrBadCode
 	}
 	s.mu.Lock()
@@ -744,11 +764,10 @@ func (s *Service) markVerified(sess *Session, l2 bool) {
 // VerifyTOTP 用动态码验证身份。算强验证：之后可以批一次 L2。
 func (s *Service) VerifyTOTP(sess *Session, code string) error {
 	key := verifyKey(sess.User.ID)
-	if err := s.locked(key); err != nil {
+	if err := s.take(key); err != nil {
 		return err
 	}
 	if !s.checkTOTP(sess.User.ID, code) {
-		s.failed(key)
 		return ErrBadCode
 	}
 	s.succeeded(key)
