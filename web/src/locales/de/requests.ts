@@ -169,6 +169,9 @@ const dict: Record<string, string> = {
   "每月 1 日 05:00": "Am 1. des Monats um 05:00",
   "每 15 分钟": "Alle 15 Minuten",
   "按定时任务的预先批准 · {at} · {by} 于 {when} 批准了这份内容": "Gemäß Vorabgenehmigung der geplanten Aufgabe · {at} · {by} hat diesen Inhalt am {when} genehmigt",
+  "连 {host} 用的是普通账号，这条命令要 root 才行。主机本身没有问题。": "Hostower verbindet sich mit {host} über ein normales Konto, dieser Befehl braucht aber root. Der Host selbst ist in Ordnung.",
+  "命令只是查看，什么都没有改动。": "Der Befehl liest nur; es wurde nichts geändert.",
+  "用 sudo 再试": "Mit sudo erneut versuchen",
 };
 
 export default dict;

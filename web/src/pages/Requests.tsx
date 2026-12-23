@@ -362,6 +362,7 @@ export function RequestDetail() {
                         : isAgentRun(r.snippet)
                           ? <AgentOutput key={targetKey(current)} request={r.id} target={current} raw={<Output id={r.id} target={current} />} />
                           : <Output key={targetKey(current)} id={r.id} target={current} />}
+                      {needsRoot(current) && <RootHint r={r} target={current} />}
                       {current.undoState && (
                         <>
                           <div className="row wrap" style={{ marginTop: 4 }}>
@@ -648,5 +649,21 @@ function Diff({ oldText, newText, isNew }: { oldText: string; newText: string; i
         </div>
       )}
     </>
+  );
+}
+
+/** 认出“账号权限不够”的失败：命令没有用 sudo，输出里说要 root 或没有权限。给 AI 的结果里也是这样认的（internal/gateway/mcp.go）。 */
+const needsRoot = (x: Target) => x.state === "failed" && !x.command.includes("sudo") &&
+  /operation not permitted|permission denied|must be (?:run as )?root|are you root|requires root|superuser/i.test(x.output ?? "");
+
+/** 权限不够时说清楚是怎么回事；一条简单的命令直接给一个加好 sudo 的重试按钮。 */
+function RootHint({ r, target }: { r: Req; target: Target }) {
+  const t = useT();
+  const simple = canRerun(r) && /^[\w./-]+(\s|$)/.test(target.command) && !/^(cd|if|for|while|export|source|echo|test)\b/.test(target.command) && !/[;&\n]|\|\|/.test(target.command.replace(/\d?>&\d/g, ""));
+  return (
+    <div className="note warn root-hint"><ShieldAlert />
+      <span className="grow">{t("连 {host} 用的是普通账号，这条命令要 root 才行。主机本身没有问题。", { host: target.host })}{" "}{r.level === "L0" && t("命令只是查看，什么都没有改动。")}</span>
+      {simple && <Link className="btn sm" to="/run" state={{ ...rerunState(r), hosts: [target.host], strategy: undefined, command: "sudo -n " + target.command }}>{t("用 sudo 再试")}</Link>}
+    </div>
   );
 }

@@ -169,6 +169,9 @@ const dict: Record<string, string> = {
   "每月 1 日 05:00": "1st of the month at 05:00",
   "每 15 分钟": "Every 15 minutes",
   "按定时任务的预先批准 · {at} · {by} 于 {when} 批准了这份内容": "By the scheduled task's advance approval · {at} · {by} approved this content at {when}",
+  "连 {host} 用的是普通账号，这条命令要 root 才行。主机本身没有问题。": "Hostower connects to {host} with a regular account, and this command needs root. The host itself is fine.",
+  "命令只是查看，什么都没有改动。": "The command only reads; nothing was changed.",
+  "用 sudo 再试": "Retry with sudo",
 };
 
 export default dict;
