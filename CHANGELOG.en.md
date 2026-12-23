@@ -4,6 +4,13 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.34.1
+
+### Fixed
+
+- The main agent is no longer listed twice when you dispatch a task under "Agent collaboration"; before, a single assistant showed up as two. You can now also pick the main agent together with others, and each of them then does the same task on its own.
+- On phones, a single assistant now takes the full width, so its name is no longer cut off.
+
 ## v0.34.0
 
 ### New features
