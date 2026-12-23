@@ -4,6 +4,64 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.32.0
+
+### New features
+
+**Find and act faster**
+
+- Quick jump: press `Ctrl+K` (`⌘K` on a Mac), or click the search box at the top of the sidebar (the magnifier at the top right on a phone), and type a few letters to go straight to a host, app, page or request.
+- The Runs page lists recently used commands; click one to fill it in again. In a request's details, "Run again" carries over the hosts and the command, which are classified and approved from scratch.
+- Terminal recordings play back right in the page: seek, change speed, and long idle stretches are shortened automatically.
+- The terminal is much easier to use on a phone: Ctrl, Tab, Esc and arrow keys sit above the keyboard, and the screen resizes with it. On both computers and phones you can insert a snippet into the terminal.
+
+**Look after your hosts**
+
+- A Services tab on the host page: status, memory and recent logs of systemd services, with start, stop, restart and enable at boot. Failed ones come first.
+- A Disk tab: see which folders take the space and which files are largest, and tick what can safely be removed (package caches, old logs, old temporary files, dangling Docker images and build cache). Disk alerts open this page directly.
+- A Security tab: a security check covering SSH password login, root login, accounts without a password, firewall, Fail2ban, public ports, security updates and more, each with a verdict, the reason and where to fix it.
+- A Volumes section on the Containers page: how large each volume is, what uses it and which app it belongs to. Unused ones can be removed.
+- Hosts can have a provider, an expiry date and a cost. You are reminded before a host expires, "Renewed" moves the date forward by one period, and the monthly total is shown below the host list.
+- "Needs attention" on the overview: hosts about to expire and the important findings of the security check. Hidden when there is nothing.
+
+**Backups and schedules**
+
+- Back up an app before updating it: if the backup fails the update doesn't run, and if something goes wrong the version and the data are restored together.
+- The app list shows which apps have no backup and when the last one was made. You are notified when a scheduled backup fails or didn't happen on time.
+- App backups can be copied straight to another host and fetched back to restore. The two hosts use a one-time key, SHA-256 is checked on both ends, and the key is removed afterwards.
+- The panel can back itself up every day (Settings → Panel → Automatic backup): the database, master key, audit log and terminal recordings, encrypted with a passphrase, keeping the latest few and notifying you on failure. The files stay on the panel's own machine, so copy one elsewhere from time to time.
+- Schedules show their recent runs: whether each succeeded, how long it took and why it failed, with repeated failures marked. "Run now" lets you try one first, classified and approved as usual.
+
+**Notifications and sign-in**
+
+- Alert thresholds and durations for disk, memory and CPU can be changed, also for a single host.
+- Notification channels can have quiet hours: requests waiting for your approval and serious alerts still go out, and the rest is sent as one message when they end.
+- Hosts can be put in maintenance, which holds back their offline, resource, app, certificate and site notifications. Restarting a host from the panel starts 15 minutes of it automatically.
+- Notification when a site can't be opened: every 5 minutes the panel opens each site's home page like an ordinary visitor, notifies you after two failures in a row and again when it recovers. The check can be turned off per site.
+- Notification when someone signs in to a host over SSH from an address not seen before.
+- Settings → Security lists the devices signed in to the panel, and you can sign out any one of them. Signing in from a new device sends a notification.
+
+### Security
+
+- More operations that would cut connections now need L2 approval: stopping container engines such as Docker, and stopping or restarting the panel itself, its private tunnel, or services for networking and sign-in. Restarting Docker is still L1.
+- "Revoke all sessions" now also unlinks the chat bot. This step used to be attached to "Sign out" by mistake: the chat entry kept working after revoking, while an ordinary sign-out forced you to pair again.
+
+### Fixes
+
+- Chinese characters split across chunks in terminal recordings no longer turn into garbage.
+- When migrating an app, a new host reaching the old one over a private network or tunnel address no longer always fails.
+- Opening one of the later settings sections on a phone now scrolls the section bar to it, and host names in the installed list no longer break into two lines.
+- 18 kinds of audit events, such as "Allowed by tier" and "Schedule saved", now show a name instead of an event code. In languages other than Chinese, the same button no longer switches between two translations, and cut-off text is shown in full.
+
+### Other
+
+- Lumibox in the app catalog is updated to 0.3.0 with 20 new features, including favorites and recent files, quick jump, photos by month, e-books and comics, version history, a duplicate finder, speed limits and traffic statistics.
+
+### Upgrade notes
+
+- If your sign-in has already expired, the first sign-in after upgrading sends a "new device signed in" notification. This is expected.
+- Notifications for hosts about to expire, sites that can't be opened, sign-ins to hosts from new addresses, new devices signing in to the panel, apps not backed up on time and failed panel backups are on by default for existing channels. Turn off the ones you don't need under Settings → Notifications & bot.
+
 ## v0.31.0
 
 ### New features

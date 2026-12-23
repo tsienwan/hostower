@@ -10,7 +10,7 @@ AI coding assistants on your hosts work under the same rules: every task is risk
 
 The name is host + tower: a lighthouse sees every ship on the water and guides them.
 
-Current version: **v0.31.0** (see [CHANGELOG.en.md](CHANGELOG.en.md)). Until it has passed an external security review, run it on a private network or behind a reverse proxy that authenticates users.
+Current version: **v0.32.0** (see [CHANGELOG.en.md](CHANGELOG.en.md)). Until it has passed an external security review, run it on a private network or behind a reverse proxy that authenticates users.
 
 Hostower is made for one person: there is a single account (the owner), with no additional members or permission levels. Do not share that account, because anyone who signs in can act on every host.
 
@@ -64,6 +64,8 @@ Screenshots are from development mode (simulated hosts).
 | ![Overview: every host at a glance](docs/images/screenshots/en/overview.png) | ![Host details: live metrics](docs/images/screenshots/en/host.png) |
 | **Run: see the risk preview before submitting** | **Approval: bound to the exact command** |
 | ![Run: see the risk preview before submitting](docs/images/screenshots/en/run.png) | ![Approval: bound to the exact command](docs/images/screenshots/en/request.png) |
+| **Security check: what to fix and how** | **System services: status, logs and restarts** |
+| ![Security check: what to fix and how](docs/images/screenshots/en/checkup.png) | ![System services: status, logs and restarts](docs/images/screenshots/en/services.png) |
 | **Containers: usage and update hints** | **App catalog** |
 | ![Containers: usage and update hints](docs/images/screenshots/en/containers.png) | ![App catalog](docs/images/screenshots/en/apps.png) |
 | **Audit: a verifiable hash chain** | **Agent collaboration: the map shows who's working, live** |
@@ -79,10 +81,10 @@ On a Linux server with Docker and Docker Compose v2, run as root (or a user with
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh)
 ```
 
-To install a specific version, append its tag (for example `v0.31.0`):
+To install a specific version, append its tag (for example `v0.32.0`):
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.31.0
+bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.32.0
 ```
 
 To install the host-mode image (it also manages the machine it runs on, and runs privileged), add `--host`:
@@ -113,10 +115,10 @@ Official images are published to GitHub Container Registry for linux/amd64 and l
 
 | Image | Use |
 | --- | --- |
-| `ghcr.io/tsienwan/hostower:0.31.0` | Default image: non-root, read-only, no shell. Manages hosts over SSH (including the machine it runs on, added as an ordinary SSH host). Recommended. |
-| `ghcr.io/tsienwan/hostower:0.31.0-host` | Host-mode image: also manages the machine it runs on as the built-in `local` host. Runs privileged — commands on that machine run as root. |
+| `ghcr.io/tsienwan/hostower:0.32.0` | Default image: non-root, read-only, no shell. Manages hosts over SSH (including the machine it runs on, added as an ordinary SSH host). Recommended. |
+| `ghcr.io/tsienwan/hostower:0.32.0-host` | Host-mode image: also manages the machine it runs on as the built-in `local` host. Runs privileged — commands on that machine run as root. |
 
-`0` and `latest` (or `0-host` and `latest-host`) always point to the newest release; pin an exact version such as `0.31.0` in production.
+`0` and `latest` (or `0-host` and `latest-host`) always point to the newest release; pin an exact version such as `0.32.0` in production.
 
 ### 1. Start
 

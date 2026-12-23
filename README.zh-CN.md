@@ -10,7 +10,7 @@
 
 名字是 host + tower：灯塔照得见海面上的每一条船，并为它们指引方向。
 
-当前版本：**v0.31.0**（变更记录见 [CHANGELOG.md](CHANGELOG.md)）。在通过外部安全评审之前，建议只在内网或放在会验证身份的反向代理之后使用。
+当前版本：**v0.32.0**（变更记录见 [CHANGELOG.md](CHANGELOG.md)）。在通过外部安全评审之前，建议只在内网或放在会验证身份的反向代理之后使用。
 
 Hostower 供一个人使用：只有一个账号（所有者），没有多成员和权限划分。不要和别人共用这个账号——登录进来的人能操作所有主机。
 
@@ -64,6 +64,8 @@ Hostower 供一个人使用：只有一个账号（所有者），没有多成�
 | ![总览：所有主机一屏看清](docs/images/screenshots/zh-CN/overview.png) | ![主机详情：实时指标](docs/images/screenshots/zh-CN/host.png) |
 | **执行：先看判级预览再提交** | **审批：批准绑定实际命令** |
 | ![执行：先看判级预览再提交](docs/images/screenshots/zh-CN/run.png) | ![审批：批准绑定实际命令](docs/images/screenshots/zh-CN/request.png) |
+| **安全体检：该改什么、怎么改** | **系统服务：状态、日志和重启** |
+| ![安全体检：该改什么、怎么改](docs/images/screenshots/zh-CN/checkup.png) | ![系统服务：状态、日志和重启](docs/images/screenshots/zh-CN/services.png) |
 | **容器：带占用和更新提示** | **应用目录** |
 | ![容器：带占用和更新提示](docs/images/screenshots/zh-CN/containers.png) | ![应用目录](docs/images/screenshots/zh-CN/apps.png) |
 | **审计：哈希链可校验** | **Agent 协作：协作图实时显示谁在干活** |
@@ -79,10 +81,10 @@ Hostower 供一个人使用：只有一个账号（所有者），没有多成�
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh)
 ```
 
-要安装指定版本，在后面加上版本标签（比如 `v0.31.0`）：
+要安装指定版本，在后面加上版本标签（比如 `v0.32.0`）：
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.31.0
+bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.32.0
 ```
 
 要安装宿主机版（还会管理所在的这台机器，以特权容器运行），加上 `--host`：
@@ -113,10 +115,10 @@ bash install.sh
 
 | 镜像 | 用途 |
 | --- | --- |
-| `ghcr.io/tsienwan/hostower:0.31.0` | 默认镜像：非 root、根文件系统只读、没有 shell，通过 SSH 管理主机（要管所在的这台机器，就把它当作普通 SSH 主机加进来）。推荐。 |
-| `ghcr.io/tsienwan/hostower:0.31.0-host` | 宿主机版：还会把所在的机器作为内置的 `local` 主机来管理。以特权容器运行，在这台机器上执行的命令是 root 身份。 |
+| `ghcr.io/tsienwan/hostower:0.32.0` | 默认镜像：非 root、根文件系统只读、没有 shell，通过 SSH 管理主机（要管所在的这台机器，就把它当作普通 SSH 主机加进来）。推荐。 |
+| `ghcr.io/tsienwan/hostower:0.32.0-host` | 宿主机版：还会把所在的机器作为内置的 `local` 主机来管理。以特权容器运行，在这台机器上执行的命令是 root 身份。 |
 
-`0` 和 `latest`（宿主机版是 `0-host` 和 `latest-host`）始终指向最新版本；生产环境请固定具体版本，比如 `0.31.0`。
+`0` 和 `latest`（宿主机版是 `0-host` 和 `latest-host`）始终指向最新版本；生产环境请固定具体版本，比如 `0.32.0`。
 
 ### 1. 启动
 
