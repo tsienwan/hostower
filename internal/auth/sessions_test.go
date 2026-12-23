@@ -3,6 +3,7 @@ package auth
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 )
@@ -116,7 +117,7 @@ func TestSessionsAndEnd(t *testing.T) {
 	if b.Current || b.Device != "Safari · iPhone" || b.Method != MethodPassword || len(b.ID) != 16 {
 		t.Fatalf("另一个不对：%+v", b)
 	}
-	for _, id := range []string{"", "%", a.ID, other.TokenHash, "0123456789abcdef"} {
+	for _, id := range []string{"", "%", a.ID, other.TokenHash, strings.Repeat("0", 16)} {
 		if err := s.EndSession(cur, id); !errors.Is(err, ErrNoSession) {
 			t.Fatalf("%q 不该能退出：%v", id, err)
 		}

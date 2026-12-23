@@ -1,3 +1,5 @@
 # 密钥扫描的误报：这里只登记确认不是凭据的历史记录（指纹由 gitleaks 给出）。
 # 直连测速测试里写死过的一次性口令样例（0123…cdef），不是凭据；之后改成了运行时拼出来。
 7196c509074f78c8090a25acb879fd728bd3433a:internal/speedtest/direct_test.go:generic-api-key:18
+# 会话测试里写死过的一个不存在的编号样例（0123…cdef），不是凭据；之后改成了运行时拼出来。
+72d8abbb7b3e3b939abf45aa88f29c799f865c2b:internal/auth/sessions_test.go:generic-api-key:119
