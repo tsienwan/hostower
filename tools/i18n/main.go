@@ -8,6 +8,7 @@
 //   - 服务端文字词典（server-*.ts）：各语言的词条一致。
 //   - Go 发出去的文字（通知、聊天机器人）：代码里每个 i18n.T / i18n.Tx 的中文原文在每个词表里都有，词表里没有用不到的条目。
 //   - 占位符：译文里的 {名字} 和原文一致，不能丢也不能多。
+//   - Go 代码里写进审计的每种事件，在审计页的名字表（Audit.tsx 的 typeNames）里都有名字，不然页面上露出的是事件代码。
 //   - 同一个词在几个词典文件里译法一致；两种意思要用“原文@@语境”分开。
 //
 // 以上任何一条不满足都算错误，退出码 1。另外会提醒（不算错误）：
@@ -70,6 +71,7 @@ func main() {
 	checkConsistent("服务端文字词典（server-*.ts）", server)
 	checkGoText(langs)
 	checkServerCoverage(server["en"])
+	checkAuditNames()
 
 	for _, e := range errs {
 		fmt.Fprintln(os.Stderr, "错误："+e)
@@ -388,6 +390,46 @@ func checkServerCoverage(en map[string]string) {
 	for _, m := range miss {
 		warns = append(warns, "服务端文字在 en 的 server-*.ts 里可能没有译文："+short(m))
 	}
+}
+
+// ---------- 审计事件的名字 ----------
+
+const auditPage = "web/src/pages/Audit.tsx"
+
+var (
+	auditTypeRe = regexp.MustCompile(`(?:audit\.Entry\{\s*Type:\s*|\bmustAudit\(w, r, |\blogged\()"([a-z_]+(?:\.[a-z_]+)*)"`)
+	auditNameRe = regexp.MustCompile(`"([a-z_]+(?:\.[a-z_]+)*)": "`)
+)
+
+// checkAuditNames 核对每种审计事件都有显示用的名字。事件代码是拼出来的（"notify.channel." + …）查不到，要自己留意。
+func checkAuditNames() {
+	b, err := os.ReadFile(auditPage)
+	if err != nil {
+		errorf("读不到 %s：%v", auditPage, err)
+		return
+	}
+	_, table, _ := strings.Cut(string(b), "const typeNames")
+	table, _, _ = strings.Cut(table, "\n};")
+	named := map[string]bool{}
+	for _, m := range auditNameRe.FindAllStringSubmatch(table, -1) {
+		named[m[1]] = true
+	}
+	var miss []string
+	seen := map[string]bool{}
+	_ = filepath.WalkDir("internal", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
+			return nil
+		}
+		src, _ := os.ReadFile(p)
+		for _, m := range auditTypeRe.FindAllStringSubmatch(string(src), -1) {
+			if !named[m[1]] && !seen[m[1]] {
+				seen[m[1]] = true
+				miss = append(miss, m[1])
+			}
+		}
+		return nil
+	})
+	report("审计页的名字表（"+auditPage+"）缺事件", miss)
 }
 
 // ---------- 公用 ----------

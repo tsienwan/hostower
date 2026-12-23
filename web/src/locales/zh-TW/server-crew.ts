@@ -16,6 +16,9 @@ const dict: Record<string, string> = {
   "删除助手卡片 {a}（{b}）": "刪除助手卡片 {a}（{b}）",
   "主 Agent：{a} → 没有（令牌已吊销）": "主 Agent：{a} → 沒有（權杖已撤銷）",
   "主 Agent：{a} → {b!}": "主 Agent：{a} → {b!}",
+  "主 Agent：没有 → {a}": "主 Agent：沒有 → {a}",
+  "主 Agent：没有 → {a}（{b}）": "主 Agent：沒有 → {a}（{b}）",
+  "主 Agent：{a}（{b}） → {c}（{d}）": "主 Agent：{a}（{b}） → {c}（{d}）",
 };
 
 export default dict;

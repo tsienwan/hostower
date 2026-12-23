@@ -586,6 +586,9 @@ const dict: Record<string, string> = {
   "还没有填到期日": "Aucune date d'expiration n'est renseignée",
   "这台主机填的是不续费": "Cet hôte est indiqué sans renouvellement",
   "到期日已经改过了，刷新后再看": "La date d'expiration a déjà changé ; actualisez la page",
+  "为接入 {a} 生成专用账号的密钥 {b}": "Clé du compte dédié {b} générée pour l’ajout de {a}",
+  "地址 {a}，敏感度 {b}，等待接入": "Adresse {a}, sensibilité {b}, en attente d’ajout",
+  "手动开始更新": "Mise à jour lancée manuellement",
 };
 
 export default dict;
