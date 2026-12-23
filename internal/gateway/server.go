@@ -681,11 +681,15 @@ func sourceKey(ip string) string {
 	return netcfg.SourceNet(a)
 }
 
+// clientIP 是这个请求从哪里来。前面有反向代理时取它加在最后的那个地址；前面的是对方自己写的，不可信。
+// 有的代理（例如 HAProxy）另起一行写，不和对方带来的合在一起，所以要看最后一行，不能只看第一行。
 func (s *Server) clientIP(r *http.Request) string {
 	if s.TrustProxy {
-		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-			parts := strings.Split(xff, ",")
-			return strings.TrimSpace(parts[len(parts)-1])
+		if lines := r.Header.Values("X-Forwarded-For"); len(lines) > 0 {
+			last := lines[len(lines)-1]
+			if ip := strings.TrimSpace(last[strings.LastIndex(last, ",")+1:]); ip != "" {
+				return ip
+			}
 		}
 	}
 	host, _, err := net.SplitHostPort(r.RemoteAddr)

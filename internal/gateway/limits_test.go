@@ -162,3 +162,28 @@ func TestBusyIs429(t *testing.T) {
 		t.Fatalf("%d %v", w.Code, w.Header())
 	}
 }
+
+// 反向代理把来源另起一行写时，对方自己带来的那一行不能当成来源，不然每次换一个就等于不限速。
+func TestClientIPTwoLines(t *testing.T) {
+	s := &Server{Options: Options{TrustProxy: true}}
+	for _, c := range []struct {
+		lines []string
+		want  string
+	}{
+		{[]string{"203.0.113.9"}, "203.0.113.9"},
+		{[]string{"198.51.100.1, 203.0.113.9"}, "203.0.113.9"},
+		{[]string{"198.51.100.1", "203.0.113.9"}, "203.0.113.9"},
+		{[]string{"198.51.100.1, 198.51.100.2", "203.0.113.9"}, "203.0.113.9"},
+		{nil, "192.0.2.7"},
+		{[]string{""}, "192.0.2.7"},
+	} {
+		r := httptest.NewRequest("GET", "/", nil)
+		r.RemoteAddr = "192.0.2.7:4000"
+		for _, l := range c.lines {
+			r.Header.Add("X-Forwarded-For", l)
+		}
+		if got := s.clientIP(r); got != c.want {
+			t.Errorf("%q：得到 %s，应该是 %s", c.lines, got, c.want)
+		}
+	}
+}
