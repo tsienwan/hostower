@@ -402,10 +402,10 @@ func TestLumiboxOptionalParams(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(s, `LUMIBOX_PUBLIC_URL: ""`) || strings.Contains(s, "MASTER_KEY") || strings.Contains(s, "/run/secrets") {
-		t.Errorf("不填时不该挂主密钥文件：\n%s", s)
+	if !strings.Contains(s, `LUMIBOX_PUBLIC_URL: ""`) || strings.Contains(s, "MASTER_KEY") || strings.Contains(s, "/run/secrets") || strings.Contains(s, "TRUSTED_PROXIES") {
+		t.Errorf("不填时不该写进去：\n%s", s)
 	}
-	v, err = a.Values(map[string]string{"public_url": "https://files.example.com", "master_key_file": "/srv/lumibox/master.key"})
+	v, err = a.Values(map[string]string{"public_url": "https://files.example.com", "master_key_file": "/srv/lumibox/master.key", "trusted_proxies": "192.0.2.0/24"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -413,13 +413,18 @@ func TestLumiboxOptionalParams(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, w := range []string{`LUMIBOX_PUBLIC_URL: "https://files.example.com"`, "LUMIBOX_MASTER_KEY_FILE: /run/secrets/lumibox_master_key", "- /srv/lumibox/master.key:/run/secrets/lumibox_master_key:ro", "data:/data"} {
+	for _, w := range []string{`LUMIBOX_PUBLIC_URL: "https://files.example.com"`, "LUMIBOX_MASTER_KEY_FILE: /run/secrets/lumibox_master_key", `LUMIBOX_TRUSTED_PROXIES: "192.0.2.0/24"`, "- /srv/lumibox/master.key:/run/secrets/lumibox_master_key:ro", "data:/data"} {
 		if !strings.Contains(s, w) {
 			t.Errorf("缺少 %q：\n%s", w, s)
 		}
 	}
 	if strings.Contains(s, "ALT_URLS") {
 		t.Errorf("没填备用地址时不该写进去：\n%s", s)
+	}
+	for _, bad := range []string{"proxy.example.com", "192.0.2.1,192.0.2.2", `192.0.2.1" #`, "192.0.2.1\n        X: y"} {
+		if _, err := a.Values(map[string]string{"trusted_proxies": bad}); err == nil {
+			t.Errorf("反向代理的地址不该接受 %q", bad)
+		}
 	}
 	v, err = a.Values(map[string]string{"public_url": "https://files.example.com", "alt_urls": "https://cn.files.example.com https://files.example.com:8443"})
 	if err != nil {
