@@ -1,7 +1,9 @@
 package apps
 
 import (
+	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -448,8 +450,8 @@ func TestAlephParams(t *testing.T) {
 			t.Errorf("缺少 %q：\n%s", w, in.Compose)
 		}
 	}
-	if strings.Contains(in.Compose, "public-url") {
-		t.Errorf("不填对外地址时不该带 -public-url：\n%s", in.Compose)
+	if strings.Contains(in.Compose, "public-url") || strings.Contains(in.Compose, "command:") {
+		t.Errorf("不填对外地址、没有禁用主机时不该带参数：\n%s", in.Compose)
 	}
 	if in.Secrets["ALEPH_KEY"] != "aleph-key" || !strings.Contains(in.Command, "cat > .env") || strings.Contains(in.Command, "aleph-key") {
 		t.Errorf("口令要从标准输入写进 .env，命令里不出现：%v\n%s", in.Secrets, in.Command)
@@ -598,6 +600,53 @@ func TestAlephAltURLs(t *testing.T) {
 	}
 }
 
+// Aleph 的“禁用主机”：和对外地址、备用地址怎么搭配，传进去的参数都要完整；上手指南跟着变，不再叫人去连 Hostower。
+func TestAlephNoHosts(t *testing.T) {
+	a, _ := catalog(t).Get("aleph")
+	const pub, alt = "https://aleph.example.com", "https://cn.aleph.example.com"
+	for _, c := range []struct {
+		in   map[string]string
+		want []string
+	}{
+		{map[string]string{}, nil},
+		{map[string]string{"no_hosts": "off", "public_url": pub}, []string{"-public-url", pub}},
+		{map[string]string{"no_hosts": "on"}, []string{"-no-hosts"}},
+		{map[string]string{"no_hosts": "on", "public_url": pub}, []string{"-no-hosts", "-public-url", pub}},
+		{map[string]string{"no_hosts": "on", "public_url": pub, "alt_urls": alt}, []string{"-no-hosts", "-public-url", pub, "-alt-urls", alt}},
+	} {
+		v, err := a.Values(c.in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		in, err := a.PlanInstall("aleph", v, map[string]string{"key": "aleph-key"}, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, line := range strings.Split(in.Compose, "\n") {
+			if s, ok := strings.CutPrefix(strings.TrimSpace(line), "command: "); ok {
+				if err := json.Unmarshal([]byte(s), &got); err != nil {
+					t.Errorf("%v：参数写法不对 %q：%v", c.in, s, err)
+				}
+			}
+		}
+		if !slices.Equal(got, c.want) {
+			t.Errorf("%v：得到 %q，应是 %q", c.in, got, c.want)
+		}
+		if l := risk.New().Classify(in.Command).Level; l != risk.L1 {
+			t.Errorf("%v：安装应是 L1，得到 %s", c.in, l)
+		}
+		g, err := a.GuideFor(Record{App: a.Name, Type: a.Type, Instance: "aleph", Params: v})
+		steps := strings.Join(g.Steps, "\n")
+		if err != nil || strings.Contains(steps, "再连接 Hostower") == (c.in["no_hosts"] == "on") {
+			t.Errorf("%v：上手指南没有跟着变：%v\n%s", c.in, err, steps)
+		}
+	}
+	if _, err := a.Values(map[string]string{"no_hosts": `on", "-reset-login`}); err == nil {
+		t.Error("只能选 off 或 on")
+	}
+}
+
 // 装着 0.2.0 的实例（记录里没有备用地址这个参数）：能直接更新，也能在“修改设置”里补填。
 func TestAlephFrom020(t *testing.T) {
 	a, _ := catalog(t).Get("aleph")
@@ -619,7 +668,14 @@ func TestAlephFrom020(t *testing.T) {
 	if err != nil || !strings.Contains(in.Command, `"-alt-urls", "https://cn.aleph.example.com"]`) || !strings.Contains(in.Command, "-p aleph pull && ") || strings.Contains(in.Command, "cat > .env") {
 		t.Fatalf("补填备用地址不对：%v\n%+v", err, in)
 	}
-	for _, c := range []string{up.Command, in.Command} {
+	if g, err := a.GuideFor(old); err != nil || len(g.Steps) == 0 {
+		t.Errorf("旧记录的上手指南打不开：%v", err)
+	}
+	hid, err := a.PlanConfigure(old, map[string]string{"no_hosts": "on"}, nil)
+	if err != nil || !strings.Contains(hid.Command, `command: ["-no-hosts", "-public-url", "https://aleph.example.com"]`) {
+		t.Fatalf("补选禁用主机不对：%v\n%+v", err, hid)
+	}
+	for _, c := range []string{up.Command, in.Command, hid.Command} {
 		if got := risk.New().Classify(c).Level; got != risk.L1 {
 			t.Errorf("应是 L1，得到 %s", got)
 		}

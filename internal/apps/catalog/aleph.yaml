@@ -1,7 +1,7 @@
 apiVersion: hostower/v1
 kind: App
 name: aleph
-version: 0.3.0-1
+version: 0.6.0-1
 title: Aleph
 category: 存储
 icon: sparkles
@@ -32,6 +32,12 @@ params:
     optional: true
     altOf: public_url
     hint: 可选。同一个 Aleph 还要从别的地址打开时填，例如 https://cn.aleph.example.com，多个用空格或逗号分隔，最多 10 个。要先填对外地址；每个都必须是 https，并且是对外地址的子域名（同一个域名换端口也行），不带路径。每个地址各登录一次，Passkey 通用。
+  - name: no_hosts
+    title: 禁用主机
+    type: enum
+    options: ["off", "on"]
+    default: "off"
+    hint: 给不管服务器的人装时选 on：这个 Aleph 里看不到主机，也不能连接 Hostower。用 Hostower 一键开启 Hermes、OpenClaw 不受影响。
   - name: key
     title: 加密口令
     type: secret
@@ -40,12 +46,12 @@ params:
 compose: |
   services:
     aleph:
-      image: ghcr.io/tsienwan/aleph:0.3.0
+      image: ghcr.io/tsienwan/aleph:0.6.0
       restart: unless-stopped
       user: "65534:65534"
       ports: ["{{ .bind }}:{{ .port }}:8660"]
-      {{- if .public_url }}
-      command: ["-public-url", "{{ .public_url }}"{{ if .alt_urls }}, "-alt-urls", "{{ .alt_urls }}"{{ end }}]
+      {{- if or .public_url (eq .no_hosts "on") }}
+      command: [{{ if eq .no_hosts "on" }}"-no-hosts"{{ if .public_url }}, {{ end }}{{ end }}{{ if .public_url }}"-public-url", "{{ .public_url }}"{{ if .alt_urls }}, "-alt-urls", "{{ .alt_urls }}"{{ end }}{{ end }}]
       {{- end }}
       environment:
         ALEPH_KEY: ${ALEPH_KEY}
@@ -85,6 +91,6 @@ guide:
     - "{{ if .public_url }}用 `{{ .public_url }}` 打开 Aleph，填入设置码，设好密码和动态码。{{ else }}没填对外地址时，Aleph 只接受 127.0.0.1 和 localhost：先建 SSH 隧道，再用 `http://localhost:<本地端口>` 打开，填入设置码，设好密码和动态码。{{ end }}"
     - 长期使用请用主机页“网络”里的反向代理加 HTTPS，并在“修改设置”里把对外地址改成 https 的地址。
     - "{{ if .alt_urls }}备用地址也要能打开：在“网络”里给 `{{ .alt_urls }}` 也加上反向代理站点，转发到 Aleph 的同一个端口。每个地址各登录一次，Passkey 通用。{{ end }}"
-    - 登录后在 Aleph 的设置里连接 Lumibox、Hostower 和 AI 助手。
+    - '{{ if eq .no_hosts "on" }}登录后在 Aleph 的设置里连接 Lumibox 和 AI 助手。连接 Hermes、OpenClaw 时可以选“用 Hostower 一键开启”，填这个 Hostower 的网址，再在打开的页面里批准。{{ else }}登录后在 Aleph 的设置里连接 Lumibox 和 AI 助手。要看主机，先在“通用”里打开“主机”，再连接 Hostower。{{ end }}'
     - 以后的更新在 Hostower 的“已安装”里做；Aleph 自己的设置页只提示新版本，不会自己升级。
 notes: 第一次启动时在容器日志里打印首次设置用的设置码，在“已安装”里打开“上手指南”就能看到。
