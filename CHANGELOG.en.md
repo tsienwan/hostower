@@ -4,6 +4,13 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.33.0
+
+### New features
+
+- Aleph in the app catalog is now 0.6.0, with a new "Disable hosts" option. Choose on when installing for someone who doesn't manage servers: that Aleph shows no hosts and can't connect to Hostower, while turning on Hermes and OpenClaw through Hostower still works. You can switch it at any time under "Edit settings".
+- If Aleph is already installed, just update it under Installed. Its login and settings are kept.
+
 ## v0.32.1
 
 ### Fixes
