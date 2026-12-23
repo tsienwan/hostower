@@ -113,7 +113,7 @@ export interface ChatTune { model?: string; effort?: string; provider?: string }
 /** 一个助手现在能用的模型。efforts 是这个模型认的思考强度：空的是调不了，null 是它没报出来。open 表示清单来自公开目录，模型名可以自己输。 */
 export interface AgentCaps {
   open?: boolean; login?: "in" | "out"; account?: string; provider?: string; model?: string; follow: string[];
-  providers: { id: string; name: string; expired?: boolean; auth?: "key" | "login" | "own"; models: { id: string; name?: string; efforts: string[] | null }[] }[];
+  providers: { id: string; name: string; expired?: boolean; auth?: "key" | "login" | "own" | "free"; models: { id: string; name?: string; efforts: string[] | null }[] }[];
 }
 /** request 是正在读取的请求；efforts 是这种助手的命令行认的全部档位。 */
 export interface AgentModels { caps: AgentCaps | null; at?: string; request: string; state: string; error: string; efforts: string[] }

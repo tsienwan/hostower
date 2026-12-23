@@ -229,12 +229,12 @@ func TestCapsParse(t *testing.T) {
 	all := `["none","minimal","low","medium","high","xhigh","max"]`
 	c = parse("hermes", `noise
 @caps {"provider":"custom","model":"my-model","providers":[
-`+"\n"+`@caps {"provider":"custom","model":"my-model","providers":[{"id":"deepseek","name":"DeepSeek","auth":"key","models":[{"id":"deepseek-v4-pro","efforts":`+all+`},{"id":"deepseek-chat","efforts":`+all+`}]},{"id":"openrouter","name":"OpenRouter","auth":"<b>","models":[{"id":"z-ai/glm-5.3","efforts":`+all+`},{"id":"bad name","efforts":[]}]},{"id":"custom","name":"Custom","auth":"own","models":[{"id":"my-model","efforts":null}]}]}
+`+"\n"+`@caps {"provider":"custom","model":"my-model","providers":[{"id":"deepseek","name":"DeepSeek","auth":"key","models":[{"id":"deepseek-v4-pro","efforts":`+all+`},{"id":"deepseek-chat","efforts":`+all+`}]},{"id":"openrouter","name":"OpenRouter","auth":"<b>","models":[{"id":"z-ai/glm-5.3","efforts":`+all+`},{"id":"bad name","efforts":[]}]},{"id":"custom","name":"Custom","auth":"own","models":[{"id":"my-model","efforts":null}]},{"id":"nous","name":"Nous · free tier","auth":"free","models":[{"id":"nous/welcome","efforts":[]}]}]}
 1 loop, best of 1: 2.97 sec per loop`)
-	if got := capsText(c); got != "[custom] my-model=?\n[deepseek] deepseek-v4-pro=none,low,high,max deepseek-chat=\n[openrouter] z-ai/glm-5.3=none,low,high,max\n" {
+	if got := capsText(c); got != "[custom] my-model=?\n[deepseek] deepseek-v4-pro=none,low,high,max deepseek-chat=\n[openrouter] z-ai/glm-5.3=none,low,high,max\n[nous] nous/welcome=\n" {
 		t.Errorf("Hermes：%s", got)
 	}
-	if got := c.Providers[0].Auth + "," + c.Providers[1].Auth + "," + c.Providers[2].Auth; got != "own,key," {
+	if got := c.Providers[0].Auth + "," + c.Providers[1].Auth + "," + c.Providers[2].Auth + "," + c.Providers[3].Auth; got != "own,key,,free" {
 		t.Errorf("怎么接上的：%s", got)
 	}
 	if c = parse("hermes", `@caps {"provider":"","model":"","providers":[]}`); c.Login != "out" || c.Providers == nil || c.Follow == nil {

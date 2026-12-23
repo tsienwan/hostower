@@ -34,9 +34,12 @@ type capProvider struct {
 	ID      string     `json:"id"`
 	Name    string     `json:"name"`
 	Expired bool       `json:"expired,omitempty"` // 登录过期，要重新登录
-	Auth    string     `json:"auth,omitempty"`    // 怎么接上的：key 填的 API Key，login 账号或订阅登录，own 自己加的接口；空表示看不出来
+	Auth    string     `json:"auth,omitempty"`    // 怎么接上的：key 填的 API Key，login 账号或订阅登录，own 自己加的接口，free 不用登录的试用；空表示看不出来
 	Models  []capModel `json:"models"`
 }
+
+// capsV 是存着的清单的版本：读取的办法变了就加一，旧的不再用，页面会重新读。
+const capsV = 2
 
 type agentCaps struct {
 	V int `json:"v"`
@@ -140,7 +143,7 @@ const (
 // parseCaps 从读取命令的输出里取出清单。
 func (s *Server) parseCaps(ctx context.Context, kind, out string) (*agentCaps, error) {
 	out = strings.ReplaceAll(ansiRe.ReplaceAllString(out, ""), "\r", "")
-	c := &agentCaps{V: 1}
+	c := &agentCaps{V: capsV}
 	// 面板上给它配的供应商和模型（config.json 的一行）。
 	conf := map[string]string{}
 	sect, parts := "", map[string][]string{}
@@ -228,7 +231,7 @@ func (c *agentCaps) tidy(kind string) {
 			models = append(models, m)
 		}
 		p.Name, p.Models = clipName(p.Name), models
-		if !slices.Contains([]string{"key", "login", "own"}, p.Auth) {
+		if !slices.Contains([]string{"key", "login", "own", "free"}, p.Auth) {
 			p.Auth = ""
 		}
 		if p.ID == c.Provider && c.Provider != "" {
@@ -514,7 +517,7 @@ func (s *Server) capsLoad(ctx context.Context, p chatPeer) capsRow {
 	}
 	if body != "" {
 		var c agentCaps
-		if json.Unmarshal([]byte(body), &c) == nil && c.V == 1 {
+		if json.Unmarshal([]byte(body), &c) == nil && c.V == capsV {
 			row.caps, row.at = &c, time.UnixMilli(at).UTC()
 		}
 	}
@@ -608,6 +611,17 @@ func (s *Server) capsPeer(r *http.Request) (chatPeer, error) {
 	return p, s.chatPeers([]chatPeer{p}, false)
 }
 
+// kindEfforts 是这种助手的命令行认的全部档位。
+func kindEfforts(kind string) []string {
+	levels := []string{}
+	for _, l := range effortLevels {
+		if agentSpecs[kind].efforts[l] != "" {
+			levels = append(levels, l)
+		}
+	}
+	return levels
+}
+
 // agentModels 返回一个助手能用的模型和思考强度。还没读过时 caps 是空的，efforts 是这种助手的命令行认的全部档位。
 func (s *Server) agentModels(w http.ResponseWriter, r *http.Request) {
 	p, err := s.capsPeer(r)
@@ -616,13 +630,7 @@ func (s *Server) agentModels(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	row := s.capsLoad(r.Context(), p)
-	levels := []string{}
-	for _, l := range effortLevels {
-		if agentSpecs[p.Kind].efforts[l] != "" {
-			levels = append(levels, l)
-		}
-	}
-	out := map[string]any{"caps": row.caps, "request": row.request, "state": row.state, "error": row.err, "efforts": levels}
+	out := map[string]any{"caps": row.caps, "request": row.request, "state": row.state, "error": row.err, "efforts": kindEfforts(p.Kind)}
 	if row.caps != nil {
 		out["at"] = row.at
 	}
