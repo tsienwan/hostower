@@ -24,6 +24,9 @@ const dict: Record<string, string> = {
   "汇总各个助手的回复（{a}）": "Synthèse des réponses des assistants ({a})",
   "任务已经提交，但会话没存下来，到“活动”里看结果": "La tâche a été envoyée, mais la conversation n’a pas pu être enregistrée ; consultez le résultat dans « Activité »",
   "删除和助手的会话：{a}": "Conversation avec un assistant supprimée : {a}",
+  "选了不同种类的助手，不能指定同一个模型": "Vous avez choisi des assistants de types différents : impossible de leur imposer un même modèle",
+  "模型名只能用字母、数字和 . _ : / @ ~ [ ] -，最长 120 个字符": "Un nom de modèle ne peut contenir que des lettres, des chiffres et . _ : / @ ~ [ ] -, 120 caractères au plus",
+  "{a} 没有这一档思考强度": "{a} ne propose pas ce niveau de réflexion",
 };
 
 export default dict;

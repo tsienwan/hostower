@@ -694,7 +694,7 @@ func (s *Server) crewDispatch(ctx context.Context, a kernel.Actor, host, kind, t
 	if !validPrompt(prompt) {
 		return nil, errors.New("任务加上卡片里的说明太长了，把 task 写短一些")
 	}
-	cmd, err := agentCommand(kind, c.Container, strings.TrimSpace(dir), prompt, write, false)
+	cmd, err := agentCommand(kind, c.Container, strings.TrimSpace(dir), prompt, write, false, agentTune{})
 	if err != nil {
 		return nil, err
 	}

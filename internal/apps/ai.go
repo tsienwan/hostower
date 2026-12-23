@@ -56,7 +56,7 @@ var dshAPIs = []string{"openai-completions", "openai-responses", "anthropic-mess
 // 各工具的供应商预置。Claude Code 接的是各家的 Anthropic 兼容接口；Codex 只接 Responses API。
 var aiProviders = map[string][]Provider{
 	"claude": {
-		{ID: "anthropic", Title: "Anthropic 官方", Key: "optional", Note: "填 API Key 按量计费；不填就在终端里用 Claude 订阅登录"},
+		{ID: "anthropic", Title: "Anthropic 官方", Models: []string{"opus", "sonnet", "haiku", "fable"}, Key: "optional", Note: "填 API Key 按量计费；不填就在终端里用 Claude 订阅登录"},
 		{ID: "deepseek", Title: "DeepSeek", BaseURL: "https://api.deepseek.com/anthropic", Models: []string{"deepseek-v4-pro", "deepseek-flash"}, Key: "required"},                  // hygiene:allow 供应商公开的接口地址
 		{ID: "kimi", Title: "Kimi（国际）", BaseURL: "https://api.moonshot.ai/anthropic", Models: []string{"kimi-k3.1-pro", "kimi-k3.1-pro-highspeed"}, Key: "required"},                // hygiene:allow 供应商公开的接口地址
 		{ID: "kimi-cn", Title: "Kimi（中国）", BaseURL: "https://api.moonshot.cn/anthropic", Models: []string{"kimi-k3.1-pro", "kimi-k3.1-pro-highspeed"}, Key: "required"},             // hygiene:allow 供应商公开的接口地址
@@ -68,7 +68,7 @@ var aiProviders = map[string][]Provider{
 		{ID: "custom", Title: "自定义（Anthropic 兼容接口）", Key: "required", Custom: true},
 	},
 	"codex": {
-		{ID: "openai", Title: "OpenAI 官方", Key: "optional", Note: "填 API Key 按量计费；不填就在终端里用 ChatGPT 订阅登录"},
+		{ID: "openai", Title: "OpenAI 官方", Models: []string{"gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.1-terra"}, Key: "optional", Note: "填 API Key 按量计费；不填就在终端里用 ChatGPT 订阅登录"},
 		{ID: "custom", Title: "自定义（需兼容 Responses API）", Key: "required", Custom: true, Note: "Codex 现在只支持 Responses API；只有 Chat Completions 接口的供应商接不上"},
 	},
 	// DeepSeek Harness：DeepSeek 走它自带的直连路由；其余是它内置的 pi-ai 提供商目录（ID 就是目录里的路由名，
@@ -206,6 +206,9 @@ var (
 	// 模型名：OpenRouter 的 ~ 开头别名、Cloudflare 的 @cf/ 开头名字都要能写。值写进配置时一律加引号。
 	aiModelRe = regexp.MustCompile(`^[A-Za-z0-9._:/@~\[\]-]{1,120}$`)
 )
+
+// ValidModel 报告一个模型名能不能用：字符在允许的范围里，也不会被命令行当成参数。
+func ValidModel(m string) bool { return aiModelRe.MatchString(m) && m[0] != '-' }
 
 func (a *App) aiView() *AIView {
 	if a.Configure == nil {

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -24,6 +25,7 @@ const modelCatalogURL = "https://models.dev/api.json" // hygiene:allow 公开的
 // modelCatalogIDs 把这里的供应商预置对到目录里的供应商编号（工具种类/供应商 → 目录编号）。
 // 没列出来的（自定义接口、OpenRouter、目录里没有或对不准的）只用内置的预置。
 var modelCatalogIDs = map[string]string{
+	"claude/anthropic": "anthropic", "codex/openai": "openai",
 	"claude/deepseek": "deepseek", "claude/kimi": "moonshotai", "claude/kimi-cn": "moonshotai-cn",
 	"claude/glm-cn": "zhipuai", "claude/zai": "zai", "claude/qwen-coding": "alibaba-coding-plan", "claude/minimax": "minimax",
 
@@ -86,6 +88,24 @@ func (c *ModelCatalog) For(ctx context.Context, kind string) ModelList {
 	for _, p := range aiProviders[kind] {
 		if list := models[modelCatalogIDs[kind+"/"+p.ID]]; len(list) > 0 {
 			out.Providers[p.ID] = list
+		}
+	}
+	return out
+}
+
+// Choices 返回一种工具各个供应商的全部候选：内置的预置在前（常用的），后面接目录里更新的。
+func (c *ModelCatalog) Choices(ctx context.Context, kind string) map[string][]string {
+	live := c.For(ctx, kind).Providers
+	out := map[string][]string{}
+	for _, p := range aiProviders[kind] {
+		list := append([]string{}, p.Models...)
+		for _, m := range live[p.ID] {
+			if !slices.Contains(list, m) {
+				list = append(list, m)
+			}
+		}
+		if len(list) > 0 {
+			out[p.ID] = list
 		}
 	}
 	return out

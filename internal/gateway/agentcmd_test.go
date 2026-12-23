@@ -20,7 +20,7 @@ func TestAgentCommand(t *testing.T) {
 		{"openclaw", "claw-1", "", false, true, []string{"docker exec claw-1 openclaw agent exec ", `"group:runtime"`}},
 	}
 	for _, c := range cases {
-		cmd, err := agentCommand(c.kind, c.container, c.dir, "check the nginx config", c.write, c.lead)
+		cmd, err := agentCommand(c.kind, c.container, c.dir, "check the nginx config", c.write, c.lead, agentTune{})
 		if err != nil {
 			t.Fatalf("%+v: %v", c, err)
 		}
@@ -37,8 +37,37 @@ func TestAgentCommand(t *testing.T) {
 		}
 	}
 	for _, bad := range [][3]string{{"claude", "box", ""}, {"hermes", "bad name;rm", ""}, {"nope", "", "/srv"}, {"codex", "", "relative"}} {
-		if _, err := agentCommand(bad[0], bad[1], bad[2], "x", false, false); err == nil {
+		if _, err := agentCommand(bad[0], bad[1], bad[2], "x", false, false, agentTune{}); err == nil {
 			t.Errorf("%v 应该被拒绝", bad)
+		}
+	}
+}
+
+// 指定模型和思考强度：每种助手用它自己的参数，等级不变；模型名和档位都要核对。
+func TestAgentTune(t *testing.T) {
+	for _, c := range []struct {
+		kind, container, model, effort, want string
+	}{
+		{"claude", "", "opus", "xhigh", "claude -p hi --model opus --effort xhigh"},
+		{"codex", "", "gpt-6.2-sol", "high", "--sandbox read-only -m gpt-6.2-sol -c model_reasoning_effort=high hi"},
+		{"agy", "", "", "none", "--mode plan --effort none"},
+		{"openclaw", "claw", "openai/gpt-6.2-sol", "none", "--timeout 600 --model openai/gpt-6.2-sol --thinking off --config-override "},
+		{"hermes", "hermes", "~openai/gpt-sol-latest", "max", "hermes chat -Q -q hi -m '~openai/gpt-sol-latest' --reasoning max"},
+		{"hermes", "hermes", "", "", "hermes chat -Q -q hi"},
+	} {
+		cmd, err := agentCommand(c.kind, c.container, "/srv/app", "hi", false, false, agentTune{c.model, c.effort})
+		if err != nil || !strings.Contains(cmd, c.want) {
+			t.Errorf("%+v：%v %s", c, err, cmd)
+		}
+		if lvl := risk.New().Classify(cmd).Level; lvl != risk.L1 {
+			t.Errorf("%+v：判成了 %v", c, lvl)
+		}
+	}
+	for _, bad := range []struct{ kind, model, effort string }{
+		{"claude", "-x", ""}, {"claude", "a b", ""}, {"claude", "opus;reboot", ""}, {"claude", "", "none"}, {"codex", "", "high -s danger-full-access"}, {"hermes", "", "ultra"},
+	} {
+		if cmd, err := agentCommand(bad.kind, "", "/srv/app", "hi", false, false, agentTune{bad.model, bad.effort}); err == nil {
+			t.Errorf("%+v 应该被拒绝：%s", bad, cmd)
 		}
 	}
 }

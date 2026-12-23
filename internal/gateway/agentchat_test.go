@@ -288,3 +288,24 @@ func TestChatPrompt(t *testing.T) {
 		t.Errorf("结尾不对：%s", got[len(got)-200:])
 	}
 }
+
+// 模型和思考强度跟着每条消息走：进命令、存在会话里；几种助手一起问时不能指定同一个模型。
+func TestChatTune(t *testing.T) {
+	s := appSetup(t)
+	w, res := chatPost(s, map[string]any{"peers": peers("web-1/claude", "web-2/claude"), "text": "看看负载", "model": "opus", "effort": "high"})
+	if w.Code != 200 || len(res.Requests) != 1 || !strings.Contains(res.Requests[0].Targets[1].Command, " --model opus --effort high") {
+		t.Fatalf("发消息：%d %s", w.Code, w.Body.String())
+	}
+	if c := chatRead(t, s, res.Chat.ID); c.Turns[0].Model != "opus" || c.Turns[0].Effort != "high" {
+		t.Fatalf("没有存下来：%+v", c.Turns[0])
+	}
+	if w, _ := chatPost(s, map[string]any{"peers": peers("web-1/claude", "web-1/codex"), "text": "x", "model": "opus"}); w.Code != 400 {
+		t.Fatalf("两种助手指定同一个模型应该被拒绝：%d", w.Code)
+	}
+	if w, _ := chatPost(s, map[string]any{"peers": peers("web-1/claude", "web-1/codex"), "text": "x", "effort": "low", "preview": true}); w.Code != 200 {
+		t.Fatalf("思考强度可以一起设：%d %s", w.Code, w.Body.String())
+	}
+	if w, _ := chatPost(s, map[string]any{"peers": peers("web-1/claude"), "text": "x", "effort": "turbo"}); w.Code != 400 {
+		t.Fatalf("没有的档位应该被拒绝：%d", w.Code)
+	}
+}

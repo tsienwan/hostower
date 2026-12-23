@@ -284,6 +284,7 @@ func (s *Server) Handler() http.Handler {
 	priv("POST /api/v1/agents/chats", s.agentChatSend)
 	priv("GET /api/v1/agents/chats/{id}", s.agentChatGet)
 	priv("DELETE /api/v1/agents/chats/{id}", s.agentChatDelete)
+	priv("GET /api/v1/agents/models", s.agentModels)
 	priv("GET /api/v1/crew", s.crewInfo)
 	priv("PUT /api/v1/crew/cards", s.crewSaveCard)
 	priv("DELETE /api/v1/crew/cards/{host}/{kind}", s.crewDeleteCard)

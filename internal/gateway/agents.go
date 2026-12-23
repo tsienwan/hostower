@@ -2,6 +2,7 @@ package gateway
 
 import (
 	"errors"
+	"net/http"
 	"strings"
 	"unicode/utf8"
 
@@ -20,47 +21,95 @@ import (
 // agentSpec 是一种助手的非交互调用方式。
 type agentSpec struct {
 	title string
-	// run 渲染在工作目录里执行任务的命令；write 表示允许改工作目录里的文件。
-	run func(prompt string, write bool) string
+	// run 渲染在工作目录里执行任务的命令；write 表示允许改工作目录里的文件；tune 是 agentTune.flags 渲染好的参数。
+	run func(prompt string, write bool, tune string) string
+	// model、effort 是这种助手指定模型和思考强度的参数，只对这一次运行生效，不改它自己的设置。
+	model, effort string
+	// efforts 是它认的思考强度：面板上的档位 → 它自己的叫法。
+	efforts map[string]string
+}
+
+// agentTune 是这一次运行用哪个模型、想多深。空表示跟随助手自己的设置。
+type agentTune struct {
+	Model  string `json:"model,omitempty"`
+	Effort string `json:"effort,omitempty"`
+}
+
+// effortLevels 是面板上的思考强度，从浅到深。各种助手的档位名差不多，对应关系写在 agentSpec.efforts 里。
+var effortLevels = []string{"none", "low", "medium", "high", "xhigh", "max"}
+
+// efforts 列出一种助手认的档位；none 是它关掉思考时的写法，空表示关不掉。
+func efforts(none string) map[string]string {
+	m := map[string]string{}
+	for _, l := range effortLevels[1:] {
+		m[l] = l
+	}
+	if none != "" {
+		m["none"] = none
+	}
+	return m
+}
+
+// flags 渲染成命令行参数（前面带空格）。模型名和档位都先核对，再加引号放进命令。
+func (t agentTune) flags(spec agentSpec) (string, error) {
+	out := ""
+	if t.Model != "" {
+		if !apps.ValidModel(t.Model) {
+			return "", errors.New("模型名只能用字母、数字和 . _ : / @ ~ [ ] -，最长 120 个字符")
+		}
+		out += " " + spec.model + " " + snippet.Quote(t.Model)
+	}
+	if t.Effort != "" {
+		v, ok := spec.efforts[t.Effort]
+		if !ok {
+			return "", errors.New(spec.title + " 没有这一档思考强度")
+		}
+		if strings.HasSuffix(spec.effort, "=") {
+			out += " " + spec.effort + v
+		} else {
+			out += " " + spec.effort + " " + v
+		}
+	}
+	return out, nil
 }
 
 // 优先用 Hostower 装的那一份（~/.local/bin），没有就用系统 PATH 里的。
 const agentPath = `PATH="$HOME/.local/bin:$PATH" `
 
 var agentSpecs = map[string]agentSpec{
-	"claude": {title: "Claude Code", run: func(p string, write bool) string {
-		c := agentPath + "claude -p " + snippet.Quote(p)
+	"claude": {title: "Claude Code", model: "--model", effort: "--effort", efforts: efforts(""), run: func(p string, write bool, tune string) string {
+		c := agentPath + "claude -p " + snippet.Quote(p) + tune
 		if write {
 			c += " --permission-mode acceptEdits"
 		}
 		return c
 	}},
-	"codex": {title: "Codex CLI", run: func(p string, write bool) string {
+	"codex": {title: "Codex CLI", model: "-m", effort: "-c model_reasoning_effort=", efforts: efforts(""), run: func(p string, write bool, tune string) string {
 		mode := "read-only"
 		if write {
 			mode = "workspace-write"
 		}
-		return agentPath + "codex exec --skip-git-repo-check --sandbox " + mode + " " + snippet.Quote(p)
+		return agentPath + "codex exec --skip-git-repo-check --sandbox " + mode + tune + " " + snippet.Quote(p)
 	}},
 	// agy 非交互运行时不指定模式就是 auto（自己改文件、自己跑命令），所以两种情况都明写模式：
 	// 只读用 plan（只调查、出方案），允许修改用 accept-edits（只放开工作目录里的修改，命令仍要确认，非交互时就是拒绝）。
-	"agy": {title: "Antigravity CLI", run: func(p string, write bool) string {
+	"agy": {title: "Antigravity CLI", model: "--model", effort: "--effort", efforts: efforts("none"), run: func(p string, write bool, tune string) string {
 		mode := "plan"
 		if write {
 			mode = "accept-edits"
 		}
-		return agentPath + "agy -p " + snippet.Quote(p) + " --mode " + mode
+		return agentPath + "agy -p " + snippet.Quote(p) + " --mode " + mode + tune
 	}},
-	"openclaw": {title: "OpenClaw", run: func(p string, write bool) string {
+	"openclaw": {title: "OpenClaw", model: "--model", effort: "--thinking", efforts: efforts("off"), run: func(p string, write bool, tune string) string {
 		deny := `["group:runtime","write","edit","apply_patch"]`
 		if write {
 			deny = `["group:runtime"]`
 		}
 		override := `{"tools":{"deny":` + deny + `,"fs":{"workspaceOnly":true},"exec":{"applyPatch":{"workspaceOnly":true}}}}`
-		return agentPath + "openclaw agent exec " + snippet.Quote(p) + " --timeout 600 --config-override " + snippet.Quote(override)
+		return agentPath + "openclaw agent exec " + snippet.Quote(p) + " --timeout 600" + tune + " --config-override " + snippet.Quote(override)
 	}},
-	"hermes": {title: "Hermes Agent", run: func(p string, _ bool) string {
-		return agentPath + "hermes chat -Q -q " + snippet.Quote(p) + " --toolsets file,web"
+	"hermes": {title: "Hermes Agent", model: "-m", effort: "--reasoning", efforts: efforts("none"), run: func(p string, _ bool, tune string) string {
+		return agentPath + "hermes chat -Q -q " + snippet.Quote(p) + tune + " --toolsets file,web"
 	}},
 }
 
@@ -78,10 +127,14 @@ const leadNote = "你是 Hostower 的主 Agent。先看这个任务要不要拆�
 //     碰不到主机上的文件，不用工作目录；Hermes 在容器里照它自己的工具设置运行（它的文件和终端工具都只作用在容器里）。
 //   - lead：交给主 Agent。任务前面加上 leadNote；Claude Code 非交互运行时调用 MCP 工具要先放开，只放开 Hostower 自己的那些。
 //     那些工具提交的请求照常判级、审批，主 Agent 的权限不会因此变大。
-func agentCommand(kind, container, dir, prompt string, write, lead bool) (string, error) {
+func agentCommand(kind, container, dir, prompt string, write, lead bool, tune agentTune) (string, error) {
 	spec, ok := agentSpecs[kind]
 	if !ok {
 		return "", errors.New("不认识的 AI 编程助手")
+	}
+	flags, err := tune.flags(spec)
+	if err != nil {
+		return "", err
 	}
 	if lead {
 		prompt = leadNote + prompt
@@ -102,16 +155,16 @@ func agentCommand(kind, container, dir, prompt string, write, lead bool) (string
 		check := `[ "$(docker inspect -f '{{.State.Running}}' ` + container + ` 2>/dev/null)" = true ] || { echo 'hostower: 容器没在运行：先在“已安装”里启动它'; exit 3; }; `
 		switch kind {
 		case "hermes":
-			return check + exec + "hermes chat -Q -q " + snippet.Quote(prompt), nil
+			return check + exec + "hermes chat -Q -q " + snippet.Quote(prompt) + flags, nil
 		default: // openclaw：在容器里也照样禁掉命令执行，默认连写文件也禁掉
-			return check + exec + strings.TrimPrefix(spec.run(prompt, write), agentPath), nil
+			return check + exec + strings.TrimPrefix(spec.run(prompt, write, flags), agentPath), nil
 		}
 	}
 	d, ok := cleanRemote(dir)
 	if !ok {
 		return "", errors.New("路径必须是绝对路径")
 	}
-	cmd := "cd " + snippet.Quote(d) + " && " + spec.run(prompt, write)
+	cmd := "cd " + snippet.Quote(d) + " && " + spec.run(prompt, write, flags)
 	if lead && kind == "claude" {
 		cmd += " --allowedTools mcp__" + apps.MCPServerName
 	}
@@ -132,4 +185,21 @@ func promptHead(p string) string {
 		p = string(r[:60]) + "…"
 	}
 	return p
+}
+
+// agentModels 返回一种助手能选的思考强度和各个供应商的模型候选。候选只供参考，模型名可以自己输。
+func (s *Server) agentModels(w http.ResponseWriter, r *http.Request) {
+	kind := r.URL.Query().Get("kind")
+	spec, ok := agentSpecs[kind]
+	if !ok {
+		writeErr(w, 400, "不认识的 AI 编程助手")
+		return
+	}
+	levels := []string{}
+	for _, l := range effortLevels {
+		if spec.efforts[l] != "" {
+			levels = append(levels, l)
+		}
+	}
+	writeJSON(w, 200, map[string]any{"efforts": levels, "providers": s.appModels.Choices(r.Context(), kind)})
 }

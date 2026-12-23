@@ -61,6 +61,8 @@ type chatTurn struct {
 	At    time.Time `json:"at"`
 	Text  string    `json:"text"`
 	Write bool      `json:"write,omitempty"`
+	// 这一条用的模型和思考强度；空表示跟随助手自己的设置。
+	agentTune
 	// Summary：这一条是让一个助手汇总上一条里各个助手的回复。
 	Summary bool        `json:"summary,omitempty"`
 	Replies []chatReply `json:"replies"`
@@ -444,6 +446,7 @@ func (s *Server) agentChatSend(w http.ResponseWriter, r *http.Request) {
 		Lead  bool       `json:"lead"`
 		Text  string     `json:"text"`
 		Write bool       `json:"write"`
+		agentTune
 		// Summary 是让哪个助手（主机/种类）汇总上一条里各个助手的回复。
 		Summary string `json:"summary"`
 		Preview bool   `json:"preview"`
@@ -488,7 +491,16 @@ func (s *Server) agentChatSend(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	turn := chatTurn{At: time.Now().UTC(), Text: text, Write: in.Write, Summary: in.Summary != ""}
+	turn := chatTurn{At: time.Now().UTC(), Text: text, Write: in.Write, agentTune: in.agentTune, Summary: in.Summary != ""}
+	// 各种助手的模型名互不相通，几种一起问时只能各用各的。
+	if in.Model != "" {
+		for _, p := range c.Peers {
+			if p.Kind != c.Peers[0].Kind {
+				writeErr(w, 400, "选了不同种类的助手，不能指定同一个模型")
+				return
+			}
+		}
+	}
 	to := c.Peers
 	if turn.Summary {
 		to = nil
@@ -528,7 +540,7 @@ func (s *Server) agentChatSend(w http.ResponseWriter, r *http.Request) {
 		if turn.Summary {
 			prompt = summaryPrompt(c.Turns[len(c.Turns)-1], text)
 		}
-		cmd, err := agentCommand(p.Kind, p.Container, p.Dir, prompt, turn.Write, c.Lead)
+		cmd, err := agentCommand(p.Kind, p.Container, p.Dir, prompt, turn.Write, c.Lead, turn.agentTune)
 		if err != nil {
 			writeErr(w, 400, err.Error())
 			return
