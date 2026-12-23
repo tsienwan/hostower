@@ -76,7 +76,7 @@ var aiProviders = map[string][]Provider{
 	"dsh": {
 		{ID: "deepseek", Title: "DeepSeek", Models: []string{"deepseek-v4-pro", "deepseek-flash"}, Key: "required", Note: "接口地址留空就用 DeepSeek 官方的"},
 		{ID: "openai", Title: "OpenAI", Models: []string{"gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.1-terra"}, Key: "required"},
-		{ID: "anthropic", Title: "Anthropic", Models: []string{"claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5-2"}, Key: "required"},
+		{ID: "anthropic", Title: "Anthropic", Models: []string{"claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5", "claude-fable-5-2"}, Key: "required"},
 		{ID: "google", Title: "Google Gemini", Models: []string{"gemini-pro-latest", "gemini-flash-latest"}, Key: "required"},
 		{ID: "xai", Title: "xAI Grok", Models: []string{"grok-4.7", "grok-4.6"}, Key: "required"},
 		{ID: "openrouter", Title: "OpenRouter", Models: []string{"~anthropic/claude-sonnet-latest", "~openai/gpt-sol-latest", "~deepseek/deepseek-pro-latest"}, Key: "required", Note: "模型写 OpenRouter 上的完整名字"},
@@ -129,7 +129,7 @@ func init() {
 	// OpenClaw：每个供应商都写成它配置里的一个自定义供应商（地址 + 协议 + 模型），Key 的变量名固定。
 	// 各家的 Anthropic 兼容接口和 Claude Code 用的是同一批。
 	oc := []Provider{
-		{ID: "anthropic", Title: "Anthropic 官方", BaseURL: "https://api.anthropic.com", API: "anthropic-messages", Models: []string{"claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5-2"}, Key: "required"}, // hygiene:allow 供应商公开的接口地址
+		{ID: "anthropic", Title: "Anthropic 官方", BaseURL: "https://api.anthropic.com", API: "anthropic-messages", Models: []string{"claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5", "claude-fable-5-2"}, Key: "required"}, // hygiene:allow 供应商公开的接口地址
 		{ID: "openai", Title: "OpenAI 官方", BaseURL: "https://api.openai.com/v1", API: "openai-responses", Models: []string{"gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.1-terra"}, Key: "required"},                                        // hygiene:allow 供应商公开的接口地址
 	}
 	for _, p := range aiProviders["claude"] {
@@ -143,7 +143,7 @@ func init() {
 	// Hermes Agent：用它内置的供应商（ID 和变量名以它的文档为准）；自定义的是 OpenAI 兼容接口。
 	aiProviders["hermes"] = []Provider{
 		{ID: "openrouter", Title: "OpenRouter", KeyEnv: "OPENROUTER_API_KEY", Key: "required", Note: "模型写 OpenRouter 上的完整名字"},
-		{ID: "anthropic", Title: "Anthropic", KeyEnv: "ANTHROPIC_API_KEY", Models: []string{"claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5-2"}, Key: "required"},
+		{ID: "anthropic", Title: "Anthropic", KeyEnv: "ANTHROPIC_API_KEY", Models: []string{"claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5", "claude-fable-5-2"}, Key: "required"},
 		{ID: "openai-api", Title: "OpenAI", KeyEnv: "OPENAI_API_KEY", Models: []string{"gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.1-terra"}, Key: "required"},
 		{ID: "deepseek", Title: "DeepSeek", KeyEnv: "DEEPSEEK_API_KEY", Models: []string{"deepseek-v4-pro", "deepseek-flash"}, Key: "required"},
 		{ID: "gemini", Title: "Google Gemini", KeyEnv: "GEMINI_API_KEY", Models: []string{"gemini-pro-latest", "gemini-flash-latest"}, Key: "required"},
