@@ -85,6 +85,10 @@ const dict: Record<string, string> = {
   "连备份一起删除（{n} 份，不可恢复，是高危操作）": "Auch die Sicherungen löschen ({n}, unwiderruflich, riskant)",
   "不勾就留在主机上，以后用同样的实例名重新安装还能用它恢复。复制到别的主机的不受影响。": "Sonst bleiben sie auf dem Host und lassen sich nach einer Neuinstallation mit demselben Instanznamen wiederherstellen. Kopien auf anderen Hosts bleiben erhalten.",
   "设过定时备份。卸载不会停掉它，到点还会运行，不要的话先到“定时”页停掉。": "Eine Sicherung ist geplant. Das Deinstallieren stoppt sie nicht, sie läuft weiter; wenn Sie sie nicht mehr brauchen, stoppen Sie sie zuerst auf der Seite „Zeitpläne“.",
+  "自动更新前先备份数据": "Vor automatischen Updates Daten sichern",
+  "备份没成功就不更新。备份存在应用所在的主机上，一直留着；给应用设了定时备份的，会按它保留的份数一起清理。": "Schlägt die Sicherung fehl, wird nicht aktualisiert. Sicherungen bleiben auf dem Host der App; bei Apps mit geplanter Sicherung werden sie zusammen mit dieser aufgeräumt.",
+  "自动更新后删除旧镜像": "Alte Images nach automatischen Updates löschen",
+  "新容器启动后，删掉换下来的那个镜像。以后要退回旧版本得重新拉取。": "Sobald der neue Container läuft, wird das ersetzte Image gelöscht. Für eine Rückkehr zur alten Version muss es neu geladen werden.",
 };
 
 export default dict;

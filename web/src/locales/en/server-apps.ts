@@ -161,6 +161,10 @@ const dict: Record<string, string> = {
   "只有卸载时才能连备份一起删除": "Backups can only be deleted along when uninstalling",
   "这个应用没有备份": "This app has no backups",
   "读取令牌失败": "Failed to read tokens",
+  "自动更新应用时先备份数据，成功后删除旧镜像": "Automatic app updates back up data first and delete old images afterwards",
+  "自动更新应用时先备份数据，不删除旧镜像": "Automatic app updates back up data first and keep old images",
+  "自动更新应用时不备份数据，成功后删除旧镜像": "Automatic app updates skip the backup and delete old images afterwards",
+  "自动更新应用时不备份数据，也不删除旧镜像": "Automatic app updates skip the backup and keep old images",
 };
 
 export default dict;

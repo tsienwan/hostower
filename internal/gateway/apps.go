@@ -266,6 +266,7 @@ type plannedTarget struct {
 	group                  string // 同一组的主机用同一份标准输入，可以并成一个请求
 	// declared 是提交时声明的最低等级（判级只升不降：实际等级取它和判级结果里高的那个）。
 	declared risk.Level
+	timeout  time.Duration // 0 表示用默认的
 }
 
 func (s *Server) appInstall(w http.ResponseWriter, r *http.Request) {
@@ -401,6 +402,7 @@ func (s *Server) submitPlanned(ctx context.Context, a kernel.Actor, plan []plann
 			spec.Commands[p.host] = p.command
 			spec.Input = p.input
 			spec.Declared = risk.Max(spec.Declared, p.declared)
+			spec.Timeout = max(spec.Timeout, p.timeout)
 		}
 		req, err := s.Kernel.SubmitCommand(ctx, a, spec)
 		if err != nil {
@@ -597,19 +599,22 @@ func (s *Server) planAppAction(ctx context.Context, a kernel.Actor, in appAction
 			items = append(items, item)
 			cmds = append(cmds, c)
 		}
-		// 同一台主机上的几个实例依次执行，前一个失败就停。
-		// 右括号单独一行：命令里可能有 heredoc，结束标记那一行后面不能再接别的。
-		cmd := cmds[0]
-		if len(cmds) > 1 {
-			parts := make([]string, len(cmds))
-			for i, c := range cmds {
-				parts[i] = "{ " + c + "\n}"
-			}
-			cmd = strings.Join(parts, " && ")
-		}
-		plan = append(plan, plannedTarget{host: ha.Host, command: cmd})
+		plan = append(plan, plannedTarget{host: ha.Host, command: inOrder(cmds)})
 	}
 	return &actionPlan{plan: plan, items: items, intent: func(n int) string { return actionIntent(verb, items, n, "") }}, nil
+}
+
+// inOrder 把同一台主机上的几条命令接成一条：依次执行，前一条失败就停。
+// 右括号单独一行：命令里可能有 heredoc，结束标记那一行后面不能再接别的。
+func inOrder(cmds []string) string {
+	if len(cmds) == 1 {
+		return cmds[0]
+	}
+	parts := make([]string, len(cmds))
+	for i, c := range cmds {
+		parts[i] = "{ " + c + "\n}"
+	}
+	return strings.Join(parts, " && ")
 }
 
 // actionIntent 是一次操作的说明：动作、实例（同名的只写一次）、几台主机；note 是接在后面的补充。

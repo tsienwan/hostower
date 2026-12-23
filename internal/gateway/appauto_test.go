@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os/exec"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -184,6 +186,58 @@ func TestAppAutoUpdate(t *testing.T) {
 	}
 	if n, _ := s.autoUpdateCheck(ctx); n != 0 {
 		t.Fatalf("同一个新构建在等批准时不应重复提交，提交了 %d 个", n)
+	}
+}
+
+// 自动发起的更新可以先备份、成功后删旧镜像：还是一条 L1 的普通命令，备份没成功就不更新。
+func TestAppAutoOptions(t *testing.T) {
+	s := appSetup(t)
+	ctx := context.Background()
+	installOld(t, s, "web-1")
+	put := func(role, body string) int {
+		r := httptest.NewRequest("PUT", "/api/v1/apps/autoupdate/options", strings.NewReader(body))
+		w := httptest.NewRecorder()
+		s.appAutoOptions(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, &auth.Session{User: &auth.User{ID: "u1", Name: "owner", Role: role}, CreatedAt: time.Now()})))
+		return w.Code
+	}
+	if code := put("viewer", `{"backup":true,"removeOld":true}`); code != 403 {
+		t.Fatalf("只有所有者能改：%d", code)
+	}
+	if code := put("owner", `{"backup":true,"removeOld":true}`); code != 200 {
+		t.Fatalf("所有者改设置：%d", code)
+	}
+	entries, _ := s.Kernel.Audit().After(ctx, 0, 100)
+	if !slices.ContainsFunc(entries, func(e audit.Record) bool {
+		return strings.Contains(string(e.Body), "自动更新应用时先备份数据，成功后删除旧镜像")
+	}) {
+		t.Fatal("改设置应写审计")
+	}
+	s.loadAppAuto() // 重启后还在
+	if n, err := s.autoUpdateCheck(ctx); err != nil || n != 1 {
+		t.Fatalf("应提交 1 个：%d %v", n, err)
+	}
+	i := slices.IndexFunc(s.Kernel.List(10), func(r *kernel.Request) bool { return r.Actor.ID == appAutoActor.ID })
+	r := s.Kernel.List(10)[i]
+	cmd := r.Targets[0].Command
+	at := []int{strings.Index(cmd, "# hostower app-backup "), strings.Index(cmd, " pull && "), strings.Index(cmd, "docker rmi ")}
+	if r.Kind != "command" || r.Level != risk.L1 || at[0] < 0 || at[0] > at[1] || at[1] > at[2] || r.Targets[0].TimeoutSec != 6*3600 {
+		t.Fatalf("命令不对：%s %s %v %d\n%s", r.Kind, r.Level, at, r.Targets[0].TimeoutSec, cmd)
+	}
+	if !strings.HasSuffix(r.Intent, "，先备份数据，成功后删除旧镜像") {
+		t.Fatalf("说明不对：%s", r.Intent)
+	}
+	if out, err := exec.Command("sh", "-n", "-c", cmd).CombinedOutput(); err != nil {
+		t.Fatalf("命令语法不对：%v %s", err, out)
+	}
+	if _, err := s.Kernel.Approve(ctx, r.ID, testOwner, kernel.Proof{Digest: r.Digest}); err != nil {
+		t.Fatal(err)
+	}
+	waitState(t, s, r.ID, kernel.StateDone)
+	if st, err := s.backupState(ctx, testOwner, "web-1", "cache", nil); err != nil || len(st.Backups) != 1 {
+		t.Fatalf("更新前应留下一份备份：%v %v", st, err)
+	}
+	if hs := s.installedOn(ctx, appAutoActor, []string{"web-1"}); hs[0].Installed[0].Update != "" {
+		t.Fatal("备份之后应接着更新")
 	}
 }
 

@@ -19,10 +19,12 @@ import (
 // 会对它发起的 L1 请求直接放行；判断全在内核里，这里只能提出请求。
 // 同一个实例的同一个新版本只发起一次：请求还在等批准或执行中就不再提交；被人拒绝过就不再提交；
 // 过期、失败、被取消的，隔一天再提交一次。
+// 更新前要不要备份、更新后要不要删旧镜像由所有者设（appAutoOpts），默认都不做；两样都写在同一条更新命令里，仍然是 L1。
 
 const (
 	appAutoKey      = "apps.autoupdate"
 	appAutoStateKey = "apps.autoupdate.state"
+	appAutoOptsKey  = "apps.autoupdate.options"
 	appAutoEvery    = 6 * time.Hour
 	appAutoFirst    = 2 * time.Minute
 	appAutoRetry    = 24 * time.Hour
@@ -39,9 +41,16 @@ type appAutoSent struct {
 	Denied bool `json:"denied,omitempty"`
 }
 
+// appAutoOpts 是自动发起的更新怎么做：先备份数据、更新成功后删掉换下来的镜像。
+type appAutoOpts struct {
+	Backup    bool `json:"backup"`
+	RemoveOld bool `json:"removeOld"`
+}
+
 type appAuto struct {
 	mu        sync.Mutex
 	enabled   bool
+	opts      appAutoOpts
 	kick      chan struct{}
 	running   bool
 	lastRun   time.Time
@@ -58,6 +67,9 @@ func (s *Server) loadAppAuto() {
 	var v string
 	if s.DB.QueryRow("SELECT value FROM settings WHERE key = ?", appAutoKey).Scan(&v) == nil {
 		s.appAuto.enabled = v == "1"
+	}
+	if s.DB.QueryRow("SELECT value FROM settings WHERE key = ?", appAutoOptsKey).Scan(&v) == nil {
+		json.Unmarshal([]byte(v), &s.appAuto.opts)
 	}
 	if s.DB.QueryRow("SELECT value FROM settings WHERE key = ?", appAutoStateKey).Scan(&v) == nil {
 		json.Unmarshal([]byte(v), &s.appAuto.sent)
@@ -83,10 +95,10 @@ func (s *Server) RunAppUpdates(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case ev := <-events:
-			// 所有者刚打开“应用更新自动执行”：撤回还在等批准的自动更新请求，马上重新查一次，让它们按新开关提交。
-			if d, _ := ev.Data.(map[string]any); ev.Type == "system" && d["appAuto"] == true {
+			// 所有者刚打开“应用更新自动执行”，或者改了备份、删旧镜像的选项：撤回还在等批准的自动更新请求，马上重新查一次，让它们按新设置提交。
+			if d, _ := ev.Data.(map[string]any); ev.Type == "system" && (d["appAuto"] == true || d["appAutoOptions"] == true) {
 				if n := s.withdrawPending(ctx); n > 0 {
-					s.Log.Info("撤回了等批准的自动更新请求，按新开关重新提交", "requests", n)
+					s.Log.Info("撤回了等批准的自动更新请求，按新设置重新提交", "requests", n)
 				}
 				s.appAuto.mu.Lock()
 				on := s.appAuto.enabled
@@ -349,18 +361,29 @@ func (s *Server) autoUpdateCheck(ctx context.Context) (int, error) {
 		}
 	}
 	sort.Strings(order)
+	aa.mu.Lock()
+	opts := aa.opts
+	aa.mu.Unlock()
 	submitted := 0
 	var errs []string
 	for _, gk := range order {
 		g := groups[gk]
 		for start := 0; start < len(g.targets); start += maxAppTargets {
 			end := min(start+maxAppTargets, len(g.targets))
-			p, err := s.planAppAction(ctx, appAutoActor, appActionBody{Action: actUpdate, Version: g.version, Targets: g.targets[start:end]})
+			p, err := s.planAppAction(ctx, appAutoActor, appActionBody{Action: actUpdate, Version: g.version, Targets: g.targets[start:end], RemoveOld: opts.RemoveOld})
+			note := ""
+			if err == nil && opts.Backup {
+				var saved bool
+				if saved, err = s.autoBackupFirst(ctx, appAutoActor, p); saved {
+					note = "，先备份数据"
+				}
+			}
 			if err != nil {
 				errs = append(errs, gk+"："+err.Error())
 				continue
 			}
-			reqs, err := s.submitPlanned(ctx, appAutoActor, p.plan, kernel.Strategy{Concurrency: 4, StopOnError: true}, p.intent, "app-auto:"+gk)
+			intent := func(n int) string { return actionIntent(appActionNames[actUpdate], p.items, n, note) }
+			reqs, err := s.submitPlanned(ctx, appAutoActor, p.plan, kernel.Strategy{Concurrency: 4, StopOnError: true}, intent, "app-auto:"+gk)
 			submitted += len(reqs)
 			if err != nil {
 				errs = append(errs, gk+"："+err.Error())
@@ -394,7 +417,7 @@ func (s *Server) appAutoStatus(w http.ResponseWriter, r *http.Request) {
 	aa := s.appAuto
 	aa.mu.Lock()
 	defer aa.mu.Unlock()
-	out := map[string]any{"enabled": aa.enabled, "running": aa.running, "intervalHours": int(appAutoEvery / time.Hour), "submitted": aa.submitted, "exec": s.Kernel.AppAuto()}
+	out := map[string]any{"enabled": aa.enabled, "running": aa.running, "intervalHours": int(appAutoEvery / time.Hour), "submitted": aa.submitted, "exec": s.Kernel.AppAuto(), "options": aa.opts}
 	if !aa.lastRun.IsZero() {
 		out["lastRun"] = aa.lastRun.UnixMilli()
 	}
@@ -430,6 +453,36 @@ func (s *Server) appAutoSet(w http.ResponseWriter, r *http.Request) {
 	if in.Enabled && !was {
 		s.kickAppAuto()
 	}
+	s.appAutoStatus(w, r)
+}
+
+// appAutoOptions 改自动发起的更新怎么做。它只改命令里有没有备份和删旧镜像这两段，不改谁来批准。
+func (s *Server) appAutoOptions(w http.ResponseWriter, r *http.Request) {
+	if !ownerOnly(w, r) {
+		return
+	}
+	var in appAutoOpts
+	if !readJSON(w, r, &in) {
+		return
+	}
+	msg := map[appAutoOpts]string{
+		{true, true}:   "自动更新应用时先备份数据，成功后删除旧镜像",
+		{true, false}:  "自动更新应用时先备份数据，不删除旧镜像",
+		{false, true}:  "自动更新应用时不备份数据，成功后删除旧镜像",
+		{false, false}: "自动更新应用时不备份数据，也不删除旧镜像",
+	}[in]
+	if !s.mustAudit(w, r, "apps.autoupdate", msg, map[string]any{"backup": in.Backup, "removeOld": in.RemoveOld}) {
+		return
+	}
+	raw, _ := json.Marshal(in)
+	if err := s.saveSetting(appAutoOptsKey, string(raw)); err != nil {
+		writeErr(w, 500, "保存失败")
+		return
+	}
+	s.appAuto.mu.Lock()
+	s.appAuto.opts = in
+	s.appAuto.mu.Unlock()
+	s.Kernel.Publish(kernel.Event{Type: "system", Data: map[string]any{"appAutoOptions": true}})
 	s.appAutoStatus(w, r)
 }
 

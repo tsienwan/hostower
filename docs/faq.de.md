@@ -461,7 +461,7 @@ Wer nicht jedes App-Update genehmigen möchte, aktiviert unter Apps → Installi
 
 Im Update-Dialog lässt sich „Altes Image nach erfolgreichem Update löschen“ ankreuzen: Das alte Image wird erst gelöscht, nachdem der neue Container läuft; verwendet es noch ein anderer Container, lehnt Docker das Löschen ab, ohne das Update zu beeinträchtigen. Dieser Browser merkt sich die Wahl. Für ein Zurücksetzen nach dem Löschen muss die alte Version erneut gezogen werden.
 
-Container-Apps aus dem App-Store funktionieren genauso: Beim Aktualisieren auf der Apps- oder der Container-Seite gibt es in der Rückfrage dasselbe Kästchen „Altes Image nach erfolgreichem Update löschen“. Vor dem Absenden liest das Panel die Images, die jeder Container der Instanz gerade verwendet: Bei geändertem Tag wird der alte Tag gelöscht, bei erneut gezogenem gleichem Tag das alte Image über seine ID. Die zu löschenden Images stehen am Ende des Update-Befehls und sind bei der Freigabe sichtbar.
+Container-Apps aus dem App-Store funktionieren genauso: Beim Aktualisieren auf der Apps- oder der Container-Seite gibt es in der Rückfrage dasselbe Kästchen „Altes Image nach erfolgreichem Update löschen“. Vor dem Absenden liest das Panel die Images, die jeder Container der Instanz gerade verwendet: Bei geändertem Tag wird der alte Tag gelöscht, bei erneut gezogenem gleichem Tag das alte Image über seine ID. Die zu löschenden Images stehen am Ende des Update-Befehls und sind bei der Freigabe sichtbar. Automatisch gestartete Updates behalten das alte Image standardmäßig: Aktivieren Sie unter Apps → Installiert bei „Updates automatisch anfragen“ die Option „Alte Images nach automatischen Updates löschen“, dann wird nach jedem erfolgreichen Update das ersetzte Image gelöscht.
 
 ### Alte Image-Versionen sammeln sich an. Wie räume ich auf?
 
@@ -514,7 +514,7 @@ Geht beim Update etwas schief: Unter „Sichern und wiederherstellen“ die Sich
 - Diese Sicherung kommt standardmäßig nur hinzu, ältere werden nicht gelöscht. Um die Anzahl zu begrenzen, setzen Sie im selben Dialog den Haken bei „Sicherungen je App begrenzen“ und legen die Anzahl fest (sie wird gemerkt): Nach einem erfolgreichen Update werden ältere gelöscht. Gibt es welche zu löschen, wird das Update als riskante Aktion (L2) genehmigt.
 - Für Apps mit geplanter Sicherung gilt diese Anzahl nicht: Der nächste geplante Lauf räumt nach seiner eigenen Anzahl auf, und es gilt dieselbe Auswahl der Daten.
 - Apps ohne Daten (etwa der SOCKS5-Proxy) und Kommandozeilenwerkzeuge haben keinen Sicherungsschritt.
-- Automatisch gestartete Updates sichern die Daten nicht vorher; wer zurückkönnen will, richtet eine geplante Sicherung ein.
+- Automatisch gestartete Updates sichern die Daten standardmäßig nicht vorher. Aktivieren Sie unter Apps → Installiert bei „Updates automatisch anfragen“ die Option „Vor automatischen Updates Daten sichern“, dann laufen auch sie erst nach einer erfolgreichen Sicherung. Diese Sicherungen bleiben erhalten; bei Apps mit geplanter Sicherung räumt diese sie nach ihrer eigenen Anzahl mit auf.
 
 ### Woran sehe ich, welche Apps keine Sicherung haben? Werde ich benachrichtigt, wenn eine geplante Sicherung fehlschlägt?
 

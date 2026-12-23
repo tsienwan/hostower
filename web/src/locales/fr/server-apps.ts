@@ -161,6 +161,10 @@ const dict: Record<string, string> = {
   "只有卸载时才能连备份一起删除": "Les sauvegardes ne peuvent être supprimées en même temps que lors d’une désinstallation",
   "这个应用没有备份": "Cette application n’a pas de sauvegarde",
   "读取令牌失败": "Impossible de lire les jetons",
+  "自动更新应用时先备份数据，成功后删除旧镜像": "Mises à jour automatiques : sauvegarde d’abord, puis suppression des anciennes images",
+  "自动更新应用时先备份数据，不删除旧镜像": "Mises à jour automatiques : sauvegarde d’abord, anciennes images conservées",
+  "自动更新应用时不备份数据，成功后删除旧镜像": "Mises à jour automatiques : sans sauvegarde, puis suppression des anciennes images",
+  "自动更新应用时不备份数据，也不删除旧镜像": "Mises à jour automatiques : sans sauvegarde, anciennes images conservées",
 };
 
 export default dict;

@@ -461,7 +461,7 @@ If you don't want to approve every app update, turn on “Run app updates automa
 
 The update dialog has a “Delete the old image after a successful update” checkbox: the old image is deleted only after the new container starts, and if another container still uses it Docker refuses the deletion without affecting the update. This browser remembers the choice. To roll back after deleting it, pull the old version again.
 
-Container apps from the app store work the same way: when you update an app from the Apps page or the Containers page, the confirmation has the same “Delete the old image after a successful update” checkbox. Before submitting, the panel reads the images each container of the instance currently uses: a changed tag has its old tag deleted, and a re-pulled tag has the old image deleted by ID. The images to delete are written at the end of the update command, so you see them when approving.
+Container apps from the app store work the same way: when you update an app from the Apps page or the Containers page, the confirmation has the same “Delete the old image after a successful update” checkbox. Before submitting, the panel reads the images each container of the instance currently uses: a changed tag has its old tag deleted, and a re-pulled tag has the old image deleted by ID. The images to delete are written at the end of the update command, so you see them when approving. Updates started automatically keep the old image by default: turn on “Delete old images after automatic updates” under “Auto-request updates” in Apps → Installed, and each successful update deletes the image it replaced.
 
 ### Old image versions keep piling up. How do I clean them up?
 
@@ -514,7 +514,7 @@ If the update goes wrong: pick the backup from before the update under "Back up 
 - By default this backup only adds and doesn't delete older ones. To limit the number, tick "Limit backups kept per app" in the same dialog and set how many (remembered for next time): older ones are deleted after a successful update. When there are any to delete, the update is approved as a high-risk operation (L2).
 - Apps with a scheduled backup aren't affected by that number: the next scheduled run tidies up to the number it keeps, and the same selection of data is used.
 - Apps without data (the SOCKS5 proxy, for example) and command-line tools have no backup step.
-- Updates started automatically don't back up the data first; for a way back, give the app a scheduled backup.
+- Updates started automatically don't back up first by default. Turn on "Back up data before automatic updates" under "Auto-request updates" in Apps → Installed, and they too run only after a successful backup. These backups are kept; for apps with a scheduled backup, the next scheduled run tidies them up to the number it keeps.
 
 ### How do I see which apps have no backup? Will I be told when a scheduled backup fails?
 

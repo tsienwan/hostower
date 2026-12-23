@@ -301,6 +301,12 @@
 .setting-row { grid-template-columns: minmax(240px, 1fr) minmax(0, 1fr); gap: 10px 40px; padding: 20px 0; }
 .setting-name { font-size: 14px; }
 .setting-desc { font-size: 13px; line-height: 1.65; margin-top: 4px; }
+/* 整张卡片都是开关：说明占满左边，开关靠右对成一列，手机上也一样。 */
+.setting-row.flip, .setting-row.flip:first-child { grid-template-columns: minmax(0, 1fr) auto; column-gap: 24px; padding: 15px 0; align-items: center; }
+.setting-row.flip:first-child { padding-top: 0; }
+.setting-row.flip:last-child { padding-bottom: 0; }
+.setting-row.flip .setting-desc { max-width: 760px; }
+.auto-last { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin-top: 8px; font-size: 12.5px; color: var(--text-3); }
 .hint { line-height: 1.6; }
 .note { padding: 11px 14px; line-height: 1.6; }
 .empty.sm { padding: 28px 24px; }

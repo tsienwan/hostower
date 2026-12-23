@@ -405,6 +405,7 @@ func (s *Server) Handler() http.Handler {
 	priv("GET /api/v1/appsecrets", s.listAppSecrets)
 	priv("PUT /api/v1/appsecrets", s.putAppSecret)
 	priv("DELETE /api/v1/appsecrets", s.deleteAppSecret)
+	priv("PUT /api/v1/apps/autoupdate/options", s.appAutoOptions)
 	priv("GET /api/v1/registries", s.listRegistries)
 	priv("PUT /api/v1/registries", s.putRegistry)
 	priv("DELETE /api/v1/registries", s.deleteRegistry)

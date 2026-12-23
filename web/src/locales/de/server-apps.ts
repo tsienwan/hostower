@@ -161,6 +161,10 @@ const dict: Record<string, string> = {
   "只有卸载时才能连备份一起删除": "Sicherungen können nur beim Deinstallieren mitgelöscht werden",
   "这个应用没有备份": "Diese App hat keine Sicherungen",
   "读取令牌失败": "Token konnten nicht gelesen werden",
+  "自动更新应用时先备份数据，成功后删除旧镜像": "Automatische App-Updates sichern zuerst die Daten und löschen danach alte Images",
+  "自动更新应用时先备份数据，不删除旧镜像": "Automatische App-Updates sichern zuerst die Daten und behalten alte Images",
+  "自动更新应用时不备份数据，成功后删除旧镜像": "Automatische App-Updates ohne Sicherung, alte Images werden danach gelöscht",
+  "自动更新应用时不备份数据，也不删除旧镜像": "Automatische App-Updates ohne Sicherung, alte Images bleiben erhalten",
 };
 
 export default dict;

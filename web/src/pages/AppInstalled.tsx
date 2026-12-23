@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowRightLeft, ArrowUpCircle, Bot, Box, DatabaseBackup, Ellipsis, Eye, Package, Play, RefreshCw, RotateCw, Search, ExternalLink, Globe, KeyRound, Link2, Loader, Plug, Rocket, Settings2, ShieldCheck, Square, Trash2, TriangleAlert } from "lucide-react";
-import { api, isCliApp, type Req, type AIConfig, type AppAutoStatus, type AppActionName, type AppBackupBrief, type AppInstalled, type AppItem, type AppPlanResult, type HostApps, type Preview } from "../api";
+import { api, isCliApp, type Req, type AIConfig, type AppAutoOptions, type AppAutoStatus, type AppActionName, type AppBackupBrief, type AppInstalled, type AppItem, type AppPlanResult, type HostApps, type Preview } from "../api";
 import { fail, toast, useRequestFinished, useStore } from "../store";
 import { Empty, Modal, ago, stamp } from "../ui";
 import { VerifyCancelled, withVerify } from "../verify";
@@ -364,46 +364,46 @@ function AutoUpdateCard({ onChecked }: { onChecked: () => void }) {
     try { setSt(await f()); return true; } catch (e) { fail(e); return false; } finally { setBusy(false); }
   };
   if (!st) return null;
+  const waiting = st.running || waitSince !== null;
+  const row = (name: string, desc: string, on: boolean, flip: () => void, more?: ReactNode) => (
+    <div className="setting-row flip">
+      <div>
+        <div className="setting-name">{name}</div>
+        <div className="setting-desc">{desc}</div>
+        {more}
+      </div>
+      <button role="switch" aria-checked={on} aria-label={name} className={"switch" + (on ? " on" : "")} disabled={!owner || busy} title={owner ? undefined : t("只有所有者能修改")} onClick={flip}><span /></button>
+    </div>
+  );
+  const option = (key: keyof AppAutoOptions, name: string, desc: string) => row(name, desc, st.options[key], () => act(() => api.setAppAutoOptions({ ...st.options, [key]: !st.options[key] })));
   return (
     <div className="card">
       <div className="card-body">
-        <div className="setting-row">
-          <div>
-            <div className="setting-name">{t("自动发起更新")}</div>
-            <div className="setting-desc">{t("每 {n} 小时检查一次已安装的应用。发现新版本时以“应用自动更新”的身份提交更新请求；你拒绝过的版本不再提醒。", { n: st.intervalHours })}</div>
-            {st.enabled && (
-              <div className="hint" style={{ marginTop: 4 }}>
-                {st.running || waitSince !== null ? t("正在检查…") : st.lastRun ? t("上次检查：{when}，提交了 {n} 个更新请求。", { when: ago(st.lastRun), n: st.submitted }) : t("还没有检查过：打开后两分钟内会查第一次。")}
+        {row(t("自动发起更新"), t("每 {n} 小时检查一次已安装的应用。发现新版本时以“应用自动更新”的身份提交更新请求；你拒绝过的版本不再提醒。", { n: st.intervalHours }), st.enabled,
+          () => { const on = !st.enabled, since = st.lastRun ?? 0; act(() => api.setAppAuto(on)).then((ok) => ok && on && setWaitSince(since)); },
+          st.enabled && (
+            <div className="auto-last">
+              <span>
+                {waiting ? t("正在检查…") : st.lastRun ? t("上次检查：{when}，提交了 {n} 个更新请求。", { when: ago(st.lastRun), n: st.submitted }) : t("还没有检查过：打开后两分钟内会查第一次。")}
                 {st.error && <span className="crit-text"> {ts(st.error)}</span>}
-              </div>
-            )}
-          </div>
-          <div className="row" style={{ gap: 8 }}>
-            {st.enabled && owner && <button className="btn sm" disabled={busy || st.running || waitSince !== null} onClick={() => { const since = st.lastRun ?? 0; act(api.checkAppAuto).then((ok) => ok && setWaitSince(since)); }}><RefreshCw className={st.running || waitSince !== null ? "spin" : ""} />{t("立即检查")}</button>}
-            <button role="switch" aria-checked={st.enabled} aria-label={t("自动发起更新")} className={"switch" + (st.enabled ? " on" : "")}
-              disabled={!owner || busy} title={owner ? undefined : t("只有所有者能修改")} onClick={() => { const on = !st.enabled, since = st.lastRun ?? 0; act(() => api.setAppAuto(on)).then((ok) => ok && on && setWaitSince(since)); }}><span /></button>
-          </div>
-        </div>
-        {st.enabled && (
-          <div className="setting-row" style={{ marginTop: 12 }}>
-            <div>
-              <div className="setting-name">{t("应用更新自动执行")}</div>
-              <div className="setting-desc">{t("打开后，自动发起的更新请求只要是 L1 就直接执行，不用再批准；L2 及以上、你自己发起的安装、更新、卸载照常要批准。关着时照常等你批准。在审计里记为“应用更新自动执行”。")}{" "}{t("自动发起的更新不会先备份数据：要留后路，给应用设一个定时备份。")}</div>
-              {st.exec.on && st.exec.by && <div className="hint" style={{ marginTop: 4 }}>{t("{by} 于 {at} 打开", { by: st.exec.by, at: stamp(st.exec.at!) })}</div>}
+              </span>
+              {owner && <button className="btn sm" disabled={busy || waiting} onClick={() => { const since = st.lastRun ?? 0; act(api.checkAppAuto).then((ok) => ok && setWaitSince(since)); }}><RefreshCw className={waiting ? "spin" : ""} />{t("立即检查")}</button>}
             </div>
-            <button role="switch" aria-checked={st.exec.on} aria-label={t("应用更新自动执行")} className={"switch" + (st.exec.on ? " on" : "")}
-              disabled={!owner || busy} title={owner ? undefined : t("只有所有者能修改")} onClick={async () => {
-                const on = !st.exec.on, since = st.lastRun ?? 0;
-                setBusy(true);
-                try {
-                  const r = await withVerify(() => api.setAppAutoExec(on));
-                  setSt(r);
-                  toast(on ? t("已打开应用更新自动执行") : t("已关闭应用更新自动执行"));
-                  if (on) setWaitSince(since);
-                } catch (e) { if (!(e instanceof VerifyCancelled)) fail(e); } finally { setBusy(false); }
-              }}><span /></button>
-          </div>
-        )}
+          ))}
+        {st.enabled && <>
+          {row(t("应用更新自动执行"), t("打开后，自动发起的更新请求只要是 L1 就直接执行，不用再批准；L2 及以上、你自己发起的安装、更新、卸载照常要批准。关着时照常等你批准。在审计里记为“应用更新自动执行”。"), st.exec.on, async () => {
+            const on = !st.exec.on, since = st.lastRun ?? 0;
+            setBusy(true);
+            try {
+              const r = await withVerify(() => api.setAppAutoExec(on));
+              setSt(r);
+              toast(on ? t("已打开应用更新自动执行") : t("已关闭应用更新自动执行"));
+              if (on) setWaitSince(since);
+            } catch (e) { if (!(e instanceof VerifyCancelled)) fail(e); } finally { setBusy(false); }
+          }, st.exec.on && st.exec.by && <div className="auto-last"><span>{t("{by} 于 {at} 打开", { by: st.exec.by, at: stamp(st.exec.at!) })}</span></div>)}
+          {option("backup", t("自动更新前先备份数据"), t("备份没成功就不更新。备份存在应用所在的主机上，一直留着；给应用设了定时备份的，会按它保留的份数一起清理。"))}
+          {option("removeOld", t("自动更新后删除旧镜像"), t("新容器启动后，删掉换下来的那个镜像。以后要退回旧版本得重新拉取。"))}
+        </>}
       </div>
     </div>
   );

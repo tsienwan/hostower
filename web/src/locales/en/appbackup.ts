@@ -50,7 +50,6 @@ const dict: Record<string, string> = {
   "更新@@操作": "Update",
   "先备份数据": "Back up the data first",
   "把数据打包存在应用所在的主机上再更新，打包时应用会暂停一会儿；备份没成功就不更新。更新后出了问题，可以在“备份和恢复”里连版本带数据一起换回。": "Packs the data on the app's host before updating, pausing the app briefly while it does. If the backup fails, nothing is updated. If the update goes wrong, “Back up and restore” can bring back both the version and the data.",
-  "自动发起的更新不会先备份数据：要留后路，给应用设一个定时备份。": "Automatic updates don't back up the data first: to have a way back, give the app a scheduled backup.",
   "上次备份：{when}": "Last backup: {when}",
   "没有备份": "No backup",
   "还没有备份": "No backup yet",

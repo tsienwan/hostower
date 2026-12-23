@@ -85,6 +85,10 @@ const dict: Record<string, string> = {
   "连备份一起删除（{n} 份，不可恢复，是高危操作）": "Also delete the backups ({n}, irreversible, high-risk)",
   "不勾就留在主机上，以后用同样的实例名重新安装还能用它恢复。复制到别的主机的不受影响。": "Otherwise they stay on the host and can be restored after reinstalling with the same instance name. Copies on other hosts are not affected.",
   "设过定时备份。卸载不会停掉它，到点还会运行，不要的话先到“定时”页停掉。": "A backup is scheduled. Uninstalling doesn't stop it and it will still run; if you no longer need it, stop it on the “Schedules” page first.",
+  "自动更新前先备份数据": "Back up data before automatic updates",
+  "备份没成功就不更新。备份存在应用所在的主机上，一直留着；给应用设了定时备份的，会按它保留的份数一起清理。": "If the backup fails, the app isn’t updated. Backups stay on the app’s host until you remove them; apps with a scheduled backup clean them up along with their own.",
+  "自动更新后删除旧镜像": "Delete old images after automatic updates",
+  "新容器启动后，删掉换下来的那个镜像。以后要退回旧版本得重新拉取。": "Once the new container is running, the image it replaced is deleted. Going back to the old version means pulling it again.",
 };
 
 export default dict;

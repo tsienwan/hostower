@@ -532,6 +532,7 @@ export const api = {
   deleteRegistry: (name: string) => call("DELETE", "/registries" + q({ name })),
   notifyList: () => call<{ channels: NotifyChannel[]; status: Record<string, NotifyStatus>; events: NotifyEvent[]; defaults: string[]; available: boolean }>("GET", "/notify"),
   notifySave: (c: NotifyChannel, secret: NotifySecret) =>
+  setAppAutoOptions: (o: AppAutoOptions) => call<AppAutoStatus>("PUT", "/apps/autoupdate/options", o),
     c.id ? call<NotifyChannel>("PUT", `/notify/${c.id}`, { ...c, secret }) : call<NotifyChannel>("POST", "/notify", { ...c, secret }),
   notifyPushKey: () => call<{ key: string }>("GET", "/notify/webpush"),
   notifyDelete: (id: string) => call("DELETE", `/notify/${id}`),
@@ -857,7 +858,9 @@ export interface AppActionBody { action: AppActionName; targets: { host: string;
   backupKeep?: number;
   /** 卸载时连主机上的备份一起删。 */
   dropBackups?: boolean }
-export interface AppAutoStatus { enabled: boolean; running: boolean; intervalHours: number; submitted: number; lastRun?: number; error?: string; exec: { on: boolean; by?: string; at?: string } }
+export interface AppAutoStatus { enabled: boolean; running: boolean; intervalHours: number; submitted: number; lastRun?: number; error?: string; exec: { on: boolean; by?: string; at?: string }; options: AppAutoOptions }
+/** 自动发起的更新怎么做：先备份数据、更新成功后删掉换下来的镜像。 */
+export interface AppAutoOptions { backup: boolean; removeOld: boolean }
 export interface AppPlanResult {
   level?: Level; targets?: { host: string; command: string; compose?: string; level: Level; findings: Finding[] }[];
   requests?: Req[] | number; error?: string;

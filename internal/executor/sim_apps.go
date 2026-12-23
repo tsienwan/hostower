@@ -3,6 +3,7 @@ package executor
 import (
 	"encoding/json"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -77,6 +78,7 @@ func (s *Sim) appCommand(h inventory.Host, sh *simHost, cmd string) (lines []str
 		// 同一台主机上的几个实例：依次执行，前一个失败就停。
 		for _, part := range strings.Split(cmd, "\n} && { ") {
 			part = strings.TrimSuffix(strings.TrimPrefix(part, "{ "), "\n}")
+			part = strings.TrimSuffix(strings.TrimPrefix(part, "(\n"), "\n)") // 自动更新里的备份在子 shell 里跑
 			l, c, _ := s.appCommand(h, sh, part)
 			lines = append(lines, l...)
 			if c != 0 {
@@ -121,6 +123,17 @@ func (s *Sim) appCommand(h inventory.Host, sh *simHost, cmd string) (lines []str
 		lines = append(append(lines, "---"), tail...)
 		if strings.Contains(cmd, "echo '== entries'") {
 			lines = append(lines, sh.backupBrief(names)...)
+		}
+		return lines, 0, true
+
+	case strings.HasPrefix(cmd, "docker inspect --type container -f '{{.Config.Image}} {{.Image}}' "):
+		// 更新前读各容器用的镜像（好在更新后删掉换下来的）。容器名是“实例-服务-1”。
+		for _, name := range strings.Fields(cmd[strings.Index(cmd, "}}' ")+4:]) {
+			for n, a := range sh.apps {
+				if i := slices.IndexFunc(a.services, func(svc string) bool { return name == n+"-"+svc+"-1" }); i >= 0 && i < len(a.images) {
+					lines = append(lines, a.images[i]+" sha256:"+strings.Repeat("0", 64))
+				}
+			}
 		}
 		return lines, 0, true
 

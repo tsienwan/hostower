@@ -16,7 +16,8 @@ import (
 //
 // 这次的备份本身只新增、不删旧的。选了“只留最近几份”时，更新成功后再多一步删掉更早的：提交时就写明是哪几份，
 // 有要删的那台主机上的请求因此是 L2。设过定时备份的应用不走这一步，下一次定时备份会按它自己的保留份数一起清理。
-// 只用在人发起的更新上：自动发起的更新照旧是普通命令，不带备份（“应用更新自动执行”只认普通命令，见 kernel/appauto.go）。
+// 自动发起的更新也能先备份（见 autoBackupFirst）：它是一条普通命令，“应用更新自动执行”只认普通命令（见 kernel/appauto.go）；
+// 只新增、从不删旧的，因为删备份是 L2，那样每次都得等人批准。旧的由应用自己的定时备份按保留份数清理。
 
 // updateWithBackup 把一次更新改成先备份再更新。没有数据的实例照常更新；一台主机上全都没有数据时，它还是普通的更新请求。
 func (s *Server) updateWithBackup(w http.ResponseWriter, r *http.Request, p *actionPlan, keep int, preview bool, st kernel.Strategy) {
@@ -127,6 +128,31 @@ func (s *Server) backupFirst(ctx context.Context, a kernel.Actor, p *actionPlan,
 		flush()
 	}
 	return specs, rest, nil
+}
+
+// autoBackupFirst 给自动发起的更新加上备份：同一条命令里每个实例先备份、再更新，备份没成功后面的都不做。
+// 备份在子 shell 里跑：它自己的 cd、trap 和 exit 不影响后面的更新。返回有没有实例真的要备份。
+func (s *Server) autoBackupFirst(ctx context.Context, a kernel.Actor, p *actionPlan) (bool, error) {
+	cmds, saved := map[string][]string{}, map[string]bool{}
+	for _, it := range p.items {
+		if it.rec.Type == apps.TypeCompose {
+			backup, _, err := s.backupBeforeUpdate(ctx, a, it, 0)
+			if err != nil {
+				return false, errors.New(it.instance + "：" + err.Error())
+			}
+			if backup != "" {
+				cmds[it.host] = append(cmds[it.host], "(\n"+backup+"\n)")
+				saved[it.host] = true
+			}
+		}
+		cmds[it.host] = append(cmds[it.host], it.command)
+	}
+	for i, pt := range p.plan {
+		if saved[pt.host] {
+			p.plan[i].command, p.plan[i].timeout = inOrder(cmds[pt.host]), apps.BackupTimeout
+		}
+	}
+	return len(saved) > 0, nil
 }
 
 // backupBeforeUpdate 渲染一个实例更新前的备份命令，和更新后删掉更早的备份的命令（keep 份以内的留着，算上这次新做的）；
