@@ -23,18 +23,18 @@
 /* 量出来文字框上面比下面少 1.5 像素：把内容往下挪一点，让它在胶囊里看起来正好居中。 */
 /* 这几处微调是按面板自带的 Noto Sans SC 量的。苹果设备用系统的苹方，字形本来就居中，
    再挪就会让字偏下、图标偏上，所以只在非苹果设备上生效（data-platform 在 main.tsx 里设）。 */
-:root:not([data-platform="apple"]) :is(.tag, .badge, .pager-num) { padding-top: 1.5px; }
+:root:not([data-platform="apple"]) :is(.tag, .badge) { padding-top: 1.5px; }
 /* 图标本来就居中，跟着文字往下挪反而偏低：下面垫上同样的高度，把它顶回中线。 */
 :root:not([data-platform="apple"]) :is(.tag, .badge) > svg { margin-bottom: 1.5px; }
-/* 按钮同理：中文字形的墨迹比行框中心偏上约 1.75 像素，图标却正好居中，两者并排时字显得比图标高。
-   把文字往下挪 1 像素、图标往上挪回一点，让两者和按钮的中线对齐。只有图标的按钮不动。
-   图标用外边距挪、不用平移：图标高 15 像素，在偶数高的按钮里居中会落在半像素上，取整的方向随按钮的位置变，时准时偏；
-   垫 1 像素凑成偶数，就总落在整像素上。 */
-:root:not([data-platform="apple"]) .btn.btn:not(.icon) { padding-top: 2px; }
-:root:not([data-platform="apple"]) .btn.btn:not(.icon) > svg { margin-bottom: 1px; }
-/* 小按钮的字高是奇数，多垫 1 像素才落在整像素上：不然按钮落在半像素位置时，文字会比图标高出 1.5 像素。 */
-:root:where(:not([data-platform="apple"])) .btn.btn.sm:not(.icon) { padding-top: 3px; }
+/* 按钮：图标用偶数尺寸（普通 16、小按钮 14），在偶数高的按钮里正好落在整像素上，不会时准时偏。
+   普通按钮的字高也是偶数，本来就居中，不要再垫；小按钮字高是 12.5 像素，会被取整到偏上 1 像素，垫 2 像素拉回中线，
+   图标下面垫上同样的高度，不跟着往下走。只有图标的按钮不动。 */
+:root:where(:not([data-platform="apple"])) .btn.btn.sm:not(.icon) { padding-top: 2px; }
 :root:where(:not([data-platform="apple"])) .btn.btn.sm:not(.icon) > svg { margin-bottom: 2px; }
+/* 分段按钮和会话页的“模型”按钮同样是 12.5 像素的字配偶数高：垫法一样，字才不会偏上。 */
+:root:where(:not([data-platform="apple"])) .seg button { padding-top: 2px; }
+:root:where(:not([data-platform="apple"])) .chat-tune.chat-tune { padding-top: 2px; }
+:root:where(:not([data-platform="apple"])) .chat-tune > svg { margin-bottom: 2px; }
 /* 按钮在一行里不被挤窄：它的文字不换行，挤窄了只会被截掉。放不下时由所在的行换行。 */
 .btn { flex-shrink: 0; }
 /* 只放图标的按钮是正圆，排在挤的地方也不被压扁。手机上按钮整体加高了（方便点），宽度跟着加到一样。 */

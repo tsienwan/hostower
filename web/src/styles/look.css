@@ -526,7 +526,7 @@ button.tag:hover { background: color-mix(in srgb, var(--text) 10%, transparent);
 
 /* 页签：分段控件 */
 .tabs { border-bottom: 0; gap: 2px; padding: 3px; width: fit-content; border-radius: 11px; background: color-mix(in srgb, var(--text) 6%, transparent); }
-.tab { padding: 6px 16px; border-radius: 8px; font-weight: 500; font-size: 13.5px; }
+.tab { padding: 6px 16px; border-radius: 8px; font-weight: 500; font-size: 13.5px; line-height: 20px; }
 .tab::after { display: none; }
 .tab.active { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 0 0 0.5px rgba(0, 0, 0, 0.04); }
 /* 深色下仿 macOS 的分段控件：中性灰的轨道，选中的滑块比轨道亮一档，顶边一道细高光加轻阴影，
