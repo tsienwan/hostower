@@ -56,8 +56,8 @@ export function bubbles(text: string): string[] {
 const back = (from: number, step: number) => (from - step > 10 ? from - step : 0);
 
 /** 外面按话题给 key：换话题就重新来，从最近的画起。key 前面加了字，和旁边输入框的 key 不重。 */
-export function Thread({ chat, group, nameOf, whereOf, mate, older, onOlder, requests, onSummary, onRetry, find, setFind }: {
-  chat: AgentChat; group: boolean; nameOf: (p: Named) => string; whereOf: (p: Named) => string; mate: (host: string, profile: string) => string; older?: ChatBrief; onOlder: () => void; requests: Req[];
+export function Thread({ chat, group, nameOf, whereOf, mate, older, onOlder, ran, requests, onSummary, onRetry, find, setFind }: {
+  chat: AgentChat; group: boolean; nameOf: (p: Named) => string; whereOf: (p: Named) => string; mate: (host: string, profile: string) => string; older?: ChatBrief; onOlder: () => void; ran: number; requests: Req[];
   onSummary: (who: string) => Promise<boolean>; onRetry?: (turn: ChatTurn, r: ChatReply) => Promise<boolean>; find: FindIn | null; setFind: (f: FindIn | null) => void;
 }) {
   const t = useT();
@@ -72,6 +72,13 @@ export function Thread({ chat, group, nameOf, whereOf, mate, older, onOlder, req
   const at = useRef("");
   const near = useRef(true);
   const end = useRef(false); // 已经滑到最底下了
+  const moved = useRef(false); // 打开或者跳到最新之后，自己动手翻过没有。只看离底部多远不行：上一条回复很长时，停在它的开头也离得远
+  useEffect(() => {
+    const el = box.current, hand = () => { moved.current = true; }, kinds = ["wheel", "touchmove", "pointerdown", "keydown"];
+    kinds.forEach((k) => el?.addEventListener(k, hand, { passive: true }));
+    return () => kinds.forEach((k) => el?.removeEventListener(k, hand));
+  }, []);
+  useEffect(() => { moved.current = false; }, [ran]); // 点了“马上做一次”：等的就是它，翻过也过去
   const mark = chat.id + ":" + chat.turns.length;
   const done = last.replies.filter((r) => !isOpen(r)).length;
   const lastTop = () => (col.current?.querySelector<HTMLElement>(".chat-turn.last")?.offsetTop ?? 0) - parseFloat(getComputedStyle(box.current!).paddingTop);
@@ -88,10 +95,10 @@ export function Thread({ chat, group, nameOf, whereOf, mate, older, onOlder, req
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
-    // 自己发的才跳过去：往回翻着看时，定时工作、别的应用发来的一条不打断。
-    const fresh = !at.current || (at.current !== mark && !last.auto && !last.via);
+    // 自己发的总是跳过去；定时工作、别的应用发来的，往回翻着看时不打断。
+    const fresh = !at.current || (at.current !== mark && (!moved.current || (!last.auto && !last.via)));
     at.current = mark;
-    if (!find && (fresh || near.current)) el.scrollTop = lastTop();
+    if (!find && (fresh || near.current)) { el.scrollTop = lastTop(); moved.current = false; }
     look();
   }, [mark, done]); // eslint-disable-line react-hooks/exhaustive-deps
   // 上面多画了一截：往下挪同样多，正在看的那几行留在原地。

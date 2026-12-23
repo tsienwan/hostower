@@ -210,6 +210,7 @@ export function AgentChats({ crews, loading, checking, info, setInfo }: { crews:
 
   const [find, setFind] = useState<FindIn | null>(null);
   const [box, setBox] = useState<Box | null>(null);
+  const [ran, setRan] = useState(0); // 点过几次“马上做一次”
   useEffect(() => { setFind((f) => (f?.turn === undefined ? null : f)); setBox(tasks && person?.slots[0]?.profile ? "tasks" : null); }, [id, person?.key, tasks]); // eslint-disable-line react-hooks/exhaustive-deps
   const open = (k: string) => { setFind(null); go({ with: k }); };
   // 去这个人最近的话题。先取列表：结果可能刚放进一个新话题。
@@ -232,7 +233,7 @@ export function AgentChats({ crews, loading, checking, info, setInfo }: { crews:
           <div className="chat-bare"><button className="chat-round" onClick={() => go({})} title={t("返回")} aria-label={t("返回")}><ChevronLeft /></button></div>
           <div className="chat-view"><div className="chat-scroll"><div className="chat-col mid"><LeadSetup slots={slots} info={info} setInfo={setInfo} /></div></div></div>
         </> : person ? (
-          <Talk key={person.key} p={person} people={people} chat={chat} id={id} boxKey={boxKey} chats={chats ?? []} narrow={narrow} owner={owner} setInfo={setInfo} bots={bots} others={people.some((x) => x.key !== person.key && x.chats.some(unread))}
+          <Talk ran={ran} key={person.key} p={person} people={people} chat={chat} id={id} boxKey={boxKey} chats={chats ?? []} narrow={narrow} owner={owner} setInfo={setInfo} bots={bots} others={people.some((x) => x.key !== person.key && x.chats.some(unread))}
             unread={unread} find={find} setFind={setFind} setBox={setBox} go={go} send={send} stop={stop} reload={refresh} onDropped={dropped} broken={broken === id} />
         ) : (<>
           {!home && <div className="chat-bare"><button className="chat-round" onClick={() => go({})} title={t("会话列表")} aria-label={t("会话列表")}><ChevronLeft /></button></div>}
@@ -248,7 +249,7 @@ export function AgentChats({ crews, loading, checking, info, setInfo }: { crews:
       {box === "lead" && info && <MainDialog info={info} slots={slots} onClose={() => setBox(null)} onSaved={(r) => { setInfo(r); setBox(null); }} />}
       {box === "members" && person && <MembersDialog p={person} people={people} onClose={() => setBox(null)} onSaved={() => { setBox(null); loadList(); }} />}
       {box === "library" && person && <LibraryDialog p={person} onClose={() => setBox(null)} />}
-      {box === "tasks" && person?.slots[0]?.profile && <TasksDialog b={person.slots[0].card as BotCard} onClose={() => { setBox(null); if (tasks) go(id ? { chat: id } : { with: person.key, new: "1" }, true); }} onRan={() => latest(person.key)} />}
+      {box === "tasks" && person?.slots[0]?.profile && <TasksDialog b={person.slots[0].card as BotCard} onClose={() => { setBox(null); if (tasks) go(id ? { chat: id } : { with: person.key, new: "1" }, true); }} onRan={() => { setRan((n) => n + 1); latest(person.key); }} />}
     </div>
   );
 }
@@ -271,8 +272,8 @@ function groupOf(k: string, people: Person[], groups: Record<string, string>): P
 }
 
 /** 和一个人（或一个群）的对话：标题、话题、对话和输入框。 */
-function Talk({ p, people, chat, id, boxKey, chats, narrow, owner, setInfo, bots, others, unread, find, setFind, setBox, go, send, stop, reload, onDropped, broken }: {
-  p: Person; people: Person[]; chat: AgentChat | null; id: string; boxKey: string; chats: ChatBrief[]; narrow: boolean; owner: boolean; setInfo: (r: CrewInfo) => void; bots: Slot[]; others: boolean; unread: (c: ChatBrief) => boolean;
+function Talk({ p, ran, people, chat, id, boxKey, chats, narrow, owner, setInfo, bots, others, unread, find, setFind, setBox, go, send, stop, reload, onDropped, broken }: {
+  p: Person; ran: number; people: Person[]; chat: AgentChat | null; id: string; boxKey: string; chats: ChatBrief[]; narrow: boolean; owner: boolean; setInfo: (r: CrewInfo) => void; bots: Slot[]; others: boolean; unread: (c: ChatBrief) => boolean;
   find: FindIn | null; setFind: (f: FindIn | null) => void; setBox: (b: Box) => void; go: (to: Record<string, string>, replace?: boolean) => void; send: (body: ChatSend, moved?: (id: string) => void) => Promise<boolean>; stop: () => void; reload: () => void; onDropped: (id: string, to: Record<string, string>) => void; broken: boolean;
 }) {
   const t = useT();
@@ -389,7 +390,7 @@ function Talk({ p, people, chat, id, boxKey, chats, narrow, owner, setInfo, bots
       </header>
     )}
     {id
-      ? chat ? <Thread key={"thread:" + chat.id} chat={chat} group={group} nameOf={nameOf} whereOf={whereOf} mate={(host, profile) => bots.find((b) => b.host === host && b.profile === profile)?.card?.name ?? profile} older={older} onOlder={() => { setFind(null); go({ chat: older.id }); }} requests={requests} find={find} setFind={setFind} onRetry={p.gone ? undefined : again}
+      ? chat ? <Thread key={"thread:" + chat.id} chat={chat} group={group} nameOf={nameOf} whereOf={whereOf} mate={(host, profile) => bots.find((b) => b.host === host && b.profile === profile)?.card?.name ?? profile} older={older} onOlder={() => { setFind(null); go({ chat: older.id }); }} ran={ran} requests={requests} find={find} setFind={setFind} onRetry={p.gone ? undefined : again}
         onSummary={(by) => send({ chat: id, text: t("下面是同一个任务在几台主机上分别执行的结果，按主机分段。请对比各台的结论：哪些一致、哪些不一致、需要人注意什么，最后给出简短的建议。"), summary: by })} />
         : <div className="chat-view">{broken && <div className="chat-scroll"><div className="chat-col mid chat-nobody"><Unread onRetry={reload} /></div></div>}</div>
       : <div className="chat-view"><div className="chat-scroll"><div className="chat-col mid chat-start">
