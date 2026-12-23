@@ -53,6 +53,8 @@ type chatReply struct {
 	Text    string     `json:"text,omitempty"`
 	Start   *time.Time `json:"start,omitempty"`
 	End     *time.Time `json:"end,omitempty"`
+	// Files 是回复里提到的图片和文档（replyFiles 现取，不存），页面据此显示图片和文件卡片。
+	Files []string `json:"files,omitempty"`
 }
 
 func (r chatReply) open() bool { return r.State == "pending" || r.State == "running" }
@@ -384,7 +386,7 @@ func (s *Server) agentChatGet(w http.ResponseWriter, r *http.Request) {
 	if s.settle(c) {
 		s.chatSave(user, c)
 	}
-	writeJSON(w, 200, c)
+	writeJSON(w, 200, c.withFiles())
 }
 
 func chatFail(w http.ResponseWriter, err error) {
@@ -593,7 +595,7 @@ func (s *Server) agentChatSend(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c.Turns = append(c.Turns, turn)
-	res := map[string]any{"chat": c, "requests": reqs}
+	res := map[string]any{"chat": c.withFiles(), "requests": reqs}
 	if failed != nil {
 		// 前面的请求已经提交了：和这次的错误一起告诉页面。
 		res["error"] = failed.Error()

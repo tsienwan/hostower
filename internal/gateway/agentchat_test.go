@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -307,5 +308,86 @@ func TestChatTune(t *testing.T) {
 	}
 	if w, _ := chatPost(s, map[string]any{"peers": peers("web-1/claude"), "text": "x", "effort": "turbo"}); w.Code != 400 {
 		t.Fatalf("没有的档位应该被拒绝：%d", w.Code)
+	}
+}
+
+// 从回复里认出图片和文档的路径。
+func TestReplyFiles(t *testing.T) {
+	for name, c := range map[string]struct {
+		text     string
+		relative bool
+		want     string
+	}{
+		"中文冒号后面":  {"截图已保存到： /opt/data/cache/scratch/google.png\n大小约 35KB", false, "/opt/data/cache/scratch/google.png"},
+		"紧跟着标点":   {"看 /a/b.png。还有（/a/c.PDF）、/a/d.pptx.", false, "/a/b.png /a/c.PDF /a/d.pptx"},
+		"反引号里有空格": {"保存为 `/srv/My Report.pdf`", false, "/srv/My Report.pdf"},
+		"图片语法和前缀": {"![图](/a/x.webp) MEDIA:/a/y.jpg 截图:/a/z.gif file:///a/w.png", false, "/a/x.webp /a/y.jpg /a/z.gif /a/w.png"},
+		"网址不算":    {"https://example.com/a.png 和 http://example.com/b.pdf", true, ""},
+		"别的扩展名不算": {"/a/b.pngx /a/c.md5 /a/d.png.bak *.png /etc/nginx/nginx.conf /a/.png", true, ""},
+		"重复的只算一次": {"/a/b.png 和 /a/b.png", false, "/a/b.png"},
+		"相对路径":    {"out/shot.png、README.md、../x.png、~/y.png", true, "out/shot.png"},
+		"容器里不认相对": {"out/shot.png", false, ""},
+	} {
+		if got := strings.Join(replyFiles(c.text, c.relative), " "); got != c.want {
+			t.Errorf("%s：%q，应该是 %q", name, got, c.want)
+		}
+	}
+	if n := len(replyFiles(strings.Repeat("/a/b.png ", 3)+strings.Join(func() (l []string) {
+		for i := range 40 {
+			l = append(l, "/a/"+strings.Repeat("x", i+1)+".png")
+		}
+		return
+	}(), " "), false)); n != maxReplyFiles {
+		t.Errorf("最多 %d 个，实际 %d", maxReplyFiles, n)
+	}
+}
+
+// 会话里的文件：只能取这条回复提到的，别人的会话、没提到的路径、凭据都拿不到；每次都写审计。容器版取容器里的。
+func TestChatFile(t *testing.T) {
+	s := appSetup(t)
+	for _, p := range []chatPeer{{Host: "web-1", Kind: "claude", Dir: "/srv/app"}, {Host: "web-1", Kind: "hermes", Container: "hermes"}} {
+		_, res := chatPost(s, map[string]any{"peers": []chatPeer{p}, "text": "打开首页截个图"})
+		chatApprove(t, s, res.Requests)
+		c := chatRead(t, s, res.Chat.ID)
+		if f := c.Turns[0].Replies[0].Files; len(f) != 1 || f[0] != "/tmp/home-page.png" {
+			t.Fatalf("%s：没认出图片：%+v", p.Kind, c.Turns[0].Replies[0])
+		}
+		var body string
+		if s.DB.QueryRow(`SELECT body FROM agent_chats WHERE id = ?`, c.ID).Scan(&body); strings.Contains(body, `"files"`) {
+			t.Error("文件列表不该存进会话")
+		}
+		get := func(user, turn, path string) *httptest.ResponseRecorder {
+			r := asOwner(httptest.NewRequest("GET", "/?turn="+turn+"&host=web-1&kind="+p.Kind+"&path="+url.QueryEscape(path), nil))
+			if user != "" {
+				r = r.WithContext(context.WithValue(r.Context(), ctxKey{}, &auth.Session{User: &auth.User{ID: user, Name: user, Role: "operator"}}))
+			}
+			r.SetPathValue("id", c.ID)
+			w := httptest.NewRecorder()
+			s.agentChatFile(w, r)
+			return w
+		}
+		if w := get("", "0", "/tmp/home-page.png"); w.Code != 200 || !strings.HasPrefix(w.Body.String(), "\x89PNG") || !strings.HasPrefix(w.Header().Get("Content-Disposition"), "attachment") {
+			t.Fatalf("%s：取图片：%d %.60s", p.Kind, w.Code, w.Body.String())
+		}
+		for name, w := range map[string]*httptest.ResponseRecorder{
+			"别人的会话": get("u2", "0", "/tmp/home-page.png"), "没提到的": get("", "0", "/etc/hostname"), "没有的那条": get("", "9", "/tmp/home-page.png"), "负数": get("", "-1", "/tmp/home-page.png"),
+		} {
+			if w.Code != 404 {
+				t.Errorf("%s %s：%d", p.Kind, name, w.Code)
+			}
+		}
+		recs, err := s.Kernel.Audit().List(context.Background(), 0, 50)
+		if err != nil {
+			t.Fatal(err)
+		}
+		n := 0
+		for _, x := range recs {
+			if b := string(x.Body); strings.Contains(b, `"type":"file.read"`) && strings.Contains(b, "home-page.png") {
+				n++
+			}
+		}
+		if want := map[string]int{"claude": 1, "hermes": 2}[p.Kind]; n != want {
+			t.Errorf("%s：审计里有 %d 条读文件，应该是 %d", p.Kind, n, want)
+		}
 	}
 }

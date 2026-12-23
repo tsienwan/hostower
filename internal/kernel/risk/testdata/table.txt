@@ -577,6 +577,12 @@ L2 agy -p 'x' --mode plan --settings=/tmp/s.json
 L2 agy -p 'x' --mode plan --dangerously-skip-permissions
 L2 antigravity -p 'x'
 L2 agy -p "$TASK" --mode plan
+# 指定模型和思考强度：只影响这一次运行，不改变等级
+L1 cd /srv/app && PATH="$HOME/.local/bin:$PATH" claude -p 'x' --model opus --effort high --permission-mode acceptEdits
+L1 cd /srv/app && PATH="$HOME/.local/bin:$PATH" codex exec --skip-git-repo-check --sandbox read-only -m gpt-6.2-sol -c model_reasoning_effort=high 'x'
+L1 cd /srv/app && PATH="$HOME/.local/bin:$PATH" agy -p 'x' --mode plan --model gemini-pro-latest --effort none
+L2 cd /srv/app && PATH="$HOME/.local/bin:$PATH" agy -p 'x' --model gemini-pro-latest --effort high
+L2 cd /srv/app && PATH="$HOME/.local/bin:$PATH" hermes chat -Q -q 'x' -m deepseek-v4-pro --reasoning high --toolsets file,web
 # command / builtin 只是换个方式调用同一个程序：要看里面的命令（command -v、-V 是只读查询）
 L0 command -V docker
 L3 command rm -rf /
@@ -628,6 +634,8 @@ L2 claude -p x --allowedTools 'mcp__hostower Bash'
 # 应用市场装的容器版助手：用 docker exec 在容器里运行，碰不到主机上的文件
 L1 [ "$(docker inspect -f '{{.State.Running}}' hermes 2>/dev/null)" = true ] || { echo 'hostower: 容器没在运行'; exit 3; }; docker exec -u hermes hermes hermes chat -Q -q 'check the nginx config'
 L1 [ "$(docker inspect -f '{{.State.Running}}' openclaw 2>/dev/null)" = true ] || { echo 'hostower: 容器没在运行'; exit 3; }; docker exec openclaw openclaw agent exec 'explain this repo' --timeout 600 --config-override '{"tools":{"deny":["group:runtime","write","edit","apply_patch"]}}'
+L1 [ "$(docker inspect -f '{{.State.Running}}' hermes 2>/dev/null)" = true ] || { echo 'hostower: 容器没在运行'; exit 3; }; docker exec -u hermes hermes hermes chat -Q -q 'x' -m deepseek-v4-pro --reasoning xhigh
+L1 docker exec openclaw openclaw agent exec 'x' --timeout 600 --model openai/gpt-6.2-sol --thinking off --config-override '{"tools":{"deny":["group:runtime","write","edit","apply_patch"]}}'
 L2 docker exec --privileged hermes hermes chat -q 'x'
 L2 hermes -z 'x'
 L2 hermes -z 'x' --toolsets=safe,file

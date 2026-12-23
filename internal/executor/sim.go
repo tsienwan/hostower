@@ -179,6 +179,12 @@ func (s *Sim) Exec(ctx context.Context, h inventory.Host, command string, out io
 		fmt.Fprintln(out, "@home "+simHome)
 		return 0, nil
 	}
+	s.mu.Lock()
+	code, ok := simDockerCp(command, sh.files, out)
+	s.mu.Unlock()
+	if ok {
+		return code, nil
+	}
 	if command == StreamProbeCommand {
 		// 持续采样：每个间隔输出一轮，直到被取消。
 		for {
@@ -461,7 +467,7 @@ func (s *Sim) canned(h inventory.Host, sh *simHost, command string) ([]string, i
 		if strings.HasPrefix(cmd, "cd ") && sh.seed > 0.9 {
 			return []string{"bash: line 1: claude: command not found"}, 127
 		}
-		return simAgentAnswer(h.Name, cmd, sh.seed), 0
+		return simAgentAnswer(h.Name, cmd, sh.seed, sh.files), 0
 	case cmd == "command -v curl":
 		if sh.hasCurl() {
 			return []string{"/usr/bin/curl"}, 0
@@ -927,7 +933,7 @@ func simAgentRun(cmd string) bool {
 
 // simAgentAnswer 是模拟助手的一次回答：输出的样子和真的一样（Codex 先打印过程和用量，Hermes 带会话编号）。
 // 用英文问就用英文答；带着前文接着聊时答得短一些。
-func simAgentAnswer(host, cmd string, seed float64) []string {
+func simAgentAnswer(host, cmd string, seed float64, files map[string][]byte) []string {
 	ask := cmd
 	for _, mark := range []string{"我现在说：\n", "任务：\n"} {
 		if i := strings.LastIndex(ask, mark); i >= 0 {
@@ -937,8 +943,9 @@ func simAgentAnswer(host, cmd string, seed float64) []string {
 	}
 	zh := strings.IndexFunc(ask, func(r rune) bool { return unicode.Is(unicode.Han, r) }) >= 0
 	n := int(seed*977) % 3
-	var out []string
+	out := simAskFiles(ask, files)
 	switch {
+	case out != nil:
 	case strings.Contains(cmd, "任务原文：") && zh:
 		out = []string{
 			"**一致的地方**：nginx 配置语法都正确，最近的系统日志里没有新的错误。",

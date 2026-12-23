@@ -27,6 +27,11 @@ const dict: Record<string, string> = {
   "选了不同种类的助手，不能指定同一个模型": "Vous avez choisi des assistants de types différents : impossible de leur imposer un même modèle",
   "模型名只能用字母、数字和 . _ : / @ ~ [ ] -，最长 120 个字符": "Un nom de modèle ne peut contenir que des lettres, des chiffres et . _ : / @ ~ [ ] -, 120 caractères au plus",
   "{a} 没有这一档思考强度": "{a} ne propose pas ce niveau de réflexion",
+  "文件超过 20 MB，页面上打不开，请到主机上取": "Le fichier dépasse 20 Mo et ne peut pas être ouvert ici ; récupérez-le sur l’hôte",
+  "文件没有读完整，请重试": "Le fichier n’a pas été lu en entier ; réessayez",
+  "读取容器 {a} 里的 {b}": "Lecture de {b} dans le conteneur {a}",
+  "{a}：容器名或路径不对": "{a} : nom de conteneur ou chemin incorrect",
+  "{a}：不是普通文件": "{a} : ce n’est pas un fichier ordinaire",
 };
 
 export default dict;

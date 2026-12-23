@@ -1,6 +1,7 @@
 package kernel
 
 import (
+	"archive/tar"
 	"bytes"
 	"context"
 	"errors"
@@ -10,6 +11,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -20,6 +22,7 @@ import (
 	"github.com/tsienwan/hostower/internal/inventory"
 	"github.com/tsienwan/hostower/internal/kernel/audit"
 	"github.com/tsienwan/hostower/internal/kernel/risk"
+	"github.com/tsienwan/hostower/internal/snippet"
 )
 
 // start 开始执行一个已获放行的请求。调用方持有 k.mu。
@@ -403,20 +406,85 @@ func (k *Kernel) readFile(ctx context.Context, actor Actor, host, p, typ string,
 	if err != nil {
 		return nil, err
 	}
-	lvl, reason := risk.ReadPathLevel(p)
-	entry := audit.Entry{Type: typ, Actor: actor.Name, ActorKind: string(actor.Kind), Entry: actor.Entry,
-		Host: host, Command: "读取 " + p, Level: lvl.String()}
-	if lvl >= risk.L3 {
-		entry.Type, entry.Reasons = "request.rejected", []string{"L3 " + reason}
-		k.audit.Append(ctx, entry)
-		return nil, ErrForbidden
-	}
-	if _, err := k.audit.Append(ctx, entry); err != nil {
+	if err := k.auditRead(ctx, actor, host, p, "读取 "+p, typ); err != nil {
 		return nil, err
 	}
 	cctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	return ex.ReadFile(cctx, h, p, limit)
+}
+
+// auditRead 给“读文件”判级并写审计：私钥和凭据文件是 L3，直接拒绝；写不进审计就不读。
+func (k *Kernel) auditRead(ctx context.Context, actor Actor, host, p, what, typ string) error {
+	lvl, reason := risk.ReadPathLevel(p)
+	entry := audit.Entry{Type: typ, Actor: actor.Name, ActorKind: string(actor.Kind), Entry: actor.Entry,
+		Host: host, Command: what, Level: lvl.String()}
+	if lvl >= risk.L3 {
+		entry.Type, entry.Reasons = "request.rejected", []string{"L3 " + reason}
+		k.audit.Append(ctx, entry)
+		return ErrForbidden
+	}
+	_, err := k.audit.Append(ctx, entry)
+	return err
+}
+
+var containerNameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$`)
+
+// PreviewContainerFile 读出容器里的一个文件，用于在页面上预览（容器版助手生成的图片和文档）。
+// 它也是“读文件”：同样的 L3 规则，同样每次都写审计，同样的大小上限。命令是固定的 docker cp（送到标准输出），
+// 只有容器名和路径是变的，都先核对再加引号。只认普通文件：目录、符号链接、设备一律不读，所以跟不到容器外面去。
+func (k *Kernel) PreviewContainerFile(ctx context.Context, actor Actor, host, container, p string) ([]byte, error) {
+	if !containerNameRe.MatchString(container) || !path.IsAbs(p) || path.Clean(p) != p || strings.ContainsAny(p, "\x00\r\n") {
+		return nil, fmt.Errorf("%w：容器名或路径不对", ErrNotAllowed)
+	}
+	h, ex, err := k.readable(ctx, actor, host, "读文件")
+	if err != nil {
+		return nil, err
+	}
+	if err := k.auditRead(ctx, actor, host, p, "读取容器 "+container+" 里的 "+p, "file.read"); err != nil {
+		return nil, err
+	}
+	cctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+	pr, pw := io.Pipe()
+	done := make(chan error, 1)
+	go func() {
+		// 错误输出不要：它会混进文件内容里。没有这个文件、没有这个容器时 docker 以非 0 退出，什么也不输出。
+		_, err := ex.Exec(cctx, h, "docker cp "+snippet.Quote(container+":"+p)+" - 2>/dev/null", pw)
+		pw.Close()
+		done <- err
+	}()
+	data, err := readOneFile(pr)
+	// 读够了（或者不想要了）就停掉还在传的命令，不等它把剩下的传完。
+	cancel()
+	pr.Close()
+	if xerr := <-done; errors.Is(err, io.EOF) {
+		if xerr != nil && !errors.Is(xerr, context.Canceled) {
+			return nil, xerr
+		}
+		return nil, executor.ErrNotExist
+	}
+	return data, err
+}
+
+// readOneFile 从 docker cp 送出来的 tar 里取出那一个文件。什么也没有时返回 io.EOF。
+func readOneFile(r io.Reader) ([]byte, error) {
+	tr := tar.NewReader(r)
+	f, err := tr.Next()
+	if err != nil {
+		return nil, err
+	}
+	if f.Typeflag != tar.TypeReg {
+		return nil, fmt.Errorf("%w：不是普通文件", ErrNotAllowed)
+	}
+	if f.Size > PreviewLimit {
+		return nil, ErrTooLarge
+	}
+	data := make([]byte, f.Size)
+	if _, err := io.ReadFull(tr, data); err != nil {
+		return nil, errors.New("文件没有读完整，请重试")
+	}
+	return data, nil
 }
 
 func (k *Kernel) readable(ctx context.Context, actor Actor, host, what string) (inventory.Host, executor.Executor, error) {

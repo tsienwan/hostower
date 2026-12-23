@@ -591,3 +591,55 @@ func TestAgentTiers(t *testing.T) {
 		t.Fatal("清掉后应等人批")
 	}
 }
+
+// 读容器里的文件：和读主机上的文件同一套规则——凭据拒绝、每次写审计；路径和容器名不合规的不执行。
+func TestPreviewContainerFile(t *testing.T) {
+	sim := executor.NewSim()
+	k, verify := setupSim(t, sim)
+	ctx := context.Background()
+	h, _ := k.Inventory().Host("web-1")
+	want := strings.Repeat("\x00\xff图片", 5000)
+	if err := sim.WriteFile(ctx, h, "/opt/data/a b.png", []byte(want)); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := k.PreviewContainerFile(ctx, owner, "web-1", "hermes", "/opt/data/a b.png"); err != nil || string(got) != want {
+		t.Fatalf("读出来不对：%v，%d 字节", err, len(got))
+	}
+	if _, err := k.PreviewContainerFile(ctx, owner, "web-1", "hermes", "/opt/data/none.png"); !errors.Is(err, executor.ErrNotExist) {
+		t.Fatalf("没有的文件：%v", err)
+	}
+	if err := sim.WriteFile(ctx, h, "/opt/big.pdf", make([]byte, kernel.PreviewLimit+1)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := k.PreviewContainerFile(ctx, owner, "web-1", "hermes", "/opt/big.pdf"); !errors.Is(err, kernel.ErrTooLarge) {
+		t.Fatalf("太大的文件：%v", err)
+	}
+	if _, err := k.PreviewContainerFile(ctx, owner3, "web-1", "hermes", "/root/.ssh/id_ed25519"); !errors.Is(err, kernel.ErrForbidden) {
+		t.Fatalf("读私钥应被拒: %v", err)
+	}
+	for _, bad := range [][2]string{{"a;b", "/x.png"}, {"-v", "/x.png"}, {"", "/x.png"}, {"hermes", "x.png"}, {"hermes", "/a/../x.png"}, {"hermes", "/a\n.png"}} {
+		if _, err := k.PreviewContainerFile(ctx, owner, "web-1", bad[0], bad[1]); !errors.Is(err, kernel.ErrNotAllowed) {
+			t.Errorf("%q 应该被拒绝：%v", bad, err)
+		}
+	}
+	recs, err := k.Audit().List(ctx, 0, 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reads, denied := 0, 0
+	for _, r := range recs {
+		b := string(r.Body)
+		if strings.Contains(b, `"file.read"`) && strings.Contains(b, "读取容器 hermes 里的") {
+			reads++
+		}
+		if strings.Contains(b, `"request.rejected"`) && strings.Contains(b, "id_ed25519") {
+			denied++
+		}
+	}
+	if reads != 3 || denied != 1 {
+		t.Fatalf("审计：读 %d 条，拒绝 %d 条", reads, denied)
+	}
+	if res := verify(); !res.OK {
+		t.Fatalf("审计链: %+v", res)
+	}
+}
