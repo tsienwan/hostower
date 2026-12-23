@@ -59,7 +59,7 @@ const dict: Record<string, string> = {
   "台主机上有助手": "Hosts haben Assistenten",
   "塔台": "Tower",
   "查不到": "Unbekannt",
-  "没有助手": "Keine Assistenten",
+  "没有助手": "Keine",
   "还没装": "Nicht installiert",
   "鼠标停在助手或主机上，只看和它有关的连线": "Mit der Maus auf einen Assistenten oder Host zeigen, um nur dessen Verbindungen zu sehen",
   "容器版": "Container-Edition",

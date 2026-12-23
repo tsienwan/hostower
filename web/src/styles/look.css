@@ -616,6 +616,7 @@ button.tag:hover { background: color-mix(in srgb, var(--text) 10%, transparent);
 .fh-cpu:empty { min-width: 0; }
 .fh-state { text-align: right; white-space: nowrap; }
 .fh-none { white-space: nowrap; }
+.fh-crew:has(.fh-none) { width: auto; }
 .host-col:has(.fh-none) { grid-template-columns: minmax(0, 1fr) minmax(48px, auto) auto auto; }
 /* 主机列窄的时候（手机，或桌面上图很挤）：两个助手也收成“1 个 +1” */
 /* 两个助手：两个头像都显示，不收成“+1” */
