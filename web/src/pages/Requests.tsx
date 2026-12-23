@@ -30,7 +30,7 @@ function RequestTable({ rows, back }: { rows: Req[]; back?: boolean }) {
     <div className="table-wrap">
       <table className="table req-table">
         <thead>
-          <tr><th style={{ width: 64 }}>{t("等级")}</th><th>{t("操作")}</th><th style={{ width: "16%" }}>{t("目标")}</th><th className="hide-sm" style={{ width: "13%" }}>{t("发起人")}</th><th style={{ width: 128 }}>{t("状态")}</th><th style={{ width: 112 }}>{t("时间")}</th></tr>
+          <tr><th style={{ width: 64 }}>{t("等级")}</th><th>{t("操作@@请求")}</th><th style={{ width: "16%" }}>{t("目标")}</th><th className="hide-sm" style={{ width: "13%" }}>{t("发起人")}</th><th style={{ width: 128 }}>{t("状态")}</th><th style={{ width: 112 }}>{t("时间")}</th></tr>
         </thead>
         <tbody>
           {rows.map((r) => (
@@ -185,7 +185,7 @@ export function RequestDetail() {
               <div className="card">
                 <div className="card-head">
                   <button className="card-toggle" aria-expanded={showContent} onClick={() => setContentOpen(!showContent)} title={showContent ? t("收起") : t("展开")}>
-                    {showContent ? <ChevronDown /> : <ChevronRight />}<h2>{r.kind === "file.write" ? t("文件改动") : r.kind === "terminal" ? t("操作") : plan ? t("步骤") : t("实际命令")}</h2>
+                    {showContent ? <ChevronDown /> : <ChevronRight />}<h2>{r.kind === "file.write" ? t("文件改动") : r.kind === "terminal" ? t("操作@@请求") : plan ? t("步骤") : t("实际命令")}</h2>
                   </button>
                   <span className="muted">{r.kind === "file.write" ? r.file?.path : r.kind === "terminal" ? "" : plan ? t("按顺序执行；有一步失败，就把已经做了的按相反的顺序回滚") : t("渲染之后、将在主机上运行的内容")}</span></div>
                 {showContent && (
@@ -329,7 +329,7 @@ export function RequestDetail() {
               {r.kind !== "terminal" && started && (
                 <div className={"card" + (r.state === "running" ? " is-running" : "")}>
                   <div className="card-head">
-                    <h2>{t("执行")}</h2>
+                    <h2>{t("执行@@请求")}</h2>
                     <span className="muted num">{plan ? t("{ok} / {n} 步完成", { ok: r.targets.filter((tg) => tg.state === "ok").length, n: r.targets.length }) : t("{ok} / {n} 成功", { ok: r.targets.filter((tg) => tg.state === "ok").length, n: r.targets.length })}</span>
                     {plan && undone > 0 && <span className="badge warn"><Undo2 />{t("已回滚 {n} 步", { n: undone })}</span>}
                   </div>

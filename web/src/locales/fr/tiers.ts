@@ -18,7 +18,7 @@ const dict: Record<string, string> = {
     "Mode par défaut",
   "档位":
     "Mode",
-  "来源":
+  "来源@@档位":
     "Origine",
   "跟随默认":
     "Suivre le défaut",

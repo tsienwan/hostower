@@ -65,7 +65,7 @@ const dict: Record<string, string> = {
   "续期快到期的": "Fällige erneuern",
   "给 Nginx 站点选“Let's Encrypt 自动申请”时，会顺带装上 certbot。": "Wenn Sie für eine Nginx-Site „Let's Encrypt“ wählen, wird certbot mitinstalliert.",
   "还没有 certbot 管理的证书。": "Noch keine von certbot verwalteten Zertifikate.",
-  "域名": "Domains",
+  "域名": "Domain",
   "到期时间": "Läuft ab",
   "剩余": "Verbleibend",
   "强制续期": "Erneuerung erzwingen",

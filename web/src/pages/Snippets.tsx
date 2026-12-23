@@ -174,7 +174,7 @@ export function ParamField({ p, value, onChange }: { p: SnippetParam; value: unk
         <Select id={id} value={String(value ?? "")} onChange={onChange}
           options={[...(p.required ? [] : [{ value: "", label: t("（不填）") }]), ...(p.values ?? []).map((v) => ({ value: v, label: v }))]} />
       ) : p.type === "bool" ? (
-        <label className="check"><input id={id} type="checkbox" checked={value === true || value === "true"} onChange={(e) => onChange(e.target.checked)} />{t("启用")}</label>
+        <label className="check"><input id={id} type="checkbox" checked={value === true || value === "true"} onChange={(e) => onChange(e.target.checked)} />{t("启用@@开关")}</label>
       ) : (
         <input id={id} className={"input" + (p.type !== "string" ? " mono" : "")} type={p.type === "int" ? "number" : "text"} min={p.min} max={p.max}
           value={String(value ?? "")} spellCheck={false} onChange={(e) => onChange(p.type === "int" && e.target.value !== "" ? Number(e.target.value) : e.target.value)} />

@@ -150,7 +150,7 @@ const dict: Record<string, string> = {
     "連線類型",
   "从 {host} ping 它":
     "從 {host} ping 它",
-  "不回应":
+  "不回应@@测速":
     "不回應",
   "平均 {avg} ms，丢包 {loss}%":
     "平均 {avg} ms，丟包 {loss}%",

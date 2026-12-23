@@ -43,7 +43,7 @@ const eventNames: Record<string, [string, string]> = {
   "system.update": ["更新", "Hostower 更新完成、更新后没能启动，或因签名不对被拒绝"],
   "system.backup": ["面板备份失败", "面板每天自动备份自己时没有成功"],
 };
-const groupNames: Record<string, string> = { approval: "审批", run: "执行", host: "主机", security: "安全", system: "系统" };
+const groupNames: Record<string, string> = { approval: "审批", run: "执行@@通知分组", host: "主机@@通知分组", security: "安全", system: "系统" };
 
 
 export function NotifySettings({ onChange }: { onChange?: () => void }) {
@@ -106,7 +106,7 @@ export function NotifySettings({ onChange }: { onChange?: () => void }) {
               </div>
               {owner && (
                 <div className="row" style={{ gap: 4, flexWrap: "nowrap" }}>
-                  <button role="switch" aria-checked={c.enabled} aria-label={t("启用")} className={"switch" + (c.enabled ? " on" : "")} disabled={busy === c.id} onClick={() => toggle(c)}><span /></button>
+                  <button role="switch" aria-checked={c.enabled} aria-label={t("启用@@开关")} className={"switch" + (c.enabled ? " on" : "")} disabled={busy === c.id} onClick={() => toggle(c)}><span /></button>
                   <button className="btn ghost icon sm" disabled={busy === c.id} onClick={() => test(c)} title={t("发一条测试通知")} aria-label={t("发一条测试通知")}><Send /></button>
                   <button className="btn ghost icon sm" onClick={() => setEditing(c)} title={t("编辑")} aria-label={t("编辑")}><Pencil /></button>
                   <button className="btn ghost icon sm" onClick={() => remove(c)} title={t("删除")} aria-label={t("删除")}><Trash2 /></button>

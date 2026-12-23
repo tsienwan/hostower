@@ -28,7 +28,7 @@ const dict: Record<string, string> = {
   "密码登录": "Connexion par mot de passe",
   "密钥（只显示这一次）": "Clé (affichée une seule fois)",
   "已关闭": "Désactivée",
-  "已开启": "Activée",
+  "已开启": "Activé",
   "已注册 {n} 把。": "{n} enregistrée(s).",
   "已绑定。用密码登录时要再输一次动态码，也可以用它验证身份、批准高危操作。": "Associé. La connexion par mot de passe demandera aussi un code d'authentification ; vous pouvez aussi l'utiliser pour vérifier votre identité et approuver les opérations à risque élevé.",
   "已绑定动态码": "Code d'authentification associé",
@@ -40,7 +40,7 @@ const dict: Record<string, string> = {
   "改登录设置、批准高危操作时先用哪一种验证身份。有 Passkey 或动态码时，密码不能用来验证。": "Méthode proposée en premier pour vérifier votre identité lors d'un changement des paramètres de connexion ou de l'approbation d'une opération à risque élevé. Si vous avez une Passkey ou un code d'authentification, le mot de passe ne peut pas servir à la vérification.",
   "新密码": "Nouveau mot de passe",
   "显示": "Afficher",
-  "未开启": "Non activée",
+  "未开启": "Non activé",
   "正在使用初始密码。": "Vous utilisez le mot de passe initial. ",
   "正在用初始密码。": "Mot de passe initial en cours d'utilisation.",
   "没有可用的登录方式。在塔台所在的服务器上运行 hostower auth reset-password，会生成新密码并打开密码登录。": "Aucune méthode de connexion disponible. Sur le serveur qui héberge la tour, exécutez hostower auth reset-password : un nouveau mot de passe sera généré et la connexion par mot de passe activée.",
@@ -98,7 +98,7 @@ const dict: Record<string, string> = {
   "刷新后才能看到新版本的界面。":
     "Actualisez pour voir la nouvelle interface.",
   "刷新页面":
-    "Actualiser la page",
+    "Recharger la page",
   "登录着的设备": "Appareils connectés",
   "当前这个": "Celui-ci",
   "还不知道是什么设备": "Appareil encore inconnu",

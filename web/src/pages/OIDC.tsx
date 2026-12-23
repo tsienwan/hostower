@@ -56,8 +56,8 @@ export function OIDCSettings({ owner }: { owner: boolean }) {
           <span>{t("OIDC 只替代登录这一步：登录后是所有者的会话。高危操作（L2）的当场确认仍然要用 Passkey 或动态码，所以先保证至少设置了其中一种。")}</span>
         </div>
         <div className="setting-row">
-          <div><div className="setting-name">{t("启用")}</div><div className="setting-desc">{t("打开后登录页会多一个按钮。保存时会去签发方读一次发现文档，读不到就不保存。")}</div></div>
-          <div><button role="switch" aria-checked={enabled} aria-label={t("启用")} className={"switch" + (enabled ? " on" : "")} disabled={locked} onClick={() => setEnabled(!enabled)}><span /></button></div>
+          <div><div className="setting-name">{t("启用@@开关")}</div><div className="setting-desc">{t("打开后登录页会多一个按钮。保存时会去签发方读一次发现文档，读不到就不保存。")}</div></div>
+          <div><button role="switch" aria-checked={enabled} aria-label={t("启用@@开关")} className={"switch" + (enabled ? " on" : "")} disabled={locked} onClick={() => setEnabled(!enabled)}><span /></button></div>
         </div>
         <div className="setting-row">
           <div><div className="setting-name">{t("回调地址")}</div><div className="setting-desc">{t("在身份提供方那边建应用时填这个地址（Redirect URI）。它跟着“面板 → 访问地址”走。")}</div></div>

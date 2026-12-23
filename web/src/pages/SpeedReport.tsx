@@ -73,8 +73,8 @@ export function SpeedReport({ requestId, host, onClose }: { requestId: string; h
           <div className="sr-stats">
             <Stat label={t("延迟")} value={r.pingMs ? ms(r.pingMs) : "—"} unit="ms"
               sub={cl && cl.pings.length > 1 ? t("抖动 {j} ms", { j: ms(jitterOf(cl.pings)) }) : o ? t("抖动 {j} ms", { j: ms(o.jitter) }) : tcp.length ? t("平均 {avg} ms", { avg: ms(avg) }) : undefined} />
-            <Stat label={t("下载")} value={mbps(r.downBps)} sub={transfer(t, d?.down)} />
-            <Stat label={t("上传")} value={mbps(r.upBps)} sub={transfer(t, d?.up)} />
+            <Stat label={t("下载@@测速")} value={mbps(r.downBps)} sub={transfer(t, d?.down)} />
+            <Stat label={t("上传@@测速")} value={mbps(r.upBps)} sub={transfer(t, d?.up)} />
             {cl ? <Stat label={t("失败的请求")} value={String(cl.lost ?? 0)} sub={t("共 {n} 次", { n: cl.pings.length + (cl.lost ?? 0) })} />
               : o ? <Stat label={t("丢包")} value={o.packetLoss !== undefined ? String(o.packetLoss) : "—"} unit={o.packetLoss !== undefined ? "%" : undefined}
               sub={o.packetLoss === undefined ? t("这台服务器不测丢包") : undefined} />
@@ -170,7 +170,7 @@ function ClientView({ c, back, host, direct, net }: { c?: SpeedClient; back?: Sp
           <dt>{t("协议")}</dt><dd className="mono">{c?.proto || "—"}</dd>
           <dt>{t("连接类型")}</dt><dd>{c?.conn ? conn[c.conn] ?? c.conn : "—"}</dd>
           <dt>{t("从 {host} ping 它", { host })}</dt>
-          <dd className="num">{!back ? "—" : back.recv === 0 ? t("不回应") : t("平均 {avg} ms，丢包 {loss}%", { avg: ms(back.avg), loss: Math.round(((back.sent - back.recv) / back.sent) * 100) })}</dd>
+          <dd className="num">{!back ? "—" : back.recv === 0 ? t("不回应@@测速") : t("平均 {avg} ms，丢包 {loss}%", { avg: ms(back.avg), loss: Math.round(((back.sent - back.recv) / back.sent) * 100) })}</dd>
           {!!c?.segs && <><dt>{t("回程重传率")}</dt><dd className={"num" + ((c.retrans ?? 0) / c.segs >= 0.01 ? " crit-text" : "")}>{(((c.retrans ?? 0) / c.segs) * 100).toFixed(2)}%<span className="muted"> · {t("{a} / {b} 个数据段", { a: c.retrans ?? 0, b: c.segs })}</span></dd></>}
           {!!c?.tcpRtt && <><dt>{t("TCP 往返时间")}</dt><dd className="num">{ms(c.tcpRtt)} ms</dd></>}
         </dl>

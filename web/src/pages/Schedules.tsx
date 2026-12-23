@@ -63,7 +63,7 @@ function EditDialog({ init, onClose, onSaved }: { init: ScheduleView | null; onC
           <textarea id="sc-cmd" className="textarea mono" rows={4} maxLength={16000} spellCheck={false} value={command} onChange={(e) => setCommand(e.target.value)} placeholder="docker image prune -af" />
           <span className="hint">{t("每次触发都在选中的每台主机上运行这一条命令，内容在这里定死。保存就是批准：会改动主机的命令（L1、L2）保存时验证一次身份，之后到点自动运行；只读的（L0）不用验证；禁止的（L3）不能保存。")}</span>
         </div>
-        <label className="check"><input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} /><span>{t("启用")}</span></label>
+        <label className="check"><input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} /><span>{t("启用@@开关")}</span></label>
         {changed && init?.approved && <div className="note"><ShieldCheck /><span>{t("改了时间、时区、主机或命令：保存时要再验证一次身份，批准的是改过之后的内容。")}</span></div>}
       </div>
     </Modal>

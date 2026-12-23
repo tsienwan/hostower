@@ -85,7 +85,7 @@ export function TierSettings({ owner }: { owner: boolean }) {
         </div>
         <div className="table-wrap">
           <table className="table">
-            <thead><tr><th>{t("主机")}</th><th>{t("档位")}</th><th>{t("来源")}</th></tr></thead>
+            <thead><tr><th>{t("主机")}</th><th>{t("档位")}</th><th>{t("来源@@档位")}</th></tr></thead>
             <tbody>
               {info.hosts.map((h) => (
                 <tr key={h.name}>

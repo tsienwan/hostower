@@ -10,17 +10,17 @@ import { t, ts, useT } from "../i18n";
 // 值是中文原文，显示时再翻译：t(typeNames[type] ?? type)。
 const typeNames: Record<string, string> = {
   "request.submitted": "提交请求", "request.rejected": "内核拒绝", "request.refused": "暂停期间被拒", "request.cancelled": "取消请求", "request.expired": "请求过期",
-  "approval.granted": "批准", "approval.denied": "拒绝", "approval.refused": "批准未通过",
+  "approval.granted": "批准", "approval.denied": "拒绝@@审计", "approval.refused": "批准未通过",
   "exec.host": "主机执行", "exec.undo": "回滚", "exec.finished": "批量结束", "file.list": "列目录", "file.read": "读文件", "file.download": "下载文件",
   "auth.login": "登录", "auth.login.failed": "登录失败", "auth.session.ended": "让设备退出登录", "auth.setup": "初始化", "auth.setup.failed": "初始化失败", "auth.reauth.failed": "二次验证失败", "auth.passkey.added": "新增 Passkey", "auth.passkey.removed": "删除 Passkey", "auth.verify": "身份验证", "auth.verify.failed": "身份验证失败", "auth.methods.updated": "登录方式", "auth.password.changed": "密码已修改", "auth.password.reset": "密码已重置", "auth.totp.added": "绑定动态码", "auth.totp.removed": "解绑动态码",
-  "system.started": "塔台启动", "system.paused": "暂停执行", "system.resumed": "恢复执行", "system.sessions.revoked": "吊销会话", "system.config.reloaded": "重载配置",
-  "snippet.created": "新建 Snippet", "snippet.updated": "修改 Snippet", "snippet.deleted": "删除 Snippet",
+  "system.started": "塔台启动", "system.paused": "暂停执行", "system.resumed": "恢复执行@@审计", "system.sessions.revoked": "吊销会话", "system.config.reloaded": "重载配置",
+  "snippet.created": "新建 Snippet@@审计", "snippet.updated": "修改 Snippet", "snippet.deleted": "删除 Snippet",
   "terminal.opened": "打开终端", "terminal.closed": "终端结束",
   "query": "只读查询", "upload.stored": "暂存上传的文件", "system.panel.updated": "修改面板设置",
   "system.audit.routine": "审计范围", "system.retention": "指标保留时长", "host.traffic_quota": "设置流量配额", "host.traffic_quota.removed": "取消流量配额", "speedtest.retention": "测速保留规则", "speedtest.deleted": "删除测速记录", "speedtest.routes": "测速追踪目标", "speedtest.geo": "测速节点地区查询", "speedtest.ookla": "Ookla 许可协议", "auth.username.changed": "修改用户名", "apps.autoupdate": "应用自动发起更新", "app.panel": "应用面板地址", "system.restart": "重启 Hostower", "audit.archived": "审计归档", "audit.retention": "审计归档条件", "auth.oidc.updated": "OIDC 设置", "notify.channel.created": "新建通知渠道", "notify.channel.updated": "修改通知渠道", "notify.channel.deleted": "删除通知渠道", "notify.test": "测试通知", "notify.lines": "告警线", "host.maintenance": "进入维护", "host.maintenance.ended": "结束维护", "site.check": "网站检查", "system.update.auto": "自动更新开关", "system.update.failed": "更新失败已退回", "system.update.requested": "手动更新", "system.update.applied": "已更新", "system.update.rejected": "更新被拒绝", "backup.created": "备份面板", "backup.failed": "面板备份失败", "backup.panel.set": "面板自动备份", "backup.restored": "恢复面板的备份",
   "chat.command": "聊天命令", "chat.bound": "绑定聊天账号", "chat.unbound": "解除聊天绑定", "chat.binding.expired": "聊天绑定过期", "chat.bind.failed": "聊天绑定失败", "chat.config.updated": "修改聊天命令设置", "chat.pair.started": "生成配对码",
   "mcp.call": "MCP 调用", "mcp.token.created": "签发 MCP 令牌", "mcp.token.revoked": "吊销 MCP 令牌",
-  "inventory.host.created": "新增主机", "inventory.host.updated": "修改主机", "inventory.host.deleted": "删除主机", "host.billing.updated": "修改服务商和费用", "host.billing.renewed": "主机已续费",
+  "inventory.host.created": "新增主机", "inventory.host.updated": "修改主机", "inventory.host.deleted": "删除主机@@审计", "host.billing.updated": "修改服务商和费用", "host.billing.renewed": "主机已续费",
   "secret.updated": "写入凭据", "secret.deleted": "删除凭据", "hostkey.forgotten": "清除主机公钥", "host.reconnected": "重新连接主机",
 };
 
@@ -55,7 +55,7 @@ export function AuditPage() {
     try {
       // 事件在页面上显示的是名字（“打开终端”），记录里存的是代码：把名字对得上的代码一起发给服务端。
       const w = query.toLowerCase();
-      const types = !w ? [] : Object.entries(typeNames).filter(([code, name]) => name.toLowerCase().includes(w) || t(name).toLowerCase().includes(w) || code.includes(w)).map(([code]) => code);
+      const types = !w ? [] : Object.entries(typeNames).filter(([code, name]) => name.split("@@")[0].toLowerCase().includes(w) || t(name).toLowerCase().includes(w) || code.includes(w)).map(([code]) => code);
       const r = await api.audit({ q: query || undefined, types: types.length ? types.join(",") : undefined, scope, page, size: SIZE });
       setRecords(r.records);
       setTotal(r.total);

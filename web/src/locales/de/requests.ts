@@ -11,7 +11,7 @@ const dict: Record<string, string> = {
   "{host} 等 {n} 台": "{host} und weitere ({n} Hosts)",
 
   "等级": "Stufe",
-  "操作": "Vorgang",
+  "操作@@请求": "Vorgang",
   "目标": "Ziel",
   "发起人": "Antragsteller",
   "状态": "Status",
@@ -69,7 +69,7 @@ const dict: Record<string, string> = {
   "录像是 asciicast 格式，可以用": "Die Aufzeichnung liegt im asciicast-Format vor; abspielen können Sie sie mit",
   " 回放。键盘输入不单独录制（它可能含口令），回显会出现在输出里。": ". Tastatureingaben werden nicht separat aufgezeichnet (sie können Passwörter enthalten); das Echo der Eingaben erscheint in der Ausgabe.",
 
-  "执行": "Ausführung",
+  "执行@@请求": "Ausführung",
   "{ok} / {n} 成功": "{ok} / {n} erfolgreich",
   "退出码 {code}": "Exit-Code {code}",
   "审计 #{seq}": "Audit #{seq}",
@@ -90,7 +90,7 @@ const dict: Record<string, string> = {
   "遇错停止": "Bei Fehler anhalten",
   "逐台滚动（含高敏感主机，排最后）": "Host für Host (hochsensible Hosts zuletzt)",
   "并发 {n}": "Parallelität {n}",
-  "提交": "Einreichung",
+  "提交": "Einreichen",
   "批准": "Genehmigung",
   "已二次验证": "erneut bestätigt",
   "开发模式，未经二次验证": "Entwicklungsmodus, ohne erneute Prüfung",

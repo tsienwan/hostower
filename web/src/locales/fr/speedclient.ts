@@ -150,7 +150,7 @@ const dict: Record<string, string> = {
     "Type de connexion",
   "从 {host} ping 它":
     "Ping depuis {host}",
-  "不回应":
+  "不回应@@测速":
     "Pas de réponse",
   "平均 {avg} ms，丢包 {loss}%":
     "Moyenne {avg} ms, perte {loss} %",
@@ -242,7 +242,7 @@ const dict: Record<string, string> = {
   "未设置": "Non défini",
   "要检测 DNS，先在你的域名那里加一条 NS 记录，把一个专用的子域名（比如 dnscheck.example.com）指到面板的域名，再把这个子域名填在这里。检测时面板会临时开放下面这个 UDP 端口一分钟，只回答这个子域名下的查询，而且一律回“没有记录”。留空表示不用。": "Pour tester le DNS, ajoutez d’abord chez votre domaine un enregistrement NS qui pointe un sous-domaine dédié (par exemple dnscheck.example.com) vers le nom d’hôte du panneau, puis saisissez ce sous-domaine ici. Pendant un test, le panneau ouvre le port UDP ci-dessous pendant une minute, ne répond qu’aux requêtes sous ce sous-domaine et répond toujours « aucun enregistrement ». Laissez vide pour désactiver.",
   "子域名": "Sous-domaine",
-  "监听端口": "Port d’écoute",
+  "监听端口": "Port d'écoute",
   "解析器只会来问 53 端口。面板自己监听别的端口时，要在防火墙或容器的端口映射里把 53/udp 转过来。": "Les résolveurs n’interrogent que le port 53. Si le panneau écoute sur un autre port, redirigez 53/udp vers celui-ci dans le pare-feu ou le mappage de ports du conteneur.",
 };
 

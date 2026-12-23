@@ -8,6 +8,7 @@
 //   - 服务端文字词典（server-*.ts）：各语言的词条一致。
 //   - Go 发出去的文字（通知、聊天机器人）：代码里每个 i18n.T / i18n.Tx 的中文原文在每个词表里都有，词表里没有用不到的条目。
 //   - 占位符：译文里的 {名字} 和原文一致，不能丢也不能多。
+//   - 同一个词在几个词典文件里译法一致；两种意思要用“原文@@语境”分开。
 //
 // 以上任何一条不满足都算错误，退出码 1。另外会提醒（不算错误）：
 //   - Go 代码里 errors.New / fmt.Errorf / writeErr 的中文在英文的 server-*.ts 里找不到对应的整句或模板
@@ -185,11 +186,12 @@ func loadWebDicts(langs []string) (ui, server map[string]map[string]string) {
 			if strings.HasPrefix(filepath.Base(p), "server") {
 				dst = server[l]
 			}
-			// 不同文件里有同一个词是允许的（各页面的词典各管各的），但译法不同时合并后只剩一个，提醒一下。
+			// 不同文件里有同一个词是允许的（各页面的词典各管各的），但译法必须一样：合并后只剩一个。
+			// 确实是两种意思时，把其中一处的键写成“原文@@语境”。
 			for _, m := range tsEntryRe.FindAllStringSubmatch(commentRe.ReplaceAllString(string(b), ""), -1) {
 				k, v := unquote(m[1]), unquote(m[2])
 				if old, dup := dst[k]; dup && old != v {
-					warns = append(warns, fmt.Sprintf("%s 的 %q 在几个文件里译法不同（%q / %q）", l, short(k), short(old), short(v)))
+					errorf("%s 的 %q 在几个文件里译法不同（%q / %q）：统一译法，或者把键写成“原文@@语境”", l, short(k), short(old), short(v))
 				}
 				dst[k] = v
 				checkPlaceholders(l, k, v)

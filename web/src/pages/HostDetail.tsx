@@ -234,7 +234,7 @@ function HostPage({ name }: { name: string }) {
                 ) : (
                   <div className="table-wrap">
                     <table className="table recent-table">
-                      <thead><tr><th>{t("等级")}</th><th>{t("操作")}</th><th className="hide-sm">{t("发起人")}</th><th>{t("状态")}</th><th className="hide-sm">{t("时间")}</th></tr></thead>
+                      <thead><tr><th>{t("等级")}</th><th>{t("操作@@请求")}</th><th className="hide-sm">{t("发起人")}</th><th>{t("状态")}</th><th className="hide-sm">{t("时间")}</th></tr></thead>
                       <tbody>
                         {recent.map((r) => (
                           <RecentRow key={r.id} id={r.id} level={<LevelBadge level={r.level} />} state={<StateBadge state={r.state} />} actor={ts(r.actor.name)} ai={r.actor.kind === "ai"}

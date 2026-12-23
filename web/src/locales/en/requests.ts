@@ -11,7 +11,7 @@ const dict: Record<string, string> = {
   "{host} 等 {n} 台": "{host} and others ({n} hosts)",
 
   "等级": "Level",
-  "操作": "Action",
+  "操作@@请求": "Action",
   "目标": "Target",
   "发起人": "Requester",
   "状态": "Status",
@@ -69,7 +69,7 @@ const dict: Record<string, string> = {
   "录像是 asciicast 格式，可以用": "The recording is in asciicast format; replay it with",
   " 回放。键盘输入不单独录制（它可能含口令），回显会出现在输出里。": ". Keyboard input is not recorded separately (it may contain passwords); echoed input appears in the output.",
 
-  "执行": "Run",
+  "执行@@请求": "Run",
   "{ok} / {n} 成功": "{ok} / {n} succeeded",
   "退出码 {code}": "Exit code {code}",
   "审计 #{seq}": "Audit #{seq}",

@@ -24,13 +24,14 @@ const loading: Record<string, Promise<void>> = {};
 function loadOne(code: string): Promise<void> {
   if (!loading[code]) {
     const files = Object.entries(loaders).filter(([path]) => path.split("/")[2] === code);
-    loading[code] = Promise.all(files.map(async ([path, load]) => {
-      const mod = await load();
-      const file = path.split("/")[3];
+    loading[code] = Promise.all(files.map(async ([path, load]) => ({ file: path.split("/")[3], dict: (await load()).default }))).then((mods) => {
       // 文件名以 server 开头的词典专门翻译服务端返回的文字（见下面的 ts）。
-      if (file.startsWith("server")) serverDicts[code] = { ...serverDicts[code], ...mod.default };
-      else dicts[code] = { ...dicts[code], ...mod.default };
-    })).then(() => { delete templateCache[code]; }).catch(() => {
+      // 全部下载完再按文件名的次序合并：谁先下载完都一样，不会这次显示一种译法、下次显示另一种。
+      const pick = (server: boolean) => Object.assign({}, ...mods.filter((m) => m.file.startsWith("server") === server).map((m) => m.dict)) as Dict;
+      dicts[code] = pick(false);
+      serverDicts[code] = pick(true);
+      delete templateCache[code];
+    }).catch(() => {
       // 下载失败（网络断了、刚升级过旧文件已经不在）：这次先显示原文，下次切换语言时再试。
       delete loading[code];
     });

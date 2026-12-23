@@ -150,7 +150,7 @@ const dict: Record<string, string> = {
     "Connection type",
   "从 {host} ping 它":
     "Ping it from {host}",
-  "不回应":
+  "不回应@@测速":
     "No reply",
   "平均 {avg} ms，丢包 {loss}%":
     "Average {avg} ms, {loss}% packet loss",

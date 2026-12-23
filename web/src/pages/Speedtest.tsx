@@ -440,7 +440,7 @@ export function SpeedtestPage() {
                       <th style={{ width: 44 }}>
                         <input type="checkbox" aria-label={t("全选在线主机")} checked={all} onChange={() => setPicked(all ? [] : online)} />
                       </th>
-                      <th>{t("主机")}</th><th>{t("延迟")}</th><th>{t("下载")}</th><th>{t("上传")}</th><th className="hide-sm">{t("测试时间")}</th><th className="act">{t("操作")}</th>
+                      <th>{t("主机")}</th><th>{t("延迟")}</th><th>{t("下载@@测速")}</th><th>{t("上传@@测速")}</th><th className="hide-sm">{t("测试时间")}</th><th className="act">{t("操作")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -538,7 +538,7 @@ function SpeedHistory({ results, nets, reload, onReport }: { results: SpeedResul
         <>
           <div className="table-wrap">
             <table className="table speed-table speed-history">
-              <thead><tr><th>{t("主机")}</th><th>{t("延迟")}</th><th>{t("下载")}</th><th>{t("上传")}</th><th className="hide-sm">{t("测速服务器")}</th><th className="hide-sm">{t("数据量")}</th><th>{t("时间")}</th><th className="act" aria-label={t("操作")} /></tr></thead>
+              <thead><tr><th>{t("主机")}</th><th>{t("延迟")}</th><th>{t("下载@@测速")}</th><th>{t("上传@@测速")}</th><th className="hide-sm">{t("测速服务器")}</th><th className="hide-sm">{t("数据量")}</th><th>{t("时间")}</th><th className="act" aria-label={t("操作")} /></tr></thead>
               <tbody>
                 {paged.rows.map((r) => (
                   <tr key={r.requestId + r.host} className="click" onClick={() => onReport(r)}>

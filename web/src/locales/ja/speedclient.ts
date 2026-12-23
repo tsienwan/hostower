@@ -150,7 +150,7 @@ const dict: Record<string, string> = {
     "接続の種類",
   "从 {host} ping 它":
     "{host} から ping",
-  "不回应":
+  "不回应@@测速":
     "応答なし",
   "平均 {avg} ms，丢包 {loss}%":
     "平均 {avg} ms、パケットロス {loss}%",

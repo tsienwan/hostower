@@ -138,7 +138,7 @@ const dict: Record<string, string> = {
   "从未":
     "없음",
   "修改":
-    "편집",
+    "수정",
   "WireGuard（点对点加密隧道）":
     "WireGuard(지점 간 암호화 터널)",
   "正在执行…":
@@ -166,7 +166,7 @@ const dict: Record<string, string> = {
   "Hostower 就是经这块网卡连到这台主机的，停用会把它自己断在外面":
     "Hostower가 이 인터페이스를 거쳐 이 호스트에 연결하고 있어, 끄면 Hostower 자신이 접속하지 못하게 됩니다",
   "停用":
-    "끄기",
+    "사용 중지",
   "删除网卡":
     "인터페이스 삭제",
   "隧道地址":

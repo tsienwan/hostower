@@ -462,7 +462,7 @@ function ClientDialog({ info, onClose }: { info: SpeedClientInfo; onClose: () =>
     const starting = running && names.some((h) => !st[h].ready && !st[h].failed);
     const url = (h: string) => { const a = addrs[h] ?? ""; return `http://${a.includes(":") ? `[${a}]` : a}:${link.port}/${link.tokens[h]}/`; };
     const labels = {
-      title: waiting.length ? t("这台设备 ↔ {host}", { host: waiting[0] }) : "", ping: t("延迟"), down: t("下载"), up: t("上传"),
+      title: waiting.length ? t("这台设备 ↔ {host}", { host: waiting[0] }) : "", ping: t("延迟"), down: t("下载@@测速"), up: t("上传@@测速"),
       run: t("正在测，请不要关闭这个页面…"), done: t("测完了，可以关掉这个页面回到面板。"), fail: t("结果没有交回去，请回到面板重试。"), next: t("接着测下一台…"),
       q: waiting.slice(1).map((h) => ({ u: url(h), t: t("这台设备 ↔ {host}", { host: h }) })),
     };
@@ -508,7 +508,7 @@ function ClientDialog({ info, onClose }: { info: SpeedClientInfo; onClose: () =>
             {running && testing && <div className="note"><RefreshCw className="spin" /><span>{t("正在另一个页面里测 {host}…", { host: testing })}</span></div>}
             <div className="table-wrap">
               <table className="table" style={{ whiteSpace: "nowrap" }}>
-                <thead><tr><th>{t("主机")}</th><th>{t("状态")}</th><th>{t("延迟")}</th><th>{t("下载")}</th><th>{t("上传")}</th>{allRows && <><th>{t("下载时的延迟")}</th><th>{t("回程重传率")}</th><th>{t("回程线路")}</th></>}<th /></tr></thead>
+                <thead><tr><th>{t("主机")}</th><th>{t("状态")}</th><th>{t("延迟")}</th><th>{t("下载@@测速")}</th><th>{t("上传@@测速")}</th>{allRows && <><th>{t("下载时的延迟")}</th><th>{t("回程重传率")}</th><th>{t("回程线路")}</th></>}<th /></tr></thead>
                 <tbody>
                   {names.map((h) => {
                     const x = st[h], r = rows[h];
@@ -561,12 +561,12 @@ function ClientDialog({ info, onClose }: { info: SpeedClientInfo; onClose: () =>
         </div>
         <div className="sp-row">
           <span className={"dot " + state("down", order)} />
-          <span style={{ fontWeight: 600 }}>{t("下载")}</span>
+          <span style={{ fontWeight: 600 }}>{t("下载@@测速")}</span>
           <span className="sp-nums num">{live?.downBps ? <span>↓ <b>{mbps(live.downBps)}</b></span> : <span className="muted">{phase === "down" ? t("正在测…") : order.indexOf(phase) > 1 ? t("没有测出来") : t("排队中")}</span>}</span>
         </div>
         <div className="sp-row">
           <span className={"dot " + state("up", order)} />
-          <span style={{ fontWeight: 600 }}>{t("上传")}</span>
+          <span style={{ fontWeight: 600 }}>{t("上传@@测速")}</span>
           <span className="sp-nums num">{live?.upBps ? <span>↑ <b>{mbps(live.upBps)}</b></span> : <span className="muted">{phase === "up" ? t("正在测…") : order.indexOf(phase) > 2 ? t("没有测出来") : t("排队中")}</span>}</span>
         </div>
       </div>

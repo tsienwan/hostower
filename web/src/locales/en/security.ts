@@ -98,7 +98,7 @@ const dict: Record<string, string> = {
   "刷新后才能看到新版本的界面。":
     "Refresh to see the new interface.",
   "刷新页面":
-    "Refresh page",
+    "Reload page",
   "登录着的设备": "Signed-in devices",
   "当前这个": "This one",
   "还不知道是什么设备": "Device not known yet",
