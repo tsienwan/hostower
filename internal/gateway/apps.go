@@ -766,6 +766,9 @@ func (s *Server) appConfigure(w http.ResponseWriter, r *http.Request) {
 			notes = s.configureSiteNotes(r.Context(), actor(sessionOf(r)), in.Host, a, *rec, in.Params)
 		}
 	}
+	if in.AI != nil && !in.Preview {
+		s.capsForget(in.Host, a.Configure.Kind) // 换了供应商或模型，能用的模型要重新读
+	}
 	intent := func(int) string { return "修改应用实例 " + in.Instance + " 的设置" }
 	s.submitPlanNotes(w, r, []plannedTarget{pt}, in.Preview, kernel.Strategy{}, intent, "app-config:"+a.Name+"@"+a.Version, notes)
 }

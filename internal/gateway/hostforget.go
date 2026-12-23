@@ -28,6 +28,7 @@ var hostTables = []struct{ table, label string }{
 	{"host_expiry_alerts", "到期提醒记录"},
 	{"metrics", "监控历史"},
 	{"speedtests", "测速结果"},
+	{"agent_models", "助手能用的模型"},
 }
 
 // schedulesUsing 列出目标里有这台主机的定时任务名。

@@ -32,6 +32,16 @@ const dict: Record<string, string> = {
   "读取容器 {a} 里的 {b}": "Lecture de {b} dans le conteneur {a}",
   "{a}：容器名或路径不对": "{a} : nom de conteneur ou chemin incorrect",
   "{a}：不是普通文件": "{a} : ce n’est pas un fichier ordinaire",
+  "{a} 现在用不了模型 {b}，换一个，或者重新读取一次可用的模型": "{a} ne peut pas utiliser le modèle {b} pour le moment ; choisissez-en un autre ou relisez les modèles disponibles",
+  "{a} 现在的模型没有这一档思考强度": "Le modèle actuel de {a} ne propose pas ce niveau de réflexion",
+  "模型 {a} 没有这一档思考强度": "Le modèle {a} ne propose pas ce niveau de réflexion",
+  "看不懂它给出的模型清单": "sa liste de modèles est illisible",
+  "没有读完就中断了": "interrompu avant la fin",
+  "没有批准，或者被停掉了": "non approuvé ou arrêté",
+  "供应商的名字不对": "Nom de fournisseur non valide",
+  "读取可用的模型（{a}）": "Lire les modèles disponibles ({a})",
+  "助手能用的模型": "modèles disponibles pour les assistants",
+  "这台主机上没有 {a} 命令": "La commande {a} est absente de cet hôte",
 };
 
 export default dict;

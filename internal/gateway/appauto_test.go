@@ -55,6 +55,7 @@ func appSetup(t *testing.T) *Server {
 	}
 	// 测试不碰网络：镜像仓库和 npm 都指到一个连不上的本机地址（查不到就当没有更新）。
 	s.appRegistry.RegistryBase = func(string) string { return "http://127.0.0.1:1" }
+	s.appModels.URL = "http://127.0.0.1:1"
 	s.appRegistry.Base = "http://127.0.0.1:1"
 	return s
 }

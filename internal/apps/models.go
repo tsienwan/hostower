@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"slices"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 )
@@ -43,6 +44,11 @@ var modelCatalogIDs = map[string]string{
 	"hermes/zai": "zai", "hermes/kimi-coding": "kimi-code-plan-global", "hermes/minimax": "minimax",
 }
 
+// modelEffortIDs 是只用来查思考强度的供应商（不进配置页的候选）：Hermes 用订阅登录的那几家，和模型名带着厂商的聚合站。
+var modelEffortIDs = map[string]string{
+	"hermes/openrouter": "openrouter", "hermes/nous": "openrouter", "hermes/openai-codex": "openai", "hermes/xai-oauth": "xai", "hermes/copilot": "github-copilot",
+}
+
 // modelCatalogMax 是每个供应商最多给出多少个模型（按发布日期从新到旧）。
 const modelCatalogMax = 24
 
@@ -53,15 +59,24 @@ type ModelCatalog struct {
 	TTL    time.Duration
 
 	mu     sync.Mutex
-	models map[string][]string // 目录里的供应商编号 → 模型名，从新到旧
-	at     time.Time           // 上一次查到的时间
-	tried  time.Time           // 上一次去查的时间（不管成没成）
+	models map[string][]CatalogModel // 目录里的供应商编号 → 模型，从新到旧
+	at     time.Time                 // 上一次查到的时间
+	tried  time.Time                 // 上一次去查的时间（不管成没成）
 	err    error
 }
 
 // NewModelCatalog 创建模型目录的查询。
 func NewModelCatalog() *ModelCatalog {
 	return &ModelCatalog{URL: modelCatalogURL, Client: &http.Client{Timeout: 20 * time.Second}, TTL: 12 * time.Hour}
+}
+
+// CatalogModel 是目录里的一个模型。
+type CatalogModel struct {
+	ID string
+	// Efforts 是它认的思考强度（none 表示能关掉思考）；空表示没有档位可调。
+	Efforts []string
+	// Budget：思考深浅按用量上限给，不分档位。
+	Budget bool
 }
 
 // ModelList 是一种工具各个供应商现在的模型候选。
@@ -86,8 +101,9 @@ func (c *ModelCatalog) For(ctx context.Context, kind string) ModelList {
 		out.Error = err.Error()
 	}
 	for _, p := range aiProviders[kind] {
-		if list := models[modelCatalogIDs[kind+"/"+p.ID]]; len(list) > 0 {
-			out.Providers[p.ID] = list
+		list := models[modelCatalogIDs[kind+"/"+p.ID]]
+		for _, m := range list[:min(len(list), modelCatalogMax)] {
+			out.Providers[p.ID] = append(out.Providers[p.ID], m.ID)
 		}
 	}
 	return out
@@ -111,7 +127,32 @@ func (c *ModelCatalog) Choices(ctx context.Context, kind string) map[string][]st
 	return out
 }
 
-func (c *ModelCatalog) load(ctx context.Context) (map[string][]string, time.Time, error) {
+// Model 查一个模型在目录里的样子。model 可以是 opus 这种别名，按同系列里最新的那个算。
+func (c *ModelCatalog) Model(ctx context.Context, kind, provider, model string) (CatalogModel, bool) {
+	models, _, _ := c.load(ctx)
+	id := modelCatalogIDs[kind+"/"+provider]
+	if id == "" {
+		id = modelEffortIDs[kind+"/"+provider]
+	}
+	for _, m := range models[id] { // 从新到旧
+		if m.ID == model || kind == "claude" && strings.HasPrefix(m.ID, "claude-"+model+"-") {
+			return m, true
+		}
+	}
+	return CatalogModel{}, false
+}
+
+// ProviderTitle 是一种工具的某个供应商预置的显示名；没有这个预置时原样返回编号。
+func ProviderTitle(kind, id string) string {
+	for _, p := range aiProviders[kind] {
+		if p.ID == id {
+			return p.Title
+		}
+	}
+	return id
+}
+
+func (c *ModelCatalog) load(ctx context.Context) (map[string][]CatalogModel, time.Time, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	fresh := c.TTL
@@ -132,7 +173,7 @@ func (c *ModelCatalog) load(ctx context.Context) (map[string][]string, time.Time
 	return c.models, c.at, c.err
 }
 
-func (c *ModelCatalog) fetch(ctx context.Context) (map[string][]string, error) {
+func (c *ModelCatalog) fetch(ctx context.Context) (map[string][]CatalogModel, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.URL, nil)
 	if err != nil {
 		return nil, err
@@ -152,6 +193,10 @@ func (c *ModelCatalog) fetch(ctx context.Context) (map[string][]string, error) {
 			Released string `json:"release_date"`
 			ToolCall bool   `json:"tool_call"`
 			Status   string `json:"status"`
+			Options  []struct {
+				Type   string   `json:"type"`
+				Values []string `json:"values"`
+			} `json:"reasoning_options"`
 		} `json:"models"`
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 64<<20)).Decode(&body); err != nil {
@@ -161,12 +206,18 @@ func (c *ModelCatalog) fetch(ctx context.Context) (map[string][]string, error) {
 	for _, id := range modelCatalogIDs {
 		want[id] = true
 	}
-	out := map[string][]string{}
+	for _, id := range modelEffortIDs {
+		want[id] = true
+	}
+	out := map[string][]CatalogModel{}
 	for id, p := range body {
 		if !want[id] {
 			continue
 		}
-		type item struct{ id, released string }
+		type item struct {
+			CatalogModel
+			released string
+		}
 		var items []item
 		for _, m := range p.Models {
 			// 这些工具都要调用工具，不能调用工具的（画图、语音、向量）不列；停用的不列。
@@ -174,19 +225,27 @@ func (c *ModelCatalog) fetch(ctx context.Context) (map[string][]string, error) {
 			if !m.ToolCall || m.Status == "deprecated" || !aiModelRe.MatchString(m.ID) {
 				continue
 			}
-			items = append(items, item{m.ID, m.Released})
+			it := item{CatalogModel{ID: m.ID}, m.Released}
+			for _, o := range m.Options {
+				switch o.Type {
+				case "toggle":
+					it.Efforts = append([]string{"none"}, it.Efforts...)
+				case "effort":
+					it.Efforts = append(it.Efforts, o.Values...)
+				case "budget_tokens":
+					it.Budget = true
+				}
+			}
+			items = append(items, it)
 		}
 		sort.Slice(items, func(i, j int) bool {
 			if items[i].released != items[j].released {
 				return items[i].released > items[j].released
 			}
-			return items[i].id < items[j].id
+			return items[i].ID < items[j].ID
 		})
-		if len(items) > modelCatalogMax {
-			items = items[:modelCatalogMax]
-		}
 		for _, it := range items {
-			out[id] = append(out[id], it.id)
+			out[id] = append(out[id], it.CatalogModel)
 		}
 	}
 	if len(out) == 0 {

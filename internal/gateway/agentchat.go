@@ -538,6 +538,10 @@ func (s *Server) agentChatSend(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
+		if err := s.checkTune(r.Context(), p, turn.agentTune); err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
 		prompt := chatPrompt(c, p, text)
 		if turn.Summary {
 			prompt = summaryPrompt(c.Turns[len(c.Turns)-1], text)

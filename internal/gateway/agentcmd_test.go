@@ -55,7 +55,7 @@ func TestAgentTune(t *testing.T) {
 		{"hermes", "hermes", "~openai/gpt-sol-latest", "max", "hermes chat -Q -q hi -m '~openai/gpt-sol-latest' --reasoning max"},
 		{"hermes", "hermes", "", "", "hermes chat -Q -q hi"},
 	} {
-		cmd, err := agentCommand(c.kind, c.container, "/srv/app", "hi", false, false, agentTune{c.model, c.effort})
+		cmd, err := agentCommand(c.kind, c.container, "/srv/app", "hi", false, false, agentTune{Model: c.model, Effort: c.effort})
 		if err != nil || !strings.Contains(cmd, c.want) {
 			t.Errorf("%+v：%v %s", c, err, cmd)
 		}
@@ -64,9 +64,9 @@ func TestAgentTune(t *testing.T) {
 		}
 	}
 	for _, bad := range []struct{ kind, model, effort string }{
-		{"claude", "-x", ""}, {"claude", "a b", ""}, {"claude", "opus;reboot", ""}, {"claude", "", "none"}, {"codex", "", "high -s danger-full-access"}, {"hermes", "", "ultra"},
+		{"claude", "-x", ""}, {"claude", "a b", ""}, {"claude", "opus;reboot", ""}, {"claude", "", "none"}, {"codex", "", "high -s danger-full-access"}, {"hermes", "", "persistent"}, {"claude", "", "ultra"},
 	} {
-		if cmd, err := agentCommand(bad.kind, "", "/srv/app", "hi", false, false, agentTune{bad.model, bad.effort}); err == nil {
+		if cmd, err := agentCommand(bad.kind, "", "/srv/app", "hi", false, false, agentTune{Model: bad.model, Effort: bad.effort}); err == nil {
 			t.Errorf("%+v 应该被拒绝：%s", bad, cmd)
 		}
 	}

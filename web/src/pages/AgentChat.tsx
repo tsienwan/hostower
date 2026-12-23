@@ -179,7 +179,7 @@ export function AgentChats({ crews, loading, info, setInfo }: { crews: Record<st
           : info && !info.main ? <div className="chat-view"><div className="chat-scroll"><div className="chat-col mid"><LeadSetup slots={slots} info={info} setInfo={setInfo} /></div></div></div>
           : <NewChat slots={slots} lead={lead} loading={loading} info={info} send={send} />}
         {id && chat && <Composer key={chat.id} who={chat.peers.map((p) => ({ ...p, ...slots.find((s) => s.host === p.host && s.kind === p.kind), card: cards?.find((c) => c.host === p.host && c.kind === p.kind) }))} busy={busy} onStop={stop}
-          start={{ model: lastTune?.model, effort: lastTune?.effort }} placeholder={t("接着说…")} make={(text, write, tune) => ({ chat: chat.id, text, write, ...tune })} send={send} />}
+          start={{ model: lastTune?.model, effort: lastTune?.effort, provider: lastTune?.provider }} placeholder={t("接着说…")} make={(text, write, tune) => ({ chat: chat.id, text, write, ...tune })} send={send} />}
       </section>
     </div>
   );

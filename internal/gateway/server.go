@@ -124,6 +124,8 @@ type Server struct {
 	panelBackup *panelBackup
 	// chatMu 让会话的读、改、写一次只有一个（见 agentchat.go）。
 	chatMu sync.Mutex
+	// capsMu 管各个助手能用的模型的记录（见 agentcaps.go）。
+	capsMu sync.Mutex
 }
 
 const cookieName = "hostower_session"
@@ -286,6 +288,7 @@ func (s *Server) Handler() http.Handler {
 	priv("DELETE /api/v1/agents/chats/{id}", s.agentChatDelete)
 	priv("GET /api/v1/agents/chats/{id}/file", s.agentChatFile)
 	priv("GET /api/v1/agents/models", s.agentModels)
+	priv("POST /api/v1/agents/models", s.agentModelsRead)
 	priv("GET /api/v1/crew", s.crewInfo)
 	priv("PUT /api/v1/crew/cards", s.crewSaveCard)
 	priv("DELETE /api/v1/crew/cards/{host}/{kind}", s.crewDeleteCard)

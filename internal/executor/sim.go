@@ -462,6 +462,8 @@ func (s *Sim) canned(h inventory.Host, sh *simHost, command string) ([]string, i
 		}
 		sort.Strings(out)
 		return out, 0
+	case simAgentModels(cmd) != nil:
+		return simAgentModels(cmd), 0
 	case simAgentRun(cmd) && (strings.Contains(cmd, `PATH="$HOME/.local/bin:$PATH" `) || strings.Contains(cmd, "docker exec ")):
 		// Agent 任务（gateway 的 agentCommand）：模拟助手想一会儿再回答，每台主机的结论不太一样。
 		if strings.HasPrefix(cmd, "cd ") && sh.seed > 0.9 {

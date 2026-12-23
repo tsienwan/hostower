@@ -2,7 +2,6 @@ package gateway
 
 import (
 	"errors"
-	"net/http"
 	"strings"
 	"unicode/utf8"
 
@@ -25,6 +24,8 @@ type agentSpec struct {
 	run func(prompt string, write bool, tune string) string
 	// model、effort 是这种助手指定模型和思考强度的参数，只对这一次运行生效，不改它自己的设置。
 	model, effort string
+	// provider 是指定模型属于哪个供应商的参数；没有的不用分。
+	provider string
 	// efforts 是它认的思考强度：面板上的档位 → 它自己的叫法。
 	efforts map[string]string
 }
@@ -33,15 +34,18 @@ type agentSpec struct {
 type agentTune struct {
 	Model  string `json:"model,omitempty"`
 	Effort string `json:"effort,omitempty"`
+	// Provider 是模型属于哪个供应商：同时登录了几家的 Hermes 要分清，别的助手不用。
+	Provider string `json:"provider,omitempty"`
 }
 
-// effortLevels 是面板上的思考强度，从浅到深。各种助手的档位名差不多，对应关系写在 agentSpec.efforts 里。
-var effortLevels = []string{"none", "low", "medium", "high", "xhigh", "max"}
+// effortLevels 是面板上的思考强度，从浅到深。各种助手的档位名差不多，对应关系写在 agentSpec.efforts 里；
+// 具体到一个模型认哪几档见 agentcaps.go。Codex、Hermes 的 persistent（一直干下去，直到任务做完）不是一问一答用的，不列。
+var effortLevels = []string{"none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra"}
 
-// efforts 列出一种助手认的档位；none 是它关掉思考时的写法，空表示关不掉。
-func efforts(none string) map[string]string {
-	m := map[string]string{}
-	for _, l := range effortLevels[1:] {
+// efforts 列出一种助手认的档位：low 到 max 都有；none 是它关掉思考时的写法，空表示关不掉；extra 是另外认的。
+func efforts(none string, extra ...string) map[string]string {
+	m := map[string]string{"low": "low", "medium": "medium", "high": "high", "xhigh": "xhigh", "max": "max"}
+	for _, l := range extra {
 		m[l] = l
 	}
 	if none != "" {
@@ -58,6 +62,12 @@ func (t agentTune) flags(spec agentSpec) (string, error) {
 			return "", errors.New("模型名只能用字母、数字和 . _ : / @ ~ [ ] -，最长 120 个字符")
 		}
 		out += " " + spec.model + " " + snippet.Quote(t.Model)
+		if t.Provider != "" && spec.provider != "" {
+			if !apps.ValidModel(t.Provider) {
+				return "", errors.New("供应商的名字不对")
+			}
+			out += " " + spec.provider + " " + snippet.Quote(t.Provider)
+		}
 	}
 	if t.Effort != "" {
 		v, ok := spec.efforts[t.Effort]
@@ -84,7 +94,7 @@ var agentSpecs = map[string]agentSpec{
 		}
 		return c
 	}},
-	"codex": {title: "Codex CLI", model: "-m", effort: "-c model_reasoning_effort=", efforts: efforts(""), run: func(p string, write bool, tune string) string {
+	"codex": {title: "Codex CLI", model: "-m", effort: "-c model_reasoning_effort=", efforts: efforts("", "minimal", "ultra"), run: func(p string, write bool, tune string) string {
 		mode := "read-only"
 		if write {
 			mode = "workspace-write"
@@ -100,7 +110,7 @@ var agentSpecs = map[string]agentSpec{
 		}
 		return agentPath + "agy -p " + snippet.Quote(p) + " --mode " + mode + tune
 	}},
-	"openclaw": {title: "OpenClaw", model: "--model", effort: "--thinking", efforts: efforts("off"), run: func(p string, write bool, tune string) string {
+	"openclaw": {title: "OpenClaw", model: "--model", effort: "--thinking", efforts: efforts("off", "minimal", "ultra"), run: func(p string, write bool, tune string) string {
 		deny := `["group:runtime","write","edit","apply_patch"]`
 		if write {
 			deny = `["group:runtime"]`
@@ -108,7 +118,7 @@ var agentSpecs = map[string]agentSpec{
 		override := `{"tools":{"deny":` + deny + `,"fs":{"workspaceOnly":true},"exec":{"applyPatch":{"workspaceOnly":true}}}}`
 		return agentPath + "openclaw agent exec " + snippet.Quote(p) + " --timeout 600" + tune + " --config-override " + snippet.Quote(override)
 	}},
-	"hermes": {title: "Hermes Agent", model: "-m", effort: "--reasoning", efforts: efforts("none"), run: func(p string, _ bool, tune string) string {
+	"hermes": {title: "Hermes Agent", model: "-m", provider: "--provider", effort: "--reasoning", efforts: efforts("none", "minimal", "ultra"), run: func(p string, _ bool, tune string) string {
 		return agentPath + "hermes chat -Q -q " + snippet.Quote(p) + tune + " --toolsets file,web"
 	}},
 }
@@ -116,6 +126,11 @@ var agentSpecs = map[string]agentSpec{
 // agentContainerUser 是容器版助手在容器里运行用的账号（空表示镜像本来的那个）：和接入 MCP、配模型时用的一致。
 // 只有这两种有容器版。
 var agentContainerUser = map[string]string{"hermes": "hermes", "openclaw": ""}
+
+// containerUp 是先看容器在不在运行的那一段；没在运行就说清楚，不往下执行。
+func containerUp(container string) string {
+	return `[ "$(docker inspect -f '{{.State.Running}}' ` + container + ` 2>/dev/null)" = true ] || { echo 'hostower: 容器没在运行：先在“已安装”里启动它'; exit 3; }; `
+}
 
 // leadNote 是交给主 Agent 的任务前面加的说明：它可以用 Hostower 的 MCP 工具看有哪些助手、把子任务交给合适的助手。
 const leadNote = "你是 Hostower 的主 Agent。先看这个任务要不要拆开：能自己做的就自己做；" +
@@ -152,7 +167,7 @@ func agentCommand(kind, container, dir, prompt string, write, lead bool, tune ag
 			exec += "-u " + user + " "
 		}
 		exec += container + " "
-		check := `[ "$(docker inspect -f '{{.State.Running}}' ` + container + ` 2>/dev/null)" = true ] || { echo 'hostower: 容器没在运行：先在“已安装”里启动它'; exit 3; }; `
+		check := containerUp(container)
 		switch kind {
 		case "hermes":
 			return check + exec + "hermes chat -Q -q " + snippet.Quote(prompt) + flags, nil
@@ -185,21 +200,4 @@ func promptHead(p string) string {
 		p = string(r[:60]) + "…"
 	}
 	return p
-}
-
-// agentModels 返回一种助手能选的思考强度和各个供应商的模型候选。候选只供参考，模型名可以自己输。
-func (s *Server) agentModels(w http.ResponseWriter, r *http.Request) {
-	kind := r.URL.Query().Get("kind")
-	spec, ok := agentSpecs[kind]
-	if !ok {
-		writeErr(w, 400, "不认识的 AI 编程助手")
-		return
-	}
-	levels := []string{}
-	for _, l := range effortLevels {
-		if spec.efforts[l] != "" {
-			levels = append(levels, l)
-		}
-	}
-	writeJSON(w, 200, map[string]any{"efforts": levels, "providers": s.appModels.Choices(r.Context(), kind)})
 }

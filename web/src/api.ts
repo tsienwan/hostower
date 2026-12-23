@@ -108,7 +108,15 @@ export interface ChatPeer { host: string; kind: string; dir?: string; container?
 /** state：等批准 pending、在跑 running，结束后是 ok / failed / error / skipped，或者请求自己的结果；lost 是找不到记录了。 */
 export interface ChatReply { host: string; kind: string; request: string; state: string; text?: string; start?: string; end?: string; files?: string[] }
 /** 用哪个模型、想多深；空表示跟随助手自己的设置。 */
-export interface ChatTune { model?: string; effort?: string }
+/** 这一条用的模型和思考强度；provider 只有同时登录几家供应商的 Hermes 才带。 */
+export interface ChatTune { model?: string; effort?: string; provider?: string }
+/** 一个助手现在能用的模型。efforts 是这个模型认的思考强度：空的是调不了，null 是它没报出来。open 表示清单来自公开目录，模型名可以自己输。 */
+export interface AgentCaps {
+  open?: boolean; login?: "in" | "out"; account?: string; provider?: string; model?: string; follow: string[];
+  providers: { id: string; name: string; expired?: boolean; auth?: "key" | "login" | "own"; models: { id: string; name?: string; efforts: string[] | null }[] }[];
+}
+/** request 是正在读取的请求；efforts 是这种助手的命令行认的全部档位。 */
+export interface AgentModels { caps: AgentCaps | null; at?: string; request: string; state: string; error: string; efforts: string[] }
 export interface ChatTurn extends ChatTune { at: string; text: string; write?: boolean; summary?: boolean; replies: ChatReply[] }
 export interface AgentChat { id: string; title: string; lead?: boolean; peers: ChatPeer[]; at: string; turns: ChatTurn[] }
 export interface ChatBrief { id: string; title: string; lead?: boolean; peers: ChatPeer[]; at: string; open: string[]; bad?: boolean }
@@ -400,8 +408,9 @@ export const api = {
   /** 会话里某条回复提到的图片或文档。 */
   chatFileURL: (id: string, turn: number, r: { host: string; kind: string }, path: string) =>
     "/api/v1/agents/chats/" + encodeURIComponent(id) + "/file" + q({ turn: String(turn), host: r.host, kind: r.kind, path }),
-  /** 一种助手能选的思考强度、各供应商的模型候选。 */
-  agentModels: (kind: string) => call<{ efforts: string[]; providers: Record<string, string[]> }>("GET", "/agents/models?kind=" + encodeURIComponent(kind)),
+  /** 一个助手能用的模型和思考强度（上次读到的）；readAgentModels 提交读取的请求。 */
+  agentModels: (p: ChatPeer) => call<AgentModels>("GET", "/agents/models" + q({ host: p.host, kind: p.kind, container: p.container })),
+  readAgentModels: (peers: ChatPeer[]) => call<{ requests: Req[] }>("POST", "/agents/models", { peers }),
   deleteChat: (id: string) => call("DELETE", "/agents/chats/" + encodeURIComponent(id)),
   fileCollect: (query: string) => call<{ hosts: CollectHost[]; limit: number }>("GET", "/files/collect?" + query),
   writeFile: (host: string, path: string, content: string, intent: string) => call<Req>("PUT", "/files/content", { host, path, content, intent }),

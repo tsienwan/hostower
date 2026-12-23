@@ -140,27 +140,45 @@
 .chat-tune.set { color: var(--accent); }
 .chat-tune svg { flex: none; }
 .chat-tune span { min-width: 0; line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tune-pop { position: fixed; z-index: 60; display: flex; flex-direction: column; gap: 14px; padding: 14px; overflow: auto; border-radius: 16px; background: var(--raised); box-shadow: 0 0 0 1px var(--border), var(--shadow); animation: tune-in 0.14s ease-out; }
+.tune-pop { position: fixed; z-index: 40; display: flex; flex-direction: column; gap: 14px; padding: 14px; overflow: auto; border-radius: 16px; background: var(--raised); box-shadow: 0 0 0 1px var(--border), var(--shadow); animation: tune-in 0.14s ease-out; }
 @keyframes tune-in { from { opacity: 0; transform: translateY(4px); } }
-.tune-sec { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.tune-title { font-size: 12px; font-weight: 600; line-height: 1.3; color: var(--text-3); }
-.tune-levels { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-.tune-levels.six { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tune-sec { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: none; }
+.tune-head { display: flex; align-items: center; gap: 8px; min-height: 22px; }
+.tune-title { flex: none; font-size: 12px; font-weight: 600; line-height: 1.3; color: var(--text-3); }
+.tune-at { flex: 1; min-width: 0; text-align: right; font-size: 11.5px; line-height: 1.3; color: var(--text-3); overflow-wrap: anywhere; }
+.tune-head .btn { margin: -4px -6px -4px -4px; }
+.tune-levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: 6px; }
 .tune-levels button { min-height: 32px; padding: 5px 4px; border: 1px solid var(--border); border-radius: 10px; background: none; color: var(--text-2); font: inherit; font-size: 12.5px; line-height: 1.3; cursor: pointer; }
 .tune-levels button:hover { color: var(--text); border-color: var(--border-strong); }
 .tune-levels button.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .tune-models { flex: 0 1 auto; }
 .tune-models:has(.tune-list) { min-height: 150px; }
 .tune-models .input { flex: none; }
-.tune-list { flex: 0 1 230px; min-height: 40px; overflow: auto; display: flex; flex-direction: column; gap: 3px; margin: 0 -4px; padding: 0 4px 14px; mask-image: linear-gradient(#000 calc(100% - 18px), transparent); }
+.tune-list { flex: 0 1 auto; max-height: 300px; min-height: 40px; overflow: auto; display: flex; flex-direction: column; gap: 3px; margin: 0 -4px; padding: 0 4px 14px; mask-image: linear-gradient(#000 calc(100% - 18px), transparent); }
+.tune-list.fixed { flex-basis: 290px; }
+.tune-group { display: flex; flex-direction: column; gap: 3px; flex: none; }
+.tune-from { display: flex; align-items: center; gap: 8px; padding: 10px 32px 3px 10px; font-size: 12px; line-height: 1.4; color: var(--text-3); }
+.tune-from b { flex: 1; min-width: 0; font-weight: 600; color: var(--text-2); overflow-wrap: anywhere; }
+.tune-from span { flex: none; display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; }
+.tune-from span i { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
+.tune-from .warn { color: var(--warn); }
+.tune-from .warn i { background: var(--warn); }
+.tune-group > .tune-hint { padding: 0 10px 4px; }
 .tune-row { display: flex; align-items: center; gap: 8px; flex: none; min-height: 32px; padding: 5px 10px; border: 0; border-radius: 9px; background: none; color: var(--text); font: inherit; font-size: 13px; line-height: 1.4; text-align: left; cursor: pointer; }
 .tune-row > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .tune-row > .mono { font-size: 12.5px; }
 .tune-row i { flex: none; font-style: normal; font-size: 11.5px; color: var(--text-3); }
 .tune-row:hover { background: var(--hover); }
 .tune-row.on { background: var(--accent-soft); }
-.tune-row svg { flex: none; color: var(--accent); }
+.tune-row .tune-tick { flex: none; color: var(--accent); visibility: hidden; }
+.tune-row.on .tune-tick { visibility: visible; }
 .tune-hint { font-size: 12px; line-height: 1.5; color: var(--text-3); }
+.tune-note { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border-radius: 10px; background: var(--hover); font-size: 12.5px; line-height: 1.5; color: var(--text-2); }
+.tune-note span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.tune-note svg { flex: none; margin-top: 2px; }
+.tune-note.bad svg { color: var(--warn); }
+.tune-note a { flex: none; color: var(--accent); }
+.tune-note .btn { flex: none; align-self: center; }
 .chat-lock { display: inline-flex; align-items: center; gap: 5px; padding-left: 6px; font-size: 12.5px; color: var(--text-3); }
 .chat-dir { display: inline-flex; align-items: center; gap: 6px; height: 28px; min-width: 0; flex: 0 1 260px; padding: 0 10px; border-radius: 9px; background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text-3); }
 .chat-dir svg { flex: none; }

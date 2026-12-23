@@ -463,6 +463,19 @@ CREATE TABLE agent_chats (
 );
 CREATE INDEX agent_chats_user ON agent_chats (user, updated_at);
 `,
+	// v37：每个助手现在能用的模型和思考强度（上一次从它那里读到的）。request 是最近一次去读的请求，error 是它没读成的原因；at 是毫秒时间戳。
+	`
+CREATE TABLE agent_models (
+	host      TEXT    NOT NULL,
+	kind      TEXT    NOT NULL,
+	container TEXT    NOT NULL DEFAULT '',
+	request   TEXT    NOT NULL DEFAULT '',
+	error     TEXT    NOT NULL DEFAULT '',
+	at        INTEGER NOT NULL DEFAULT 0,
+	body      TEXT    NOT NULL DEFAULT '',
+	PRIMARY KEY (host, kind, container)
+);
+`,
 }
 
 // SchemaVersion 是当前代码认识的结构版本。

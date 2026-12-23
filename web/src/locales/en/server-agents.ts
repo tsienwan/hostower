@@ -32,6 +32,16 @@ const dict: Record<string, string> = {
   "读取容器 {a} 里的 {b}": "Read {b} in container {a}",
   "{a}：容器名或路径不对": "{a}: the container name or path is not valid",
   "{a}：不是普通文件": "{a}: not a regular file",
+  "{a} 现在用不了模型 {b}，换一个，或者重新读取一次可用的模型": "{a} can’t use the model {b} right now; pick another one or read the available models again",
+  "{a} 现在的模型没有这一档思考强度": "The model {a} uses now doesn’t have this level of thinking effort",
+  "模型 {a} 没有这一档思考强度": "The model {a} doesn’t have this level of thinking effort",
+  "看不懂它给出的模型清单": "its model list could not be understood",
+  "没有读完就中断了": "it was interrupted before it finished",
+  "没有批准，或者被停掉了": "it was not approved, or it was stopped",
+  "供应商的名字不对": "Invalid provider name",
+  "读取可用的模型（{a}）": "Read available models ({a})",
+  "助手能用的模型": "models available to assistants",
+  "这台主机上没有 {a} 命令": "The {a} command is not on this host",
 };
 
 export default dict;
