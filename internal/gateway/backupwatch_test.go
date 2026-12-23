@@ -69,15 +69,16 @@ func TestBackupProblem(t *testing.T) {
 	}
 	sc = run(kernel.StateDone)
 	check("刚做成", sc, time.Now().UTC(), time.Now(), "")
-	check("做完了但备份被删掉：还没过两个周期", sc, time.Now().Add(-26*time.Hour), time.Now(), "")
+	// 23 小时：不管现在几点，中间最多到过一次点（每天一次）。
+	check("做完了但备份被删掉：还没过两个周期", sc, time.Now().Add(-23*time.Hour), time.Now(), "")
 	sc.LastNote = kernel.ErrScheduleBusy.Error()
-	check("上一次被跳过", sc, time.Now().Add(-26*time.Hour), time.Now(), notify.BackupSkipped)
+	check("上一次被跳过", sc, time.Now().Add(-23*time.Hour), time.Now(), notify.BackupSkipped)
 	check("跳过之后有了新备份", sc, time.Now(), time.Now(), "")
 
 	// 应用没了，备份必然失败。
 	runApproved(t, s, "web-1", "cd ~/.hostower/apps/uptime-kuma && docker compose -p uptime-kuma down")
 	sc = run(kernel.StateFailed)
-	check("上一次失败", sc, time.Now().Add(-26*time.Hour), time.Now(), notify.BackupFailed)
+	check("上一次失败", sc, time.Now().Add(-23*time.Hour), time.Now(), notify.BackupFailed)
 	check("失败之后手动备份过", sc, time.Now(), time.Now(), "")
 }
 
