@@ -9,7 +9,7 @@ import { Markdown } from "../markdown";
 import { useT } from "../i18n";
 
 /** 这个请求是不是在运行助手（agent:claude 这样的来源标记）。 */
-export const isAgentRun = (snippet?: string) => /^agent:(claude|codex|agy|openclaw|hermes)$/.test(snippet ?? "");
+export const isAgentRun = (snippet?: string) => /^agent:(claude|codex|agy|openclaw|hermes)(\/[a-z0-9-]+)?$/.test(snippet ?? "");
 
 const acts: Record<string, [LucideIcon, string]> = {
   run: [SquareTerminal, "运行命令"], read: [FileText, "读取文件"], list: [Folder, "查看目录"], edit: [Pencil, "修改文件"],

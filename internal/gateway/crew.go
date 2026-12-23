@@ -23,6 +23,7 @@ import (
 // 助手卡片和主 Agent（AGENTS.md 第 8 条）。
 //   - 助手卡片：每台主机上的每种 AI 编程助手一张，写明名字、职责、角色、工作目录、长期指示。
 //     只有所有者能在网页上当场验证后改，每次写审计。主 Agent 只能把任务交给有卡片的助手。
+//     在 Hermes 里新建的智能体（bots.go）也各有一张，用 Profile 区分。
 //   - 主 Agent：所有者当场验证后把一个 MCP 令牌指定为主 Agent（同时最多一个；它可以在任何能访问面板的主机上）。
 //     它的令牌多四个工具：list_agents、host_overview、dispatch_task、get_task。
 //     交出去的任务就是网页会话里那条命令（agentSpecs），由这里构造、照常走 Submit*（发起人是主 Agent，入口 mcp），
@@ -53,10 +54,13 @@ type agentCard struct {
 	Role string `json:"role"`
 	Dir  string `json:"dir"`
 	// Container 非空表示这是应用市场装的容器版（这台主机上的实例名），任务用 docker exec 在容器里运行，不用工作目录。
-	Container string    `json:"container,omitempty"`
-	Notes     string    `json:"notes,omitempty"`
-	By        string    `json:"by,omitempty"`
-	At        time.Time `json:"at"`
+	Container string `json:"container,omitempty"`
+	Notes     string `json:"notes,omitempty"`
+	// Profile 非空表示这是 Hermes 里的一个智能体，下面几项只有它有（见 bots.go）。
+	Profile string `json:"profile,omitempty"`
+	botCard
+	By string    `json:"by,omitempty"`
+	At time.Time `json:"at"`
 }
 
 // readOnly：审查、答疑固定只读，派发时不能放开改文件。
@@ -79,6 +83,7 @@ type dispatch struct {
 	Main      string    `json:"main"` // 派发时的主 Agent（令牌名称）
 	Host      string    `json:"host"`
 	Kind      string    `json:"kind"`
+	Profile   string    `json:"profile,omitempty"`
 	Card      string    `json:"card"` // 派发时卡片上的名字
 	Task      string    `json:"task"`
 	Write     bool      `json:"write"`
@@ -88,40 +93,70 @@ type dispatch struct {
 
 // ---------- 存储 ----------
 
+// crewCards 列出所有卡片，包括智能体的；智能体正在新建、修改、删除的先更新成现在的状态。
 func (s *Server) crewCards() ([]agentCard, error) {
-	rows, err := s.DB.Query(`SELECT body FROM agent_cards ORDER BY host, kind`)
+	rows, err := s.DB.Query(`SELECT body FROM agent_cards ORDER BY host, kind, profile`)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	out := []agentCard{}
+	var all []string
 	for rows.Next() {
 		var b string
 		if err := rows.Scan(&b); err != nil {
+			rows.Close()
 			return nil, err
 		}
-		var c agentCard
-		if json.Unmarshal([]byte(b), &c) == nil && c.V == 1 {
-			out = append(out, c)
+		all = append(all, b)
+	}
+	err = rows.Err()
+	rows.Close() // 库只有一个连接，读完才能写
+	if err != nil {
+		return nil, err
+	}
+	out := []agentCard{}
+	for _, b := range all {
+		if c := s.cardOf(b); c != nil {
+			out = append(out, *c)
 		}
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
-func (s *Server) crewCard(host, kind string) (*agentCard, error) {
+// cardOf 解出一张卡片；格式不认识、智能体已经删完的返回 nil。
+func (s *Server) cardOf(body string) *agentCard {
+	var c agentCard
+	if json.Unmarshal([]byte(body), &c) != nil || c.V != 1 || s.botSettle(&c, body) {
+		return nil
+	}
+	return &c
+}
+
+// crewCard 取一张卡片；没有时返回 nil。profile 空的是助手本身，非空是 Hermes 里的一个智能体。
+func (s *Server) crewCard(host, kind, profile string) (*agentCard, error) {
 	var b string
-	err := s.DB.QueryRow(`SELECT body FROM agent_cards WHERE host = ? AND kind = ?`, host, kind).Scan(&b)
+	err := s.DB.QueryRow(`SELECT body FROM agent_cards WHERE host = ? AND kind = ? AND profile = ?`, host, kind, profile).Scan(&b)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	var c agentCard
-	if err := json.Unmarshal([]byte(b), &c); err != nil || c.V != 1 {
-		return nil, nil
+	return s.cardOf(b), nil
+}
+
+func (s *Server) cardSave(c agentCard) error {
+	b, err := json.Marshal(c)
+	if err != nil {
+		return err
 	}
-	return &c, nil
+	_, err = s.DB.Exec(`INSERT INTO agent_cards (host, kind, profile, body) VALUES (?, ?, ?, ?)
+		ON CONFLICT(host, kind, profile) DO UPDATE SET body = excluded.body`, c.Host, c.Kind, c.Profile, string(b))
+	return err
+}
+
+func (s *Server) cardDelete(host, kind, profile string) error {
+	_, err := s.DB.Exec(`DELETE FROM agent_cards WHERE host = ? AND kind = ? AND profile = ?`, host, kind, profile)
+	return err
 }
 
 func (s *Server) crewMainNow() *crewMain {
@@ -194,12 +229,20 @@ func (s *Server) dispatchViews(list []dispatch) []dispatchView {
 	return out
 }
 
-// crewInfo 是 Agent 协作页要的：卡片、主 Agent、可以当主 Agent 的令牌、最近的派发。
+// crewInfo 是 Agent 协作页要的：卡片、智能体、主 Agent、可以当主 Agent 的令牌、最近的派发。
 func (s *Server) crewInfo(w http.ResponseWriter, r *http.Request) {
-	cards, err := s.crewCards()
+	all, err := s.crewCards()
 	if err != nil {
 		writeErr(w, 500, "读取助手卡片失败")
 		return
+	}
+	cards, bots := []agentCard{}, []agentCard{}
+	for _, c := range all {
+		if c.Profile != "" {
+			bots = append(bots, c)
+		} else {
+			cards = append(cards, c)
+		}
 	}
 	tokens := []string{}
 	if s.Auth != nil {
@@ -211,7 +254,7 @@ func (s *Server) crewInfo(w http.ResponseWriter, r *http.Request) {
 	}
 	sort.Strings(tokens)
 	ds, _ := s.dispatches(crewRecentLimit)
-	writeJSON(w, 200, map[string]any{"cards": cards, "main": s.crewMainNow(), "tokens": tokens, "dispatches": s.dispatchViews(ds),
+	writeJSON(w, 200, map[string]any{"cards": cards, "bots": bots, "main": s.crewMainNow(), "tokens": tokens, "dispatches": s.dispatchViews(ds),
 		"limits": map[string]int{"active": crewMaxActive, "perHour": crewMaxPerHour}})
 }
 
@@ -229,6 +272,7 @@ func (s *Server) crewSaveCard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	in.Name, in.Duty, in.Notes = strings.TrimSpace(in.Name), strings.TrimSpace(in.Duty), strings.TrimSpace(in.Notes)
+	in.Profile, in.botCard = "", botCard{} // 智能体走 bots.go 的接口
 	spec, ok := agentSpecs[in.Kind]
 	switch {
 	case !ok:
@@ -266,18 +310,14 @@ func (s *Server) crewSaveCard(w http.ResponseWriter, r *http.Request) {
 		}
 		in.Dir = dir
 	}
-	prev, err := s.crewCard(in.Host, in.Kind)
+	prev, err := s.crewCard(in.Host, in.Kind, "")
 	if err != nil {
 		writeErr(w, 500, "读取助手卡片失败")
 		return
 	}
-	if prev == nil {
-		var n int
-		s.DB.QueryRow(`SELECT count(*) FROM agent_cards`).Scan(&n)
-		if n >= crewMaxCards {
-			writeErr(w, 400, "助手卡片最多 "+strconv.Itoa(crewMaxCards)+" 张")
-			return
-		}
+	if prev == nil && s.cardsFull() {
+		writeErr(w, 400, "助手卡片最多 "+strconv.Itoa(crewMaxCards)+" 张")
+		return
 	}
 	in.V, in.By, in.At = 1, sessionOf(r).User.Name, time.Now().UTC()
 	detail := map[string]any{"host": in.Host, "kind": in.Kind, "name": in.Name, "role": in.Role, "dir": in.Dir, "duty": in.Duty, "notes": in.Notes}
@@ -287,8 +327,7 @@ func (s *Server) crewSaveCard(w http.ResponseWriter, r *http.Request) {
 	if !s.mustAudit(w, r, "agents.card", "助手卡片 "+in.Name+"（"+in.Host+" 上的 "+spec.title+"，"+crewRoles[in.Role]+"）", detail) {
 		return
 	}
-	b, _ := json.Marshal(in)
-	if _, err := s.DB.Exec(`INSERT INTO agent_cards (host, kind, body) VALUES (?, ?, ?) ON CONFLICT(host, kind) DO UPDATE SET body = excluded.body`, in.Host, in.Kind, string(b)); err != nil {
+	if err := s.cardSave(in); err != nil {
 		writeErr(w, 500, "保存助手卡片失败")
 		return
 	}
@@ -296,12 +335,18 @@ func (s *Server) crewSaveCard(w http.ResponseWriter, r *http.Request) {
 	s.crewInfo(w, r)
 }
 
+func (s *Server) cardsFull() bool {
+	var n int
+	s.DB.QueryRow(`SELECT count(*) FROM agent_cards`).Scan(&n)
+	return n >= crewMaxCards
+}
+
 func (s *Server) crewDeleteCard(w http.ResponseWriter, r *http.Request) {
 	if !ownerOnly(w, r) || !s.requireVerified(w, r) {
 		return
 	}
 	host, kind := r.PathValue("host"), r.PathValue("kind")
-	prev, err := s.crewCard(host, kind)
+	prev, err := s.crewCard(host, kind, "")
 	if err != nil {
 		writeErr(w, 500, "读取助手卡片失败")
 		return
@@ -313,7 +358,7 @@ func (s *Server) crewDeleteCard(w http.ResponseWriter, r *http.Request) {
 	if !s.mustAudit(w, r, "agents.card", "删除助手卡片 "+prev.Name+"（"+host+"）", map[string]any{"host": host, "kind": kind, "deleted": true}) {
 		return
 	}
-	if _, err := s.DB.Exec(`DELETE FROM agent_cards WHERE host = ? AND kind = ?`, host, kind); err != nil {
+	if err := s.cardDelete(host, kind, ""); err != nil {
 		writeErr(w, 500, "删除助手卡片失败")
 		return
 	}
@@ -420,7 +465,8 @@ func (s *Server) isMain(t *auth.MCPToken) bool {
 
 var crewTools = []mcpTool{
 	{Name: "list_agents", Title: "列出助手",
-		Description: "只有主 Agent 有这个工具。列出可以交任务的助手（所有者登记过卡片的）：所在主机、种类、名字、职责、角色（审查、答疑只读）、工作目录、主机在不在线、正在做几件事、最近几次的结果；还有派发的上限。",
+		Description: "只有主 Agent 有这个工具。列出可以交任务的助手（所有者登记过卡片的）：所在主机、种类、名字、职责、角色（审查、答疑只读）、工作目录、主机在不在线、正在做几件事、最近几次的结果；还有派发的上限。" +
+			"带 profile 的是所有者在 Hermes 里建的智能体，各有自己的设定和记忆：按名字和职责挑合适的。",
 		InputSchema: obj(map[string]any{}), Annotations: readOnly},
 	{Name: "host_overview", Title: "主机概况",
 		Description: "只有主 Agent 有这个工具。一台或全部主机的概况：在线状态、系统、资源用量、已装的应用和容器端口、上面登记的助手、这台主机对你的档位。只读，不含凭据和文件内容。以它为准，不要依赖记忆里的旧端口、旧地址。",
@@ -430,11 +476,12 @@ var crewTools = []mcpTool{
 			"这条命令照常判级，按你的档位决定要不要等人批准。write 为 true 时允许它改工作目录里的文件（审查、答疑助手不能）。返回任务编号，用 get_task 查结果。" +
 			"同时进行和每小时的任务数有上限；没有合适的助手时自己用 submit_command 做。",
 		InputSchema: obj(map[string]any{
-			"host":  map[string]any{"type": "string", "description": "助手所在的主机"},
-			"kind":  map[string]any{"type": "string", "description": "助手种类：claude、codex、agy、openclaw、hermes"},
-			"task":  map[string]any{"type": "string", "description": "交给它的事，写清楚目标、范围和要交回什么"},
-			"write": map[string]any{"type": "boolean", "description": "允许改工作目录里的文件（默认只读）"},
-			"dir":   map[string]any{"type": "string", "description": "工作目录（绝对路径）；不填用卡片上的"},
+			"host":    map[string]any{"type": "string", "description": "助手所在的主机"},
+			"kind":    map[string]any{"type": "string", "description": "助手种类：claude、codex、agy、openclaw、hermes"},
+			"profile": map[string]any{"type": "string", "description": "交给智能体时填 list_agents 里它的 profile；交给别的助手不填"},
+			"task":    map[string]any{"type": "string", "description": "交给它的事，写清楚目标、范围和要交回什么"},
+			"write":   map[string]any{"type": "boolean", "description": "允许改工作目录里的文件（默认只读）"},
+			"dir":     map[string]any{"type": "string", "description": "工作目录（绝对路径）；不填用卡片上的"},
 		}, "host", "kind", "task"),
 		Annotations: map[string]any{"readOnlyHint": false, "destructiveHint": true, "openWorldHint": false}},
 	{Name: "get_task", Title: "查任务",
@@ -476,16 +523,17 @@ func (s *Server) crewCall(ctx context.Context, a kernel.Actor, name string, args
 		return s.crewOverview(ctx, a, in.Host)
 	case "dispatch_task":
 		var in struct {
-			Host  string `json:"host"`
-			Kind  string `json:"kind"`
-			Task  string `json:"task"`
-			Write bool   `json:"write"`
-			Dir   string `json:"dir"`
+			Host    string `json:"host"`
+			Kind    string `json:"kind"`
+			Profile string `json:"profile"`
+			Task    string `json:"task"`
+			Write   bool   `json:"write"`
+			Dir     string `json:"dir"`
 		}
 		if err := decodeArgs(args, &in); err != nil {
 			return nil, err
 		}
-		return s.crewDispatch(ctx, a, in.Host, in.Kind, in.Task, in.Dir, in.Write)
+		return s.crewDispatch(ctx, a, in.Host, in.Kind, in.Profile, in.Task, in.Dir, in.Write)
 	case "get_task":
 		var in struct {
 			ID   string `json:"id"`
@@ -522,7 +570,7 @@ func (s *Server) crewCounts() (active, lastHour int, perCard map[string]int) {
 		}
 		if req, err := s.Kernel.Get(d.RequestID); err == nil && (req.State == kernel.StatePending || req.State == kernel.StateRunning) {
 			active++
-			perCard[d.Host+"/"+d.Kind]++
+			perCard[peerKey(d.Host, d.Kind, d.Profile)]++
 		}
 	}
 	return
@@ -539,15 +587,21 @@ func (s *Server) crewListAgents() (map[string]any, error) {
 	views := s.dispatchViews(ds)
 	list := []map[string]any{}
 	for _, c := range cards {
+		if c.Profile != "" && !c.Ready {
+			continue // 还没建好的智能体
+		}
 		st := status[c.Host]
 		v := map[string]any{"host": c.Host, "kind": c.Kind, "agent": agentSpecs[c.Kind].title, "name": c.Name, "duty": c.Duty,
-			"role": c.Role, "readOnly": c.readOnly(), "dir": c.Dir, "online": st.Online, "active": perCard[c.Host+"/"+c.Kind]}
+			"role": c.Role, "readOnly": c.readOnly(), "dir": c.Dir, "online": st.Online, "active": perCard[peerKey(c.Host, c.Kind, c.Profile)]}
 		if c.Container != "" {
 			v["container"] = true // 容器版：在容器里运行，碰不到主机上的文件，不用工作目录
 		}
+		if c.Profile != "" {
+			v["profile"] = c.Profile
+		}
 		recent := []map[string]any{}
 		for _, d := range views {
-			if d.Host == c.Host && d.Kind == c.Kind && len(recent) < 3 {
+			if d.Host == c.Host && d.Kind == c.Kind && d.Profile == c.Profile && len(recent) < 3 {
 				recent = append(recent, map[string]any{"id": d.ID, "task": promptHead(d.Task), "state": d.State, "at": d.At.Format(time.RFC3339)})
 			}
 		}
@@ -588,8 +642,12 @@ func (s *Server) crewOverview(ctx context.Context, a kernel.Actor, host string) 
 		}
 		agents := []string{}
 		for _, c := range cards {
-			if c.Host == name {
+			switch {
+			case c.Host != name:
+			case c.Profile == "":
 				agents = append(agents, c.Name+"（"+c.Kind+"，"+crewRoles[c.Role]+"）")
+			case c.Ready:
+				agents = append(agents, c.Name+"（"+c.Kind+" 里的智能体 "+c.Profile+"）")
 			}
 		}
 		v["agents"] = agents
@@ -614,8 +672,12 @@ func crewAppView(x apps.Installed) map[string]any {
 }
 
 // crewPrompt 是交给助手的完整任务：卡片上的身份、职责、长期指示，那台主机的概况，再加上主 Agent 写的任务。
+// 智能体的身份和设定在它自己那里，不用再说一遍。
 func crewPrompt(c *agentCard, hostLine, task string) string {
 	var b strings.Builder
+	if c.Profile != "" {
+		return "这件事是 Hostower 的主 Agent 交给你的。做完把结论写清楚：做了什么、结果、还有什么没解决。\n任务：\n" + task
+	}
 	b.WriteString("你是 Hostower 主 Agent 交来任务的助手「" + c.Name + "」（" + crewRoles[c.Role] + "）。")
 	if c.Duty != "" {
 		b.WriteString("你的职责：" + c.Duty + "。")
@@ -661,7 +723,7 @@ func (s *Server) crewHostLine(ctx context.Context, a kernel.Actor, host string) 
 	return clipRunes(strings.Join(parts, "；"), 600)
 }
 
-func (s *Server) crewDispatch(ctx context.Context, a kernel.Actor, host, kind, task, dir string, write bool) (map[string]any, error) {
+func (s *Server) crewDispatch(ctx context.Context, a kernel.Actor, host, kind, profile, task, dir string, write bool) (map[string]any, error) {
 	task = strings.TrimSpace(task)
 	if task == "" || utf8.RuneCountInString(task) > crewMaxTask || !utf8.ValidString(task) || strings.ContainsRune(task, 0) {
 		return nil, errors.New("task 不能为空，最长 " + strconv.Itoa(crewMaxTask) + " 个字")
@@ -670,9 +732,12 @@ func (s *Server) crewDispatch(ctx context.Context, a kernel.Actor, host, kind, t
 	if !ok {
 		return nil, errors.New("不认识的助手种类：" + kind)
 	}
-	c, err := s.crewCard(host, kind)
+	c, err := s.crewCard(host, kind, profile)
 	if err != nil {
 		return nil, err
+	}
+	if profile != "" && (c == nil || !c.Ready) {
+		return nil, errors.New(host + " 上没有编号是 " + clipText(profile, 64) + " 的智能体，只能交给 list_agents 里的")
 	}
 	if c == nil {
 		return nil, errors.New(host + " 上的 " + spec.title + " 没有登记成助手，只能交给 list_agents 里的助手")
@@ -690,11 +755,15 @@ func (s *Server) crewDispatch(ctx context.Context, a kernel.Actor, host, kind, t
 	if lastHour >= crewMaxPerHour {
 		return nil, errors.New("最近一小时已经交出 " + strconv.Itoa(lastHour) + " 个任务（上限 " + strconv.Itoa(crewMaxPerHour) + "），晚点再交")
 	}
-	prompt := crewPrompt(c, s.crewHostLine(ctx, a, host), task)
+	line := ""
+	if profile == "" {
+		line = s.crewHostLine(ctx, a, host)
+	}
+	prompt := crewPrompt(c, line, task)
 	if !validPrompt(prompt) {
 		return nil, errors.New("任务加上卡片里的说明太长了，把 task 写短一些")
 	}
-	cmd, err := agentCommand(kind, c.Container, strings.TrimSpace(dir), prompt, write, false, agentTune{})
+	cmd, err := agentCommand(chatPeer{Host: host, Kind: kind, Profile: profile, Container: c.Container, Dir: strings.TrimSpace(dir)}, prompt, write, false, agentTune{})
 	if err != nil {
 		return nil, err
 	}
@@ -702,14 +771,14 @@ func (s *Server) crewDispatch(ctx context.Context, a kernel.Actor, host, kind, t
 	if err != nil {
 		return nil, err
 	}
-	cs.Snippet = "agent:" + kind
+	cs.Snippet = agentSource(kind, profile)
 	req, err := s.Kernel.SubmitCommand(ctx, a, cs)
 	if err != nil {
 		return nil, err
 	}
 	idb := make([]byte, 8)
 	rand.Read(idb)
-	rec := dispatch{V: 1, ID: "t-" + hex.EncodeToString(idb), Main: a.Name, Host: host, Kind: kind, Card: c.Name, Task: task, Write: write, RequestID: req.ID, At: time.Now().UTC()}
+	rec := dispatch{V: 1, ID: "t-" + hex.EncodeToString(idb), Main: a.Name, Host: host, Kind: kind, Profile: profile, Card: c.Name, Task: task, Write: write, RequestID: req.ID, At: time.Now().UTC()}
 	b, _ := json.Marshal(rec)
 	out := mcpRequestView(req, false)
 	out["taskId"] = rec.ID

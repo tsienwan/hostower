@@ -358,6 +358,17 @@ Under “Agent team” on the “Agent collaboration” page, register a card fo
 - The container editions of Hermes Agent and OpenClaw can take tasks too: they run through `docker exec` inside their container, cannot reach files on the host, and need no working directory.
 - The AI, chat and MCP entry points can’t set the main agent or change cards or tiers; only the owner can, on the web page after verifying on the spot.
 
+### Can I set up several bots in one Hermes, each with its own job?
+
+Yes. In **Agent collaboration → Agent team**, click **New bot**: give it a name, pick a look, and write what it is like, what it takes care of and what it should ask you about first. One could write social posts, another keep up with the stocks you follow, another help with everyday life. The panel comes with no bots of its own; you create the ones you need. You can also leave the instructions empty and tell the bot in the chat — it remembers.
+
+- Each bot has its own instructions, memory, chats and skills, and you talk to it separately under **Chats**. You can pick a model and thinking effort for it; otherwise it uses the same as Hermes.
+- If you have a main agent, it sees the bots' names and descriptions, hands them the work that suits them and sums up the results for you. A bot can't be the main agent itself.
+- Creating or changing a bot is an ordinary request (L1); creating one usually takes under twenty seconds. Deleting a bot also deletes its memory, chats and skills for good, so it is approved as a high-risk operation (L2). Only the owner can do any of this, after verifying on the spot.
+- Bots live in the container edition of Hermes Agent and can't reach files on the host; the script edition isn't supported. Bots in the same Hermes keep their things apart but aren't isolated from one another; for full separation, install another Hermes. They use that Hermes's sign-in, API keys and quota, so all its bots share the same allowance.
+- When you change that Hermes's settings in the panel, its bots follow. If you switch the Hermes model in a terminal, bots without a model of their own switch only after you open their settings and save once more.
+- Only bots created in the panel appear here. Profiles you made yourself with `hermes profile` aren't listed and aren't touched.
+
 ### Installing Hermes Agent fails and says libatomic is missing?
 
 The Node.js bundled with Hermes Agent needs the system `libatomic` runtime library, which minimal system images often lack. The installer tries to install it with sudo; if the login account has no passwordless sudo that fails and so does the installation, with a hint from Hostower at the top of the output. Install the library as root (`apt-get install -y libatomic1` on Debian and Ubuntu), then install again from the app catalog.
@@ -404,7 +415,7 @@ Commands the assistant submits are classified as usual: read-only ones (L0) run 
 
 Yes. Issue a token under “Settings → Security → Chat access” (you verify your identity first) and enter it in that app together with the panel address. Take Aleph: once it is set up, the chats under “Agent collaboration” appear in its chat list and you can carry on from either side. The chats are stored only in the panel.
 
-- That app can list assistants (those registered under “Agent team” and the container versions installed from the app market) and the models they can use, read your chats, send messages, fetch files mentioned in replies, and stop messages it sent itself. It can't approve or deny requests, open terminals, pause or resume execution, or change settings, credentials or modes, and it can't see requests outside the chats.
+- That app can list assistants (those registered under “Agent team” and the container versions installed from the app market) and the models they can use, read your chats, send messages, fetch files mentioned in replies, and stop messages it sent itself. It can't approve or deny requests, open terminals, pause or resume execution, or change settings, credentials or modes, and it can't see requests outside the chats. Bots you created in Hermes are listed too and can be chatted with separately, if that app’s version supports them.
 - Messages sent from there count as started by an AI, with the token's name as the requester, and are rated and audited as usual: by default you approve L1 on the web page. To skip that, set this name to “Auto” under “Assistant approval modes”. The chat shows which app a message came from.
 - Use one token per app. A token is shown only once and expires; revoke it in the same place when you no longer need it. “Revoke all sessions” revokes it too.
 

@@ -76,9 +76,9 @@ func isWord(c byte) bool {
 }
 
 // peerOf 找出写这条回复的助手。
-func (c *agentChat) peerOf(host, kind string) (chatPeer, bool) {
+func (c *agentChat) peerOf(host, kind, profile string) (chatPeer, bool) {
 	for _, p := range c.Peers {
-		if p.Host == host && p.Kind == kind {
+		if p.Host == host && p.Kind == kind && p.Profile == profile {
 			return p, true
 		}
 	}
@@ -93,7 +93,7 @@ func (c *agentChat) withFiles() *agentChat {
 		v.Turns[i].Replies = slices.Clone(v.Turns[i].Replies)
 		for j := range v.Turns[i].Replies {
 			r := &v.Turns[i].Replies[j]
-			if p, ok := v.peerOf(r.Host, r.Kind); ok && r.State == "ok" {
+			if p, ok := v.peerOf(r.Host, r.Kind, r.Profile); ok && r.State == "ok" {
 				r.Files = replyFiles(r.Text, p.Container == "" && p.Dir != "")
 			}
 		}
@@ -112,14 +112,14 @@ func (s *Server) agentChatFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	turn, err := strconv.Atoi(q.Get("turn"))
-	peer, ok := c.peerOf(q.Get("host"), q.Get("kind"))
+	peer, ok := c.peerOf(q.Get("host"), q.Get("kind"), q.Get("profile"))
 	if err != nil || turn < 0 || turn >= len(c.Turns) || !ok {
 		writeErr(w, 404, "文件不存在")
 		return
 	}
 	p, found := q.Get("path"), false
 	for _, x := range c.withFiles().Turns[turn].Replies {
-		found = found || x.Host == peer.Host && x.Kind == peer.Kind && slices.Contains(x.Files, p)
+		found = found || peerKey(x.Host, x.Kind, x.Profile) == peer.key() && slices.Contains(x.Files, p)
 	}
 	if !found {
 		writeErr(w, 404, "文件不存在")

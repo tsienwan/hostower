@@ -2,7 +2,7 @@
 // 助手团队（AgentCrew.tsx）登记助手、指定主 Agent；协作图实时画出塔台和各台主机之间正在发生的事（下发命令、分发文件、助手在思考、助手经由哪台网关调模型）。
 // 这一页没有自己的执行通道：派发和汇总都是请求，判级、审批、审计照常；图上的东西全部来自已有的数据。
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Bot, Box, Network } from "lucide-react";
 import { api, type AppInstalled, type AppItem, type EnvTool, type HostApps, type HostEnv, type HostTools, type Req, type CrewInfo } from "../api";
 import { useStore } from "../store";
@@ -13,6 +13,7 @@ import { ts, useT } from "../i18n";
 import { AgentFace, Logos, agents, type AgentID } from "./agentmeta";
 import { CrewTeam } from "./AgentCrew";
 import { AgentChats } from "./AgentChat";
+import { BotEditor, botJobOpen } from "./BotEditor";
 
 const gateways: Record<string, { short: string; title: string }> = {
   litellm: { short: "LL", title: "LiteLLM" }, "new-api": { short: "NA", title: "New API" }, ollama: { short: "OL", title: "Ollama" },
@@ -23,10 +24,12 @@ export interface HostCrew {
   /** instance：应用市场装的实例名（自己装的没有）；docker 为真时它就是容器名。 */
   agents: { id: AgentID; version?: string; provider?: string; model?: string; baseUrl?: string; docker?: boolean; instance?: string }[];
   gateways: { app: string; instance: string; port?: string; running: boolean }[];
+  /** 容器版 Hermes 的实例名：智能体建在这里面。 */
+  hermes: string[];
 }
 
 function crewOf(installed: AppInstalled[] | undefined, tools: EnvTool[] | undefined): HostCrew {
-  const crew: HostCrew = { agents: [], gateways: [] };
+  const crew: HostCrew = { agents: [], gateways: [], hermes: [] };
   for (const x of installed ?? []) {
     const a = agents.find((g) => g.app === x.app || g.docker === x.app);
     if (a) {
@@ -37,6 +40,7 @@ function crewOf(installed: AppInstalled[] | undefined, tools: EnvTool[] | undefi
       if (i < 0) crew.agents.push(entry);
       else if (crew.agents[i].docker && !docker) crew.agents[i] = entry;
     }
+    if (x.app === "hermes-docker") crew.hermes.push(x.instance);
     if (gateways[x.app]) crew.gateways.push({ app: x.app, instance: x.instance, port: x.params?.port, running: x.containers.some((c) => c.state === "running") });
   }
   for (const tool of tools ?? []) {
@@ -57,8 +61,8 @@ function bareHost(addr: string) {
   return a;
 }
 
-// Agent 任务和汇总请求的来源标记（agent:claude、agent-summary:claude）。用户自己的 Snippet 也可能叫 agent-xxx，所以要整段匹配。
-const agentRe = /^agent(-summary)?:(\w+)$/;
+// Agent 任务和汇总请求的来源标记（agent:claude、agent-summary:claude；智能体后面还有编号）。用户自己的 Snippet 也可能叫 agent-xxx，所以要整段匹配。
+const agentRe = /^agent(-summary)?:(\w+)(?:\/[a-z0-9-]+)?$/;
 const isAgentReq = (r: Req) => agentRe.test(r.snippet ?? "");
 
 /** 一次请求属于哪一类流动：给图上的小包裹上色。 */
@@ -317,8 +321,12 @@ export function AgentsPage() {
   const t = useT();
   // 切到别的页再回来，还是刚才那个会话。
   const [params, setParams] = useSearchParams();
+  const nav = useNavigate();
+  const inside = useLocation().key !== "default";
+  // 新建和修改智能体也是这一页（view=bot），不占一个标签；做完退回来的地方。
+  const editing = params.get("view") === "bot";
   const view = views.find((v) => v.id === params.get("view"))?.id ?? "chat";
-  const show = (v: string) => setParams((p) => { if (v === "chat") p.delete("view"); else p.set("view", v); return p; });
+  const show = (v: string) => setParams((p) => { p.delete("id"); if (v === "chat") p.delete("view"); else p.set("view", v); return p; });
   const hosts = useStore((s) => s.hosts);
   const names = hosts.map((h) => h.name).join(",");
   const [installed, setInstalled] = useState<HostApps[] | null>(() => cached<HostApps[]>("apps:installed") ?? null);
@@ -371,17 +379,29 @@ export function AgentsPage() {
     return m;
   }, [names, installed, toolsAt]); // eslint-disable-line react-hooks/exhaustive-deps
   const [crewInfo, setCrewInfo] = useState<CrewInfo | null>(null);
-  useEffect(() => { api.crew().then(setCrewInfo).catch(() => {}); }, []);
+  // 智能体建好、改好、删掉都在后台做：请求一有变化就重新取一次；推送断了的话，做完之前每 4 秒看一次。
+  const requests = useStore((s) => s.requests);
+  const jobs = requests.filter((r) => r.snippet?.startsWith("agent-bot:")).map((r) => r.id + r.state).join();
+  const making = !!crewInfo?.bots.some(botJobOpen);
+  useEffect(() => {
+    let on = true;
+    const load = () => { api.crew().then((r) => { if (on) setCrewInfo(r); }).catch(() => {}); };
+    load();
+    const timer = making ? setInterval(load, 4000) : 0;
+    return () => { on = false; clearInterval(timer); };
+  }, [jobs, making]);
   const loading = installed === null || (probing && Object.keys(crews).every((h) => !crews[h].agents.length));
   return (
     <Logos.Provider value={logos}>
-      <div className={"topbar agents-top" + (view === "chat" ? " chatting" : "")}>
+      <div className={"topbar agents-top" + (view === "chat" && !editing ? " chatting" : "")}>
         <h1>{t("Agent 协作")}</h1>
         <div className="tabs" role="tablist">
-          {views.map((v) => <button key={v.id} role="tab" aria-selected={view === v.id} className={"tab" + (view === v.id ? " active" : "")} onClick={() => show(v.id)}>{t(v.title)}</button>)}
+          {views.map((v) => <button key={v.id} role="tab" aria-selected={!editing && view === v.id} className={"tab" + (!editing && view === v.id ? " active" : "")} onClick={() => show(v.id)}>{t(v.title)}</button>)}
         </div>
       </div>
-      {view === "chat" ? <AgentChats crews={crews} loading={loading} info={crewInfo} setInfo={setCrewInfo} /> : (
+      {editing ? (
+        <div className="content"><div className="page"><BotEditor key={params.get("id") ?? ""} id={params.get("id") ?? ""} crews={crews} loading={installed === null} info={crewInfo} setInfo={setCrewInfo} close={() => (inside ? nav(-1) : nav("/agents?view=team", { replace: true }))} /></div></div>
+      ) : view === "chat" ? <AgentChats crews={crews} loading={loading} info={crewInfo} setInfo={setCrewInfo} /> : (
         <div className="content">
           <div className="page">
             {view === "map" ? <>

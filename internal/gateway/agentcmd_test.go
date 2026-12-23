@@ -20,7 +20,7 @@ func TestAgentCommand(t *testing.T) {
 		{"openclaw", "claw-1", "", false, true, []string{"docker exec claw-1 openclaw agent exec ", `"group:runtime"`}},
 	}
 	for _, c := range cases {
-		cmd, err := agentCommand(c.kind, c.container, c.dir, "check the nginx config", c.write, c.lead, agentTune{})
+		cmd, err := agentCommand(chatPeer{Kind: c.kind, Container: c.container, Dir: c.dir}, "check the nginx config", c.write, c.lead, agentTune{})
 		if err != nil {
 			t.Fatalf("%+v: %v", c, err)
 		}
@@ -37,7 +37,7 @@ func TestAgentCommand(t *testing.T) {
 		}
 	}
 	for _, bad := range [][3]string{{"claude", "box", ""}, {"hermes", "bad name;rm", ""}, {"nope", "", "/srv"}, {"codex", "", "relative"}} {
-		if _, err := agentCommand(bad[0], bad[1], bad[2], "x", false, false, agentTune{}); err == nil {
+		if _, err := agentCommand(chatPeer{Kind: bad[0], Container: bad[1], Dir: bad[2]}, "x", false, false, agentTune{}); err == nil {
 			t.Errorf("%v 应该被拒绝", bad)
 		}
 	}
@@ -55,7 +55,7 @@ func TestAgentTune(t *testing.T) {
 		{"hermes", "hermes", "~openai/gpt-sol-latest", "max", "hermes chat --format stream-json -q hi -m '~openai/gpt-sol-latest' --reasoning max --continue hostower-"},
 		{"hermes", "hermes", "", "", "hermes chat --format stream-json -q hi --continue hostower-"},
 	} {
-		cmd, err := agentCommand(c.kind, c.container, "/srv/app", "hi", false, false, agentTune{Model: c.model, Effort: c.effort})
+		cmd, err := agentCommand(chatPeer{Kind: c.kind, Container: c.container, Dir: "/srv/app"}, "hi", false, false, agentTune{Model: c.model, Effort: c.effort})
 		if err != nil || !strings.Contains(cmd, c.want) {
 			t.Errorf("%+v：%v %s", c, err, cmd)
 		}
@@ -66,7 +66,7 @@ func TestAgentTune(t *testing.T) {
 	for _, bad := range []struct{ kind, model, effort string }{
 		{"claude", "-x", ""}, {"claude", "a b", ""}, {"claude", "opus;reboot", ""}, {"claude", "", "none"}, {"codex", "", "high -s danger-full-access"}, {"hermes", "", "persistent"}, {"claude", "", "ultra"},
 	} {
-		if cmd, err := agentCommand(bad.kind, "", "/srv/app", "hi", false, false, agentTune{Model: bad.model, Effort: bad.effort}); err == nil {
+		if cmd, err := agentCommand(chatPeer{Kind: bad.kind, Dir: "/srv/app"}, "hi", false, false, agentTune{Model: bad.model, Effort: bad.effort}); err == nil {
 			t.Errorf("%+v 应该被拒绝：%s", bad, cmd)
 		}
 	}

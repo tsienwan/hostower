@@ -40,14 +40,45 @@ type chatPeer struct {
 	Kind      string `json:"kind"`
 	Dir       string `json:"dir,omitempty"`
 	Container string `json:"container,omitempty"`
+	// Profile 非空是 Hermes 里的一个智能体。名字、头像和在哪个容器里都从它的卡片取（chatPeers），
+	// 记在会话里，智能体删掉以后旧会话还认得出是谁。
+	Profile string    `json:"profile,omitempty"`
+	Name    string    `json:"name,omitempty"`
+	Face    string    `json:"face,omitempty"`
+	own     agentTune // 智能体自己选定的模型；空表示和 Hermes 一样
 }
 
-func (p chatPeer) key() string { return p.Host + "/" + p.Kind }
+// peerKey 是助手的编号：主机/种类，智能体再加上 /profile。
+func peerKey(host, kind, profile string) string {
+	if profile != "" {
+		return host + "/" + kind + "/" + profile
+	}
+	return host + "/" + kind
+}
+
+func (p chatPeer) key() string { return peerKey(p.Host, p.Kind, p.Profile) }
+
+// title 是写进请求和提示里的叫法。
+func (p chatPeer) title() string {
+	if p.Profile != "" {
+		return p.Name
+	}
+	return agentSpecs[p.Kind].title
+}
+
+// agentSource 是运行助手的请求的来源标记（agentKindOf 反过来认）。
+func agentSource(kind, profile string) string {
+	if profile != "" {
+		return "agent:" + kind + "/" + profile
+	}
+	return "agent:" + kind
+}
 
 // chatReply 是一个助手对一条消息的回复。State 在请求结束前是 pending、running，结束后是最后的结果。
 type chatReply struct {
 	Host    string     `json:"host"`
 	Kind    string     `json:"kind"`
+	Profile string     `json:"profile,omitempty"`
 	Request string     `json:"request"`
 	State   string     `json:"state"`
 	Text    string     `json:"text,omitempty"`
@@ -259,7 +290,7 @@ func chatPrompt(c *agentChat, p chatPeer, text string) string {
 		t := c.Turns[i]
 		for _, r := range t.Replies {
 			// 汇总是一个助手写的，别的助手也要知道结论。
-			mine := r.Host == p.Host && r.Kind == p.Kind
+			mine := peerKey(r.Host, r.Kind, r.Profile) == p.key()
 			if (!mine && !t.Summary) || (r.State != "ok" && (!mine || !unfinished[r.State])) {
 				continue
 			}
@@ -298,12 +329,16 @@ func chatPrompt(c *agentChat, p chatPeer, text string) string {
 }
 
 // summaryPrompt 把上一条里各个助手的回复按主机分段，交给其中一个助手汇总。
-func summaryPrompt(t chatTurn, text string) string {
+func summaryPrompt(c *agentChat, t chatTurn, text string) string {
 	var b strings.Builder
 	b.WriteString(text + "\n\n任务原文：" + clipBytes(t.Text, maxPastEach) + "\n")
 	each := maxPastTotal / len(t.Replies)
 	for _, r := range t.Replies {
-		b.WriteString("\n## " + r.Host + "（" + agentSpecs[r.Kind].title)
+		title := agentSpecs[r.Kind].title
+		if p, ok := c.peerOf(r.Host, r.Kind, r.Profile); ok {
+			title = p.title()
+		}
+		b.WriteString("\n## " + r.Host + "（" + title)
 		if r.State != "ok" {
 			b.WriteString("，没有成功")
 		}
@@ -407,6 +442,7 @@ func (s *Server) agentChatDelete(w http.ResponseWriter, r *http.Request) {
 }
 
 // chatPeers 核对会话里的助手：主机存在、种类认识、不重复；交给主 Agent 的只能有它一个。
+// 智能体的名字、头像、容器和模型换成卡片上现在的，不用传进来的。
 func (s *Server) chatPeers(in []chatPeer, lead bool) error {
 	if len(in) == 0 || len(in) > maxChatPeers {
 		return errors.New("至少选一个助手，最多 " + strconv.Itoa(maxChatPeers) + " 个")
@@ -415,7 +451,8 @@ func (s *Server) chatPeers(in []chatPeer, lead bool) error {
 		return errors.New("交给主 Agent 时只能选它一个")
 	}
 	seen := map[string]bool{}
-	for _, p := range in {
+	for i, p := range in {
+		in[i].Name, in[i].Face = "", ""
 		if _, ok := agentSpecs[p.Kind]; !ok {
 			return errors.New("不认识的 AI 编程助手")
 		}
@@ -426,6 +463,21 @@ func (s *Server) chatPeers(in []chatPeer, lead bool) error {
 			return errors.New("同一个助手选了两次")
 		}
 		seen[p.key()] = true
+		if p.Profile == "" {
+			continue
+		}
+		c, err := s.crewCard(p.Host, p.Kind, p.Profile)
+		switch {
+		case err != nil:
+			return err
+		case c == nil:
+			return errors.New("这个智能体已经删掉了")
+		case !c.Ready:
+			return errors.New(c.Name + " 还没建好")
+		case lead:
+			return errors.New("智能体不能当主 Agent")
+		}
+		in[i] = c.peer()
 	}
 	return nil
 }
@@ -438,7 +490,7 @@ type chatMessage struct {
 	Text  string     `json:"text"`
 	Write bool       `json:"write"`
 	agentTune
-	// Summary 是让哪个助手（主机/种类）汇总上一条里各个助手的回复。
+	// Summary 是让哪个助手（按编号认）汇总上一条里各个助手的回复。
 	Summary string `json:"summary"`
 	Preview bool   `json:"preview"`
 }
@@ -529,15 +581,18 @@ func (s *Server) chatSend(w http.ResponseWriter, r *http.Request, a kernel.Actor
 
 	// 同一种助手并成一个请求，每台主机上的命令按它自己的前文和工作目录渲染。
 	// 容器版和直接装在主机上的分开：两种命令的等级可能不一样，不要互相拉高。
+	// 每个智能体各是一个请求：几个智能体可以在同一台主机上，而一个请求里每台主机只有一条命令。
 	type group struct {
-		kind  string
-		boxed bool
+		kind    string
+		boxed   bool
+		profile string
 	}
 	var order []group
+	names := map[group]string{}
 	plans := map[group][]plannedTarget{}
 	for _, p := range to {
 		if turn.Write {
-			card, err := s.crewCard(p.Host, p.Kind)
+			card, err := s.crewCard(p.Host, p.Kind, p.Profile)
 			if err != nil {
 				fail(w, err)
 				return
@@ -553,14 +608,15 @@ func (s *Server) chatSend(w http.ResponseWriter, r *http.Request, a kernel.Actor
 		}
 		prompt := chatPrompt(c, p, text)
 		if turn.Summary {
-			prompt = summaryPrompt(c.Turns[len(c.Turns)-1], text)
+			prompt = summaryPrompt(c, c.Turns[len(c.Turns)-1], text)
 		}
-		cmd, err := agentCommand(p.Kind, p.Container, p.Dir, prompt, turn.Write, c.Lead, turn.agentTune)
+		cmd, err := agentCommand(p, prompt, turn.Write, c.Lead, turn.agentTune)
 		if err != nil {
 			writeErr(w, 400, err.Error())
 			return
 		}
-		g := group{p.Kind, p.Container != ""}
+		g := group{p.Kind, p.Container != "", p.Profile}
+		names[g] = p.title()
 		if _, ok := plans[g]; !ok {
 			order = append(order, g)
 		}
@@ -585,11 +641,13 @@ func (s *Server) chatSend(w http.ResponseWriter, r *http.Request, a kernel.Actor
 	var reqs []*kernel.Request
 	var failed error
 	for _, g := range order {
-		title := agentSpecs[g.kind].title
+		title := names[g]
 		intent := func(n int) string {
 			switch {
 			case turn.Summary:
 				return "汇总各个助手的回复（" + title + "）"
+			case g.profile != "":
+				return "和智能体 " + title + " 对话：" + promptHead(text)
 			case c.Lead:
 				return "交给主 Agent（" + title + "）：" + promptHead(text)
 			case n > 1:
@@ -597,11 +655,11 @@ func (s *Server) chatSend(w http.ResponseWriter, r *http.Request, a kernel.Actor
 			}
 			return "Agent 任务（" + title + "）：" + promptHead(text)
 		}
-		got, err := s.submitPlanned(r.Context(), a, plans[g], kernel.Strategy{}, intent, "agent:"+g.kind)
+		got, err := s.submitPlanned(r.Context(), a, plans[g], kernel.Strategy{}, intent, agentSource(g.kind, g.profile))
 		for _, q := range got {
 			reqs = append(reqs, q)
 			for _, t := range plans[g] {
-				turn.Replies = append(turn.Replies, replyOf(chatReply{Host: t.host, Kind: g.kind, Request: q.ID}, q))
+				turn.Replies = append(turn.Replies, replyOf(chatReply{Host: t.host, Kind: g.kind, Profile: g.profile, Request: q.ID}, q))
 			}
 		}
 		if err != nil {

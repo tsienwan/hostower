@@ -1,0 +1,176 @@
+// 新建和修改智能体：起名字、挑头像、写设定，点一下就在 Hermes 里建好，接着直接和它聊。
+// 叫什么、什么性格、管哪些事、哪些事要先问，全由所有者自己写，这里只给一份空的提纲，不预设任何智能体。
+// 新建、修改、删除在服务端都是普通请求（internal/gateway/bots.go），照常判级和审批；删除是高危，就地输入主机名确认。
+import { useEffect, useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { ArrowLeft, Check, Dices, ListPlus, LoaderCircle, Trash2, TriangleAlert } from "lucide-react";
+import { api, type BotCard, type ChatTune, type CrewInfo } from "../api";
+import { fail, toast, useStore } from "../store";
+import { Select } from "../controls";
+import { askConfirm } from "../dialogs";
+import { VerifyCancelled, withVerify } from "../verify";
+import { afterSubmit, approveHere, canApproveHere } from "../quick";
+import { ts, useT } from "../i18n";
+import { AgentFace } from "./agentmeta";
+import { BotFace, faceColor, faceColors, faceShapes, parseFace, randomFace } from "./BotFace";
+import { TunePicker } from "./ChatTune";
+import type { HostCrew } from "./Agents";
+
+export const botID = (b: { host: string; profile: string }) => b.host + "/" + b.profile;
+export const botJobOpen = (b?: BotCard) => b?.job?.state === "pending" || b?.job?.state === "running";
+/** 删除、修改：由列表和编辑页共用。提交以后要批准的就地弹框。 */
+export function useBotDelete(setInfo: (r: CrewInfo) => void) {
+  const t = useT();
+  const nav = useNavigate();
+  const hosts = useStore((s) => s.hosts);
+  return async (b: BotCard, done?: () => void) => {
+    const gone = !hosts.some((h) => h.name === b.host);
+    const never = !b.ready && b.job?.state === "denied";
+    if (!(await askConfirm(gone || never ? t("把 {name} 从列表里移走？", { name: b.name })
+      : t("删除 {name}？它的记忆、会话和技能会一起删掉，找不回来。你和它的聊天记录还留在这里。", { name: b.name }), { confirmLabel: gone || never ? t("移走") : t("删除"), danger: true }))) return;
+    try {
+      const r = await withVerify(() => api.deleteBot(b.host, b.profile, gone));
+      setInfo(await api.crew());
+      done?.();
+      if (r.requests.length) await afterSubmit(nav, r.requests, { stay: true });
+      else toast(t("已移走"));
+    } catch (e) { if (!(e instanceof VerifyCancelled)) fail(e); }
+  };
+}
+
+export function BotEditor({ id, crews, loading, info, setInfo, close }: { id: string; crews: Record<string, HostCrew>; loading: boolean; info: CrewInfo | null; setInfo: (r: CrewInfo) => void; close: () => void }) {
+  const t = useT();
+  const nav = useNavigate();
+  const owner = useStore((s) => s.boot?.user?.role === "owner");
+  const hosts = useStore((s) => s.hosts);
+  const bot = info?.bots.find((b) => botID(b) === id);
+  // 新建时先留在这一页看着它建好；made 是刚提交的那一个。
+  const [made, setMade] = useState("");
+  const making = info?.bots.find((b) => botID(b) === made);
+  const homes = useMemo(() => Object.entries(crews).flatMap(([host, c]) => c.hermes.map((container) => ({ host, container, online: !!hosts.find((h) => h.name === host)?.status.online })))
+    .sort((a, b) => Number(b.online) - Number(a.online)), [crews, hosts]);
+  const [home, setHome] = useState("");
+  const at = homes.find((h) => h.host + "/" + h.container === home) ?? homes[0];
+  const [name, setName] = useState("");
+  const [duty, setDuty] = useState("");
+  const [persona, setPersona] = useState("");
+  const [face, setFace] = useState(() => randomFace());
+  const [tune, setTune] = useState<ChatTune>({});
+  const [busy, setBusy] = useState(false);
+  const fill = (b: BotCard) => { setName(b.name); setDuty(b.duty ?? ""); setPersona(b.persona ?? ""); setFace(b.face); setTune({ model: b.model, effort: b.effort, provider: b.provider }); };
+  useEffect(() => { if (bot) fill(bot); }, [bot?.host, bot?.profile, bot?.at]); // eslint-disable-line react-hooks/exhaustive-deps
+  const removeBot = useBotDelete(setInfo);
+  const chat = (b: BotCard) => nav("/agents?bot=" + encodeURIComponent(botID(b)), { replace: true });
+  useEffect(() => { if (making?.ready) chat(making); }, [making?.ready]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const save = async () => {
+    setBusy(true);
+    const body = { name: name.trim(), duty: duty.trim(), persona: persona.trim(), face, ...tune };
+    const old = bot ?? making;
+    try {
+      const r = await withVerify(() => (old ? api.updateBot(old.host, old.profile, body) : api.createBot({ host: at!.host, container: at!.container, ...body })));
+      const fresh = !old?.ready;
+      if (fresh && r.bot) setMade(botID(r.bot));
+      setInfo(await api.crew());
+      await afterSubmit(nav, r.requests, { stay: true });
+      if (!fresh) { toast(t("已保存")); close(); }
+    } catch (e) { if (!(e instanceof VerifyCancelled)) fail(e); } finally { setBusy(false); }
+  };
+
+  const back = <button className="btn ghost sm bot-back" onClick={close}><ArrowLeft />{t("返回")}</button>;
+  if (!owner) return <div className="bot-none"><span className="muted">{t("只有所有者能新建智能体。")}</span>{back}</div>;
+  if (id && !bot) return <div className="bot-none"><span className="muted">{info ? t("没有这个智能体，可能已经删掉了。") : t("加载中…")}</span>{info && back}</div>;
+  if (!id && !at && !made) {
+    return (
+      <div className="bot-none">
+        <BotFace face={face} size={96} live follow />
+        <b>{loading ? t("正在看哪台主机上有 Hermes…") : t("先装一个 Hermes")}</b>
+        {!loading && <span className="muted">{t("智能体住在容器版的 Hermes 里。现在还没有哪台主机装了它。")}</span>}
+        {!loading && <div className="row" style={{ gap: 8 }}>{back}<Link className="btn primary" to="/apps"><AgentFace id="hermes" size="xs" />{t("去应用里安装")}</Link></div>}
+      </div>
+    );
+  }
+  const job = (making ?? bot)?.job;
+  if (making && (botJobOpen(making) || making.ready)) return <Making b={making} />;
+
+  const [shape, color] = parseFace(face);
+  const host = bot ?? at;
+  const failed = job && !botJobOpen(making ?? bot) ? job : undefined;
+  return (
+    <div className="bot-ed">
+      <div className="bot-ed-head">{back}<h2>{bot ? t("设定 {name}", { name: bot.name }) : t("新建智能体")}</h2></div>
+      <aside className="card bot-look">
+        <div className="bot-stage"><BotFace face={face} size={116} live follow /></div>
+        <b className="bot-look-name">{name.trim() || t("还没起名字")}</b>
+        <div className="bot-shapes" role="radiogroup" aria-label={t("形状")}>
+          {faceShapes.map((s, i) => <button key={s} type="button" role="radio" aria-checked={s === shape} aria-label={t("形状") + " " + (i + 1)} className={"bf-hover" + (s === shape ? " on" : "")} onClick={() => setFace(s + "." + color)}><BotFace face={s + "." + color} size={34} /></button>)}
+        </div>
+        <div className="bot-colors" role="radiogroup" aria-label={t("颜色")}>
+          {faceColors.map((c, i) => <button key={c} type="button" role="radio" aria-checked={c === color} aria-label={t("颜色") + " " + (i + 1)} className={c === color ? "on" : ""} onClick={() => setFace(shape + "." + c)}><i style={{ background: faceColor("." + c) }} /></button>)}
+        </div>
+        <button type="button" className="btn ghost sm bot-dice" onClick={() => setFace(randomFace(face))}><Dices />{t("随机换一个")}</button>
+      </aside>
+      <div className="card bot-form">
+        {failed && (
+          <div className="note warn"><TriangleAlert /><span>{failed.state === "denied"
+            ? t(failed.op === "create" ? "上次没有批准，还没建。改好再点一次就行。" : "上次的修改没有批准，还没写进 Hermes。")
+            : <>{t(failed.op === "create" ? "上次没建成。改好再点一次会接着做完。" : failed.op === "delete" ? "上次没删掉。" : "上次的修改没写进 Hermes，再存一次试试。")}{failed.error && <span className="bot-err">{ts(failed.error)}</span>}</>}</span></div>
+        )}
+        <div className="field">
+          <label htmlFor="bot-name">{t("名字")}</label>
+          <input id="bot-name" className="input" value={name} maxLength={40} autoFocus={!bot && matchMedia("(pointer: fine)").matches} onChange={(e) => setName(e.target.value)} placeholder={t("你怎么叫它")} autoComplete="off" />
+        </div>
+        <div className="field">
+          <label htmlFor="bot-duty">{t("一句话介绍")}<Opt /></label>
+          <input id="bot-duty" className="input" value={duty} maxLength={300} onChange={(e) => setDuty(e.target.value)} placeholder={t("它负责什么")} autoComplete="off" />
+          <span className="hint">{t("主 Agent 靠这句话决定把事情交给谁。")}</span>
+        </div>
+        <div className="field">
+          <div className="bot-label"><label htmlFor="bot-persona">{t("设定")}<Opt /></label>
+            {!persona.trim() && <button type="button" className="btn ghost sm" onClick={() => setPersona(t("性格和语气：\n\n负责什么：\n\n不做什么：\n\n资料从哪里来：\n\n哪些事先问我："))}><ListPlus />{t("用提纲写")}</button>}
+          </div>
+          <textarea id="bot-persona" className="textarea" rows={9} maxLength={4000} value={persona} onChange={(e) => setPersona(e.target.value)}
+            placeholder={t("它是什么性格、管哪些事、资料从哪里来、哪些事要先问你，都由你定。\n先空着也行：建好以后直接告诉它，它会记住。")} />
+        </div>
+        <div className={"bot-more" + (homes.length > 1 && !bot ? " two" : "")}>
+          {host && <div className="field">
+            <label>{t("模型和思考强度")}</label>
+            <div className="bot-tune"><TunePicker who={[{ host: host.host, kind: "hermes", container: host.container ?? "" }]} value={tune} onChange={setTune} /></div>
+            <span className="hint">{t("不选就和 Hermes 用一样的。登录和 API Key 也用 Hermes 的。")}</span>
+          </div>}
+          {homes.length > 1 && !bot && <div className="field">
+            <label>{t("放在哪个 Hermes 里")}</label>
+            <Select value={at!.host + "/" + at!.container} onChange={setHome} options={homes.map((h) => ({ value: h.host + "/" + h.container, label: h.host + (homes.filter((x) => x.host === h.host).length > 1 ? " · " + h.container : "") + (h.online ? "" : " · " + t("离线")) }))} />
+          </div>}
+        </div>
+        <div className="bot-foot">
+          {bot && <button className="btn ghost danger" disabled={busy || botJobOpen(bot)} onClick={() => removeBot(bot, close)}><Trash2 />{t("删除")}</button>}
+          <span className="grow" />
+          <button className="btn" onClick={close}>{t("取消")}</button>
+          <button className="btn primary" disabled={busy || !name.trim() || botJobOpen(bot)} onClick={save}>{busy ? <LoaderCircle className="spin" /> : <Check />}{bot?.ready ? t("保存") : t("新建@@智能体")}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Opt() {
+  const t = useT();
+  return <span className="muted" style={{ fontWeight: 400 }}> · {t("可以不填")}</span>;
+}
+
+/** 正在建：一般十几秒。要批准的给按钮。 */
+function Making({ b }: { b: BotCard }) {
+  const t = useT();
+  const req = useStore((s) => s.requests.find((r) => r.id === b.job?.request));
+  const wait = b.job?.state === "pending" && req?.state !== "running";
+  return (
+    <div className="bot-none">
+      <BotFace face={b.face} size={104} live mood={wait ? "idle" : b.ready ? "happy" : "busy"} />
+      <b>{wait ? t("等你批准@@会话") : b.ready ? t("{name} 建好了", { name: b.name }) : t("正在建 {name}", { name: b.name })}</b>
+      <span className="muted">{wait ? t("新建是一条普通请求，批准以后开始。") : t("一般十几秒。建好以后直接带你去和它聊。")}</span>
+      {wait ? req && canApproveHere(req) ? <button className="btn primary" onClick={() => approveHere(req, { quiet: true })}><Check />{t("批准@@按钮")}</button> : <Link className="btn primary" to={"/requests/" + b.job!.request}>{t("去批准")}</Link>
+        : <span className="bot-bar"><i /></span>}
+    </div>
+  );
+}

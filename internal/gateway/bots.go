@@ -1,0 +1,423 @@
+package gateway
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/tsienwan/hostower/internal/apps"
+	"github.com/tsienwan/hostower/internal/kernel"
+	"github.com/tsienwan/hostower/internal/snippet"
+)
+
+// 智能体：在一个 Hermes 里分出来的几个“人”，各有自己的身份设定、记忆、会话和技能（Hermes 叫 profile）。
+//   - 一个智能体就是一张带 Profile 的助手卡片（crew.go），只有所有者能在网页上当场验证后新建、修改、删除，每次写审计。
+//     叫什么、是什么性格、管哪些事、哪些事要先问，全由所有者自己写，这里不预设任何智能体。
+//   - 新建、修改、删除都是普通的命令请求，照常走 Submit*、判级和审批；命令只在 Hermes 的容器里动它自己的目录。
+//     删除会连记忆、会话和技能一起删，按高危（L2）批准。请求做完了卡片才算数（botSettle）。
+//   - 只支持容器版的 Hermes：直接装在主机上的那种碰得到主机上的文件，每说一句话都是高危请求。
+//   - 登录和 API Key 用的是它所在的 Hermes 的。Hostower 的 MCP 令牌不给它：那是给 Hermes 本身的，带着主 Agent 的权限。
+
+const (
+	botMaxPersona = 4000
+	botPrefix     = "bot"
+)
+
+var (
+	profileRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,39}$`)
+	// botFaceRe 是头像：形状.颜色。具体有哪些由页面定，这里只管写法。
+	botFaceRe = regexp.MustCompile(`^[a-z]{1,12}\.[a-z]{1,12}$`)
+	slugRe    = regexp.MustCompile(`[a-z0-9]+`)
+)
+
+// botCard 是卡片上只有智能体才有的几项。
+type botCard struct {
+	Face string `json:"face,omitempty"`
+	// Persona 是所有者写的设定：性格、分工、资料来源、哪些事先问。写进它自己的 SOUL.md。
+	Persona string `json:"persona,omitempty"`
+	// 单独给它选的模型和思考强度；空表示和 Hermes 一样。
+	agentTune
+	// Ready 表示已经在 Hermes 里建好，可以聊天、可以派任务。
+	Ready bool    `json:"ready,omitempty"`
+	Job   *botJob `json:"job,omitempty"`
+}
+
+// botJob 是正在进行的、或者没做成的一次新建、修改、删除。
+type botJob struct {
+	Op      string `json:"op"` // create、update、delete
+	Request string `json:"request"`
+	// State：pending 等批准、running 正在做、denied 没有批准、failed 没做成。
+	State string `json:"state,omitempty"`
+	Error string `json:"error,omitempty"`
+}
+
+func (j *botJob) open() bool { return j != nil && j.State != "denied" && j.State != "failed" }
+
+// peer 是和这张卡片上的助手说话时用的。
+func (c *agentCard) peer() chatPeer {
+	p := chatPeer{Host: c.Host, Kind: c.Kind, Container: c.Container, Profile: c.Profile}
+	if c.Profile != "" {
+		p.Name, p.Face, p.own = c.Name, c.Face, c.agentTune
+	} else if p.Container == "" {
+		p.Dir = c.Dir
+	}
+	return p
+}
+
+// botSettle 按请求的结果更新卡片。body 是刚读出来的原文：写回时原文没变才写，免得盖掉别处刚存的。
+// 返回真表示智能体已经删完，卡片也没有了。
+func (s *Server) botSettle(c *agentCard, body string) (gone bool) {
+	j := c.Job
+	if !j.open() {
+		return false
+	}
+	req, err := s.chatRequest(j.Request)
+	if err == nil && (req.State == kernel.StatePending || req.State == kernel.StateRunning) {
+		j.State = string(req.State)
+		return false
+	}
+	var t *kernel.Target
+	if err == nil && len(req.Targets) > 0 {
+		t = req.Targets[0]
+	}
+	switch {
+	case t != nil && t.State == "ok":
+		if j.Op == "delete" {
+			s.DB.Exec(`DELETE FROM agent_cards WHERE host = ? AND kind = ? AND profile = ? AND body = ?`, c.Host, c.Kind, c.Profile, body)
+			return true
+		}
+		c.Ready, c.Job = true, nil
+	case t != nil && t.StartedAt == nil: // 拒绝、过期、没开始就取消了：什么都没动过
+		switch {
+		case j.Op != "delete":
+			j.State = "denied"
+		case c.Ready:
+			c.Job = nil
+		default: // 要删的是一个没建成的：还是没建成
+			c.Job = &botJob{Op: "create", Request: j.Request, State: "failed"}
+		}
+	default:
+		j.State, j.Error = "failed", "没有做完就中断了"
+		if t != nil {
+			if out := strings.TrimSpace(ansiRe.ReplaceAllString(t.Output, "")); out != "" {
+				j.Error = strings.TrimPrefix(lastLines(out, 3), "hostower: ")
+			} else if t.Error != "" {
+				j.Error = t.Error
+			}
+		}
+	}
+	if b, err := json.Marshal(c); err == nil {
+		s.DB.Exec(`UPDATE agent_cards SET body = ? WHERE host = ? AND kind = ? AND profile = ? AND body = ?`, string(b), c.Host, c.Kind, c.Profile, body)
+	}
+	return false
+}
+
+// newProfile 给智能体起一个 Hermes 里用的编号：名字里有英文就带上，后面加一段随机的，不会和已有的重名。
+func newProfile(name string) string {
+	slug := strings.Join(slugRe.FindAllString(strings.ToLower(name), -1), "-")
+	if len(slug) > 24 {
+		slug = strings.Trim(slug[:24], "-")
+	}
+	if len(slug) < 2 {
+		slug = botPrefix
+	}
+	b := make([]byte, 3)
+	rand.Read(b)
+	return slug + "-" + hex.EncodeToString(b)
+}
+
+// ---------- 命令 ----------
+
+// 在容器里运行的几段脚本，$1 是智能体的编号；它的目录是 /opt/data/profiles/<编号>。
+const (
+	// botSoul 写设定。先看目录在不在：不在就是没建成，或者在别处删掉了。
+	botSoul = `umask 077; d="/opt/data/profiles/$1"; [ -d "$d" ] || { echo "hostower: Hermes 里没有这个智能体，可能在别处删掉了"; exit 4; }; printf "%s\n" "$2" > "$d/SOUL.md"`
+	// botEnv 把 Hermes 自己的 API Key 带给它的各个智能体（同名的换掉，它们自己另加的不动），再写上接口密钥：
+	// 智能体的接口认的是它自己 .env 里的这一项，写成和 Hermes 一样，接着 Hermes 的应用就能直接和它说话。
+	// Hermes 用的是它 .env 里的那个，没写才用容器的环境变量。
+	botEnv = `umask 077; s=/opt/data/.env; [ -r "$s" ] || s=/dev/null; l=$(grep "^API_SERVER_KEY=." "$s" | tail -n 1); [ -n "$l" ] || [ -z "$API_SERVER_KEY" ] || l="API_SERVER_KEY='$API_SERVER_KEY'"; for p in "$@"; do e="/opt/data/profiles/$p/.env"; [ -d "${e%/*}" ] || continue; touch "$e"; ` +
+		`{ awk 'FILENAME == ARGV[1] { if (/^[A-Z0-9_]+_(API_KEY|BASE_URL)=/) { n = substr($0, 1, index($0, "=") - 1); k[n] = 1; s = s $0 "\n" } next } ` +
+		`{ n = substr($0, 1, index($0, "=") - 1) } !(n in k) && n != "API_SERVER_KEY"; END { printf "%s", s }' "$s" "$e"; ` +
+		`[ -z "$l" ] || printf "%s\n" "$l"; } > "$e.hostower" && mv -f "$e.hostower" "$e" || exit 1; done`
+	// botClean 去掉从 Hermes 那里带过来的 Hostower 令牌。
+	botClean = `umask 077; e="/opt/data/profiles/$1/.env"; [ ! -e "$e" ] || { grep -v "^` + apps.MCPEnv + `=" "$e" > "$e.hostower"; mv -f "$e.hostower" "$e"; }`
+	// botModel 按 Hermes 现在的模型设置写一份给智能体，$2、$3 是单独给它选的供应商和模型，$4 是思考强度。
+	// 换了供应商就不带原来那一家的接口地址。
+	botModel = `m=$(hermes config get model --json | python3 -c '` +
+		"import json, sys\nm = json.load(sys.stdin)\nm = m if isinstance(m, dict) else {\"default\": m}\np, d = sys.argv[1:3]\nif d:\n    if p and p != m.get(\"provider\"):\n        m = {\"provider\": p}\n    m[\"default\"] = d\nprint(json.dumps(m))" +
+		`' "$2" "$3") && hermes -p "$1" config set --force model "$m" >/dev/null || exit 1; ` +
+		`e="$4"; [ -n "$e" ] || e=$(hermes config get agent.reasoning_effort 2>/dev/null); [ -z "$e" ] || hermes -p "$1" config set agent.reasoning_effort "$e" >/dev/null 2>&1`
+)
+
+// botCommand 渲染新建、修改、删除一个智能体的命令。都可以重复执行：上次做到一半的，再来一次就接着做完。
+func botCommand(op string, c *agentCard) (string, error) {
+	if c.Kind != "hermes" || !profileRe.MatchString(c.Profile) || !apps.InstanceRe.MatchString(c.Container) {
+		return "", errors.New("智能体的编号不对")
+	}
+	if _, err := c.flags(agentSpecs["hermes"]); err != nil {
+		return "", err
+	}
+	exec := "docker exec -u " + agentContainerUser["hermes"] + " " + c.Container + " "
+	sh := func(script string, args ...string) string {
+		out := exec + "sh -c " + snippet.Quote(script) + " sh"
+		for _, a := range args {
+			out += " " + snippet.Quote(a)
+		}
+		return out + " </dev/null"
+	}
+	fail := func(what string) string { return " || { echo 'hostower: " + what + "'; exit 1; }; " }
+	check := containerUp(c.Container)
+	p := c.Profile
+	if op == "delete" {
+		return check + "if " + exec + "test ! -d /opt/data/profiles/" + p + "; then echo 'hostower: Hermes 里已经没有这个智能体'; exit 0; fi; " +
+			exec + "hermes profile delete " + p + " --yes </dev/null" + fail("没有删掉") + "echo 'hostower: 已删除'", nil
+	}
+	soul := sh(botSoul, p, c.soul()) + " || exit 1; "
+	env := sh(botEnv, p) + fail("改不了智能体的 .env")
+	model := sh(botModel, p, c.Provider, c.Model, c.Effort) + fail("写入模型设置失败")
+	if op == "update" {
+		return check + soul + env + model + "echo 'hostower: 已保存'", nil
+	}
+	desc := c.Duty
+	if desc == "" {
+		desc = c.Name
+	}
+	cmd := check + "if " + exec + "test ! -d /opt/data/profiles/" + p + "; then out=$(" + exec + "hermes profile create " + p + " --clone-from default --no-alias --description " +
+		snippet.Quote(desc) + ` 2>&1 </dev/null) || { printf '%s\n' "$out" | tail -n 4; echo 'hostower: Hermes 没有建成智能体'; exit 1; }; fi; ` +
+		sh(botClean, p) + fail("改不了智能体的 .env") +
+		exec + "hermes -p " + p + " config unset mcp_servers." + apps.MCPServerName + " >/dev/null 2>&1 </dev/null; " +
+		soul + env
+	if c.Model != "" || c.Effort != "" {
+		cmd += model
+	}
+	return cmd + "echo 'hostower: 已建好'", nil
+}
+
+// soul 是写进 SOUL.md 的内容：它是谁、做什么，再加上所有者写的设定。
+func (c *agentCard) soul() string {
+	out := "你叫「" + c.Name + "」。"
+	if c.Duty != "" {
+		out += "你负责：" + c.Duty
+	}
+	if c.Persona != "" {
+		out += "\n\n" + c.Persona
+	}
+	return out
+}
+
+// botSync 是改了 Hermes 的设置以后，接着让它的智能体也跟上的命令：换了 API Key、接口密钥都要带过去，没单独选模型的也换成新模型。
+// 这个 Hermes 里没有智能体时是空的。
+func (s *Server) botSync(host, container string, model bool) string {
+	cards, err := s.crewCards()
+	if err != nil {
+		return ""
+	}
+	var all, follow string
+	for _, c := range cards {
+		if c.Host != host || c.Container != container || c.Profile == "" || !c.Ready {
+			continue
+		}
+		all += " " + c.Profile
+		if c.Model == "" {
+			follow += " " + c.Profile
+		}
+	}
+	if all == "" {
+		return ""
+	}
+	exec := "docker exec -u " + agentContainerUser["hermes"] + " " + container + " "
+	cmd := "\nc=$?; [ $c -eq 0 ] || exit $c; " + exec + "sh -c " + snippet.Quote(botEnv) + " sh" + all + " </dev/null"
+	if model && follow != "" {
+		cmd += " && " + exec + "sh -c " + snippet.Quote(`m=$(hermes config get model --json) || exit 1; for p in "$@"; do [ ! -d "/opt/data/profiles/$p" ] || hermes -p "$p" config set --force model "$m" >/dev/null || exit 1; done`) + " sh" + follow + " </dev/null"
+	}
+	return cmd + " || { echo 'hostower: 设置已经生效，但没能带给它的智能体：到“Agent 协作”里打开智能体再存一次'; exit 1; }"
+}
+
+// ---------- 接口 ----------
+
+type botBody struct {
+	Host      string `json:"host"`
+	Container string `json:"container"`
+	Name      string `json:"name"`
+	Duty      string `json:"duty"`
+	Persona   string `json:"persona"`
+	Face      string `json:"face"`
+	agentTune
+}
+
+// apply 核对填的内容，写到卡片上。
+func (in *botBody) apply(c *agentCard) error {
+	in.Name, in.Duty, in.Persona = strings.TrimSpace(in.Name), strings.Join(strings.Fields(in.Duty), " "), strings.TrimSpace(strings.ReplaceAll(in.Persona, "\r\n", "\n"))
+	switch {
+	case in.Name == "" || !validCardText(in.Name, crewMaxName) || strings.ContainsAny(in.Name, "\n\t"):
+		return errors.New("名字不能为空，最长 " + strconv.Itoa(crewMaxName) + " 个字")
+	case !validCardText(in.Duty, crewMaxDuty):
+		return errors.New("介绍最长 " + strconv.Itoa(crewMaxDuty) + " 个字")
+	case !validCardText(in.Persona, botMaxPersona):
+		return errors.New("设定最长 " + strconv.Itoa(botMaxPersona) + " 个字")
+	case !botFaceRe.MatchString(in.Face):
+		return errors.New("头像不对")
+	}
+	if in.Model == "" {
+		in.Provider = ""
+	}
+	if _, err := in.flags(agentSpecs["hermes"]); err != nil {
+		return err
+	}
+	c.Name, c.Duty, c.Persona, c.Face, c.agentTune = in.Name, in.Duty, in.Persona, in.Face, in.agentTune
+	return nil
+}
+
+// detail 是写进审计的内容：设定可能很长，只记开头。
+func (c *agentCard) detail() map[string]any {
+	return map[string]any{"host": c.Host, "container": c.Container, "profile": c.Profile, "name": c.Name, "duty": c.Duty,
+		"persona": clipText(c.Persona, 300), "model": c.Model, "effort": c.Effort}
+}
+
+// botSubmit 提交一次新建、修改或删除，把请求记到卡片上。
+func (s *Server) botSubmit(w http.ResponseWriter, r *http.Request, op string, c *agentCard) {
+	cmd, err := botCommand(op, c)
+	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	verb := map[string]string{"create": "新建智能体 ", "update": "修改智能体 ", "delete": "删除智能体 "}[op]
+	msg := verb + c.Name + "（" + c.Host + " 上的 " + c.Container + "）"
+	if !s.mustAudit(w, r, "agents.bot", msg, c.detail()) {
+		return
+	}
+	intent := func(int) string { return verb + c.Name }
+	reqs, err := s.submitPlanned(r.Context(), actor(sessionOf(r)), []plannedTarget{{host: c.Host, command: cmd}}, kernel.Strategy{}, intent, "agent-bot:"+op)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	c.V, c.By, c.At = 1, sessionOf(r).User.Name, time.Now().UTC()
+	c.Job = &botJob{Op: op, Request: reqs[0].ID, State: string(kernel.StatePending)}
+	if err := s.cardSave(*c); err != nil {
+		s.Log.Error("保存智能体失败", "err", err)
+		writeErr(w, 500, "保存智能体失败")
+		return
+	}
+	s.botChanged()
+	writeJSON(w, 200, map[string]any{"bot": c, "requests": reqs})
+}
+
+func (s *Server) botChanged() {
+	s.Kernel.Publish(kernel.Event{Type: "system", Data: map[string]any{"crew": true}})
+}
+
+// botCreate 新建一个智能体。
+func (s *Server) botCreate(w http.ResponseWriter, r *http.Request) {
+	if !ownerOnly(w, r) || !s.requireVerified(w, r) {
+		return
+	}
+	var in botBody
+	if !readJSON(w, r, &in) {
+		return
+	}
+	if _, ok := s.Kernel.Inventory().Host(in.Host); !ok {
+		writeErr(w, 400, "主机 "+in.Host+" 不存在")
+		return
+	}
+	if !apps.InstanceRe.MatchString(in.Container) {
+		writeErr(w, 400, "容器实例名不对")
+		return
+	}
+	c := agentCard{Host: in.Host, Kind: "hermes", Role: "general", Container: in.Container}
+	if err := in.apply(&c); err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	if s.cardsFull() {
+		writeErr(w, 400, "助手卡片最多 "+strconv.Itoa(crewMaxCards)+" 张")
+		return
+	}
+	c.Profile = newProfile(c.Name)
+	s.botSubmit(w, r, "create", &c)
+}
+
+// botOf 取地址里说的那个智能体；没有时已经写好回应，返回 nil。
+func (s *Server) botOf(w http.ResponseWriter, r *http.Request) *agentCard {
+	c, err := s.crewCard(r.PathValue("host"), "hermes", r.PathValue("profile"))
+	switch {
+	case err != nil:
+		writeErr(w, 500, "读取助手卡片失败")
+	case c == nil || c.Profile == "":
+		writeErr(w, 404, "没有这个智能体")
+	case c.Job.open():
+		writeErr(w, 409, "上一次的改动还没做完，等它结束再改")
+	default:
+		return c
+	}
+	return nil
+}
+
+// botUpdate 修改一个智能体；还没建成的就按新的内容重建。只换头像时不用动 Hermes。
+func (s *Server) botUpdate(w http.ResponseWriter, r *http.Request) {
+	if !ownerOnly(w, r) || !s.requireVerified(w, r) {
+		return
+	}
+	var in botBody
+	if !readJSON(w, r, &in) {
+		return
+	}
+	c := s.botOf(w, r)
+	if c == nil {
+		return
+	}
+	prev := *c
+	if err := in.apply(c); err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	if !c.Ready {
+		s.botSubmit(w, r, "create", c)
+		return
+	}
+	if c.Face != prev.Face && c.Name == prev.Name && c.Duty == prev.Duty && c.Persona == prev.Persona && c.agentTune == prev.agentTune && c.Job == nil {
+		if !s.mustAudit(w, r, "agents.bot", "换智能体 "+c.Name+" 的头像", map[string]any{"host": c.Host, "profile": c.Profile, "face": c.Face}) {
+			return
+		}
+		if err := s.cardSave(*c); err != nil {
+			writeErr(w, 500, "保存智能体失败")
+			return
+		}
+		s.botChanged()
+		writeJSON(w, 200, map[string]any{"bot": c, "requests": []any{}})
+		return
+	}
+	s.botSubmit(w, r, "update", c)
+}
+
+// botDelete 删除一个智能体，连同它的记忆、会话和技能。keep=1 只从面板的列表里移走，不动 Hermes：
+// 容器已经卸载、主机已经没有了时用。从没建成过的也直接移走。
+func (s *Server) botDelete(w http.ResponseWriter, r *http.Request) {
+	if !ownerOnly(w, r) || !s.requireVerified(w, r) {
+		return
+	}
+	c := s.botOf(w, r)
+	if c == nil {
+		return
+	}
+	never := !c.Ready && c.Job != nil && c.Job.State == "denied"
+	if r.URL.Query().Get("keep") != "1" && !never {
+		s.botSubmit(w, r, "delete", c)
+		return
+	}
+	if !s.mustAudit(w, r, "agents.bot", "从列表里移走智能体 "+c.Name+"（"+c.Host+"，没有动 Hermes）", c.detail()) {
+		return
+	}
+	if err := s.cardDelete(c.Host, c.Kind, c.Profile); err != nil {
+		writeErr(w, 500, "移走智能体失败")
+		return
+	}
+	s.botChanged()
+	writeJSON(w, 200, map[string]any{"bot": nil, "requests": []any{}})
+}

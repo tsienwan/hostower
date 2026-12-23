@@ -463,6 +463,8 @@ func (s *Sim) canned(h inventory.Host, sh *simHost, command string) ([]string, i
 		}
 		sort.Strings(out)
 		return out, 0
+	case simBotCommand(cmd) != nil:
+		return simBotCommand(cmd), 0
 	case simAgentModels(cmd) != nil:
 		return simAgentModels(cmd), 0
 	case simAgentRun(cmd) && (strings.Contains(cmd, `PATH="$HOME/.local/bin:$PATH" `) || strings.Contains(cmd, "docker exec ")):
@@ -931,7 +933,7 @@ func simAgentRun(cmd string) bool {
 			return true
 		}
 	}
-	return false
+	return simBotChatRe.MatchString(cmd)
 }
 
 // simAgentAnswer 是模拟助手的一次回答：输出的样子和真的一样，带着思考和用工具的过程。
@@ -949,6 +951,9 @@ func simAgentAnswer(host, cmd string, seed float64, files map[string][]byte) []s
 	out := simAskFiles(ask, files)
 	switch {
 	case out != nil:
+	case simBotChatRe.MatchString(cmd):
+		_, _, a := simBotAnswer(zh)
+		out = []string{a}
 	case strings.Contains(cmd, "任务原文：") && zh:
 		out = []string{
 			"**一致的地方**：nginx 配置语法都正确，最近的系统日志里没有新的错误。",
@@ -1041,10 +1046,16 @@ func simAgentEvents(cmd string, zh bool, answer string) []string {
 		ev = append(append(ev, sh("2", run, runOut)...), sh("3", "sed -n 1,40p "+conf, confOut)...)
 		ev = append(append(ev, item("completed", m{"id": "4", "type": "reasoning", "text": think2})), sh("5", "grep -rcE '"+find+"' /var/log/nginx /var/log/syslog", findOut)...)
 		return append(ev, item("completed", m{"id": "6", "type": "agent_message", "text": answer}), j(m{"type": "turn.completed"}))
-	case strings.Contains(cmd, " hermes chat "):
+	case strings.Contains(cmd, " hermes chat ") || simBotChatRe.MatchString(cmd):
 		use := func(id, name string, in m, out string, ms int) []string {
 			return []string{j(m{"type": "tool_use", "name": name, "tool_call_id": id, "input": in}),
 				j(m{"type": "tool_result", "name": name, "tool_call_id": id, "output": j(m{"output": out}), "duration_ms": ms, "is_error": false})}
+		}
+		if simBotChatRe.MatchString(cmd) {
+			note, think, _ := simBotAnswer(zh)
+			ev := append([]string{j(m{"type": "system", "subtype": "init"}), j(m{"type": "text", "text": note})},
+				use("a", "web_search", m{"query": say("本周 热门话题 生活", "trending lifestyle topics this week")}, say("早餐、收纳、周末短途", "breakfast, storage, weekend trips"), 1860)...)
+			return append(ev, j(m{"type": "result", "exit_code": 0, "text": answer}), "session_id: 20260110_093000_1a2b3c", j(m{"type": "reasoning", "ids": []string{"a"}, "text": think}))
 		}
 		ev := []string{j(m{"type": "system", "subtype": "init"}), j(m{"type": "text", "text": note})}
 		ev = append(append(ev, use("a", "terminal", m{"command": run}, runOut, 320)...), use("b", "read_file", m{"path": conf}, confOut, 90)...)
@@ -1082,6 +1093,9 @@ func simAgentEvents(cmd string, zh bool, answer string) []string {
 func simLineDelay(command, line string) time.Duration {
 	if simAgentRun(command) {
 		return simAgentDelay
+	}
+	if simBotCommand(command) != nil {
+		return simBotDelay
 	}
 	return time.Duration(40+len(line)%120) * time.Millisecond
 }

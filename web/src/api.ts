@@ -99,14 +99,22 @@ export interface AgentTierChange { agent: string; host?: string; tier: Tier | ""
 export type CrewRole = "general" | "dev" | "review" | "qa";
 /** container 非空表示容器版（这台主机上的实例名）：任务在容器里运行，不用工作目录。 */
 export interface AgentCard { host: string; kind: string; name: string; duty?: string; role: CrewRole; dir: string; container?: string; notes?: string; by?: string; at?: string }
-export interface CrewDispatch { id: string; main: string; host: string; kind: string; card: string; task: string; write: boolean; requestId: string; at: string; state?: ReqState; level?: Level; policy?: boolean }
-export interface CrewInfo { cards: AgentCard[]; main: { name: string; host?: string; kind?: string; by: string; at: string } | null; tokens: string[]; dispatches: CrewDispatch[]; limits: { active: number; perHour: number } }
+export interface CrewDispatch { id: string; main: string; host: string; kind: string; card: string; task: string; write: boolean; requestId: string; at: string; state?: ReqState; level?: Level; policy?: boolean; profile?: string }
+/** 智能体：住在一个容器版 Hermes 里，有自己的设定、记忆和会话（见 internal/gateway/bots.go）。profile 是它在 Hermes 里的编号；
+ * job 是正在进行的、或者没做成的一次新建、修改、删除；ready 是已经建好、能聊天。 */
+export interface BotCard extends AgentCard, ChatTune {
+  profile: string; container: string; face: string; persona?: string; ready?: boolean;
+  job?: { op: "create" | "update" | "delete"; request: string; state: "pending" | "running" | "denied" | "failed"; error?: string };
+}
+export interface BotBody extends ChatTune { name: string; duty: string; persona: string; face: string }
+export interface CrewInfo { cards: AgentCard[]; bots: BotCard[]; main: { name: string; host?: string; kind?: string; by: string; at: string } | null; tokens: string[]; dispatches: CrewDispatch[]; limits: { active: number; perHour: number } }
 export interface TierInfo { default: TierSetting; hosts: (HostTier & { name: string })[]; agentAuto: { on: boolean; by?: string; at?: string }; agents: AgentTierRow[] }
 
 /** 和助手的会话（见 internal/gateway/agentchat.go）。 */
-export interface ChatPeer { host: string; kind: string; dir?: string; container?: string }
-/** state：等批准 pending、在跑 running，结束后是 ok / failed / error / skipped，或者请求自己的结果；lost 是找不到记录了。 */
-export interface ChatReply { host: string; kind: string; request: string; state: string; text?: string; start?: string; end?: string; files?: string[]; think?: boolean; tools?: number }
+/** 智能体带 profile、名字和头像；其他助手没有。 */
+export interface ChatPeer { host: string; kind: string; dir?: string; container?: string; profile?: string; name?: string; face?: string }
+/** state：等批准 pending、在跑 running，结束后是 ok / failed / error / skipped，或者请求自己的结果；lost 是找不到记录了。name、face 由页面按智能体补上。 */
+export interface ChatReply { host: string; kind: string; profile?: string; name?: string; face?: string; request: string; state: string; text?: string; start?: string; end?: string; files?: string[]; think?: boolean; tools?: number }
 /** 助手做的一步。act 是归好类的动作（run、read、edit…），认不出的没有，显示 tool（它自己的名字）。 */
 export interface AgentStep { kind: "think" | "say" | "tool"; text?: string; act?: string; tool?: string; title?: string; args?: string; output?: string; ms?: number; state?: "running" | "failed" }
 export interface AgentRun { kind: string; answer: string; steps: AgentStep[]; tools: number; think: boolean; cut?: boolean }
@@ -369,6 +377,10 @@ export const api = {
   crew: () => call<CrewInfo>("GET", "/crew"),
   saveCrewCard: (c: AgentCard) => call<CrewInfo>("PUT", "/crew/cards", c),
   deleteCrewCard: (host: string, kind: string) => call<CrewInfo>("DELETE", `/crew/cards/${encodeURIComponent(host)}/${encodeURIComponent(kind)}`),
+  createBot: (b: BotBody & { host: string; container: string }) => call<{ bot: BotCard; requests: Req[] }>("POST", "/crew/bots", b),
+  updateBot: (host: string, profile: string, b: BotBody) => call<{ bot: BotCard; requests: Req[] }>("PUT", `/crew/bots/${encodeURIComponent(host)}/${encodeURIComponent(profile)}`, b),
+  /** keep：只从列表里移走，不动 Hermes（主机或容器已经没有了时用）。 */
+  deleteBot: (host: string, profile: string, keep = false) => call<{ requests: Req[] }>("DELETE", `/crew/bots/${encodeURIComponent(host)}/${encodeURIComponent(profile)}` + (keep ? "?keep=1" : "")),
   /** host、kind：它是哪台主机上的哪种助手；不在面板管理的主机上就不填。 */
   setCrewMain: (name: string, host = "", kind = "") => call<CrewInfo>("PUT", "/crew/main", { name, host, kind }),
   crewMemory: (host: string, kind: string) => call<{ home: string; files: string[] }>("GET", "/crew/memory" + q({ host, kind })),
@@ -412,10 +424,10 @@ export const api = {
   sendChat: (body: ChatSend) => call<{ chat: AgentChat; requests: Req[]; error?: string }>("POST", "/agents/chats", body),
   previewChat: (body: ChatSend) => call<Preview>("POST", "/agents/chats", { ...body, preview: true }),
   /** 会话里某条回复提到的图片或文档。 */
-  chatFileURL: (id: string, turn: number, r: { host: string; kind: string }, path: string) =>
-    "/api/v1/agents/chats/" + encodeURIComponent(id) + "/file" + q({ turn: String(turn), host: r.host, kind: r.kind, path }),
+  chatFileURL: (id: string, turn: number, r: { host: string; kind: string; profile?: string }, path: string) =>
+    "/api/v1/agents/chats/" + encodeURIComponent(id) + "/file" + q({ turn: String(turn), host: r.host, kind: r.kind, profile: r.profile, path }),
   /** 一个助手能用的模型和思考强度（上次读到的）；readAgentModels 提交读取的请求。 */
-  agentModels: (p: ChatPeer) => call<AgentModels>("GET", "/agents/models" + q({ host: p.host, kind: p.kind, container: p.container })),
+  agentModels: (p: ChatPeer) => call<AgentModels>("GET", "/agents/models" + q({ host: p.host, kind: p.kind, container: p.container, profile: p.profile })),
   readAgentModels: (peers: ChatPeer[]) => call<{ requests: Req[] }>("POST", "/agents/models", { peers }),
   deleteChat: (id: string) => call("DELETE", "/agents/chats/" + encodeURIComponent(id)),
   fileCollect: (query: string) => call<{ hosts: CollectHost[]; limit: number }>("GET", "/files/collect?" + query),
@@ -520,6 +532,7 @@ export const api = {
   appSSO: (b: { host: string; instance: string; config: SSOConfig; preview?: boolean }) => call<AppPlanResult>("POST", "/apps/sso", b),
   appAuto: () => call<AppAutoStatus>("GET", "/apps/autoupdate"),
   setAppAuto: (enabled: boolean) => call<AppAutoStatus>("PUT", "/apps/autoupdate", { enabled }),
+  setAppAutoOptions: (o: AppAutoOptions) => call<AppAutoStatus>("PUT", "/apps/autoupdate/options", o),
   checkAppAuto: () => call<AppAutoStatus>("POST", "/apps/autoupdate/check"),
   setAppAutoExec: (on: boolean) => call<AppAutoStatus>("PUT", "/apps/autoupdate/exec", { on }),
   /** 一种 AI 工具各个供应商现在的模型候选（公开的模型目录）；查不到时 providers 是空的。 */
@@ -532,7 +545,6 @@ export const api = {
   deleteRegistry: (name: string) => call("DELETE", "/registries" + q({ name })),
   notifyList: () => call<{ channels: NotifyChannel[]; status: Record<string, NotifyStatus>; events: NotifyEvent[]; defaults: string[]; available: boolean }>("GET", "/notify"),
   notifySave: (c: NotifyChannel, secret: NotifySecret) =>
-  setAppAutoOptions: (o: AppAutoOptions) => call<AppAutoStatus>("PUT", "/apps/autoupdate/options", o),
     c.id ? call<NotifyChannel>("PUT", `/notify/${c.id}`, { ...c, secret }) : call<NotifyChannel>("POST", "/notify", { ...c, secret }),
   notifyPushKey: () => call<{ key: string }>("GET", "/notify/webpush"),
   notifyDelete: (id: string) => call("DELETE", `/notify/${id}`),

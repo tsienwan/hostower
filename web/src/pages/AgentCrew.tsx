@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { BookOpen, Crown, FolderOpen, Pencil, Plus, Trash2, Users } from "lucide-react";
-import { api, type AgentCard, type CrewDispatch, type CrewInfo, type CrewRole } from "../api";
+import { api, type AgentCard, type BotCard, type CrewDispatch, type CrewInfo, type CrewRole } from "../api";
 import { fail, toast, useStore } from "../store";
 import { Modal, StateBadge, ago, stamp } from "../ui";
 import { Select } from "../controls";
@@ -12,6 +12,8 @@ import { askConfirm } from "../dialogs";
 import { VerifyCancelled, withVerify } from "../verify";
 import { useT } from "../i18n";
 import { AgentFace, agents, type AgentID } from "./agentmeta";
+import { BotFace, faceColor, type Mood } from "./BotFace";
+import { BotTeam } from "./BotTeam";
 import type { HostCrew } from "./Agents";
 
 const roles: { id: CrewRole; name: string; hint: string }[] = [
@@ -25,8 +27,21 @@ export const title = (kind: string) => agents.find((a) => a.id === kind)?.title 
 
 /** 一个能交任务的助手：主机上检测到的，加上登记过、现在没检测到的。
  * instance 是应用市场装的实例名（主 Agent 的令牌按它命名）；container 非空表示容器版，任务在这个容器里运行；
- * provider、model 是在面板上给它配的模型供应商和模型（自己登录的不知道）。 */
-export interface Slot { host: string; kind: AgentID; card?: AgentCard; seen: boolean; instance?: string; container?: string; provider?: string; model?: string }
+ * provider、model 是在面板上给它配的模型供应商和模型（自己登录的不知道）；profile、face 只有智能体才有。 */
+export interface Slot { host: string; kind: AgentID; card?: AgentCard; seen: boolean; instance?: string; container?: string; provider?: string; model?: string; profile?: string; face?: string }
+
+/** 一个助手的编号：主机/种类，智能体再加上它的编号。和服务端的 peerKey 一致。 */
+export const slotKey = (s: { host: string; kind: string; profile?: string }) => s.host + "/" + s.kind + (s.profile ? "/" + s.profile : "");
+
+/** 能聊天的智能体，按名字排。 */
+export const botSlots = (bots: BotCard[] | undefined): Slot[] => (bots ?? []).filter((b) => b.ready).sort((a, b) => a.name.localeCompare(b.name))
+  .map((b) => ({ host: b.host, kind: "hermes", profile: b.profile, face: b.face, container: b.container, card: b, seen: true, provider: b.provider, model: b.model }));
+
+/** 头像：智能体用它自己的，其他助手用官方图标。 */
+export function SlotFace({ s, size = "sm", mood }: { s: { kind: string; profile?: string; face?: string }; size?: "sm" | "xs"; mood?: Mood }) {
+  return s.profile ? <BotFace face={s.face} size={size === "sm" ? 28 : 18} live={!!mood} mood={mood} className="agent-face-bot" /> : <AgentFace id={s.kind as AgentID} size={size} />;
+}
+export const slotColor = (s: { kind: string; profile?: string; face?: string }) => (s.profile ? faceColor(s.face) : agents.find((a) => a.id === s.kind)?.color ?? "var(--primary)");
 
 /** 列出所有能交任务的助手：登记过的排前面，再按主机、种类。 */
 export function slotsOf(crews: Record<string, HostCrew>, cards: AgentCard[] | undefined): Slot[] {
@@ -61,14 +76,15 @@ export function CrewTeam({ crews, info, setInfo }: { crews: Record<string, HostC
 
   const busy = useMemo(() => {
     const n: Record<string, number> = {};
-    for (const d of info?.dispatches ?? []) if (d.state === "pending" || d.state === "running") n[d.host + "/" + d.kind] = (n[d.host + "/" + d.kind] ?? 0) + 1;
+    for (const d of info?.dispatches ?? []) if (d.state === "pending" || d.state === "running") n[slotKey(d)] = (n[slotKey(d)] ?? 0) + 1;
     return n;
   }, [info]);
 
   if (!info) return null;
   const registered = slots.filter((s) => s.card).length;
 
-  return (
+  return <>
+    <BotTeam info={info} setInfo={setInfo} busy={busy} />
     <div className="card crew">
       <div className="card-head crew-head">
         <Users size={16} />
@@ -111,13 +127,13 @@ export function CrewTeam({ crews, info, setInfo }: { crews: Record<string, HostC
             )}
           </>
         )}
-        {info.dispatches.length > 0 && <DispatchList list={info.dispatches} />}
+        {info.dispatches.length > 0 && <DispatchList list={info.dispatches} bots={info.bots} />}
       </div>
       {editing && <CardDialog slot={editing} onClose={() => setEditing(null)} onSaved={(r) => { setInfo(r); setEditing(null); }} />}
       {memory && <MemoryDialog slot={memory} onClose={() => setMemory(null)} />}
       {picking && <MainDialog info={info} slots={slots} onClose={() => setPicking(false)} onSaved={(r) => { setInfo(r); setPicking(false); }} />}
     </div>
-  );
+  </>;
 }
 
 function CrewTile({ slot, owner, active, onEdit, onMemory }: { slot: Slot; owner: boolean; active: number; onEdit: () => void; onMemory: () => void }) {
@@ -153,7 +169,7 @@ function CrewTile({ slot, owner, active, onEdit, onMemory }: { slot: Slot; owner
   );
 }
 
-function DispatchList({ list }: { list: CrewDispatch[] }) {
+function DispatchList({ list, bots }: { list: CrewDispatch[]; bots: BotCard[] }) {
   const t = useT();
   const [all, setAll] = useState(false);
   const shown = all ? list : list.slice(0, 5);
@@ -162,7 +178,7 @@ function DispatchList({ list }: { list: CrewDispatch[] }) {
       <div className="section-title">{t("主 Agent 交出去的任务")}</div>
       {shown.map((d) => (
         <Link key={d.id} to={"/requests/" + d.requestId} className="crew-log-row">
-          <AgentFace id={d.kind as AgentID} size="xs" />
+          <SlotFace s={{ ...d, face: bots.find((b) => b.host === d.host && b.profile === d.profile)?.face }} size="xs" />
           <span className="crew-log-who">{d.card}</span>
           <span className="crew-log-task">{d.task}</span>
           {d.state && <StateBadge state={d.state} />}

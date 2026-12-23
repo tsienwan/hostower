@@ -542,6 +542,12 @@ func ruleAIAgent(c *command) judged {
 	if lvl, rule, reason := agentUnrestricted(c); lvl == L2 {
 		return judged{lvl, rule, reason}
 	}
+	if c.name == "hermes" {
+		// 删智能体（profile）会连它的记忆、会话和技能一起删。
+		if pos := hermesPos(c); len(pos) > 1 && pos[0] == "profile" && pos[1] == "delete" {
+			return judged{L2, "data.delete", "删除 Hermes 的智能体，连同它的记忆、会话和技能，无法恢复"}
+		}
+	}
 	if lvl, rule, reason := agentUnconfined(c); lvl == L2 {
 		return judged{lvl, rule, reason}
 	}
@@ -606,7 +612,7 @@ func agentUnconfined(c *command) (Level, string, string) {
 		if c.has("V", "version") || c.has("h", "help") {
 			return L0, "", ""
 		}
-		if !(len(pos) == 0 || pos[0] == "chat" || c.has("z", "oneshot")) {
+		if pos = hermesPos(c); !(len(pos) == 0 || pos[0] == "chat" || c.has("z", "oneshot")) {
 			return L0, "", ""
 		}
 		sets, found := "", false
@@ -632,6 +638,19 @@ func agentUnconfined(c *command) (Level, string, string) {
 		return L2, "agent.unconfined", "Hermes Agent 带着文件或终端工具运行：它没有只读模式，能改这个账号够得着的任何文件"
 	}
 	return L0, "", ""
+}
+
+// hermesPos 是 hermes 的子命令和后面的参数：-p、--profile 选用哪个智能体，跟着的名字不算。
+func hermesPos(c *command) []string {
+	rest := &command{name: c.name}
+	for i := 0; i < len(c.args); i++ {
+		if a := c.args[i].text; a == "-p" || a == "--profile" {
+			i++
+			continue
+		}
+		rest.args = append(rest.args, c.args[i])
+	}
+	return rest.pos()
 }
 
 // deniesRuntime 看一份 OpenClaw 的覆盖配置是不是把命令执行整组禁掉了（tools.deny 里有 group:runtime）。

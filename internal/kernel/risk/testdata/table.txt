@@ -667,6 +667,26 @@ L1 hermes --version
 L1 hermes config set model.provider deepseek
 L1 hermes mcp test hostower
 
+# 智能体（Hermes 的 profile）：-p、--profile 后面跟的是名字，不是子命令；在主机上直接运行照样是高危
+L2 hermes -p writer chat -q 'x'
+L2 hermes --profile writer chat -q 'x'
+L2 hermes --profile=writer chat -q 'x'
+L2 hermes -p writer
+L2 hermes chat -p writer -q 'x'
+L2 cd /srv/app && PATH="$HOME/.local/bin:$PATH" hermes -p writer chat --format stream-json -q 'x' --toolsets file,web
+L1 hermes -p writer chat -q 'x' --toolsets web
+L1 hermes -p writer --version
+L1 hermes -p writer config set model.default deepseek-v4-pro
+L1 hermes profile create writer --clone-from default --no-alias
+# 删智能体会连它的记忆、会话和技能一起删，找不回来
+L2 hermes profile delete writer --yes
+L2 hermes -p other profile delete writer --yes
+L2 docker exec -u hermes hermes hermes profile delete writer --yes
+L1 docker exec -u hermes hermes hermes profile create writer --clone-from default --no-alias --description 'x'
+L1 docker exec -u hermes hermes hermes -p writer chat --format stream-json -q 'x' --continue hostower-00 --create-if-missing; c=$?; docker exec -u hermes hermes python3 -c 'import sqlite3' hostower-00 writer 2>/dev/null; exit $c
+L1 docker exec -u hermes hermes hermes -p writer config unset mcp_servers.hostower >/dev/null 2>&1 </dev/null
+L1 docker exec -u hermes hermes sh -c 'umask 077; d="/opt/data/profiles/$1"; [ -d "$d" ] || exit 1; printf "%s\n" "$2" > "$d/SOUL.md"; e="$d/.env"; { grep -Ev "^(HOSTOWER_MCP_TOKEN|API_SERVER_KEY)=" "$e"; [ -z "$API_SERVER_KEY" ] || printf "API_SERVER_KEY=%s\n" "$API_SERVER_KEY"; } > "$e.hostower" && mv -f "$e.hostower" "$e"' sh writer 'x'
+
 # ---- MCP 入口（外部 AI 助手）文档和测试里的命令：判级和其他入口完全一样，入口和发起人种类都不参与判级 ----
 L0 uptime && df -h && free -m
 L0 systemctl status nginx --no-pager

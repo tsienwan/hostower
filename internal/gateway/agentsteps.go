@@ -661,6 +661,7 @@ func agentKindOf(snippet string) string {
 	if !ok {
 		return ""
 	}
+	kind, _, _ = strings.Cut(kind, "/") // 后面跟着的是哪个智能体
 	if _, ok := agentSpecs[kind]; !ok {
 		return ""
 	}

@@ -774,6 +774,9 @@ func (s *Server) appConfigure(w http.ResponseWriter, r *http.Request) {
 	if in.AI != nil && !in.Preview {
 		s.capsForget(in.Host, a.Configure.Kind) // 换了供应商或模型，能用的模型要重新读
 	}
+	if boxedAgents[a.Name] == "hermes" {
+		pt.command += s.botSync(in.Host, in.Instance, in.AI != nil) // 这个 Hermes 里的智能体跟着换
+	}
 	intent := func(int) string { return "修改应用实例 " + in.Instance + " 的设置" }
 	s.submitPlanNotes(w, r, []plannedTarget{pt}, in.Preview, kernel.Strategy{}, intent, "app-config:"+a.Name+"@"+a.Version, notes)
 }

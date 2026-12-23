@@ -581,7 +581,7 @@ func (s *Server) checkTune(ctx context.Context, p chatPeer, t agentTune) error {
 	if row.caps == nil {
 		return nil
 	}
-	c, who := row.caps, agentSpecs[p.Kind].title+"（"+p.Host+"）"
+	c, who := row.caps.as(p), p.title()+"（"+p.Host+"）"
 	levels, name := c.Follow, c.Model
 	if t.Model != "" {
 		m := c.find(t.Provider, t.Model)
@@ -603,12 +603,27 @@ func (s *Server) checkTune(ctx context.Context, p chatPeer, t agentTune) error {
 	return errors.New("模型 " + name + " 没有这一档思考强度")
 }
 
+// as 是从一个助手自己看到的清单：智能体和它所在的 Hermes 共用一份，给它单独选过模型的，把“自己设置里用的”换成那一个。
+func (c *agentCaps) as(p chatPeer) *agentCaps {
+	if c == nil || p.own.Model == "" {
+		return c
+	}
+	v := *c
+	v.Model, v.Provider = p.own.Model, p.own.Provider
+	v.Follow = []string{}
+	if m := c.find(v.Provider, v.Model); m != nil && m.Efforts != nil {
+		v.Follow = m.Efforts
+	}
+	return &v
+}
+
 // ---------- 接口 ----------
 
 func (s *Server) capsPeer(r *http.Request) (chatPeer, error) {
 	q := r.URL.Query()
-	p := chatPeer{Host: q.Get("host"), Kind: q.Get("kind"), Container: q.Get("container")}
-	return p, s.chatPeers([]chatPeer{p}, false)
+	p := []chatPeer{{Host: q.Get("host"), Kind: q.Get("kind"), Container: q.Get("container"), Profile: q.Get("profile")}}
+	err := s.chatPeers(p, false)
+	return p[0], err
 }
 
 // kindEfforts 是这种助手的命令行认的全部档位。
@@ -630,7 +645,7 @@ func (s *Server) agentModels(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	row := s.capsLoad(r.Context(), p)
-	out := map[string]any{"caps": row.caps, "request": row.request, "state": row.state, "error": row.err, "efforts": kindEfforts(p.Kind)}
+	out := map[string]any{"caps": row.caps.as(p), "request": row.request, "state": row.state, "error": row.err, "efforts": kindEfforts(p.Kind)}
 	if row.caps != nil {
 		out["at"] = row.at
 	}
@@ -657,7 +672,14 @@ func (s *Server) agentModelsRead(w http.ResponseWriter, r *http.Request) {
 	}
 	var order []group
 	plans, who := map[group][]plannedTarget{}, map[group][]chatPeer{}
+	asked := map[string]bool{}
 	for _, p := range in.Peers {
+		// 同一个 Hermes 里的几个智能体用的是同一份清单，读一次就够。
+		if k := p.Host + "/" + p.Kind + "/" + p.Container; asked[k] {
+			continue
+		} else {
+			asked[k] = true
+		}
 		if row := s.capsLoad(r.Context(), p); row.request != "" {
 			if q, err := s.Kernel.Get(row.request); err == nil && !have[q.ID] {
 				have[q.ID] = true

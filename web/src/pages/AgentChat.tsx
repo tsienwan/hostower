@@ -3,12 +3,13 @@
 // 每条消息在服务端是一个（或几个）普通请求，判级、审批、审计照常：要批准时气泡里就有按钮，它是怎么想的、用了哪些工具，点回复上面那一行展开看。
 // 新会话先挑交给谁：默认交给主 Agent（它自己做，或者用 MCP 工具再分给合适的助手）；点了具体的助手就只交给它们（可以多选，各自去做）。
 // 还没指定主 Agent 时先指定：面板按“接没接入 MCP、助手种类、主机负载”推荐一个，所有者点一下、当场验证后生效。
+// 智能体（bots.go）和别的助手一样能选、能多选；从它的卡片点进来（?bot=）就只和它聊。
 // 工作目录默认用助手卡片上的；没登记的助手要手填；容器版在容器里运行，不用工作目录。
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowDown, ArrowUp, Box, Check, ChevronDown, ChevronRight, CircleSlash, Copy, Crown, ExternalLink, FolderOpen, History, Lock, Pencil, Plus, Sigma, Sparkles, Square, Trash2, TriangleAlert, Users, X } from "lucide-react";
-import { api, type AgentChat, type ChatBrief, type ChatPeer, type ChatReply, type ChatSend, type ChatTune, type ChatTurn, type CrewInfo, type Level, type Req } from "../api";
+import { ArrowDown, ArrowUp, Box, Check, ChevronDown, ChevronRight, CircleSlash, Copy, Crown, ExternalLink, FolderOpen, History, Lock, Pencil, Plus, Settings2, Sigma, Sparkles, Square, Trash2, TriangleAlert, Users, X } from "lucide-react";
+import { api, type AgentChat, type BotCard, type ChatBrief, type ChatPeer, type ChatReply, type ChatSend, type ChatTune, type ChatTurn, type CrewInfo, type Level, type Req } from "../api";
 import { backAfterApproval, fail, toast, useStore } from "../store";
 import { cached, remember } from "../cache";
 import { VerifyCancelled, withVerify } from "../verify";
@@ -20,14 +21,16 @@ import { usePopUp } from "../popup";
 import { afterSubmit, approveHere, canApproveHere } from "../quick";
 import { useKeyboardFit } from "../keyboard";
 import { ts, useT } from "../i18n";
-import { AgentFace, agents, type AgentID } from "./agentmeta";
-import { MainDialog, leadSlot, readOnlyRole, roleName, slotsOf, title, tokenNameOf, type Slot } from "./AgentCrew";
+import { AgentFace, agents } from "./agentmeta";
+import { MainDialog, SlotFace, botSlots, leadSlot, readOnlyRole, roleName, slotColor, slotKey as key, slotsOf, title, tokenNameOf, type Slot } from "./AgentCrew";
+import { BotFace } from "./BotFace";
+import { botID } from "./BotEditor";
+import { botChatURL, botEditURL } from "./BotTeam";
 import { ReplyFiles } from "./ChatFiles";
 import { AgentSteps, Dots, took } from "./AgentSteps";
 import { TunePicker, effortName, recallTune, rememberTune } from "./ChatTune";
 import type { HostCrew } from "./Agents";
 
-const key = (s: { host: string; kind: string }) => s.host + "/" + s.kind;
 const isOpen = (r: ChatReply) => r.state === "pending" || r.state === "running";
 const unconfined = (kind: string) => !!agents.find((a) => a.id === kind)?.unconfined;
 // 当主 Agent 的合适程度：会拆任务、会调用工具的排前面。
@@ -56,7 +59,7 @@ function useWorking() {
   return useMemo(() => {
     const set = new Set<string>();
     for (const r of requests) {
-      const m = /^agent(?:-summary)?:(\w+)$/.exec(r.snippet ?? "");
+      const m = /^agent(?:-summary)?:(\w+(?:\/[a-z0-9-]+)?)$/.exec(r.snippet ?? "");
       if (!m || r.state !== "running") continue;
       for (const tg of r.targets) if (tg.state === "running") set.add(tg.host + "/" + m[1]);
     }
@@ -73,9 +76,22 @@ export function AgentChats({ crews, loading, info, setInfo }: { crews: Record<st
   const id = params.get("chat") ?? "";
   const requests = useStore((s) => s.requests);
   const [chats, setChats] = useState<ChatBrief[] | null>(() => cached<ChatBrief[]>("agents:chats") ?? null);
-  const [chat, setChat] = useState<AgentChat | null>(() => cached<AgentChat>("agents:chat:" + id) ?? null);
+  const [raw, setChat] = useState<AgentChat | null>(() => cached<AgentChat>("agents:chat:" + id) ?? null);
   const [listing, setListing] = useState(false); // 手机上展开会话列表
   const slots = useMemo(() => slotsOf(crews, info?.cards), [crews, info]);
+  const bots = useMemo(() => botSlots(info?.bots), [info]);
+  // 智能体的名字和头像按现在的显示；已经删掉的用会话里记下的。
+  const chat = useMemo(() => {
+    if (!raw) return null;
+    const dress = <T extends ChatPeer | ChatReply>(p: T): T => {
+      if (!p.profile) return p;
+      const b = bots.find((x) => key(x) === key(p)), old = raw.peers.find((x) => key(x) === key(p));
+      return { ...p, name: b?.card!.name ?? old?.name, face: b?.face ?? old?.face };
+    };
+    return { ...raw, peers: raw.peers.map(dress), turns: raw.turns.map((x) => ({ ...x, replies: x.replies.map(dress) })) };
+  }, [raw, bots]);
+  const gone = !!info && !!chat?.peers.some((p) => p.profile && !bots.some((b) => key(b) === key(p)));
+  const solo = bots.find((b) => !id && botID(b.card as BotCard) === params.get("bot"));
   // 主 Agent 是哪台主机上的哪个助手。对不上（手动签发的令牌、不在面板管理的主机上）时面板没法直接把任务交给它。
   const lead = useMemo(() => { const s = leadSlot(slots, info?.main); return s?.seen ? s : undefined; }, [slots, info]);
 
@@ -135,7 +151,8 @@ export function AgentChats({ crews, loading, info, setInfo }: { crews: Record<st
   };
 
   const cards = info?.cards;
-  const nameOf = (p: { host: string; kind: string }) => cards?.find((c) => c.host === p.host && c.kind === p.kind)?.name ?? title(p.kind);
+  const nameOf = (p: Named) => (p.profile ? p.name || t("智能体") : cards?.find((c) => c.host === p.host && c.kind === p.kind)?.name ?? title(p.kind));
+  const mate = chat?.peers.length === 1 && chat.peers[0].profile && !gone ? { host: chat.peers[0].host, profile: chat.peers[0].profile } : undefined;
   const busy = !!chat?.turns.at(-1)?.replies.some(isOpen);
   const some = !!chats?.length;
   const lastTune = chat?.turns.filter((x) => !x.summary).at(-1);
@@ -172,6 +189,7 @@ export function AgentChats({ crews, loading, info, setInfo }: { crews: Record<st
               <b>{chat.lead && <Crown size={12} className="chat-crown" aria-label={t("主 Agent")} />}<span title={chat.peers.map((p) => nameOf(p) + " · " + p.host).join("\n")}>{chat.peers.length > 2 ? t("{n} 个助手", { n: chat.peers.length }) : chat.peers.map(nameOf).join(t("、"))}</span>{chat.peers.length === 1 && <i className="mono">{chat.peers[0].host}</i>}</b>
               <span title={chat.title}>{chat.title}</span>
             </div>
+            {mate && <Link className="btn ghost icon sm hide-sm" to={botEditURL(mate)} title={t("设定 {name}", { name: nameOf(chat.peers[0]) })} aria-label={t("设定 {name}", { name: nameOf(chat.peers[0]) })}><Settings2 /></Link>}
             <button className="btn ghost icon sm chat-menu" onClick={() => go("")} title={t("新会话")} aria-label={t("新会话")}><Plus /></button>
             <button className="btn ghost icon sm" onClick={remove} title={t("删除会话")} aria-label={t("删除会话")}><Trash2 /></button>
           </> : <b className="chat-head-new">{t("新会话")}</b>}
@@ -179,9 +197,11 @@ export function AgentChats({ crews, loading, info, setInfo }: { crews: Record<st
         {id
           ? chat ? <Thread chat={chat} nameOf={nameOf} requests={requests} onSummary={(who) => send({ chat: chat.id, text: t("下面是同一个任务在几台主机上分别执行的结果，按主机分段。请对比各台的结论：哪些一致、哪些不一致、需要人注意什么，最后给出简短的建议。"), summary: who })} />
             : <div className="chat-view" />
-          : info && !info.main ? <div className="chat-view"><div className="chat-scroll"><div className="chat-col mid"><LeadSetup slots={slots} info={info} setInfo={setInfo} /></div></div></div>
-          : <NewChat slots={slots} lead={lead} loading={loading} info={info} send={send} />}
-        {id && chat && <Composer key={chat.id} who={chat.peers.map((p) => ({ ...p, ...slots.find((s) => s.host === p.host && s.kind === p.kind), card: cards?.find((c) => c.host === p.host && c.kind === p.kind) }))} busy={busy} onStop={stop}
+          : solo ? <BotStart key={key(solo)} s={solo} send={send} other={() => go("")} />
+          : info && !info.main ? <div className="chat-view"><div className="chat-scroll"><div className="chat-col mid"><LeadSetup slots={slots} info={info} setInfo={setInfo} />{bots.length > 0 && <BotChips bots={bots} />}</div></div></div>
+          : <NewChat slots={slots} bots={bots} lead={lead} loading={loading} info={info} send={send} />}
+        {id && chat && gone && <div className="chat-compose"><div className="chat-col"><div className="chat-gone">{t("里面有智能体已经删掉了，这个会话只能看，不能接着聊。")}</div></div></div>}
+        {id && chat && !gone && <Composer key={chat.id} who={chat.peers.map((p) => p.profile ? bots.find((b) => key(b) === key(p)) ?? p : ({ ...p, ...slots.find((s) => s.host === p.host && s.kind === p.kind), card: cards?.find((c) => c.host === p.host && c.kind === p.kind) }))} busy={busy} onStop={stop}
           start={{ model: lastTune?.model, effort: lastTune?.effort, provider: lastTune?.provider }} placeholder={t("接着说…")} make={(text, write, tune) => ({ chat: chat.id, text, write, ...tune })} send={send} />}
       </section>
     </div>
@@ -189,14 +209,16 @@ export function AgentChats({ crews, loading, info, setInfo }: { crews: Record<st
 }
 
 
+type Named = { host: string; kind: string; profile?: string; name?: string };
+
 function Faces({ peers, size = "xs" }: { peers: ChatPeer[]; size?: "sm" | "xs" }) {
-  const kinds = [...new Set(peers.map((p) => p.kind))].filter((k) => agents.some((a) => a.id === k)) as AgentID[];
-  return <span className={"chat-faces " + size}>{kinds.slice(0, 3).map((k) => <AgentFace key={k} id={k} size={size} />)}</span>;
+  const list = peers.filter((p, i) => agents.some((a) => a.id === p.kind) && peers.findIndex((x) => (x.profile || p.profile ? key(x) === key(p) : x.kind === p.kind)) === i);
+  return <span className={"chat-faces " + size}>{list.slice(0, 3).map((p) => <SlotFace key={key(p)} s={p} size={size} />)}</span>;
 }
 
 // ---------- 对话 ----------
 
-function Thread({ chat, nameOf, requests, onSummary }: { chat: AgentChat; nameOf: (p: { host: string; kind: string }) => string; requests: Req[]; onSummary: (who: string) => Promise<boolean> }) {
+function Thread({ chat, nameOf, requests, onSummary }: { chat: AgentChat; nameOf: (p: Named) => string; requests: Req[]; onSummary: (who: string) => Promise<boolean> }) {
   const t = useT();
   const box = useRef<HTMLDivElement>(null);
   const col = useRef<HTMLDivElement>(null);
@@ -257,7 +279,7 @@ function Thread({ chat, nameOf, requests, onSummary }: { chat: AgentChat; nameOf
   );
 }
 
-function Turn({ chat, n, turn, nameOf, requests }: { chat: string; n: number; turn: ChatTurn; nameOf: (p: { host: string; kind: string }) => string; requests: Req[] }) {
+function Turn({ chat, n, turn, nameOf, requests }: { chat: string; n: number; turn: ChatTurn; nameOf: (p: Named) => string; requests: Req[] }) {
   const t = useT();
   // 还没批准的按请求合成一个气泡（同一个请求批一次就行），其余每个助手一个。
   const wait = [...new Set(turn.replies.filter((r) => r.state === "pending").map((r) => r.request))];
@@ -274,7 +296,7 @@ function Turn({ chat, n, turn, nameOf, requests }: { chat: string; n: number; tu
   );
 }
 
-function Pending({ id, req, replies, nameOf }: { id: string; req?: Req; replies: ChatReply[]; nameOf: (p: { host: string; kind: string }) => string }) {
+function Pending({ id, req, replies, nameOf }: { id: string; req?: Req; replies: ChatReply[]; nameOf: (p: Named) => string }) {
   const t = useT();
   return (
     <div className="chat-wait">
@@ -307,7 +329,7 @@ function Reply({ chat, turn, r, name }: { chat: string; turn: number; r: ChatRep
   return (
     <div className={"chat-reply" + (r.state === "running" ? " live" : ok ? "" : " bad")}>
       <div className="chat-who">
-        <AgentFace id={r.kind as AgentID} size="sm" />
+        <SlotFace s={r} mood={r.state === "running" ? "busy" : undefined} />
         <b>{name}</b><span className="mono">{r.host}</span>
         {r.start && r.end && <span className="chat-took mono">{took(Date.parse(r.end) - Date.parse(r.start))}</span>}
         <span className="grow" />
@@ -328,7 +350,7 @@ function Reply({ chat, turn, r, name }: { chat: string; turn: number; r: ChatRep
 
 // ---------- 输入框 ----------
 
-type Who = { host: string; kind: string; container?: string; card?: Slot["card"]; provider?: string; model?: string };
+type Who = { host: string; kind: string; container?: string; profile?: string; card?: Slot["card"]; provider?: string; model?: string };
 
 /** 工作目录：在主机上直接运行的助手才有；need 是还没有目录可用、必须填。 */
 interface Dir { value: string; set: (v: string) => void; hint: string; need: boolean }
@@ -384,7 +406,8 @@ function Composer({ who, busy, onStop, placeholder, make, send, start, ready = t
   const [write, setWrite] = useState(false);
   const [sending, setSending] = useState(false);
   const [level, setLevel] = useState<Level | null>(null);
-  const kinds = [...new Set(who.map((w) => w.kind))].sort().join("+");
+  // 上次选的按助手的种类记；智能体各记各的（它们自己就有选好的模型）。
+  const kinds = [...new Set(who.map((w) => (w.profile ? w.kind + "/" + w.profile : w.kind)))].sort().join("+");
   const [tune, setTune] = useState<ChatTune>(() => start ?? recallTune(kinds));
   useEffect(() => { if (!start) setTune(recallTune(kinds)); }, [kinds]); // eslint-disable-line react-hooks/exhaustive-deps
   const input = useRef<HTMLTextAreaElement>(null);
@@ -446,22 +469,23 @@ function Composer({ who, busy, onStop, placeholder, make, send, start, ready = t
 
 // ---------- 新会话 ----------
 
-function NewChat({ slots, lead, loading, info, send }: { slots: Slot[]; lead?: Slot; loading: boolean; info: CrewInfo | null; send: (body: ChatSend) => Promise<boolean> }) {
+function NewChat({ slots: helpers, bots, lead, loading, info, send }: { slots: Slot[]; bots: Slot[]; lead?: Slot; loading: boolean; info: CrewInfo | null; send: (body: ChatSend) => Promise<boolean> }) {
   const t = useT();
   const hosts = useStore((s) => s.hosts);
   const working = useWorking();
+  const owner = useStore((s) => s.boot?.user?.role === "owner");
+  const slots = useMemo(() => [...bots, ...helpers], [bots, helpers]);
   const offline = (host: string) => { const h = hosts.find((x) => x.name === host); return !!h && h.status.known && !h.status.online; };
-  const tint = (kind: string) => agents.find((a) => a.id === kind)?.color ?? "var(--primary)";
   // 一格助手：头像带状态点，名字旁边是角色，下面一行是在哪台主机、是什么助手；正在干活时换成跳动的小点。
   const face = (s: Slot) => (
     <span className="tp-ava">
-      <AgentFace id={s.kind} size="sm" />
+      <SlotFace s={s} />
       <i className={"tp-dot " + (offline(s.host) ? "off" : working.has(key(s)) ? "busy" : "ok")} />
     </span>
   );
   const where = (s: Slot, named: boolean) => offline(s.host) ? <><span className="mono">{s.host}</span> · {t("离线")}</>
     : working.has(key(s)) ? <span className="tp-working">{t("正在干活")}<Dots /></span>
-    : named ? <><span className="mono">{s.host}</span> · {title(s.kind)}</> : title(s.kind);
+    : named ? <><span className="mono">{s.host}</span> · {s.profile ? t("智能体") : title(s.kind)}</> : title(s.kind);
   const [picked, setPicked] = useState<string[]>([]);
   const [dir, setDir] = useState("");
   const [all, setAll] = useState(false);
@@ -471,12 +495,12 @@ function NewChat({ slots, lead, loading, info, send }: { slots: Slot[]; lead?: S
   const onHost = chosen.filter((s) => !s.container);
   const loose = onHost.find((s) => unconfined(s.kind));
   const needDir = onHost.some((s) => !s.card?.dir) && !dir.trim();
-  const peers: ChatPeer[] = chosen.map((s) => ({ host: s.host, kind: s.kind, container: s.container, dir: s.container ? undefined : dir.trim() || s.card?.dir }));
+  const peers: ChatPeer[] = chosen.map((s) => ({ host: s.host, kind: s.kind, container: s.container, profile: s.profile, dir: s.container ? undefined : dir.trim() || s.card?.dir }));
   const ready = chosen.length > 0 && peers.every((p) => p.container || p.dir?.startsWith("/"));
   // 助手多的时候先显示登记过的、选中的和前几个，其余收起来。
   const FOLD = 6;
   const rest = lead ? slots.filter((s) => key(s) !== key(lead)) : slots;
-  const shown = all ? rest : rest.filter((s, i) => i < FOLD || !!s.card || picked.includes(key(s)));
+  const shown = all ? rest : rest.filter((s, i) => i < FOLD + bots.length || !!s.card || picked.includes(key(s)));
   const hidden = rest.length - shown.length;
   // 只剩主 Agent 时等于没点别人，回到默认：交给它，由它分派。
   const toggle = (k: string) => setPicked((p) => {
@@ -500,7 +524,7 @@ function NewChat({ slots, lead, loading, info, send }: { slots: Slot[]; lead?: S
         ) : (
           <div className="task-picks" role="group" aria-label={t("交给谁")}>
             {lead && (
-              <button className={"task-pick lead" + (leadOn ? " on" : "") + (working.has(key(lead)) ? " busy" : "") + (offline(lead.host) ? " off" : "")} style={{ "--c": tint(lead.kind), "--i": 0 } as CSSProperties} aria-pressed={leadOn} onClick={() => { if (!toLead) toggle(key(lead)); }} title={t("主 Agent 自己做，或者再分给合适的助手，最后汇总成一份回复")}>
+              <button className={"task-pick lead" + (leadOn ? " on" : "") + (working.has(key(lead)) ? " busy" : "") + (offline(lead.host) ? " off" : "")} style={{ "--c": slotColor(lead), "--i": 0 } as CSSProperties} aria-pressed={leadOn} onClick={() => { if (!toLead) toggle(key(lead)); }} title={t("主 Agent 自己做，或者再分给合适的助手，最后汇总成一份回复")}>
                 {face(lead)}
                 <span className="task-pick-text">
                   <span className="task-pick-name"><span className="tp-name"><Crown size={13} className="task-pick-crown" />{t("主 Agent")}</span>{lead.container && <span className="tp-role box" title={t("容器版")}><Box size={9} aria-label={t("容器版")} /></span>}</span>
@@ -512,13 +536,13 @@ function NewChat({ slots, lead, loading, info, send }: { slots: Slot[]; lead?: S
             {shown.map((s, i) => {
               const on = picked.includes(key(s));
               return (
-                <button key={key(s)} className={"task-pick" + (on ? " on" : "") + (working.has(key(s)) ? " busy" : "") + (offline(s.host) ? " off" : "")} style={{ "--c": tint(s.kind), "--i": i + 1 } as CSSProperties} aria-pressed={on} onClick={() => toggle(key(s))} title={s.card?.duty || title(s.kind)}>
+                <button key={key(s)} className={"task-pick" + (on ? " on" : "") + (working.has(key(s)) ? " busy" : "") + (offline(s.host) ? " off" : "")} style={{ "--c": slotColor(s), "--i": i + 1 } as CSSProperties} aria-pressed={on} onClick={() => toggle(key(s))} title={s.card?.duty || title(s.kind)}>
                   {face(s)}
                   <span className="task-pick-text">
                     <span className="task-pick-name">
                       <span className="tp-name">{s.card ? s.card.name : s.host}</span>
-                      {s.card && <span className={"tp-role " + s.card.role}>{readOnlyRole(s.card.role) && <Lock size={9} aria-hidden />}{t(roleName(s.card.role))}</span>}
-                      {s.container && <span className="tp-role box" title={t("容器版")}><Box size={9} aria-label={t("容器版")} /></span>}
+                      {s.card && !s.profile && <span className={"tp-role " + s.card.role}>{readOnlyRole(s.card.role) && <Lock size={9} aria-hidden />}{t(roleName(s.card.role))}</span>}
+                      {s.container && !s.profile && <span className="tp-role box" title={t("容器版")}><Box size={9} aria-label={t("容器版")} /></span>}
                     </span>
                     <span className="task-pick-where">{where(s, !!s.card)}</span>
                   </span>
@@ -527,6 +551,7 @@ function NewChat({ slots, lead, loading, info, send }: { slots: Slot[]; lead?: S
               );
             })}
             {hidden > 0 && <button className="task-pick more" onClick={() => setAll(true)}><ChevronDown size={15} />{t("还有 {n} 个", { n: hidden })}</button>}
+            {owner && <Link className="task-pick more" to={botEditURL()}><Plus size={15} />{t("新建智能体")}</Link>}
           </div>
         )}
         {loose && <div className="note warn"><TriangleAlert /><span>{t("{name} 没有只读模式：它拿到的是读写文件和联网查询的工具（不给终端），能改登录账号够得着的任何文件。这类任务固定按 L2 审批。", { name: title(loose.kind) })}</span></div>}
@@ -546,6 +571,39 @@ function NewChat({ slots, lead, loading, info, send }: { slots: Slot[]; lead?: S
         : toLead ? t("主 Agent 自己做，或者分给合适的助手；每个任务照常判级、审批。")
         : t("每条消息照常判级、审批；接着聊会带上前面的对话。")} />
   </>;
+}
+
+/** 只和一个智能体聊：新建好了、从它的卡片点进来的都到这里。 */
+function BotStart({ s, send, other }: { s: Slot; send: (body: ChatSend) => Promise<boolean>; other: () => void }) {
+  const t = useT();
+  const owner = useStore((x) => x.boot?.user?.role === "owner");
+  const offline = useStore((x) => x.hosts.find((h) => h.name === s.host)?.status.online === false);
+  const b = s.card as BotCard;
+  return <>
+    <div className="chat-view"><div className="chat-scroll"><div className="chat-col mid bot-start">
+      <BotFace face={b.face} size={92} live follow mood={offline ? "sleep" : "idle"} />
+      <h2 className="chat-hello">{b.name}</h2>
+      {b.duty && <p>{b.duty}</p>}
+      {!b.persona && <span className="muted">{t("还没写设定：先告诉它你想让它做什么、资料从哪里来、哪些事先问你，它会记住。")}</span>}
+      <div className="row" style={{ gap: 8 }}>
+        {owner && <Link className="btn sm" to={botEditURL(b)}><Settings2 />{t("设定")}</Link>}
+        <button className="btn ghost sm" onClick={other}><Users />{t("找别的助手")}</button>
+      </div>
+    </div></div></div>
+    <Composer who={[s]} placeholder={t("和 {name} 说…", { name: b.name })} send={send}
+      make={(text, _, tune) => ({ peers: [{ host: s.host, kind: s.kind, container: s.container, profile: s.profile }], text, ...tune })}
+      note={t("每条消息照常判级、审批；接着聊会带上前面的对话。")} />
+  </>;
+}
+
+function BotChips({ bots }: { bots: Slot[] }) {
+  const t = useT();
+  return (
+    <div className="crew-spare">
+      <span className="crew-spare-title">{t("也可以直接和智能体聊")}</span>
+      <div className="crew-chips">{bots.map((s) => <Link key={key(s)} className="crew-chip solid" to={botChatURL(s.card as BotCard)}><BotFace face={s.face} size={18} />{s.card!.name}</Link>)}</div>
+    </div>
+  );
 }
 
 // ---------- 先指定主 Agent ----------

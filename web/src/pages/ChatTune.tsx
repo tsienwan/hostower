@@ -79,14 +79,14 @@ export function TunePicker({ who, value, onChange }: { who: ChatPeer[]; value: C
   const paused = useStore((s) => s.paused);
   const kinds = [...new Set(who.map((w) => w.kind))];
   const kind = kinds.length === 1 ? kinds[0] : "";
-  const keyOf = (p: ChatPeer) => [p.host, p.kind, p.container ?? ""].join("|");
+  const keyOf = (p: ChatPeer) => [p.host, p.kind, p.container ?? "", p.profile ?? ""].join("|");
   const sig = who.map(keyOf).join();
   const [infos, setInfos] = useState<Record<string, AgentModels>>({});
   const [open, setOpen] = useState(false);
   const [asking, setAsking] = useState(false);
   const [q, setQ] = useState("");
   const { btn, pop } = usePopUp(open, () => { setOpen(false); setQ(""); });
-  const peers = useMemo<ChatPeer[]>(() => who.map((w) => ({ host: w.host, kind: w.kind, container: w.container || undefined })), [sig]); // eslint-disable-line react-hooks/exhaustive-deps
+  const peers = useMemo<ChatPeer[]>(() => who.map((w) => ({ host: w.host, kind: w.kind, container: w.container || undefined, profile: w.profile || undefined })), [sig]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const load = useCallback(async (p: ChatPeer) => {
     const k = keyOf(p);

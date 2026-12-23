@@ -480,6 +480,19 @@ CREATE TABLE agent_models (
 	`
 ALTER TABLE mcp_tokens ADD COLUMN scope TEXT NOT NULL DEFAULT 'mcp';
 `,
+	// v39：同一台主机上的同一种助手可以有几张卡片：Hermes 里可以建多个智能体，用 profile 区分（空的是它本身）。
+	`
+CREATE TABLE agent_cards_next (
+	host TEXT NOT NULL,
+	kind TEXT NOT NULL,
+	profile TEXT NOT NULL DEFAULT '',
+	body TEXT NOT NULL,
+	PRIMARY KEY (host, kind, profile)
+) WITHOUT ROWID;
+INSERT INTO agent_cards_next (host, kind, body) SELECT host, kind, body FROM agent_cards;
+DROP TABLE agent_cards;
+ALTER TABLE agent_cards_next RENAME TO agent_cards;
+`,
 }
 
 // SchemaVersion 是当前代码认识的结构版本。

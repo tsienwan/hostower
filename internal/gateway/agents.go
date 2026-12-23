@@ -122,25 +122,30 @@ var agentSpecs = map[string]agentSpec{
 		return agentPath + "openclaw agent exec " + snippet.Quote(p) + " --json --timeout 600" + tune + " --config-override " + snippet.Quote(override)
 	}},
 	"hermes": {title: "Hermes Agent", model: "-m", provider: "--provider", effort: "--reasoning", efforts: efforts("none", "minimal", "ultra"), run: func(p string, _ bool, tune string) string {
-		return hermesRun(agentPath, p, tune+" --toolsets file,web")
+		return hermesRun(agentPath, "", p, tune+" --toolsets file,web")
 	}},
 }
 
 // hermesThoughts 从 Hermes 的会话记录里取出一次运行的思考内容：它按 JSON 输出过程时不带思考。
-// 只读打开，只取这一个会话（按名字认）的思考和紧跟着用的工具编号。
+// 只读打开，只取这一个会话（按名字认）的思考和紧跟着用的工具编号。第二个参数是智能体的编号，它的会话记录在自己的目录里。
 const hermesThoughts = `import json, os, sqlite3, sys
-db = sqlite3.connect("file:" + (os.environ.get("HERMES_HOME") or os.path.expanduser("~/.hermes")) + "/state.db?mode=ro", uri=True)
-for calls, text in db.execute("select tool_calls, coalesce(reasoning, reasoning_content) t from messages where t is not null and session_id = (select id from sessions where title = ?) order by id", sys.argv[1:]):
+home = os.environ.get("HERMES_HOME") or os.path.expanduser("~/.hermes")
+db = sqlite3.connect("file:" + home + "".join("/profiles/" + p for p in sys.argv[2:]) + "/state.db?mode=ro", uri=True)
+for calls, text in db.execute("select tool_calls, coalesce(reasoning, reasoning_content) t from messages where t is not null and session_id = (select id from sessions where title = ?) order by id", sys.argv[1:2]):
     print(json.dumps({"type": "reasoning", "ids": [c["id"] for c in json.loads(calls or "[]")], "text": text[:12000]}))`
 
 // hermesRun 是运行一次 Hermes 的命令：给这次会话起一个不会重复的名字，执行完按名字取出思考内容。
-// 取不到思考不算失败，退出码还是 Hermes 自己的。
-func hermesRun(prefix, prompt, flags string) string {
+// 取不到思考不算失败，退出码还是 Hermes 自己的。profile 非空就是和这个智能体说。
+func hermesRun(prefix, profile, prompt, flags string) string {
 	b := make([]byte, 6)
 	rand.Read(b)
 	name := "hostower-" + hex.EncodeToString(b)
-	return prefix + "hermes chat --format stream-json -q " + snippet.Quote(prompt) + flags + " --continue " + name + " --create-if-missing; " +
-		"c=$?; " + prefix + "python3 -c " + snippet.Quote(hermesThoughts) + " " + name + " 2>/dev/null; exit $c"
+	pick := ""
+	if profile != "" {
+		pick, profile = "-p "+profile+" ", " "+profile
+	}
+	return prefix + "hermes " + pick + "chat --format stream-json -q " + snippet.Quote(prompt) + flags + " --continue " + name + " --create-if-missing; " +
+		"c=$?; " + prefix + "python3 -c " + snippet.Quote(hermesThoughts) + " " + name + profile + " 2>/dev/null; exit $c"
 }
 
 // agentContainerUser 是容器版助手在容器里运行用的账号（空表示镜像本来的那个）：和接入 MCP、配模型时用的一致。
@@ -160,12 +165,17 @@ const leadNote = "你是 Hostower 的主 Agent。先看这个任务要不要拆�
 // agentCommand 渲染一次助手运行的完整命令。
 //   - container 非空：交给这台主机上应用市场装的容器版（Hermes、OpenClaw）。用 docker exec 在容器里运行，
 //     碰不到主机上的文件，不用工作目录；Hermes 在容器里照它自己的工具设置运行（它的文件和终端工具都只作用在容器里）。
+//   - profile 非空：交给这个 Hermes 里的某个智能体（bots.go），只有容器版有。
 //   - lead：交给主 Agent。任务前面加上 leadNote；Claude Code 非交互运行时调用 MCP 工具要先放开，只放开 Hostower 自己的那些。
 //     那些工具提交的请求照常判级、审批，主 Agent 的权限不会因此变大。
-func agentCommand(kind, container, dir, prompt string, write, lead bool, tune agentTune) (string, error) {
+func agentCommand(p chatPeer, prompt string, write, lead bool, tune agentTune) (string, error) {
+	kind, container, dir := p.Kind, p.Container, p.Dir
 	spec, ok := agentSpecs[kind]
 	if !ok {
 		return "", errors.New("不认识的 AI 编程助手")
+	}
+	if p.Profile != "" && (kind != "hermes" || container == "" || !profileRe.MatchString(p.Profile)) {
+		return "", errors.New("智能体的编号不对")
 	}
 	flags, err := tune.flags(spec)
 	if err != nil {
@@ -190,7 +200,7 @@ func agentCommand(kind, container, dir, prompt string, write, lead bool, tune ag
 		check := containerUp(container)
 		switch kind {
 		case "hermes":
-			return check + hermesRun(exec, prompt, flags), nil
+			return check + hermesRun(exec, p.Profile, prompt, flags), nil
 		default: // openclaw：在容器里也照样禁掉命令执行，默认连写文件也禁掉
 			return check + exec + strings.TrimPrefix(spec.run(prompt, write, flags), agentPath), nil
 		}

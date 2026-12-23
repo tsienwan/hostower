@@ -52,12 +52,15 @@ func chatActor(r *http.Request) kernel.Actor {
 
 // linkAgent 是可以选来聊天的一个助手。Dir 和 Container 不给对方：它只报编号，怎么运行由这边决定。
 type linkAgent struct {
-	Host  string `json:"host"`
-	Kind  string `json:"kind"`
-	Title string `json:"title"`
-	Name  string `json:"name"`
-	Duty  string `json:"duty"`
-	Boxed bool   `json:"container"`
+	Host string `json:"host"`
+	Kind string `json:"kind"`
+	// Profile 非空是 Hermes 里的一个智能体，Face 是它的头像（形状.颜色）。
+	Profile string `json:"profile,omitempty"`
+	Face    string `json:"face,omitempty"`
+	Title   string `json:"title"`
+	Name    string `json:"name"`
+	Duty    string `json:"duty"`
+	Boxed   bool   `json:"container"`
 	// Lead 是主 Agent；CanWrite 表示可以放开改工作目录里的文件（只读角色、没有只读模式的助手都不用选）。
 	Lead     bool `json:"lead"`
 	CanWrite bool `json:"canWrite"`
@@ -126,24 +129,21 @@ func (s *Server) linkCrewList(ctx context.Context, a kernel.Actor) ([]linkAgent,
 		}
 		have[p.key()] = true
 		st, known := status[p.Host]
-		g := linkAgent{Host: p.Host, Kind: p.Kind, Title: agentSpecs[p.Kind].title, Boxed: p.Container != "", CanWrite: p.Kind != "hermes",
+		g := linkAgent{Host: p.Host, Kind: p.Kind, Profile: p.Profile, Face: p.Face, Title: agentSpecs[p.Kind].title, Boxed: p.Container != "", CanWrite: p.Kind != "hermes",
 			Online: !known || !st.Known || st.Online, peer: p}
 		if card != nil {
 			g.Name, g.Duty = card.Name, card.Duty
 			g.CanWrite = g.CanWrite && !card.readOnly()
 		}
-		if m != nil {
+		if m != nil && p.Profile == "" {
 			g.Lead = m.Host == p.Host && m.Kind == p.Kind || m.Host == "" && p.Container != "" && mcpTokenNameFor(p.Host, p.Container) == m.Name
 		}
 		out = append(out, g)
 	}
 	for i := range cards {
-		c := &cards[i]
-		p := chatPeer{Host: c.Host, Kind: c.Kind, Container: c.Container}
-		if p.Container == "" {
-			p.Dir = c.Dir
+		if c := &cards[i]; c.Profile == "" {
+			add(c.peer(), c)
 		}
-		add(p, c)
 	}
 	keys := make([]string, 0, len(boxes))
 	for k := range boxes {
@@ -153,6 +153,11 @@ func (s *Server) linkCrewList(ctx context.Context, a kernel.Actor) ([]linkAgent,
 	for _, k := range keys {
 		host, kind, _ := strings.Cut(k, "/")
 		add(chatPeer{Host: host, Kind: kind, Container: boxes[k]}, nil)
+	}
+	for i := range cards {
+		if c := &cards[i]; c.Profile != "" && c.Ready {
+			add(c.peer(), c)
+		}
 	}
 	slices.SortStableFunc(out, func(x, y linkAgent) int {
 		if x.Lead != y.Lead {
@@ -172,6 +177,10 @@ func (s *Server) linkAgents(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, "读取助手失败")
 		return
 	}
+	// 智能体要对方说一声（bots=1）才列：不认识编号的应用会把它当成 Hermes 自己，话就说错了对象。
+	if r.URL.Query().Get("bots") != "1" {
+		list = slices.DeleteFunc(list, func(g linkAgent) bool { return g.Profile != "" })
+	}
 	writeJSON(w, 200, map[string]any{"agents": list})
 }
 
@@ -184,8 +193,8 @@ func (s *Server) linkModels(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for _, g := range list {
-		if g.Host == q.Get("host") && g.Kind == q.Get("kind") {
-			writeJSON(w, 200, map[string]any{"caps": s.capsLoad(r.Context(), g.peer).caps, "efforts": kindEfforts(g.Kind)})
+		if g.peer.key() == peerKey(q.Get("host"), q.Get("kind"), q.Get("profile")) {
+			writeJSON(w, 200, map[string]any{"caps": s.capsLoad(r.Context(), g.peer).caps.as(g.peer), "efforts": kindEfforts(g.Kind)})
 			return
 		}
 	}
@@ -196,8 +205,11 @@ func (s *Server) linkModels(w http.ResponseWriter, r *http.Request) {
 
 // linkPeer、linkBrief、linkView 是给对方看的样子：不带工作目录、容器名这些只有这边用得上的。
 type linkPeer struct {
-	Host string `json:"host"`
-	Kind string `json:"kind"`
+	Host    string `json:"host"`
+	Kind    string `json:"kind"`
+	Profile string `json:"profile,omitempty"`
+	Name    string `json:"name,omitempty"`
+	Face    string `json:"face,omitempty"`
 }
 
 type linkBrief struct {
@@ -228,7 +240,7 @@ type linkView struct {
 func linkBriefOf(b chatBrief) linkBrief {
 	v := linkBrief{ID: b.ID, Title: b.Title, Lead: b.Lead, Peers: []linkPeer{}, At: b.At, Open: b.Open, Bad: b.Bad}
 	for _, p := range b.Peers {
-		v.Peers = append(v.Peers, linkPeer{p.Host, p.Kind})
+		v.Peers = append(v.Peers, linkPeer{p.Host, p.Kind, p.Profile, p.Name, p.Face})
 	}
 	return v
 }
@@ -281,7 +293,7 @@ func (s *Server) linkChat(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, s.linkViewOf(c, a))
 }
 
-// linkSend 发一条消息。新会话只能选 linkCrewList 里的助手，按编号（主机/种类）认；在哪个目录、哪个容器里运行由这边决定。
+// linkSend 发一条消息。新会话只能选 linkCrewList 里的助手，按编号（peerKey）认；在哪个目录、哪个容器里运行由这边决定。
 func (s *Server) linkSend(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Chat   string   `json:"chat"`
