@@ -4,6 +4,18 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.36.0
+
+### Added
+
+- The web UI of Hermes Agent (Docker) can have its own sign-in password: set it at install time, or add it later under "Installed → Edit settings". Once it is set, connecting another app (such as Aleph) to Hermes no longer changes your sign-in password along with the API key. If you don't set one, you sign in with the API key as before; instances you already have need no change.
+- When you connect another app to Hermes and its web UI has no password of its own yet, the page warns you first that the sign-in password will change too.
+
+### Improved
+
+- When you edit an app's settings, you can change just one secret and keep the rest; before, you had to choose every secret again. You can also create a new secret on the spot instead of going to the Credentials page first.
+- Install and settings forms only show the fields that apply: the port and password of the Hermes web UI stay hidden while the web UI is off.
+
 ## v0.35.1
 
 ### Fixed
