@@ -1,8 +1,8 @@
-// Agent 协作：和主机上的 AI 编程助手聊天派任务（AgentChat.tsx），同一件事可以交给好几个、并排看回复，再让其中一个汇总；
-// 上面的协作图实时画出塔台和各台主机之间正在发生的事（下发命令、分发文件、助手在思考、助手经由哪台网关调模型）。
+// Agent 协作，分三页：会话（AgentChat.tsx）是和主机上的 AI 编程助手聊天派任务，同一件事可以交给好几个、并排看回复，再让其中一个汇总；
+// 助手团队（AgentCrew.tsx）登记助手、指定主 Agent；协作图实时画出塔台和各台主机之间正在发生的事（下发命令、分发文件、助手在思考、助手经由哪台网关调模型）。
 // 这一页没有自己的执行通道：派发和汇总都是请求，判级、审批、审计照常；图上的东西全部来自已有的数据。
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Bot, Box, Network } from "lucide-react";
 import { api, type AppInstalled, type AppItem, type EnvTool, type HostApps, type HostEnv, type HostTools, type Req, type CrewInfo } from "../api";
 import { useStore } from "../store";
@@ -12,7 +12,7 @@ import { cached, remember } from "../cache";
 import { ts, useT } from "../i18n";
 import { AgentFace, Logos, agents, type AgentID } from "./agentmeta";
 import { CrewTeam } from "./AgentCrew";
-import { AgentChatCard } from "./AgentChat";
+import { AgentChats } from "./AgentChat";
 
 const gateways: Record<string, { short: string; title: string }> = {
   litellm: { short: "LL", title: "LiteLLM" }, "new-api": { short: "NA", title: "New API" }, ollama: { short: "OL", title: "Ollama" },
@@ -273,7 +273,7 @@ function CrewFlow({ crews, loading }: { crews: Record<string, HostCrew>; loading
           {rows.map(({ h, state, crew }) => {
             const k = "h:" + h.name;
             const cpu = state === "off" ? undefined : h.status.latest?.cpu;
-            const label = { off: t("离线"), active: t("执行中"), waiting: t("等待批准"), ok: t("在线") }[state];
+            const label = { off: t("离线"), active: t("执行中"), waiting: t("等批准@@协作图"), ok: t("在线") }[state];
             const doing = busyAgents.get(h.name);
             const gws = crew?.gateways ?? [];
             return (
@@ -311,8 +311,14 @@ function CrewFlow({ crews, loading }: { crews: Record<string, HostCrew>; loading
 
 // ---------- 各主机的助手 ----------
 
+const views = [{ id: "chat", title: "会话@@助手" }, { id: "map", title: "协作图" }, { id: "team", title: "助手团队" }] as const;
+
 export function AgentsPage() {
   const t = useT();
+  // 切到别的页再回来，还是刚才那个会话。
+  const [params, setParams] = useSearchParams();
+  const view = views.find((v) => v.id === params.get("view"))?.id ?? "chat";
+  const show = (v: string) => setParams((p) => { if (v === "chat") p.delete("view"); else p.set("view", v); return p; });
   const hosts = useStore((s) => s.hosts);
   const names = hosts.map((h) => h.name).join(",");
   const [installed, setInstalled] = useState<HostApps[] | null>(() => cached<HostApps[]>("apps:installed") ?? null);
@@ -369,15 +375,22 @@ export function AgentsPage() {
   const loading = installed === null || (probing && Object.keys(crews).every((h) => !crews[h].agents.length));
   return (
     <Logos.Provider value={logos}>
-      <div className="topbar"><h1>{t("Agent 协作")}</h1></div>
-      <div className="content">
-        <div className="page">
-          <p className="lede">{t("像聊天一样把事情交给主机上的 AI 编程助手；同一件事可以交给好几个，并排看回复，再让其中一个汇总。协作图实时显示塔台在给哪台主机下发什么、哪个助手正在思考、助手经由哪台网关调用模型。")}</p>
-          <CrewFlow crews={crews} loading={loading} />
-          <AgentChatCard crews={crews} loading={loading} info={crewInfo} setInfo={setCrewInfo} />
-          <CrewTeam crews={crews} info={crewInfo} setInfo={setCrewInfo} />
+      <div className={"topbar agents-top" + (view === "chat" ? " chatting" : "")}>
+        <h1>{t("Agent 协作")}</h1>
+        <div className="tabs" role="tablist">
+          {views.map((v) => <button key={v.id} role="tab" aria-selected={view === v.id} className={"tab" + (view === v.id ? " active" : "")} onClick={() => show(v.id)}>{t(v.title)}</button>)}
         </div>
       </div>
+      {view === "chat" ? <AgentChats crews={crews} loading={loading} info={crewInfo} setInfo={setCrewInfo} /> : (
+        <div className="content">
+          <div className="page">
+            {view === "map" ? <>
+              <p className="lede">{t("实时显示塔台在给哪台主机下发什么、哪个助手正在思考、助手经由哪台网关调用模型。")}</p>
+              <CrewFlow crews={crews} loading={loading} />
+            </> : <CrewTeam crews={crews} info={crewInfo} setInfo={setCrewInfo} />}
+          </div>
+        </div>
+      )}
     </Logos.Provider>
   );
 }

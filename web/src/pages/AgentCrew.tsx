@@ -24,8 +24,9 @@ export const roleName = (r: CrewRole) => roles.find((x) => x.id === r)?.name ?? 
 export const title = (kind: string) => agents.find((a) => a.id === kind)?.title ?? kind;
 
 /** 一个能交任务的助手：主机上检测到的，加上登记过、现在没检测到的。
- * instance 是应用市场装的实例名（主 Agent 的令牌按它命名）；container 非空表示容器版，任务在这个容器里运行。 */
-export interface Slot { host: string; kind: AgentID; card?: AgentCard; seen: boolean; instance?: string; container?: string }
+ * instance 是应用市场装的实例名（主 Agent 的令牌按它命名）；container 非空表示容器版，任务在这个容器里运行；
+ * provider、model 是在面板上给它配的模型供应商和模型（自己登录的不知道）。 */
+export interface Slot { host: string; kind: AgentID; card?: AgentCard; seen: boolean; instance?: string; container?: string; provider?: string; model?: string }
 
 /** 列出所有能交任务的助手：登记过的排前面，再按主机、种类。 */
 export function slotsOf(crews: Record<string, HostCrew>, cards: AgentCard[] | undefined): Slot[] {
@@ -34,13 +35,13 @@ export function slotsOf(crews: Record<string, HostCrew>, cards: AgentCard[] | un
     for (const a of c.agents) {
       const meta = agents.find((x) => x.id === a.id);
       if (!meta?.task) continue;
-      m.set(host + "/" + a.id, { host, kind: a.id, seen: true, instance: a.instance, container: a.docker ? a.instance : undefined });
+      m.set(host + "/" + a.id, { host, kind: a.id, seen: true, instance: a.instance, container: a.docker ? a.instance : undefined, provider: a.provider, model: a.model });
     }
   }
   for (const card of cards ?? []) {
     const k = card.host + "/" + card.kind;
     const seen = m.get(k);
-    m.set(k, { host: card.host, kind: card.kind as AgentID, card, seen: !!seen, instance: seen?.instance, container: seen ? seen.container : card.container || undefined });
+    m.set(k, { host: card.host, kind: card.kind as AgentID, card, seen: !!seen, instance: seen?.instance, container: seen ? seen.container : card.container || undefined, provider: seen?.provider, model: seen?.model });
   }
   return [...m.values()].sort((a, b) => Number(!!b.card) - Number(!!a.card) || a.host.localeCompare(b.host) || a.kind.localeCompare(b.kind));
 }

@@ -9,6 +9,7 @@ import "@xterm/xterm/css/xterm.css";
 import { api, type Req } from "../api";
 import { toast, useStore } from "../store";
 import { useResolvedTheme } from "../theme";
+import { useKeyboardFit } from "../keyboard";
 import { ts, useT } from "../i18n";
 import { ApprovalCard } from "./Requests";
 import { createHighlighter } from "../termHighlight";
@@ -178,23 +179,7 @@ export function TerminalPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase === "connecting" || phase === "open" || phase === "closed", req?.id]);
 
-  // 屏幕键盘弹出时，页面本身不会变矮，终端的下半截（正在敲的那一行）会躲在键盘后面：跟着看得见的高度收缩，并收起底栏。
-  const typing = phase === "open" && touch;
-  useEffect(() => {
-    const vv = window.visualViewport;
-    if (!typing || !vv) return;
-    const root = document.documentElement;
-    const sync = () => {
-      const up = window.innerHeight - vv.height > 120;
-      root.classList.toggle("kb-open", up);
-      root.style.setProperty("--vvh", vv.height + "px");
-      if (up) window.scrollTo(0, 0);
-    };
-    sync();
-    vv.addEventListener("resize", sync);
-    vv.addEventListener("scroll", sync);
-    return () => { vv.removeEventListener("resize", sync); vv.removeEventListener("scroll", sync); root.classList.remove("kb-open"); root.style.removeProperty("--vvh"); };
-  }, [typing]);
+  useKeyboardFit(phase === "open" && touch);
 
   useEffect(() => { if (term.current) term.current.options.theme = termThemes[theme]; }, [theme]);
 

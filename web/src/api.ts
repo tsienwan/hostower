@@ -106,12 +106,14 @@ export interface TierInfo { default: TierSetting; hosts: (HostTier & { name: str
 /** 和助手的会话（见 internal/gateway/agentchat.go）。 */
 export interface ChatPeer { host: string; kind: string; dir?: string; container?: string }
 /** state：等批准 pending、在跑 running，结束后是 ok / failed / error / skipped，或者请求自己的结果；lost 是找不到记录了。 */
-export interface ChatReply { host: string; kind: string; request: string; state: string; text?: string; start?: string; end?: string }
-export interface ChatTurn { at: string; text: string; write?: boolean; summary?: boolean; replies: ChatReply[] }
+export interface ChatReply { host: string; kind: string; request: string; state: string; text?: string; start?: string; end?: string; files?: string[] }
+/** 用哪个模型、想多深；空表示跟随助手自己的设置。 */
+export interface ChatTune { model?: string; effort?: string }
+export interface ChatTurn extends ChatTune { at: string; text: string; write?: boolean; summary?: boolean; replies: ChatReply[] }
 export interface AgentChat { id: string; title: string; lead?: boolean; peers: ChatPeer[]; at: string; turns: ChatTurn[] }
 export interface ChatBrief { id: string; title: string; lead?: boolean; peers: ChatPeer[]; at: string; open: string[]; bad?: boolean }
 /** chat 为空是新开一个会话，要带 peers；summary 是让哪个助手（主机/种类）汇总上一条里各个助手的回复。 */
-export interface ChatSend { chat?: string; peers?: ChatPeer[]; lead?: boolean; text: string; write?: boolean; summary?: string }
+export interface ChatSend extends ChatTune { chat?: string; peers?: ChatPeer[]; lead?: boolean; text: string; write?: boolean; summary?: string }
 
 export interface Req {
   id: string; kind: "command" | "file.write" | "terminal" | "plan"; intent: string; actor: Actor; snippet?: string;
@@ -395,6 +397,11 @@ export const api = {
   agentChat: (id: string) => call<AgentChat>("GET", "/agents/chats/" + encodeURIComponent(id)),
   sendChat: (body: ChatSend) => call<{ chat: AgentChat; requests: Req[]; error?: string }>("POST", "/agents/chats", body),
   previewChat: (body: ChatSend) => call<Preview>("POST", "/agents/chats", { ...body, preview: true }),
+  /** 会话里某条回复提到的图片或文档。 */
+  chatFileURL: (id: string, turn: number, r: { host: string; kind: string }, path: string) =>
+    "/api/v1/agents/chats/" + encodeURIComponent(id) + "/file" + q({ turn: String(turn), host: r.host, kind: r.kind, path }),
+  /** 一种助手能选的思考强度、各供应商的模型候选。 */
+  agentModels: (kind: string) => call<{ efforts: string[]; providers: Record<string, string[]> }>("GET", "/agents/models?kind=" + encodeURIComponent(kind)),
   deleteChat: (id: string) => call("DELETE", "/agents/chats/" + encodeURIComponent(id)),
   fileCollect: (query: string) => call<{ hosts: CollectHost[]; limit: number }>("GET", "/files/collect?" + query),
   writeFile: (host: string, path: string, content: string, intent: string) => call<Req>("PUT", "/files/content", { host, path, content, intent }),

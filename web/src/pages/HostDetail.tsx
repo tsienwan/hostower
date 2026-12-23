@@ -472,7 +472,7 @@ function Files({ host, first }: { host: string; first: string }) {
             </div>
             <div className="card-body col" style={{ gap: 12 }}>
               {kind && file.binary && !textKinds.includes(kind) ? (
-                <BinaryPreview host={host} path={file.path} kind={kind} size={file.size} />
+                <BinaryPreview url={api.downloadURL(host, file.path) + "&preview=1"} path={file.path} kind={kind} size={file.size} />
               ) : kind && textKinds.includes(kind) && !file.binary && !source && draft === null ? (
                 <>
                   {file.truncated && <div className="note warn"><TriangleAlert /><span>{t("文件超过 1 MB，只预览开头部分。")}</span></div>}

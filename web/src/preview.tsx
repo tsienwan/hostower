@@ -9,7 +9,6 @@
 // 内容安全策略不需要为此放宽。
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Maximize, TriangleAlert, ZoomIn, ZoomOut } from "lucide-react";
-import { api } from "./api";
 import { ts, useT } from "./i18n";
 import { Markdown } from "./markdown";
 import { bytes } from "./ui";
@@ -42,8 +41,26 @@ export function previewKind(path: string): PreviewKind | null {
 /** 这几种是文本，走原来的“读文件”接口（可以看源码、可以编辑）；其余的要取二进制。 */
 export const textKinds: PreviewKind[] = ["markdown", "csv", "tsv"];
 
-async function fetchBinary(host: string, path: string): Promise<Uint8Array> {
-  const res = await fetch(api.downloadURL(host, path) + "&preview=1", { credentials: "same-origin" });
+// 会话里的图片和文档：缩略图、大图、文档用的是同一份内容，取一次就留着，免得每点开一次都去主机上再读一遍。
+const kept = new Map<string, Promise<Uint8Array>>();
+const KEEP = 24;
+
+/** 取二进制并留在内存里（最多 KEEP 份，旧的先丢）。之后用同一个地址打开预览不再去取。 */
+export function keepBinary(url: string): Promise<Uint8Array> {
+  const old = kept.get(url);
+  if (old) return old;
+  const p = download(url);
+  kept.set(url, p);
+  p.catch(() => kept.delete(url));
+  if (kept.size > KEEP) kept.delete(kept.keys().next().value!);
+  return p;
+}
+
+// 留着的给一份拷贝：pdf.js 会把拿到的内容转交给它的后台线程，原来那份就空了。
+const fetchBinary = async (url: string) => (kept.has(url) ? (await kept.get(url)!).slice() : download(url));
+
+async function download(url: string): Promise<Uint8Array> {
+  const res = await fetch(url, { credentials: "same-origin" });
   if (!res.ok) {
     let msg = `HTTP ${res.status}`;
     try { msg = (await res.json()).error ?? msg; } catch { /* 不是 JSON */ }
@@ -53,19 +70,19 @@ async function fetchBinary(host: string, path: string): Promise<Uint8Array> {
 }
 
 /** 取二进制并交给 parse；加载、出错、结果三种状态。 */
-function useBinary<T>(host: string, path: string, parse: (data: Uint8Array) => Promise<T> | T) {
+function useBinary<T>(url: string, parse: (data: Uint8Array) => Promise<T> | T) {
   const [state, setState] = useState<{ data?: T; error?: string; loading: boolean }>({ loading: true });
   useEffect(() => {
     let on = true;
     setState({ loading: true });
-    fetchBinary(host, path)
+    fetchBinary(url)
       .then((d) => parse(d))
       .then((data) => on && setState({ data, loading: false }))
       .catch((e: Error) => on && setState({ error: e.message, loading: false }));
     return () => { on = false; };
     // parse 是按种类固定的函数
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [host, path]);
+  }, [url]);
   return state;
 }
 
@@ -77,6 +94,9 @@ function Status({ loading, error, children }: { loading: boolean; error?: string
 }
 
 // ---------- 图片 ----------
+
+/** 图片内容转成 data: 地址（内容安全策略只允许这种和本站的图片）。 */
+export const imageURL = (data: Uint8Array, path: string) => toDataURL(data, IMAGE_TYPES[ext(path)] ?? "application/octet-stream");
 
 function toDataURL(data: Uint8Array, type: string): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -90,9 +110,9 @@ function toDataURL(data: Uint8Array, type: string): Promise<string> {
 // 缩放档位：按一下放大或缩小一档。
 const ZOOMS = [0.1, 0.25, 0.33, 0.5, 0.67, 0.75, 1, 1.25, 1.5, 2, 3, 4, 6, 8];
 
-function ImagePreview({ host, path }: { host: string; path: string }) {
+function ImagePreview({ url, path }: { url: string; path: string }) {
   const t = useT();
-  const s = useBinary(host, path, (d) => toDataURL(d, IMAGE_TYPES[ext(path)] ?? "application/octet-stream"));
+  const s = useBinary(url, (d) => imageURL(d, path));
   // zoom 为空表示“适应窗口”；否则是相对原始像素的倍数（1 = 原始大小）。
   const [zoom, setZoom] = useState<number | null>(null);
   const [size, setSize] = useState<[number, number] | null>(null);
@@ -156,7 +176,7 @@ function ImagePreview({ host, path }: { host: string; path: string }) {
 
 const MAX_PAGES = 50;
 
-function PdfPreview({ host, path }: { host: string; path: string }) {
+function PdfPreview({ url }: { url: string }) {
   const t = useT();
   const box = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<{ loading: boolean; error?: string; pages?: number }>({ loading: true });
@@ -166,7 +186,7 @@ function PdfPreview({ host, path }: { host: string; path: string }) {
     (async () => {
       try {
         const [data, pdfjs, worker] = await Promise.all([
-          fetchBinary(host, path),
+          fetchBinary(url),
           import("pdfjs-dist"),
           import("pdfjs-dist/build/pdf.worker.min.mjs?url"),
         ]);
@@ -198,7 +218,7 @@ function PdfPreview({ host, path }: { host: string; path: string }) {
       }
     })();
     return () => { on = false; destroy?.(); if (box.current) box.current.textContent = ""; };
-  }, [host, path, t]);
+  }, [url, t]);
   return (
     <>
       <Status loading={state.loading} error={state.error}>
@@ -244,8 +264,8 @@ function SheetTable({ sheet }: { sheet: Sheet }) {
   );
 }
 
-function XlsxPreview({ host, path }: { host: string; path: string }) {
-  const s = useBinary(host, path, async (d) => (await import("./office")).readXlsx(d));
+function XlsxPreview({ url }: { url: string }) {
+  const s = useBinary(url, async (d) => (await import("./office")).readXlsx(d));
   const [cur, setCur] = useState(0);
   const sheets = s.data ?? [];
   const sheet = sheets[Math.min(cur, sheets.length - 1)];
@@ -269,9 +289,9 @@ function DelimitedPreview({ text, sep }: { text: string; sep: string }) {
 
 // ---------- Word ----------
 
-function DocxPreview({ host, path }: { host: string; path: string }) {
+function DocxPreview({ url }: { url: string }) {
   const t = useT();
-  const s = useBinary(host, path, async (d) => (await import("./office")).readDocx(d));
+  const s = useBinary(url, async (d) => (await import("./office")).readDocx(d));
   const blocks: Block[] = s.data ?? [];
   return (
     <Status {...s}>
@@ -296,9 +316,9 @@ function DocxPreview({ host, path }: { host: string; path: string }) {
 
 // ---------- PowerPoint ----------
 
-function PptxPreview({ host, path }: { host: string; path: string }) {
+function PptxPreview({ url }: { url: string }) {
   const t = useT();
-  const s = useBinary(host, path, async (d) => (await import("./office")).readPptx(d));
+  const s = useBinary(url, async (d) => (await import("./office")).readPptx(d));
   const slides: Slide[] = s.data ?? [];
   return (
     <Status {...s}>
@@ -321,8 +341,8 @@ function PptxPreview({ host, path }: { host: string; path: string }) {
 
 // ---------- 入口 ----------
 
-/** 二进制格式的预览。文本格式（Markdown、CSV）由调用方拿到文字后用 TextPreview。 */
-export function BinaryPreview({ host, path, kind, size }: { host: string; path: string; kind: PreviewKind; size: number }) {
+/** 二进制格式的预览：url 是取文件的接口地址，path 只用来看扩展名和给图片当说明。文本格式（Markdown、CSV）用 TextPreview。 */
+export function BinaryPreview({ url, path, kind, size = 0 }: { url: string; path: string; kind: PreviewKind; size?: number }) {
   const t = useT();
   if (kind === "legacy") {
     return <div className="note"><TriangleAlert /><span>{t("这是旧版 Office 格式（.doc / .xls / .ppt），页面上不能预览。请下载后查看，或者另存为 .docx / .xlsx / .pptx。")}</span></div>;
@@ -331,13 +351,19 @@ export function BinaryPreview({ host, path, kind, size }: { host: string; path: 
     return <div className="note"><TriangleAlert /><span>{t("文件有 {size}，超过 20 MB，页面上不预览。可以下载后查看。", { size: bytes(size) })}</span></div>;
   }
   switch (kind) {
-    case "image": return <ImagePreview host={host} path={path} />;
-    case "pdf": return <PdfPreview host={host} path={path} />;
-    case "xlsx": return <XlsxPreview host={host} path={path} />;
-    case "docx": return <DocxPreview host={host} path={path} />;
-    case "pptx": return <PptxPreview host={host} path={path} />;
+    case "image": return <ImagePreview url={url} path={path} />;
+    case "pdf": return <PdfPreview url={url} />;
+    case "xlsx": return <XlsxPreview url={url} />;
+    case "docx": return <DocxPreview url={url} />;
+    case "pptx": return <PptxPreview url={url} />;
   }
   return null;
+}
+
+/** 还没有文字、只有地址的文本文件：取回来再显示。 */
+export function RemoteText({ url, kind }: { url: string; kind: PreviewKind }) {
+  const s = useBinary(url, (d) => new TextDecoder().decode(d));
+  return <Status {...s}>{s.data !== undefined && <TextPreview kind={kind} text={s.data} />}</Status>;
 }
 
 export function TextPreview({ kind, text }: { kind: PreviewKind; text: string }) {

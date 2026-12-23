@@ -1,12 +1,13 @@
 // 和助手的会话：派任务像聊天一样，说一句、看回复、接着说，不用离开这一页，也不显示执行过程。
+// 它占满顶栏下面的整块地方：会话列表、标题和输入框都不动，只有对话自己滚。
 // 每条消息在服务端是一个（或几个）普通请求，判级、审批、审计照常：要批准时气泡里就有按钮，想看过程点“详情”去请求页。
 // 新会话先挑交给谁：默认交给主 Agent（它自己做，或者用 MCP 工具再分给合适的助手）；点了具体的助手就只交给它们（可以多选，各自去做）。
 // 还没指定主 Agent 时先指定：面板按“接没接入 MCP、助手种类、主机负载”推荐一个，所有者点一下、当场验证后生效。
 // 工作目录默认用助手卡片上的；没登记的助手要手填；容器版在容器里运行，不用工作目录。
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowUp, Box, Check, ChevronDown, ChevronRight, CircleSlash, Copy, Crown, ExternalLink, FolderOpen, History, Lock, Pencil, Plus, Sigma, Sparkles, Square, Trash2, TriangleAlert, Users, X } from "lucide-react";
-import { api, type AgentChat, type ChatBrief, type ChatPeer, type ChatReply, type ChatSend, type ChatTurn, type CrewInfo, type Level, type Req } from "../api";
+import { ArrowDown, ArrowUp, Box, Check, ChevronDown, ChevronRight, CircleSlash, Copy, Crown, ExternalLink, FolderOpen, History, Lock, Pencil, Plus, Sigma, Sparkles, Square, Trash2, TriangleAlert, Users, X } from "lucide-react";
+import { api, type AgentChat, type ChatBrief, type ChatPeer, type ChatReply, type ChatSend, type ChatTune, type ChatTurn, type CrewInfo, type Level, type Req } from "../api";
 import { backAfterApproval, fail, toast, useStore } from "../store";
 import { cached, remember } from "../cache";
 import { VerifyCancelled, withVerify } from "../verify";
@@ -15,9 +16,12 @@ import { Select } from "../controls";
 import { Markdown } from "../markdown";
 import { LevelBadge, ago } from "../ui";
 import { afterSubmit, approveHere, canApproveHere } from "../quick";
+import { useKeyboardFit } from "../keyboard";
 import { ts, useT } from "../i18n";
 import { AgentFace, agents, type AgentID } from "./agentmeta";
 import { MainDialog, leadSlot, readOnlyRole, roleName, slotsOf, title, tokenNameOf, type Slot } from "./AgentCrew";
+import { ReplyFiles } from "./ChatFiles";
+import { TunePicker, effortName, recallTune, rememberTune } from "./ChatTune";
 import type { HostCrew } from "./Agents";
 
 const key = (s: { host: string; kind: string }) => s.host + "/" + s.kind;
@@ -57,9 +61,9 @@ function useWorking() {
   }, [requests]);
 }
 
-// ---------- 聊天卡片 ----------
+// ---------- 会话页 ----------
 
-export function AgentChatCard({ crews, loading, info, setInfo }: { crews: Record<string, HostCrew>; loading: boolean; info: CrewInfo | null; setInfo: (r: CrewInfo) => void }) {
+export function AgentChats({ crews, loading, info, setInfo }: { crews: Record<string, HostCrew>; loading: boolean; info: CrewInfo | null; setInfo: (r: CrewInfo) => void }) {
   const t = useT();
   const nav = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -75,6 +79,7 @@ export function AgentChatCard({ crews, loading, info, setInfo }: { crews: Record
   const show = useCallback((c: AgentChat) => setChat(remember("agents:chat:" + c.id, c)), []);
   const loadList = useCallback(() => api.agentChats().then((r) => setChats(remember("agents:chats", r.chats))).catch(() => {}), []);
   const go = useCallback((to: string, replace = false) => { setListing(false); setParams(to ? { chat: to } : {}, { replace }); }, [setParams]);
+  useKeyboardFit(matchMedia("(pointer: coarse)").matches);
   const now = useRef(id);
   now.current = id;
   const loadChat = useCallback((cid: string) => api.agentChat(cid).then((c) => { if (now.current === cid) show(c); })
@@ -85,21 +90,6 @@ export function AgentChatCard({ crews, loading, info, setInfo }: { crews: Record
     setChat((c) => (c?.id === id ? c : cached<AgentChat>("agents:chat:" + id) ?? null));
     loadChat(id);
   }, [id, loadChat]);
-
-  // 带着会话打开这一页（刷新、从请求详情返回）时直接停在会话这里；上面的协作图读完会变高，那时再对一次，自己滚动过就不动了。
-  const card = useRef<HTMLDivElement>(null);
-  const land = useRef(!!id);
-  useEffect(() => {
-    const stop = () => { land.current = false; };
-    const kinds = ["wheel", "touchmove", "pointerdown", "keydown"] as const;
-    kinds.forEach((k) => window.addEventListener(k, stop, { passive: true }));
-    return () => kinds.forEach((k) => window.removeEventListener(k, stop));
-  }, []);
-  useEffect(() => {
-    if (!land.current) return;
-    if (!loading) land.current = false;
-    requestAnimationFrame(() => card.current?.scrollIntoView({ block: "start", behavior: "instant" }));
-  }, [loading]);
 
   // 还没回复完的请求有变化时刷新；实时推送断了的话，每 15 秒也会刷一次。
   const waiting = [...new Set([...(chats ?? []).flatMap((c) => c.open), ...(chat?.turns.at(-1)?.replies.filter(isOpen).map((r) => r.request) ?? [])])];
@@ -145,8 +135,9 @@ export function AgentChatCard({ crews, loading, info, setInfo }: { crews: Record
   const nameOf = (p: { host: string; kind: string }) => cards?.find((c) => c.host === p.host && c.kind === p.kind)?.name ?? title(p.kind);
   const busy = !!chat?.turns.at(-1)?.replies.some(isOpen);
   const some = !!chats?.length;
+  const lastTune = chat?.turns.filter((x) => !x.summary).at(-1);
   return (
-    <div ref={card} className={"card chat-card" + (listing ? " listing" : "") + (some ? "" : " solo")}>
+    <div className={"chat-page" + (listing ? " listing" : "") + (some ? "" : " solo")}>
       {some && (
         <aside className="chat-side">
           <div className="chat-side-top">
@@ -155,7 +146,7 @@ export function AgentChatCard({ crews, loading, info, setInfo }: { crews: Record
           </div>
           <div className="chat-list">
             {chats!.map((c) => (
-              <button key={c.id} className={"chat-item" + (c.id === id ? " on" : "")} aria-current={c.id === id || undefined} onClick={() => go(c.id)}>
+              <button key={c.id} className={"chat-item" + (c.id === id ? " on" : "")} aria-current={c.id === id || undefined} title={c.title} onClick={() => go(c.id)}>
                 <span className="chat-item-title">{c.title}</span>
                 <span className="chat-item-sub">
                   {c.lead && <Crown size={11} className="chat-crown" aria-label={t("主 Agent")} />}
@@ -168,24 +159,27 @@ export function AgentChatCard({ crews, loading, info, setInfo }: { crews: Record
           </div>
         </aside>
       )}
-      <section className={"chat-main" + (id ? "" : " fresh")}>
-        <header className="chat-head">
+      <section className={"chat-main" + (id ? "" : " fresh") + ((chat?.peers.length ?? 0) > 1 ? " multi" : "")}>
+        {/* 标题写在和谁聊；这个会话说的什么写在下面一行，太长就截短，列表里和提示里有全文。 */}
+        <header className={"chat-head" + (chat ? "" : " bare")}>
           {some && <button className="btn ghost icon sm chat-menu" onClick={() => setListing(true)} title={t("会话列表")} aria-label={t("会话列表")}><History /></button>}
           {chat ? <>
             <Faces peers={chat.peers} size="sm" />
             <div className="chat-title">
-              <b>{chat.title}</b>
-              <span>{chat.lead && <><Crown size={11} className="chat-crown" />{t("主 Agent")} · </>}{chat.peers.map(nameOf).join(t("、"))}</span>
+              <b>{chat.lead && <Crown size={12} className="chat-crown" aria-label={t("主 Agent")} />}<span title={chat.peers.map((p) => nameOf(p) + " · " + p.host).join("\n")}>{chat.peers.length > 2 ? t("{n} 个助手", { n: chat.peers.length }) : chat.peers.map(nameOf).join(t("、"))}</span>{chat.peers.length === 1 && <i className="mono">{chat.peers[0].host}</i>}</b>
+              <span title={chat.title}>{chat.title}</span>
             </div>
+            <button className="btn ghost icon sm chat-menu" onClick={() => go("")} title={t("新会话")} aria-label={t("新会话")}><Plus /></button>
             <button className="btn ghost icon sm" onClick={remove} title={t("删除会话")} aria-label={t("删除会话")}><Trash2 /></button>
-          </> : <h2>{t("和助手说")}</h2>}
+          </> : <b className="chat-head-new">{t("新会话")}</b>}
         </header>
         {id
-          ? chat && <Thread chat={chat} nameOf={nameOf} requests={requests} onSummary={(who) => send({ chat: chat.id, text: t("下面是同一个任务在几台主机上分别执行的结果，按主机分段。请对比各台的结论：哪些一致、哪些不一致、需要人注意什么，最后给出简短的建议。"), summary: who })} />
-          : info && !info.main ? <LeadSetup slots={slots} info={info} setInfo={setInfo} />
+          ? chat ? <Thread chat={chat} nameOf={nameOf} requests={requests} onSummary={(who) => send({ chat: chat.id, text: t("下面是同一个任务在几台主机上分别执行的结果，按主机分段。请对比各台的结论：哪些一致、哪些不一致、需要人注意什么，最后给出简短的建议。"), summary: who })} />
+            : <div className="chat-view" />
+          : info && !info.main ? <div className="chat-view"><div className="chat-scroll"><div className="chat-col mid"><LeadSetup slots={slots} info={info} setInfo={setInfo} /></div></div></div>
           : <NewChat slots={slots} lead={lead} loading={loading} info={info} send={send} />}
-        {id && chat && <Composer key={chat.id} who={chat.peers.map((p) => ({ ...p, card: cards?.find((c) => c.host === p.host && c.kind === p.kind) }))} busy={busy} onStop={stop}
-          placeholder={t("接着说…")} make={(text, write) => ({ chat: chat.id, text, write })} send={send} />}
+        {id && chat && <Composer key={chat.id} who={chat.peers.map((p) => ({ ...p, ...slots.find((s) => s.host === p.host && s.kind === p.kind), card: cards?.find((c) => c.host === p.host && c.kind === p.kind) }))} busy={busy} onStop={stop}
+          start={{ model: lastTune?.model, effort: lastTune?.effort }} placeholder={t("接着说…")} make={(text, write, tune) => ({ chat: chat.id, text, write, ...tune })} send={send} />}
       </section>
     </div>
   );
@@ -203,29 +197,51 @@ function Faces({ peers, size = "xs" }: { peers: ChatPeer[]; size?: "sm" | "xs" }
 function Thread({ chat, nameOf, requests, onSummary }: { chat: AgentChat; nameOf: (p: { host: string; kind: string }) => string; requests: Req[]; onSummary: (who: string) => Promise<boolean> }) {
   const t = useT();
   const box = useRef<HTMLDivElement>(null);
+  const col = useRef<HTMLDivElement>(null);
+  const [away, setAway] = useState(false); // 离最下面有一段距离：给一个回到最新的按钮
   const last = chat.turns.at(-1)!;
   // 打开会话、发出新的一条、回复到了的时候，把最后一条对到上面来，从头看；自己往回翻着看时不打断。
   const at = useRef("");
+  const near = useRef(true);
   const mark = chat.id + ":" + chat.turns.length;
   const done = last.replies.filter((r) => !isOpen(r)).length;
+  const lastTop = () => (col.current?.querySelector<HTMLElement>(".chat-turn:last-of-type")?.offsetTop ?? 0) - 20;
+  const look = () => {
+    const el = box.current;
+    if (!el) return;
+    const left = el.scrollHeight - el.scrollTop - el.clientHeight;
+    near.current = left < 160;
+    setAway(left > 320);
+  };
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
     const fresh = at.current !== mark;
     at.current = mark;
-    if (fresh || el.scrollHeight - el.scrollTop - el.clientHeight < 160) {
-      const turn = el.querySelector<HTMLElement>(".chat-turn:last-of-type");
-      if (turn) el.scrollTop = turn.offsetTop - 14;
-    }
+    if (fresh || near.current) el.scrollTop = lastTop();
+    look();
   }, [mark, done]);
+  // 图片取回来、输入框变高时内容会往下长：本来就在最下面的话跟着往下，不往回跳。
+  useEffect(() => {
+    const el = box.current;
+    if (!el || !col.current) return;
+    const ro = new ResizeObserver(() => {
+      if (near.current) el.scrollTop = Math.max(el.scrollTop, Math.min(lastTop(), el.scrollHeight - el.clientHeight));
+      look();
+    });
+    ro.observe(col.current);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const good = last.replies.filter((r) => r.state === "ok" && r.text);
   const canSum = !last.summary && !last.replies.some(isOpen) && good.length > 1;
   const [who, setWho] = useState("");
   const [busy, setBusy] = useState(false);
   const by = good.find((r) => key(r) === who) ?? good.find((r) => r.kind === "claude") ?? good[0];
   return (
-    <div className="chat-scroll" ref={box}>
-      {chat.turns.map((turn, i) => <Turn key={i} turn={turn} nameOf={nameOf} requests={requests} />)}
+    <div className="chat-view">
+    <div className="chat-scroll" ref={box} onScroll={look}><div className="chat-col" ref={col}>
+      {chat.turns.map((turn, i) => <Turn key={i} chat={chat.id} n={i} turn={turn} nameOf={nameOf} requests={requests} />)}
       {canSum && (
         <div className="chat-sum">
           <span>{t("把这几份回复汇总成一份，交给")}</span>
@@ -233,11 +249,13 @@ function Thread({ chat, nameOf, requests, onSummary }: { chat: AgentChat; nameOf
           <button className="btn" disabled={busy} onClick={async () => { setBusy(true); await onSummary(key(by)); setBusy(false); }}><Sigma />{t("汇总")}</button>
         </div>
       )}
+    </div></div>
+    <button className={"chat-down" + (away ? " on" : "")} tabIndex={away ? 0 : -1} aria-hidden={!away} onClick={() => box.current?.scrollTo({ top: box.current.scrollHeight, behavior: "smooth" })} title={t("回到最新")} aria-label={t("回到最新")}><ArrowDown /></button>
     </div>
   );
 }
 
-function Turn({ turn, nameOf, requests }: { turn: ChatTurn; nameOf: (p: { host: string; kind: string }) => string; requests: Req[] }) {
+function Turn({ chat, n, turn, nameOf, requests }: { chat: string; n: number; turn: ChatTurn; nameOf: (p: { host: string; kind: string }) => string; requests: Req[] }) {
   const t = useT();
   // 还没批准的按请求合成一个气泡（同一个请求批一次就行），其余每个助手一个。
   const wait = [...new Set(turn.replies.filter((r) => r.state === "pending").map((r) => r.request))];
@@ -246,10 +264,10 @@ function Turn({ turn, nameOf, requests }: { turn: ChatTurn; nameOf: (p: { host: 
     <div className="chat-turn">
       <div className="chat-me">
         <div className="chat-mine">{turn.summary ? t("把上面的回复汇总成一份。") : turn.text}</div>
-        <span className="chat-meta">{turn.write && <span className="chat-write"><Pencil size={10} />{t("可改文件")}</span>}{ago(turn.at)}</span>
+        <span className="chat-meta">{turn.write && <span className="chat-write"><Pencil size={10} />{t("可改文件")}</span>}{(turn.model || turn.effort) && <span className="chat-used">{[turn.model, turn.effort && t("思考：{level}", { level: t(effortName[turn.effort] ?? turn.effort) })].filter(Boolean).join(" · ")}</span>}{ago(turn.at)}</span>
       </div>
       {wait.map((q) => <Pending key={q} id={q} req={requests.find((r) => r.id === q)} replies={turn.replies.filter((r) => r.request === q)} nameOf={nameOf} />)}
-      {rest.length > 0 && <div className={"chat-replies" + (rest.length > 1 ? " many" : "")}>{rest.map((r) => <Reply key={key(r)} r={r} name={nameOf(r)} />)}</div>}
+      {rest.length > 0 && <div className={"chat-replies" + (rest.length > 1 ? " many" : "")}>{rest.map((r) => <Reply key={key(r)} chat={chat} turn={n} r={r} name={nameOf(r)} />)}</div>}
     </div>
   );
 }
@@ -283,7 +301,7 @@ const endText: Record<string, string> = {
 
 const took = (ms: number) => { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? s + "s" : Math.floor(s / 60) + "m " + String(s % 60).padStart(2, "0") + "s"; };
 
-function Reply({ r, name }: { r: ChatReply; name: string }) {
+function Reply({ chat, turn, r, name }: { chat: string; turn: number; r: ChatReply; name: string }) {
   const t = useT();
   const ok = r.state === "ok";
   return (
@@ -302,6 +320,7 @@ function Reply({ r, name }: { r: ChatReply; name: string }) {
           <span className={"chat-end" + (calm.has(r.state) ? "" : " bad")}>{calm.has(r.state) ? <CircleSlash size={13} /> : <TriangleAlert size={13} />}{t(endText[r.state] ?? r.state)}</span>
           {r.text && <pre className="chat-err">{ts(r.text)}</pre>}
         </>}
+      <ReplyFiles chat={chat} turn={turn} r={r} />
     </div>
   );
 }
@@ -315,11 +334,12 @@ function Thinking({ since }: { since?: string }) {
 
 // ---------- 输入框 ----------
 
-type Who = { host: string; kind: string; container?: string; card?: Slot["card"] };
+type Who = { host: string; kind: string; container?: string; card?: Slot["card"]; provider?: string; model?: string };
 
-/** 输入框：文字、权限（助手分只读和可改文件时才有）、要填工作目录时的目录、预计等级、发送或停止。extra 放在输入框上面。 */
-function Composer({ who, busy, onStop, placeholder, make, send, ready = true, tools, extra, note }: {
-  who: Who[]; busy?: boolean; onStop?: () => void; placeholder: string; make: (text: string, write: boolean) => ChatSend; send: (body: ChatSend) => Promise<boolean>;
+/** 输入框：文字、权限（助手分只读和可改文件时才有）、模型和思考强度、要填工作目录时的目录、预计等级、发送或停止。
+ * extra 放在输入框上面；start 是这个会话上一条用的模型和思考强度，新会话没有，用上次给这种助手选的。 */
+function Composer({ who, busy, onStop, placeholder, make, send, start, ready = true, tools, extra, note }: {
+  who: Who[]; busy?: boolean; onStop?: () => void; placeholder: string; make: (text: string, write: boolean, tune: ChatTune) => ChatSend; start?: ChatTune; send: (body: ChatSend) => Promise<boolean>;
   ready?: boolean; tools?: ReactNode; extra?: (set: (text: string) => void, empty: boolean) => ReactNode; note?: ReactNode;
 }) {
   const t = useT();
@@ -327,6 +347,9 @@ function Composer({ who, busy, onStop, placeholder, make, send, ready = true, to
   const [write, setWrite] = useState(false);
   const [sending, setSending] = useState(false);
   const [level, setLevel] = useState<Level | null>(null);
+  const kinds = [...new Set(who.map((w) => w.kind))].sort().join("+");
+  const [tune, setTune] = useState<ChatTune>(() => start ?? recallTune(kinds));
+  useEffect(() => { if (!start) setTune(recallTune(kinds)); }, [kinds]); // eslint-disable-line react-hooks/exhaustive-deps
   const input = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
     const el = input.current;
@@ -340,7 +363,7 @@ function Composer({ who, busy, onStop, placeholder, make, send, ready = true, to
   const canWrite = write && choice;
   const ok = ready && text.trim() !== "" && who.length > 0 && !busy && !sending;
   // 停下来一会儿以后在后台估一次等级，显示在发送按钮旁边。发出去以后照常判级，就地批准框里有完整的命令。
-  const body = make(text.trim(), canWrite);
+  const body = make(text.trim(), canWrite, tune);
   const sig = JSON.stringify(body);
   useEffect(() => {
     setLevel(null);
@@ -356,9 +379,9 @@ function Composer({ who, busy, onStop, placeholder, make, send, ready = true, to
     setSending(false);
   };
   return (
-    <div className="chat-compose">
+    <div className="chat-compose"><div className="chat-col">
       {extra?.((x) => { setText(x); input.current?.focus(); }, !text)}
-      <div className={"chat-box" + (choice || locked || tools ? "" : " slim")}>
+      <div className="chat-box">
         <textarea ref={input} rows={1} maxLength={4000} value={text} placeholder={placeholder} aria-label={t("要做什么")} onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             // 电脑上回车发送、Shift 加回车换行；手机键盘上的回车是换行。输入法选字时的回车不算。
@@ -375,6 +398,7 @@ function Composer({ who, busy, onStop, placeholder, make, send, ready = true, to
             </div>
           )}
           {locked && <span className="chat-lock"><Lock size={12} />{t("只读")}</span>}
+          <TunePicker who={who} value={tune} onChange={(v) => { setTune(v); rememberTune(kinds, v); }} />
           {tools}
           <span className="grow" />
           {level && <span className="task-level" title={t("按现在的内容估的等级；提交后照常判级")}><span className="hide-sm">{t("预计")}</span> <LevelBadge level={level} /></span>}
@@ -384,7 +408,7 @@ function Composer({ who, busy, onStop, placeholder, make, send, ready = true, to
         </div>
       </div>
       {note && <div className="chat-note">{note}</div>}
-    </div>
+    </div></div>
   );
 }
 
@@ -435,7 +459,8 @@ function NewChat({ slots, lead, loading, info, send }: { slots: Slot[]; lead?: S
     [t("摸清这个项目"), t("看看这个项目是做什么的、怎么构建和运行，整理成一份简短的说明。")],
   ];
   return <>
-    <div className="chat-scroll chat-start">
+    <div className="chat-view"><div className="chat-scroll"><div className="chat-col mid">
+      <h2 className="chat-hello">{t("想让助手做什么？")}</h2>
       <div className="field">
         <label>{t("交给谁")}<span className="muted" style={{ fontWeight: 400 }}>{picked.length ? " · " + t("已选 {n} 个", { n: picked.length }) : !toLead ? " · " + t("可以多选，同一件事各自去做") : rest.length > 0 ? " · " + t("默认交给主 Agent；点具体的助手就只交给它们") : ""}</span></label>
         {slots.length === 0 ? (
@@ -446,7 +471,7 @@ function NewChat({ slots, lead, loading, info, send }: { slots: Slot[]; lead?: S
               <button className={"task-pick lead" + (leadOn ? " on" : "") + (working.has(key(lead)) ? " busy" : "") + (offline(lead.host) ? " off" : "")} style={{ "--c": tint(lead.kind), "--i": 0 } as CSSProperties} aria-pressed={leadOn} onClick={() => { if (!toLead) toggle(key(lead)); }} title={t("主 Agent 自己做，或者再分给合适的助手，最后汇总成一份回复")}>
                 {face(lead)}
                 <span className="task-pick-text">
-                  <span className="task-pick-name"><Crown size={13} className="task-pick-crown" /><span className="tp-name">{t("主 Agent")}</span>{lead.container && <span className="tp-role box" title={t("容器版")}><Box size={9} aria-label={t("容器版")} /></span>}</span>
+                  <span className="task-pick-name"><span className="tp-name"><Crown size={13} className="task-pick-crown" />{t("主 Agent")}</span>{lead.container && <span className="tp-role box" title={t("容器版")}><Box size={9} aria-label={t("容器版")} /></span>}</span>
                   <span className="task-pick-where">{lead.card && !offline(lead.host) && !working.has(key(lead)) ? <>{lead.card.name} · <span className="mono">{lead.host}</span></> : where(lead, true)}</span>
                 </span>
                 <span className="task-pick-check" aria-hidden><Check size={11} strokeWidth={3} /></span>
@@ -473,11 +498,11 @@ function NewChat({ slots, lead, loading, info, send }: { slots: Slot[]; lead?: S
           </div>
         )}
         {loose && <div className="note warn"><TriangleAlert /><span>{t("{name} 没有只读模式：它拿到的是读写文件和联网查询的工具（不给终端），能改登录账号够得着的任何文件。这类任务固定按 L2 审批。", { name: title(loose.kind) })}</span></div>}
-        {info?.main && !lead && !loading && <span className="hint">{t("主 Agent {name} 还没对上是哪台主机上的哪个助手，面板没法把任务直接交给它：在下面“助手团队”的主 Agent 里选一下，或者在这里点具体的助手。", { name: info.main.name })}</span>}
+        {info?.main && !lead && !loading && <span className="hint">{t("主 Agent {name} 还没对上是哪台主机上的哪个助手，面板没法把任务直接交给它：在“助手团队”的主 Agent 里选一下，或者在这里点具体的助手。", { name: info.main.name })}</span>}
       </div>
-    </div>
+    </div></div></div>
     <Composer who={chosen} ready={ready} placeholder={t("要做什么？写清楚目标、范围和要交回什么。")} send={send}
-      make={(text, write) => ({ peers, lead: toLead || undefined, text, write })}
+      make={(text, write, tune) => ({ peers, lead: toLead || undefined, text, write, ...tune })}
       extra={(set, empty) => empty && slots.length > 0 && (
         <div className="task-starters">
           <Sparkles size={13} />
@@ -511,7 +536,7 @@ function LeadSetup({ slots, info, setInfo }: { slots: Slot[]; info: CrewInfo; se
     catch (e) { if (!(e instanceof VerifyCancelled)) fail(e); } finally { setSetting(false); }
   };
   return (
-    <div className="card-body col lead-setup" style={{ gap: 14 }}>
+    <div className="col lead-setup" style={{ gap: 14 }}>
       <div className="lead-setup-head"><Crown size={18} /><div><b>{t("先指定一个主 Agent")}</b><span className="muted">{t("任务默认交给主 Agent：它自己做，或者分给合适的助手再汇总。指定以后才能派任务。")}</span></div></div>
       {picks.length > 0 ? (
         <div className="lead-pick">
