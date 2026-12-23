@@ -485,6 +485,12 @@ func TestBotTeam(t *testing.T) {
 	if got := readAgentRun("hermes", long); got.Steps[0].State != "failed" || got.Steps[0].Act != "ask" {
 		t.Errorf("没问成要标出来：%+v", got.Steps)
 	}
+	// Hermes 夹在前后的说明不算回答；回答里自己提到 Session 的话要留着。
+	first := `{"type":"tool_use","name":"terminal","tool_call_id":"1","input":{"command":"hermes -p camp-1 chat -Q -q x"}}` + "\n" +
+		`{"type":"tool_result","name":"terminal","tool_call_id":"1","output":"{\"output\":\"Session local-24165a found but has no messages. Starting fresh.\\n带帐篷。\\nSession 1 从九点开始\\n\\nsession_id: local-24165a\",\"exit_code\":0}"}`
+	if got := readAgentRun("hermes", first); got.Steps[0].Output != "带帐篷。\nSession 1 从九点开始" {
+		t.Errorf("队友的回答：%+v", got.Steps)
+	}
 }
 
 // 智能体的定时工作：保存要当场验证，到点自动执行，结果像它发来的消息一样进会话；命令只能在这里改；智能体删掉以后不再运行。

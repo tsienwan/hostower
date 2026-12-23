@@ -642,8 +642,8 @@ var (
 	// teamDocRe 取出 <<EOF 后面的正文；开头那句“来自队友「某某」：”是说给队友听的，页面上不用再写。
 	teamDocRe  = regexp.MustCompile(`(?s)<<-?\s*["']?\w+["']?[^\n]*\n(.*?)\n?\s*\w+\s*$`)
 	teamFromRe = regexp.MustCompile(`^\s*来自队友「[^」\n]*」[：:]\s*`)
-	// teamNoiseRe 是 Hermes 夹在回答前后的几行说明：接着哪个会话、会话编号。
-	teamNoiseRe = regexp.MustCompile(`(?m)^(?:↪ |↻ |(?i:session(?:[_ ]id)?:)).*\n?`)
+	// teamNoiseRe 是 Hermes 夹在回答前后的几行说明：接着哪个会话、会话还是空的、会话编号。
+	teamNoiseRe = regexp.MustCompile(`(?m)^(?:↪ |↻ |(?i:session(?:[_ ]id)?:)|Session \S+ found but has no messages\.).*\n?`)
 )
 
 // teamAsk 看一条终端命令是不是在找队友：返回队友的编号和说的话。
