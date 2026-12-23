@@ -372,7 +372,7 @@ h1, h2, h3, .brand-name, .stat-value, .metric-val { letter-spacing: -0.022em; }
 }
 
 /* 手机底栏只放四个常用页面加“更多”：其余页面在“更多”弹出的面板里。桌面上没有“更多”。 */
-.nav-more { display: none; cursor: pointer; background: transparent; font: inherit; }
+.nav-more { display: none; cursor: pointer; background: transparent; font-family: inherit; line-height: inherit; }
 .more-overlay { display: none; }
 @media (max-width: 760px) {
   .side { overflow-x: visible; }
