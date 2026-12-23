@@ -29,8 +29,8 @@ type chatHit struct {
 	N    int    `json:"n"`
 }
 
-// chatBodies 读出一个人的会话全文，最近的在前。like 不为空时先让数据库筛一遍。
-func (s *Server) chatBodies(user, like string) ([]*agentChat, error) {
+// chatBodies 读出一个人的会话全文，最近的在前。like 不为空时先让数据库筛一遍；keep 不为空时解析之前先看一眼原文，用不上的不解析。
+func (s *Server) chatBodies(user, like string, keep func(body string) bool) ([]*agentChat, error) {
 	q, args := `SELECT body FROM agent_chats WHERE user = ?`, []any{user}
 	if like != "" {
 		q, args = q+` AND body LIKE ? ESCAPE '!'`, append(args, like)
@@ -44,7 +44,7 @@ func (s *Server) chatBodies(user, like string) ([]*agentChat, error) {
 	for rows.Next() {
 		var b string
 		c := &agentChat{}
-		if rows.Scan(&b) == nil && json.Unmarshal([]byte(b), c) == nil && c.V == 1 {
+		if rows.Scan(&b) == nil && (keep == nil || keep(b)) && json.Unmarshal([]byte(b), c) == nil && c.V == 1 {
 			out = append(out, c)
 		}
 	}
@@ -102,7 +102,7 @@ func (s *Server) agentChatFind(w http.ResponseWriter, r *http.Request) {
 		}
 		return r
 	}, strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(string(b[1:len(b)-1]))) + "%"
-	list, err := s.chatBodies(chatActor(r).ID, like)
+	list, err := s.chatBodies(chatActor(r).ID, like, nil)
 	if err != nil {
 		fail(w, err)
 		return
@@ -149,7 +149,7 @@ func (s *Server) agentLibrary(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "至少选一个助手，最多 20 个")
 		return
 	}
-	list, err := s.chatBodies(chatActor(r).ID, "")
+	list, err := s.chatBodies(chatActor(r).ID, "", mayHaveFile)
 	if err != nil {
 		fail(w, err)
 		return

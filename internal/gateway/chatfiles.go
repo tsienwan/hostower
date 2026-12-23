@@ -23,7 +23,10 @@ import (
 // maxReplyFiles 是一条回复最多列出多少个文件。
 const maxReplyFiles = 12
 
+// 认得的扩展名。fileHints 是它们的开头，给 mayHaveFile 粗看用：两处要一起改，漏了就会认不出文件。
 const fileExts = `(?:png|jpe?g|gif|webp|pdf|docx?|xlsx?|pptx?|csv|tsv|md|zip)`
+
+var fileHints = []string{"png", "jpg", "jpeg", "gif", "webp", "pdf", "doc", "xls", "ppt", "csv", "tsv", "md", "zip"}
 
 var (
 	// 反引号里的整条路径：文件名里可以有空格。
@@ -34,8 +37,28 @@ var (
 	madeFileRe = regexp.MustCompile(`(?i)\.(?:png|jpe?g|gif|webp|pdf|docx?|xlsx?|pptx?)$`)
 )
 
+// mayHaveFile 粗看一段文字里有没有“.png”“.pdf”这类字样。绝大多数回复里没有，不用再跑正则（几百个会话一起找时，时间几乎都花在正则上）。
+// 会话存成 JSON 以后也能直接看：点号和英文字母不会被转义。
+func mayHaveFile(text string) bool {
+	for {
+		i := strings.IndexByte(text, '.')
+		if i < 0 {
+			return false
+		}
+		text = text[i+1:]
+		for _, x := range fileHints {
+			if len(text) >= len(x) && strings.EqualFold(text[:len(x)], x) {
+				return true
+			}
+		}
+	}
+}
+
 // replyFiles 从一条回复里找出图片和文档的路径，按出现的顺序，不重复。relative 表示相对路径也算（助手在工作目录里运行）。
 func replyFiles(text string, relative bool) []string {
+	if !mayHaveFile(text) {
+		return nil
+	}
 	var out []string
 	add := func(p string) {
 		switch {

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -319,6 +320,53 @@ func TestReplyFiles(t *testing.T) {
 		return
 	}(), " "), false)); n != maxReplyFiles {
 		t.Errorf("最多 %d 个，实际 %d", maxReplyFiles, n)
+	}
+}
+
+// 粗看用的扩展名开头和正则认的扩展名要对得上：正则认得的每一种，粗看都不能漏，不分大小写。
+func TestFileHints(t *testing.T) {
+	n := 0
+	for _, x := range strings.Split(strings.TrimSuffix(strings.TrimPrefix(fileExts, "(?:"), ")"), "|") {
+		all := []string{strings.ReplaceAll(x, "?", "")}
+		if i := strings.IndexByte(x, '?'); i > 0 {
+			all = append(all, x[:i-1]+x[i+1:]) // jpe?g：有没有问号前面那个字母都算
+		}
+		for _, ext := range all {
+			n++
+			for _, e := range []string{ext, strings.ToUpper(ext), strings.ToUpper(ext[:1]) + ext[1:]} {
+				text := "存好了。看第 1.2 版：/srv/a.b/报告." + e
+				body, _ := json.Marshal(text)
+				if got := replyFiles(text, false); len(got) != 1 || !strings.HasSuffix(got[0], "."+e) || !mayHaveFile(string(body)) {
+					t.Errorf(".%s 没认出来：%q", e, got)
+				}
+			}
+		}
+	}
+	if n != 16 {
+		t.Errorf("一共 %d 种扩展名，用例没展开对", n)
+	}
+	for _, text := range []string{"", ".", "都正常。", "看 nginx.conf 和 example.com，负载 0.42", "结尾是点.", "a.pn", "png pdf"} {
+		if mayHaveFile(text) || replyFiles(text, true) != nil {
+			t.Errorf("%q 里没有文件", text)
+		}
+	}
+}
+
+// 找资料库时，没提到任何文件的会话不解析；搜索照样看全部。
+func TestLibrarySkipsPlainChats(t *testing.T) {
+	s := appSetup(t)
+	for i, text := range []string{"磁盘正常，负载 0.42。", "报告在 /srv/a/报告.PDF"} {
+		c := agentChat{V: 1, ID: fmt.Sprintf("ch-%016d", i), Peers: peers("web-1/claude"), At: time.Now(), Turns: []chatTurn{{At: time.Now(), Text: "看看", Replies: []chatReply{{Host: "web-1", Kind: "claude", State: "ok", Text: text}}}}}
+		if err := s.chatSave("u1", &c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	made, err := s.chatBodies("u1", "", mayHaveFile)
+	if err != nil || len(made) != 1 || made[0].withFiles().Turns[0].Replies[0].Files[0] != "/srv/a/报告.PDF" {
+		t.Fatalf("只该留下有文件的那个：%+v %v", made, err)
+	}
+	if all, err := s.chatBodies("u1", "", nil); err != nil || len(all) != 2 {
+		t.Fatalf("不筛的时候一个都不能少：%d %v", len(all), err)
 	}
 }
 
