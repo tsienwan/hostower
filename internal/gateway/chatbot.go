@@ -615,7 +615,11 @@ func (b *chatBot) run(ctx context.Context, a kernel.Actor, args, lang string) st
 			code = fmt.Sprintf(" (exit %d)", *t.ExitCode)
 		}
 		fmt.Fprintf(&sb, "[%s] %s%s\n", t.Host, t.State, code)
-		out := strings.TrimSpace(kernel.Redact(t.Output))
+		out := t.Output
+		if kind := agentKindOf(r.Snippet); kind != "" {
+			out = agentAnswer(kind, out)
+		}
+		out = strings.TrimSpace(kernel.Redact(out))
 		if t.Error != "" {
 			out = strings.TrimSpace(out + "\n" + t.Error)
 		}

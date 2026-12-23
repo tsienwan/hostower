@@ -153,7 +153,8 @@ func (k *Kernel) run(ctx context.Context, r *Request) {
 	k.changed(r)
 }
 
-// capture 收集一台主机的输出：有上限，边产生边广播。
+// capture 收集一台主机的输出：有上限，边产生边广播。超出上限时保留开头和结尾各一半（出错的原因、最后的结论多半在结尾），
+// 中间省掉多少写在原处。执行中先只有开头，结尾等执行完由 finish 接上。
 type capture struct {
 	k      *Kernel
 	r      *Request
@@ -161,6 +162,25 @@ type capture struct {
 	max    int
 	undo   bool   // 这是回滚命令的输出，记到 UndoOutput 里
 	remain []byte // 不完整的 UTF-8 尾巴
+	tail   []byte // 超出上限以后，最近的这些输出
+}
+
+// keepTail 留下最近的输出。攒到上限再整理一次，不必每次都搬。
+func (c *capture) keepTail(s string) {
+	c.tail = append(c.tail, s...)
+	if len(c.tail) > c.max {
+		c.tail = append(c.tail[:0], c.tail[len(c.tail)-c.max/2:]...)
+	}
+}
+
+// finish 在执行完以后把结尾接上。调用时要拿着 k.mu。
+func (c *capture) finish() {
+	if c.undo || len(c.tail) == 0 {
+		return
+	}
+	half := c.max / 2
+	head, tail := c.t.Output[:min(half, len(c.t.Output))], c.tail[max(0, len(c.tail)-half):]
+	c.t.Output = strings.ToValidUTF8(head, "") + fmt.Sprintf("\n\n[… %d bytes …]\n\n", max(0, c.t.OutputBytes-int64(len(head)+len(tail)))) + strings.ToValidUTF8(string(tail), "")
 }
 
 func (c *capture) Write(p []byte) (int, error) {
@@ -173,10 +193,7 @@ func (c *capture) Write(p []byte) (int, error) {
 		c.t.OutputBytes += int64(n)
 	}
 	room := c.max - len(*dst)
-	if room <= 0 {
-		if !c.undo {
-			c.t.Truncated = true
-		}
+	if room <= 0 && c.undo {
 		c.k.mu.Unlock()
 		return n, nil
 	}
@@ -191,11 +208,18 @@ func (c *capture) Write(p []byte) (int, error) {
 	}
 	c.remain = append([]byte(nil), data[cut:]...)
 	chunk := strings.ToValidUTF8(string(data[:cut]), "�")
-	if len(chunk) > room {
-		chunk = strings.ToValidUTF8(chunk[:room], "")
+	switch {
+	case c.t.Truncated && !c.undo:
+		c.keepTail(chunk)
+		chunk = ""
+	case len(chunk) > room:
 		if !c.undo {
+			// 刚超出：上限以内的后一半也要接在结尾前面，不然中间会少一段。
 			c.t.Truncated = true
+			c.keepTail((*dst)[min(c.max/2, len(*dst)):])
+			c.keepTail(chunk)
 		}
+		chunk = strings.ToValidUTF8(chunk[:room], "")
 	}
 	*dst += chunk
 	c.k.mu.Unlock()
@@ -218,6 +242,7 @@ func (k *Kernel) runTarget(ctx context.Context, r *Request, t *Target) bool {
 		err     error
 		backup  string
 		summary string
+		out     *capture
 	)
 	h, ok := k.Inventory().Host(t.Host)
 	ex := k.execs[h.Executor]
@@ -245,6 +270,7 @@ func (k *Kernel) runTarget(ctx context.Context, r *Request, t *Target) bool {
 			}
 		}
 		w := &capture{k: k, r: r, t: t, max: k.cfg.MaxOutput}
+		out = w
 		// 标准输入：普通请求是整个请求共用的那一份；分步请求按步骤给（见 plan.go）。
 		var in io.ReadCloser
 		var ierr error
@@ -275,6 +301,9 @@ func (k *Kernel) runTarget(ctx context.Context, r *Request, t *Target) bool {
 
 	end := time.Now()
 	k.mu.Lock()
+	if out != nil {
+		out.finish()
+	}
 	t.EndedAt = &end
 	t.Backup = backup
 	switch {

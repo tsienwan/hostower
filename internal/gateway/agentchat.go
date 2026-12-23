@@ -55,6 +55,9 @@ type chatReply struct {
 	End     *time.Time `json:"end,omitempty"`
 	// Files 是回复里提到的图片和文档（replyFiles 现取，不存），页面据此显示图片和文件卡片。
 	Files []string `json:"files,omitempty"`
+	// 这次运行有没有思考的内容、用了几次工具；具体的过程要看的时候再取（requestSteps）。
+	Think bool `json:"think,omitempty"`
+	Tools int  `json:"tools,omitempty"`
 }
 
 func (r chatReply) open() bool { return r.State == "pending" || r.State == "running" }
@@ -220,7 +223,8 @@ func replyOf(r chatReply, req *kernel.Request) chatReply {
 		}
 	}
 	r.State, r.Start, r.End = t.State, t.StartedAt, t.EndedAt
-	r.Text = agentAnswer(r.Kind, t.Output)
+	run := readAgentRun(r.Kind, t.Output)
+	r.Text, r.Think, r.Tools = run.Answer, run.Think, run.Tools
 	if r.Text == "" {
 		r.Text = t.Error
 	}
@@ -228,38 +232,10 @@ func replyOf(r chatReply, req *kernel.Request) chatReply {
 }
 
 var (
-	ansiRe       = regexp.MustCompile(`\x1b\[[0-9;?]*[ -/]*[@-~]`)
-	sessionIDRe  = regexp.MustCompile(`(?i)^\s*session[_ ]id:\s*\S+\s*$`)
-	codexTokenRe = regexp.MustCompile(`(?m)^tokens used\n[\d,. ]+$\n?`)
+	ansiRe = regexp.MustCompile(`\x1b\[[0-9;?]*[ -/]*[@-~]`)
+	// sessionIDRe 是 Hermes 在标准错误里打印的会话编号，不算回复。
+	sessionIDRe = regexp.MustCompile(`(?i)^\s*session(?:[_ ]id)?:\s*\S+\s*$`)
 )
-
-// agentAnswer 从一次运行的输出里取出回复正文。认不出格式时原样返回，不丢内容。
-func agentAnswer(kind, out string) string {
-	out = strings.ReplaceAll(ansiRe.ReplaceAllString(out, ""), "\r\n", "\n")
-	switch kind {
-	case "codex":
-		// codex exec 把过程写到标准错误：配置、思考、“codex”加回复、“tokens used”加用量，最后在标准输出再写一遍回复。
-		if m := codexTokenRe.FindAllStringIndex(out, -1); len(m) > 0 {
-			last := m[len(m)-1]
-			if after := strings.TrimSpace(out[last[1]:]); after != "" {
-				out = after
-			} else if i := strings.LastIndex(out[:last[0]], "\ncodex\n"); i >= 0 {
-				out = out[i+len("\ncodex\n") : last[0]]
-			}
-		}
-	case "hermes":
-		// hermes chat -Q 在回复前面或后面打印一行会话编号。
-		lines := strings.Split(strings.TrimSpace(out), "\n")
-		for len(lines) > 0 && (sessionIDRe.MatchString(lines[0]) || strings.TrimSpace(lines[0]) == "") {
-			lines = lines[1:]
-		}
-		for n := len(lines); n > 0 && (sessionIDRe.MatchString(lines[n-1]) || strings.TrimSpace(lines[n-1]) == ""); n = len(lines) {
-			lines = lines[:n-1]
-		}
-		out = strings.Join(lines, "\n")
-	}
-	return clipBytes(strings.TrimSpace(out), maxReplyBytes)
-}
 
 // clipBytes 按字节截短，不在多字节字符中间切开。
 func clipBytes(s string, n int) string {

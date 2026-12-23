@@ -39,6 +39,8 @@ const dict: Record<string, string> = {
   "Hermes Agent 带着文件或终端工具运行：它没有只读模式，能改这个账号够得着的任何文件":
     "Hermes Agent is running with file or terminal tools: it has no read-only mode and can change any file this account can reach",
   "终端里会列出登录方式：用方向键选一个（OpenAI · Codex login 是用 ChatGPT 账号），按提示在你自己的浏览器里打开链接、输入代码。登录后还要选默认模型，见上手指南。": "The terminal lists sign-in methods: pick one with the arrow keys (OpenAI · Codex login uses your ChatGPT account), then open the link in your own browser and enter the code as prompted. After signing in you still need to choose a default model; see the getting-started guide.",
+  "Claude Code 带着临时设置运行，无法确认它没有放开权限":
+    "Claude Code is running with session settings, so there is no way to confirm its permissions have not been opened up",
   "Antigravity CLI 带着临时设置运行，无法确认它不会自己改文件、执行命令":
     "Antigravity CLI is running with session settings, so there is no way to confirm it will not change files or run commands on its own",
   "Antigravity CLI 没有指定 plan 或 accept-edits 模式：它默认自己改文件、执行命令，不再确认":

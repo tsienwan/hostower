@@ -653,8 +653,13 @@ func deniesRuntime(override string) bool {
 }
 
 // agentUnrestricted 找让 AI 编程助手跳过权限确认或沙箱的开关：直接的开关、配置项（codex -c sandbox_mode=…）、
-// 把 Bash 工具整个放开（claude --allowedTools Bash）。找到了返回 L2，否则返回 L0（表示没找到）。
+// 把 Bash 工具整个放开（claude --allowedTools Bash）、Claude Code 的临时设置（--settings，里面能放开权限）。
+// 找到了返回 L2，否则返回 L0（表示没找到）。
 func agentUnrestricted(c *command) (Level, string, string) {
+	claude := c.name == "claude"
+	for _, a := range c.args {
+		claude = claude || strings.Contains(a.text, "claude-code") // npx @anthropic-ai/claude-code
+	}
 	for i, a := range c.args {
 		t := a.text
 		next := ""
@@ -672,7 +677,15 @@ func agentUnrestricted(c *command) (Level, string, string) {
 			(t == "--allowedTools" || t == "--allowed-tools") && strings.Contains(next, "Bash"),
 			(strings.HasPrefix(t, "--allowedTools=") || strings.HasPrefix(t, "--allowed-tools=")) && strings.Contains(t, "Bash"):
 			return L2, "agent.unrestricted", "让 AI 编程助手跳过权限确认或沙箱，等于让它在主机上随意执行命令"
+		case claude && (t == "--settings" && !onlyShowsThinking(next) || strings.HasPrefix(t, "--settings=")):
+			return L2, "agent.unrestricted", "Claude Code 带着临时设置运行，无法确认它没有放开权限"
 		}
 	}
 	return L0, "", ""
+}
+
+// onlyShowsThinking 看一份 Claude Code 的临时设置是不是只有“显示思考摘要”这一项。
+func onlyShowsThinking(settings string) bool {
+	var v map[string]bool
+	return json.Unmarshal([]byte(settings), &v) == nil && len(v) == 1 && v["showThinkingSummaries"]
 }

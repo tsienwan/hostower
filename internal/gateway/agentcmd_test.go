@@ -16,7 +16,7 @@ func TestAgentCommand(t *testing.T) {
 	}{
 		{"claude", "", "/srv/app", false, false, []string{"cd /srv/app && ", "claude -p "}},
 		{"claude", "", "/srv/app", true, true, []string{"--permission-mode acceptEdits", "--allowedTools mcp__hostower", "主 Agent"}},
-		{"hermes", "hermes", "", false, false, []string{"docker exec -u hermes hermes hermes chat -Q -q "}},
+		{"hermes", "hermes", "", false, false, []string{"docker exec -u hermes hermes hermes chat --format stream-json -q ", " --continue hostower-", "docker exec -u hermes hermes python3 -c ", "; exit $c"}},
 		{"openclaw", "claw-1", "", false, true, []string{"docker exec claw-1 openclaw agent exec ", `"group:runtime"`}},
 	}
 	for _, c := range cases {
@@ -48,12 +48,12 @@ func TestAgentTune(t *testing.T) {
 	for _, c := range []struct {
 		kind, container, model, effort, want string
 	}{
-		{"claude", "", "opus", "xhigh", "claude -p hi --model opus --effort xhigh"},
+		{"claude", "", "opus", "xhigh", `claude -p hi --output-format stream-json --verbose --settings '{"showThinkingSummaries":true}' --model opus --effort xhigh`},
 		{"codex", "", "gpt-6.2-sol", "high", "--sandbox read-only -m gpt-6.2-sol -c model_reasoning_effort=high hi"},
 		{"agy", "", "", "none", "--mode plan --effort none"},
 		{"openclaw", "claw", "openai/gpt-6.2-sol", "none", "--timeout 600 --model openai/gpt-6.2-sol --thinking off --config-override "},
-		{"hermes", "hermes", "~openai/gpt-sol-latest", "max", "hermes chat -Q -q hi -m '~openai/gpt-sol-latest' --reasoning max"},
-		{"hermes", "hermes", "", "", "hermes chat -Q -q hi"},
+		{"hermes", "hermes", "~openai/gpt-sol-latest", "max", "hermes chat --format stream-json -q hi -m '~openai/gpt-sol-latest' --reasoning max --continue hostower-"},
+		{"hermes", "hermes", "", "", "hermes chat --format stream-json -q hi --continue hostower-"},
 	} {
 		cmd, err := agentCommand(c.kind, c.container, "/srv/app", "hi", false, false, agentTune{Model: c.model, Effort: c.effort})
 		if err != nil || !strings.Contains(cmd, c.want) {

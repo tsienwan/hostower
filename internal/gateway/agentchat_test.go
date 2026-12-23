@@ -245,27 +245,6 @@ func TestChatAccess(t *testing.T) {
 	}
 }
 
-// 从各种助手的输出里取出回复正文。
-func TestAgentAnswer(t *testing.T) {
-	for name, c := range map[string]struct{ kind, out, want string }{
-		"claude 原样":    {"claude", "\n你好\n\n- 一\n", "你好\n\n- 一"},
-		"去掉颜色":         {"claude", "\x1b[1m你好\x1b[0m\r\n再见\r\n", "你好\n再见"},
-		"codex 标准输出在后": {"codex", "OpenAI Codex v1\nuser\n看看\ncodex\n答案\ntokens used\n12,345\n答案\n第二行\n", "答案\n第二行"},
-		"codex 没有标准输出": {"codex", "OpenAI Codex v1\nexec\nls\ncodex\n先看看\ncodex\n答案\ntokens used\n12,345\n", "答案"},
-		"codex 出错":     {"codex", "Not logged in\n", "Not logged in"},
-		"hermes 在后":    {"hermes", "答案\n\nsession_id: 2026_ab\n", "答案"},
-		"hermes 在前":    {"hermes", "\nsession_id: 2026_ab\n答案\n说说 session_id: x 是什么\n", "答案\n说说 session_id: x 是什么"},
-		"空":            {"hermes", "session_id: 2026_ab\n", ""},
-	} {
-		if got := agentAnswer(c.kind, c.out); got != c.want {
-			t.Errorf("%s：%q，要 %q", name, got, c.want)
-		}
-	}
-	if got := agentAnswer("claude", strings.Repeat("字", maxReplyBytes)); len(got) > maxReplyBytes+64 || !strings.HasSuffix(got, "省略了）") || strings.ContainsRune(got, '\uFFFD') {
-		t.Errorf("太长的没有截好：%d", len(got))
-	}
-}
-
 // 前文有上限，优先留最近的；跑了一半失败的也告诉助手。
 func TestChatPrompt(t *testing.T) {
 	p := chatPeer{Host: "web-1", Kind: "claude"}

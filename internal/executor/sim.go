@@ -2,6 +2,7 @@ package executor
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"hash/fnv"
 	"io"
@@ -933,7 +934,7 @@ func simAgentRun(cmd string) bool {
 	return false
 }
 
-// simAgentAnswer 是模拟助手的一次回答：输出的样子和真的一样（Codex 先打印过程和用量，Hermes 带会话编号）。
+// simAgentAnswer 是模拟助手的一次回答：输出的样子和真的一样，带着思考和用工具的过程。
 // 用英文问就用英文答；带着前文接着聊时答得短一些。
 func simAgentAnswer(host, cmd string, seed float64, files map[string][]byte) []string {
 	ask := cmd
@@ -1003,14 +1004,78 @@ func simAgentAnswer(host, cmd string, seed float64, files map[string][]byte) []s
 			"- Last 200 lines of the system log: no new errors",
 		}
 	}
+	return simAgentEvents(cmd, zh, strings.Join(out, "\n"))
+}
+
+// simAgentEvents 把一次回答写成各种助手自己的输出格式（gateway 的 agentsteps.go 照这些格式读）：
+// 先想一想，用两三次工具，再给出回答。一行一个事件；OpenClaw 只在最后给一整份。
+func simAgentEvents(cmd string, zh bool, answer string) []string {
+	say := func(cn, en string) string {
+		if zh {
+			return cn
+		}
+		return en
+	}
+	think1 := say("用户要的是这台主机的整体情况。先看负载和磁盘，再确认 nginx 的配置有没有问题。\n\n只读就够了，不需要改任何文件。",
+		"The user wants an overall picture of this host. I'll check load and disk first, then make sure the nginx configuration is valid.\n\nRead-only access is enough; nothing needs to change.")
+	think2 := say("负载不高，磁盘也有数了。再确认一下 nginx 配置和最近的日志，然后就可以下结论。",
+		"Load is fine and I have the disk numbers. One more look at the nginx configuration and recent logs, then I can wrap up.")
+	note := say("先看负载和磁盘。", "Checking load and disk first.")
+	const run, runOut = "uptime && df -h / /var", " 09:30:12 up 42 days,  3:17,  1 user,  load average: 0.32, 0.41, 0.38\nFilesystem      Size  Used Avail Use% Mounted on\n/dev/vda1        40G   16G   22G  41% /\n/dev/vdb1        20G   12G  7.2G  61% /var"
+	const conf, confOut = "/etc/nginx/nginx.conf", "user www-data;\nworker_processes auto;\n\nevents { worker_connections 1024; }\n\nhttp {\n  include /etc/nginx/sites-enabled/*;\n}"
+	const find, findOut = "error|crit", "/var/log/nginx/error.log: 0\n/var/log/syslog: 0"
+	j := func(v map[string]any) string {
+		b, _ := json.Marshal(v)
+		return string(b)
+	}
+	type m = map[string]any
 	switch {
 	case strings.Contains(cmd, " codex exec "):
-		pre := append([]string{"OpenAI Codex", "--------", "sandbox: read-only", "--------", "codex"}, out...)
-		return append(append(pre, "tokens used", "4,812"), out...)
+		item := func(kind string, it m) string { return j(m{"type": "item." + kind, "item": it}) }
+		sh := func(id, c, out string) []string {
+			c = `/bin/bash -lc "` + c + `"`
+			return []string{item("started", m{"id": id, "type": "command_execution", "command": c, "aggregated_output": "", "exit_code": nil, "status": "in_progress"}),
+				item("completed", m{"id": id, "type": "command_execution", "command": c, "aggregated_output": out + "\n", "exit_code": 0, "status": "completed"})}
+		}
+		ev := []string{j(m{"type": "thread.started", "thread_id": "sim"}), item("completed", m{"id": "0", "type": "reasoning", "text": think1}), item("completed", m{"id": "1", "type": "agent_message", "text": note})}
+		ev = append(append(ev, sh("2", run, runOut)...), sh("3", "sed -n 1,40p "+conf, confOut)...)
+		ev = append(append(ev, item("completed", m{"id": "4", "type": "reasoning", "text": think2})), sh("5", "grep -rcE '"+find+"' /var/log/nginx /var/log/syslog", findOut)...)
+		return append(ev, item("completed", m{"id": "6", "type": "agent_message", "text": answer}), j(m{"type": "turn.completed"}))
 	case strings.Contains(cmd, " hermes chat "):
-		return append(out, "", "session_id: 20260110_093000_1a2b3c")
+		use := func(id, name string, in m, out string, ms int) []string {
+			return []string{j(m{"type": "tool_use", "name": name, "tool_call_id": id, "input": in}),
+				j(m{"type": "tool_result", "name": name, "tool_call_id": id, "output": j(m{"output": out}), "duration_ms": ms, "is_error": false})}
+		}
+		ev := []string{j(m{"type": "system", "subtype": "init"}), j(m{"type": "text", "text": note})}
+		ev = append(append(ev, use("a", "terminal", m{"command": run}, runOut, 320)...), use("b", "read_file", m{"path": conf}, confOut, 90)...)
+		ev = append(ev, use("c", "search_files", m{"pattern": find, "path": "/var/log"}, findOut, 1240)...)
+		return append(ev, j(m{"type": "result", "exit_code": 0, "text": answer}), "session_id: 20260110_093000_1a2b3c",
+			j(m{"type": "reasoning", "ids": []string{"a"}, "text": think1}), j(m{"type": "reasoning", "ids": []string{"c"}, "text": think2}))
+	case strings.Contains(cmd, " agy -p "):
+		step := func(i int, st m) string {
+			st["step_index"] = i
+			return j(m{"event": "step_update", "step_update": st})
+		}
+		use := func(i int, name string, in m, out string, sec float64) []string {
+			return []string{step(i, m{"state": "ACTIVE", "step_type": "tool", "tool_name": name, "tool_info": m{"name": name, "parameters": in}}),
+				step(i, m{"state": "DONE", "step_type": "tool", "tool_name": name, "duration_seconds": sec, "tool_info": m{"name": name, "parameters": in, "output": out}})}
+		}
+		ev := []string{step(1, m{"state": "DONE", "step_type": "agent_response", "text_delta": note})}
+		ev = append(append(ev, use(2, "run_command", m{"CommandLine": run}, runOut, 0.4)...), use(3, "read_file", m{"Path": conf}, confOut, 0.1)...)
+		ev = append(ev, use(4, "grep_search", m{"Query": find, "SearchPath": "/var/log"}, findOut, 1.2)...)
+		return append(ev, j(m{"event": "result", "result": m{"status": "SUCCESS", "response": answer}}))
+	case strings.Contains(cmd, " openclaw agent exec "):
+		b, _ := json.MarshalIndent(m{"ok": true, "status": "ok", "final": answer, "toolSummary": m{"calls": 3, "tools": []string{"read", "web_search"}, "totalToolTimeMs": 1620}}, "", "  ")
+		return []string{"[agent] run started", "[agent] tools: read, web_search", "[agent] run finished", string(b)}
 	}
-	return out
+	block := func(who string, c m) string { return j(m{"type": who, "message": m{"role": who, "content": []m{c}}}) }
+	use := func(id, name string, in m, out string) []string {
+		return []string{block("assistant", m{"type": "tool_use", "id": id, "name": name, "input": in}), block("user", m{"type": "tool_result", "tool_use_id": id, "content": out})}
+	}
+	ev := []string{j(m{"type": "system", "subtype": "init"}), block("assistant", m{"type": "thinking", "thinking": think1}), block("assistant", m{"type": "text", "text": note})}
+	ev = append(append(ev, use("a", "Bash", m{"command": run, "description": "Check load and disk"}, runOut)...), use("b", "Read", m{"file_path": conf}, confOut)...)
+	ev = append(append(ev, block("assistant", m{"type": "thinking", "thinking": think2})), use("c", "Grep", m{"pattern": find, "path": "/var/log", "output_mode": "count"}, findOut)...)
+	return append(ev, block("assistant", m{"type": "text", "text": answer}), j(m{"type": "result", "subtype": "success", "result": answer}))
 }
 
 // simLineDelay 是模拟输出两行之间的停顿。AI 编程助手“想”得慢一些（每行一秒多），页面上才看得到它在思考。

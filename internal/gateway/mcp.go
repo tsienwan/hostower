@@ -546,7 +546,12 @@ func mcpRequestView(req *kernel.Request, output bool) map[string]any {
 		}
 		if output {
 			// 输出会交给 AI 服务商：先遮蔽看起来像凭据的内容（和聊天入口一样）。
-			o := kernel.Redact(t.Output)
+			// 助手的任务只给它的回复，不给一行行的过程。
+			o := t.Output
+			if kind := agentKindOf(req.Snippet); kind != "" {
+				o = agentAnswer(kind, o)
+			}
+			o = kernel.Redact(o)
 			if len(o) > mcpOutputMax {
 				o = strings.ToValidUTF8(o[len(o)-mcpOutputMax:], "")
 				v["truncated"] = true

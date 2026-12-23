@@ -1,6 +1,8 @@
 package gateway
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"strings"
 	"unicode/utf8"
@@ -86,9 +88,10 @@ func (t agentTune) flags(spec agentSpec) (string, error) {
 // 优先用 Hostower 装的那一份（~/.local/bin），没有就用系统 PATH 里的。
 const agentPath = `PATH="$HOME/.local/bin:$PATH" `
 
+// agentSpecs 是认识的几种助手。每种都让它按 JSON 输出过程，会话里才看得到思考和用过的工具（怎么读见 agentsteps.go）。
 var agentSpecs = map[string]agentSpec{
 	"claude": {title: "Claude Code", model: "--model", effort: "--effort", efforts: efforts(""), run: func(p string, write bool, tune string) string {
-		c := agentPath + "claude -p " + snippet.Quote(p) + tune
+		c := agentPath + "claude -p " + snippet.Quote(p) + ` --output-format stream-json --verbose --settings '{"showThinkingSummaries":true}'` + tune
 		if write {
 			c += " --permission-mode acceptEdits"
 		}
@@ -99,7 +102,7 @@ var agentSpecs = map[string]agentSpec{
 		if write {
 			mode = "workspace-write"
 		}
-		return agentPath + "codex exec --skip-git-repo-check --sandbox " + mode + tune + " " + snippet.Quote(p)
+		return agentPath + "codex exec --json --skip-git-repo-check -c model_reasoning_summary=auto --sandbox " + mode + tune + " " + snippet.Quote(p)
 	}},
 	// agy 非交互运行时不指定模式就是 auto（自己改文件、自己跑命令），所以两种情况都明写模式：
 	// 只读用 plan（只调查、出方案），允许修改用 accept-edits（只放开工作目录里的修改，命令仍要确认，非交互时就是拒绝）。
@@ -108,7 +111,7 @@ var agentSpecs = map[string]agentSpec{
 		if write {
 			mode = "accept-edits"
 		}
-		return agentPath + "agy -p " + snippet.Quote(p) + " --mode " + mode + tune
+		return agentPath + "agy -p " + snippet.Quote(p) + " --output-format stream-json --mode " + mode + tune
 	}},
 	"openclaw": {title: "OpenClaw", model: "--model", effort: "--thinking", efforts: efforts("off", "minimal", "ultra"), run: func(p string, write bool, tune string) string {
 		deny := `["group:runtime","write","edit","apply_patch"]`
@@ -116,11 +119,28 @@ var agentSpecs = map[string]agentSpec{
 			deny = `["group:runtime"]`
 		}
 		override := `{"tools":{"deny":` + deny + `,"fs":{"workspaceOnly":true},"exec":{"applyPatch":{"workspaceOnly":true}}}}`
-		return agentPath + "openclaw agent exec " + snippet.Quote(p) + " --timeout 600" + tune + " --config-override " + snippet.Quote(override)
+		return agentPath + "openclaw agent exec " + snippet.Quote(p) + " --json --timeout 600" + tune + " --config-override " + snippet.Quote(override)
 	}},
 	"hermes": {title: "Hermes Agent", model: "-m", provider: "--provider", effort: "--reasoning", efforts: efforts("none", "minimal", "ultra"), run: func(p string, _ bool, tune string) string {
-		return agentPath + "hermes chat -Q -q " + snippet.Quote(p) + tune + " --toolsets file,web"
+		return hermesRun(agentPath, p, tune+" --toolsets file,web")
 	}},
+}
+
+// hermesThoughts 从 Hermes 的会话记录里取出一次运行的思考内容：它按 JSON 输出过程时不带思考。
+// 只读打开，只取这一个会话（按名字认）的思考和紧跟着用的工具编号。
+const hermesThoughts = `import json, os, sqlite3, sys
+db = sqlite3.connect("file:" + (os.environ.get("HERMES_HOME") or os.path.expanduser("~/.hermes")) + "/state.db?mode=ro", uri=True)
+for calls, text in db.execute("select tool_calls, coalesce(reasoning, reasoning_content) t from messages where t is not null and session_id = (select id from sessions where title = ?) order by id", sys.argv[1:]):
+    print(json.dumps({"type": "reasoning", "ids": [c["id"] for c in json.loads(calls or "[]")], "text": text[:12000]}))`
+
+// hermesRun 是运行一次 Hermes 的命令：给这次会话起一个不会重复的名字，执行完按名字取出思考内容。
+// 取不到思考不算失败，退出码还是 Hermes 自己的。
+func hermesRun(prefix, prompt, flags string) string {
+	b := make([]byte, 6)
+	rand.Read(b)
+	name := "hostower-" + hex.EncodeToString(b)
+	return prefix + "hermes chat --format stream-json -q " + snippet.Quote(prompt) + flags + " --continue " + name + " --create-if-missing; " +
+		"c=$?; " + prefix + "python3 -c " + snippet.Quote(hermesThoughts) + " " + name + " 2>/dev/null; exit $c"
 }
 
 // agentContainerUser 是容器版助手在容器里运行用的账号（空表示镜像本来的那个）：和接入 MCP、配模型时用的一致。
@@ -170,7 +190,7 @@ func agentCommand(kind, container, dir, prompt string, write, lead bool, tune ag
 		check := containerUp(container)
 		switch kind {
 		case "hermes":
-			return check + exec + "hermes chat -Q -q " + snippet.Quote(prompt) + flags, nil
+			return check + hermesRun(exec, prompt, flags), nil
 		default: // openclaw：在容器里也照样禁掉命令执行，默认连写文件也禁掉
 			return check + exec + strings.TrimPrefix(spec.run(prompt, write, flags), agentPath), nil
 		}

@@ -598,6 +598,7 @@ const dict: Record<string, string> = {
   "读取助手失败": "Impossible de lire les assistants",
   "写审计失败，没有发出": "Échec d’écriture dans l’audit, rien n’a été envoyé",
   "这条不是从这里发出的，请到 Hostower 的网页上停止": "Ce message n’a pas été envoyé d’ici. Arrêtez-le sur la page web de Hostower",
+  "这不是助手的任务": "Ce n'est pas une tâche d'assistant",
 };
 
 export default dict;

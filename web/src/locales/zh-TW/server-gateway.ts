@@ -598,6 +598,7 @@ const dict: Record<string, string> = {
   "读取助手失败": "讀取助手失敗",
   "写审计失败，没有发出": "寫入稽核失敗，沒有發出",
   "这条不是从这里发出的，请到 Hostower 的网页上停止": "這則不是從這裡發出的，請到 Hostower 的網頁上停止",
+  "这不是助手的任务": "這不是助手的任務",
 };
 
 export default dict;

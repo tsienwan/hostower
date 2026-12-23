@@ -9,6 +9,7 @@ import { backAfterApproval, fail, seedOutput, toast, upsertRequest, useOutput, u
 import { verify } from "../verify";
 import { Empty, LevelBadge, Modal, StateBadge, TargetIcon, ago, b64text, bytes, duration, levelMeta, stamp as clock, targetText } from "../ui";
 import { t, ts, useT } from "../i18n";
+import { AgentOutput, isAgentRun } from "./AgentSteps";
 
 // 回放带着终端渲染库，点了才下载。
 const Replay = lazy(() => import("./Replay"));
@@ -359,7 +360,9 @@ export function RequestDetail() {
                       {current.error && <div className="note crit"><TriangleAlert /><span>{ts(current.error)}</span></div>}
                       {r.kind === "file.write"
                         ? current.state === "ok" && <div className="note ok"><Check /><span>{current.backup ? <>{t("已写入。旧内容备份在塔台数据目录：")}<span className="mono">{current.backup}</span></> : t("已写入。这是一个新文件，没有旧内容需要备份。")}</span></div>
-                        : <Output key={targetKey(current)} id={r.id} target={current} />}
+                        : isAgentRun(r.snippet)
+                          ? <AgentOutput key={targetKey(current)} request={r.id} target={current} raw={<Output id={r.id} target={current} />} />
+                          : <Output key={targetKey(current)} id={r.id} target={current} />}
                       {current.undoState && (
                         <>
                           <div className="row wrap" style={{ marginTop: 4 }}>
@@ -499,7 +502,7 @@ function Output({ id, target, undo }: { id: string; target: Target; undo?: boole
     <>
       <pre ref={ref} className="term" data-empty={t("（没有输出）")} tabIndex={0} aria-label={t("{host} 的输出", { host: target.host })}
         onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24; }}>{text}</pre>
-      {!undo && target.truncated && <div className="muted" style={{ fontSize: 12 }}>{t("输出超过上限，只保留了开头部分。")}</div>}
+      {!undo && target.truncated && <div className="muted" style={{ fontSize: 12 }}>{t("输出超过上限，只保留了开头和结尾。")}</div>}
     </>
   );
 }

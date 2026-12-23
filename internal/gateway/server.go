@@ -270,6 +270,7 @@ func (s *Server) Handler() http.Handler {
 	priv("GET /api/v1/requests", s.listRequests)
 	priv("POST /api/v1/requests", s.submit)
 	priv("GET /api/v1/requests/{id}", s.getRequest)
+	priv("GET /api/v1/requests/{id}/steps", s.requestSteps)
 	priv("POST /api/v1/requests/{id}/approve", s.approve)
 	priv("POST /api/v1/requests/{id}/deny", s.deny)
 	priv("POST /api/v1/requests/{id}/cancel", s.cancel)

@@ -75,12 +75,66 @@
 .chat-md pre, .chat-md pre code { white-space: pre-wrap; overflow-wrap: anywhere; }
 .chat-md h1, .chat-md h2, .chat-md h3, .chat-md h4 { margin: 1em 0 0.4em; font-size: 1.08em; padding: 0; border: 0; letter-spacing: 0; }
 .chat-plain { font-size: 14px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
-.chat-think { display: inline-flex; align-items: center; gap: 8px; height: 22px; font-size: 13px; color: var(--accent); }
-.chat-think .mono { font-size: 12px; color: var(--text-3); }
 .chat-end { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-2); }
 .chat-end svg { flex: none; }
 .chat-end.bad svg { color: var(--crit); }
 .chat-err { max-height: 220px; margin: 0; padding: 10px 12px; overflow: auto; border-radius: 10px; background: color-mix(in srgb, var(--text) 5%, transparent); font-family: var(--mono); font-size: 12px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-2); }
+
+/* 这一次是怎么做的：平时一行，点开是一条时间线 */
+.steps-box { display: flex; flex-direction: column; min-width: 0; container-type: inline-size; }
+.steps-line { display: inline-flex; align-items: center; align-self: flex-start; gap: 7px; max-width: 100%; min-height: 28px; margin: 0 0 0 -8px; padding: 0 8px; border: 0; border-radius: 9px; background: none; color: var(--text-3); font: inherit; font-size: 13px; line-height: 1.4; text-align: left; }
+button.steps-line { cursor: pointer; transition: color 0.15s, background-color 0.15s; }
+button.steps-line:hover, .steps-box.open > button.steps-line { color: var(--text-2); }
+button.steps-line:hover { background: var(--hover); }
+.steps-line > svg { flex: none; }
+.steps-line.live { color: var(--accent); }
+.steps-line .think-dots { flex: none; }
+.steps-now { display: flex; align-items: baseline; gap: 7px; min-width: 0; white-space: nowrap; }
+.steps-now .mono { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12px; color: var(--text-3); }
+.steps-clock { flex: none; font-size: 12px; color: var(--text-3); }
+.steps-chev { flex: none; opacity: 0.7; transition: transform 0.18s; }
+[aria-expanded="true"] > .steps-chev { transform: rotate(180deg); }
+.steps-note { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: 13px; color: var(--text-3); }
+.steps { display: flex; flex-direction: column; margin: 6px 0 8px; padding: 0; list-style: none; }
+.step { position: relative; display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 10px; padding-bottom: 14px; }
+/* 把一步一步连起来的细线：从图标下面到下一个图标上面 */
+.step:has(+ .step)::before { content: ""; position: absolute; left: 11.5px; top: 28px; bottom: 4px; width: 1px; background: var(--border); }
+.step:not(:has(+ .step)) { padding-bottom: 0; }
+.step-icon { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 8px; background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text-2); }
+.step-icon svg { width: 13px; height: 13px; }
+.step.think .step-icon { background: var(--accent-soft); color: var(--accent); }
+.step.bad .step-icon { background: color-mix(in srgb, var(--crit) 12%, transparent); color: var(--crit); }
+.step-text { max-height: none; min-width: 0; padding-top: 2px; overflow: visible; font-size: 13px; line-height: 1.6; color: var(--text-2); overflow-wrap: anywhere; }
+.step-text.plain { white-space: pre-wrap; }
+.step-text p, .step-text ul, .step-text ol, .step-text pre, .step-text blockquote { margin: 0 0 0.6em; }
+.step-text > :last-child { margin-bottom: 0; }
+.step-text ul { list-style: disc; }
+.step-text strong { font-weight: 600; color: var(--text); }
+.step-text h1, .step-text h2, .step-text h3, .step-text h4 { margin: 0 0 0.4em; padding: 0; border: 0; font-size: 1em; font-weight: 600; letter-spacing: 0; }
+.step-text pre, .step-text pre code { white-space: pre-wrap; overflow-wrap: anywhere; }
+.step-tool { min-width: 0; }
+.step-head { display: flex; align-items: baseline; gap: 8px; width: 100%; min-height: 24px; margin: 0; padding: 2px 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 13px; line-height: 20px; text-align: left; }
+button.step-head { cursor: pointer; }
+.step-name { flex: none; font-weight: 560; }
+/* 命令和路径写全，太长的最多三行，点开看全文 */
+.step-title { flex: 0 1 auto; min-width: 0; display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; font-size: 12px; color: var(--text-2); overflow-wrap: anywhere; }
+[aria-expanded="true"] > .step-title { display: block; white-space: pre-wrap; }
+button.step-head:hover .step-title { color: var(--text); }
+.step-bad { flex: none; font-size: 12px; color: var(--crit); }
+.step-ms { flex: none; font-size: 12px; color: var(--text-3); }
+.step-head .steps-chev { align-self: flex-start; margin-top: 4px; color: var(--text-3); }
+.step-more { display: flex; flex-direction: column; gap: 5px; margin-top: 6px; }
+.step-cap { font-size: 12px; line-height: 1.4; color: var(--text-3); }
+.step-more pre { max-height: 260px; margin: 0 0 5px; padding: 9px 12px; overflow: auto; border-radius: 10px; background: color-mix(in srgb, var(--text) 6%, transparent); font-family: var(--mono); font-size: 12px; line-height: 1.6; color: var(--text-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.step-more pre:last-child { margin-bottom: 0; }
+.steps-tip { padding: 10px 0 0 34px; font-size: 12px; line-height: 1.5; color: var(--text-3); }
+/* 窄的时候（手机、几个助手并排）命令和路径另起一行写，不挤成一窄条 */
+@container (max-width: 520px) {
+  .step-head { flex-wrap: wrap; gap: 0 8px; }
+  .step-title { order: 1; flex: 1 0 100%; }
+}
+.agent-out { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.agent-raw { align-self: flex-start; margin-left: -8px; }
 
 /* 回复里的图片和文件 */
 .chat-files { display: flex; flex-direction: column; gap: 10px; }

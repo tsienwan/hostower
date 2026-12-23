@@ -1,6 +1,6 @@
-// 和助手的会话：派任务像聊天一样，说一句、看回复、接着说，不用离开这一页，也不显示执行过程。
+// 和助手的会话：派任务像聊天一样，说一句、看回复、接着说，不用离开这一页。
 // 它占满顶栏下面的整块地方：会话列表、标题和输入框都不动，只有对话自己滚。
-// 每条消息在服务端是一个（或几个）普通请求，判级、审批、审计照常：要批准时气泡里就有按钮，想看过程点“详情”去请求页。
+// 每条消息在服务端是一个（或几个）普通请求，判级、审批、审计照常：要批准时气泡里就有按钮，它是怎么想的、用了哪些工具，点回复上面那一行展开看。
 // 新会话先挑交给谁：默认交给主 Agent（它自己做，或者用 MCP 工具再分给合适的助手）；点了具体的助手就只交给它们（可以多选，各自去做）。
 // 还没指定主 Agent 时先指定：面板按“接没接入 MCP、助手种类、主机负载”推荐一个，所有者点一下、当场验证后生效。
 // 工作目录默认用助手卡片上的；没登记的助手要手填；容器版在容器里运行，不用工作目录。
@@ -23,6 +23,7 @@ import { ts, useT } from "../i18n";
 import { AgentFace, agents, type AgentID } from "./agentmeta";
 import { MainDialog, leadSlot, readOnlyRole, roleName, slotsOf, title, tokenNameOf, type Slot } from "./AgentCrew";
 import { ReplyFiles } from "./ChatFiles";
+import { AgentSteps, Dots, took } from "./AgentSteps";
 import { TunePicker, effortName, recallTune, rememberTune } from "./ChatTune";
 import type { HostCrew } from "./Agents";
 
@@ -187,7 +188,6 @@ export function AgentChats({ crews, loading, info, setInfo }: { crews: Record<st
   );
 }
 
-const Dots = () => <span className="think-dots" aria-hidden><i /><i /><i /></span>;
 
 function Faces({ peers, size = "xs" }: { peers: ChatPeer[]; size?: "sm" | "xs" }) {
   const kinds = [...new Set(peers.map((p) => p.kind))].filter((k) => agents.some((a) => a.id === k)) as AgentID[];
@@ -301,8 +301,6 @@ const endText: Record<string, string> = {
   cancelled: "已停止", interrupted: "已中断", lost: "找不到这次执行的记录了",
 };
 
-const took = (ms: number) => { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? s + "s" : Math.floor(s / 60) + "m " + String(s % 60).padStart(2, "0") + "s"; };
-
 function Reply({ chat, turn, r, name }: { chat: string; turn: number; r: ChatReply; name: string }) {
   const t = useT();
   const ok = r.state === "ok";
@@ -316,7 +314,8 @@ function Reply({ chat, turn, r, name }: { chat: string; turn: number; r: ChatRep
         {r.text && <button className="btn ghost icon sm" title={t("复制")} aria-label={t("复制")} onClick={() => navigator.clipboard?.writeText(r.text!).then(() => toast(t("已复制"))).catch(fail)}><Copy /></button>}
         <Link className="btn ghost icon sm" to={"/requests/" + r.request} title={t("详情")} aria-label={t("详情")}><ExternalLink /></Link>
       </div>
-      {r.state === "running" ? <Thinking since={r.start} />
+      <AgentSteps request={r.request} host={r.host} live={r.state === "running"} since={r.start} think={r.think} tools={r.tools} />
+      {r.state === "running" ? null
         : ok ? (r.text ? <Markdown showTags text={r.text} className="pv-markdown chat-md" loading={<div className="chat-plain">{r.text}</div>} /> : <span className="muted">{t("做完了，没有回复内容。")}</span>)
         : <>
           <span className={"chat-end" + (calm.has(r.state) ? "" : " bad")}>{calm.has(r.state) ? <CircleSlash size={13} /> : <TriangleAlert size={13} />}{t(endText[r.state] ?? r.state)}</span>
@@ -325,13 +324,6 @@ function Reply({ chat, turn, r, name }: { chat: string; turn: number; r: ChatRep
       <ReplyFiles chat={chat} turn={turn} r={r} />
     </div>
   );
-}
-
-function Thinking({ since }: { since?: string }) {
-  const t = useT();
-  const [, tick] = useState(0);
-  useEffect(() => { const timer = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(timer); }, []);
-  return <span className="chat-think">{t("正在思考")}<Dots />{since && <span className="mono">{took(Date.now() - Date.parse(since))}</span>}</span>;
 }
 
 // ---------- 输入框 ----------

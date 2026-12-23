@@ -56,7 +56,8 @@ const maxRequests = 200;
 export function seedOutput(req: Req) {
   for (const t of req.targets) {
     const k = key(req.id, targetKey(t));
-    if ((outputs.get(k)?.length ?? 0) < t.output.length) outputs.set(k, t.output);
+    // 太长的输出执行完才接上结尾：这时以取回来的为准，不管长短。
+    if ((outputs.get(k)?.length ?? 0) < t.output.length || (t.truncated && t.endedAt && t.output)) outputs.set(k, t.output);
     // 分步请求里回滚命令的输出单独存一份。
     if (t.undoOutput && (outputs.get(k + "!undo")?.length ?? 0) < t.undoOutput.length) outputs.set(k + "!undo", t.undoOutput);
   }

@@ -106,7 +106,10 @@ export interface TierInfo { default: TierSetting; hosts: (HostTier & { name: str
 /** 和助手的会话（见 internal/gateway/agentchat.go）。 */
 export interface ChatPeer { host: string; kind: string; dir?: string; container?: string }
 /** state：等批准 pending、在跑 running，结束后是 ok / failed / error / skipped，或者请求自己的结果；lost 是找不到记录了。 */
-export interface ChatReply { host: string; kind: string; request: string; state: string; text?: string; start?: string; end?: string; files?: string[] }
+export interface ChatReply { host: string; kind: string; request: string; state: string; text?: string; start?: string; end?: string; files?: string[]; think?: boolean; tools?: number }
+/** 助手做的一步。act 是归好类的动作（run、read、edit…），认不出的没有，显示 tool（它自己的名字）。 */
+export interface AgentStep { kind: "think" | "say" | "tool"; text?: string; act?: string; tool?: string; title?: string; args?: string; output?: string; ms?: number; state?: "running" | "failed" }
+export interface AgentRun { kind: string; answer: string; steps: AgentStep[]; tools: number; think: boolean; cut?: boolean }
 /** 用哪个模型、想多深；空表示跟随助手自己的设置。 */
 /** 这一条用的模型和思考强度；provider 只有同时登录几家供应商的 Hermes 才带。 */
 export interface ChatTune { model?: string; effort?: string; provider?: string }
@@ -404,6 +407,8 @@ export const api = {
   /** 和主机上的 AI 编程助手的会话：发一条消息就是提交请求，preview 只看判级。 */
   agentChats: () => call<{ chats: ChatBrief[] }>("GET", "/agents/chats"),
   agentChat: (id: string) => call<AgentChat>("GET", "/agents/chats/" + encodeURIComponent(id)),
+  /** 一次助手运行的过程；正在运行的也能取，读到哪里算哪里。 */
+  agentSteps: (request: string, host: string) => call<AgentRun>("GET", "/requests/" + encodeURIComponent(request) + "/steps" + q({ host })),
   sendChat: (body: ChatSend) => call<{ chat: AgentChat; requests: Req[]; error?: string }>("POST", "/agents/chats", body),
   previewChat: (body: ChatSend) => call<Preview>("POST", "/agents/chats", { ...body, preview: true }),
   /** 会话里某条回复提到的图片或文档。 */

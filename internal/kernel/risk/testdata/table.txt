@@ -583,6 +583,26 @@ L1 cd /srv/app && PATH="$HOME/.local/bin:$PATH" codex exec --skip-git-repo-check
 L1 cd /srv/app && PATH="$HOME/.local/bin:$PATH" agy -p 'x' --mode plan --model gemini-pro-latest --effort none
 L2 cd /srv/app && PATH="$HOME/.local/bin:$PATH" agy -p 'x' --model gemini-pro-latest --effort high
 L2 cd /srv/app && PATH="$HOME/.local/bin:$PATH" hermes chat -Q -q 'x' -m deepseek-v4-pro --reasoning high --toolsets file,web
+# 会话里要看思考过程和用过的工具：让助手按 JSON 输出过程，只改输出的样子，不改变等级
+L1 cd /srv/app && PATH="$HOME/.local/bin:$PATH" claude -p 'x' --output-format stream-json --verbose --settings '{"showThinkingSummaries":true}'
+L1 cd /srv/app && PATH="$HOME/.local/bin:$PATH" claude -p 'x' --output-format stream-json --verbose --settings '{"showThinkingSummaries":true}' --model opus --effort high --permission-mode acceptEdits
+L1 cd /srv/app && PATH="$HOME/.local/bin:$PATH" codex exec --json --skip-git-repo-check -c model_reasoning_summary=auto --sandbox read-only 'x'
+L1 cd /srv/app && PATH="$HOME/.local/bin:$PATH" agy -p 'x' --output-format stream-json --mode plan
+L2 cd /srv/app && PATH="$HOME/.local/bin:$PATH" agy -p 'x' --output-format stream-json
+L1 cd /srv/app && PATH="$HOME/.local/bin:$PATH" openclaw agent exec 'x' --json --timeout 600 --config-override '{"tools":{"deny":["group:runtime","write","edit","apply_patch"]}}'
+L2 openclaw agent exec 'x' --json
+L2 cd /srv/app && PATH="$HOME/.local/bin:$PATH" hermes chat --format stream-json -q 'x' --continue hostower-00 --create-if-missing --toolsets file,web; c=$?; python3 -c 'import sqlite3' hostower-00 2>/dev/null; exit $c
+L1 docker exec -u hermes hermes hermes chat --format stream-json -q 'x' --continue hostower-00 --create-if-missing; c=$?; docker exec -u hermes hermes python3 -c 'import sqlite3' hostower-00 2>/dev/null; exit $c
+L1 docker exec openclaw openclaw agent exec 'x' --json --timeout 600 --config-override '{"tools":{"deny":["group:runtime","write","edit","apply_patch"]}}'
+# Claude Code 的 --settings 能放开权限：只认“显示思考摘要”这一项，别的设置、设置文件、看不懂的写法都按高危处理
+L2 claude -p x --settings '{"permissions":{"defaultMode":"bypassPermissions"}}'
+L2 claude -p x --settings '{"showThinkingSummaries":true,"permissions":{"allow":["Bash"]}}'
+L2 claude -p x --settings '{"showThinkingSummaries":true}' --settings /tmp/s.json
+L2 claude -p x --settings=/tmp/s.json
+L2 claude -p x --settings '{"showThinkingSummaries":"$(id)"}'
+L2 claude -p x --settings '{}{"permissions":{}}'
+L2 npx -y @anthropic-ai/claude-code -p x --settings /tmp/s.json
+L1 npx -y serve --settings /tmp/s.json
 # command / builtin 只是换个方式调用同一个程序：要看里面的命令（command -v、-V 是只读查询）
 L0 command -V docker
 L3 command rm -rf /

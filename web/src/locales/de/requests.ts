@@ -97,7 +97,7 @@ const dict: Record<string, string> = {
   "内容摘要": "Digest",
 
   "{host} 的输出": "Ausgabe von {host}",
-  "输出超过上限，只保留了开头部分。": "Die Ausgabe hat das Limit überschritten; nur der Anfang wurde behalten.",
+  "输出超过上限，只保留了开头和结尾。": "Die Ausgabe hat das Limit überschritten; nur Anfang und Ende wurden behalten.",
 
   "已批准，开始执行": "Genehmigt, Ausführung beginnt",
   "已批准，开始执行。进度和结果在“活动”里也能看到": "Genehmigt, Ausführung beginnt. Fortschritt und Ergebnisse stehen auch unter Aktivität",
