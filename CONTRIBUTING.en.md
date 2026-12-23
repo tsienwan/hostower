@@ -34,7 +34,7 @@ Don't write a separate copy of the rules for any one tool; put personal local ad
 
 - Versions follow Semantic Versioning, starting at `v0.1.0`.
 - Before a release, add a section at the top of [CHANGELOG.md](CHANGELOG.md) and [CHANGELOG.en.md](CHANGELOG.en.md), and update `web/package.json`, the image tags under `deploy/`, and the current version mentioned in the documentation.
-- Push a `vX.Y.Z` tag; the [release workflow](.github/workflows/release.yml) builds, signs and pushes the images.
+- Push a `vX.Y.Z` tag; the [release workflow](.github/workflows/release.yml) builds, signs and pushes the images. The notes on the release page are that version's section of `CHANGELOG.en.md`, in English only.
   Before the first release, run `go run ./tools/relsign gen` to create a release key pair: put the public key in the repository variable `HOSTOWER_UPDATE_KEY` and the private key in the secret `HOSTOWER_RELEASE_KEY`.
 
 ## Conventions

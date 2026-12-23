@@ -34,7 +34,7 @@ cd web && npm run build
 
 - 版本号遵循语义化版本，从 `v0.1.0` 开始。
 - 发布前在 [CHANGELOG.md](CHANGELOG.md) 和 [CHANGELOG.en.md](CHANGELOG.en.md) 顶部各加一节，并把 `web/package.json`、`deploy/` 里的镜像标签和文档里提到的当前版本一起改掉。
-- 打一个 `vX.Y.Z` 标签，[发布流程](.github/workflows/release.yml)会构建、签名并推送镜像。
+- 打一个 `vX.Y.Z` 标签，[发布流程](.github/workflows/release.yml)会构建、签名并推送镜像。发布页上的说明就是 `CHANGELOG.en.md` 里这一版的那一节，只有英文。
   第一次发布前用 `go run ./tools/relsign gen` 生成一对发布密钥：公钥放进仓库变量 `HOSTOWER_UPDATE_KEY`，私钥放进机密 `HOSTOWER_RELEASE_KEY`。
 
 ## 几条约定
