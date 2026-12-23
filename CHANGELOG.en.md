@@ -4,6 +4,22 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.35.0
+
+### Added
+
+- Dispatching a task under "Agent collaboration" is now a chat: write what you want, the assistant's reply appears in the same chat, and you can follow up without being sent to the Activity page. When you continue, the earlier conversation is passed along to the assistant; open "Details" next to a reply to see the actual command and full output.
+- Chats are stored in the panel and visible only to you. They survive a reload or a change of device, and you can delete them (only the chat history goes; the requests and audit records stay).
+- Give the same task to several assistants, read their replies side by side, then pick one of them to sum them up. L2 messages are approved right in the chat, and you can stop a run at any time.
+
+### Improved
+
+- Choosing how many levels to search under "File sync", and which assistant sums up the replies, now uses the panel's own dropdown instead of the system-styled list.
+
+### Changed
+
+- Agent tasks you dispatched before this version don't turn into chats; find them under Activity as before.
+
 ## v0.34.1
 
 ### Fixed
