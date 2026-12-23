@@ -782,10 +782,43 @@ L1 docker exec hermes hermes memory status
 L1 docker exec hermes hermes uninstall --dry-run
 L1 docker exec hermes hermes chat -q 'memory reset'
 # 镜像的默认入口就是 hermes，命令里不写这个词
-L2 docker run --rm -v hermes-data:/opt/data nousresearch/hermes-agent:v1.0.8 profile delete writer --yes
-L2 docker run --rm -v hermes-data:/opt/data nousresearch/hermes-agent:v1.0.8 hermes profile delete writer --yes
-L1 docker run -d -v hermes-data:/opt/data nousresearch/hermes-agent:v1.0.8 gateway run
-L1 docker run -d -v hermes-data:/opt/data nousresearch/hermes-agent:v1.0.8
+L2 docker run --rm -v hermes-data:/opt/data nousresearch/hermes-agent:v1.1.0 profile delete writer --yes
+L2 docker run --rm -v hermes-data:/opt/data nousresearch/hermes-agent:v1.1.0 hermes profile delete writer --yes
+L1 docker run -d -v hermes-data:/opt/data nousresearch/hermes-agent:v1.1.0 gateway run
+L1 docker run -d -v hermes-data:/opt/data nousresearch/hermes-agent:v1.1.0
+L2 docker exec hermes hermes sessions export /tmp/x --format md --session-id s-1 --delete-after-verified --yes
+L2 docker exec hermes hermes -p writer journey delete memory:memory:0:31006013baec --yes
+L2 docker exec hermes hermes learning delete x --yes
+L2 docker exec hermes hermes checkpoints prune --retention-days 0 -f
+L2 docker exec hermes hermes checkpoints clear-legacy -f
+L2 docker exec hermes hermes curator purge --yes
+L2 docker exec hermes hermes kanban boards rm ops --delete
+L2 docker exec hermes hermes import /tmp/b.zip --force
+L2 docker exec hermes hermes cloud transfer --new --yes
+L2 docker exec hermes hermes debug share --yes
+L2 hermes config set approvals.mode off
+L2 hermes config set approvals.tools '{"terminal":"allow"}'
+L2 hermes config set --force hooks_auto_accept true
+L2 hermes -p writer config unset approvals.deny
+L2 hermes approvals suggest --apply 1
+L2 hermes gateway run --accept-hooks
+L2 hermes cron create 'every 1d' 'x'
+L2 hermes cron run c1
+L1 hermes cron list
+L1 hermes approvals test --tool terminal --args '{"command":"ls"}'
+L1 hermes connectors call gmail GMAIL_FETCH_EMAILS --args '{}'
+L1 hermes connectors call mcp:profile delete
+L1 hermes plugins manifest ./p
+L1 hermes gateway restart --listener-only
+L1 hermes update --check-state-compat
+L1 hermes debug share --local
+L1 docker exec hermes hermes kanban boards rm ops
+L1 docker exec hermes hermes sessions export /tmp/x --format md
+L1 docker exec hermes hermes sessions import s.jsonl
+L1 docker exec hermes hermes journey list
+L1 docker exec hermes hermes checkpoints status
+L1 docker exec hermes hermes config set approvals.mode off
+L1 docker exec hermes hermes config set model.default x
 # 从标准输入给容器里的 shell 送脚本
 L2 echo 'hermes profile delete writer --yes' | docker exec -i hermes sh
 L2 printf '%s' "$x" | docker compose exec -T hermes bash -s

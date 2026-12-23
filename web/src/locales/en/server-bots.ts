@@ -51,6 +51,9 @@ const dict: Record<string, string> = {
   "容器没在运行：先在“已安装”里启动它": "The container isn’t running. Start it under Installed first",
   "删除 Hermes 的智能体，连同它的记忆、会话和技能，无法恢复": "Deletes a Hermes bot together with its memory, chats and skills. This can’t be undone",
   "删除 Hermes 的数据（记忆、会话、回滚点或全部），无法恢复": "Deletes Hermes data (memory, chats, rollback points or everything). This can’t be undone",
+  "把 Hermes 的智能体送到 Hermes Cloud：记忆、聊天、设置和 API Key 都会离开这台主机": "Sends the Hermes bot to Hermes Cloud: its memory, chats, settings and API keys all leave this host",
+  "把 Hermes 的诊断信息和日志上传到外面的网站": "Uploads Hermes diagnostics and logs to an outside website",
+  "放开 Hermes 的审批或安全设置，之后它执行危险命令不再问人": "Loosens Hermes approval or security settings. After that it runs dangerous commands without asking anyone",
   "看不出让 Hermes 做什么，可能会删掉它的智能体或数据": "Can’t tell what Hermes is being asked to do; it might delete its bots or data",
 };
 

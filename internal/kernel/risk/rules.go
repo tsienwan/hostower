@@ -547,6 +547,9 @@ func ruleAIAgent(c *command) judged {
 		if reason := hermesDeletes(c); reason != "" {
 			return judged{L2, "data.delete", reason}
 		}
+		if reason := hermesSends(c); reason != "" {
+			return judged{L2, "data.send", reason}
+		}
 	}
 	for _, a := range c.args {
 		if !a.static {
@@ -626,7 +629,7 @@ func agentUnconfined(c *command) (Level, string, string) {
 				return L0, "", ""
 			}
 		}
-		if pos, unsure := hermesPos(c); !(len(pos) == 0 || pos[0] == "chat" || unsure || c.has("z", "oneshot") || c.abbr("oneshot")) {
+		if pos, unsure := hermesPos(c); !(len(pos) == 0 || pos[0] == "chat" || pos[0] == "cron" && len(pos) > 1 && set("create add edit run tick")[pos[1]] || unsure || c.has("z", "oneshot") || c.abbr("oneshot")) {
 			return L0, "", ""
 		}
 		if sets := hermesToolsets(c); len(sets) > 0 {
@@ -681,11 +684,16 @@ func hermesDeletes(c *command) string {
 		return "删除 Hermes 的智能体，连同它的记忆、会话和技能，无法恢复"
 	}
 	if has("memory", "reset") || has("sessions", "delete") || has("sessions", "prune") || has("checkpoints", "clear") ||
+		has("checkpoints", "clear-legacy") || has("checkpoints", "prune") || has("curator", "purge") ||
+		has("journey", "delete") || has("learning", "delete") || has("memory-graph", "delete") ||
+		has("sessions", "export") && c.abbr("delete-after-verified") ||
+		(has("boards", "rm") || has("boards", "remove") || has("boards", "delete")) && c.abbr("delete") ||
+		len(pos) > 0 && pos[0] == "import" || c.sub() == "import" ||
 		c.anyPos("uninstall") && c.abbr("full", "data") {
 		return "删除 Hermes 的数据（记忆、会话、回滚点或全部），无法恢复"
 	}
 	const unclear = "看不出让 Hermes 做什么，可能会删掉它的智能体或数据"
-	groups := set("profile memory sessions checkpoints")
+	groups := set("profile memory sessions checkpoints journey learning memory-graph curator")
 	for i := 1; i < len(c.args); i++ {
 		a, b := c.args[i-1], c.args[i]
 		if a.static && groups[a.text] && !b.static || !a.static && b.static && b.text == "delete" {
@@ -733,6 +741,34 @@ func hermesToolsets(c *command) []string {
 		}
 	}
 	return out
+}
+
+// hermesSends 看是不是把智能体、聊天记录和 API Key 送到外面（Hermes Cloud、公开的粘贴网站），是就返回理由。
+func hermesSends(c *command) string {
+	pos, _ := hermesPos(c)
+	has := func(a, b string) bool { return adjacent(pos, a, b) || adjacent(c.pos(), a, b) }
+	switch {
+	case has("cloud", "transfer"):
+		return "把 Hermes 的智能体送到 Hermes Cloud：记忆、聊天、设置和 API Key 都会离开这台主机"
+	case has("debug", "share") && !c.has("", "local"):
+		return "把 Hermes 的诊断信息和日志上传到外面的网站"
+	}
+	return ""
+}
+
+// hermesLoosens 看是不是放开 Hermes 自己的审批：改审批和安全设置、把命令加进免审批名单、自动接受钩子脚本。
+func hermesLoosens(c *command) bool {
+	pos, _ := hermesPos(c)
+	for i, p := range pos {
+		if i < 2 || pos[i-2] != "config" || !set("set unset")[pos[i-1]] {
+			continue
+		}
+		top, _, _ := strings.Cut(p, ".")
+		if set("approvals security command_allowlist hooks_auto_accept")[top] {
+			return true
+		}
+	}
+	return c.abbr("accept-hooks") || adjacent(pos, "approvals", "suggest") && c.abbr("apply")
 }
 
 // adjacent 看参数里有没有挨着的 a、b 两个词。
@@ -791,6 +827,9 @@ func agentUnrestricted(c *command) (Level, string, string) {
 		case claude && (t == "--settings" && !onlyShowsThinking(next) || strings.HasPrefix(t, "--settings=")):
 			return L2, "agent.unrestricted", "Claude Code 带着临时设置运行，无法确认它没有放开权限"
 		}
+	}
+	if c.name == "hermes" && hermesLoosens(c) {
+		return L2, "agent.unrestricted", "放开 Hermes 的审批或安全设置，之后它执行危险命令不再问人"
 	}
 	if codexSelfApproves(c) {
 		return L2, "agent.unrestricted", "Codex 会让另一个 AI 替人批准越出沙箱的命令，等于让它在主机上随意执行命令"
