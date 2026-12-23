@@ -122,6 +122,8 @@ type Server struct {
 	checkups  checkups  // 安全体检的结果，只在内存里
 	// panelBackup 是面板自动备份自己的设置和状态（见 panelbackup.go）。
 	panelBackup *panelBackup
+	// chatMu 让会话的读、改、写一次只有一个（见 agentchat.go）。
+	chatMu sync.Mutex
 }
 
 const cookieName = "hostower_session"
@@ -278,8 +280,10 @@ func (s *Server) Handler() http.Handler {
 	priv("GET /api/v1/files/search", s.fileSearch)
 	priv("POST /api/v1/files/upload", s.fileUpload)
 	priv("POST /api/v1/files/distribute", s.fileDistribute)
-	priv("POST /api/v1/agents/task", s.agentTask)
-	priv("POST /api/v1/agents/summary", s.agentSummary)
+	priv("GET /api/v1/agents/chats", s.agentChatList)
+	priv("POST /api/v1/agents/chats", s.agentChatSend)
+	priv("GET /api/v1/agents/chats/{id}", s.agentChatGet)
+	priv("DELETE /api/v1/agents/chats/{id}", s.agentChatDelete)
 	priv("GET /api/v1/crew", s.crewInfo)
 	priv("PUT /api/v1/crew/cards", s.crewSaveCard)
 	priv("DELETE /api/v1/crew/cards/{host}/{kind}", s.crewDeleteCard)

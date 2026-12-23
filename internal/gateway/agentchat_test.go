@@ -1,0 +1,290 @@
+package gateway
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/tsienwan/hostower/internal/auth"
+	"github.com/tsienwan/hostower/internal/kernel"
+	"github.com/tsienwan/hostower/internal/kernel/risk"
+)
+
+type chatRes struct {
+	Chat     agentChat
+	Requests []*kernel.Request
+	Error    string
+}
+
+func chatPost(s *Server, body any) (*httptest.ResponseRecorder, chatRes) {
+	b, _ := json.Marshal(body)
+	w := httptest.NewRecorder()
+	s.agentChatSend(w, asOwner(httptest.NewRequest("POST", "/api/v1/agents/chats", bytes.NewReader(b))))
+	var res chatRes
+	json.Unmarshal(w.Body.Bytes(), &res)
+	return w, res
+}
+
+func chatRead(t *testing.T, s *Server, id string) agentChat {
+	t.Helper()
+	r := asOwner(httptest.NewRequest("GET", "/api/v1/agents/chats/"+id, nil))
+	r.SetPathValue("id", id)
+	w := httptest.NewRecorder()
+	s.agentChatGet(w, r)
+	var c agentChat
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &c) != nil {
+		t.Fatalf("读会话：%d %s", w.Code, w.Body.String())
+	}
+	return c
+}
+
+func chatApprove(t *testing.T, s *Server, reqs []*kernel.Request) {
+	t.Helper()
+	for _, q := range reqs {
+		if _, err := s.Kernel.Approve(context.Background(), q.ID, testOwner, kernel.Proof{Digest: q.Digest, Reauthed: true, Typed: q.Confirm}); err != nil {
+			t.Fatal(err)
+		}
+		waitState(t, s, q.ID, kernel.StateDone)
+	}
+}
+
+func peers(list ...string) []chatPeer {
+	var out []chatPeer
+	for _, x := range list {
+		h, k, _ := strings.Cut(x, "/")
+		out = append(out, chatPeer{Host: h, Kind: k, Dir: "/srv/app"})
+	}
+	return out
+}
+
+// 预览：每种助手的命令写法和等级。
+func TestChatCommands(t *testing.T) {
+	s := appSetup(t)
+	preview := func(kind string, write bool) (risk.Level, string) {
+		t.Helper()
+		w, _ := chatPost(s, map[string]any{"peers": peers("web-1/" + kind), "text": "看看 nginx 配置 'x'; reboot", "write": write, "preview": true})
+		var pv struct {
+			Level   risk.Level
+			Targets []struct{ Command string }
+		}
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &pv) != nil || len(pv.Targets) != 1 {
+			t.Fatalf("%s 预览：%d %s", kind, w.Code, w.Body.String())
+		}
+		return pv.Level, pv.Targets[0].Command
+	}
+	for _, c := range []struct {
+		kind        string
+		write       bool
+		level       risk.Level
+		has, hasNot string
+	}{
+		{"claude", false, risk.L1, "claude -p ", "--permission-mode"},
+		{"claude", true, risk.L1, "--permission-mode acceptEdits", ""},
+		{"codex", false, risk.L1, "--sandbox read-only", ""},
+		{"codex", true, risk.L1, "--sandbox workspace-write", ""},
+		// Antigravity CLI 不写模式就是自己改文件、跑命令，所以两种情况都要明写。
+		{"agy", false, risk.L1, "--mode plan", ""},
+		{"agy", true, risk.L1, "--mode accept-edits", ""},
+	} {
+		l, cmd := preview(c.kind, c.write)
+		if l != c.level || !strings.HasPrefix(cmd, "cd /srv/app && ") || !strings.Contains(cmd, c.has) || c.hasNot != "" && strings.Contains(cmd, c.hasNot) {
+			t.Errorf("%s（write=%v）：%s %s", c.kind, c.write, l, cmd)
+		}
+	}
+	var n int
+	if s.DB.QueryRow(`SELECT COUNT(*) FROM agent_chats`).Scan(&n); n != 0 {
+		t.Fatal("预览不应该留下会话")
+	}
+}
+
+// 两台主机上的 Claude 各自回答，汇总，再接着聊：回复存在会话里，前文只带自己说过的和汇总。
+func TestChatConversation(t *testing.T) {
+	s := appSetup(t)
+	w, res := chatPost(s, map[string]any{"peers": peers("web-1/claude", "web-2/claude", "web-1/codex"), "text": "看看这台主机的负载"})
+	if w.Code != 200 || len(res.Requests) != 2 || len(res.Chat.Turns) != 1 || len(res.Chat.Turns[0].Replies) != 3 {
+		t.Fatalf("发消息：%d %s", w.Code, w.Body.String())
+	}
+	id := res.Chat.ID
+	if res.Requests[0].Snippet != "agent:claude" || len(res.Requests[0].Targets) != 2 || res.Requests[1].Snippet != "agent:codex" {
+		t.Fatalf("请求不对：%+v", res.Requests)
+	}
+	if res.Chat.Turns[0].Replies[0].State != "pending" {
+		t.Fatalf("还没批准时应该是等批准：%+v", res.Chat.Turns[0].Replies)
+	}
+	// 上一条还没回复完，不能再发，也不能汇总。
+	if w, _ := chatPost(s, map[string]any{"chat": id, "text": "还有呢"}); w.Code != 409 {
+		t.Fatalf("没回复完应该是 409：%d", w.Code)
+	}
+	chatApprove(t, s, res.Requests)
+	c := chatRead(t, s, id)
+	for _, r := range c.Turns[0].Replies {
+		if r.State != "ok" || !strings.Contains(r.Text, r.Host+" 整体正常") || strings.Contains(r.Text, "tokens used") || strings.Count(r.Text, "整体正常") != 1 || r.End == nil {
+			t.Fatalf("回复不对：%+v", r)
+		}
+	}
+
+	w, sum := chatPost(s, map[string]any{"chat": id, "text": "对比一下", "summary": "web-1/claude"})
+	if w.Code != 200 || len(sum.Requests) != 1 || len(sum.Requests[0].Targets) != 1 {
+		t.Fatalf("汇总：%d %s", w.Code, w.Body.String())
+	}
+	if cmd := sum.Requests[0].Targets[0].Command; !strings.Contains(cmd, "## web-2（Claude Code）") || !strings.Contains(cmd, "## web-1（Codex CLI）") || !strings.Contains(cmd, "web-2 整体正常") {
+		t.Fatalf("汇总没带上各台的回复：%s", cmd)
+	}
+	chatApprove(t, s, sum.Requests)
+
+	w, next := chatPost(s, map[string]any{"chat": id, "text": "那要不要清理日志？"})
+	if w.Code != 200 || len(next.Requests) != 2 {
+		t.Fatalf("接着聊：%d %s", w.Code, w.Body.String())
+	}
+	for _, q := range next.Requests {
+		for _, tg := range q.Targets {
+			cmd := tg.Command
+			if !strings.Contains(cmd, "我：看看这台主机的负载") || !strings.Contains(cmd, tg.Host+" 整体正常") || !strings.Contains(cmd, "一致的地方") || !strings.Contains(cmd, "我现在说：\n那要不要清理日志？") {
+				t.Errorf("前文不对：%s", cmd)
+			}
+			if tg.Host == "web-2" && strings.Contains(cmd, "web-1 整体正常") {
+				t.Errorf("不应该带别的助手说的话：%s", cmd)
+			}
+		}
+	}
+	// 取消以后马上能接着发。
+	for _, q := range next.Requests {
+		if _, err := s.Kernel.Cancel(context.Background(), q.ID, testOwner); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if c = chatRead(t, s, id); c.Turns[2].Replies[0].State != "cancelled" {
+		t.Fatalf("取消以后：%+v", c.Turns[2].Replies)
+	}
+
+	// 请求不在内核里了（面板重启后只带回最近的），回复还在。
+	if _, err := s.DB.Exec(`UPDATE requests SET id = id || '-x', body = '{}'`); err != nil {
+		t.Fatal(err)
+	}
+	if c = chatRead(t, s, id); !strings.Contains(c.Turns[0].Replies[1].Text, "web-2 整体正常") {
+		t.Fatal("回复没有存进会话")
+	}
+}
+
+// 会话按用户分开；删除要写审计；不合法的参数都拒绝。
+func TestChatAccess(t *testing.T) {
+	s := appSetup(t)
+	_, res := chatPost(s, map[string]any{"peers": peers("web-1/claude"), "text": "看看负载"})
+	id := res.Chat.ID
+	list := func(r *http.Request) []chatBrief {
+		w := httptest.NewRecorder()
+		s.agentChatList(w, r)
+		var v struct{ Chats []chatBrief }
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &v) != nil {
+			t.Fatalf("列表：%d %s", w.Code, w.Body.String())
+		}
+		return v.Chats
+	}
+	if l := list(asOwner(httptest.NewRequest("GET", "/", nil))); len(l) != 1 || l[0].ID != id || l[0].Title != "看看负载" || len(l[0].Open) != 1 {
+		t.Fatalf("自己的列表：%+v", l)
+	}
+	other := func() *http.Request {
+		r := httptest.NewRequest("GET", "/", nil)
+		r.SetPathValue("id", id)
+		return r.WithContext(context.WithValue(r.Context(), ctxKey{}, &auth.Session{User: &auth.User{ID: "u2", Name: "bob", Role: "operator"}}))
+	}
+	if l := list(other()); len(l) != 0 {
+		t.Fatalf("别人看到了：%+v", l)
+	}
+	for name, h := range map[string]http.HandlerFunc{"读": s.agentChatGet, "删": s.agentChatDelete} {
+		w := httptest.NewRecorder()
+		if h(w, other()); w.Code != 404 {
+			t.Errorf("别人%s：%d", name, w.Code)
+		}
+	}
+	chatApprove(t, s, res.Requests)
+	if l := list(asOwner(httptest.NewRequest("GET", "/", nil))); len(l[0].Open) != 0 || l[0].Bad {
+		t.Fatalf("回复完以后：%+v", l)
+	}
+	r := asOwner(httptest.NewRequest("DELETE", "/", nil))
+	r.SetPathValue("id", id)
+	w := httptest.NewRecorder()
+	if s.agentChatDelete(w, r); w.Code != 204 {
+		t.Fatalf("删除：%d %s", w.Code, w.Body.String())
+	}
+	recs, err := s.Kernel.Audit().List(context.Background(), 0, 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, x := range recs {
+		if b := string(x.Body); strings.Contains(b, `"type":"agents.chat"`) && strings.Contains(b, "看看负载") {
+			n++
+		}
+	}
+	if n != 1 || len(list(asOwner(httptest.NewRequest("GET", "/", nil)))) != 0 {
+		t.Fatalf("删除以后：审计 %d 条", n)
+	}
+
+	for name, body := range map[string]map[string]any{
+		"不认识的助手":       {"peers": peers("web-1/gemini"), "text": "x"},
+		"没有的主机":        {"peers": peers("nope/claude"), "text": "x"},
+		"没选助手":         {"text": "x"},
+		"重复":           {"peers": peers("web-1/claude", "web-1/claude"), "text": "x"},
+		"空消息":          {"peers": peers("web-1/claude"), "text": "  "},
+		"太长":           {"peers": peers("web-1/claude"), "text": strings.Repeat("x", maxAgentPrompt+1)},
+		"相对路径":         {"peers": []chatPeer{{Host: "web-1", Kind: "claude", Dir: "srv"}}, "text": "x"},
+		"主 Agent 选了两个": {"peers": peers("web-1/claude", "web-2/claude"), "lead": true, "text": "x"},
+		"没有的会话":        {"chat": id, "text": "x"},
+		"没有可汇总的":       {"peers": peers("web-1/claude"), "text": "x", "summary": "web-1/claude"},
+	} {
+		if w, _ := chatPost(s, body); w.Code < 400 {
+			t.Errorf("%s：应该被拒绝，实际 %d", name, w.Code)
+		}
+	}
+}
+
+// 从各种助手的输出里取出回复正文。
+func TestAgentAnswer(t *testing.T) {
+	for name, c := range map[string]struct{ kind, out, want string }{
+		"claude 原样":    {"claude", "\n你好\n\n- 一\n", "你好\n\n- 一"},
+		"去掉颜色":         {"claude", "\x1b[1m你好\x1b[0m\r\n再见\r\n", "你好\n再见"},
+		"codex 标准输出在后": {"codex", "OpenAI Codex v1\nuser\n看看\ncodex\n答案\ntokens used\n12,345\n答案\n第二行\n", "答案\n第二行"},
+		"codex 没有标准输出": {"codex", "OpenAI Codex v1\nexec\nls\ncodex\n先看看\ncodex\n答案\ntokens used\n12,345\n", "答案"},
+		"codex 出错":     {"codex", "Not logged in\n", "Not logged in"},
+		"hermes 在后":    {"hermes", "答案\n\nsession_id: 2026_ab\n", "答案"},
+		"hermes 在前":    {"hermes", "\nsession_id: 2026_ab\n答案\n说说 session_id: x 是什么\n", "答案\n说说 session_id: x 是什么"},
+		"空":            {"hermes", "session_id: 2026_ab\n", ""},
+	} {
+		if got := agentAnswer(c.kind, c.out); got != c.want {
+			t.Errorf("%s：%q，要 %q", name, got, c.want)
+		}
+	}
+	if got := agentAnswer("claude", strings.Repeat("字", maxReplyBytes)); len(got) > maxReplyBytes+64 || !strings.HasSuffix(got, "省略了）") || strings.ContainsRune(got, '\uFFFD') {
+		t.Errorf("太长的没有截好：%d", len(got))
+	}
+}
+
+// 前文有上限，优先留最近的；跑了一半失败的也告诉助手。
+func TestChatPrompt(t *testing.T) {
+	p := chatPeer{Host: "web-1", Kind: "claude"}
+	c := &agentChat{}
+	if got := chatPrompt(c, p, "你好"); got != "你好" {
+		t.Fatalf("第一条不应该加东西：%q", got)
+	}
+	add := func(q, a, state string) {
+		c.Turns = append(c.Turns, chatTurn{At: time.Now(), Text: q, Replies: []chatReply{{Host: "web-1", Kind: "claude", State: state, Text: a}}})
+	}
+	for i := 0; i < 20; i++ {
+		add("第"+string(rune('A'+i))+"问", strings.Repeat("长", 1500), "ok")
+	}
+	add("被拒绝的", "", "denied")
+	add("最后一问", "做到一半", "failed")
+	got := chatPrompt(c, p, "继续")
+	if len(got) > maxPastTotal+1024 || !strings.Contains(got, "更早的省略了") || strings.Contains(got, "第A问") || !strings.Contains(got, "第T问") {
+		t.Errorf("前文没有按上限留最近的：%d 字节", len(got))
+	}
+	if strings.Contains(got, "被拒绝的") || !strings.Contains(got, "你（没有答完就中断了）：做到一半") || !strings.HasSuffix(got, "我现在说：\n继续") {
+		t.Errorf("结尾不对：%s", got[len(got)-200:])
+	}
+}

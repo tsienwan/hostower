@@ -11,6 +11,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Maximize, TriangleAlert, ZoomIn, ZoomOut } from "lucide-react";
 import { api } from "./api";
 import { ts, useT } from "./i18n";
+import { Markdown } from "./markdown";
 import { bytes } from "./ui";
 import type { Block, Sheet, Slide } from "./office";
 
@@ -217,27 +218,7 @@ function PdfPreview({ host, path }: { host: string; path: string }) {
 
 function MarkdownPreview({ text }: { text: string }) {
   const t = useT();
-  const [mods, setMods] = useState<{ Md: typeof import("react-markdown").default; gfm: typeof import("remark-gfm").default } | null>(null);
-  useEffect(() => {
-    Promise.all([import("react-markdown"), import("remark-gfm")]).then(([a, b]) => setMods({ Md: a.default, gfm: b.default }));
-  }, []);
-  if (!mods) return <div className="empty sm"><span>{t("加载中…")}</span></div>;
-  const { Md, gfm } = mods;
-  return (
-    <div className="pv-markdown">
-      <Md
-        remarkPlugins={[gfm]}
-        skipHtml
-        components={{
-          // 外部图片不加载（也加载不了：内容安全策略不允许），只显示说明文字。
-          img: ({ alt, src }) => <span className="pv-img-alt" title={typeof src === "string" ? src : undefined}>[{alt || t("图片")}]</span>,
-          a: ({ href, children }) => /^https?:\/\//i.test(href ?? "")
-            ? <a href={href} target="_blank" rel="noreferrer noopener">{children}</a>
-            : <span className="pv-link">{children}</span>,
-        }}
-      >{text}</Md>
-    </div>
-  );
+  return <Markdown text={text} className="pv-markdown" loading={<div className="empty sm"><span>{t("加载中…")}</span></div>} />;
 }
 
 // ---------- 表格 ----------

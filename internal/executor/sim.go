@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/tsienwan/hostower/internal/inventory"
 )
@@ -455,30 +456,12 @@ func (s *Sim) canned(h inventory.Host, sh *simHost, command string) ([]string, i
 		}
 		sort.Strings(out)
 		return out, 0
-	case strings.Contains(cmd, `PATH="$HOME/.local/bin:$PATH" `) && simAgentRun(cmd):
-		// Agent 任务（gateway 的 agentTask / agentSummary）：模拟助手一边思考一边输出，每台主机的结论不太一样。
-		if strings.Contains(cmd, "cd ") && sh.seed > 0.9 {
+	case simAgentRun(cmd) && (strings.Contains(cmd, `PATH="$HOME/.local/bin:$PATH" `) || strings.Contains(cmd, "docker exec ")):
+		// Agent 任务（gateway 的 agentCommand）：模拟助手想一会儿再回答，每台主机的结论不太一样。
+		if strings.HasPrefix(cmd, "cd ") && sh.seed > 0.9 {
 			return []string{"bash: line 1: claude: command not found"}, 127
 		}
-		if !strings.HasPrefix(cmd, "cd ") {
-			// 汇总（没有工作目录，材料从标准输入来）。
-			return []string{
-				"我读了各台主机的结果，按主机对比如下。",
-				"一致的地方：nginx 配置语法都正确，最近的系统日志里都没有新的错误。",
-				"不一致的地方：有的主机负载偏高或磁盘快满了，见各台的结论。",
-				"需要人注意：磁盘用到 85% 以上的主机，先清理日志或扩容。",
-				"建议：先在一台主机上处理，确认没问题再推到其他主机。",
-			}, 0
-		}
-		load := []string{"负载正常", "负载偏高，主要是 node 进程", "磁盘 /var 用了 87%，需要清理"}[int(sh.seed*977)%3]
-		return []string{
-			"我先看一下这台主机的情况。",
-			"• 读取 /etc/os-release、uptime 和 df -h 的结果……",
-			"• 检查 nginx 配置：语法正确，2 个站点。",
-			"• 检查最近 200 行系统日志：没有新的错误。",
-			"结论（" + h.Name + "）：" + load + "。",
-			"建议：保持现状；如果要调整，先在一台主机上试。",
-		}, 0
+		return simAgentAnswer(h.Name, cmd, sh.seed), 0
 	case cmd == "command -v curl":
 		if sh.hasCurl() {
 			return []string{"/usr/bin/curl"}, 0
@@ -942,10 +925,89 @@ func simAgentRun(cmd string) bool {
 	return false
 }
 
+// simAgentAnswer 是模拟助手的一次回答：输出的样子和真的一样（Codex 先打印过程和用量，Hermes 带会话编号）。
+// 用英文问就用英文答；带着前文接着聊时答得短一些。
+func simAgentAnswer(host, cmd string, seed float64) []string {
+	ask := cmd
+	for _, mark := range []string{"我现在说：\n", "任务：\n"} {
+		if i := strings.LastIndex(ask, mark); i >= 0 {
+			ask = ask[i+len(mark):]
+			break
+		}
+	}
+	zh := strings.IndexFunc(ask, func(r rune) bool { return unicode.Is(unicode.Han, r) }) >= 0
+	n := int(seed*977) % 3
+	var out []string
+	switch {
+	case strings.Contains(cmd, "任务原文：") && zh:
+		out = []string{
+			"**一致的地方**：nginx 配置语法都正确，最近的系统日志里没有新的错误。",
+			"",
+			"**不一致的地方**：有的主机负载偏高，有的 `/var` 快满了。",
+			"",
+			"建议先清理磁盘用到 85% 以上的主机，确认没问题再处理其他的。",
+		}
+	case strings.Contains(cmd, "任务原文："):
+		out = []string{
+			"**In common**: the nginx configuration is valid everywhere and recent logs show no new errors.",
+			"",
+			"**Different**: some hosts are under higher load, and on some `/var` is nearly full.",
+			"",
+			"Clean up the hosts above 85% disk use first, then look at the rest.",
+		}
+	case strings.Contains(cmd, "我现在说：\n") && zh:
+		out = []string{
+			"可以。`/var/log` 里 30 天以前的日志一共 3.2 GB，删掉以后 `/var` 会降到 61%：",
+			"",
+			"```sh",
+			"find /var/log -name '*.gz' -mtime +30 -delete",
+			"```",
+			"",
+			"我只有只读权限，没有执行。要我来做的话，把权限改成“可改文件”再说一声。",
+		}
+	case strings.Contains(cmd, "我现在说：\n"):
+		out = []string{
+			"Yes. Logs older than 30 days in `/var/log` add up to 3.2 GB; removing them brings `/var` down to 61%:",
+			"",
+			"```sh",
+			"find /var/log -name '*.gz' -mtime +30 -delete",
+			"```",
+			"",
+			"I only have read access, so I didn't run it. If you want me to, switch the access to “Can edit files” and let me know.",
+		}
+	case zh:
+		out = []string{
+			"**" + host + " 整体正常**，" + []string{"没有要处理的。", "负载偏高，要留意。", "`/var` 快满了，要清理。"}[n],
+			"",
+			"- 负载：" + []string{"0.32，很空闲", "3.10，主要是 node 进程", "0.58，正常"}[n],
+			"- 磁盘：" + []string{"`/` 用了 41%", "`/` 用了 52%", "`/var` 用了 87%，大头是旧日志"}[n],
+			"- nginx：配置语法正确，2 个站点",
+			"- 最近 200 行系统日志：没有新的错误",
+		}
+	default:
+		out = []string{
+			"**" + host + " looks healthy**" + []string{", nothing to fix.", ", but the load is on the high side.", ", but `/var` is nearly full."}[n],
+			"",
+			"- Load: " + []string{"0.32, mostly idle", "3.10, mainly node processes", "0.58, normal"}[n],
+			"- Disk: " + []string{"`/` at 41%", "`/` at 52%", "`/var` at 87%, mostly old logs"}[n],
+			"- nginx: configuration is valid, 2 sites",
+			"- Last 200 lines of the system log: no new errors",
+		}
+	}
+	switch {
+	case strings.Contains(cmd, " codex exec "):
+		pre := append([]string{"OpenAI Codex", "--------", "sandbox: read-only", "--------", "codex"}, out...)
+		return append(append(pre, "tokens used", "4,812"), out...)
+	case strings.Contains(cmd, " hermes chat "):
+		return append(out, "", "session_id: 20260110_093000_1a2b3c")
+	}
+	return out
+}
+
 // simLineDelay 是模拟输出两行之间的停顿。AI 编程助手“想”得慢一些（每行一秒多），页面上才看得到它在思考。
 func simLineDelay(command, line string) time.Duration {
 	if simAgentRun(command) {
-		return simAgentDelay + time.Duration(len(line)%700)*time.Millisecond
+		return simAgentDelay
 	}
 	return time.Duration(40+len(line)%120) * time.Millisecond
 }

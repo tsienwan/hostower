@@ -1,19 +1,18 @@
-// Agent 协作：把同一个任务派给多台主机上的 AI 编程助手，并排看结果，再让其中一个汇总；
+// Agent 协作：和主机上的 AI 编程助手聊天派任务（AgentChat.tsx），同一件事可以交给好几个、并排看回复，再让其中一个汇总；
 // 上面的协作图实时画出塔台和各台主机之间正在发生的事（下发命令、分发文件、助手在思考、助手经由哪台网关调模型）。
 // 这一页没有自己的执行通道：派发和汇总都是请求，判级、审批、审计照常；图上的东西全部来自已有的数据。
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { Bot, Box, Check, ChevronDown, ChevronUp, Columns3, Network, Sigma, TriangleAlert } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Bot, Box, Network } from "lucide-react";
 import { api, type AppInstalled, type AppItem, type EnvTool, type HostApps, type HostEnv, type HostTools, type Req, type CrewInfo } from "../api";
-import { backAfterApproval, fail, useOutput, useStore } from "../store";
+import { useStore } from "../store";
 import { Logo } from "../fx";
-import { Empty, LevelBadge, Modal, ago } from "../ui";
+import { Empty } from "../ui";
 import { cached, remember } from "../cache";
 import { ts, useT } from "../i18n";
-import { afterSubmit } from "../quick";
 import { AgentFace, Logos, agents, type AgentID } from "./agentmeta";
 import { CrewTeam } from "./AgentCrew";
-import { TaskComposer } from "./AgentTask";
+import { AgentChatCard } from "./AgentChat";
 
 const gateways: Record<string, { short: string; title: string }> = {
   litellm: { short: "LL", title: "LiteLLM" }, "new-api": { short: "NA", title: "New API" }, ollama: { short: "OL", title: "Ollama" },
@@ -310,107 +309,11 @@ function CrewFlow({ crews, loading }: { crews: Record<string, HostCrew>; loading
   );
 }
 
-// ---------- 派任务 ----------
-
-// ---------- 最近的任务 ----------
-
-function TargetTail({ id, host, fallback }: { id: string; host: string; fallback: string }) {
-  const streamed = useOutput(id, host);
-  const text = streamed ?? fallback;
-  return <pre className="term agent-out">{text.split("\n").slice(-40).join("\n")}</pre>;
-}
-
-function TaskCard({ r }: { r: Req }) {
-  const t = useT();
-  const nav = useNavigate();
-  const [open, setOpen] = useState(r.state === "running");
-  const [full, setFull] = useState<Req | null>(null);
-  const [summing, setSumming] = useState(false);
-  const m = agentRe.exec(r.snippet ?? "");
-  const meta = agents.find((a) => a.id === m?.[2]);
-  useEffect(() => { if (open && r.state !== "running" && r.state !== "pending") api.request(r.id).then(setFull).catch(() => {}); }, [open, r.id, r.state]);
-  const targets = full?.targets ?? r.targets;
-  return (
-    <div className={"agent-task" + (r.state === "running" ? " running" : "")}>
-      <div className="row wrap" style={{ gap: 8 }}>
-        {meta && <span className="crew-icon sm" style={{ "--c": meta.color } as CSSVars}><AgentFace id={meta.id} /></span>}
-        <Link to={`/requests/${r.id}`} className="ellipsis grow" style={{ fontWeight: 560, minWidth: 0 }}>{ts(r.intent)}</Link>
-        <LevelBadge level={r.level} />
-        <span className="muted" style={{ fontSize: 12 }}>{ago(r.createdAt)}</span>
-        {m && !m[1] && (r.state === "done" || r.state === "failed") && <button className="btn sm" onClick={() => setSumming(true)}><Sigma />{t("汇总")}</button>}
-        <button className="btn ghost icon sm" onClick={() => setOpen((v) => !v)} title={open ? t("收起") : t("并排看结果")} aria-label={open ? t("收起") : t("并排看结果")}>{open ? <ChevronUp /> : <Columns3 />}</button>
-      </div>
-      <div className="agent-chips">
-        {r.targets.map((tg) => (
-          <span key={tg.host} className={"agent-chip " + tg.state} title={t(stateText[tg.state] ?? tg.state)}>
-            {tg.state === "running" ? <span className="think-dots" aria-hidden><i /><i /><i /></span> : tg.state === "ok" ? <Check /> : tg.state === "failed" || tg.state === "error" ? <TriangleAlert /> : null}
-            <span className="mono">{tg.host}</span>
-          </span>
-        ))}
-        {r.state === "pending" && <button className="btn sm" onClick={() => nav(`/requests/${r.id}`, { state: backAfterApproval })}>{t("去批准")}</button>}
-      </div>
-      {open && (
-        <div className="agent-compare">
-          {targets.map((tg) => (
-            <div key={tg.host} className="agent-col">
-              <div className="row" style={{ gap: 6 }}><b className="mono">{tg.host}</b><span className="muted" style={{ fontSize: 12 }}>{t(stateText[tg.state] ?? tg.state)}</span></div>
-              <TargetTail id={r.id} host={tg.host} fallback={tg.output ?? ""} />
-            </div>
-          ))}
-        </div>
-      )}
-      {summing && <SummaryDialog r={r} onClose={() => setSumming(false)} />}
-    </div>
-  );
-}
-
-const stateText: Record<string, string> = { waiting: "排队中", running: "思考中", ok: "完成", failed: "失败", error: "出错", skipped: "跳过" };
-
-function SummaryDialog({ r, onClose }: { r: Req; onClose: () => void }) {
-  const t = useT();
-  const nav = useNavigate();
-  const [host, setHost] = useState(r.targets[0]?.host ?? "");
-  const [agent, setAgent] = useState<AgentID>("claude");
-  const [prompt, setPrompt] = useState(() => t("下面是同一个任务在几台主机上分别执行的结果，按主机分段。请对比各台的结论：哪些一致、哪些不一致、需要人注意什么，最后给出简短的建议。"));
-  const [busy, setBusy] = useState(false);
-  const submit = async () => {
-    setBusy(true);
-    try {
-      const res = await api.agentSummary({ from: r.id, host, agent, prompt: prompt.trim() });
-      const reqs = (res as { requests?: Req[] }).requests ?? [];
-      await afterSubmit(nav, reqs.slice(0, 1), { watch: true });
-    } catch (e) { fail(e); } finally { setBusy(false); }
-  };
-  return (
-    <Modal title={t("汇总各台主机的结果")} onClose={onClose}
-      footer={<><button className="btn" onClick={onClose}>{t("取消")}</button><button className="btn primary" disabled={busy || !prompt.trim() || !host} onClick={submit}><Sigma />{t("提交汇总")}</button></>}>
-      <div className="col" style={{ gap: 14 }}>
-        <div className="hint">{t("各台主机的输出会拼成一份材料，从标准输入交给选中的助手；这也是一个请求，批准后才运行。")}</div>
-        <div className="form-grid">
-          <div className="field">
-            <label htmlFor="sum-host">{t("在哪台主机上汇总")}</label>
-            <select id="sum-host" className="input" value={host} onChange={(e) => setHost(e.target.value)}>{r.targets.map((tg) => <option key={tg.host} value={tg.host}>{tg.host}</option>)}</select>
-          </div>
-          <div className="field">
-            <label htmlFor="sum-agent">{t("用哪个助手")}</label>
-            <select id="sum-agent" className="input" value={agent} onChange={(e) => setAgent(e.target.value as AgentID)}>{agents.filter((a) => a.summary).map((a) => <option key={a.id} value={a.id}>{a.title}</option>)}</select>
-          </div>
-        </div>
-        <div className="field">
-          <label htmlFor="sum-prompt">{t("要它做什么")}</label>
-          <textarea id="sum-prompt" className="textarea" rows={4} maxLength={4000} value={prompt} onChange={(e) => setPrompt(e.target.value)} />
-        </div>
-      </div>
-    </Modal>
-  );
-}
-
 // ---------- 各主机的助手 ----------
 
 export function AgentsPage() {
   const t = useT();
   const hosts = useStore((s) => s.hosts);
-  const requests = useStore((s) => s.requests);
   const names = hosts.map((h) => h.name).join(",");
   const [installed, setInstalled] = useState<HostApps[] | null>(() => cached<HostApps[]>("apps:installed") ?? null);
   useEffect(() => {
@@ -463,25 +366,15 @@ export function AgentsPage() {
   }, [names, installed, toolsAt]); // eslint-disable-line react-hooks/exhaustive-deps
   const [crewInfo, setCrewInfo] = useState<CrewInfo | null>(null);
   useEffect(() => { api.crew().then(setCrewInfo).catch(() => {}); }, []);
-  const tasks = requests.filter(isAgentReq).slice(0, 12);
-  const [showAll, setShowAll] = useState(false);
+  const loading = installed === null || (probing && Object.keys(crews).every((h) => !crews[h].agents.length));
   return (
     <Logos.Provider value={logos}>
       <div className="topbar"><h1>{t("Agent 协作")}</h1></div>
       <div className="content">
         <div className="page">
-          <p className="lede">{t("把同一个任务交给多台主机上的 AI 编程助手，并排比较它们的结论，再让其中一个汇总。上面的协作图实时显示塔台在给哪台主机下发什么、哪个助手正在思考、助手经由哪台网关调用模型。")}</p>
-          <CrewFlow crews={crews} loading={installed === null || (probing && Object.keys(crews).every((h) => !crews[h].agents.length))} />
-          <TaskComposer crews={crews} info={crewInfo} setInfo={setCrewInfo} />
-          <div className="card timeline">
-            <div className="card-head"><h2>{t("最近的 Agent 任务")}</h2><span className="muted num">{tasks.length || ""}</span></div>
-            {tasks.length === 0 ? <Empty icon={<Bot />} title={t("还没有 Agent 任务")}>{t("在上面派一个任务试试：先只读，看看各台主机上的助手怎么说。")}</Empty> : (
-              <div className="card-body col" style={{ gap: 10 }}>
-                {(showAll ? tasks : tasks.slice(0, 5)).map((r) => <TaskCard key={r.id} r={r} />)}
-                {tasks.length > 5 && <button className="btn ghost sm" onClick={() => setShowAll((v) => !v)}>{showAll ? <><ChevronUp />{t("收起")}</> : <><ChevronDown />{t("显示全部 {n} 个", { n: tasks.length })}</>}</button>}
-              </div>
-            )}
-          </div>
+          <p className="lede">{t("像聊天一样把事情交给主机上的 AI 编程助手；同一件事可以交给好几个，并排看回复，再让其中一个汇总。协作图实时显示塔台在给哪台主机下发什么、哪个助手正在思考、助手经由哪台网关调用模型。")}</p>
+          <CrewFlow crews={crews} loading={loading} />
+          <AgentChatCard crews={crews} loading={loading} info={crewInfo} setInfo={setCrewInfo} />
           <CrewTeam crews={crews} info={crewInfo} setInfo={setCrewInfo} />
         </div>
       </div>

@@ -21,7 +21,7 @@ const typeNames: Record<string, string> = {
   "chat.command": "聊天命令", "chat.bound": "绑定聊天账号", "chat.unbound": "解除聊天绑定", "chat.binding.expired": "聊天绑定过期", "chat.bind.failed": "聊天绑定失败", "chat.config.updated": "修改聊天命令设置", "chat.pair.started": "生成配对码",
   "mcp.call": "MCP 调用", "mcp.token.created": "签发 MCP 令牌", "mcp.token.revoked": "吊销 MCP 令牌",
   "inventory.host.created": "新增主机", "inventory.host.updated": "修改主机", "inventory.host.deleted": "删除主机@@审计", "host.billing.updated": "修改服务商和费用", "host.billing.renewed": "主机已续费",
-  "agents.card": "修改助手卡片", "agents.main": "指定主 Agent", "approval.policy": "按档位放行", "approval.schedule": "按预先批准放行",
+  "agents.card": "修改助手卡片", "agents.main": "指定主 Agent", "agents.chat": "删除助手会话", "approval.policy": "按档位放行", "approval.schedule": "按预先批准放行",
   "approval.agent": "采集程序更新放行", "approval.app_update": "应用更新放行", "audit.forward.set": "修改审计外发", "leak.dns.set": "修改 DNS 泄露检测",
   "metrics.token.created": "签发指标令牌", "metrics.token.revoked": "吊销指标令牌", "schedule.saved": "保存定时任务", "schedule.deleted": "删除定时任务@@审计",
   "schedule.skipped": "定时任务没有执行", "secret.generated": "生成凭据", "sshcert.ca": "生成 SSH 证书签发密钥", "system.agent_auto": "增强采集自动更新@@审计",

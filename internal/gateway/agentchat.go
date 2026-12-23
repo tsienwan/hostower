@@ -1,0 +1,596 @@
+package gateway
+
+import (
+	"crypto/rand"
+	"database/sql"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/tsienwan/hostower/internal/kernel"
+)
+
+// 和助手的会话：网页上的“派任务”以聊天的样子显示，可以接着聊。
+//   - 会话只是显示用的记录：谁和哪几个助手说了什么、每条回复对应哪个请求。它没有自己的执行通道，
+//     每发一条消息就是一个（或几个）普通的命令请求，照常走 Submit*、判级、审批、审计。
+//   - 接着聊时，把这个助手之前的往来放在新消息前面一起交给它（助手每次都是非交互地新跑一遍，自己不记得上一句）。
+//     命令里能看到带了哪些前文，也一起进请求的摘要。
+//   - 回复取自请求的输出，去掉助手自己打印的会话编号、用量这些行；执行完以后存一份在会话里。
+//   - 会话按用户分开，只能看到自己的；每人最多留 maxChats 个，超过时删掉最久没聊的。删会话只删这份记录，请求和审计都还在。
+
+const (
+	maxChats      = 100
+	maxChatTurns  = 100
+	maxChatPeers  = 20
+	maxReplyBytes = 32 << 10
+	// 带给助手的前文：每条和总共的上限（字节）。整条命令是一个参数，Linux 上单个参数最长 128 KB，要留出余量。
+	maxPastEach  = 6 << 10
+	maxPastTotal = 24 << 10
+)
+
+// chatPeer 是会话里的一个助手。
+type chatPeer struct {
+	Host      string `json:"host"`
+	Kind      string `json:"kind"`
+	Dir       string `json:"dir,omitempty"`
+	Container string `json:"container,omitempty"`
+}
+
+func (p chatPeer) key() string { return p.Host + "/" + p.Kind }
+
+// chatReply 是一个助手对一条消息的回复。State 在请求结束前是 pending、running，结束后是最后的结果。
+type chatReply struct {
+	Host    string     `json:"host"`
+	Kind    string     `json:"kind"`
+	Request string     `json:"request"`
+	State   string     `json:"state"`
+	Text    string     `json:"text,omitempty"`
+	Start   *time.Time `json:"start,omitempty"`
+	End     *time.Time `json:"end,omitempty"`
+}
+
+func (r chatReply) open() bool { return r.State == "pending" || r.State == "running" }
+
+type chatTurn struct {
+	At    time.Time `json:"at"`
+	Text  string    `json:"text"`
+	Write bool      `json:"write,omitempty"`
+	// Summary：这一条是让一个助手汇总上一条里各个助手的回复。
+	Summary bool        `json:"summary,omitempty"`
+	Replies []chatReply `json:"replies"`
+}
+
+type agentChat struct {
+	V     int        `json:"v"`
+	ID    string     `json:"id"`
+	Title string     `json:"title"`
+	Lead  bool       `json:"lead,omitempty"` // 交给主 Agent 的会话
+	Peers []chatPeer `json:"peers"`
+	At    time.Time  `json:"at"`
+	Turns []chatTurn `json:"turns"`
+}
+
+// ---------- 存储 ----------
+
+var errNoChat = errors.New("会话不存在")
+
+func (s *Server) chatLoad(user, id string) (*agentChat, error) {
+	var b string
+	err := s.DB.QueryRow(`SELECT body FROM agent_chats WHERE id = ? AND user = ?`, id, user).Scan(&b)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, errNoChat
+	}
+	if err != nil {
+		return nil, err
+	}
+	var c agentChat
+	if err := json.Unmarshal([]byte(b), &c); err != nil || c.V != 1 {
+		return nil, errNoChat
+	}
+	return &c, nil
+}
+
+func (s *Server) chatSave(user string, c *agentChat) error {
+	b, err := json.Marshal(c)
+	if err != nil {
+		return err
+	}
+	br := c.brief()
+	head, err := json.Marshal(br)
+	if err != nil {
+		return err
+	}
+	_, err = s.DB.Exec(`INSERT INTO agent_chats (id, user, updated_at, open, brief, body) VALUES (?, ?, ?, ?, ?, ?)
+		ON CONFLICT(id) DO UPDATE SET updated_at = excluded.updated_at, open = excluded.open, brief = excluded.brief, body = excluded.body`,
+		c.ID, user, br.At.UnixMilli(), len(br.Open) > 0, string(head), string(b))
+	return err
+}
+
+// chatBrief 是会话列表里的一条，单独存一列：列表不用把每个会话的全文都读出来。
+type chatBrief struct {
+	ID    string     `json:"id"`
+	Title string     `json:"title"`
+	Lead  bool       `json:"lead,omitempty"`
+	Peers []chatPeer `json:"peers"`
+	At    time.Time  `json:"at"`
+	// Open 是还没回复完的请求；页面据此显示“正在思考”“等你批准”。
+	Open []string `json:"open"`
+	// Bad 表示最后一条里有出错的回复（自己停掉、拒绝的不算）。
+	Bad bool `json:"bad,omitempty"`
+}
+
+func (c *agentChat) brief() chatBrief {
+	b := chatBrief{ID: c.ID, Title: c.Title, Lead: c.Lead, Peers: c.Peers, At: c.At, Open: []string{}}
+	if n := len(c.Turns); n > 0 {
+		b.At = c.Turns[n-1].At
+		for _, r := range c.Turns[n-1].Replies {
+			switch {
+			case r.open():
+				b.Open = append(b.Open, r.Request)
+			case r.State == "failed" || r.State == "error" || r.State == "rejected" || r.State == "interrupted" || r.State == "lost":
+				b.Bad = true
+			}
+		}
+	}
+	return b
+}
+
+// chatRequest 取一个请求的现状。面板重启后内核只带回最近的请求，更早的从库里读（只读，不放回内核）。
+func (s *Server) chatRequest(id string) (*kernel.Request, error) {
+	if q, err := s.Kernel.Get(id); err == nil {
+		return q, nil
+	}
+	var b string
+	if err := s.DB.QueryRow(`SELECT body FROM requests WHERE id = ?`, id).Scan(&b); err != nil {
+		return nil, err
+	}
+	var q kernel.Request
+	if err := json.Unmarshal([]byte(b), &q); err != nil {
+		return nil, err
+	}
+	if q.State == kernel.StatePending || q.State == kernel.StateRunning {
+		return nil, errors.New("请求没有结束就丢了")
+	}
+	return &q, nil
+}
+
+// settle 把还没定下来的回复更新成请求现在的状态，返回有没有变化。
+func (s *Server) settle(c *agentChat) bool {
+	changed := false
+	for i := range c.Turns {
+		for j := range c.Turns[i].Replies {
+			r := &c.Turns[i].Replies[j]
+			if !r.open() {
+				continue
+			}
+			req, err := s.chatRequest(r.Request)
+			if err != nil {
+				r.State, changed = "lost", true
+				continue
+			}
+			if next := replyOf(*r, req); next.State != r.State || next.Text != r.Text {
+				*r, changed = next, true
+			}
+		}
+	}
+	return changed
+}
+
+// replyOf 从请求里取出一个助手的回复。
+func replyOf(r chatReply, req *kernel.Request) chatReply {
+	var t *kernel.Target
+	for _, x := range req.Targets {
+		if x.Host == r.Host {
+			t = x
+		}
+	}
+	switch {
+	case t == nil:
+		r.State = "lost"
+		return r
+	case req.State == kernel.StatePending:
+		r.State = "pending"
+		return r
+	case req.State == kernel.StateRunning:
+		// 同一个请求里别的主机可能还没跑完，这一台先完成的先显示。
+		if t.State != "ok" && t.State != "failed" && t.State != "error" && t.State != "skipped" {
+			r.State, r.Start = "running", t.StartedAt
+			return r
+		}
+	case t.State == "waiting" || t.State == "running" || t.State == "":
+		// 没轮到它就结束了：拒绝、过期、取消、中断，用请求的状态。
+		r.State = string(req.State)
+		return r
+	case req.State == kernel.StateCancelled || req.State == kernel.StateInterrupted:
+		if t.State != "ok" {
+			r.State = string(req.State)
+			return r
+		}
+	}
+	r.State, r.Start, r.End = t.State, t.StartedAt, t.EndedAt
+	r.Text = agentAnswer(r.Kind, t.Output)
+	if r.Text == "" {
+		r.Text = t.Error
+	}
+	return r
+}
+
+var (
+	ansiRe       = regexp.MustCompile(`\x1b\[[0-9;?]*[ -/]*[@-~]`)
+	sessionIDRe  = regexp.MustCompile(`(?i)^\s*session[_ ]id:\s*\S+\s*$`)
+	codexTokenRe = regexp.MustCompile(`(?m)^tokens used\n[\d,. ]+$\n?`)
+)
+
+// agentAnswer 从一次运行的输出里取出回复正文。认不出格式时原样返回，不丢内容。
+func agentAnswer(kind, out string) string {
+	out = strings.ReplaceAll(ansiRe.ReplaceAllString(out, ""), "\r\n", "\n")
+	switch kind {
+	case "codex":
+		// codex exec 把过程写到标准错误：配置、思考、“codex”加回复、“tokens used”加用量，最后在标准输出再写一遍回复。
+		if m := codexTokenRe.FindAllStringIndex(out, -1); len(m) > 0 {
+			last := m[len(m)-1]
+			if after := strings.TrimSpace(out[last[1]:]); after != "" {
+				out = after
+			} else if i := strings.LastIndex(out[:last[0]], "\ncodex\n"); i >= 0 {
+				out = out[i+len("\ncodex\n") : last[0]]
+			}
+		}
+	case "hermes":
+		// hermes chat -Q 在回复前面或后面打印一行会话编号。
+		lines := strings.Split(strings.TrimSpace(out), "\n")
+		for len(lines) > 0 && (sessionIDRe.MatchString(lines[0]) || strings.TrimSpace(lines[0]) == "") {
+			lines = lines[1:]
+		}
+		for n := len(lines); n > 0 && (sessionIDRe.MatchString(lines[n-1]) || strings.TrimSpace(lines[n-1]) == ""); n = len(lines) {
+			lines = lines[:n-1]
+		}
+		out = strings.Join(lines, "\n")
+	}
+	return clipBytes(strings.TrimSpace(out), maxReplyBytes)
+}
+
+// clipBytes 按字节截短，不在多字节字符中间切开。
+func clipBytes(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return s[:n] + "\n…（后面太长，省略了）"
+}
+
+// unfinished 是跑了一半没成功的状态：接着聊时也告诉助手上次到了哪里。没有执行过的（拒绝、过期）不提。
+var unfinished = map[string]bool{"failed": true, "error": true, "cancelled": true, "interrupted": true}
+
+// chatPrompt 把这个助手之前的往来放在新消息前面。从最近的开始放，放不下的更早的就省略。
+func chatPrompt(c *agentChat, p chatPeer, text string) string {
+	var past []string
+	total, cut := 0, false
+	for i := len(c.Turns) - 1; i >= 0; i-- {
+		t := c.Turns[i]
+		for _, r := range t.Replies {
+			// 汇总是一个助手写的，别的助手也要知道结论。
+			mine := r.Host == p.Host && r.Kind == p.Kind
+			if (!mine && !t.Summary) || (r.State != "ok" && (!mine || !unfinished[r.State])) {
+				continue
+			}
+			who := "你："
+			switch {
+			case !mine:
+				who = "另一个助手的汇总："
+			case r.State != "ok":
+				who = "你（没有答完就中断了）："
+			}
+			s := "我：" + clipBytes(t.Text, maxPastEach) + "\n\n" + who + clipBytes(r.Text, maxPastEach) + "\n"
+			if total+len(s) > maxPastTotal {
+				cut = true
+				break
+			}
+			total += len(s)
+			past = append(past, s)
+		}
+		if cut {
+			break
+		}
+	}
+	if len(past) == 0 {
+		return text
+	}
+	var b strings.Builder
+	b.WriteString("下面是我们之前的对话，请接着往下聊，用我最后这句话的语言回复。\n\n")
+	if cut {
+		b.WriteString("（更早的省略了）\n\n")
+	}
+	for i := len(past) - 1; i >= 0; i-- {
+		b.WriteString(past[i] + "\n")
+	}
+	b.WriteString("我现在说：\n" + text)
+	return b.String()
+}
+
+// summaryPrompt 把上一条里各个助手的回复按主机分段，交给其中一个助手汇总。
+func summaryPrompt(t chatTurn, text string) string {
+	var b strings.Builder
+	b.WriteString(text + "\n\n任务原文：" + clipBytes(t.Text, maxPastEach) + "\n")
+	each := maxPastTotal / len(t.Replies)
+	for _, r := range t.Replies {
+		b.WriteString("\n## " + r.Host + "（" + agentSpecs[r.Kind].title)
+		if r.State != "ok" {
+			b.WriteString("，没有成功")
+		}
+		b.WriteString("）\n\n" + clipBytes(r.Text, each) + "\n")
+	}
+	return b.String()
+}
+
+// ---------- 接口 ----------
+
+func (s *Server) agentChatList(w http.ResponseWriter, r *http.Request) {
+	user := sessionOf(r).User.ID
+	s.chatMu.Lock()
+	defer s.chatMu.Unlock()
+	rows, err := s.DB.Query(`SELECT id, open, brief FROM agent_chats WHERE user = ? ORDER BY updated_at DESC LIMIT ?`, user, maxChats)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	out := []chatBrief{}
+	var open []int // 还没回复完的，读完列表再更新（库只有一个连接）
+	for rows.Next() {
+		var id, b string
+		var o bool
+		var c chatBrief
+		if rows.Scan(&id, &o, &b) != nil || json.Unmarshal([]byte(b), &c) != nil {
+			continue
+		}
+		if o {
+			open = append(open, len(out))
+		}
+		out = append(out, c)
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	for _, i := range open {
+		if c, err := s.chatLoad(user, out[i].ID); err == nil && s.settle(c) {
+			s.chatSave(user, c)
+			out[i] = c.brief()
+		}
+	}
+	writeJSON(w, 200, map[string]any{"chats": out})
+}
+
+func (s *Server) agentChatGet(w http.ResponseWriter, r *http.Request) {
+	user := sessionOf(r).User.ID
+	s.chatMu.Lock()
+	defer s.chatMu.Unlock()
+	c, err := s.chatLoad(user, r.PathValue("id"))
+	if err != nil {
+		chatFail(w, err)
+		return
+	}
+	if s.settle(c) {
+		s.chatSave(user, c)
+	}
+	writeJSON(w, 200, c)
+}
+
+func chatFail(w http.ResponseWriter, err error) {
+	if errors.Is(err, errNoChat) {
+		writeErr(w, 404, err.Error())
+		return
+	}
+	fail(w, err)
+}
+
+func (s *Server) agentChatDelete(w http.ResponseWriter, r *http.Request) {
+	user := sessionOf(r).User.ID
+	s.chatMu.Lock()
+	defer s.chatMu.Unlock()
+	c, err := s.chatLoad(user, r.PathValue("id"))
+	if err != nil {
+		chatFail(w, err)
+		return
+	}
+	if !s.mustAudit(w, r, "agents.chat", "删除和助手的会话："+c.Title, map[string]any{"chat": c.ID, "turns": len(c.Turns)}) {
+		return
+	}
+	if _, err := s.DB.Exec(`DELETE FROM agent_chats WHERE id = ? AND user = ?`, c.ID, user); err != nil {
+		fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// chatPeers 核对会话里的助手：主机存在、种类认识、不重复；交给主 Agent 的只能有它一个。
+func (s *Server) chatPeers(in []chatPeer, lead bool) error {
+	if len(in) == 0 || len(in) > maxChatPeers {
+		return errors.New("至少选一个助手，最多 " + strconv.Itoa(maxChatPeers) + " 个")
+	}
+	if lead && len(in) != 1 {
+		return errors.New("交给主 Agent 时只能选它一个")
+	}
+	seen := map[string]bool{}
+	for _, p := range in {
+		if _, ok := agentSpecs[p.Kind]; !ok {
+			return errors.New("不认识的 AI 编程助手")
+		}
+		if _, ok := s.Kernel.Inventory().Host(p.Host); !ok {
+			return errors.New("主机 " + p.Host + " 不存在")
+		}
+		if seen[p.key()] {
+			return errors.New("同一个助手选了两次")
+		}
+		seen[p.key()] = true
+	}
+	return nil
+}
+
+// agentChatSend 发一条消息：没有 chat 时新开一个会话，有就接着聊。
+func (s *Server) agentChatSend(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Chat  string     `json:"chat"`
+		Peers []chatPeer `json:"peers"`
+		Lead  bool       `json:"lead"`
+		Text  string     `json:"text"`
+		Write bool       `json:"write"`
+		// Summary 是让哪个助手（主机/种类）汇总上一条里各个助手的回复。
+		Summary string `json:"summary"`
+		Preview bool   `json:"preview"`
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	if !validPrompt(in.Text) {
+		writeErr(w, 400, "任务不能为空，最长 "+strconv.Itoa(maxAgentPrompt)+" 个字")
+		return
+	}
+	text := strings.TrimSpace(in.Text)
+	user := sessionOf(r).User.ID
+	s.chatMu.Lock()
+	defer s.chatMu.Unlock()
+
+	var c *agentChat
+	if in.Chat != "" {
+		var err error
+		if c, err = s.chatLoad(user, in.Chat); err != nil {
+			chatFail(w, err)
+			return
+		}
+		s.settle(c)
+		if len(c.Turns) >= maxChatTurns {
+			writeErr(w, 400, "这个会话太长了，请新开一个")
+			return
+		}
+		for _, x := range c.Turns[len(c.Turns)-1].Replies {
+			if x.open() {
+				writeErr(w, 409, "上一条还没回复完，等它结束再发")
+				return
+			}
+		}
+	} else {
+		id := make([]byte, 8)
+		rand.Read(id)
+		c = &agentChat{V: 1, ID: "ch-" + hex.EncodeToString(id), Title: promptHead(text), Lead: in.Lead, Peers: in.Peers, At: time.Now().UTC()}
+	}
+	if err := s.chatPeers(c.Peers, c.Lead); err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+
+	turn := chatTurn{At: time.Now().UTC(), Text: text, Write: in.Write, Summary: in.Summary != ""}
+	to := c.Peers
+	if turn.Summary {
+		to = nil
+		for _, p := range c.Peers {
+			if p.key() == in.Summary {
+				to = []chatPeer{p}
+			}
+		}
+		if to == nil || len(c.Turns) == 0 || len(c.Turns[len(c.Turns)-1].Replies) < 2 {
+			writeErr(w, 400, "没有可以汇总的回复")
+			return
+		}
+		turn.Write = false
+	}
+
+	// 同一种助手并成一个请求，每台主机上的命令按它自己的前文和工作目录渲染。
+	// 容器版和直接装在主机上的分开：两种命令的等级可能不一样，不要互相拉高。
+	type group struct {
+		kind  string
+		boxed bool
+	}
+	var order []group
+	plans := map[group][]plannedTarget{}
+	for _, p := range to {
+		if turn.Write {
+			card, err := s.crewCard(p.Host, p.Kind)
+			if err != nil {
+				fail(w, err)
+				return
+			}
+			if card != nil && card.readOnly() {
+				writeErr(w, 400, card.Name+" 是只读的助手，不能放开改文件")
+				return
+			}
+		}
+		prompt := chatPrompt(c, p, text)
+		if turn.Summary {
+			prompt = summaryPrompt(c.Turns[len(c.Turns)-1], text)
+		}
+		cmd, err := agentCommand(p.Kind, p.Container, p.Dir, prompt, turn.Write, c.Lead)
+		if err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
+		g := group{p.Kind, p.Container != ""}
+		if _, ok := plans[g]; !ok {
+			order = append(order, g)
+		}
+		plans[g] = append(plans[g], plannedTarget{host: p.Host, command: cmd})
+	}
+
+	if in.Preview {
+		var all []plannedTarget
+		for _, g := range order {
+			all = append(all, plans[g]...)
+		}
+		s.submitPlan(w, r, all, true, kernel.Strategy{}, nil, "")
+		return
+	}
+
+	var reqs []*kernel.Request
+	var failed error
+	for _, g := range order {
+		title := agentSpecs[g.kind].title
+		intent := func(n int) string {
+			switch {
+			case turn.Summary:
+				return "汇总各个助手的回复（" + title + "）"
+			case c.Lead:
+				return "交给主 Agent（" + title + "）：" + promptHead(text)
+			case n > 1:
+				return "Agent 任务（" + title + "）：" + promptHead(text) + "（" + strconv.Itoa(n) + " 台主机）"
+			}
+			return "Agent 任务（" + title + "）：" + promptHead(text)
+		}
+		got, err := s.submitPlanned(r.Context(), actor(sessionOf(r)), plans[g], kernel.Strategy{}, intent, "agent:"+g.kind)
+		for _, q := range got {
+			reqs = append(reqs, q)
+			for _, t := range plans[g] {
+				turn.Replies = append(turn.Replies, replyOf(chatReply{Host: t.host, Kind: g.kind, Request: q.ID}, q))
+			}
+		}
+		if err != nil {
+			failed = err
+			break
+		}
+	}
+	if len(reqs) == 0 {
+		fail(w, failed)
+		return
+	}
+	c.Turns = append(c.Turns, turn)
+	res := map[string]any{"chat": c, "requests": reqs}
+	if failed != nil {
+		// 前面的请求已经提交了：和这次的错误一起告诉页面。
+		res["error"] = failed.Error()
+	}
+	if err := s.chatSave(user, c); err != nil {
+		s.Log.Error("存会话失败", "err", err)
+		res["error"] = "任务已经提交，但会话没存下来，到“活动”里看结果"
+	} else {
+		s.DB.Exec(`DELETE FROM agent_chats WHERE user = ? AND id NOT IN (SELECT id FROM agent_chats WHERE user = ? ORDER BY updated_at DESC LIMIT ?)`, user, user, maxChats)
+	}
+	writeJSON(w, 200, res)
+}

@@ -133,7 +133,7 @@ h1, h2, h3, .brand-name, .stat-value, .metric-val { letter-spacing: -0.022em; }
 .flow-wires { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 0; }
 .flow-col { position: relative; z-index: 1; display: flex; flex-direction: column; }
 .tower-col { align-items: center; gap: 10px; }
-.agent-col { gap: 16px; justify-content: center; }
+.agent-col { gap: 6px; min-width: 0; justify-content: center; }
 .host-col { gap: 6px; }
 
 /* 塔台：不要底盘，只有两圈淡光和一圈会呼吸的光，图标浮在上面 */
@@ -240,12 +240,7 @@ h1, h2, h3, .brand-name, .stat-value, .metric-val { letter-spacing: -0.022em; }
 .shimmer { background: linear-gradient(90deg, var(--text-3) 20%, #A855F7 50%, var(--text-3) 80%); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
   animation: shimmer 1.8s linear infinite; font-weight: 600; }
 @keyframes shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
-/* 任务列表里的助手图标、派任务卡片 */
-.crew-icon { display: grid; place-items: center; border-radius: 16px;
-  background: linear-gradient(160deg, color-mix(in srgb, var(--c) 22%, var(--surface)), color-mix(in srgb, var(--c) 6%, var(--surface))); border: 1px solid color-mix(in srgb, var(--c) 35%, transparent); }
-.crew-icon.sm { width: 24px; height: 24px; margin: 0; border: 0; border-radius: 50%; background: none; flex: none; }
-.crew-icon.sm .agent-face { width: 24px; height: 24px; margin: 0; font-size: 11px; }
-.composer { border-color: color-mix(in srgb, var(--primary) 22%, var(--border)); background: radial-gradient(90% 60% at 100% 0%, color-mix(in srgb, var(--primary) 7%, transparent), transparent 70%), var(--surface); }
+/* 协作图的图例 */
 .crew-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12.5px; color: var(--text-2); }
 .crew-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .crew-legend i { display: inline-block; flex: none; }
@@ -253,10 +248,7 @@ h1, h2, h3, .brand-name, .stat-value, .metric-val { letter-spacing: -0.022em; }
 .lg-packet.agent { background: #A855F7; } .lg-packet.file { background: var(--ok); } .lg-packet.app { background: var(--warn); } .lg-packet.cmd { background: var(--primary); }
 .lg-gw { width: 13px; height: 13px; color: #A855F7; }
 
-/* Agent 协作：派任务和任务卡片 */
-.agent-picks { display: flex; flex-wrap: wrap; gap: 8px; }
-.agent-pick { display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px 7px 8px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--text-2); font: inherit; cursor: pointer; transition: border-color 0.2s, background-color 0.2s; }
-.agent-pick.on { border-color: var(--primary); background: var(--accent-soft); color: var(--text); font-weight: 600; }
+/* 助手的点选项和圆头像 */
 /* 圆标里的字母：按大写字母的实际高度上下裁齐再居中，不受各系统字体上下留白不同的影响（不支持 text-box 的浏览器退回按行高居中）。 */
 .agent-face { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: #fff; font-size: 11.5px; font-weight: 700; flex: none; line-height: 1; text-align: center; font-variant-numeric: normal; letter-spacing: 0; text-box: trim-both cap alphabetic; }
 .agent-face.sm { width: 20px; height: 20px; font-size: 10.5px; }
@@ -264,21 +256,10 @@ h1, h2, h3, .brand-name, .stat-value, .metric-val { letter-spacing: -0.022em; }
 /* 官方图标：和应用目录一样放在白底上，深浅两种主题下都看得清。 */
 .agent-face.logo { background: #fff; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08); }
 .agent-face.logo img, .agent-face.logo svg { display: block; width: 68%; height: 68%; object-fit: contain; }
-.agent-task { padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--r-sm); display: flex; flex-direction: column; gap: 8px; }
-.agent-task.running { border-color: color-mix(in srgb, #A855F7 45%, var(--border)); }
-.agent-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.agent-chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; font-size: 12px; background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--text-2); }
-.agent-chip svg { width: 13px; height: 13px; }
-.agent-chip.ok { color: var(--ok); }
-.agent-chip.failed, .agent-chip.error { color: var(--crit); }
-.agent-chip.running { color: #A855F7; }
 .think-dots { display: inline-flex; gap: 2px; }
 .think-dots i { width: 4px; height: 4px; border-radius: 50%; background: currentColor; animation: crew-dots 1.2s ease-in-out infinite; }
 @keyframes crew-dots { 0%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
 .think-dots i:nth-child(2) { animation-delay: 0.2s; } .think-dots i:nth-child(3) { animation-delay: 0.4s; }
-.agent-compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; }
-.agent-col { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-.agent-out { max-height: 260px; margin: 0; font-size: 12px; }
 @media (prefers-reduced-motion: reduce) {
   .flow-live i, .tower-ring, .flow-tower .logo-beam, .flow-agent-icon::after, .flow-host .fh-dot, .fh-face, .wire-line, .shimmer, .think-dots i { animation: none !important; }
   .wire-spark { display: none; }

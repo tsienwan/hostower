@@ -19,7 +19,7 @@ func TestKeepOldListen(t *testing.T) {
 			t.Fatal(err)
 		}
 		// v20 加的列、v21 之后加的表要先去掉，不然重跑会撞上。
-		if _, err := db.Exec("ALTER TABLE speedtests DROP COLUMN client_ip; DROP TABLE cert_alerts; DROP TABLE schedules; DROP TABLE ssh_cert_hosts; DROP TABLE agent_cards; DROP TABLE agent_dispatches; DROP TABLE backup_alerts; DROP TABLE schedule_runs; DROP TABLE host_billing; DROP TABLE host_expiry_alerts; DROP TABLE notify_held; DROP TABLE host_maintenance; DROP TABLE site_checks_off; DROP TABLE login_sources; DROP TABLE login_checks; DROP TABLE login_known; ALTER TABLE sessions DROP COLUMN ip; ALTER TABLE sessions DROP COLUMN ua; ALTER TABLE sessions DROP COLUMN seen_at; ALTER TABLE sessions DROP COLUMN seen_ip; " + fmt.Sprintf("PRAGMA user_version = %d", 18)); err != nil {
+		if _, err := db.Exec("ALTER TABLE speedtests DROP COLUMN client_ip; DROP TABLE cert_alerts; DROP TABLE schedules; DROP TABLE ssh_cert_hosts; DROP TABLE agent_cards; DROP TABLE agent_dispatches; DROP TABLE agent_chats; DROP TABLE backup_alerts; DROP TABLE schedule_runs; DROP TABLE host_billing; DROP TABLE host_expiry_alerts; DROP TABLE notify_held; DROP TABLE host_maintenance; DROP TABLE site_checks_off; DROP TABLE login_sources; DROP TABLE login_checks; DROP TABLE login_known; ALTER TABLE sessions DROP COLUMN ip; ALTER TABLE sessions DROP COLUMN ua; ALTER TABLE sessions DROP COLUMN seen_at; ALTER TABLE sessions DROP COLUMN seen_ip; " + fmt.Sprintf("PRAGMA user_version = %d", 18)); err != nil {
 			t.Fatal(err)
 		}
 		db.Close()
@@ -76,7 +76,7 @@ func TestAppSnippetKinds(t *testing.T) {
 		}
 	}
 	// 回到 v23 再打开一次，让 v24 重新跑（v25 只改通知渠道，这里没有渠道，重跑无妨）。
-	if _, err := db.Exec("DROP TABLE agent_cards; DROP TABLE agent_dispatches; DROP TABLE backup_alerts; DROP TABLE schedule_runs; DROP TABLE host_billing; DROP TABLE host_expiry_alerts; DROP TABLE notify_held; DROP TABLE host_maintenance; DROP TABLE site_checks_off; DROP TABLE login_sources; DROP TABLE login_checks; DROP TABLE login_known; ALTER TABLE sessions DROP COLUMN ip; ALTER TABLE sessions DROP COLUMN ua; ALTER TABLE sessions DROP COLUMN seen_at; ALTER TABLE sessions DROP COLUMN seen_ip; " + fmt.Sprintf("PRAGMA user_version = %d", 23)); err != nil {
+	if _, err := db.Exec("DROP TABLE agent_cards; DROP TABLE agent_dispatches; DROP TABLE agent_chats; DROP TABLE backup_alerts; DROP TABLE schedule_runs; DROP TABLE host_billing; DROP TABLE host_expiry_alerts; DROP TABLE notify_held; DROP TABLE host_maintenance; DROP TABLE site_checks_off; DROP TABLE login_sources; DROP TABLE login_checks; DROP TABLE login_known; ALTER TABLE sessions DROP COLUMN ip; ALTER TABLE sessions DROP COLUMN ua; ALTER TABLE sessions DROP COLUMN seen_at; ALTER TABLE sessions DROP COLUMN seen_ip; " + fmt.Sprintf("PRAGMA user_version = %d", 23)); err != nil {
 		t.Fatal(err)
 	}
 	db.Close()
@@ -104,7 +104,7 @@ func TestMigrateHostExpiring(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := db.Exec(`INSERT INTO notify_channels (id, created_at, updated_at, body) VALUES ('c1', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z', '{"events":["cert.expiring"]}');
-		DROP TABLE host_billing; DROP TABLE host_expiry_alerts; DROP TABLE backup_alerts; DROP TABLE schedule_runs; PRAGMA user_version = 31`); err != nil {
+		DROP TABLE agent_chats; DROP TABLE host_billing; DROP TABLE host_expiry_alerts; DROP TABLE backup_alerts; DROP TABLE schedule_runs; PRAGMA user_version = 31`); err != nil {
 		t.Fatal(err)
 	}
 	db.Close()
@@ -137,7 +137,7 @@ func TestScheduleRunsBackfill(t *testing.T) {
 	add("gone", "2026-01-01T00:00:00Z", "done", `{"schedule":"sc_deleted"}`)
 	add("plain", "2026-01-01T00:00:00Z", "done", `{"intent":"x"}`)
 	add("broken", "2026-01-01T00:00:00Z", "done", `{"schedule":`)
-	if _, err := db.Exec(`INSERT INTO schedules (id, body) VALUES ('sc_1', '{}'); DROP TABLE schedule_runs; PRAGMA user_version = 34`); err != nil {
+	if _, err := db.Exec(`INSERT INTO schedules (id, body) VALUES ('sc_1', '{}'); DROP TABLE schedule_runs; DROP TABLE agent_chats; PRAGMA user_version = 34`); err != nil {
 		t.Fatal(err)
 	}
 	db.Close()

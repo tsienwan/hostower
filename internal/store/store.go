@@ -451,6 +451,18 @@ SELECT sid, created_at, state, id FROM (
 	) WHERE sid IN (SELECT id FROM schedules)
 ) WHERE n <= 20 ORDER BY created_at;
 `,
+	// v36：网页上和助手的会话。brief 是列表要用的那部分，open 表示还有没回复完的；updated_at 是毫秒时间戳。
+	`
+CREATE TABLE agent_chats (
+	id         TEXT PRIMARY KEY,
+	user       TEXT    NOT NULL,
+	updated_at INTEGER NOT NULL,
+	open       INTEGER NOT NULL DEFAULT 0,
+	brief      TEXT    NOT NULL,
+	body       TEXT    NOT NULL
+);
+CREATE INDEX agent_chats_user ON agent_chats (user, updated_at);
+`,
 }
 
 // SchemaVersion 是当前代码认识的结构版本。

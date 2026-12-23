@@ -26,6 +26,7 @@ export function setAutoL1(on: boolean) {
 
 let current: Req | null = null;
 let watchAfter: NavigateFunction | null = null;
+let quiet = false;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((f) => f());
 
@@ -34,12 +35,21 @@ const mine = (r: Req) => r.state === "pending" && r.actor.kind === "human" && r.
 /**
  * 提交之后调用：自己的 L1 直接批准，单个 L2 就地弹批准框，其余的照旧去请求页。
  * 已经在执行的（L0，或按档位放行的）只给个提示。
- * watch：执行起来以后要看输出的（例如 Agent 任务），批准后跳到请求页看进度。
+ * watch：执行起来以后要看输出的（例如装应用），批准后跳到请求页看进度。
+ * stay：页面自己会显示进度和“批准”按钮（和助手的会话）：不跳走，也不弹“已开始执行”的提示。
  */
-export async function afterSubmit(nav: NavigateFunction, reqs: Req[], opts: { watch?: boolean } = {}) {
+export async function afterSubmit(nav: NavigateFunction, reqs: Req[], opts: { watch?: boolean; stay?: boolean } = {}) {
   if (reqs.length === 0) return;
   reqs.forEach(upsertRequest);
   const pending = reqs.filter((r) => r.state === "pending");
+  if (opts.stay) {
+    const run = !getState().paused;
+    const auto = run && autoL1() ? pending.filter((r) => mine(r) && r.level === "L1") : [];
+    try { for (const r of auto) upsertRequest(await api.approve(r.id, r.digest, "")); } catch (e) { fail(e); }
+    const rest = pending.filter((r) => !auto.includes(r));
+    if (run && rest.length === 1 && canApproveHere(rest[0])) approveHere(rest[0], { quiet: true });
+    return;
+  }
   const started = () => {
     if (opts.watch && reqs.length === 1) nav(`/requests/${reqs[0].id}`);
     else toast(t("已开始执行。进度和结果在“活动”里也能看到"));
@@ -57,13 +67,22 @@ export async function afterSubmit(nav: NavigateFunction, reqs: Req[], opts: { wa
     } catch (e) { fail(e); goPage(); }
     return;
   }
-  if (pending.length === 1 && pending[0].kind !== "terminal" && (pending[0].level === "L1" || pending[0].level === "L2")) {
-    current = pending[0];
-    watchAfter = opts.watch ? nav : null;
-    emit();
+  if (pending.length === 1 && canApproveHere(pending[0])) {
+    approveHere(pending[0], { nav: opts.watch ? nav : null });
     return;
   }
   goPage();
+}
+
+/** 能不能就地批准：自己刚从网页提交的 L1、L2（L3 和终端只能去请求页）。 */
+export const canApproveHere = (r: Req) => mine(r) && r.kind !== "terminal" && (r.level === "L1" || r.level === "L2");
+
+/** 弹出就地批准框。nav 给了就在批准后跳到请求页；quiet 表示页面自己会显示进度，不弹提示。 */
+export function approveHere(r: Req, opts: { nav?: NavigateFunction | null; quiet?: boolean } = {}) {
+  current = r;
+  watchAfter = opts.nav ?? null;
+  quiet = !!opts.quiet;
+  emit();
 }
 
 /** 挂在应用根上：就地批准自己刚提交的 L1 / L2 请求。 */
@@ -82,13 +101,13 @@ export function QuickApproveHost() {
     try {
       if (l2 && !boot?.devSession) await verify({ l2: true });
       upsertRequest(await api.approve(r.id, r.digest, typed.trim()));
-      const go = watchAfter;
+      const go = watchAfter, hush = quiet;
       close();
       if (go) go(`/requests/${r.id}`);
-      else toast(t("已批准，开始执行。进度和结果在“活动”里也能看到"));
+      else if (!hush) toast(t("已批准，开始执行。进度和结果在“活动”里也能看到"));
     } catch (e) { fail(e); } finally { setBusy(false); }
   };
-  const later = () => { close(); toast(t("请求留在“审批”里，过期之前都可以去批准")); };
+  const later = () => { const hush = quiet; close(); if (!hush) toast(t("请求留在“审批”里，过期之前都可以去批准")); };
   return (
     <Modal title={l2 ? t("确认高危操作") : t("确认执行")} onClose={later}
       footer={<>

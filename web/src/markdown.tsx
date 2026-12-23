@@ -1,0 +1,35 @@
+// Markdown 的安全显示：不解析里面的 HTML，外部图片不加载，只有 http(s) 链接能点。文件预览和助手的回复共用。
+// 解析库用到时才下载，下载完之前显示 loading。showTags：HTML 标签当成普通文字显示出来（助手回复里的 <名称> 不能丢），不给就略去。
+import { useEffect, useState, type ReactNode } from "react";
+import { useT } from "./i18n";
+
+type Mods = { Md: typeof import("react-markdown").default; gfm: typeof import("remark-gfm").default };
+let loaded: Mods | null = null;
+
+export function Markdown({ text, className, loading, showTags }: { text: string; className: string; loading: ReactNode; showTags?: boolean }) {
+  const t = useT();
+  const [mods, setMods] = useState<Mods | null>(loaded);
+  useEffect(() => {
+    if (mods) return;
+    let on = true;
+    Promise.all([import("react-markdown"), import("remark-gfm")]).then(([a, b]) => { loaded = { Md: a.default, gfm: b.default }; if (on) setMods(loaded); });
+    return () => { on = false; };
+  }, [mods]);
+  if (!mods) return <>{loading}</>;
+  const { Md, gfm } = mods;
+  return (
+    <div className={className}>
+      <Md
+        remarkPlugins={[gfm]}
+        skipHtml={!showTags}
+        components={{
+          // 外部图片不加载（也加载不了：内容安全策略不允许），只显示说明文字。
+          img: ({ alt, src }) => <span className="pv-img-alt" title={typeof src === "string" ? src : undefined}>[{alt || t("图片")}]</span>,
+          a: ({ href, children }) => /^https?:\/\//i.test(href ?? "")
+            ? <a href={href} target="_blank" rel="noreferrer noopener">{children}</a>
+            : <span className="pv-link">{children}</span>,
+        }}
+      >{text}</Md>
+    </div>
+  );
+}

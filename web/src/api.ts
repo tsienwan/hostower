@@ -103,6 +103,16 @@ export interface CrewDispatch { id: string; main: string; host: string; kind: st
 export interface CrewInfo { cards: AgentCard[]; main: { name: string; host?: string; kind?: string; by: string; at: string } | null; tokens: string[]; dispatches: CrewDispatch[]; limits: { active: number; perHour: number } }
 export interface TierInfo { default: TierSetting; hosts: (HostTier & { name: string })[]; agentAuto: { on: boolean; by?: string; at?: string }; agents: AgentTierRow[] }
 
+/** 和助手的会话（见 internal/gateway/agentchat.go）。 */
+export interface ChatPeer { host: string; kind: string; dir?: string; container?: string }
+/** state：等批准 pending、在跑 running，结束后是 ok / failed / error / skipped，或者请求自己的结果；lost 是找不到记录了。 */
+export interface ChatReply { host: string; kind: string; request: string; state: string; text?: string; start?: string; end?: string }
+export interface ChatTurn { at: string; text: string; write?: boolean; summary?: boolean; replies: ChatReply[] }
+export interface AgentChat { id: string; title: string; lead?: boolean; peers: ChatPeer[]; at: string; turns: ChatTurn[] }
+export interface ChatBrief { id: string; title: string; lead?: boolean; peers: ChatPeer[]; at: string; open: string[]; bad?: boolean }
+/** chat 为空是新开一个会话，要带 peers；summary 是让哪个助手（主机/种类）汇总上一条里各个助手的回复。 */
+export interface ChatSend { chat?: string; peers?: ChatPeer[]; lead?: boolean; text: string; write?: boolean; summary?: string }
+
 export interface Req {
   id: string; kind: "command" | "file.write" | "terminal" | "plan"; intent: string; actor: Actor; snippet?: string;
   level: Level; digest: string; confirm?: string;
@@ -380,10 +390,12 @@ export const api = {
   /** 把暂存好的文件分发到若干台主机的同一个目录下：每个文件一个请求。 */
   fileDistribute: (body: { hosts: string[]; dir: string; files: { name: string; upload: string }[] }) => call<{ requests?: Req[]; error?: string }>("POST", "/files/distribute", body),
   /** 按文件名规则列出各台主机上的文件（只读查询）。query 是 hosts、dir、pattern、depth 拼好的查询串。 */
-  /** 把一个任务派给若干台主机上的 AI 编程助手；preview 只看命令和判级。 */
-  agentTask: (body: { agent: string; hosts: string[]; dir: string; prompt: string; write: boolean; container?: string; lead?: boolean; preview?: boolean }) => call<Preview | { requests: Req[] }>("POST", "/agents/task", body),
-  /** 让一台主机上的助手汇总一次 Agent 任务的结果。 */
-  agentSummary: (body: { from: string; host: string; agent: string; prompt: string; preview?: boolean }) => call<Preview | { requests: Req[] }>("POST", "/agents/summary", body),
+  /** 和主机上的 AI 编程助手的会话：发一条消息就是提交请求，preview 只看判级。 */
+  agentChats: () => call<{ chats: ChatBrief[] }>("GET", "/agents/chats"),
+  agentChat: (id: string) => call<AgentChat>("GET", "/agents/chats/" + encodeURIComponent(id)),
+  sendChat: (body: ChatSend) => call<{ chat: AgentChat; requests: Req[]; error?: string }>("POST", "/agents/chats", body),
+  previewChat: (body: ChatSend) => call<Preview>("POST", "/agents/chats", { ...body, preview: true }),
+  deleteChat: (id: string) => call("DELETE", "/agents/chats/" + encodeURIComponent(id)),
   fileCollect: (query: string) => call<{ hosts: CollectHost[]; limit: number }>("GET", "/files/collect?" + query),
   writeFile: (host: string, path: string, content: string, intent: string) => call<Req>("PUT", "/files/content", { host, path, content, intent }),
   audit: (o: { q?: string; types?: string; scope?: "key" | "all"; page?: number; size?: number }) => call<{ records: AuditRecord[]; total: number }>("GET", "/audit" + q(o)),
