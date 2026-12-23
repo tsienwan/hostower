@@ -55,9 +55,9 @@
 .chat-md { max-height: none; overflow: visible; font-size: 14px; line-height: 1.65; }
 .chat-md > :last-child { margin-bottom: 0; }
 .chat-md p, .chat-md ul, .chat-md ol, .chat-md blockquote, .chat-md pre, .chat-md table { margin-bottom: 0.7em; }
-/* 表格放不下就横向滚动，不把短词拆成两行 */
-.chat-md th, .chat-md td { padding: 5px 10px; overflow-wrap: normal; word-break: normal; }
-.chat-md th, .chat-md td:first-child { white-space: nowrap; }
+.chat-md th, .chat-md td { padding: 5px 10px; }
+/* 命令和代码自动换行：聊天里要一眼看全，不用左右滑 */
+.chat-md pre, .chat-md pre code { white-space: pre-wrap; overflow-wrap: anywhere; }
 .chat-md h1, .chat-md h2, .chat-md h3, .chat-md h4 { margin: 1em 0 0.4em; font-size: 1.08em; padding: 0; border: 0; letter-spacing: 0; }
 .chat-plain { font-size: 14px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
 .chat-think { display: inline-flex; align-items: center; gap: 8px; height: 22px; font-size: 13px; color: var(--accent); }

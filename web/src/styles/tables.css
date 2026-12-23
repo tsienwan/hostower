@@ -77,6 +77,9 @@
 .pv-markdown blockquote { padding: 0 1em; color: var(--text-2); border-left: 3px solid var(--border-strong); }
 .pv-markdown table { border-collapse: collapse; display: block; overflow: auto; }
 .pv-markdown th, .pv-markdown td { padding: 6px 12px; border: 1px solid var(--line); }
+.pv-markdown .tight { white-space: nowrap; }
+.pv-markdown .loose { min-width: 7em; }
+.pv-markdown table.more { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); }
 .pv-markdown th { background: color-mix(in srgb, var(--text) 5%, transparent); font-weight: 600; }
 .pv-markdown hr { border: 0; border-top: 1px solid var(--line); margin: 1.5em 0; }
 .pv-img-alt, .pv-link { color: var(--text-3); }

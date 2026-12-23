@@ -1,10 +1,32 @@
 // Markdown 的安全显示：不解析里面的 HTML，外部图片不加载，只有 http(s) 链接能点。文件预览和助手的回复共用。
 // 解析库用到时才下载，下载完之前显示 loading。showTags：HTML 标签当成普通文字显示出来（助手回复里的 <名称> 不能丢），不给就略去。
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useT } from "./i18n";
 
 type Mods = { Md: typeof import("react-markdown").default; gfm: typeof import("remark-gfm").default };
 let loaded: Mods | null = null;
+
+type Node = { type: string; value?: string; children?: unknown[] };
+// 一格文字大约多宽，中日韩文字算两个字宽。短的格子不折行（免得把 web-1 拆成两行），长的才折。
+const width = (n: Node): number => n.type === "text"
+  ? [...(n.value ?? "")].reduce((w, c) => w + (c > "\u2e80" ? 2 : 1), 0)
+  : (n.children ?? []).reduce<number>((w, c) => w + width(c as Node), 0);
+const cell = (n: unknown) => (n && width(n as Node) <= 14 ? "tight" : "loose");
+
+/** 表格：列太多、放不下时可以横向滚动，右边渐隐表示后面还有。 */
+function Table({ children }: { children?: ReactNode }) {
+  const ref = useRef<HTMLTableElement>(null);
+  const [more, setMore] = useState(false);
+  const look = () => { const el = ref.current; if (el) setMore(el.scrollWidth - el.clientWidth - el.scrollLeft > 2); };
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(look);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return <table ref={ref} className={more ? "more" : undefined} onScroll={look}>{children}</table>;
+}
 
 export function Markdown({ text, className, loading, showTags }: { text: string; className: string; loading: ReactNode; showTags?: boolean }) {
   const t = useT();
@@ -28,6 +50,9 @@ export function Markdown({ text, className, loading, showTags }: { text: string;
           a: ({ href, children }) => /^https?:\/\//i.test(href ?? "")
             ? <a href={href} target="_blank" rel="noreferrer noopener">{children}</a>
             : <span className="pv-link">{children}</span>,
+          table: ({ children }) => <Table>{children}</Table>,
+          th: ({ node, children, style }) => <th className={cell(node)} style={style}>{children}</th>,
+          td: ({ node, children, style }) => <td className={cell(node)} style={style}>{children}</td>,
         }}
       >{text}</Md>
     </div>
