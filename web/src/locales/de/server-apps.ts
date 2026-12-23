@@ -160,6 +160,7 @@ const dict: Record<string, string> = {
   "卸载并删除数据和备份：应用实例 {a}（{b} 台主机）": "Deinstallieren, Daten und Sicherungen löschen: App-Instanz {a} ({b} Hosts)",
   "只有卸载时才能连备份一起删除": "Sicherungen können nur beim Deinstallieren mitgelöscht werden",
   "这个应用没有备份": "Diese App hat keine Sicherungen",
+  "读取令牌失败": "Token konnten nicht gelesen werden",
 };
 
 export default dict;

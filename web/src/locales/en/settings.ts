@@ -251,7 +251,7 @@ const dict: Record<string, string> = {
   "设置分区": "Settings sections",
   "通用": "General",
   "通知与机器人": "Notifications & bot",
-  "所有已登录的会话（包括你自己的）立刻失效，需要重新登录；聊天账号的绑定、MCP 令牌和指标令牌也一起解除。": "All signed-in sessions (including yours) end immediately and need to sign in again; chat account bindings, MCP tokens and the metrics token are removed too.",
+  "所有已登录的会话（包括你自己的）立刻失效，需要重新登录；聊天账号的绑定、MCP 令牌、会话令牌和指标令牌也一起解除。": "All signed-in sessions (including yours) end immediately and need to sign in again; chat account bindings, MCP tokens, chat tokens and the metrics token are removed too.",
   // ---------- 聊天命令 ----------
   "有效期要在 1 到 365 天之间": "The validity must be between 1 and 365 days",
   "正在连接": "Connecting",

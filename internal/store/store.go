@@ -476,6 +476,10 @@ CREATE TABLE agent_models (
 	PRIMARY KEY (host, kind, container)
 );
 `,
+	// v38：令牌分用途：mcp 连 /mcp，chat 连会话入口 /chatlink。放在同一张表里，名称才不会重复（按助手设的档位按名称认）。
+	`
+ALTER TABLE mcp_tokens ADD COLUMN scope TEXT NOT NULL DEFAULT 'mcp';
+`,
 }
 
 // SchemaVersion 是当前代码认识的结构版本。

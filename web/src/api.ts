@@ -117,7 +117,8 @@ export interface AgentCaps {
 }
 /** request 是正在读取的请求；efforts 是这种助手的命令行认的全部档位。 */
 export interface AgentModels { caps: AgentCaps | null; at?: string; request: string; state: string; error: string; efforts: string[] }
-export interface ChatTurn extends ChatTune { at: string; text: string; write?: boolean; summary?: boolean; replies: ChatReply[] }
+/** via 是从哪个接入的应用发的（会话令牌的名称），在网页上发的没有。 */
+export interface ChatTurn extends ChatTune { via?: string; at: string; text: string; write?: boolean; summary?: boolean; replies: ChatReply[] }
 export interface AgentChat { id: string; title: string; lead?: boolean; peers: ChatPeer[]; at: string; turns: ChatTurn[] }
 export interface ChatBrief { id: string; title: string; lead?: boolean; peers: ChatPeer[]; at: string; open: string[]; bad?: boolean }
 /** chat 为空是新开一个会话，要带 peers；summary 是让哪个助手（主机/种类）汇总上一条里各个助手的回复。 */
@@ -545,6 +546,9 @@ export const api = {
   metricsTokenDelete: () => call<MetricsTokenView>("DELETE", "/metrics-token"),
   mcpTokens: () => call<{ tokens: MCPToken[]; endpoint: string }>("GET", "/mcp/tokens"),
   mcpTokenCreate: (name: string, days: number) => call<{ token: string; info: MCPToken; endpoint: string }>("POST", "/mcp/tokens", { name, days }),
+  chatTokens: () => call<{ tokens: MCPToken[]; url: string }>("GET", "/chat-tokens"),
+  chatTokenCreate: (name: string, days: number) => call<{ token: string; info: MCPToken; url: string }>("POST", "/chat-tokens", { name, days }),
+  chatTokenRevoke: (id: string) => call("DELETE", `/chat-tokens/${encodeURIComponent(id)}`),
   mcpTokenRevoke: (id: string) => call("DELETE", `/mcp/tokens/${encodeURIComponent(id)}`),
   update: () => call<UpdateStatus>("GET", "/system/update"),
   setUpdate: (auto: boolean) => call<UpdateStatus>("PUT", "/system/update", { auto }),

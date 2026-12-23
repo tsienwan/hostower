@@ -591,6 +591,15 @@ const dict: Record<string, string> = {
   "为接入 {a} 生成专用账号的密钥 {b}": "Schlüssel {b} des eigenen Kontos für die Aufnahme von {a} erzeugt",
   "地址 {a}，敏感度 {b}，等待接入": "Adresse {a}, Sensibilität {b}, wartet auf Aufnahme",
   "手动开始更新": "Aktualisierung manuell gestartet",
+  "从接入的应用发消息：{a}": "Nachricht aus einer angebundenen App: {a}",
+  "签发会话令牌 {a}": "Chat-Token {a} ausgestellt",
+  "吊销会话令牌 {a}": "Chat-Token {a} widerrufen",
+  "会话令牌无效或已过期": "Das Chat-Token ist ungültig oder abgelaufen",
+  "没有这个助手": "Diesen Assistenten gibt es nicht",
+  "没有这个助手，可能刚被移走，刷新一下再选": "Diesen Assistenten gibt es nicht. Vielleicht wurde er gerade entfernt; aktualisieren Sie und wählen Sie erneut",
+  "读取助手失败": "Assistenten konnten nicht gelesen werden",
+  "写审计失败，没有发出": "Audit konnte nicht geschrieben werden, es wurde nichts gesendet",
+  "这条不是从这里发出的，请到 Hostower 的网页上停止": "Das wurde nicht von hier gesendet. Stoppen Sie es auf der Hostower-Webseite",
 };
 
 export default dict;

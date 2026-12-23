@@ -339,3 +339,11 @@
 .agent-tier-bar { position: sticky; bottom: 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-solid); }
 .agent-tier-table th, .agent-tier-table td { white-space: nowrap; }
 .agent-tier-table th:first-child, .agent-tier-table td:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface-solid); }
+/* 签发令牌：名称、期限、按钮排成一行，按钮不被挤窄。 */
+.token-form { display: grid; grid-template-columns: minmax(0, 1fr) 124px auto; gap: 8px; align-items: center; }
+.token-form .input { width: 100%; min-width: 0; }
+.token-form .btn { white-space: nowrap; }
+@media (max-width: 640px) {
+  .token-form { grid-template-columns: minmax(0, 1fr) auto; }
+  .token-form .input { grid-column: 1 / -1; }
+}

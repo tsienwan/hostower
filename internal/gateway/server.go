@@ -110,6 +110,9 @@ type Server struct {
 	mcpLimiter *limiter
 	// promLimiter 给 /metrics 限速。
 	promLimiter *limiter
+	// linkLimiter 按会话令牌限速。
+	linkLimiter *limiter
+	link        linkCrew
 	bot         *chatBot
 	// 应用市场：内置目录，以及查 npm 最新版本（检测命令行工具的更新）。
 	apps        *apps.Catalog
@@ -136,7 +139,7 @@ func New(o Options) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Server{Options: o, origin: auth.Origin(u), secure: u.Scheme == "https", limiter: newLimiter(20, time.Minute), mcpLimiter: newLimiter(mcpPerMinute, time.Minute), promLimiter: newLimiter(promPerMinute, time.Minute)}
+	s := &Server{Options: o, origin: auth.Origin(u), secure: u.Scheme == "https", limiter: newLimiter(20, time.Minute), mcpLimiter: newLimiter(mcpPerMinute, time.Minute), promLimiter: newLimiter(promPerMinute, time.Minute), linkLimiter: newLimiter(linkPerMinute, time.Minute)}
 	s.origins = map[string]bool{s.origin: true}
 	for _, a := range o.AltOrigins {
 		s.origins[a] = true
@@ -422,6 +425,18 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /mcp", s.apiMCP(s.mcpNoStream))
 	mux.Handle("DELETE /mcp", s.apiMCP(s.mcpNoStream))
 
+	// 会话入口：所有者自己的另一个应用用会话令牌接进“Agent 协作”的会话，见 chatlink.go。
+	priv("GET /api/v1/chat-tokens", s.chatTokens)
+	priv("POST /api/v1/chat-tokens", s.chatTokenCreate)
+	priv("DELETE /api/v1/chat-tokens/{id}", s.chatTokenRevoke)
+	mux.Handle("GET /chatlink/v1/agents", s.apiLink(s.linkAgents))
+	mux.Handle("GET /chatlink/v1/models", s.apiLink(s.linkModels))
+	mux.Handle("GET /chatlink/v1/chats", s.apiLink(s.linkChats))
+	mux.Handle("POST /chatlink/v1/chats", s.apiLink(s.linkSend))
+	mux.Handle("GET /chatlink/v1/chats/{id}", s.apiLink(s.linkChat))
+	mux.Handle("POST /chatlink/v1/chats/{id}/stop", s.apiLink(s.linkStop))
+	mux.Handle("GET /chatlink/v1/chats/{id}/file", s.apiLink(s.agentChatFile))
+
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusNotFound, "接口不存在")
 	})
@@ -482,39 +497,53 @@ const (
 	authSession                 // 网页会话（Cookie）
 	authMCP                     // MCP 令牌（Authorization: Bearer），只给 /mcp 用
 	authMetrics                 // 指标令牌（Authorization: Bearer），只给 GET /metrics 用
+	authLink                    // 会话令牌（Authorization: Bearer），只给 /chatlink 用
 )
+
+// apiLink 是会话入口的包装，和 MCP 入口一样，认证用会话令牌。
+func (s *Server) apiLink(h http.HandlerFunc) http.Handler {
+	return s.guard(h, authLink, 64<<10)
+}
 
 // guard 是所有接口共用的包装：限制请求体、校验来源、认证。
 func (s *Server) guard(h http.HandlerFunc, mode authMode, limit int64) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		r.Body = http.MaxBytesReader(w, r.Body, limit)
-		if mode == authMCP {
-			// MCP 客户端不是浏览器，不带 Origin；带了就必须是本站（防 DNS 重绑定，MCP 规范也这样要求）。
+		if mode == authMCP || mode == authLink {
+			// MCP 客户端、接进会话的应用都不是浏览器，不带 Origin；带了就必须是本站（防 DNS 重绑定，MCP 规范也这样要求）。
 			// 认证只认请求头里的令牌，浏览器跨站发不出这个头，也就不需要 X-Hostower。不读 Cookie。
 			if o := r.Header.Get("Origin"); o != "" && !s.origins[o] {
 				writeErr(w, http.StatusForbidden, "来源校验失败")
 				return
 			}
 			tok, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-			t, err := s.Auth.LookupMCPToken(strings.TrimSpace(tok))
+			lookup, lim, from, bad := s.Auth.LookupMCPToken, s.mcpLimiter, "mcp:", "MCP 令牌无效或已过期"
+			if mode == authLink {
+				lookup, lim, from, bad = s.Auth.LookupChatToken, s.linkLimiter, "chatlink:", "会话令牌无效或已过期"
+			}
+			t, err := lookup(strings.TrimSpace(tok))
 			if !ok || err != nil || t.Role != "owner" {
 				// 认证失败按来源限速，免得被拿来试令牌。
-				if !s.limiter.allow("mcp:" + s.clientIP(r)) {
+				if !s.limiter.allow(from + s.clientIP(r)) {
 					w.Header().Set("Retry-After", "60")
 					writeErr(w, http.StatusTooManyRequests, "尝试过于频繁，请稍后再试")
 					return
 				}
 				w.Header().Set("WWW-Authenticate", `Bearer realm="hostower"`)
-				writeErr(w, http.StatusUnauthorized, "MCP 令牌无效或已过期")
+				writeErr(w, http.StatusUnauthorized, bad)
 				return
 			}
-			if !s.mcpLimiter.allow(t.ID) {
+			if !lim.allow(t.ID) {
 				w.Header().Set("Retry-After", "60")
 				writeErr(w, http.StatusTooManyRequests, "调用太频繁了，请一分钟后再试")
 				return
 			}
-			r = r.WithContext(context.WithValue(r.Context(), mcpKey{}, t))
+			if mode == authLink {
+				r = r.WithContext(context.WithValue(r.Context(), linkKey{}, t))
+			} else {
+				r = r.WithContext(context.WithValue(r.Context(), mcpKey{}, t))
+			}
 			h(w, r)
 			return
 		}

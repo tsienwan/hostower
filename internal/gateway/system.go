@@ -132,14 +132,14 @@ func (s *Server) revokeSessions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.audit(r, audit.Entry{Type: "system.sessions.revoked", Message: "吊销所有会话"})
-	toks, _ := s.Auth.MCPTokens()
+	toks, _ := s.Auth.AgentTokens()
 	if err := s.Auth.RevokeAll(); err != nil {
 		writeErr(w, 500, "吊销失败")
 		return
 	}
 	// 聊天账号的绑定也是一种“会话”：一起作废。
 	s.bot.unbind(r.Context(), "吊销所有会话")
-	// MCP 令牌都吊销了：按助手设的档位一并清掉，一键接入时存下的本体也没用了。
+	// MCP 令牌和会话令牌都吊销了：按助手设的档位一并清掉，一键接入时存下的本体也没用了。
 	for _, t := range toks {
 		s.forgetAgent(r, t.Name)
 	}

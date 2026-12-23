@@ -103,9 +103,9 @@ func (c *agentChat) withFiles() *agentChat {
 
 // agentChatFile 取会话里某条回复提到的一个文件。
 func (s *Server) agentChatFile(w http.ResponseWriter, r *http.Request) {
-	q := r.URL.Query()
+	q, a := r.URL.Query(), chatActor(r)
 	s.chatMu.Lock()
-	c, err := s.chatLoad(sessionOf(r).User.ID, r.PathValue("id"))
+	c, err := s.chatLoad(a.ID, r.PathValue("id"))
 	s.chatMu.Unlock()
 	if err != nil {
 		chatFail(w, err)
@@ -136,9 +136,9 @@ func (s *Server) agentChatFile(w http.ResponseWriter, r *http.Request) {
 	}
 	var data []byte
 	if peer.Container != "" {
-		data, err = s.Kernel.PreviewContainerFile(r.Context(), actor(sessionOf(r)), peer.Host, peer.Container, full)
+		data, err = s.Kernel.PreviewContainerFile(r.Context(), a, peer.Host, peer.Container, full)
 	} else {
-		data, err = s.Kernel.PreviewFile(r.Context(), actor(sessionOf(r)), peer.Host, full)
+		data, err = s.Kernel.PreviewFile(r.Context(), a, peer.Host, full)
 	}
 	switch {
 	case errors.Is(err, executor.ErrNotExist):

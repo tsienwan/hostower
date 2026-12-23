@@ -157,6 +157,7 @@ const dict: Record<string, string> = {
   "自己加的接口": "Eigener Endpunkt",
   "不用登录的试用": "Test ohne Anmeldung",
   "读取@@模型": "Lesen",
+  "从 {name} 发的": "Gesendet von {name}",
 };
 
 export default dict;

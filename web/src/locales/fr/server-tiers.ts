@@ -36,8 +36,7 @@ const dict: Record<string, string> = {
     "Nom d'assistant invalide : {a}",
   "同一项改了两次：{a}":
     "Le même élément est modifié deux fois : {a}",
-  "没有名为 {a} 的 MCP 令牌":
-    "Aucun jeton MCP nommé {a}",
+  "没有名为 {a} 的令牌": "Aucun jeton nommé {a}",
 };
 
 export default dict;

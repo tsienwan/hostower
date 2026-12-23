@@ -36,8 +36,7 @@ const dict: Record<string, string> = {
     "助手名稱不對：{a}",
   "同一项改了两次：{a}":
     "同一項改了兩次：{a}",
-  "没有名为 {a} 的 MCP 令牌":
-    "沒有名為 {a} 的 MCP 權杖",
+  "没有名为 {a} 的令牌": "沒有名為 {a} 的權杖",
 };
 
 export default dict;

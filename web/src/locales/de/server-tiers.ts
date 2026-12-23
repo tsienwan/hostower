@@ -36,8 +36,7 @@ const dict: Record<string, string> = {
     "Ungültiger Assistentenname: {a}",
   "同一项改了两次：{a}":
     "Derselbe Eintrag wurde zweimal geändert: {a}",
-  "没有名为 {a} 的 MCP 令牌":
-    "Es gibt kein MCP-Token namens {a}",
+  "没有名为 {a} 的令牌": "Es gibt kein Token namens {a}",
 };
 
 export default dict;

@@ -25,7 +25,7 @@ func (s *Server) tiers(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"default": def, "hosts": hosts, "agentAuto": s.Kernel.AgentAuto(), "agents": s.agentTierRows(hosts)})
 }
 
-// agentTierRow 是放行规则表里的一行：一个助手（MCP 令牌）在每台主机上实际生效的档位。
+// agentTierRow 是放行规则表里的一行：一个助手（MCP 令牌或会话令牌）在每台主机上实际生效的档位。
 type agentTierRow struct {
 	Name    string                     `json:"name"`
 	Default *kernel.TierSetting        `json:"default,omitempty"` // 这个助手的默认（没设过时为空）
@@ -37,7 +37,7 @@ func (s *Server) agentTierRows(hosts []tierView) []agentTierRow {
 	if s.Auth == nil {
 		return rows
 	}
-	toks, err := s.Auth.MCPTokens()
+	toks, err := s.Auth.AgentTokens()
 	if err != nil {
 		return rows
 	}
@@ -59,7 +59,7 @@ func (s *Server) agentTierRows(hosts []tierView) []agentTierRow {
 	return rows
 }
 
-// setAgentTiers 批量改按助手的档位：只有所有者能在当场验证之后改，助手必须是现有的 MCP 令牌。
+// setAgentTiers 批量改按助手的档位：只有所有者能在当场验证之后改，助手必须是现有的 MCP 令牌或会话令牌。
 func (s *Server) setAgentTiers(w http.ResponseWriter, r *http.Request) {
 	if !ownerOnly(w, r) || !s.requireVerified(w, r) {
 		return
@@ -70,9 +70,9 @@ func (s *Server) setAgentTiers(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) {
 		return
 	}
-	toks, err := s.Auth.MCPTokens()
+	toks, err := s.Auth.AgentTokens()
 	if err != nil {
-		writeErr(w, 500, "读取 MCP 令牌失败")
+		writeErr(w, 500, "读取令牌失败")
 		return
 	}
 	known := map[string]bool{}
@@ -81,7 +81,7 @@ func (s *Server) setAgentTiers(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, c := range in.Changes {
 		if !known[c.Agent] {
-			writeErr(w, 400, "没有名为 "+c.Agent+" 的 MCP 令牌")
+			writeErr(w, 400, "没有名为 "+c.Agent+" 的令牌")
 			return
 		}
 	}

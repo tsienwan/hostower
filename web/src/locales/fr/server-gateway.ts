@@ -589,6 +589,15 @@ const dict: Record<string, string> = {
   "为接入 {a} 生成专用账号的密钥 {b}": "Clé du compte dédié {b} générée pour l’ajout de {a}",
   "地址 {a}，敏感度 {b}，等待接入": "Adresse {a}, sensibilité {b}, en attente d’ajout",
   "手动开始更新": "Mise à jour lancée manuellement",
+  "从接入的应用发消息：{a}": "Message d’une application connectée : {a}",
+  "签发会话令牌 {a}": "Jeton de conversation {a} émis",
+  "吊销会话令牌 {a}": "Jeton de conversation {a} révoqué",
+  "会话令牌无效或已过期": "Le jeton de conversation est invalide ou a expiré",
+  "没有这个助手": "Cet assistant n’existe pas",
+  "没有这个助手，可能刚被移走，刷新一下再选": "Cet assistant n’existe pas. Il vient peut-être d’être retiré ; actualisez et choisissez à nouveau",
+  "读取助手失败": "Impossible de lire les assistants",
+  "写审计失败，没有发出": "Échec d’écriture dans l’audit, rien n’a été envoyé",
+  "这条不是从这里发出的，请到 Hostower 的网页上停止": "Ce message n’a pas été envoyé d’ici. Arrêtez-le sur la page web de Hostower",
 };
 
 export default dict;

@@ -266,7 +266,7 @@ function Turn({ chat, n, turn, nameOf, requests }: { chat: string; n: number; tu
     <div className="chat-turn">
       <div className="chat-me">
         <div className="chat-mine">{turn.summary ? t("把上面的回复汇总成一份。") : turn.text}</div>
-        <span className="chat-meta">{turn.write && <span className="chat-write"><Pencil size={10} />{t("可改文件")}</span>}{(turn.model || turn.effort) && <span className="chat-used">{[turn.model, turn.effort && t("思考：{level}", { level: t(effortName[turn.effort] ?? turn.effort) })].filter(Boolean).join(" · ")}</span>}{ago(turn.at)}</span>
+        <span className="chat-meta">{turn.via && <span className="chat-used">{t("从 {name} 发的", { name: turn.via })}</span>}{turn.write && <span className="chat-write"><Pencil size={10} />{t("可改文件")}</span>}{(turn.model || turn.effort) && <span className="chat-used">{[turn.model, turn.effort && t("思考：{level}", { level: t(effortName[turn.effort] ?? turn.effort) })].filter(Boolean).join(" · ")}</span>}{ago(turn.at)}</span>
       </div>
       {wait.map((q) => <Pending key={q} id={q} req={requests.find((r) => r.id === q)} replies={turn.replies.filter((r) => r.request === q)} nameOf={nameOf} />)}
       {rest.length > 0 && <div className={"chat-replies" + (rest.length > 1 ? " many" : "")}>{rest.map((r) => <Reply key={key(r)} chat={chat} turn={n} r={r} name={nameOf(r)} />)}</div>}

@@ -66,7 +66,9 @@ type chatTurn struct {
 	// 这一条用的模型和思考强度；空表示跟随助手自己的设置。
 	agentTune
 	// Summary：这一条是让一个助手汇总上一条里各个助手的回复。
-	Summary bool        `json:"summary,omitempty"`
+	Summary bool `json:"summary,omitempty"`
+	// Via 是从哪个接入的应用发出的（会话令牌的名称）；空表示在网页上发的。
+	Via     string      `json:"via,omitempty"`
 	Replies []chatReply `json:"replies"`
 }
 
@@ -337,13 +339,21 @@ func summaryPrompt(t chatTurn, text string) string {
 // ---------- 接口 ----------
 
 func (s *Server) agentChatList(w http.ResponseWriter, r *http.Request) {
-	user := sessionOf(r).User.ID
+	out, err := s.chatBriefs(sessionOf(r).User.ID)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"chats": out})
+}
+
+// chatBriefs 列出一个人的会话，还没回复完的先更新成现在的状态。
+func (s *Server) chatBriefs(user string) ([]chatBrief, error) {
 	s.chatMu.Lock()
 	defer s.chatMu.Unlock()
 	rows, err := s.DB.Query(`SELECT id, open, brief FROM agent_chats WHERE user = ? ORDER BY updated_at DESC LIMIT ?`, user, maxChats)
 	if err != nil {
-		fail(w, err)
-		return
+		return nil, err
 	}
 	out := []chatBrief{}
 	var open []int // 还没回复完的，读完列表再更新（库只有一个连接）
@@ -362,8 +372,7 @@ func (s *Server) agentChatList(w http.ResponseWriter, r *http.Request) {
 	err = rows.Err()
 	rows.Close()
 	if err != nil {
-		fail(w, err)
-		return
+		return nil, err
 	}
 	for _, i := range open {
 		if c, err := s.chatLoad(user, out[i].ID); err == nil && s.settle(c) {
@@ -371,22 +380,27 @@ func (s *Server) agentChatList(w http.ResponseWriter, r *http.Request) {
 			out[i] = c.brief()
 		}
 	}
-	writeJSON(w, 200, map[string]any{"chats": out})
+	return out, nil
 }
 
 func (s *Server) agentChatGet(w http.ResponseWriter, r *http.Request) {
-	user := sessionOf(r).User.ID
-	s.chatMu.Lock()
-	defer s.chatMu.Unlock()
-	c, err := s.chatLoad(user, r.PathValue("id"))
+	c, err := s.chatNow(sessionOf(r).User.ID, r.PathValue("id"))
 	if err != nil {
 		chatFail(w, err)
 		return
 	}
-	if s.settle(c) {
+	writeJSON(w, 200, c.withFiles())
+}
+
+// chatNow 取一个会话，还没回复完的先更新成现在的状态。
+func (s *Server) chatNow(user, id string) (*agentChat, error) {
+	s.chatMu.Lock()
+	defer s.chatMu.Unlock()
+	c, err := s.chatLoad(user, id)
+	if err == nil && s.settle(c) {
 		s.chatSave(user, c)
 	}
-	writeJSON(w, 200, c.withFiles())
+	return c, err
 }
 
 func chatFail(w http.ResponseWriter, err error) {
@@ -440,28 +454,44 @@ func (s *Server) chatPeers(in []chatPeer, lead bool) error {
 	return nil
 }
 
-// agentChatSend 发一条消息：没有 chat 时新开一个会话，有就接着聊。
+// chatMessage 是发一条消息：没有 Chat 时新开一个会话，有就接着聊。
+type chatMessage struct {
+	Chat  string     `json:"chat"`
+	Peers []chatPeer `json:"peers"`
+	Lead  bool       `json:"lead"`
+	Text  string     `json:"text"`
+	Write bool       `json:"write"`
+	agentTune
+	// Summary 是让哪个助手（主机/种类）汇总上一条里各个助手的回复。
+	Summary string `json:"summary"`
+	Preview bool   `json:"preview"`
+}
+
 func (s *Server) agentChatSend(w http.ResponseWriter, r *http.Request) {
-	var in struct {
-		Chat  string     `json:"chat"`
-		Peers []chatPeer `json:"peers"`
-		Lead  bool       `json:"lead"`
-		Text  string     `json:"text"`
-		Write bool       `json:"write"`
-		agentTune
-		// Summary 是让哪个助手（主机/种类）汇总上一条里各个助手的回复。
-		Summary string `json:"summary"`
-		Preview bool   `json:"preview"`
-	}
+	var in chatMessage
 	if !readJSON(w, r, &in) {
 		return
 	}
+	c, reqs, warn, ok := s.chatSend(w, r, actor(sessionOf(r)), in, nil)
+	if !ok {
+		return
+	}
+	res := map[string]any{"chat": c.withFiles(), "requests": reqs}
+	if warn != "" {
+		res["error"] = warn
+	}
+	writeJSON(w, 200, res)
+}
+
+// chatSend 把一条消息变成请求提交上去，记进会话。会话归 a.ID 这个人；before 不为空时在提交之前调用，返回错误就不提交。
+// 没有发成（或者只是预览）时已经写好了回应，ok 是假；warn 是发出去了但有一部分没成的说明。
+func (s *Server) chatSend(w http.ResponseWriter, r *http.Request, a kernel.Actor, in chatMessage, before func(c *agentChat) error) (chat *agentChat, sent []*kernel.Request, warn string, ok bool) {
 	if !validPrompt(in.Text) {
 		writeErr(w, 400, "任务不能为空，最长 "+strconv.Itoa(maxAgentPrompt)+" 个字")
 		return
 	}
 	text := strings.TrimSpace(in.Text)
-	user := sessionOf(r).User.ID
+	user := a.ID
 	s.chatMu.Lock()
 	defer s.chatMu.Unlock()
 
@@ -494,6 +524,9 @@ func (s *Server) agentChatSend(w http.ResponseWriter, r *http.Request) {
 	}
 
 	turn := chatTurn{At: time.Now().UTC(), Text: text, Write: in.Write, agentTune: in.agentTune, Summary: in.Summary != ""}
+	if a.Entry == "chatlink" {
+		turn.Via = a.Name
+	}
 	// 各种助手的模型名互不相通，几种一起问时只能各用各的。
 	if in.Model != "" {
 		for _, p := range c.Peers {
@@ -567,6 +600,12 @@ func (s *Server) agentChatSend(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if before != nil {
+		if err := before(c); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+	}
 	var reqs []*kernel.Request
 	var failed error
 	for _, g := range order {
@@ -582,7 +621,7 @@ func (s *Server) agentChatSend(w http.ResponseWriter, r *http.Request) {
 			}
 			return "Agent 任务（" + title + "）：" + promptHead(text)
 		}
-		got, err := s.submitPlanned(r.Context(), actor(sessionOf(r)), plans[g], kernel.Strategy{}, intent, "agent:"+g.kind)
+		got, err := s.submitPlanned(r.Context(), a, plans[g], kernel.Strategy{}, intent, "agent:"+g.kind)
 		for _, q := range got {
 			reqs = append(reqs, q)
 			for _, t := range plans[g] {
@@ -599,16 +638,15 @@ func (s *Server) agentChatSend(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c.Turns = append(c.Turns, turn)
-	res := map[string]any{"chat": c.withFiles(), "requests": reqs}
 	if failed != nil {
 		// 前面的请求已经提交了：和这次的错误一起告诉页面。
-		res["error"] = failed.Error()
+		warn = failed.Error()
 	}
 	if err := s.chatSave(user, c); err != nil {
 		s.Log.Error("存会话失败", "err", err)
-		res["error"] = "任务已经提交，但会话没存下来，到“活动”里看结果"
+		warn = "任务已经提交，但会话没存下来，到“活动”里看结果"
 	} else {
 		s.DB.Exec(`DELETE FROM agent_chats WHERE user = ? AND id NOT IN (SELECT id FROM agent_chats WHERE user = ? ORDER BY updated_at DESC LIMIT ?)`, user, user, maxChats)
 	}
-	writeJSON(w, 200, res)
+	return c, reqs, warn, true
 }

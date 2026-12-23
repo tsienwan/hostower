@@ -12,6 +12,7 @@ import { NotifySettings } from "./Notify";
 import { AlertLinesCard } from "./AlertLines";
 import { ChatBotSettings } from "./ChatBot";
 import { OIDCSettings } from "./OIDC";
+import { ChatLinkSettings } from "./ChatLink";
 import { MCPSettings } from "./MCP";
 import { MetricsTokenSettings } from "./MetricsToken";
 import { AuditForwardSettings } from "./AuditForward";
@@ -112,6 +113,7 @@ export function SettingsPage() {
                 <SessionsCard />
                 <OIDCSettings owner={boot.user?.role === "owner"} />
                 <MCPSettings owner={boot.user?.role === "owner"} />
+                <ChatLinkSettings owner={boot.user?.role === "owner"} />
                 <MetricsTokenSettings owner={boot.user?.role === "owner"} />
                 <AuditForwardSettings owner={boot.user?.role === "owner"} />
                 <OwnActionSettings />
@@ -129,7 +131,7 @@ export function SettingsPage() {
                         : <button className="btn danger" disabled={busy} onClick={() => setConfirm("pause")}><OctagonPause />{t("暂停全部执行")}</button>}</div>
                     </div>
                     <div className="setting-row">
-                      <div><div className="setting-name">{t("吊销所有会话")}</div><div className="setting-desc">{t("所有已登录的会话（包括你自己的）立刻失效，需要重新登录；聊天账号的绑定、MCP 令牌和指标令牌也一起解除。")}</div></div>
+                      <div><div className="setting-name">{t("吊销所有会话")}</div><div className="setting-desc">{t("所有已登录的会话（包括你自己的）立刻失效，需要重新登录；聊天账号的绑定、MCP 令牌、会话令牌和指标令牌也一起解除。")}</div></div>
                       <div><button className="btn danger" disabled={busy} onClick={() => setConfirm("revoke")}><UserX />{t("吊销所有会话")}</button></div>
                     </div>
                   </div>

@@ -1,0 +1,423 @@
+package gateway
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"net/http"
+	"slices"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/tsienwan/hostower/internal/auth"
+	"github.com/tsienwan/hostower/internal/kernel"
+	"github.com/tsienwan/hostower/internal/kernel/audit"
+	"github.com/tsienwan/hostower/internal/kernel/risk"
+)
+
+// 会话入口：让所有者自己的另一个应用（例如 Aleph）接进“Agent 协作”的会话，两边看到的是同一份、都能接着说。
+//
+// 它是网关的一个入口，不是旁路：对方用所有者在网页上签发的会话令牌认证（apiLink），网关核对令牌有效、签发人仍然是所有者，
+// 才构造 kernel.Actor（Kind 是 AI，Entry 是 "chatlink"，不能批准），之后照常走 Submit* → 判级 → 审批。
+// 它只能：列出助手和它们能用的模型，看和发签发人自己的会话，取回复里提到的文件，停止它自己发出的消息。
+// 这里没有批准、拒绝、恢复执行、开终端、读写别的文件、看别的请求、改设置、凭据和档位的接口，也不能删会话。
+// 会话只存在 Hostower 一份；令牌只存摘要；签发、吊销和每次发送都写审计，写不进去就不发。
+
+const (
+	linkPerMinute = 120
+	// 各台主机上装了哪些容器版助手，查一次用这么久：对方每次打开都会来问，不用每次都到主机上查。
+	// 有主机没查到时早点再查。
+	linkCrewTTL  = 5 * time.Minute
+	linkCrewSoon = 30 * time.Second
+)
+
+type linkKey struct{}
+
+func linkTokenOf(r *http.Request) *auth.MCPToken {
+	t, _ := r.Context().Value(linkKey{}).(*auth.MCPToken)
+	return t
+}
+
+// chatActor 是正在看或者发会话的那一方：接进来的应用，或者网页上登录的人。会话归 ID 这个人。
+func chatActor(r *http.Request) kernel.Actor {
+	if t := linkTokenOf(r); t != nil {
+		return kernel.Actor{ID: t.UserID, Name: t.Name, Kind: kernel.AI, Entry: "chatlink", MaxLevel: risk.L2, CanApprove: false}
+	}
+	return actor(sessionOf(r))
+}
+
+// ---------- 助手 ----------
+
+// linkAgent 是可以选来聊天的一个助手。Dir 和 Container 不给对方：它只报编号，怎么运行由这边决定。
+type linkAgent struct {
+	Host  string `json:"host"`
+	Kind  string `json:"kind"`
+	Title string `json:"title"`
+	Name  string `json:"name"`
+	Duty  string `json:"duty"`
+	Boxed bool   `json:"container"`
+	// Lead 是主 Agent；CanWrite 表示可以放开改工作目录里的文件（只读角色、没有只读模式的助手都不用选）。
+	Lead     bool `json:"lead"`
+	CanWrite bool `json:"canWrite"`
+	Online   bool `json:"online"`
+	peer     chatPeer
+}
+
+// boxedAgents 是应用市场里容器版助手的应用名。
+var boxedAgents = map[string]string{"hermes-docker": "hermes", "openclaw-docker": "openclaw"}
+
+// linkCrew 记着上一次查到的容器版助手，按“主机/种类”存容器实例名；until 之前直接用。
+type linkCrew struct {
+	mu    sync.Mutex
+	until time.Time
+	boxes map[string]string
+}
+
+// boxedOn 查各台在线主机上装了哪些容器版助手（只读，和“已安装”页同一条查询）。查不到的主机就当没有。
+func (s *Server) boxedOn(ctx context.Context, a kernel.Actor) map[string]string {
+	s.link.mu.Lock()
+	defer s.link.mu.Unlock()
+	if time.Now().Before(s.link.until) {
+		return s.link.boxes
+	}
+	// 对方等不及断开了也查完，下次就有了。
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 12*time.Second)
+	defer cancel()
+	status := s.mcpStatus()
+	var hosts []string
+	for _, h := range s.Kernel.Inventory().Hosts() {
+		if st, ok := status[h.Name]; !ok || st.Online || !st.Known {
+			hosts = append(hosts, h.Name)
+		}
+	}
+	boxes, keep := map[string]string{}, linkCrewTTL
+	for _, h := range s.installedRecords(ctx, a, hosts) {
+		if h.Error != "" {
+			keep = linkCrewSoon
+		}
+		for _, x := range h.Installed {
+			if kind := boxedAgents[x.App]; kind != "" && boxes[h.Host+"/"+kind] == "" {
+				boxes[h.Host+"/"+kind] = x.Instance
+			}
+		}
+	}
+	s.link.boxes, s.link.until = boxes, time.Now().Add(keep)
+	return boxes
+}
+
+// linkCrewList 列出能选来聊天的助手：登记过卡片的，加上应用市场装的容器版。
+// 直接装在主机上的要有工作目录才能运行，所以没登记的不列。主 Agent 排第一，登记过的在前。
+func (s *Server) linkCrewList(ctx context.Context, a kernel.Actor) ([]linkAgent, error) {
+	cards, err := s.crewCards()
+	if err != nil {
+		return nil, err
+	}
+	boxes := s.boxedOn(ctx, a)
+	status := s.mcpStatus()
+	inv := s.Kernel.Inventory()
+	m := s.crewMainNow()
+	out := []linkAgent{}
+	have := map[string]bool{}
+	add := func(p chatPeer, card *agentCard) {
+		if _, ok := inv.Host(p.Host); !ok || have[p.key()] || p.Container == "" && p.Dir == "" {
+			return
+		}
+		have[p.key()] = true
+		st, known := status[p.Host]
+		g := linkAgent{Host: p.Host, Kind: p.Kind, Title: agentSpecs[p.Kind].title, Boxed: p.Container != "", CanWrite: p.Kind != "hermes",
+			Online: !known || !st.Known || st.Online, peer: p}
+		if card != nil {
+			g.Name, g.Duty = card.Name, card.Duty
+			g.CanWrite = g.CanWrite && !card.readOnly()
+		}
+		if m != nil {
+			g.Lead = m.Host == p.Host && m.Kind == p.Kind || m.Host == "" && p.Container != "" && mcpTokenNameFor(p.Host, p.Container) == m.Name
+		}
+		out = append(out, g)
+	}
+	for i := range cards {
+		c := &cards[i]
+		p := chatPeer{Host: c.Host, Kind: c.Kind, Container: c.Container}
+		if p.Container == "" {
+			p.Dir = c.Dir
+		}
+		add(p, c)
+	}
+	keys := make([]string, 0, len(boxes))
+	for k := range boxes {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		host, kind, _ := strings.Cut(k, "/")
+		add(chatPeer{Host: host, Kind: kind, Container: boxes[k]}, nil)
+	}
+	slices.SortStableFunc(out, func(x, y linkAgent) int {
+		if x.Lead != y.Lead {
+			if x.Lead {
+				return -1
+			}
+			return 1
+		}
+		return 0
+	})
+	return out, nil
+}
+
+func (s *Server) linkAgents(w http.ResponseWriter, r *http.Request) {
+	list, err := s.linkCrewList(r.Context(), chatActor(r))
+	if err != nil {
+		writeErr(w, 500, "读取助手失败")
+		return
+	}
+	writeJSON(w, 200, map[string]any{"agents": list})
+}
+
+// linkModels 返回一个助手能用的模型：只给上次读到的，不会因为来问就到主机上读。
+func (s *Server) linkModels(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	list, err := s.linkCrewList(r.Context(), chatActor(r))
+	if err != nil {
+		writeErr(w, 500, "读取助手失败")
+		return
+	}
+	for _, g := range list {
+		if g.Host == q.Get("host") && g.Kind == q.Get("kind") {
+			writeJSON(w, 200, map[string]any{"caps": s.capsLoad(r.Context(), g.peer).caps, "efforts": kindEfforts(g.Kind)})
+			return
+		}
+	}
+	writeErr(w, 404, "没有这个助手")
+}
+
+// ---------- 会话 ----------
+
+// linkPeer、linkBrief、linkView 是给对方看的样子：不带工作目录、容器名这些只有这边用得上的。
+type linkPeer struct {
+	Host string `json:"host"`
+	Kind string `json:"kind"`
+}
+
+type linkBrief struct {
+	ID      string     `json:"id"`
+	Title   string     `json:"title"`
+	Lead    bool       `json:"lead"`
+	Peers   []linkPeer `json:"peers"`
+	At      time.Time  `json:"at"`
+	Open    []string   `json:"open"`
+	Waiting bool       `json:"waiting"`
+	Bad     bool       `json:"bad"`
+}
+
+type linkWait struct {
+	ID        string     `json:"id"`
+	Level     string     `json:"level"`
+	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
+}
+
+type linkView struct {
+	linkBrief
+	Turns []chatTurn `json:"turns"`
+	// Waits 是在等批准的请求；Mine 表示还没回复完的是这个令牌发的，可以在对方那里停。
+	Waits []linkWait `json:"waiting"`
+	Mine  bool       `json:"mine"`
+}
+
+func linkBriefOf(b chatBrief) linkBrief {
+	v := linkBrief{ID: b.ID, Title: b.Title, Lead: b.Lead, Peers: []linkPeer{}, At: b.At, Open: b.Open, Bad: b.Bad}
+	for _, p := range b.Peers {
+		v.Peers = append(v.Peers, linkPeer{p.Host, p.Kind})
+	}
+	return v
+}
+
+// sentBy 报告请求是不是这个会话令牌发的。令牌名称不能重复，所以名称加签发人就能认出来。
+func sentBy(q *kernel.Request, a kernel.Actor) bool {
+	return q.Actor.Entry == "chatlink" && q.Actor.Kind == kernel.AI && q.Actor.ID == a.ID && q.Actor.Name == a.Name
+}
+
+func (s *Server) linkViewOf(c *agentChat, a kernel.Actor) linkView {
+	v := linkView{linkBrief: linkBriefOf(c.brief()), Turns: c.withFiles().Turns, Waits: []linkWait{}}
+	for _, id := range slices.Compact(slices.Clone(v.Open)) {
+		q, err := s.chatRequest(id)
+		if err != nil {
+			continue
+		}
+		if q.State == kernel.StatePending {
+			v.Waits = append(v.Waits, linkWait{q.ID, q.Level.String(), q.ExpiresAt})
+		}
+		v.Mine = v.Mine || sentBy(q, a)
+	}
+	return v
+}
+
+func (s *Server) linkChats(w http.ResponseWriter, r *http.Request) {
+	list, err := s.chatBriefs(chatActor(r).ID)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	out := make([]linkBrief, len(list))
+	for i, b := range list {
+		out[i] = linkBriefOf(b)
+		for _, id := range b.Open {
+			if q, err := s.chatRequest(id); err == nil && q.State == kernel.StatePending {
+				out[i].Waiting = true
+			}
+		}
+	}
+	writeJSON(w, 200, map[string]any{"chats": out})
+}
+
+func (s *Server) linkChat(w http.ResponseWriter, r *http.Request) {
+	a := chatActor(r)
+	c, err := s.chatNow(a.ID, r.PathValue("id"))
+	if err != nil {
+		chatFail(w, err)
+		return
+	}
+	writeJSON(w, 200, s.linkViewOf(c, a))
+}
+
+// linkSend 发一条消息。新会话只能选 linkCrewList 里的助手，按编号（主机/种类）认；在哪个目录、哪个容器里运行由这边决定。
+func (s *Server) linkSend(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Chat   string   `json:"chat"`
+		Agents []string `json:"agents"`
+		Text   string   `json:"text"`
+		Write  bool     `json:"write"`
+		agentTune
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	a, t := chatActor(r), linkTokenOf(r)
+	msg := chatMessage{Chat: in.Chat, Text: in.Text, Write: in.Write, agentTune: in.agentTune}
+	if in.Chat == "" {
+		list, err := s.linkCrewList(r.Context(), a)
+		if err != nil {
+			writeErr(w, 500, "读取助手失败")
+			return
+		}
+		for _, key := range in.Agents {
+			i := slices.IndexFunc(list, func(g linkAgent) bool { return g.peer.key() == key })
+			if i < 0 {
+				writeErr(w, 400, "没有这个助手，可能刚被移走，刷新一下再选")
+				return
+			}
+			msg.Peers = append(msg.Peers, list[i].peer)
+			msg.Lead = len(in.Agents) == 1 && list[i].Lead
+		}
+	}
+	c, _, warn, ok := s.chatSend(w, r, a, msg, func(c *agentChat) error {
+		_, err := s.Kernel.Audit().Append(r.Context(), audit.Entry{Type: "chatlink.send", Actor: a.Name, ActorKind: string(a.Kind), Entry: a.Entry,
+			Message: "从接入的应用发消息：" + c.Title,
+			Detail:  map[string]any{"chat": c.ID, "token": t.ID, "owner": t.UserName, "ip": s.clientIP(r)}})
+		if err != nil {
+			s.Log.Error("写审计失败", "err", err)
+			return errors.New("写审计失败，没有发出")
+		}
+		return nil
+	})
+	if !ok {
+		return
+	}
+	res := map[string]any{"chat": s.linkViewOf(c, a)}
+	if warn != "" {
+		res["error"] = warn
+	}
+	writeJSON(w, 200, res)
+}
+
+// linkStop 停掉这个令牌自己发出、还没回复完的消息。别处发的（网页上、别的令牌）要到网页上停。
+func (s *Server) linkStop(w http.ResponseWriter, r *http.Request) {
+	a := chatActor(r)
+	c, err := s.chatNow(a.ID, r.PathValue("id"))
+	if err != nil {
+		chatFail(w, err)
+		return
+	}
+	open := c.brief().Open
+	var own []string
+	for _, id := range slices.Compact(slices.Clone(open)) {
+		if q, err := s.Kernel.Get(id); err == nil && sentBy(q, a) {
+			own = append(own, id)
+		}
+	}
+	if len(open) > 0 && len(own) == 0 {
+		writeErr(w, 403, "这条不是从这里发出的，请到 Hostower 的网页上停止")
+		return
+	}
+	for _, id := range own {
+		if _, err := s.Kernel.Cancel(r.Context(), id, a); err != nil {
+			fail(w, err)
+			return
+		}
+	}
+	if c, err = s.chatNow(a.ID, c.ID); err != nil {
+		chatFail(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"chat": s.linkViewOf(c, a)})
+}
+
+// ---------- 网页上管理令牌 ----------
+
+func (s *Server) chatTokens(w http.ResponseWriter, r *http.Request) {
+	if !ownerOnly(w, r) {
+		return
+	}
+	list, err := s.Auth.ChatTokens()
+	if err != nil {
+		writeErr(w, 500, "读取失败")
+		return
+	}
+	writeJSON(w, 200, map[string]any{"tokens": list, "url": s.PublicURL})
+}
+
+// chatTokenCreate 签发会话令牌。要先验证身份；令牌本体只在这一次响应里出现。
+func (s *Server) chatTokenCreate(w http.ResponseWriter, r *http.Request) {
+	if !ownerOnly(w, r) || !s.requireVerified(w, r) {
+		return
+	}
+	var in struct {
+		Name string `json:"name"`
+		Days int    `json:"days"`
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	token, t, err := s.Auth.CreateChatToken(sessionOf(r).User.ID, in.Name, in.Days)
+	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	detail := map[string]any{"id": t.ID, "name": t.Name, "days": in.Days}
+	if err := s.auditErr(r, audit.Entry{Type: "chatlink.token.created", Message: "签发会话令牌 " + t.Name, Detail: detail}); err != nil {
+		// 写不进审计就不留这个令牌。
+		s.Auth.RevokeChatToken(t.ID)
+		writeErr(w, 500, "写审计失败，没有签发")
+		return
+	}
+	writeJSON(w, 200, map[string]any{"token": token, "info": t, "url": s.PublicURL})
+}
+
+func (s *Server) chatTokenRevoke(w http.ResponseWriter, r *http.Request) {
+	if !ownerOnly(w, r) {
+		return
+	}
+	t, err := s.Auth.RevokeChatToken(r.PathValue("id"))
+	if errors.Is(err, sql.ErrNoRows) {
+		writeErr(w, 404, "令牌不存在")
+		return
+	}
+	if err != nil {
+		writeErr(w, 500, "吊销失败")
+		return
+	}
+	s.audit(r, audit.Entry{Type: "chatlink.token.revoked", Message: "吊销会话令牌 " + t.Name, Detail: map[string]any{"id": t.ID}})
+	s.forgetAgentTiers(r, t.Name)
+	writeJSON(w, 200, map[string]any{"ok": true})
+}

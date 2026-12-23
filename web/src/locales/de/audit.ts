@@ -149,6 +149,9 @@ const dict: Record<string, string> = {
   "修改审批档位": "Genehmigungsstufe geändert",
   "删除面板的备份": "Panel-Sicherung gelöscht",
   "删除助手会话": "Assistenten-Chat gelöscht",
+  "从接入的应用发消息": "Nachricht aus einer angebundenen App",
+  "签发会话令牌": "Chat-Token ausgestellt",
+  "吊销会话令牌": "Chat-Token widerrufen",
 };
 
 export default dict;

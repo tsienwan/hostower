@@ -589,6 +589,15 @@ const dict: Record<string, string> = {
   "为接入 {a} 生成专用账号的密钥 {b}": "Generated the dedicated account key {b} for adding {a}",
   "地址 {a}，敏感度 {b}，等待接入": "Address {a}, sensitivity {b}, waiting to be added",
   "手动开始更新": "Update started manually",
+  "从接入的应用发消息：{a}": "Message from a connected app: {a}",
+  "签发会话令牌 {a}": "Issued chat token {a}",
+  "吊销会话令牌 {a}": "Revoked chat token {a}",
+  "会话令牌无效或已过期": "The chat token is invalid or has expired",
+  "没有这个助手": "No such assistant",
+  "没有这个助手，可能刚被移走，刷新一下再选": "No such assistant. It may have just been removed; refresh and choose again",
+  "读取助手失败": "Failed to read the assistants",
+  "写审计失败，没有发出": "Could not write the audit log, so nothing was sent",
+  "这条不是从这里发出的，请到 Hostower 的网页上停止": "This was not sent from here. Stop it on the Hostower web page",
 };
 
 export default dict;

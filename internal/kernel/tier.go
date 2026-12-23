@@ -341,9 +341,9 @@ func (k *Kernel) ForgetHostTier(ctx context.Context, by Actor, host string) (boo
 	return true, nil
 }
 
-// agentOf 是发起人对应的助手：只有 MCP 入口的 AI 才算助手，名称就是令牌名称（网关在核对令牌之后构造）。
+// agentOf 是发起人对应的助手：只有 MCP 入口和会话入口的 AI 才算，名称就是令牌名称（网关在核对令牌之后构造，两种令牌的名称不会重复）。
 func agentOf(a Actor) string {
-	if a.Kind == AI && a.Entry == "mcp" {
+	if a.Kind == AI && (a.Entry == "mcp" || a.Entry == "chatlink") {
 		return a.Name
 	}
 	return ""
@@ -368,7 +368,7 @@ func (k *Kernel) AgentTiers() map[string]TierSetting {
 }
 
 // SetAgentTiers 一次改若干项按助手的档位（批量修改写一条审计，列出每一项）。
-// 助手是不是有效的 MCP 令牌由网关核对；这里只核对名称、主机和档位。
+// 助手是不是有效的令牌由网关核对；这里只核对名称、主机和档位。
 func (k *Kernel) SetAgentTiers(ctx context.Context, by Actor, changes []AgentTierChange) error {
 	if err := k.checkTierActor(by); err != nil {
 		return err

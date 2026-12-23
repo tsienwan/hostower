@@ -160,6 +160,7 @@ const dict: Record<string, string> = {
   "卸载并删除数据和备份：应用实例 {a}（{b} 台主机）": "Désinstaller et supprimer données et sauvegardes : l’instance {a} ({b} hôtes)",
   "只有卸载时才能连备份一起删除": "Les sauvegardes ne peuvent être supprimées en même temps que lors d’une désinstallation",
   "这个应用没有备份": "Cette application n’a pas de sauvegarde",
+  "读取令牌失败": "Impossible de lire les jetons",
 };
 
 export default dict;
