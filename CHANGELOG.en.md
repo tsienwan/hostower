@@ -4,6 +4,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.35.1
+
+### Fixed
+
+- Tables and code in assistants' replies no longer look cut off: long content wraps, while short values such as host names and numbers stay on one line. When a table has too many columns to fit, its right edge fades to show you can scroll. Markdown tables in the file preview behave the same way.
+
 ## v0.35.0
 
 ### Added
