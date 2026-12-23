@@ -6,7 +6,7 @@ title: DeepSeek Harness
 category: AI 工具
 icon: bot
 summary: DeepSeek 官方的命令行编程助手框架（dsh）。
-description: 上游还是预览版。装进登录账号自己的目录（~/.hostower/npm），不用 sudo；需要 Node.js 24.9 以上，系统里没有时自动装一份校验过的 Node.js。
+description: 上游还是预览版。装进登录账号自己的目录（~/.hostower/npm），不用 sudo；需要 Node.js 24.22.3 以上（24.x）或 26.13.1 以上，系统里没有时自动装一份校验过的 Node.js。
 preview: true
 type: npm
 npm:
