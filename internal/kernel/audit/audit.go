@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"strconv"
 	"strings"
 	"sync"
@@ -134,7 +135,11 @@ func (l *Log) After(ctx context.Context, after int64, limit int) ([]Record, erro
 	if limit <= 0 || limit > 500 {
 		limit = 100
 	}
-	rows, err := l.db.QueryContext(ctx, "SELECT seq, ts, version, prev_hash, hash, body FROM audit WHERE seq > ? ORDER BY seq LIMIT ?", after, limit)
+	return readAfter(ctx, l.db, after, limit)
+}
+
+func readAfter(ctx context.Context, db *sql.DB, after int64, limit int) ([]Record, error) {
+	rows, err := db.QueryContext(ctx, "SELECT seq, ts, version, prev_hash, hash, body FROM audit WHERE seq > ? ORDER BY seq LIMIT ?", after, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -201,14 +206,8 @@ type Filter struct {
 	Offset     int
 }
 
-// Page 按条件查询一页，最新的在前；同时返回符合条件的总数。
-func (l *Log) Page(ctx context.Context, f Filter) ([]Record, int, error) {
-	if f.Limit <= 0 || f.Limit > 200 {
-		f.Limit = 20
-	}
-	if f.Offset < 0 {
-		f.Offset = 0
-	}
+// where 把条件写成 SQL。取类型、是否被拒、工具名的三个表达式和 audit_kind 索引（store 的迁移）里的写法一字不差，改一处要两处一起改，否则索引用不上。
+func (f Filter) where() (string, []any) {
 	where, args := "1=1", []any{}
 	if !f.All {
 		marks := strings.TrimSuffix(strings.Repeat("?,", len(Routine)), ",")
@@ -235,6 +234,18 @@ func (l *Log) Page(ctx context.Context, f Filter) ([]Record, int, error) {
 		}
 		where += " AND (" + cond + ")"
 	}
+	return where, args
+}
+
+// Page 按条件查询一页，最新的在前；同时返回符合条件的总数。
+func (l *Log) Page(ctx context.Context, f Filter) ([]Record, int, error) {
+	if f.Limit <= 0 || f.Limit > 200 {
+		f.Limit = 20
+	}
+	if f.Offset < 0 {
+		f.Offset = 0
+	}
+	where, args := f.where()
 	var total int
 	if err := l.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM audit WHERE "+where, args...).Scan(&total); err != nil {
 		return nil, 0, err
@@ -269,47 +280,62 @@ type VerifyResult struct {
 	Message  string `json:"message,omitempty"`
 }
 
+// verifyBatch 是校验时一次读多少条。数据库只有一个连接，一口气读完几万条的话，这期间别的接口都要等着；分批读，每批之间让出来。
+const verifyBatch = 500
+
 // Verify 校验数据库里的哈希链：没有归档过就从第一条开始，归档过就从最新的检查点接着算。
 // 可以离线对着数据库文件跑；归档文件用 VerifyArchives 校验。
 func Verify(ctx context.Context, db *sql.DB) (VerifyResult, error) {
-	res := VerifyResult{OK: true, Head: Genesis}
-	prev := Genesis
-	var want int64 = 1
-	if cp, ok, err := lastCheckpoint(ctx, db); err != nil {
-		return res, err
-	} else if ok {
-		prev, want, res.Archived, res.Head = cp.Hash, cp.Upto+1, cp.Upto, cp.Hash
-	}
-	rows, err := db.QueryContext(ctx, "SELECT seq, ts, version, prev_hash, hash, body FROM audit ORDER BY seq ASC")
-	if err != nil {
-		return VerifyResult{}, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var r Record
-		var body string
-		if err := rows.Scan(&r.Seq, &r.TS, &r.Version, &r.PrevHash, &r.Hash, &body); err != nil {
+	for {
+		cp, _, err := lastCheckpoint(ctx, db)
+		if err != nil {
+			return VerifyResult{}, err
+		}
+		res, err := verifyFrom(ctx, db, cp)
+		if err != nil || res.OK {
 			return res, err
 		}
-		fail := func(msg string) (VerifyResult, error) {
-			res.OK, res.BrokenAt, res.Message = false, r.Seq, msg
+		// 对不上也可能是读到一半时刚好归档，后面的一段已经从库里删掉了：检查点往后挪了就从新的检查点重新算，没挪才是真的断了。
+		if now, _, err := lastCheckpoint(ctx, db); err != nil || now.Upto == cp.Upto {
+			return res, err
+		}
+	}
+}
+
+// verifyFrom 从检查点 cp 后面开始算到最后一条；没有归档过时 cp 是空的，从第一条开始。
+func verifyFrom(ctx context.Context, db *sql.DB, cp Checkpoint) (VerifyResult, error) {
+	res := VerifyResult{OK: true, Head: Genesis, Archived: cp.Upto}
+	if cp.Upto > 0 {
+		res.Head = cp.Hash
+	}
+	prev, want := res.Head, cp.Upto+1
+	for at := int64(math.MinInt64); ; { // 不从 cp.Upto 开始读：检查点之前不该还有记录，有就是被动过
+		list, err := readAfter(ctx, db, at, verifyBatch)
+		if err != nil {
+			return res, err
+		}
+		for _, r := range list {
+			switch {
+			case r.Seq != want:
+				res.Message = fmt.Sprintf("序号不连续：期望 %d，实际 %d（有记录被删除）", want, r.Seq)
+			case r.PrevHash != prev:
+				res.Message = "prev_hash 与上一条记录的哈希不一致"
+			case chainHash(prev, r.Seq, r.TS, r.Version, r.Body) != r.Hash:
+				res.Message = "记录内容与哈希不一致（内容被改动）"
+			}
+			if res.Message != "" {
+				res.OK, res.BrokenAt = false, r.Seq
+				return res, nil
+			}
+			prev, at = r.Hash, r.Seq
+			want++
+			res.Count++
+		}
+		if len(list) < verifyBatch {
+			res.Head = prev
 			return res, nil
 		}
-		if r.Seq != want {
-			return fail(fmt.Sprintf("序号不连续：期望 %d，实际 %d（有记录被删除）", want, r.Seq))
-		}
-		if r.PrevHash != prev {
-			return fail("prev_hash 与上一条记录的哈希不一致")
-		}
-		if chainHash(prev, r.Seq, r.TS, r.Version, []byte(body)) != r.Hash {
-			return fail("记录内容与哈希不一致（内容被改动）")
-		}
-		prev = r.Hash
-		want++
-		res.Count++
 	}
-	res.Head = prev
-	return res, rows.Err()
 }
 
 // bytesReader 让 gzip 从内存里的字节读。

@@ -521,6 +521,11 @@ CREATE TABLE chat_groups (
 	PRIMARY KEY (user, members)
 ) WITHOUT ROWID;
 `,
+	// v43：审计页要数出“关键操作”有多少条，记录多了以后不能每次都把每条的内容读出来解析。
+	// 三个表达式和 audit.Filter 拼查询条件时写的一字不差，否则用不上。索引不改记录，哈希链和触发器都不变。
+	`
+CREATE INDEX audit_kind ON audit (json_extract(body, '$.type'), json_extract(body, '$.detail.denied'), json_extract(body, '$.detail.tool'));
+`,
 }
 
 // SchemaVersion 是当前代码认识的结构版本。
