@@ -39,6 +39,7 @@ function fate(t: T, m: MigrateMount, chosen: Set<string>, missing: string[]): { 
   switch (m.class) {
     case "item": return chosen.has(m.item ?? "") ? { text: t("迁移"), tone: "ok" } : { text: t("不迁移（没有勾选）"), tone: "warn" };
     case "host": return { text: missing.includes(m.source) ? t("主机上的目录，不迁移；新主机上还没有这个路径") : t("主机上的目录，不迁移"), tone: "warn" };
+    case "shared": return { text: t("别的应用的数据卷，不迁移"), tone: "neutral" };
     case "anon": return { text: t("匿名数据卷，不迁移"), tone: "warn" };
     case "system": return { text: t("系统路径，不用迁移"), tone: "neutral" };
   }

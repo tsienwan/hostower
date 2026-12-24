@@ -80,6 +80,34 @@ func TestParseMigrateSource(t *testing.T) {
 	}
 }
 
+// compose 里写成 external 的数据卷是别的应用的：不算这个应用的数据，备份、恢复和迁移都不能碰它。
+func TestExternalVolumeIsNotOurs(t *testing.T) {
+	out, err := os.ReadFile("testdata/migrate-source.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := strings.Replace(string(out), "  data: {}\n", "  data: {}\n  other: {name: lumibox_data, external: true}\n  plain: {external: true}\n", 1)
+	raw = strings.Replace(raw, "== mounts\n", "== mounts\n/demo-app-1|volume|lumibox_data|/var/lib/docker/volumes/lumibox_data/_data|/data/offline\n/demo-app-1|volume|plain|/var/lib/docker/volumes/plain/_data|/plain\n", 1)
+	src, err := ParseMigrateSource("demo", raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	shared := 0
+	for _, m := range src.Mounts {
+		if m.Class == "shared" {
+			shared++
+		}
+	}
+	if shared != 2 {
+		t.Errorf("应认出两个别的应用的数据卷：%+v", src.Mounts)
+	}
+	for _, it := range src.Items {
+		if it.Name == "lumibox_data" || it.Name == "plain" {
+			t.Errorf("别的应用的数据卷不能算成可以备份、迁移的数据：%+v", it)
+		}
+	}
+}
+
 func TestParseMigrateTarget(t *testing.T) {
 	out, err := os.ReadFile("testdata/migrate-target.txt")
 	if err != nil {

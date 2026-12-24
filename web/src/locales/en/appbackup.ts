@@ -14,6 +14,7 @@ const dict: Record<string, string> = {
   "这个应用没有数据卷，应用目录里也没有别的文件，没有要备份的东西。": "This app has no volumes and no other files in its folder, so there is nothing to back up.",
   "这些不会备份：": "These are not backed up:",
   "（挂进容器的主机目录）": "(host folder mounted into the container)",
+  "（别的应用的数据卷，到那个应用里备份）": "(belongs to another app; back it up there)",
   "{n} 个匿名数据卷": "{n} anonymous volumes",
   "（名字里有特殊字符）": "(special characters in the name)",
   "打包时暂停应用": "Pause the app while packing",

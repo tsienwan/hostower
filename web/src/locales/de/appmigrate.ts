@@ -33,6 +33,7 @@ const dict: Record<string, string> = {
   "不迁移（没有勾选）": "Wird nicht migriert (nicht ausgewählt)",
   "主机上的目录，不迁移；新主机上还没有这个路径": "Verzeichnis auf dem Host, wird nicht migriert; diesen Pfad gibt es auf dem neuen Host noch nicht",
   "主机上的目录，不迁移": "Verzeichnis auf dem Host, wird nicht migriert",
+  "别的应用的数据卷，不迁移": "Volume einer anderen App, wird nicht migriert",
   "匿名数据卷，不迁移": "Anonymes Volume, wird nicht migriert",
   "系统路径，不用迁移": "Systempfad, muss nicht migriert werden",
   "没有要搬的内容": "Nichts zu übertragen",

@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 
+	"gopkg.in/yaml.v3"
+
 	"github.com/tsienwan/hostower/internal/snippet"
 )
 
@@ -74,6 +76,7 @@ type MigrateMount struct {
 	Source    string `json:"source"`
 	Dest      string `json:"dest"`
 	// Class 是这一项的去向：item（可以选择迁移，对应 Item 那一项数据）| host（主机上的路径，不迁移，要自己处理）|
+	// shared（别的应用的数据卷，这个应用只是借来挂一下，不归它管）|
 	// anon（匿名数据卷，不能自动迁移）| system（每台主机都有的系统路径）| other（临时文件系统之类，没有要搬的东西）。
 	Class string `json:"class"`
 	Item  string `json:"item,omitempty"`
@@ -248,6 +251,7 @@ func parseAppData(inst string, secs map[string][]string) (*MigrateSource, error)
 	}
 	// 挂载清单：数据卷和应用目录里的条目可以迁移；别的主机路径只提醒。
 	appDir := strings.TrimRight(first(secs["home"]), "/") + "/.hostower/apps/" + inst + "/"
+	external := externalVolumes(src.Compose)
 	added := map[string]bool{}
 	var dests []string
 	for _, line := range secs["mounts"] {
@@ -260,6 +264,8 @@ func parseAppData(inst string, secs map[string][]string) (*MigrateSource, error)
 		switch {
 		case mt.Type == "volume" && anonVolumeRe.MatchString(f[2]):
 			mt.Class, mt.Source = "anon", f[2][:12]
+		case mt.Type == "volume" && external[f[2]]:
+			mt.Class, mt.Source = "shared", f[2]
 		case mt.Type == "volume" && volumeNameRe.MatchString(f[2]):
 			mt.Class, mt.Item, mt.Source = "item", "volume:"+f[2], f[2]
 			if !added[mt.Item] {
@@ -316,6 +322,31 @@ func parseAppData(inst string, secs map[string][]string) (*MigrateSource, error)
 		}
 	}
 	return src, nil
+}
+
+// externalVolumes 找出 compose 里写成 external 的数据卷：它们是别的应用的，这个应用只是借来挂一下。
+// 不能算成这个应用的数据：不然备份会连别的应用的数据库、密钥一起带走，恢复和迁移会先清空那个卷。
+func externalVolumes(compose string) map[string]bool {
+	var doc struct {
+		Volumes map[string]struct {
+			Name     string `yaml:"name"`
+			External bool   `yaml:"external"`
+		} `yaml:"volumes"`
+	}
+	if yaml.Unmarshal([]byte(compose), &doc) != nil {
+		return nil
+	}
+	out := map[string]bool{}
+	for key, v := range doc.Volumes {
+		if !v.External {
+			continue
+		}
+		if v.Name == "" {
+			v.Name = key
+		}
+		out[v.Name] = true
+	}
+	return out
 }
 
 var anonVolumeRe = regexp.MustCompile(`^[0-9a-f]{64}$`)

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/tsienwan/hostower/internal/apps"
@@ -43,8 +44,9 @@ type appBackupView struct {
 	App     string             `json:"app"`
 	Version string             `json:"version"`
 	Items   []apps.MigrateItem `json:"items"`
-	// HostMounts、Anon、Skipped 是不会备份的东西：挂进容器的主机路径、匿名数据卷的个数、名字不规范的条目。
+	// HostMounts、Shared、Anon、Skipped 是不会备份的东西：挂进容器的主机路径、别的应用的数据卷、匿名数据卷的个数、名字不规范的条目。
 	HostMounts []string         `json:"hostMounts"`
+	Shared     []string         `json:"shared"`
 	Anon       int              `json:"anon"`
 	Skipped    []string         `json:"skipped"`
 	Backups    []apps.AppBackup `json:"backups"`
@@ -130,10 +132,12 @@ func (s *Server) doAppBackup(ctx context.Context, a kernel.Actor, in appBackupBo
 	switch in.Mode {
 	case "check":
 		view := appBackupView{App: inst.App, Version: inst.Version, Items: st.Data.Items, HostMounts: st.Data.HostMounts, Skipped: append([]string{}, st.Data.Skipped...),
-			Backups: st.Backups, FreeKB: st.FreeKB, Schedule: s.backupScheduleOf(in.Host, in.Instance)}
+			Shared: []string{}, Backups: st.Backups, FreeKB: st.FreeKB, Schedule: s.backupScheduleOf(in.Host, in.Instance)}
 		for _, m := range st.Data.Mounts {
 			if m.Class == "anon" {
 				view.Anon++
+			} else if m.Class == "shared" && !slices.Contains(view.Shared, m.Source) {
+				view.Shared = append(view.Shared, m.Source)
 			}
 		}
 		return map[string]any{"check": view}, nil

@@ -14,6 +14,7 @@ const dict: Record<string, string> = {
   "这个应用没有数据卷，应用目录里也没有别的文件，没有要备份的东西。": "Cette application n'a ni volume ni autre fichier dans son dossier : rien à sauvegarder.",
   "这些不会备份：": "Ces éléments ne sont pas sauvegardés :",
   "（挂进容器的主机目录）": "(dossier de l'hôte monté dans le conteneur)",
+  "（别的应用的数据卷，到那个应用里备份）": "(volume d'une autre application ; à sauvegarder depuis celle-ci)",
   "{n} 个匿名数据卷": "{n} volumes anonymes",
   "（名字里有特殊字符）": "(caractères spéciaux dans le nom)",
   "打包时暂停应用": "Mettre l'application en pause pendant la copie",

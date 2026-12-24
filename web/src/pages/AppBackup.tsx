@@ -159,11 +159,12 @@ export function AppBackupDialog({ host, instance, title, copies, onClose }: { ho
               })}
             </div>
           )}
-          {(check.hostMounts.length > 0 || check.anon > 0 || check.skipped.length > 0) && (
+          {(check.hostMounts.length > 0 || check.shared.length > 0 || check.anon > 0 || check.skipped.length > 0) && (
             <div className="note warn"><TriangleAlert /><div>
               <b>{t("这些不会备份：")}</b>
               <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>
                 {check.hostMounts.map((p) => <li key={p}><span className="mono" style={{ overflowWrap: "anywhere" }}>{p}</span>{" "}{t("（挂进容器的主机目录）")}</li>)}
+                {check.shared.map((p) => <li key={p}><span className="mono" style={{ overflowWrap: "anywhere" }}>{p}</span>{" "}{t("（别的应用的数据卷，到那个应用里备份）")}</li>)}
                 {check.anon > 0 && <li>{t("{n} 个匿名数据卷", { n: check.anon })}</li>}
                 {check.skipped.map((p) => <li key={p}><span className="mono" style={{ overflowWrap: "anywhere" }}>{p}</span>{" "}{t("（名字里有特殊字符）")}</li>)}
               </ul>

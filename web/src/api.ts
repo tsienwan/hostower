@@ -863,7 +863,7 @@ export interface AppBackupBrief { at?: string; scheduled?: boolean; problem?: "f
 /** 所有者给实例设的面板地址（和服务端的 apps.PanelSetting 对应）：直接访问时覆盖端口、路径；完整地址；经由 SSH 隧道。 */
 export interface AppPanel { mode: "direct" | "url" | "ssh"; url?: string; port?: string; path?: string; localPort?: string }
 /** 应用迁移：检查结果里旧主机上一个容器实际挂载的一项，以及它的去向。 */
-export interface MigrateMount { container: string; type: string; source: string; dest: string; class: "item" | "host" | "anon" | "system" | "other"; item?: string }
+export interface MigrateMount { container: string; type: string; source: string; dest: string; class: "item" | "host" | "shared" | "anon" | "system" | "other"; item?: string }
 export interface MigrateItem { kind: "volume" | "path"; name: string; size?: string }
 export interface AppMigrateCheck {
   app: string; version: string; addr: string; needKB: number;
@@ -882,7 +882,7 @@ export interface AppBackupBody {
 /** 主机上的一份备份；before 表示它是恢复之前自动另存的。 */
 export interface AppBackupItem { name: string; path: string; at: string; bytes: number; before?: boolean; items: string[]; version?: string }
 export interface AppBackupCheck {
-  app: string; version: string; items: MigrateItem[]; hostMounts: string[]; anon: number; skipped: string[]; backups: AppBackupItem[]; freeKB: number;
+  app: string; version: string; items: MigrateItem[]; hostMounts: string[]; shared: string[]; anon: number; skipped: string[]; backups: AppBackupItem[]; freeKB: number;
   schedule?: ScheduleView & { spec: { items: string[]; keep: number; pause: boolean } };
 }
 /** 用另一台主机的域名公开一个应用：检查和预览的结果（和服务端的 exposeView 对应）。 */
