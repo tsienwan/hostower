@@ -88,6 +88,7 @@ const dict: Record<string, string> = {
   "挂载的宿主机路径用了变量，无法静态判定": "Un chemin d’hôte monté utilise une variable : jugement statique impossible",
   "把宿主机的敏感目录或 Docker 套接字挂进容器（等同 root）": "Monte un répertoire sensible de l’hôte ou le socket Docker dans le conteneur (équivaut à root)",
   "写进 compose 文件的内容有运行时展开，无法静态判定": "Le contenu écrit dans le fichier compose contient des expansions à l’exécution : jugement statique impossible",
+  "凭据 {a} 以反斜杠结尾，不能写进 compose 的 .env 文件": "L’identifiant {a} se termine par une barre oblique inverse et ne peut pas aller dans le fichier .env de compose",
   "凭据 {a} 含单引号，不能写进 compose 的 .env 文件": "L’identifiant {a} contient une apostrophe et ne peut pas aller dans le fichier .env de compose",
   "应用不存在": "Application introuvable",
   "请选择 1 到 {a} 台主机": "Choisissez de 1 à {a} hôtes",

@@ -104,6 +104,10 @@ func (k *Kernel) openInput(in *Input) (io.ReadCloser, error) {
 				if bytes.ContainsRune(raw, '\'') {
 					return nil, fmt.Errorf("凭据 %s 含单引号，不能写进 compose 的 .env 文件", e.Ref)
 				}
+				// 结尾的反斜杠会把收尾的单引号转义掉：compose 读不了，还会在报错里原样打出这个值。
+				if bytes.HasSuffix(raw, []byte(`\`)) {
+					return nil, fmt.Errorf("凭据 %s 以反斜杠结尾，不能写进 compose 的 .env 文件", e.Ref)
+				}
 				sb.WriteString(e.Env + "='" + string(raw) + "'\n")
 				continue
 			}

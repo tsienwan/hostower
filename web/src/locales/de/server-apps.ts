@@ -88,6 +88,7 @@ const dict: Record<string, string> = {
   "挂载的宿主机路径用了变量，无法静态判定": "Ein eingebundener Host-Pfad nutzt eine Variable und ist statisch nicht beurteilbar",
   "把宿主机的敏感目录或 Docker 套接字挂进容器（等同 root）": "Bindet ein sensibles Host-Verzeichnis oder den Docker-Socket in den Container ein (entspricht root)",
   "写进 compose 文件的内容有运行时展开，无法静态判定": "Der in die Compose-Datei geschriebene Inhalt enthält Laufzeit-Expansionen und ist statisch nicht beurteilbar",
+  "凭据 {a} 以反斜杠结尾，不能写进 compose 的 .env 文件": "Zugangsdaten {a} enden mit einem Backslash und passen nicht in die .env-Datei von Compose",
   "凭据 {a} 含单引号，不能写进 compose 的 .env 文件": "Zugangsdaten {a} enthalten ein einfaches Anführungszeichen und passen nicht in die .env-Datei von Compose",
   "应用不存在": "App nicht gefunden",
   "请选择 1 到 {a} 台主机": "1 bis {a} Hosts auswählen",

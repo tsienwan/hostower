@@ -88,6 +88,7 @@ const dict: Record<string, string> = {
   "挂载的宿主机路径用了变量，无法静态判定": "A mounted host path uses a variable and cannot be judged statically",
   "把宿主机的敏感目录或 Docker 套接字挂进容器（等同 root）": "Mounts a sensitive host directory or the Docker socket into the container (equivalent to root)",
   "写进 compose 文件的内容有运行时展开，无法静态判定": "The content written to the compose file has runtime expansions and cannot be judged statically",
+  "凭据 {a} 以反斜杠结尾，不能写进 compose 的 .env 文件": "Credential {a} ends with a backslash and cannot be written to the compose .env file",
   "凭据 {a} 含单引号，不能写进 compose 的 .env 文件": "Credential {a} contains a single quote and cannot be written to the compose .env file",
   "应用不存在": "App not found",
   "请选择 1 到 {a} 台主机": "Choose 1 to {a} hosts",

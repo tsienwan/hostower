@@ -401,3 +401,36 @@ func TestPlanTierPolicy(t *testing.T) {
 		t.Fatalf("两台主机都放开后应按策略放行：%s %+v", r.State, r.Approvals)
 	}
 }
+
+// 写进 compose 的 .env 的密钥用单引号包着：含单引号、以反斜杠结尾的都会让 compose 读不了，后一种还会把密钥打进报错里。
+// 执行之前就要拒绝，说清楚原因，而且不带出密钥本身。
+func TestDotenvUnsafeSecret(t *testing.T) {
+	for val, want := range map[string]string{`s3cret'x`: "含单引号", `s3cret\`: "以反斜杠结尾", `s3c\ret`: ""} {
+		dir := t.TempDir()
+		db, err := store.Open(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { db.Close() })
+		inv, _ := inventory.Parse([]byte(testInventory))
+		k, err := kernel.New(kernel.Config{DataDir: dir, Secret: func(string) ([]byte, error) { return []byte(val), nil }},
+			db, risk.New(), audit.Open(db, nil), executor.Registry{"sim": executor.NewSim()}, inv)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx := context.Background()
+		r, err := k.SubmitPlan(ctx, owner, kernel.PlanSpec{Steps: []kernel.PlanStep{
+			{Host: "web-2", Command: "mkdir -p /tmp/s && cat > /tmp/s/env", Input: &kernel.Input{Kind: "dotenv", Env: []kernel.EnvRef{{Env: "TOKEN", Ref: "app/x"}}}},
+		}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := k.Approve(ctx, r.ID, owner, kernel.Proof{Digest: r.Digest, Reauthed: true, Typed: r.Confirm}); err != nil {
+			t.Fatal(err)
+		}
+		tg := wait(t, k, r.ID).Targets[0]
+		if said := tg.Error + tg.Output; (want == "") != (tg.ExitCode != nil && *tg.ExitCode == 0) || !strings.Contains(said, want) || strings.Contains(said, "s3c") {
+			t.Errorf("密钥是 %q：%+v", val, tg)
+		}
+	}
+}
