@@ -385,9 +385,9 @@ Ja. Klicken Sie unter **Assistenten → Team** auf **Neuer Bot**: Geben Sie ihm 
 - Ändern Sie die Einstellungen dieses Hermes im Panel, ziehen seine Bots mit. Wechseln Sie das Modell von Hermes in einem Terminal, übernehmen Bots ohne eigenes Modell es erst, wenn Sie ihre Einstellungen öffnen und noch einmal speichern.
 - Hier erscheinen nur Bots, die im Panel angelegt wurden. Profile, die Sie selbst mit `hermes profile` erstellt haben, werden nicht aufgeführt und nicht verändert.
 
-### Kann automatisch ein anderes Modell einspringen, wenn eines gedrosselt oder das Kontingent leer ist?
+### Kann automatisch ein anderes Modell einspringen, wenn eines gedrosselt oder das Kontingent aufgebraucht ist?
 
-Bei Hermes Agent ja. Geben Sie ihm einige Ersatzmodelle (höchstens 3). Ist das Standardmodell gedrosselt, das Kontingent leer, gestört, nicht erreichbar, abgemeldet oder gibt es das Modell nicht mehr, wechselt Hermes von selbst zum nächsten in der Liste; die nächste Nachricht versucht zuerst wieder das Standardmodell.
+Bei Hermes Agent ja. Geben Sie ihm einige Ersatzmodelle (höchstens 3). Ist das Standardmodell gedrosselt, gestört, nicht erreichbar oder abgemeldet, ist das Kontingent aufgebraucht oder gibt es das Modell nicht mehr, wechselt Hermes von selbst zum nächsten Modell in der Liste; die nächste Nachricht versucht zuerst wieder das Standardmodell.
 
 - Für Hermes selbst: Öffnen Sie unter **Apps → Installiert** in der Zeile **Weitere Aktionen → API-Schlüssel und Modell einstellen**, wählen Sie unter **Ersatzmodelle** aus und bringen Sie sie in die gewünschte Reihenfolge. Bots ohne eigene Auswahl ändern sich mit.
 - Für einen einzelnen Bot: Öffnen Sie seine Einstellungen (beim Anlegen geht es auch). Unter **Ersatzmodelle** gibt es drei Möglichkeiten: Wie Hermes, Selbst wählen, Keine. Jeder Bot hat seine eigenen; sie beeinflussen einander nicht.

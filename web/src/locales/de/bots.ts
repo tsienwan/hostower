@@ -151,7 +151,7 @@ const dict: Record<string, string> = {
   "去应用里设": "In Apps festlegen",
   "它现在还没有这几个，保存以后就和 Hermes 一样。": "Dieser Bot hat sie noch nicht. Nach dem Speichern ist er wie Hermes.",
   "默认模型用不了时直接报错，不换别的。": "Fällt das Standardmodell aus, erscheint der Fehler. Ein anderes Modell wird nicht versucht.",
-  "默认模型限流、额度用完、出错或连不上时，按顺序换下一个；下一条消息再先试默认的。": "Ist das Standardmodell gedrosselt, das Kontingent leer, gestört oder nicht erreichbar, antwortet das nächste in der Liste. Die nächste Nachricht versucht zuerst wieder das Standardmodell.",
+  "默认模型限流、额度用完、出错或连不上时，按顺序换下一个；下一条消息再先试默认的。": "Ist das Standardmodell gedrosselt, gestört oder nicht erreichbar oder ist das Kontingent aufgebraucht, antwortet das nächste Modell in der Liste. Die nächste Nachricht versucht zuerst wieder das Standardmodell.",
   "没单独设过的智能体会一起换。": "Bots ohne eigene Auswahl ändern sich mit.",
   "{from} 限流或额度用完了，这条由备用模型 {model} 回答。": "{from} ist gedrosselt oder das Kontingent ist aufgebraucht. Geantwortet hat das Ersatzmodell {model}.",
   "{from} 那边出错或太忙，这条由备用模型 {model} 回答。": "{from} hatte einen Fehler oder war überlastet. Geantwortet hat das Ersatzmodell {model}.",

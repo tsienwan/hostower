@@ -141,7 +141,7 @@ const dict: Record<string, string> = {
   "自己选": "Choisir",
   "不用备用": "Aucun",
   "选一个备用模型": "Choisir un modèle de secours",
-  "再加一个": "Ajouter un autre",
+  "再加一个": "En ajouter un autre",
   "已经选了": "Déjà choisi",
   "它就是默认模型，轮到时会跳过。": "C’est déjà le modèle par défaut : il sera ignoré.",
   "这一家的登录过期了，重新登录以后才用得上。": "La connexion à ce fournisseur a expiré. Reconnectez-vous pour pouvoir l’utiliser.",
