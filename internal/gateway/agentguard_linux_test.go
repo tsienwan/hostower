@@ -16,7 +16,8 @@ import (
 )
 
 // 假的 docker 和 hermes，放在 PATH 最前面。docker exec 开的进程自成一个会话：主机上的 docker 被杀，它收不到信号，
-// 只会看到标准输入断开。hermes 按 MODE 决定怎么跑，跑命令时一条在自己的进程组里，一条另开会话。
+// 只会看到标准输入断开。hermes 按 MODE 决定怎么跑，跑命令时一条在自己的进程组里，一条另开会话；
+// 还有一条另开会话的脚本，等 hermes 一退出就换到下一条命令。
 var guardFakes = map[string]string{
 	"docker": `#!/bin/sh
 [ "$1" = inspect ] && { echo true; exit; }
@@ -32,6 +33,7 @@ if [ "$MODE" = args ]; then
 fi
 [ "$MODE" = stubborn ] && trap '' TERM
 sleep 300 & setsid sleep 300 &
+setsid sh -c "while kill -0 $$ 2>/dev/null; do sleep 0.1; done; sleep 300; :" &
 echo ready
 while :; do sleep 300; done
 `,
