@@ -130,14 +130,16 @@ h1, h2, h3, .brand-name, .stat-value, .metric-val { letter-spacing: -0.022em; }
 .flow-stat b { font-size: 30px; font-weight: 740; line-height: 1; letter-spacing: -0.03em; }
 .flow-stat b i { font-style: normal; font-size: 16px; font-weight: 600; color: var(--text-3); }
 .flow-stat span { font-size: 12.5px; color: var(--text-2); }
-.flow-live { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; color: var(--text-3); }
+.flow-live { display: inline-flex; align-items: center; gap: 8px; margin-right: auto; font-size: 12.5px; font-weight: 600; color: var(--text-3); }
 .flow-live i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 .flow-live.on { color: var(--primary); }
 .flow-live.on i { animation: pulse-ring 1.6s ease-out infinite; }
 @keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 60%, transparent); } 100% { box-shadow: 0 0 0 8px transparent; } }
-.flow-op { display: inline-flex; align-items: center; gap: 7px; max-width: 320px; padding: 5px 12px 5px 9px; border-radius: 999px; font-size: 12px; color: var(--text);
+/* 正在做的任务是一组：第一行放得下就在右边，放不下整组换到下一行靠左，不会一个在右上、一个在左下 */
+.flow-ops { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; min-width: 0; max-width: 100%; }
+.flow-op { display: inline-flex; align-items: center; gap: 7px; min-width: 0; max-width: min(400px, 100%); padding: 5px 12px 5px 9px; border-radius: 14px; font-size: 12px; line-height: 1.45; color: var(--text);
   text-decoration: none; background: color-mix(in srgb, var(--primary) 10%, transparent); border: 1px solid color-mix(in srgb, var(--primary) 25%, transparent); }
-.flow-op span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.flow-op span { min-width: 0; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .flow-op i { flex: none; }
 
 .flow-stage { position: relative; display: grid; grid-template-columns: 96px 204px minmax(250px, 600px); justify-content: center; column-gap: clamp(28px, 4vw, 130px); align-items: center; }

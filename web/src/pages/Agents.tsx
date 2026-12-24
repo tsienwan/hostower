@@ -223,10 +223,13 @@ function CrewFlow({ crews, unsure }: { crews: Record<string, HostCrew>; unsure: 
         <div className="flow-stat"><b className="num">{total || (unsure.length ? "…" : 0)}</b><span>{t("个助手")}</span></div>
         <div className="flow-stat"><b className="num">{crewed || (unsure.length ? "…" : 0)}<i>/{hosts.length}</i></b><span>{t("台主机上有助手")}</span></div>
         <div className={"flow-live" + (busy ? " on" : "")}><i />{busy ? t("{n} 个操作进行中", { n: running.length }) : unsure.length > 0 ? <span className="shimmer">{t("正在查看各台主机上的助手…")}</span> : t("没有进行中的操作")}</div>
-        <span className="grow" />
-        {running.slice(0, 2).map((r) => (
-          <Link key={r.id} className="flow-op" to={`/requests/${r.id}`}><i className={"lg-packet " + flowKind(r)} /><span>{ts(r.intent)}</span></Link>
-        ))}
+        {busy && (
+          <div className="flow-ops">
+            {running.slice(0, 2).map((r) => (
+              <Link key={r.id} className="flow-op" to={`/requests/${r.id}`}><i className={"lg-packet " + flowKind(r)} /><span>{ts(r.intent)}</span></Link>
+            ))}
+          </div>
+        )}
       </div>
       <div className="flow-stage" ref={wrap}>
         <svg className="flow-wires" aria-hidden="true">
