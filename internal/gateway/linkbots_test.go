@@ -422,6 +422,38 @@ func TestChatLinkEditOdd(t *testing.T) {
 	}
 }
 
+// 修改没写成，接着又没删掉（批准了、命令失败）：没写成的还是没写成，从应用里原样再存一次也要做。
+func TestChatLinkEditAfterDelete(t *testing.T) {
+	s, tok := linkEditSetup(t)
+	readCaps(t, s)
+	_, b, out := linkEditCall(t, s, tok, "PUT", fields{"persona": "换一份"})
+	if b.Edit.Job == nil || b.Edit.Job.Wait == nil {
+		t.Fatal(out)
+	}
+	failIt(t, s, b.Edit.Job.Wait.ID, "hostower: 写入设定失败", "")
+	for range 2 { // 删两次都没删掉也一样
+		_, gone := botWeb(t, s, s.botDelete, "DELETE", "/web-2/news-aa11bb", "", true)
+		failIt(t, s, botRequest(t, s, gone).ID, "hostower: 没有删掉", "")
+	}
+	if c := newsCard(t, s); c.Persona != "换一份" || c.Job == nil || c.Job.Op != "delete" || c.Job.State != "failed" {
+		t.Fatalf("%q %+v", c.Persona, c.Job)
+	}
+	if _, b, out = linkEditCall(t, s, tok, "PUT", fields{"persona": "换一份"}); b.Edit.Job == nil || b.Edit.Job.Wait == nil {
+		t.Fatalf("该提交的没提交：%s", out)
+	}
+	approveIt(t, s, b.Edit.Job.Wait.ID)
+	if c := newsCard(t, s); c.Job != nil || c.Persona != "换一份" {
+		t.Errorf("%q %+v", c.Persona, c.Job)
+	}
+	// 本来好好的、只是没删掉：没什么要做的就不提交。
+	_, gone := botWeb(t, s, s.botDelete, "DELETE", "/web-2/news-aa11bb", "", true)
+	failIt(t, s, botRequest(t, s, gone).ID, "hostower: 没有删掉", "")
+	n := len(s.Kernel.List(100))
+	if code, _, out := linkEditCall(t, s, tok, "PUT", fields{"persona": "换一份"}); code != 200 || len(s.Kernel.List(100)) != n {
+		t.Errorf("不该提交：%d %s", code, out)
+	}
+}
+
 // failIt 把一个等批准的请求换成批准过、做到一半失败的。output 是它的输出，why 是连不上主机这类没有输出的原因。
 func failIt(t *testing.T, s *Server, id, output, why string) {
 	t.Helper()

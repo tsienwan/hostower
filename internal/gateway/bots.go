@@ -91,9 +91,16 @@ type botWant struct {
 }
 
 // behind 看卡片上的内容是不是还没写进 Hermes：上次做到一半，或者网页上改的没有批准。这时原样再存一次也要做。
-func (c *agentCard) behind() bool {
-	j := c.Job
-	return j != nil && j.Op == "update" && (j.Want == nil || j.Want.Behind)
+func (c *agentCard) behind() bool { return c.Job.behind() }
+
+func (j *botJob) behind() bool {
+	if j == nil {
+		return false
+	}
+	if j.Op == "delete" { // 没删掉的，看删之前那一次
+		return j.Was.behind()
+	}
+	return j.Op == "update" && (j.Want == nil || j.Want.Behind)
 }
 
 // put 把要改成的样子写到卡片上；没有时不动。时间也换新，开着编辑页的浏览器才会跟着换成新的。
