@@ -10,8 +10,10 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -679,6 +681,38 @@ func TestChatLinkEditLimits(t *testing.T) {
 	n, m := len(s.Kernel.List(100)), auditCount(t, s, "agents.bot")
 	if code := put("四"); code != 403 || len(s.Kernel.List(100)) != n || auditCount(t, s, "agents.bot") != m || newsCard(t, s).Name != "二" {
 		t.Fatalf("被主机敏感度抬到 L2 的不能提交：%d", code)
+	}
+}
+
+// 同时来的改动只有一个算数，网页上的也算在内；没建成的重来也一样。
+func TestChatLinkEditRace(t *testing.T) {
+	s, tok := linkEditSetup(t)
+	w := link(s, tok, "POST", "/chatlink/v1/bots", fields{"host": "web-2", "name": "自己建的", "face": "ball.teal"})
+	var made struct{ Bot linkBot }
+	json.Unmarshal(w.Body.Bytes(), &made)
+	denyIt(t, s, made.Bot.Wait.ID)
+	for name, send := range map[string]func(i int) int{
+		"修改": func(i int) int {
+			if i%2 == 0 {
+				code, _ := botWeb(t, s, s.botUpdate, "PUT", "/web-2/news-aa11bb", `{"name":"网页上改的","face":"cat.sky"}`, true)
+				return code
+			}
+			return link(s, tok, "PUT", linkBotPath, fields{"name": "应用里改的"}).Code
+		},
+		"重建": func(int) int {
+			return link(s, tok, "POST", "/chatlink/v1/bots", fields{"host": "web-2", "name": "自己建的", "face": "ball.teal", "retry": made.Bot.Profile}).Code
+		},
+	} {
+		n, codes := len(s.Kernel.List(100)), make([]int, 8)
+		var wg sync.WaitGroup
+		for i := range codes {
+			wg.Go(func() { codes[i] = send(i) })
+		}
+		wg.Wait()
+		slices.Sort(codes)
+		if len(s.Kernel.List(100)) != n+1 || codes[0] != 200 || codes[1] != 409 {
+			t.Errorf("同时%s：%v，提交了 %d 个", name, codes, len(s.Kernel.List(100))-n)
+		}
 	}
 }
 

@@ -194,6 +194,9 @@ func (s *Server) linkBotCreate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "这台主机上没有容器版的 Hermes")
 		return
 	}
+	// 上面可能要到主机上查，查完才拿锁。同时来的几次重建、网页上正在接着建的，只能有一个算数。
+	s.crewMu.Lock()
+	defer s.crewMu.Unlock()
 	c := &agentCard{Host: in.Host, Kind: "hermes", Role: "general", Container: list[i].peer.Container}
 	if in.Retry != "" {
 		if c = s.linkOwnBot(in.Host, in.Retry, a); c == nil {
