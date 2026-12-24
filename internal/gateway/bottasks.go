@@ -212,10 +212,15 @@ func (s *Server) botTaskSave(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	// 要做的事没变就沿用原来的命令：只改名单、停用启用时不用重新批准。
+	// 要做的事没变就沿用原来的命令：只改名单、停用启用时不用重新批准。命令里的队友名单是存的时候写死的：
+	// 名单里有人后来当上了主 Agent，就不能再沿用（见 teamNote），除非是停用它。
+	lead := s.crewMainNow()
+	stale := func(cmd string) bool {
+		return in.Enabled && lead != nil && lead.Profile != "" && lead.Profile != c.Profile && strings.Contains(cmd, "（编号 "+lead.Profile+"）")
+	}
 	cmd := ""
 	for _, v := range s.Kernel.Schedules() {
-		if v.ID == id && old.task == in.Task {
+		if v.ID == id && old.task == in.Task && !stale(v.Command) {
 			cmd = v.Command
 		}
 	}

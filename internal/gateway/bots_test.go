@@ -612,6 +612,35 @@ func TestBotTasks(t *testing.T) {
 	if n := botTaskName(strings.Repeat("名", 40), strings.Repeat("做", 30)); len(n) > 120 || !strings.HasSuffix(n, "…："+strings.Repeat("做", 20)+"…") {
 		t.Fatalf("名字太长要截短：%d %s", len(n), n)
 	}
+	// 名单里的队友后来当上了主 Agent：停用照旧，要接着用就得换成没有它的名单，重新批准。
+	card.Job = nil
+	mate := agentCard{V: 1, Host: "web-1", Kind: "hermes", Container: "hermes-docker", Profile: "writer-cc22dd", Name: "写手", Role: "build", botCard: botCard{Ready: true, Face: "bloom.pink"}}
+	for _, x := range []agentCard{card, mate} {
+		b, _ = json.Marshal(x)
+		if _, err := s.DB.Exec(`INSERT OR REPLACE INTO agent_cards (host, kind, profile, body) VALUES ('web-1', 'hermes', ?, ?)`, x.Profile, string(b)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const inTeam = "（编号 writer-cc22dd）"
+	code, with := call(s.botTaskSave, "POST", "", body, fresh)
+	if code != 200 || !strings.Contains(with.Command, inTeam) {
+		t.Fatalf("名单里应该有它：%d %s", code, with.Command)
+	}
+	if err := s.writeCrewMain(crewMain{Name: "web-1.writer-cc22dd", Host: "web-1", Kind: "hermes", Profile: "writer-cc22dd"}, "owner"); err != nil {
+		t.Fatal(err)
+	}
+	if code, x := call(s.botTaskSave, "PUT", with.ID, strings.Replace(body, "true", "false", 1), stale); code != 200 || x.Command != with.Command {
+		t.Fatalf("停用不用重新批准：%d", code)
+	}
+	if code, _ := call(s.botTaskSave, "PUT", with.ID, body, stale); code != 403 {
+		t.Fatalf("换名单要重新验证：%d", code)
+	}
+	if code, x := call(s.botTaskSave, "PUT", with.ID, body, fresh); code != 200 || strings.Contains(x.Command, inTeam) || x.Prior != "ok" {
+		t.Fatalf("名单里不该再有主 Agent：%d %s", code, x.Command)
+	}
+	if code, _ := call(s.deleteSchedule, "DELETE", with.ID, "", fresh); code != 200 {
+		t.Fatal("删除失败")
+	}
 	// 智能体没了：到点不运行，也不能手动跑。
 	s.DB.Exec(`DELETE FROM agent_cards WHERE profile = 'news-aa11bb'`)
 	if n := s.scheduleTick(context.Background(), at("08:59"), at("09:00")); n != 0 {
