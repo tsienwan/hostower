@@ -78,8 +78,15 @@ type linkEditJob struct {
 	Wait  *linkWait `json:"wait,omitempty"`
 }
 
-// linkAddrRe 认出没做成的原因里带着的网址：Hermes 的原话里可能有它的接口地址，不给对方。
-var linkAddrRe = regexp.MustCompile(`[A-Za-z][A-Za-z0-9+.-]*://[^\s"'，。）]+`)
+// linkHideRe 认出没做成的原因里不能给对方的：Hermes 的原话里可能有它的接口地址和 Key，连不上主机时的报错里有主机的地址。
+// 分不清是域名还是文件名的也去掉，完整的原话在网页上看。
+var linkHideRe = regexp.MustCompile(`[A-Za-z][A-Za-z0-9+.-]*://[^\s"'，。）]+` + // 网址
+	`|(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?|\[[0-9A-Fa-f.]*:[0-9A-Fa-f:.]*\](?::\d+)?` + // IP
+	`|(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}(?::\d+)?|\bhost='[^']*'` + // 域名
+	`|(?i:["'][a-z0-9_.-]*(?:key|token|secret|password)["']\s*:\s*["'][^"']*["']?)|\bsk-[\w-]+`) // JSON 里的 Key，和单独出现的
+
+// linkWhy 是没做成的原因给对方看的样子。
+func linkWhy(why string) string { return linkHideRe.ReplaceAllString(kernel.Redact(why), "…") }
 
 func (s *Server) linkEditOf(ctx context.Context, c *agentCard, a kernel.Actor) *linkEdit {
 	row := s.capsLoad(ctx, c.home())
@@ -92,7 +99,7 @@ func (s *Server) linkEditOf(ctx context.Context, c *agentCard, a kernel.Actor) *
 	if j := c.Job; j != nil && (j.Op == "update" || j.open()) {
 		e.Job = &linkEditJob{State: j.State}
 		if q, err := s.chatRequest(j.Request); err == nil && sentBy(q, a) {
-			e.Job.Error = linkAddrRe.ReplaceAllString(kernel.Redact(j.Error), "…")
+			e.Job.Error = linkWhy(j.Error)
 			if q.State == kernel.StatePending {
 				e.Job.Wait = &linkWait{q.ID, q.Level.String(), q.ExpiresAt}
 			}
@@ -107,7 +114,7 @@ func (s *Server) linkBotOf(ctx context.Context, c *agentCard, a kernel.Actor) li
 		b.Edit = s.linkEditOf(ctx, c, a)
 	}
 	if j := c.Job; j != nil && !c.Ready {
-		b.State, b.Error = j.State, j.Error
+		b.State, b.Error = j.State, linkWhy(j.Error)
 		if q, err := s.chatRequest(j.Request); err == nil && q.State == kernel.StatePending {
 			b.Wait = &linkWait{q.ID, q.Level.String(), q.ExpiresAt}
 		}

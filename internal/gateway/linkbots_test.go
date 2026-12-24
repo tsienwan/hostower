@@ -392,8 +392,31 @@ func TestChatLinkEditFailed(t *testing.T) {
 	if c.Name != "晚报" || c.Job.State != "failed" || c.Job.Want != nil {
 		t.Fatalf("可能做到一半，写上要改成的：%+v %+v", c, c.Job)
 	}
-	if _, b, out := linkEditCall(t, s, tok, "GET", nil); b.Edit.Job.State != "failed" || !strings.Contains(b.Edit.Job.Error, "写入模型设置失败") || strings.Contains(out, "example.com") || strings.Contains(out, "sk-secret") {
-		t.Fatalf("原因里不能有接口地址和 Key：%s", out)
+	// 新建没建成的也一样。
+	w := link(s, tok, "POST", "/chatlink/v1/bots", fields{"host": "web-2", "name": "自己建的", "face": "ball.teal"})
+	var made struct{ Bot linkBot }
+	json.Unmarshal(w.Body.Bytes(), &made)
+	failIt(t, s, made.Bot.Wait.ID, "", "dial tcp 192.0.2.11:22: i/o timeout")
+	if w = link(s, tok, "GET", "/chatlink/v1/bots/web-2/"+made.Bot.Profile, nil); !strings.Contains(w.Body.String(), `"error":"dial tcp …: i/o timeout"`) {
+		t.Errorf("原因里不能有主机的地址：%s", w.Body)
+	}
+	for why, want := range map[string]string{
+		c.Job.Error: "写入模型设置失败：POST … 不通",
+		"Hermes 没有建成智能体：Error: no space left":                                                 "Hermes 没有建成智能体：Error: no space left",
+		"改不了智能体的 .env":                                                                        "改不了智能体的 .env",
+		"dial tcp: lookup web-1.example.com on [2001:db8::53]:53: no such host":               "dial tcp: lookup … on …: no such host",
+		"x：HTTPConnectionPool(host='llm.internal', port=80): timed out":                       "x：HTTPConnectionPool(…, port=80): timed out",
+		`x：{"provider": "custom", "base_url": "http://192.0.2.9:11434/v1", "api_key": "abc"}`: `x：{"provider": "custom", "base_url": "…", …}`,
+		"x：invalid key sk-abcdefghijkl":                                                       "x：invalid key …",
+		`x：{"provider": "custom", "api_key": "被截断的`:                                           `x：{"provider": "custom", …`,
+	} {
+		c.Job.Error = why
+		if err := s.cardSave(*c); err != nil {
+			t.Fatal(err)
+		}
+		if _, b, _ := linkEditCall(t, s, tok, "GET", nil); b.Edit.Job.State != "failed" || b.Edit.Job.Error != want {
+			t.Errorf("原因里不能有地址和 Key：%q → %q", why, b.Edit.Job.Error)
+		}
 	}
 	c.Job.Request = "web"
 	if err := s.cardSave(*c); err != nil {
