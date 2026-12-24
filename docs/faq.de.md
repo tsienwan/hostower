@@ -385,6 +385,17 @@ Ja. Klicken Sie unter **Assistenten → Team** auf **Neuer Bot**: Geben Sie ihm 
 - Ändern Sie die Einstellungen dieses Hermes im Panel, ziehen seine Bots mit. Wechseln Sie das Modell von Hermes in einem Terminal, übernehmen Bots ohne eigenes Modell es erst, wenn Sie ihre Einstellungen öffnen und noch einmal speichern.
 - Hier erscheinen nur Bots, die im Panel angelegt wurden. Profile, die Sie selbst mit `hermes profile` erstellt haben, werden nicht aufgeführt und nicht verändert.
 
+### Kann automatisch ein anderes Modell einspringen, wenn eines gedrosselt oder das Kontingent leer ist?
+
+Bei Hermes Agent ja. Geben Sie ihm einige Ersatzmodelle (höchstens 3). Ist das Standardmodell gedrosselt, das Kontingent leer, gestört, nicht erreichbar, abgemeldet oder gibt es das Modell nicht mehr, wechselt Hermes von selbst zum nächsten in der Liste; die nächste Nachricht versucht zuerst wieder das Standardmodell.
+
+- Für Hermes selbst: Öffnen Sie unter **Apps → Installiert** in der Zeile **Weitere Aktionen → API-Schlüssel und Modell einstellen**, wählen Sie unter **Ersatzmodelle** aus und bringen Sie sie in die gewünschte Reihenfolge. Bots ohne eigene Auswahl ändern sich mit.
+- Für einen einzelnen Bot: Öffnen Sie seine Einstellungen (beim Anlegen geht es auch). Unter **Ersatzmodelle** gibt es drei Möglichkeiten: Wie Hermes, Selbst wählen, Keine. Jeder Bot hat seine eigenen; sie beeinflussen einander nicht.
+- Zur Wahl stehen nur Modelle, die dieses Hermes gerade nutzen kann, und nicht das Standardmodell selbst. Am besten nehmen Sie einen anderen Anbieter: Kommt der Ersatz vom selben Anbieter, fallen bei einer Störung dort womöglich beide aus. Die Seite weist darauf hin, verhindert es aber nicht.
+- Sie erfahren davon: Unter der Antwort steht, welches Ersatzmodell geantwortet hat und warum das gewählte nicht zum Zug kam (gedrosselt, Fehler, nicht erreichbar usw.; hat Hermes keinen Grund festgehalten, steht dort nur das Modell). Einen Fehler sehen Sie erst, wenn auch die Ersatzmodelle ausfallen.
+- Mit `hermes fallback add` im Terminal hinzugefügte Modelle werden erkannt: Lesen Sie die verfügbaren Modelle neu, dann erscheinen sie. Einträge, die Sie nicht anfassen, bleiben unverändert; Adresse, Schlüssel und andere Einstellungen gehen nicht verloren und werden im Panel nie angezeigt.
+- Ändern kann das nur der Eigentümer, nach Bestätigung vor Ort. Es ist eine gewöhnliche Anfrage (L1); in der Anfrage und im Audit-Protokoll steht, worauf geändert wurde. Verbundene Apps, MCP und Chatbots können es nicht ändern.
+
 ### Die Installation von Hermes Agent schlägt fehl und meldet, dass libatomic fehlt?
 
 Das mit Hermes Agent mitgelieferte Node.js braucht die Laufzeitbibliothek `libatomic` des Systems, die in minimalen Systemabbildern oft fehlt. Das Installationsskript versucht, sie mit sudo zu installieren; hat das Anmeldekonto kein passwortloses sudo, schlägt das fehl und damit auch die Installation – am Anfang der Ausgabe steht ein Hinweis von Hostower. Installieren Sie die Bibliothek als root (`apt-get install -y libatomic1` unter Debian und Ubuntu) und starten Sie die Installation im App-Katalog erneut.

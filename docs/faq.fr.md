@@ -385,6 +385,17 @@ Oui. Dans **Assistants → Équipe**, cliquez sur **Nouveau bot** : donnez-lui u
 - Quand vous modifiez les réglages de ce Hermes dans le panneau, ses bots suivent. Si vous changez le modèle de Hermes dans un terminal, les bots sans modèle propre ne changent qu'après avoir ouvert leurs réglages et enregistré à nouveau.
 - Seuls les bots créés dans le panneau apparaissent ici. Les profils que vous avez créés vous-même avec `hermes profile` ne sont ni listés ni modifiés.
 
+### Peut-on passer automatiquement à un autre modèle quand l'un est limité ou à court de quota ?
+
+Hermes Agent sait le faire. Donnez-lui quelques modèles de secours (3 au plus) : si le modèle par défaut est limité, à court de quota, en erreur, injoignable, déconnecté ou n'existe plus, Hermes passe de lui-même au suivant de la liste ; le message d'après réessaie d'abord le modèle par défaut.
+
+- Pour Hermes lui-même : sous **Applications → Installées**, ouvrez **Plus d'actions → Configurer la clé d'API et le modèle** sur la ligne concernée, choisissez dans **Modèles de secours** et mettez-les dans l'ordre. Les bots sans réglage à eux changent aussi.
+- Pour un bot : ouvrez ses réglages (c'est aussi proposé à la création). **Modèles de secours** offre trois choix : Comme Hermes, Choisir, Aucun. Chaque bot a les siens, sans effet sur les autres.
+- Vous ne pouvez choisir que des modèles utilisables par ce Hermes en ce moment, et pas le modèle par défaut lui-même. Préférez un autre fournisseur : si c'est le même que celui du modèle par défaut, une panne chez lui peut toucher les deux. La page le signale sans vous en empêcher.
+- Vous êtes prévenu : sous la réponse, il est écrit quel modèle de secours a répondu et pourquoi le modèle choisi n'a pas servi (limite, erreur, injoignable, etc. ; si Hermes n'a pas noté la raison, seul le modèle est indiqué). Une erreur n'apparaît que si les modèles de secours échouent eux aussi.
+- Ceux ajoutés dans un terminal avec `hermes fallback add` sont reconnus : relisez les modèles disponibles et ils s'affichent. Les entrées que vous ne touchez pas restent telles quelles : l'adresse, la clé et les autres réglages sont conservés, et jamais affichés dans le panneau.
+- Seul le propriétaire peut les modifier, après vérification sur place. C'est une demande ordinaire (L1) ; la demande et le journal d'audit indiquent les nouveaux modèles de secours. Les applications connectées, MCP et les bots de messagerie ne peuvent pas les modifier.
+
 ### L'installation de Hermes Agent échoue en signalant que libatomic est absent ?
 
 Le Node.js fourni avec Hermes Agent a besoin de la bibliothèque d'exécution `libatomic` du système, souvent absente des images système minimales. Le script d'installation tente de l'installer avec sudo ; si le compte de connexion n'a pas de sudo sans mot de passe, cela échoue et l'installation aussi, avec une indication de Hostower en tête de la sortie. Installez la bibliothèque en tant que root (`apt-get install -y libatomic1` sur Debian et Ubuntu), puis relancez l'installation depuis le catalogue d'applications.

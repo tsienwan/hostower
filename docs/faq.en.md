@@ -385,6 +385,17 @@ Yes. In **Agents → Team**, click **New bot**: give it a name, pick a look, and
 - When you change that Hermes's settings in the panel, its bots follow. If you switch the Hermes model in a terminal, bots without a model of their own switch only after you open their settings and save once more.
 - Only bots created in the panel appear here. Profiles you made yourself with `hermes profile` aren't listed and aren't touched.
 
+### Can it switch to another model when one is rate limited or out of quota?
+
+Hermes Agent can. Give it a few backup models (up to 3). When the default model is rate limited, out of quota, failing, unreachable, signed out or no longer offered, Hermes moves on to the next one in the list by itself; the next message tries the default again first.
+
+- For Hermes itself: under **Apps → Installed**, open **More actions → Configure API key and model** on that row, choose under **Backup models** and put them in order. Bots without their own backups change too.
+- For one bot: open its settings (also there when you create it). **Backup models** has three options: Same as Hermes, Choose, and No backup. Each bot has its own; they don't affect each other.
+- You can only choose models this Hermes can use right now, and not the default model itself. A different provider is best: if the backup comes from the same provider as the default, one problem there may take out both. The page points this out but doesn't stop you.
+- You are told when it happens: under the reply it says which backup model answered and why the chosen one wasn't used (rate limit, error, unreachable and so on; if Hermes recorded no reason, it only says which model answered). You get an error only when the backups fail as well.
+- Backups you added with `hermes fallback add` in a terminal are recognised; read the available models again and they appear. Entries you don't touch stay as they are: settings such as the endpoint address and key are kept, and never shown in the panel.
+- Only the owner can change this, after verifying on the spot. It is an ordinary request (L1), and both the request and the audit log say what the backups were changed to. Connected apps, MCP and chat bots can't change it.
+
 ### Installing Hermes Agent fails and says libatomic is missing?
 
 The Node.js bundled with Hermes Agent needs the system `libatomic` runtime library, which minimal system images often lack. The installer tries to install it with sudo; if the login account has no passwordless sudo that fails and so does the installation, with a hint from Hostower at the top of the output. Install the library as root (`apt-get install -y libatomic1` on Debian and Ubuntu), then install again from the app catalog.
