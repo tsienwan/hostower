@@ -4,7 +4,9 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
-## v0.41.0
+## v0.41.1
+
+v0.41.0 was never released: its changes are all in this version.
 
 ### New
 
