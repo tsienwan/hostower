@@ -527,6 +527,14 @@ CREATE TABLE chat_groups (
 	`
 CREATE INDEX audit_kind ON audit (CASE WHEN json_valid(body) THEN json_extract(body, '$.type') ELSE '' END, CASE WHEN json_valid(body) THEN json_extract(body, '$.detail.denied') END, CASE WHEN json_valid(body) THEN json_extract(body, '$.detail.tool') END);
 `,
+	// v44：主机的别名：给外面看的名字（所有者填的）。host 是真名，别的地方一律还用它。
+	`
+CREATE TABLE host_aliases (
+	host       TEXT PRIMARY KEY,
+	alias      TEXT NOT NULL,
+	updated_at TEXT NOT NULL
+) WITHOUT ROWID;
+`,
 }
 
 // SchemaVersion 是当前代码认识的结构版本。

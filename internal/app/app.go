@@ -21,6 +21,7 @@ import (
 	"github.com/tsienwan/hostower/internal/auditfwd"
 	"github.com/tsienwan/hostower/internal/auth"
 	"github.com/tsienwan/hostower/internal/executor"
+	"github.com/tsienwan/hostower/internal/hostalias"
 	"github.com/tsienwan/hostower/internal/inventory"
 	"github.com/tsienwan/hostower/internal/kernel"
 	"github.com/tsienwan/hostower/internal/kernel/audit"
@@ -168,6 +169,8 @@ type App struct {
 	Notify *notify.Hub
 	// AuditFwd 把审计的副本发到面板之外（没配置时什么都不做）。
 	AuditFwd *auditfwd.Forwarder
+	// Aliases 是主机的别名：往外显示时用的名字。
+	Aliases *hostalias.Book
 }
 
 // LoadPacks 加载配置目录下 rules/ 里的规则包。
@@ -281,6 +284,17 @@ func Open(cfg Config, log *slog.Logger) (*App, error) {
 	if err != nil {
 		return fail(err)
 	}
+	a.Aliases, err = hostalias.New(db, func() []string {
+		var names []string
+		for _, h := range a.Kernel.Inventory().Hosts() {
+			names = append(names, h.Name)
+		}
+		return names
+	})
+	if err != nil {
+		return fail(err)
+	}
+	a.Notify.Aliases = a.Aliases
 	return a, nil
 }
 
@@ -496,6 +510,11 @@ func (a *App) SaveHost(h inventory.Host, create bool) error {
 		return fmt.Errorf("主机 %s 已存在", h.Name)
 	case !exists && !create:
 		return fmt.Errorf("主机 %s 不存在", h.Name)
+	}
+	if create {
+		if err := a.Aliases.Free(h.Name); err != nil {
+			return err
+		}
 	}
 	h.Source, h.Manual = "", ""
 	body, err := json.Marshal(h)

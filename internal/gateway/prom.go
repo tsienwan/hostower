@@ -147,7 +147,7 @@ func (s *Server) promServe(w http.ResponseWriter, r *http.Request) {
 	w.Write([]byte(promText(s.Version, all)))
 }
 
-// promLabel 转义标签值。主机名、挂载点、容器名来自主机，是不可信内容：只按格式转义，不解释。
+// promLabel 转义标签值。主机名、别名、挂载点、容器名都是不可信内容：只按格式转义，不解释。
 var promLabel = strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", `\n`)
 
 type promFamily struct {
@@ -199,6 +199,9 @@ func promText(version string, all map[string]metrics.Status) string {
 			up = 1
 		}
 		o.add("hostower_host_up", "1 if the host is reachable, 0 otherwise.", up, "host", n)
+		if st.Alias != "" {
+			o.add("hostower_host_alias", "Display name the owner gave the host; the value is always 1.", 1, "host", n, "alias", st.Alias)
+		}
 		if q := st.Quota; q != nil && q.Limit > 0 {
 			o.add("hostower_host_traffic_used_bytes", "Traffic used in the current billing period.", q.Used, "host", n)
 			o.add("hostower_host_traffic_limit_bytes", "Traffic quota of the current billing period.", q.Limit, "host", n)

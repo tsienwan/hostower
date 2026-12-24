@@ -16,6 +16,7 @@ import (
 
 type hostView struct {
 	inventory.Host
+	Alias  string         `json:"alias,omitempty"` // 对外显示的名字；没设过就没有
 	Status metrics.Status `json:"status"`
 	// Lines 是这台主机实际生效的告警线（磁盘、内存、CPU）。
 	Lines notify.Lines `json:"lines,omitempty"`
@@ -51,7 +52,7 @@ func (s *Server) hosts(w http.ResponseWriter, r *http.Request) {
 			st = metrics.Status{Host: h.Name}
 		}
 		h.Vars = nil // 主机变量可能含部署细节，列表里不返回
-		hv := hostView{Host: h, Status: st, Lines: lines.Of(h.Name)}
+		hv := hostView{Host: h, Alias: s.Aliases.Of(h.Name), Status: st, Lines: lines.Of(h.Name)}
 		if m, ok := maint[h.Name]; ok {
 			hv.Maintenance = &m
 		}

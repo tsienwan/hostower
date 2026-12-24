@@ -24,6 +24,7 @@ import (
 	"github.com/tsienwan/hostower/internal/auditfwd"
 	"github.com/tsienwan/hostower/internal/auth"
 	"github.com/tsienwan/hostower/internal/executor"
+	"github.com/tsienwan/hostower/internal/hostalias"
 	"github.com/tsienwan/hostower/internal/inventory"
 	"github.com/tsienwan/hostower/internal/kernel"
 	"github.com/tsienwan/hostower/internal/kernel/audit"
@@ -82,6 +83,8 @@ type Options struct {
 	Update *update.Updater
 	// Notify 是通知中心。
 	Notify *notify.Hub
+	// Aliases 是主机的别名（见 internal/hostalias）。
+	Aliases *hostalias.Book
 	// AuditFwd 是审计外发（见 internal/auditfwd）。
 	AuditFwd *auditfwd.Forwarder
 	// Speedtest 存着解析好的测速结果。
@@ -238,6 +241,7 @@ func (s *Server) Handler() http.Handler {
 	priv("POST /api/v1/hosts/onboard", s.onboardHost)
 	priv("PUT /api/v1/hosts/{name}", s.updateHost)
 	priv("DELETE /api/v1/hosts/{name}", s.deleteHost)
+	priv("PUT /api/v1/hosts/{name}/alias", s.saveHostAlias)
 	priv("PUT /api/v1/hosts/{name}/billing", s.saveHostBilling)
 	priv("POST /api/v1/hosts/{name}/billing/renew", s.renewHost)
 	priv("POST /api/v1/hosts/{name}/agent", s.hostAgent)

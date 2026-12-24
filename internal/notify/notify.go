@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/tsienwan/hostower/internal/hostalias"
 	"github.com/tsienwan/hostower/internal/i18n"
 	"log/slog"
 	"sort"
@@ -90,6 +91,8 @@ type Hub struct {
 	secrets *secrets.Store
 	log     *slog.Logger
 	base    func() string
+	// Aliases 是主机的别名，通知里用它换名（见 alias.go）；可以是 nil。
+	Aliases *hostalias.Book
 
 	mu       sync.Mutex
 	channels []*Channel
@@ -493,7 +496,9 @@ func (h *Hub) dispatch(ctx context.Context, m Message) {
 		}
 	}
 	h.mu.Unlock()
+	raw := m
 	for _, c := range targets {
+		m := h.named(c.Lang, raw)
 		if c.Quiet.at(time.Now()) && !urgent(m) {
 			err := h.hold(c, m)
 			if err == nil {
@@ -560,7 +565,7 @@ func subscribed(c *Channel, m Message) bool {
 
 func hostsOf(m Message) []string {
 	for _, f := range m.Fields {
-		if f.Name.Key == "主机" {
+		if f.Name.Key == hostField {
 			return strings.Split(strings.ReplaceAll(f.Value, " ", ""), ",")
 		}
 	}

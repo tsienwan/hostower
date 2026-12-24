@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"github.com/tsienwan/hostower/internal/i18n"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -461,7 +462,7 @@ func (b *chatBot) traffic(ctx context.Context, lang string) string {
 	for _, t := range list {
 		if q := t.Quota; q != nil {
 			qq := metrics.Quota{Unit: q.Unit, Base: q.Base}
-			line := i18n.T(lang, "{host}：{used} / {limit}（{pct}%），还剩 {days} 天", "host", t.Host, "used", qq.FormatBytes(q.Used),
+			line := i18n.T(lang, "{host}：{used} / {limit}（{pct}%），还剩 {days} 天", "host", b.s.Aliases.Show(t.Host), "used", qq.FormatBytes(q.Used),
 				"limit", qq.FormatBytes(q.Limit), "pct", fmt.Sprintf("%.1f", q.Pct), "days", fmt.Sprintf("%.1f", q.DaysLeft))
 			if q.Projected > 0 {
 				line += i18n.T(lang, "，预计 {v}", "v", qq.FormatBytes(q.Projected))
@@ -472,7 +473,7 @@ func (b *chatBot) traffic(ctx context.Context, lang string) string {
 			lines = append(lines, line)
 		} else if t.In+t.Out > 0 {
 			qq := metrics.Quota{Unit: "GB", Base: 1000}
-			lines = append(lines, i18n.T(lang, "{host}：本月 ↓{in} ↑{out}", "host", t.Host, "in", qq.FormatBytes(t.In), "out", qq.FormatBytes(t.Out)))
+			lines = append(lines, i18n.T(lang, "{host}：本月 ↓{in} ↑{out}", "host", b.s.Aliases.Show(t.Host), "in", qq.FormatBytes(t.In), "out", qq.FormatBytes(t.Out)))
 		}
 		if len(lines) >= 20 {
 			break
@@ -503,6 +504,9 @@ func (b *chatBot) status(lang string) string {
 		}
 	}
 	sort.Strings(offline)
+	for i, h := range offline {
+		offline[i] = b.s.Aliases.Show(h)
+	}
 	pending := 0
 	for _, r := range b.s.Kernel.List(500) {
 		if r.State == kernel.StatePending {
@@ -528,23 +532,26 @@ func (b *chatBot) status(lang string) string {
 	return sb.String()
 }
 
-func reqLine(r *kernel.Request) string {
+// reqLine 是一个请求的一行摘要；主机的名字由 name 决定怎么写。
+func reqLine(r *kernel.Request, name func(host string) string) string {
 	hosts := make([]string, 0, len(r.Targets))
 	for _, t := range r.Targets {
-		hosts = append(hosts, t.Host)
+		hosts = append(hosts, name(t.Host))
 	}
 	what := r.Intent
 	if what == "" && len(r.Targets) > 0 {
 		what = r.Targets[0].Command
 	}
-	return fmt.Sprintf("%s · %s · %s", r.Level, clipRunes(strings.Join(hosts, ","), 40), clipRunes(kernel.Redact(what), 80))
+	return fmt.Sprintf("%s · %s · %s", r.Level, clipRunes(strings.Join(hosts, ", "), 120), clipRunes(kernel.Redact(what), 80))
 }
 
 func (b *chatBot) pending(lang string) string {
 	var lines []string
+	// 等着批准的写“别名（真名）”：批准的人要认得清是哪一台。
+	full := func(host string) string { return b.s.Aliases.Full(lang, host) }
 	for _, r := range b.s.Kernel.List(500) {
 		if r.State == kernel.StatePending && len(lines) < 10 {
-			lines = append(lines, "• "+reqLine(r)+"\n  "+b.link("/requests/"+r.ID))
+			lines = append(lines, "• "+reqLine(r, full)+"\n  "+b.link("/requests/"+r.ID))
 		}
 	}
 	if len(lines) == 0 {
@@ -558,7 +565,7 @@ func (b *chatBot) failed(lang string) string {
 	since := b.now().Add(-24 * time.Hour)
 	for _, r := range b.s.Kernel.List(500) {
 		if r.State == kernel.StateFailed && r.CreatedAt.After(since) && len(lines) < 5 {
-			lines = append(lines, "• "+reqLine(r)+"\n  "+b.link("/requests/"+r.ID))
+			lines = append(lines, "• "+reqLine(r, b.s.Aliases.Show)+"\n  "+b.link("/requests/"+r.ID))
 		}
 	}
 	if len(lines) == 0 {
@@ -567,19 +574,35 @@ func (b *chatBot) failed(lang string) string {
 	return i18n.T(lang, "最近 24 小时失败的执行：\n") + strings.Join(lines, "\n")
 }
 
+// target 把“主机[,主机] 命令”拆开。主机写真名或别名都行，返回的一律是真名；都不是的照原样交给内核去报错。
+func (b *chatBot) target(args string) (hosts []string, command string) {
+	for {
+		host, rest, ok := b.s.Aliases.Cut(args)
+		if !ok {
+			i := strings.IndexAny(args, ", ")
+			if i < 0 {
+				i = len(args)
+			}
+			host, rest = args[:i], args[i:]
+		}
+		if host != "" && !slices.Contains(hosts, host) {
+			hosts = append(hosts, host)
+		}
+		if args, ok = strings.CutPrefix(rest, ","); !ok {
+			return hosts, strings.TrimSpace(rest)
+		}
+	}
+}
+
 // run 提交一条命令。它和网页上的“执行”走同一个内核入口：判级、审批一样不少。
 func (b *chatBot) run(ctx context.Context, a kernel.Actor, args, lang string) string {
-	hostPart, command, _ := strings.Cut(args, " ")
-	command = strings.TrimSpace(command)
-	if hostPart == "" || command == "" {
+	hosts, command := b.target(args)
+	if len(hosts) == 0 || command == "" {
 		return i18n.T(lang, "用法：/run 主机[,主机] 命令\n例如：/run web-1 df -h")
 	}
-	spec := kernel.CommandSpec{Commands: map[string]string{}, Intent: "从 Telegram 提交"}
-	for _, h := range strings.Split(hostPart, ",") {
-		if h = strings.TrimSpace(h); h != "" {
-			spec.Hosts = append(spec.Hosts, h)
-			spec.Commands[h] = command
-		}
+	spec := kernel.CommandSpec{Hosts: hosts, Commands: map[string]string{}, Intent: "从 Telegram 提交"}
+	for _, h := range hosts {
+		spec.Commands[h] = command
 	}
 	r, err := b.s.Kernel.SubmitCommand(ctx, a, spec)
 	if err != nil {
@@ -614,7 +637,7 @@ func (b *chatBot) run(ctx context.Context, a kernel.Actor, args, lang string) st
 		if t.ExitCode != nil {
 			code = fmt.Sprintf(" (exit %d)", *t.ExitCode)
 		}
-		fmt.Fprintf(&sb, "[%s] %s%s\n", t.Host, t.State, code)
+		fmt.Fprintf(&sb, "[%s] %s%s\n", b.s.Aliases.Show(t.Host), t.State, code)
 		out := t.Output
 		if kind := agentKindOf(r.Snippet); kind != "" {
 			out = agentAnswer(kind, out)

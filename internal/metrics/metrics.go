@@ -88,9 +88,11 @@ type Status struct {
 	// Hardware 是 CPU 型号、整机型号、磁盘这些几乎不变的信息；连上主机后才有。
 	Hardware *Hardware `json:"hardware,omitempty"`
 	// Quota 是本周期的流量用量；没有设流量配额时为空。
-	Quota   *QuotaStatus `json:"quota,omitempty"`
-	Latest  *Sample      `json:"latest,omitempty"`
-	History []Sample     `json:"history,omitempty"`
+	Quota *QuotaStatus `json:"quota,omitempty"`
+	// Alias 是所有者给这台主机起的别名（对外显示的名字）；没设过时为空。
+	Alias   string   `json:"alias,omitempty"`
+	Latest  *Sample  `json:"latest,omitempty"`
+	History []Sample `json:"history,omitempty"`
 }
 
 const historyLen = 90
@@ -131,6 +133,8 @@ type Sampler struct {
 	// retention 是历史的保留时长（受 mu 保护）。
 	retention Retention
 	tr        trafficState // 月流量（受 mu 保护）
+	// Alias 查一台主机的别名（见 internal/hostalias）；在 Run 之前设好，可以是 nil。
+	Alias func(host string) string
 }
 
 // NewSampler 创建采样器。interval 是向页面推送和落盘的节奏；每台主机的采样间隔由脚本决定。
@@ -733,6 +737,9 @@ func (s *Sampler) All(withHistory bool) map[string]Status {
 	for name, st := range s.hosts {
 		c := st.status
 		c.Quota = s.quotaStatusLocked(name, now)
+		if s.Alias != nil {
+			c.Alias = s.Alias(name)
+		}
 		if st.status.Latest != nil {
 			l := *st.status.Latest
 			c.Latest = &l

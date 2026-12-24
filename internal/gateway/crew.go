@@ -528,7 +528,8 @@ var crewTools = []mcpTool{
 			"带 profile 的是所有者在 Hermes 里建的智能体，各有自己的设定和记忆：按名字和职责挑合适的。",
 		InputSchema: obj(map[string]any{}), Annotations: readOnly},
 	{Name: "host_overview", Title: "主机概况",
-		Description: "只有主 Agent 有这个工具。一台或全部主机的概况：在线状态、系统、资源用量、已装的应用和容器端口、上面登记的助手、这台主机对你的档位。只读，不含凭据和文件内容。以它为准，不要依赖记忆里的旧端口、旧地址。",
+		Description: "只有主 Agent 有这个工具。一台或全部主机的概况：在线状态、系统、资源用量、已装的应用和容器端口、上面登记的助手、这台主机对你的档位。只读，不含凭据和文件内容。以它为准，不要依赖记忆里的旧端口、旧地址。" +
+			"有 alias 的是所有者给主机起的别名，跟人说话时可以用；填主机的地方只认 name。",
 		InputSchema: obj(map[string]any{"host": map[string]any{"type": "string", "description": "主机名；不填就是全部主机"}}), Annotations: readOnly},
 	{Name: "dispatch_task", Title: "交给助手",
 		Description: "只有主 Agent 有这个工具。把一件事交给某台主机上的某个助手（来自 list_agents）。Hostower 在任务前面附上这个助手的职责、长期指示和那台主机的概况，然后在那台主机上非交互地运行它。" +
@@ -691,6 +692,9 @@ func (s *Server) crewOverview(ctx context.Context, a kernel.Actor, host string) 
 		h, _ := inv.Host(name)
 		m, _ := s.mcpMetrics(name)
 		v := map[string]any{"name": name, "tags": h.Tags, "tier": s.Kernel.TierFor(a.Name, h).Tier, "status": m}
+		if alias := s.Aliases.Of(name); alias != "" {
+			v["alias"] = alias
+		}
 		appsOut := []map[string]any{}
 		for _, x := range installed[i].Installed {
 			appsOut = append(appsOut, crewAppView(x.Installed))

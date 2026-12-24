@@ -182,7 +182,31 @@ func (s *Server) linkAgents(w http.ResponseWriter, r *http.Request) {
 	}
 	// newBots、names 告诉对方这个版本能不能新建智能体、能不能改会话和群的名字。
 	// leadSet 是指定过主 Agent 没有：指定的那个可能不在上面的名单里（没登记的、不在面板管理的主机上的）。
-	writeJSON(w, 200, map[string]any{"agents": list, "newBots": true, "names": true, "leadSet": s.crewMainNow() != nil})
+	hosts := make([]string, len(list))
+	for i, g := range list {
+		hosts[i] = g.Host
+	}
+	writeJSON(w, 200, map[string]any{"agents": list, "newBots": true, "names": true, "leadSet": s.crewMainNow() != nil,
+		"aliases": s.linkAliases(r.Context(), chatActor(r).ID, hosts...)})
+}
+
+// linkAliases 是对方要用到的主机别名（真名 → 别名）：这个人的会话里涉及到的主机，加上 hosts。
+// 主机仍然用真名认，别名只给对方拿去显示。
+func (s *Server) linkAliases(ctx context.Context, user string, hosts ...string) map[string]string {
+	rows, err := s.DB.QueryContext(ctx, `SELECT DISTINCT json_extract(p.value, '$.host') FROM agent_chats c,
+		json_each(CASE WHEN json_valid(c.brief) THEN c.brief ELSE '{}' END, '$.peers') p WHERE c.user = ?`, user)
+	if err != nil {
+		s.Log.Warn("读取会话涉及的主机失败", "err", err)
+		return s.Aliases.Pick(hosts)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var h sql.NullString
+		if rows.Scan(&h) == nil {
+			hosts = append(hosts, h.String)
+		}
+	}
+	return s.Aliases.Pick(hosts)
 }
 
 // linkModels 返回一个助手能用的模型：只给上次读到的，不会因为来问就到主机上读。
@@ -287,7 +311,7 @@ func (s *Server) linkChats(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	writeJSON(w, 200, map[string]any{"chats": out, "groups": groups})
+	writeJSON(w, 200, map[string]any{"chats": out, "groups": groups, "aliases": s.linkAliases(r.Context(), chatActor(r).ID)})
 }
 
 // linkTitle 给会话改名，和网页上改的是同一个名字。

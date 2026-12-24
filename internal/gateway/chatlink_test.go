@@ -115,7 +115,7 @@ func TestChatLinkAuth(t *testing.T) {
 			t.Errorf("%s：%d", name, w.Code)
 		}
 	}
-	if w := link(s, tok, "GET", "/chatlink/v1/chats", nil); w.Code != 200 || w.Body.String() != `{"chats":[],"groups":{}}`+"\n" {
+	if w := link(s, tok, "GET", "/chatlink/v1/chats", nil); w.Code != 200 || w.Body.String() != `{"aliases":{},"chats":[],"groups":{}}`+"\n" {
 		t.Fatalf("会话令牌：%d %s", w.Code, w.Body)
 	}
 	// 会话令牌进不了别的地方。

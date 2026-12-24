@@ -14,6 +14,7 @@
   "主机": "Host",
   "主机和审批概况": "Hosts und Genehmigungen im Überblick",
   "主机恢复在线：{host}": "Host wieder online: {host}",
+  "{alias}（{host}）": "{alias} ({host})",
   "主机离线：{host}": "Host offline: {host}",
   "主机：{online} 在线，{offline} 离线": "Hosts: {online} online, {offline} offline",
   "事件": "Ereignis",

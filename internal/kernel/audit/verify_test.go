@@ -298,6 +298,7 @@ func TestIndexOnUpgrade(t *testing.T) {
 	exec(t, db, "INSERT INTO audit (seq, ts, version, prev_hash, hash, body) VALUES (6, '', 1, '', '', 'not json')")
 	before := onePass(t, db)
 	exec(t, db, "DROP INDEX audit_kind")
+	exec(t, db, "DROP TABLE host_aliases") // 这个索引之后才加的表
 	exec(t, db, "PRAGMA user_version = 42")
 	db.Close()
 	if db, err = store.Open(dir); err != nil {

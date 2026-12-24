@@ -184,7 +184,8 @@ var readOnly = map[string]any{"readOnlyHint": true, "openWorldHint": false}
 
 var mcpTools = []mcpTool{
 	{Name: "list_hosts", Title: "列出主机",
-		Description: "列出 Hostower 管理的所有主机：名称、标签、敏感度、执行方式、凭据引用（只有 ref:名称）、在线状态。",
+		Description: "列出 Hostower 管理的所有主机：名称、标签、敏感度、执行方式、凭据引用（只有 ref:名称）、在线状态。" +
+			"有 alias 的是所有者起的别名：人说起这台主机时可能用它；别的工具里填主机只认 name，不认 alias。",
 		InputSchema: obj(map[string]any{}), Annotations: readOnly},
 	{Name: "host_metrics", Title: "主机指标",
 		Description: "一台主机最近一次采样的指标：CPU、内存、磁盘、负载、网络速率，以及各个挂载点的用量。",
@@ -373,6 +374,9 @@ func (s *Server) mcpHosts(agent string) map[string]any {
 		st := status[h.Name]
 		v := map[string]any{"name": h.Name, "tags": h.Tags, "sensitivity": h.Sensitivity, "executor": h.Executor, "tier": s.Kernel.TierFor(agent, h).Tier,
 			"online": st.Online, "known": st.Known}
+		if a := s.Aliases.Of(h.Name); a != "" {
+			v["alias"] = a
+		}
 		if h.Credential != "" {
 			v["credential"] = h.Credential // 主机清单里只存 ref:名称
 		}

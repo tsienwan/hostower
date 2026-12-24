@@ -73,7 +73,7 @@ func urgent(m Message) bool { return m.Severity == Crit || m.Event == "approval.
 func heldText(lang string, m Message) string {
 	s := m.Title.In(lang)
 	for _, x := range m.Fields {
-		if (x.Name.Key == "主机" || x.Name.Key == "意图") && x.Value != "" && !strings.Contains(s, x.Value) {
+		if (x.Name.Key == hostField || x.Name.Key == "意图") && x.Value != "" && !strings.Contains(s, x.Value) {
 			s += " · " + x.Value
 		}
 	}

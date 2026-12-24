@@ -209,6 +209,7 @@ func serve(args []string) error {
 	// 每台主机一条长连接持续采样；这里的间隔是向页面推送和落盘的节奏。
 	interval := executor.StreamProbeInterval
 	sampler := metrics.NewSampler(a.Kernel, interval, a.DB)
+	sampler.Alias = a.Aliases.Of
 	a.Kernel.Audit().Append(ctx, audit.Entry{Type: "system.started", Entry: "system",
 		Message: "塔台启动", Detail: map[string]any{"version": version, "dev": cfg.Dev, "probe": executor.StreamProbeCommand, "probeInterval": interval.String()}})
 	go sampler.Run(ctx)
@@ -286,7 +287,7 @@ func serve(args []string) error {
 		Version: version, Dev: cfg.Dev, PublicURL: cfg.PublicURL, AltOrigins: altOrigins, TrustProxy: cfg.TLSMode == "proxy",
 		Kernel: a.Kernel, Auth: authSvc, Sampler: sampler, Secrets: a.Secrets, SSHCert: a.SSHCert,
 		Snippets: a.Snippets, Reload: a.Reload, SaveHost: a.SaveHost, DeleteHost: a.DeleteHost, SaveSnippet: a.SaveSnippet, DeleteSnippet: a.DeleteSnippet, Executors: a.Executors,
-		Panel: a.Panel, SavePanel: a.SavePanel, Started: a.Started, Self: self.Status, Update: updater, Notify: a.Notify, AuditFwd: a.AuditFwd, Speedtest: speed, OIDC: oidcSvc, AuditArchiveDir: archiveDir, DataDir: cfg.DataDir, DB: a.DB, Web: web.FS(), Log: log,
+		Panel: a.Panel, SavePanel: a.SavePanel, Started: a.Started, Self: self.Status, Update: updater, Notify: a.Notify, Aliases: a.Aliases, AuditFwd: a.AuditFwd, Speedtest: speed, OIDC: oidcSvc, AuditArchiveDir: archiveDir, DataDir: cfg.DataDir, DB: a.DB, Web: web.FS(), Log: log,
 	})
 	if err != nil {
 		return err

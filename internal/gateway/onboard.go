@@ -68,6 +68,9 @@ func (s *Server) onboardHost(w http.ResponseWriter, r *http.Request) {
 	h := inventory.Host{Name: name, Addr: strings.TrimSpace(in.Addr), Executor: ex, Credential: ref, Tags: in.Tags, Sensitivity: in.Sensitivity}
 	if exists {
 		h.Vars = cur.Vars
+	} else if err := s.Aliases.Free(name); err != nil { // 要在生成密钥之前拦下
+		writeErr(w, 400, err.Error())
+		return
 	}
 	if err := inventory.Normalize(&h); err != nil {
 		writeErr(w, 400, err.Error())
