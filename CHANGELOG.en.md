@@ -4,6 +4,21 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.40.0
+
+### New
+
+- **A bot can be the main agent**: one name, one description, one set of instructions, and it assigns the tasks too. You can change any of it later. While there is no main agent, “Make it the main agent” is on by default when you create a bot, so your first bot becomes the main agent. To pick another, open “Agents → Team”, click “Main agent” at the top right and verify once. The switch happens only after the new one is connected; if you don’t approve it or it can’t connect, the current one keeps working. Requires Hermes Agent v1.1.0.
+- “Make it the main agent” in Aleph opens the panel with that bot already selected. From Aleph v0.11.0 on, both show the same main agent.
+
+### Improved
+
+- Once you have created bots, a Hermes you’ve never chatted with no longer takes up a row in the chat list. You can still find it by searching for its name.
+- The main agent is no longer on other bots’ list of teammates, so tasks can’t go around in circles. Scheduled work saved earlier may still list it; editing that work once updates the list, and asks you to verify as usual.
+- If you make the container version of Hermes itself the main agent, restart it once afterwards so it can assign tasks. The page and the FAQ now say so.
+- When the main agent doesn’t see the tools for assigning tasks right away, it looks for them first instead of saying it can’t.
+- Lumibox in the app catalog is now 0.4.5.
+
 ## v0.39.1
 
 ### Improved
