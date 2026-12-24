@@ -21,12 +21,14 @@ interface State {
   toasts: Toast[];
   /** 会话在别处有了变化（智能体的定时工作到点自己开始了）：会话页看到它变了就重新取。 */
   chatsAt: number;
+  /** 档位、助手的令牌有变化：设置页上的档位要重新读。 */
+  tiersAt: number;
 }
 
 let opened = () => {};
 const gate = () => new Promise<void>((done) => { opened = done; });
 
-let state: State = { boot: null, hosts: [], groups: [], hostsLoaded: false, requests: [], requestsLoaded: false, first: gate(), paused: false, live: null, toasts: [], chatsAt: 0 };
+let state: State = { boot: null, hosts: [], groups: [], hostsLoaded: false, requests: [], requestsLoaded: false, first: gate(), paused: false, live: null, toasts: [], chatsAt: 0, tiersAt: 0 };
 const listeners = new Set<() => void>();
 
 function set(patch: Partial<State>) {
@@ -217,6 +219,7 @@ export function connect() {
     // 断线期间可能漏了事件，重连后整体刷新一次。
     refreshHosts().catch(() => {});
     refreshRequests().catch(() => {});
+    touchTiers();
     // 实时连接通了说明塔台又能连上：让各个定时刷新的卡片立即补一次，清掉断网期间的报错（见 ui.tsx 的 poll）。
     window.dispatchEvent(new Event("hostower:reconnected"));
   };
@@ -258,8 +261,9 @@ export function connect() {
       }
       case "system": {
         // 系统事件不止“暂停”一种（档位、定时任务变了也会推）：只有带着 paused 的才改暂停状态。
-        const d = ev.data as { paused?: boolean; maintenance?: boolean; chats?: boolean };
+        const d = ev.data as { paused?: boolean; maintenance?: boolean; chats?: boolean; tiers?: boolean };
         if (d.chats) set({ chatsAt: Date.now() });
+        if (d.tiers) touchTiers();
         if (d.maintenance) refreshHosts().catch(() => {});
         if (typeof d.paused === "boolean") set({ paused: d.paused });
         break;
@@ -268,6 +272,9 @@ export function connect() {
   };
   sock.onclose = () => drop(sock);
 }
+
+/** 让打开着的档位卡片重新读一次。签发、吊销助手的令牌以后也要叫它。 */
+export const touchTiers = () => set({ tiersAt: Date.now() });
 
 export function disconnect() {
   clearCache(); // 退出登录：上一个会话看过的数据不留在内存里

@@ -1,9 +1,9 @@
 // 主机的档位：让 AI（MCP 入口）提交的请求少等人批。所有人能看，只有所有者能在当场验证后改。
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Cpu, Gauge, TriangleAlert, Zap } from "lucide-react";
 import { api, type HostTier, type Tier, type TierInfo } from "../api";
 import { askConfirm } from "../dialogs";
-import { fail, toast } from "../store";
+import { fail, toast, useStore } from "../store";
 import { useCached } from "../cache";
 import { Select } from "../controls";
 import { VerifyCancelled, withVerify } from "../verify";
@@ -25,13 +25,20 @@ export interface TierState {
   setInfo: (v: TierInfo) => void;
   /** 这次打开设置页以后读到过。档位是权限设置：上次记下的只用来显示，读到之前不能改。 */
   fresh: boolean;
+  /** 重新读一次。 */
+  reload: () => void;
 }
 
 export function useTiers(settled: (card: string) => void): TierState {
   const [info, setInfo] = useCached<TierInfo>("settings.tiers");
   const [fresh, setFresh] = useState(false);
+  const at = useStore((s) => s.tiersAt);
   useEffect(() => { api.tiers().then((v) => { setInfo(v); setFresh(true); }).catch(fail).finally(() => settled("tiers")); }, [setInfo, settled]);
-  return { info, setInfo, fresh };
+  // 别的窗口、别的设备改了，这里也跟着变：照着旧的去点，会以为已经设好了。
+  const reload = useCallback(() => { api.tiers().then(setInfo).catch(() => {}); }, [setInfo]);
+  const seen = useRef(at);
+  useEffect(() => { if (at !== seen.current) { seen.current = at; reload(); } }, [at, reload]);
+  return { info, setInfo, fresh, reload };
 }
 
 /** 一台主机的档位怎么来的。 */
@@ -67,11 +74,12 @@ export function OwnActionSettings() {
 export function TierSettings({ owner, tiers }: { owner: boolean; tiers: TierState }) {
   const t = useT();
   const { info, setInfo, fresh } = tiers;
+  const local = useStore((s) => s.hosts).filter((h) => h.executor === "local").map((h) => h.name);
   const [busy, setBusy] = useState(false);
   if (!info) return null;
 
-  // 调到“完全放开”之前说清楚风险；改动都要当场验证。
-  const change = async (what: string, to: Tier | "", go: () => Promise<TierInfo>) => {
+  // to 是改完以后实际生效的档位：调到“完全放开”（跟随过去的也算）之前说清楚风险；改动都要当场验证。
+  const change = async (what: string, to: Tier, go: () => Promise<TierInfo>) => {
     if (to === "full" && !(await askConfirm(t("把{what}设成“完全放开”？AI 提交的 L1、L2 会不经人看就执行；被网页、日志里的恶意文字带偏时，它能做的事等于那台主机登录账号能做的一切（L3 除外）。只给试验机、能随时重建的机器这样设。", { what })))) return;
     setBusy(true);
     try {
@@ -106,8 +114,8 @@ export function TierSettings({ owner, tiers }: { owner: boolean; tiers: TierStat
                   <td className="mono">{h.name}</td>
                   <td style={{ minWidth: 170 }}>
                     <Select value={h.source === "host" ? h.tier : ""} disabled={!owner || busy || !fresh}
-                      options={[{ value: "", label: h.source === "local" ? t("跟随默认（固定审批）") : t("跟随默认（{tier}）", { tier: t(tierNames[info.default.tier]) }) }, ...opts]}
-                      onChange={(v) => change(t("主机 {name}", { name: h.name }), v as Tier | "", () => api.setHostTier(h.name, v as Tier | ""))} />
+                      options={[{ value: "", label: local.includes(h.name) ? t("跟随默认（固定审批）") : t("跟随默认（{tier}）", { tier: t(tierNames[info.default.tier]) }) }, ...opts]}
+                      onChange={(v) => change(t("主机 {name}", { name: h.name }), (v as Tier | "") || (local.includes(h.name) ? "ask" : info.default.tier), () => api.setHostTier(h.name, v as Tier | ""))} />
                   </td>
                   <td>{h.tier === "full" && <span className="badge crit" style={{ marginRight: 6 }}><TriangleAlert size={12} />{t("完全放开")}</span>}<TierSource h={h} /></td>
                 </tr>

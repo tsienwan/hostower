@@ -83,6 +83,7 @@
 .menu.drop { position: fixed; right: auto; z-index: 60; max-width: calc(100vw - 20px); overflow: auto; overscroll-behavior: contain; animation: tune-in 0.14s ease-out; }
 .menu.drop .menu-item { height: auto; min-height: 38px; padding: 8px 12px; border-radius: 9px; font-size: 13.5px; line-height: 1.4; color: var(--text); }
 .menu.drop .menu-item .grow { min-width: 0; overflow-wrap: anywhere; }
+.menu.drop .menu-title { padding: 8px 12px 6px; font-size: 12px; line-height: 1.4; color: var(--text-3); overflow-wrap: anywhere; }
 .menu.drop .menu-item time { flex: none; font-size: 12px; color: var(--text-3); }
 .menu.drop .menu-item.on { background: color-mix(in srgb, var(--text) 8%, transparent); font-weight: 600; }
 .menu.drop .menu-item.on time { font-weight: 400; }

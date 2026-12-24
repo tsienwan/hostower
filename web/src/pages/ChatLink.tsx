@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Check, MessagesSquare, X } from "lucide-react";
 import { api, type MCPToken } from "../api";
 import { askConfirm } from "../dialogs";
-import { fail, toast } from "../store";
+import { fail, toast, touchTiers } from "../store";
 import { useCached } from "../cache";
 import { CopyButton, IssuedToken, TokenForm, TokenRows } from "../tokens";
 import { VerifyCancelled, withVerify } from "../verify";
@@ -26,12 +26,14 @@ export function ChatLinkSettings({ owner, settled }: { owner: boolean; settled: 
   };
   const issue = (name: string, days: number) => run(async () => {
     const v = await withVerify(() => api.chatTokenCreate(name, days));
+    touchTiers();
     setIssued({ token: v.token, name: v.info.name });
   });
   const revoke = async (tk: MCPToken) => {
     if (!(await askConfirm(t("吊销后，用令牌 {name} 的应用立刻看不到这里的会话，也发不了消息。", { name: tk.name })))) return;
     run(async () => {
       await api.chatTokenRevoke(tk.id);
+      touchTiers();
       if (issued?.name === tk.name) setIssued(null);
       toast(t("已吊销"));
     });

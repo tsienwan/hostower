@@ -1,11 +1,12 @@
 // 按钮下面弹出来的菜单：贴着按钮，放不下就往里收；点外面、按 Esc、选了一项就关掉，上下方向键能移动。
+// 页面滚走了也关掉：留在原地的菜单会贴到别的按钮旁边，看着像是那一个的。
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { LucideIcon } from "lucide-react";
 
 export interface DropItem { icon?: LucideIcon; label: ReactNode; side?: ReactNode; on?: boolean; danger?: boolean; line?: boolean; act: () => void }
 
-export function Drop({ items, children, className, label, side = "right", width, disabled, opened }: { items: (DropItem | null | false | undefined)[]; children: ReactNode; className: string; label: string; side?: "left" | "right" | "center"; width?: number; disabled?: boolean; /** 一画出来就打开。 */ opened?: boolean }) {
+export function Drop({ items, children, className, label, side = "right", width, title, disabled, opened }: { items: (DropItem | null | false | undefined)[]; children: ReactNode; className: string; label: string; side?: "left" | "right" | "center"; width?: number; /** 菜单最上面的一行小字：在给谁选。 */ title?: string; disabled?: boolean; /** 一画出来就打开。 */ opened?: boolean }) {
   const [open, setOpen] = useState(!!opened);
   const [pos, setPos] = useState<{ left: number; top: number; maxHeight: number } | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
@@ -37,9 +38,13 @@ export function Drop({ items, children, className, label, side = "right", width,
     window.addEventListener("keydown", key, true);
     const move = () => requestAnimationFrame(place);
     window.addEventListener("resize", move);
+    const from = btn.current!.getBoundingClientRect().top;
+    const scrolled = (e: Event) => { if (!pop.current?.contains(e.target as Node) && Math.abs((btn.current?.getBoundingClientRect().top ?? 0) - from) > 4) close(); };
+    document.addEventListener("scroll", scrolled, true);
     window.visualViewport?.addEventListener("resize", move);
     return () => {
       window.removeEventListener("pointerdown", down); window.removeEventListener("keydown", key, true);
+      document.removeEventListener("scroll", scrolled, true);
       window.removeEventListener("resize", move); window.visualViewport?.removeEventListener("resize", move);
     };
   }, [open, close, place]);
@@ -48,8 +53,9 @@ export function Drop({ items, children, className, label, side = "right", width,
       <button ref={btn} type="button" className={className + (open ? " open" : "")} aria-haspopup="menu" aria-expanded={open} aria-label={label} title={label} disabled={disabled} onClick={() => (open ? close() : setOpen(true))}>{children}</button>
       {open && createPortal(
         <div ref={pop} className="menu drop" role="menu" aria-label={label} style={{ ...(pos ?? { left: 0, top: 0, visibility: "hidden" }), width }}>
+          {title && <div className="menu-title">{title}</div>}
           {items.map((x, i) => x && (
-            <button key={i} type="button" role="menuitem" className={"menu-item" + (x.on ? " on" : "") + (x.danger ? " danger" : "") + (x.line ? " line" : "")} onClick={() => { close(); x.act(); }}>
+            <button key={i} type="button" role={x.on === undefined ? "menuitem" : "menuitemradio"} aria-checked={x.on} className={"menu-item" + (x.on ? " on" : "") + (x.danger ? " danger" : "") + (x.line ? " line" : "")} onClick={() => { close(); btn.current?.focus({ preventScroll: true }); x.act(); }}>
               {x.icon && <x.icon />}<span className="grow">{x.label}</span>{x.side}
             </button>
           ))}

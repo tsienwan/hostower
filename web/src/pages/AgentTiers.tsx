@@ -20,27 +20,32 @@ const tiersInOrder = Object.keys(tierNames) as Tier[];
 /** 一键接入的令牌叫“主机.实例”，认得出是哪种助手就用它的标志。 */
 function Face({ a }: { a: AgentTierRow }) {
   if (a.bot) return <BotFace face={a.face} size={34} />;
-  const inst = a.name.slice(a.name.indexOf(".") + 1), kind = a.chat ? undefined : kinds.find((k) => k.docker === inst || k.app === inst);
+  const inst = a.name.slice(a.name.lastIndexOf(".") + 1), kind = a.chat ? undefined : kinds.find((k) => k.docker === inst || k.app === inst);
   if (kind) return <AgentFace id={kind.id} px={30} />;
   return <span className="tier-key">{a.chat ? <MessagesSquare /> : <Plug />}</span>;
 }
 
 export function AgentTierSettings({ owner, tiers }: { owner: boolean; tiers: TierState }) {
   const t = useT();
-  const { info, setInfo, fresh } = tiers;
+  const { info, setInfo, fresh, reload } = tiers;
   const known = useStore((s) => s.hosts);
   const [busy, setBusy] = useState(false);
   const [picked, setPicked] = useState(""); // 刚从“其他 N 台”里挑出来的那个：助手 + 换行 + 主机
-  const panel = useMemo(() => known.find((h) => h.executor === "local")?.name, [known]);
+  const local = useMemo(() => new Set(known.filter((h) => h.executor === "local").map((h) => h.name)), [known]);
   if (!info) return null;
   const agents = info.agents ?? [];
 
-  const save = async (agent: string, host: string, tier: Tier | "", what: string) => {
-    if (tier === "full" && !(await askConfirm(t("把{what}设成“完全放开”？AI 提交的 L1、L2 会不经人看就执行；被网页、日志里的恶意文字带偏时，它能做的事等于那台主机登录账号能做的一切（L3 除外）。只给试验机、能随时重建的机器这样设。", { what })))) return;
+  // 不单独设时按什么：先看这个助手的默认，再看主机；面板所在的主机不看助手的默认。
+  const base = (host: string) => info.hosts.find((x) => x.name === host)?.tier ?? "ask";
+  const follow = (a: AgentTierRow, host: string) => (a.default && !local.has(host) ? a.default.tier : base(host));
+
+  // risky：会因此变成“完全放开”的那一处，先说清楚风险再改。跟随过去的也算。
+  const save = async (agent: string, host: string, tier: Tier | "", what: string, to: string, risky: string) => {
+    if (risky && !(await askConfirm(t("把{what}设成“完全放开”？AI 提交的 L1、L2 会不经人看就执行；被网页、日志里的恶意文字带偏时，它能做的事等于那台主机登录账号能做的一切（L3 除外）。只给试验机、能随时重建的机器这样设。", { what: risky })))) return;
     setBusy(true);
     try {
       setInfo(await withVerify(() => api.setAgentTiers([{ agent, host: host || undefined, tier }])));
-      toast(t("档位已更新"));
+      toast(t("{what}改成了“{tier}”", { what, tier: to }));
     } catch (e) { if (!(e instanceof VerifyCancelled)) fail(e); } finally { setBusy(false); }
   };
 
@@ -49,10 +54,12 @@ export function AgentTierSettings({ owner, tiers }: { owner: boolean; tiers: Tie
     const who = a.bot ?? a.name, h = host ? a.hosts[host] : undefined;
     const own = host ? h?.source === "agent-host" : !!a.default;
     const tier = host ? h?.tier : a.default?.tier;
-    const base = info.hosts.find((x) => x.name === host)?.tier ?? "ask";
-    // 不单独设时按什么：先看这个助手的默认，再看主机；面板所在的主机不看助手的默认。
-    const follow = !host ? t("跟随主机") : a.default && host !== panel ? t("跟随默认（{tier}）", { tier: t(tierNames[a.default.tier]) }) : t("跟随主机（{tier}）", { tier: t(tierNames[base]) });
-    const what = host ? t("{agent} 在 {host} 上的档位", { agent: who, host }) : t("{agent} 的默认档位", { agent: who });
+    const following = !host ? t("跟随主机") : a.default && !local.has(host) ? t("跟随默认（{tier}）", { tier: t(tierNames[a.default.tier]) }) : t("跟随主机（{tier}）", { tier: t(tierNames[base(host)]) });
+    const at = (h: string) => t("{agent} 在 {host} 上的档位", { agent: who, host: h });
+    const what = host ? at(host) : t("{agent} 的默认档位", { agent: who });
+    // 改成跟随以后，哪几台会变成“完全放开”。清掉助手的默认时，没单独设过的主机都会落回自己的档位。
+    const opens = host ? (tier !== "full" && follow(a, host) === "full" ? [host] : [])
+      : Object.keys(a.hosts).filter((x) => a.hosts[x].source !== "agent-host" && a.hosts[x].tier !== "full" && base(x) === "full");
     const now = tier ? t(tierNames[tier]) : t("跟随主机");
     const body = <>
       <span className={"tier-at" + (host ? " mono" : "")}>{host || t("默认@@助手")}</span>
@@ -62,12 +69,14 @@ export function AgentTierSettings({ owner, tiers }: { owner: boolean; tiers: Tie
     if (!owner) return <span key={host} className={cls} title={what}>{body}</span>;
     const row = (value: Tier | "", label: string, hint: string) => {
       const on = own ? value === tier : value === "";
-      return { on, danger: value === "full", side: on && <Check className="tier-tick" />, label: <span className="tier-opt">{label}<small>{hint}</small></span>, act: () => { if (!on) void save(a.name, host, value, what); } };
+      const risky = value === "full" ? what : value === "" && opens.length ? at(opens.join(", ")) : "";
+      // 点的是现在这一项：什么也不改，只重新读一次，免得照着旧的以为已经设好了。
+      return { on, danger: !!risky, side: on && <Check className="tier-tick" />, label: <span className="tier-opt">{label}<small>{hint}</small></span>, act: () => (on ? reload() : void save(a.name, host, value, what, label, risky)) };
     };
     return (
-      <Drop key={host} className={cls} label={what + " · " + now} side="left" width={286} disabled={busy || !fresh} opened={picked === a.name + "\n" + host}
+      <Drop key={host} className={cls} label={what + " · " + (own ? now : following)} title={what} side="left" width={286} disabled={busy || !fresh} opened={picked === a.name + "\n" + host}
         items={[
-          row("", follow, host ? t("不给它在这台主机上单独设") : t("不设默认，每台主机上按那台主机的档位")),
+          row("", following, host ? t("不给它在这台主机上单独设") : t("不设默认，每台主机上按那台主机的档位")),
           ...tiersInOrder.map((k) => row(k, t(tierNames[k]), t(tierHint[k]))),
         ]}>
         {body}<ChevronDown className="tier-chev" />
@@ -75,14 +84,18 @@ export function AgentTierSettings({ owner, tiers }: { owner: boolean; tiers: Tie
     );
   };
 
-  // 主机多时收起来的那些，点开能看到各自是什么档位。
+  // 主机多时收起来的那些，点开能看到各自是什么档位；里面有“完全放开”的，不点开也看得到。
   const rest = (a: AgentTierRow, hidden: string[]) => {
-    const text = <b>{t("其他 {n} 台", { n: hidden.length })}</b>;
-    if (!owner) return <span className="tier-pill">{text}</span>;
+    const others = t("其他 {n} 台", { n: hidden.length }), open = hidden.filter((h) => a.hosts[h].tier === "full").length;
+    const warn = open ? t("{n} 台完全放开", { n: open }) : "";
+    const agent = a.bot ?? a.name;
     return (
-      <Drop className="tier-pill" label={t("给 {agent} 在另一台主机上单独设", { agent: a.bot ?? a.name })} side="left" width={250} disabled={busy || !fresh}
-        items={hidden.map((h) => ({ label: <span className="mono">{h}</span>, side: <span className="tier-now">{t(tierNames[a.hosts[h].tier])}</span>, act: () => setPicked(a.name + "\n" + h) }))}>
-        {text}<ChevronDown className="tier-chev" />
+      <Drop className="tier-pill" label={[agent, others, warn].filter(Boolean).join(" · ")} title={owner ? t("给 {agent} 在另一台主机上单独设", { agent }) : agent} side="left" width={270} disabled={owner && (busy || !fresh)}
+        items={hidden.map((h) => {
+          const full = a.hosts[h].tier === "full";
+          return { danger: full, label: <span className="mono">{h}</span>, side: <span className={"tier-now" + (full ? " full" : "")}>{full && <TriangleAlert />}{t(tierNames[a.hosts[h].tier])}</span>, act: () => { if (owner) setPicked(a.name + "\n" + h); } };
+        })}>
+        <b>{others}</b>{warn && <b className="tier-warn"><TriangleAlert />{warn}</b>}<ChevronDown className="tier-chev" />
       </Drop>
     );
   };
@@ -97,7 +110,7 @@ export function AgentTierSettings({ owner, tiers }: { owner: boolean; tiers: Tie
     <div className="card">
       <div className="card-head"><Users size={16} /><h2>{t("助手的档位")}</h2></div>
       <div className="card-body col" style={{ gap: 6 }}>
-        <span className="dim">{t("给某个助手单独放宽或收紧，比如让 Claude Code 都要审批、巡检助手自动。没单独设的（灰色）跟随主机的档位；助手的默认管不到面板所在的主机。")}</span>
+        <span className="dim">{t("给某个助手单独放宽或收紧，比如让 Claude Code 都要审批、巡检助手自动。没单独设的（灰色）先按它的默认，没设默认就跟随主机的档位；助手的默认管不到面板所在的主机。")}</span>
         {agents.length === 0 ? (
           <span className="hint">{t("还没有 AI 助手。在“应用 → 已安装”里把助手连接到 Hostower，或者在“MCP 接入”里签发令牌，它就会出现在这里。")}</span>
         ) : (

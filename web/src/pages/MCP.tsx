@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Bot, Check, X } from "lucide-react";
 import { api, type MCPToken } from "../api";
 import { askConfirm } from "../dialogs";
-import { fail, toast } from "../store";
+import { fail, toast, touchTiers } from "../store";
 import { cached, remember, useCached } from "../cache";
 import { CopyButton, IssuedToken, TokenForm, TokenRows } from "../tokens";
 import { VerifyCancelled, withVerify } from "../verify";
@@ -40,6 +40,7 @@ export function MCPSettings({ owner, settled }: { owner: boolean; settled: (card
     setBusy(true);
     try {
       const v = await withVerify(() => api.mcpTokenCreate(name, days));
+      touchTiers();
       setIssued({ token: v.token, name: v.info.name });
       setEndpoint(v.endpoint);
       load();
@@ -52,6 +53,7 @@ export function MCPSettings({ owner, settled }: { owner: boolean; settled: (card
     setBusy(true);
     try {
       await api.mcpTokenRevoke(tk.id);
+      touchTiers();
       if (issued?.name === tk.name) setIssued(null);
       toast(t("已吊销"));
       load();
