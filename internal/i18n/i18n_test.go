@@ -16,6 +16,10 @@ func TestT(t *testing.T) {
 			t.Errorf("%q：%q，应为 %q", c.lang, got, c.want)
 		}
 	}
+	// 填进去的值原样出现：里面有 {名字} 这样的字也不再换一遍。
+	if got := T("zh-CN", "{a}（{b}）", "a", "{b}", "b", "{a}"); got != "{b}（{a}）" {
+		t.Errorf("值里的花括号被换掉了：%q", got)
+	}
 	// 没有译文时：日文退到英文，繁体退回原文。
 	dicts["en"]["测试专用"] = "test only"
 	defer delete(dicts["en"], "测试专用")

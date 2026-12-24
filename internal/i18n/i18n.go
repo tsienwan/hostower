@@ -92,11 +92,12 @@ func Dict(code string) map[string]string { return dicts[code] }
 
 // T 把中文原文 key 翻成 lang，并填上占位符。args 是成对的 名字, 值：T(lang, "主机离线：{host}", "host", name)。
 func T(lang, key string, args ...any) string {
-	s := lookup(lang, key)
+	// 一次换完：填进去的值里就算有 {名字} 这样的字，也不会再被换一遍。
+	pairs := make([]string, 0, len(args))
 	for i := 0; i+1 < len(args); i += 2 {
-		s = strings.ReplaceAll(s, "{"+fmt.Sprint(args[i])+"}", fmt.Sprint(args[i+1]))
+		pairs = append(pairs, "{"+fmt.Sprint(args[i])+"}", fmt.Sprint(args[i+1]))
 	}
-	return s
+	return strings.NewReplacer(pairs...).Replace(lookup(lang, key))
 }
 
 func lookup(lang, key string) string {
