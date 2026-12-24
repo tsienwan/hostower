@@ -1,22 +1,22 @@
 // 助手团队：给每台主机上的 AI 编程助手登记一张卡片（名字、职责、角色、工作目录、长期指示），再指定一个主 Agent。
 // 主 Agent（一个 MCP 令牌，可以在任何能访问面板的主机上）多几样工具：看有哪些助手、看主机概况、把任务交给助手、收结果。
 // 交出去的任务照常判级、审批、审计；这一页只管设定和展示，改动都要所有者当场验证。各助手的记忆留在它自己那里，这里只读显示。
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { BookOpen, Crown, Pencil, Plus, Trash2, Users } from "lucide-react";
+import { ArrowLeftRight, BookOpen, Crown, LoaderCircle, Pencil, Plus, Trash2, TriangleAlert, Users } from "lucide-react";
 import { cached, remember } from "../cache";
 import { api, type AgentCard, type BotCard, type CrewDispatch, type CrewInfo, type CrewRole } from "../api";
 import { fail, toast, useStore } from "../store";
-import { Modal, StateBadge, ago, stamp } from "../ui";
-import { Select } from "../controls";
+import { Modal, StateBadge, ago } from "../ui";
 import { askConfirm } from "../dialogs";
 import { VerifyCancelled, withVerify } from "../verify";
 import { useT } from "../i18n";
 import { AgentFace, agents, type AgentID } from "./agentmeta";
 import { botID } from "./BotEditor";
-import { BotFace, faceColor, type Mood } from "./BotFace";
+import { BotFace, crownSink, faceColor, type Mood } from "./BotFace";
 import { botEditURL, BotNew, BotTile } from "./BotTeam";
 import { CrewCard } from "./CrewCard";
+import { MainDialog, leadFit, nextBot, nextOpen } from "./MainAgent";
 import type { HostCrew } from "./Agents";
 
 const roles: { id: CrewRole; name: string; hint: string }[] = [
@@ -74,7 +74,7 @@ export function CrewTeam({ crews, checking, info, lost, setInfo }: { crews: Reco
   const owner = useStore((s) => s.boot?.user?.role === "owner");
   const [editing, setEditing] = useState<Slot | null>(null);
   const [memory, setMemory] = useState<Slot | null>(null);
-  const [picking, setPicking] = useState(false);
+  const [picking, setPicking] = useState<{ first?: string } | null>(null); // 换主 Agent 的弹窗；first 是从哪个助手点进来的
   const slots = useMemo(() => slotsOf(crews, info?.cards), [crews, info]);
 
   const busy = useMemo(() => {
@@ -90,10 +90,11 @@ export function CrewTeam({ crews, checking, info, lost, setInfo }: { crews: Reco
   if (!info) return <div className="card"><div className="empty">{lost ? t("读取失败") : t("加载中…")}</div></div>;
   const bots = info.bots;
   const cards = slots.filter((s) => s.card);
-  const lead = leadSlot(slots, info.main);
-  const isLead = (s: Slot) => !!lead && slotKey(s) === slotKey(lead);
+  const lead = leadSlot([...botSlots(bots), ...slots], info.main);
+  const isLead = (s: { host: string; kind: string; profile?: string }) => !!lead && slotKey(s) === slotKey(lead);
+  const next = nextBot(info), changing = !!next && nextOpen(info); // 正在接成主 Agent 的，或者上次没接上的
   const tile = (s: Slot) => (
-    <CrewTile key={slotKey(s)} slot={s} owner={owner} lead={isLead(s)} checking={checking} active={busy[slotKey(s)] ?? 0} onEdit={() => setEditing(s)} onMemory={() => setMemory(s)} />
+    <CrewTile key={slotKey(s)} slot={s} owner={owner} lead={isLead(s)} checking={checking} active={busy[slotKey(s)] ?? 0} onLead={() => setPicking({ first: isLead(s) ? undefined : slotKey(s) })} onEdit={() => setEditing(s)} onMemory={() => setMemory(s)} />
   );
 
   return (
@@ -103,11 +104,13 @@ export function CrewTeam({ crews, checking, info, lost, setInfo }: { crews: Reco
         <h2>{t("团队")}</h2>
         <span className="muted num">{bots.length + cards.length || ""}</span>
         <div className="grow" />
-        <button className={"crew-main" + (info.main ? " on" : "")} onClick={() => owner && setPicking(true)} disabled={!owner}
+        <button className={"crew-main" + (info.main || next ? " on" : "")} onClick={() => owner && setPicking({})} disabled={!owner}
           title={owner ? t("指定或更换主 Agent") : t("只有所有者能指定主 Agent")}>
-          <Crown size={14} />
+          {changing ? <LoaderCircle size={14} className="spin" /> : next ? <TriangleAlert size={14} /> : <Crown size={14} />}
           <span className="crew-main-label">{t("主 Agent")}</span>
-          <span className="mono crew-main-name">{info.main ? info.main.name : t("未指定")}</span>
+          {next ? <span className="crew-main-name">{changing ? t("正在换成 {name}", { name: next.name }) : t("{name} 没接上", { name: next.name })}</span>
+            : lead?.profile ? <span className="crew-main-name">{lead.card!.name}</span>
+            : <span className={"crew-main-name" + (info.main ? " mono" : "")}>{info.main ? info.main.name : t("未指定")}</span>}
         </button>
         {owner && bots.length > 0 && <Link className="btn sm primary crew-new" to={botEditURL()}><Plus />{t("新建智能体")}</Link>}
       </div>
@@ -117,7 +120,7 @@ export function CrewTeam({ crews, checking, info, lost, setInfo }: { crews: Reco
         {bots.length + cards.length > 0 && (
           <div className="crew-grid">
             {cards.filter(isLead).map(tile)}
-            {bots.map((b) => <BotTile key={botID(b)} b={b} owner={owner} active={busy[b.host + "/hermes/" + b.profile] ?? 0} setInfo={setInfo} />)}
+            {[...bots].sort((a, b) => Number(isLead(b)) - Number(isLead(a))).map((b) => <BotTile key={botID(b)} b={b} owner={owner} lead={isLead(b)} active={busy[slotKey(b)] ?? 0} setInfo={setInfo} onLead={() => setPicking({ first: isLead(b) ? undefined : slotKey(b) })} />)}
             {cards.filter((s) => !isLead(s)).map(tile)}
           </div>
         )}
@@ -141,12 +144,12 @@ export function CrewTeam({ crews, checking, info, lost, setInfo }: { crews: Reco
       </div>
       {editing && <CardDialog slot={editing} lead={isLead(editing)} onClose={() => setEditing(null)} onSaved={(r) => { setInfo(r); setEditing(null); }} />}
       {memory && <MemoryDialog slot={memory} onClose={() => setMemory(null)} />}
-      {picking && <MainDialog info={info} slots={slots} onClose={() => setPicking(false)} onSaved={(r) => { setInfo(r); setPicking(false); }} />}
+      {picking && <MainDialog info={info} slots={slots} first={picking.first} setInfo={setInfo} onClose={() => setPicking(null)} />}
     </div>
   );
 }
 
-function CrewTile({ slot, owner, lead, checking, active, onEdit, onMemory }: { slot: Slot; owner: boolean; lead: boolean; checking: boolean; active: number; onEdit: () => void; onMemory: () => void }) {
+function CrewTile({ slot, owner, lead, checking, active, onLead, onEdit, onMemory }: { slot: Slot; owner: boolean; lead: boolean; checking: boolean; active: number; onLead: () => void; onEdit: () => void; onMemory: () => void }) {
   const t = useT();
   const nav = useNavigate();
   const c = slot.card!;
@@ -157,7 +160,8 @@ function CrewTile({ slot, owner, lead, checking, active, onEdit, onMemory }: { s
       text={c.duty || <span className="muted">{t("没写职责")}</span>}
       meta={active > 0 ? <span className="crew-busy"><span className="dot pulse" />{t("{n} 件进行中", { n: active })}</span>
         : <span>{slot.host} · {slot.seen || checking ? title(slot.kind) : t("这台主机上没检测到")}{c.dir && <span className="mono crew-card-dir">{c.dir}</span>}</span>}
-      menu={[owner && { icon: Pencil, label: t("设定"), act: onEdit }, { icon: BookOpen, label: t("它的记忆"), act: onMemory }]} />
+      menu={[owner && { icon: Pencil, label: t("设定"), act: onEdit }, { icon: BookOpen, label: t("它的记忆"), act: onMemory },
+        owner && (lead ? { icon: ArrowLeftRight, label: t("替换主 Agent…"), act: onLead } : slot.seen && slot.kind in leadFit && { icon: Crown, label: t("设为主 Agent"), act: onLead })]} />
   );
 }
 
@@ -250,67 +254,30 @@ function CardDialog({ slot, lead, onClose, onSaved }: { slot: Slot; lead: boolea
   );
 }
 
-/** 主 Agent 的标记：一顶斜戴在头像框上的小皇冠，三个尖上各悬一颗圆点，底边顺着头像的弧度。Aleph 里是同一顶，要改两边一起改。 */
-export function LeadMark() {
+/** 主 Agent 的标记：一顶斜戴在头像框上的小皇冠，三个尖上各悬一颗圆点，底边顺着头像的弧度；智能体的形状右上角缺一块的，往下多贴一点。
+ * Aleph 里是同一顶，要改两边一起改。 */
+export function LeadMark({ face }: { face?: string }) {
   const t = useT();
   return (
-    <svg className="lead-mark" viewBox="0 0 32 28" role="img" aria-label={t("主 Agent")} data-tip={t("主 Agent")}>
+    <svg className="lead-mark" style={{ "--sink": crownSink(face) } as CSSProperties} viewBox="0 0 32 28" role="img" aria-label={t("主 Agent")} data-tip={t("主 Agent")}>
       <path d="M6 23.6 4.4 12.4Q8.4 16.6 11.4 15.8 14.6 14.8 16 9 17.4 14.8 20.6 15.8 23.6 16.6 27.6 12.4L26 23.6Q16 19 6 23.6z" />
       <circle cx="3.6" cy="7.2" r="1.9" /><circle cx="16" cy="3.4" r="2.2" /><circle cx="28.4" cy="7.2" r="1.9" />
     </svg>
   );
 }
 
-/** 主 Agent 是哪台主机上的哪个助手：所有者指定时填的优先；没填时按一键接入的令牌名（主机.实例）去对。 */
+/** 主 Agent 是哪台主机上的哪个助手（或智能体）：所有者指定时填的优先；没填时按一键接入的令牌名（主机.实例）去对。 */
 export function leadSlot(slots: Slot[], main: CrewInfo["main"] | undefined): Slot | undefined {
   if (!main) return undefined;
-  if (main.host && main.kind) return slots.find((s) => s.host === main.host && s.kind === main.kind);
+  if (main.host && main.kind) return slots.find((s) => s.host === main.host && s.kind === main.kind && (s.profile ?? "") === (main.profile ?? ""));
   return slots.find((s) => s.instance && tokenNameOf(s.host, s.instance) === main.name);
 }
 /** 会话里用的主 Agent：还在查主机上装了什么、或者那台主机离线时，先按指定的那个显示，免得一会儿说“没对上”一会儿又有了。 */
 export function leadNow(slots: Slot[], main: CrewInfo["main"] | undefined, checking: boolean, offline: (host: string) => boolean): Slot | undefined {
   const s = leadSlot(slots, main);
   if (s?.seen) return s;
-  if (!main?.host || !main.kind || !(checking || offline(main.host))) return undefined;
+  if (!main?.host || !main.kind || main.profile || !(checking || offline(main.host))) return undefined;
   return s ?? { host: main.host, kind: main.kind as AgentID, seen: false };
-}
-
-export function MainDialog({ info, slots, onClose, onSaved }: { info: CrewInfo; slots: Slot[]; onClose: () => void; onSaved: (r: CrewInfo) => void }) {
-  const t = useT();
-  const sk = (s: Slot) => s.host + "/" + s.kind;
-  const guess = (n: string) => { const s = slots.find((x) => x.instance && tokenNameOf(x.host, x.instance) === n); return s ? sk(s) : ""; };
-  const [name, setName] = useState(info.main?.name ?? info.tokens[0] ?? "");
-  const [where, setWhere] = useState(info.main?.host ? info.main.host + "/" + info.main.kind : guess(info.main?.name ?? info.tokens[0] ?? ""));
-  const [busy, setBusy] = useState(false);
-  const pick = (n: string) => { setName(n); setWhere(guess(n)); };
-  const before = (info.main?.name ?? "") + "|" + (info.main?.host ? info.main.host + "/" + info.main.kind : "");
-  const save = async () => {
-    setBusy(true);
-    const [host, kind] = where ? where.split("/") : ["", ""];
-    try { onSaved(await withVerify(() => api.setCrewMain(name, host, kind))); toast(t("主 Agent 已设为 {name}", { name })); }
-    catch (e) { if (!(e instanceof VerifyCancelled)) fail(e); } finally { setBusy(false); }
-  };
-  return (
-    <Modal title={info.main ? t("替换主 Agent") : t("指定主 Agent")} onClose={onClose} footer={<>
-      <button className="btn" onClick={onClose}>{t("取消")}</button>
-      <button className="btn primary" disabled={busy || !name || name + "|" + where === before} onClick={save}>{info.main && name !== info.main.name ? t("替换") : t("保存")}</button>
-    </>}>
-      <span className="dim">{t("主 Agent 是一个接入了 Hostower MCP 的助手，可以在任何一台能打开面板的机器上。它能看到助手团队和主机概况，把任务交给合适的助手、收结果；同时最多 {a} 件、每小时最多 {b} 件。换人以后旧的马上失去这些工具，交出去的任务和结果新的主 Agent 都看得到。主 Agent 只能替换，不能删除。", { a: info.limits.active, b: info.limits.perHour })}</span>
-      <div className="field">
-        <label>{t("用哪个令牌")}</label>
-        <Select value={name} onChange={pick} mono options={info.tokens.map((n) => ({ value: n, label: n }))} />
-        {info.tokens.length === 0 && <span className="hint">{t("还没有 MCP 令牌。在“应用 → 已安装”里把助手连接到 Hostower，或者在“设置 → 安全 → MCP 接入”签发一个。")}</span>}
-      </div>
-      {name && (
-        <div className="field">
-          <label>{t("它是哪个助手")}</label>
-          <Select value={where} onChange={setWhere} options={[{ value: "", label: t("不在面板管理的主机上") }, ...slots.filter((s) => s.seen).map((s) => ({ value: sk(s), label: s.host + " · " + title(s.kind) + (s.container ? " · " + t("容器版") : "") }))]} />
-          <span className="hint">{t("选了以后，在网页上派的任务默认交给它；不在面板管理的主机上的主 Agent，只能在它那边直接跟它说。")}</span>
-        </div>
-      )}
-      {info.main && <span className="hint">{t("现在是 {name}，{by} 于 {at} 指定", { name: info.main.name, by: info.main.by, at: stamp(info.main.at) })}</span>}
-    </Modal>
-  );
 }
 
 function MemoryDialog({ slot, onClose }: { slot: Slot; onClose: () => void }) {

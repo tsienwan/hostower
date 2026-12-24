@@ -5,7 +5,7 @@
 // “接没接入 MCP、助手种类、主机负载”推荐一个，所有者点一下、当场验证后生效。
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeftRight, CalendarClock, ChevronDown, ChevronLeft, ChevronRight, Crown, Ellipsis, Library, MessageSquareDashed, MessagesSquare, Pencil, Search, Settings2, SquarePen, Trash2, TriangleAlert, Users } from "lucide-react";
+import { ArrowLeftRight, CalendarClock, ChevronDown, ChevronLeft, ChevronRight, Crown, Ellipsis, Library, MessageSquareDashed, MessagesSquare, Pencil, Plus, Search, Settings2, SquarePen, Trash2, TriangleAlert, Users } from "lucide-react";
 import { ApiError, api, type AgentChat, type BotCard, type ChatBrief, type ChatPeer, type ChatReply, type ChatSend, type ChatTurn, type CrewInfo } from "../api";
 import { cached, remember } from "../cache";
 import { askConfirm, askText } from "../dialogs";
@@ -14,19 +14,17 @@ import { ts, useT } from "../i18n";
 import { useKeyboardFit } from "../keyboard";
 import { afterSubmit } from "../quick";
 import { fail, toast, useStore } from "../store";
-import { VerifyCancelled, withVerify } from "../verify";
-import { MainDialog, botSlots, leadNow, slotKey as key, slotsOf, title, tokenNameOf, type Slot } from "./AgentCrew";
+import { botSlots, leadNow, slotKey as key, slotsOf, title, tokenNameOf, type Slot } from "./AgentCrew";
 import { AgentFace } from "./agentmeta";
 import { useBotDelete } from "./BotEditor";
+import { BotFace } from "./BotFace";
 import { botEditURL } from "./BotTeam";
 import { Composer, unconfined, type Member, type Who } from "./ChatBox";
 import { GroupDialog, LibraryDialog, MembersDialog, TasksDialog } from "./ChatExtras";
 import { PeopleList, PersonFace, groupName, isGroup, nthOf, peerOf, peopleOf, personKey, shortTime, slotName, useUnread, type Person } from "./ChatPeople";
 import { Thread, isOpen, type FindIn, type Named } from "./ChatThread";
 import type { HostCrew } from "./Agents";
-
-// 当主 Agent 的合适程度：会拆任务、会调用工具的排前面。
-const leadFit: Record<string, number> = { claude: 40, codex: 34, hermes: 26, openclaw: 22 };
+import { MainDialog, leadFit, nextBot, nextOpen } from "./MainAgent";
 
 /** 推荐谁当主 Agent：只看能接入 MCP 的那几种助手，主机要在线。
  * 已经接入 MCP 的优先（马上能用），其次看助手种类，再看主机的 CPU 和内存余量；容器版常驻、和面板同一台的各加一点。 */
@@ -84,14 +82,15 @@ export function AgentChats({ crews, loading, checking, info, lost: noInfo, setIn
   const bots = useMemo(() => botSlots(info?.bots), [info]);
   // 主 Agent 是哪台主机上的哪个助手。对不上（手动签发的令牌、不在面板管理的主机上）时面板没法直接把任务交给它。
   const offline = useStore((s) => { const h = s.hosts.find((x) => x.name === info?.main?.host); return !!h && h.status.known && !h.status.online; });
-  const lead = useMemo(() => leadNow(slots, info?.main, checking, () => offline), [slots, info, checking, offline]);
+  const lead = useMemo(() => leadNow([...bots, ...slots], info?.main, checking, () => offline), [bots, slots, info, checking, offline]);
   // 名单读到了才列人：先按会话列出来，名字、顺序和主 Agent 的皇冠过一会儿再换，看着会跳。名单读不到时照旧按会话列。
   const known = !!info || noInfo;
-  const people = useMemo(() => (known ? peopleOf(slots, bots, lead, chats ?? [], !!info, groups) : []), [known, slots, bots, lead, chats, info, groups]);
-  const setup = !!info && !info.main && slots.length > 0;
-
   // 地址：?with=和谁聊（没写话题就是最近的一个，&new=1 是新话题），?chat=某个话题。电脑上什么都不带时打开最近聊的那个人。
-  const withKey = params.get("with") ?? "", chatId = params.get("chat") ?? "", fresh = params.has("new");
+  const withKey = params.get("with") ?? "";
+  const people = useMemo(() => (known ? peopleOf(slots, bots, lead, chats ?? [], !!info, groups, withKey) : []), [known, slots, bots, lead, chats, info, groups, withKey]);
+  const setup = !!info && !info.main && slots.length + bots.length > 0;
+
+  const chatId = params.get("chat") ?? "", fresh = params.has("new");
   const home = !withKey && !chatId;
   const [raw, setRaw] = useState<AgentChat | null>(null);
   // 主 Agent 排在最前面，名单和它是谁都知道了才算数：早了会先打开别人，还把没看过的回复标成已读。
@@ -233,7 +232,7 @@ export function AgentChats({ crews, loading, checking, info, lost: noInfo, setIn
       <section className="chat-main">
         {setting && info ? <>
           <div className="chat-bare"><button className="chat-round" onClick={() => go({})} title={t("返回")} aria-label={t("返回")}><ChevronLeft /></button></div>
-          <div className="chat-view"><div className="chat-scroll"><div className="chat-col mid"><LeadSetup slots={slots} info={info} setInfo={setInfo} /></div></div></div>
+          <div className="chat-view"><div className="chat-scroll"><div className="chat-col mid">{loading ? <span className="muted chat-nobody">{t("正在查看各台主机上的助手…")}</span> : <LeadSetup slots={slots} info={info} home={Object.values(crews).some((c) => c.hermes.length > 0)} setInfo={setInfo} />}</div></div></div>
         </> : person ? (
           <Talk ran={ran} key={person.key} p={person} people={people} chat={chat} id={id} boxKey={boxKey} chats={chats ?? []} narrow={narrow} owner={owner} setInfo={setInfo} bots={bots} others={people.some((x) => x.key !== person.key && x.chats.some(unread))}
             unread={unread} find={find} setFind={setFind} setBox={setBox} go={go} send={send} stop={stop} reload={refresh} onDropped={dropped} broken={broken === id} />
@@ -248,7 +247,7 @@ export function AgentChats({ crews, loading, checking, info, lost: noInfo, setIn
         </>)}
       </section>
       {box === "group" && <GroupDialog people={people} onClose={() => setBox(null)} onOpen={newGroup} />}
-      {box === "lead" && info && <MainDialog info={info} slots={slots} onClose={() => setBox(null)} onSaved={(r) => { setInfo(r); setBox(null); }} />}
+      {box === "lead" && info && <MainDialog info={info} slots={slots} first={person && !person.lead && !setting ? person.key : undefined} setInfo={setInfo} onClose={() => setBox(null)} />}
       {box === "members" && person && <MembersDialog p={person} people={people} onClose={() => setBox(null)} onSaved={() => { setBox(null); loadList(); }} />}
       {box === "library" && person && <LibraryDialog p={person} onClose={() => setBox(null)} />}
       {box === "tasks" && person?.slots[0]?.profile && <TasksDialog b={person.slots[0].card as BotCard} onClose={() => { setBox(null); if (tasks) go(id ? { chat: id } : { with: person.key, new: "1" }, true); }} onRan={() => { setRan((n) => n + 1); latest(person.key); }} />}
@@ -326,7 +325,8 @@ function Talk({ p, ran, people, chat, id, boxKey, chats, narrow, owner, setInfo,
   const more: (DropItem | false)[] = [
     !!bot && owner && { icon: Settings2, label: t("查看资料"), act: () => nav(botEditURL(bot)) },
     !bot && !group && { icon: Settings2, label: t("查看资料"), act: () => nav("/agents?view=team") },
-    !!p.lead && owner && { icon: ArrowLeftRight, label: t("替换主 Agent…"), act: () => setBox("lead") },
+    owner && !group && (p.lead ? { icon: ArrowLeftRight, label: t("替换主 Agent…"), act: () => setBox("lead") }
+      : (!!bot || !!p.slots[0]?.seen && p.slots[0].kind in leadFit) && { icon: Crown, label: t("设为主 Agent"), act: () => setBox("lead") }),
     group && { icon: Users, label: t("群名和成员"), act: () => setBox("members") },
     !!topic && { icon: Pencil, label: t("重命名话题"), act: rename },
     narrow && p.chats.length > 1 && { icon: MessagesSquare, label: t("话题"), side: <span className="muted num">{p.chats.length}</span>, act: () => hero.current?.querySelector("button")?.click() },
@@ -334,7 +334,7 @@ function Talk({ p, ran, people, chat, id, boxKey, chats, narrow, owner, setInfo,
     hasLib && { icon: Library, label: t("资料库"), act: () => setBox("library") },
     !!bot && owner && { icon: CalendarClock, label: t("定时工作"), act: () => setBox("tasks") },
     !!topic && { icon: Trash2, label: t("删除话题"), line: true, act: drop },
-    !!bot && owner && { icon: Trash2, label: t("删除智能体"), danger: true, line: !topic, act: () => removeBot(bot, () => go({}, true)) },
+    !!bot && owner && !p.lead && { icon: Trash2, label: t("删除智能体"), danger: true, line: !topic, act: () => removeBot(bot, () => go({}, true)) },
   ];
   const where = p.peers[0].host;
   const sub = p.gone ? t("已删除") : group ? p.members ?? t("{n} 个成员", { n: p.peers.length }) : off(where) ? t("{host} 离线", { host: where }) : working.has(p.key) && !busy ? t("正在干活") : p.duty || (p.peers[0].profile ? "" : title(p.peers[0].kind) + " · " + where);
@@ -408,7 +408,7 @@ function Talk({ p, ran, people, chat, id, boxKey, chats, narrow, owner, setInfo,
       : <Composer key={boxKey} id={id || p.key} who={who} members={members} busy={busy} onStop={stop} ready={ready && (!id || !!chat)} send={send}
         start={lastTune && { model: lastTune.model, effort: lastTune.effort, provider: lastTune.provider }}
         placeholder={group ? t("说点什么，@ 谁就只问谁") : t("向 {name} 提问", { name: p.name })}
-        make={(text, write, tune) => (id ? { chat: id, text, write, ...tune } : { peers, lead: p.lead || undefined, text, write, ...tune })}
+        make={(text, write, tune) => (id ? { chat: id, text, write, ...tune } : { peers, text, write, ...tune })}
         dir={!id && !unsure && onHost.length ? { value: dir, set: setDir, need: needDir, hint: onHost.some((s) => !s.card?.dir) ? "/srv/app" : t("用各助手卡片上的目录") } : undefined}
         extra={(set, empty) => !id && empty && starters.length > 0 && <div className="chat-ideas">{starters.map(([label, text]) => <button key={label} title={text} onClick={() => set(text)}>{label}</button>)}</div>}
         note={needDir ? t("它还没登记，要先填一个工作目录。") : undefined} />}
@@ -417,18 +417,33 @@ function Talk({ p, ran, people, chat, id, boxKey, chats, narrow, owner, setInfo,
 
 // ---------- 先指定主 Agent ----------
 
-function LeadSetup({ slots, info, setInfo }: { slots: Slot[]; info: CrewInfo; setInfo: (r: CrewInfo) => void }) {
+function LeadSetup({ slots, info, home, setInfo }: { slots: Slot[]; info: CrewInfo; home: boolean; setInfo: (r: CrewInfo) => void }) {
   const t = useT();
   const owner = useStore((s) => s.boot?.user?.role === "owner");
   const hosts = useStore((s) => s.hosts);
   const picks = useMemo(() => recommendLead(slots, info.tokens ?? [], hosts), [slots, info, hosts.map((h) => h.name + h.status.online).join()]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [choosing, setChoosing] = useState(false);
-  const [setting, setSetting] = useState(false);
-  const makeLead = async (name: string, s: Slot) => {
-    setSetting(true);
-    try { setInfo(await withVerify(() => api.setCrewMain(name, s.host, s.kind))); toast(t("主 Agent 已设为 {name}", { name })); }
-    catch (e) { if (!(e instanceof VerifyCancelled)) fail(e); } finally { setSetting(false); }
-  };
+  const [choosing, setChoosing] = useState<{ first?: string } | null>(null);
+  const bots = botSlots(info.bots), next = nextBot(info);
+  const dialog = choosing && <MainDialog info={info} slots={slots} first={choosing.first} setInfo={setInfo} onClose={() => setChoosing(null)} />;
+  // 装了 Hermes 的：自己建一个来当，名字、性格都是自己的；建过的挑一个。
+  if (home || bots.length) {
+    return (
+      <div className="bot-none lead-none">
+        <span className="bot-trio">{(bots.length > 2 ? bots.slice(0, 3).map((b) => b.face) : ["spark.amber", "ball.ink", "bloom.pink"]).map((f, i) => <BotFace key={i} face={f} size={i === 1 ? 84 : 66} live />)}</span>
+        <b>{next ? (nextOpen(info) ? t("正在让 {name} 接上 Hostower", { name: next.name }) : t("{name} 没接上", { name: next.name })) : bots.length ? t("选一个当主 Agent") : t("先建一个主 Agent")}</b>
+        <span className="muted">{t("有事就跟主 Agent 说：它自己做，或者分给合适的助手再汇总。名字、介绍和设定都由你定，以后随时能改。")}</span>
+        {!owner ? <span className="muted">{t("只有所有者能指定主 Agent")}</span> : (
+          <div className="lead-none-acts">
+            {next ? <button className="btn primary" onClick={() => setChoosing({})}>{t("看看进度")}</button>
+              : bots.length ? <button className="btn primary" onClick={() => setChoosing({ first: key(bots[0]) })}><Crown />{t("选一个")}</button>
+              : <><Link className="btn primary" to={botEditURL() + "&main=1"}><Plus />{t("新建智能体")}</Link>
+                <button className="btn" onClick={() => setChoosing({})}>{t("用已有的助手")}</button></>}
+          </div>
+        )}
+        {dialog}
+      </div>
+    );
+  }
   return (
     <div className="col lead-setup" style={{ gap: 14 }}>
       <div className="lead-setup-head"><Crown size={18} /><div><b>{t("先指定一个主 Agent")}</b><span className="muted">{t("任务默认交给主 Agent：它自己做，或者分给合适的助手再汇总。指定以后才能派任务。")}</span></div></div>
@@ -445,15 +460,15 @@ function LeadSetup({ slots, info, setInfo }: { slots: Slot[]; info: CrewInfo; se
             </span>
           </div>
           {!owner ? <span className="muted">{t("只有所有者能指定主 Agent")}</span>
-            : picks[0].connected ? <button className="btn primary" disabled={setting} onClick={() => makeLead(picks[0].token, picks[0].slot)}><Crown />{t("设为主 Agent")}</button>
+            : picks[0].connected ? <button className="btn primary" onClick={() => setChoosing({ first: key(picks[0].slot) })}><Crown />{t("设为主 Agent")}</button>
             : <Link className="btn primary" to="/apps">{t("先去接入 MCP")}</Link>}
         </div>
       ) : (
         <span className="hint">{t("还没有能当主 Agent 的助手：在“应用”里装一个 Claude Code、Codex、Hermes 或 OpenClaw，再在“已安装”里把它连接到 Hostower。")} <Link to="/apps">{t("去应用里安装")}</Link></span>
       )}
       {picks.length > 0 && !picks[0].connected && <span className="hint">{t("在“应用 → 已安装”里点它的“连接到 Hostower”，接入后回到这里指定。")}</span>}
-      {owner && <button className="btn lead-other" onClick={() => setChoosing(true)}><Users />{t("选别的助手")}<ChevronRight className="lead-other-go" /></button>}
-      {choosing && <MainDialog info={info} slots={slots} onClose={() => setChoosing(false)} onSaved={(r) => { setInfo(r); setChoosing(false); }} />}
+      {owner && <button className="btn lead-other" onClick={() => setChoosing({})}><Users />{t("选别的助手")}<ChevronRight className="lead-other-go" /></button>}
+      {dialog}
     </div>
   );
 }

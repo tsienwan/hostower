@@ -16,7 +16,6 @@ const dict: Record<string, string> = {
   "{a} 没有容器版": "{a} hat keine Container-Edition",
   "会话不存在": "Diesen Chat gibt es nicht",
   "至少选一个助手，最多 {a} 个": "Wähle mindestens einen und höchstens {a} Assistenten",
-  "交给主 Agent 时只能选它一个": "Für den Haupt-Agent darf nur er ausgewählt sein",
   "同一个助手选了两次": "Derselbe Assistent ist doppelt ausgewählt",
   "这个会话太长了，请新开一个": "Dieser Chat ist zu lang geworden; bitte einen neuen beginnen",
   "上一条还没回复完，等它结束再发": "Die letzte Nachricht wird noch beantwortet; bitte warten",

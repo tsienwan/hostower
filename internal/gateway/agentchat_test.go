@@ -230,16 +230,15 @@ func TestChatAccess(t *testing.T) {
 	}
 
 	for name, body := range map[string]map[string]any{
-		"不认识的助手":       {"peers": peers("web-1/gemini"), "text": "x"},
-		"没有的主机":        {"peers": peers("nope/claude"), "text": "x"},
-		"没选助手":         {"text": "x"},
-		"重复":           {"peers": peers("web-1/claude", "web-1/claude"), "text": "x"},
-		"空消息":          {"peers": peers("web-1/claude"), "text": "  "},
-		"太长":           {"peers": peers("web-1/claude"), "text": strings.Repeat("x", maxAgentPrompt+1)},
-		"相对路径":         {"peers": []chatPeer{{Host: "web-1", Kind: "claude", Dir: "srv"}}, "text": "x"},
-		"主 Agent 选了两个": {"peers": peers("web-1/claude", "web-2/claude"), "lead": true, "text": "x"},
-		"没有的会话":        {"chat": id, "text": "x"},
-		"没有可汇总的":       {"peers": peers("web-1/claude"), "text": "x", "summary": "web-1/claude"},
+		"不认识的助手": {"peers": peers("web-1/gemini"), "text": "x"},
+		"没有的主机":  {"peers": peers("nope/claude"), "text": "x"},
+		"没选助手":   {"text": "x"},
+		"重复":     {"peers": peers("web-1/claude", "web-1/claude"), "text": "x"},
+		"空消息":    {"peers": peers("web-1/claude"), "text": "  "},
+		"太长":     {"peers": peers("web-1/claude"), "text": strings.Repeat("x", maxAgentPrompt+1)},
+		"相对路径":   {"peers": []chatPeer{{Host: "web-1", Kind: "claude", Dir: "srv"}}, "text": "x"},
+		"没有的会话":  {"chat": id, "text": "x"},
+		"没有可汇总的": {"peers": peers("web-1/claude"), "text": "x", "summary": "web-1/claude"},
 	} {
 		if w, _ := chatPost(s, body); w.Code < 400 {
 			t.Errorf("%s：应该被拒绝，实际 %d", name, w.Code)

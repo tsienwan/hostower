@@ -71,10 +71,12 @@ type crewMain struct {
 	Name string `json:"name"`
 	// Host、Kind：它是哪台主机上的哪种助手（所有者指定时一起填）。有了它，网页上派的任务才能默认交给主 Agent；
 	// 不在面板管理的主机上的主 Agent 这两项是空的。
-	Host string    `json:"host,omitempty"`
-	Kind string    `json:"kind,omitempty"`
-	By   string    `json:"by"`
-	At   time.Time `json:"at"`
+	Host string `json:"host,omitempty"`
+	Kind string `json:"kind,omitempty"`
+	// Profile 非空：它是这个 Hermes 里的一个智能体（crewmain.go）。
+	Profile string    `json:"profile,omitempty"`
+	By      string    `json:"by"`
+	At      time.Time `json:"at"`
 }
 
 type dispatch struct {
@@ -229,12 +231,21 @@ func (s *Server) dispatchViews(list []dispatch) []dispatchView {
 	return out
 }
 
-// crewInfo 是 助手页要的：卡片、智能体、主 Agent、可以当主 Agent 的令牌、最近的派发。
+// crewInfo 是助手页要的：卡片、智能体、主 Agent、正在接的主 Agent、可以当主 Agent 的令牌、最近的派发。
 func (s *Server) crewInfo(w http.ResponseWriter, r *http.Request) {
-	all, err := s.crewCards()
+	s.crewSettle(r.Context())
+	out, err := s.crewView()
 	if err != nil {
 		writeErr(w, 500, "读取助手卡片失败")
 		return
+	}
+	writeJSON(w, 200, out)
+}
+
+func (s *Server) crewView() (map[string]any, error) {
+	all, err := s.crewCards()
+	if err != nil {
+		return nil, err
 	}
 	cards, bots := []agentCard{}, []agentCard{}
 	for _, c := range all {
@@ -254,8 +265,19 @@ func (s *Server) crewInfo(w http.ResponseWriter, r *http.Request) {
 	}
 	sort.Strings(tokens)
 	ds, _ := s.dispatches(crewRecentLimit)
-	writeJSON(w, 200, map[string]any{"cards": cards, "bots": bots, "main": s.crewMainNow(), "tokens": tokens, "dispatches": s.dispatchViews(ds),
-		"limits": map[string]int{"active": crewMaxActive, "perHour": crewMaxPerHour}})
+	out := map[string]any{"cards": cards, "bots": bots, "main": s.crewMainNow(), "tokens": tokens, "botTokens": s.botTokens(), "dispatches": s.dispatchViews(ds),
+		"limits": map[string]int{"active": crewMaxActive, "perHour": crewMaxPerHour}}
+	if n := s.crewNextNow(); n != nil {
+		state := n.State
+		if state == "" {
+			state = string(kernel.StatePending)
+			if q, err := s.chatRequest(n.Request); err == nil && q.State != kernel.StatePending {
+				state = string(kernel.StateRunning)
+			}
+		}
+		out["next"] = map[string]any{"host": n.Host, "kind": n.Kind, "profile": n.Profile, "request": n.Request, "state": state, "error": n.Error, "at": n.At}
+	}
+	return out, nil
 }
 
 func validCardText(s string, max int) bool {
@@ -355,7 +377,7 @@ func (s *Server) crewDeleteCard(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 404, "没有这张助手卡片")
 		return
 	}
-	if m := s.crewMainNow(); m.is(host, kind, prev.Container) {
+	if m := s.crewMainNow(); m.is(host, kind, "", prev.Container) {
 		writeErr(w, 409, prev.Name+" 是主 Agent，先替换成别的助手才能删它的卡片")
 		return
 	}
@@ -370,26 +392,35 @@ func (s *Server) crewDeleteCard(w http.ResponseWriter, r *http.Request) {
 	s.crewInfo(w, r)
 }
 
-// is 看这个助手是不是主 Agent：指定时填过主机和种类的按它对，没填的按一键接入的令牌名对。
-func (m *crewMain) is(host, kind, instance string) bool {
-	if m == nil {
+// is 看这个助手是不是主 Agent：指定时填过主机的按主机、种类和智能体的编号对，没填的按一键接入的令牌名对。
+func (m *crewMain) is(host, kind, profile, instance string) bool {
+	switch {
+	case m == nil:
 		return false
+	case m.Host != "":
+		return m.Host == host && m.Kind == kind && m.Profile == profile
 	}
-	return m.Host == host && m.Kind == kind && host != "" || m.Host == "" && instance != "" && mcpTokenNameFor(host, instance) == m.Name
+	return profile == "" && instance != "" && mcpTokenNameFor(host, instance) == m.Name
 }
 
-// crewSetMain 指定或替换主 Agent（一个现有的 MCP 令牌）。替换后旧的立即失去主 Agent 的工具。
+// crewSetMain 指定或替换主 Agent。选的是智能体（profile 非空）时要先给它接上，见 crewmain.go；
+// 选的是一个现有的 MCP 令牌时马上换，旧的立即失去主 Agent 的工具。
 // 指定过以后只能替换，不能取消：总要有一个接任务的。唯一的例外是它的令牌被吊销（见 forgetAgent），令牌泄露时要能马上停掉。
 func (s *Server) crewSetMain(w http.ResponseWriter, r *http.Request) {
 	if !ownerOnly(w, r) || !s.requireVerified(w, r) {
 		return
 	}
 	var in struct {
-		Name string `json:"name"`
-		Host string `json:"host"`
-		Kind string `json:"kind"`
+		Name    string `json:"name"`
+		Host    string `json:"host"`
+		Kind    string `json:"kind"`
+		Profile string `json:"profile"`
 	}
 	if !readJSON(w, r, &in) {
+		return
+	}
+	if in.Profile != "" {
+		s.crewSetBot(w, r, in.Host, in.Profile)
 		return
 	}
 	if in.Name == "" {
@@ -415,28 +446,39 @@ func (s *Server) crewSetMain(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "没有名为 "+in.Name+" 的 MCP 令牌")
 		return
 	}
-	label := func(name, host, kind string) string {
-		if host != "" {
-			return name + "（" + host + " · " + agentSpecs[kind].title + "）"
-		}
-		return name
+	if t.ExpiresAt != nil && t.ExpiresAt.Before(time.Now()) {
+		writeErr(w, 400, "令牌 "+in.Name+" 已经过期，先重新接入再指定")
+		return
 	}
-	from, to := "没有", label(in.Name, in.Host, in.Kind)
-	if m := s.crewMainNow(); m != nil {
-		from = label(m.Name, m.Host, m.Kind)
-	}
+	s.crewMu.Lock()
+	defer s.crewMu.Unlock()
+	by := actor(sessionOf(r))
+	s.crewDropNext(r.Context(), by) // 改主意了：正在接的那个不要了
+	old, next := s.crewMainNow(), crewMain{Name: in.Name, Host: in.Host, Kind: in.Kind}
+	from, to := s.mainLabel(old), s.mainLabel(&next)
 	if from == to {
-		s.crewInfo(w, r)
+		s.crewInfoLocked(w)
 		return
 	}
 	if !s.mustAudit(w, r, "agents.main", "主 Agent："+from+" → "+to, map[string]any{"from": from, "to": in.Name, "host": in.Host, "kind": in.Kind}) {
 		return
 	}
-	if err := s.writeCrewMain(crewMain{Name: in.Name, Host: in.Host, Kind: in.Kind}, sessionOf(r).User.Name); err != nil {
+	if err := s.writeCrewMain(next, sessionOf(r).User.Name); err != nil {
 		writeErr(w, 500, "保存主 Agent 失败")
 		return
 	}
-	s.crewInfo(w, r)
+	s.dropOldMain(r.Context(), by, old, next.Name)
+	s.crewInfoLocked(w)
+}
+
+// crewInfoLocked 和 crewInfo 一样，给已经拿着 crewMu 的用。
+func (s *Server) crewInfoLocked(w http.ResponseWriter) {
+	out, err := s.crewView()
+	if err != nil {
+		writeErr(w, 500, "读取助手卡片失败")
+		return
+	}
+	writeJSON(w, 200, out)
 }
 
 func (s *Server) writeCrewMain(m crewMain, by string) error {
@@ -445,7 +487,7 @@ func (s *Server) writeCrewMain(m crewMain, by string) error {
 	if name == "" {
 		_, err = s.DB.Exec(`DELETE FROM settings WHERE key = ?`, crewMainKey)
 	} else {
-		b, _ := json.Marshal(crewMain{V: 1, Name: name, Host: m.Host, Kind: m.Kind, By: by, At: time.Now().UTC()})
+		b, _ := json.Marshal(crewMain{V: 1, Name: name, Host: m.Host, Kind: m.Kind, Profile: m.Profile, By: by, At: time.Now().UTC()})
 		_, err = s.DB.Exec(`INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, crewMainKey, string(b))
 	}
 	if err == nil {
@@ -595,7 +637,7 @@ func (s *Server) crewListAgents() (map[string]any, error) {
 	ds, _ := s.dispatches(100)
 	views := s.dispatchViews(ds)
 	list := []map[string]any{}
-	for _, c := range cards {
+	for _, c := range s.notMain(cards) {
 		if c.Profile != "" && !c.Ready {
 			continue // 还没建好的智能体
 		}
@@ -750,6 +792,9 @@ func (s *Server) crewDispatch(ctx context.Context, a kernel.Actor, host, kind, p
 	}
 	if c == nil {
 		return nil, errors.New(host + " 上的 " + spec.title + " 没有登记成助手，只能交给 list_agents 里的助手")
+	}
+	if s.crewMainNow().is(host, kind, profile, c.Container) {
+		return nil, errors.New("这是你自己，不用交，直接做就行")
 	}
 	if write && c.readOnly() {
 		return nil, errors.New(c.Name + " 是" + crewRoles[c.Role] + "助手，只读，不能放开改文件")

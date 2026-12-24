@@ -28,6 +28,7 @@ func (s *Server) tiers(w http.ResponseWriter, r *http.Request) {
 // agentTierRow 是放行规则表里的一行：一个助手（MCP 令牌或会话令牌）在每台主机上实际生效的档位。
 type agentTierRow struct {
 	Name    string                     `json:"name"`
+	Bot     string                     `json:"bot,omitempty"`     // 签发给智能体的：它叫什么
 	Default *kernel.TierSetting        `json:"default,omitempty"` // 这个助手的默认（没设过时为空）
 	Hosts   map[string]kernel.HostTier `json:"hosts"`
 }
@@ -42,9 +43,9 @@ func (s *Server) agentTierRows(hosts []tierView) []agentTierRow {
 		return rows
 	}
 	set := s.Kernel.AgentTiers()
-	inv := s.Kernel.Inventory()
+	inv, bots := s.Kernel.Inventory(), s.botTokens()
 	for _, t := range toks {
-		row := agentTierRow{Name: t.Name, Hosts: map[string]kernel.HostTier{}}
+		row := agentTierRow{Name: t.Name, Bot: bots[t.Name], Hosts: map[string]kernel.HostTier{}}
 		if ts, ok := set[t.Name]; ok {
 			row.Default = &ts
 		}

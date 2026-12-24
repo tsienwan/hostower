@@ -132,6 +132,8 @@ type Server struct {
 	panelBackup *panelBackup
 	// chatMu 让会话的读、改、写一次只有一个（见 agentchat.go）。
 	chatMu sync.Mutex
+	// crewMu 让换主 Agent、改智能体一次只有一个（见 crewmain.go）。和 chatMu 不会同时拿着。
+	crewMu sync.Mutex
 	// capsMu 管各个助手能用的模型的记录（见 agentcaps.go）。
 	capsMu sync.Mutex
 }
@@ -306,6 +308,7 @@ func (s *Server) Handler() http.Handler {
 	priv("PUT /api/v1/crew/cards", s.crewSaveCard)
 	priv("DELETE /api/v1/crew/cards/{host}/{kind}", s.crewDeleteCard)
 	priv("PUT /api/v1/crew/main", s.crewSetMain)
+	priv("DELETE /api/v1/crew/main/next", s.crewNextDrop)
 	priv("POST /api/v1/crew/bots", s.botCreate)
 	priv("PUT /api/v1/crew/bots/{host}/{profile}", s.botUpdate)
 	priv("DELETE /api/v1/crew/bots/{host}/{profile}", s.botDelete)

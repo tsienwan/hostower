@@ -43,7 +43,16 @@
 /* 头像：群里两个叠在一起，左上一个、右下一个，压着的那个描一圈底色 */
 .p-face { position: relative; display: grid; place-items: center; flex: none; }
 /* 主 Agent：一顶斜戴在头像框上的小皇冠 */
-.lead-mark { position: absolute; z-index: 1; left: 45.6%; top: -23.8%; width: 44%; height: auto; overflow: visible; transform: rotate(22deg); transform-origin: 50% 78.6%; fill: #f5b020; stroke: #f5b020; stroke-width: 1.2; stroke-linejoin: round; }
+.lead-mark { --rest-x: calc(var(--sink, 0) * -1.33%); --rest-y: calc(var(--sink, 0) * 3.763%); position: absolute; z-index: 1; translate: var(--rest-x) var(--rest-y); left: 45.6%; top: -23.8%; width: 44%; height: auto; overflow: visible; transform: translate(calc(var(--tx, 0) * 3.55%), calc(var(--ty, 0) * 4.06%)) translate(-40%, 113.1%) rotate(calc(var(--roll, 0) * 1deg)) translate(40%, -113.1%) rotate(22deg); transform-origin: 50% 78.6%; fill: #f5b020; stroke: #f5b020; stroke-width: 1.2; stroke-linejoin: round; }
+/* 智能体的身子会歪、会呼吸，高兴时蹦、干活时一颠一颠：皇冠跟着头顶走，不留在半空。--tx、--ty、--roll 由 BotFace.tsx 给，绕着头像的中心转 */
+.bot-face.live ~ .lead-mark { transition: transform 0.7s cubic-bezier(0.3, 1.5, 0.5, 1); animation: crown-breath 3.6s ease-in-out var(--bf-late, 0s) infinite; }
+.bot-face.live.m-sleep ~ .lead-mark { animation-duration: 5.6s; }
+.bot-face.live.m-busy ~ .lead-mark { animation: crown-bob 0.62s ease-in-out infinite alternate; }
+.bot-face.m-happy ~ .lead-mark, .bf-hover:hover .bot-face.bot-face ~ .lead-mark { animation: crown-jump 0.45s cubic-bezier(0.35, 0, 0.35, 1) 2; }
+@keyframes crown-breath { 0%, 100% { translate: var(--rest-x) var(--rest-y); } 50% { translate: calc(var(--rest-x) + 1.4%) calc(var(--rest-y) + 6.2%); } }
+@keyframes crown-jump { 0%, 100% { translate: calc(var(--rest-x) + 6%) calc(var(--rest-y) + 22%); } 50% { translate: calc(var(--rest-x) - 3%) calc(var(--rest-y) - 40%); } }
+@keyframes crown-bob { from { translate: calc(var(--rest-x) + 3%) calc(var(--rest-y) + 11%); } to { translate: calc(var(--rest-x) - 2%) calc(var(--rest-y) - 11%); } }
+@media (prefers-reduced-motion: reduce) { .lead-mark { animation: none !important; transition: none !important; } }
 /* 皇冠高出头像一截：戴着它的头像在行、顶栏和卡片里收小一点，内容照旧居中，皇冠也不贴着上边。手机顶栏另有安排，见下面 --hero。 */
 .chat-item:has(.lead-mark) { min-height: 68px; }
 .chat-item .p-face:has(.lead-mark), .crew-card-main > .p-face:has(.lead-mark) { transform: scale(0.9); }
@@ -344,6 +353,8 @@ button.step-head:hover .step-title { color: var(--text); }
 .grp-text b { font-size: 14px; font-weight: 600; line-height: 20px; overflow-wrap: anywhere; }
 .grp-text span { font-size: 12.5px; line-height: 17px; color: var(--text-3); overflow-wrap: anywhere; }
 .grp-tick { display: grid; place-items: center; flex: none; width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--border-strong); color: #fff; }
+.grp-icon { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 50%; background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--text-2); }
+.grp-go { flex: none; margin-right: 3px; color: var(--text-3); }
 .grp-row.on .grp-tick { background: var(--solid); box-shadow: none; color: var(--on-solid); }
 
 /* 模型和思考强度 */
@@ -458,8 +469,8 @@ button.step-head:hover .step-title { color: var(--text); }
   /* 照 Grok Bot：头像在前，稍微压住名字框的上沿（约 4 像素）。智能体的脸下面自带一点空，多收一些才一样 */
   .chat-hero .p-face { z-index: 2; }
   .chat-name { z-index: 1; display: inline-flex; align-items: center; gap: 5px; max-width: 100%; min-height: 34px; margin-top: -4px; padding: 0 14px; border: 0; border-radius: 17px; color: var(--text); font: inherit; font-size: 13.5px; line-height: 20px; }
-  .p-face:has(> .bot-face:last-child) + .chat-name { margin-top: -10px; }
-  .kb-open .p-face:has(> .bot-face:last-child) + .chat-name { margin-top: -7px; }
+  .p-face:has(> .bot-face:last-child, > .bot-face + .lead-mark) + .chat-name { margin-top: -10px; }
+  .kb-open .p-face:has(> .bot-face:last-child, > .bot-face + .lead-mark) + .chat-name { margin-top: -7px; }
   button.chat-name { cursor: pointer; }
   .chat-name b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 620; }
   .chat-bare { display: block; position: absolute; z-index: 3; top: 10px; left: 14px; }
@@ -504,7 +515,7 @@ button.step-head:hover .step-title { color: var(--text); }
   .chat-main, .chat-main:has(> .chat-head .lead-mark), .kb-open .chat-main, .kb-open .chat-main:has(> .chat-head .lead-mark) { --hero: 58px; }
   .chat-hero .p-face { display: none; }
   .chat-hero, .chat-hero:has(.lead-mark), .kb-open .chat-hero:has(.lead-mark) { padding-top: 0; }
-  .chat-hero .chat-name, .chat-hero .p-face:has(> .bot-face:last-child) + .chat-name { min-height: 42px; margin-top: 0; border-radius: 21px; }
+  .chat-hero .chat-name, .chat-hero .p-face:has(> .bot-face:last-child, > .bot-face + .lead-mark) + .chat-name { min-height: 42px; margin-top: 0; border-radius: 21px; }
 }
 
 /* 手机上所有要打字的地方都是 16px：再小 iPhone 会在点它时放大整页 */

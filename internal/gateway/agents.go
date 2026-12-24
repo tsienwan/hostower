@@ -165,7 +165,7 @@ func containerUp(container string) string {
 // leadNote 是交给主 Agent 的任务前面加的说明：它可以用 Hostower 的 MCP 工具看有哪些助手、把子任务交给合适的助手。
 const leadNote = "你是 Hostower 的主 Agent。先看这个任务要不要拆开：能自己做的就自己做；" +
 	"需要别的主机或别的助手时，用 hostower 这个 MCP 服务的工具（list_agents、host_overview、dispatch_task、get_task）交给合适的助手，" +
-	"等它们做完再把结果汇总成一份回复。\n\n任务：\n"
+	"等它们做完再把结果汇总成一份回复。下面要是有队友名单，名单里的直接问，不用这些工具。\n\n"
 
 // agentCommand 渲染一次助手运行的完整命令。
 //   - container 非空：交给这台主机上应用市场装的容器版（Hermes、OpenClaw）。用 docker exec 在容器里运行，
@@ -187,6 +187,9 @@ func agentCommand(p chatPeer, prompt string, write, lead bool, tune agentTune) (
 		return "", err
 	}
 	if lead {
+		if !strings.HasPrefix(prompt, teamHead) {
+			prompt = "任务：\n" + prompt
+		}
 		prompt = leadNote + prompt
 	}
 	if container != "" {

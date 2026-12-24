@@ -1,12 +1,13 @@
 // 助手团队页上的智能体：每个一张卡片（头像、名字、介绍、在哪个 Hermes 里），点开就聊，和主机上的助手排在同一份名单里（见 AgentCrew.tsx）；还没建过时是一段说明和新建的入口。
 import { Link, useNavigate } from "react-router-dom";
-import { CalendarClock, Check, LoaderCircle, Plus, Settings2, Trash2, TriangleAlert } from "lucide-react";
+import { ArrowLeftRight, CalendarClock, Check, Crown, LoaderCircle, Plus, Settings2, Trash2, TriangleAlert } from "lucide-react";
 import type { BotCard, CrewInfo } from "../api";
 import { useStore } from "../store";
 import { approveHere, canApproveHere } from "../quick";
 import { ts, useT } from "../i18n";
 import { botID, botJobOpen, useBotDelete } from "./BotEditor";
 import { BotFace, faceColor } from "./BotFace";
+import { LeadMark } from "./AgentCrew";
 import { CrewCard } from "./CrewCard";
 
 export const botEditURL = (b?: { host: string; profile: string }) => "/agents?view=bot" + (b ? "&id=" + encodeURIComponent(botID(b)) : "");
@@ -23,7 +24,7 @@ export function BotNew() {
   );
 }
 
-export function BotTile({ b, owner, active, setInfo }: { b: BotCard; owner: boolean; active: number; setInfo: (r: CrewInfo) => void }) {
+export function BotTile({ b, owner, lead, active, setInfo, onLead }: { b: BotCard; owner: boolean; lead: boolean; active: number; setInfo: (r: CrewInfo) => void; onLead: () => void }) {
   const t = useT();
   const nav = useNavigate();
   const req = useStore((s) => s.requests.find((r) => r.id === b.job?.request));
@@ -35,7 +36,7 @@ export function BotTile({ b, owner, active, setInfo }: { b: BotCard; owner: bool
   const waiting = open && j!.state === "pending" && req?.state !== "running";
   return (
     <CrewCard tint={faceColor(b.face)} name={b.name} title={bad && j!.error ? ts(j!.error) : b.ready ? t("和 {name} 聊", { name: b.name }) : undefined}
-      face={<BotFace face={b.face} size={52} live mood={off ? "sleep" : active > 0 || (open && j!.state === "running") ? "busy" : "idle"} />}
+      face={<span className="p-face"><BotFace face={b.face} size={52} live mood={off ? "sleep" : active > 0 || (open && j!.state === "running") ? "busy" : "idle"} />{lead && <LeadMark face={b.face} />}</span>}
       text={b.duty || (b.persona ? b.persona.replace(/\s+/g, " ") : <span className="muted">{t("还没写介绍")}</span>)}
       meta={waiting ? <span className="warn-text">{t("等你批准@@会话")}</span>
         : open ? <span className="crew-busy"><LoaderCircle size={13} className="spin" />{doing}</span>
@@ -47,7 +48,8 @@ export function BotTile({ b, owner, active, setInfo }: { b: BotCard; owner: bool
       menu={open || !owner ? [] : [
         { icon: Settings2, label: b.ready ? t("查看资料") : t("接着建"), act: () => nav(botEditURL(b)) },
         b.ready && { icon: CalendarClock, label: t("定时工作"), act: () => nav(botChatURL(b) + "&tasks=1") },
-        { icon: Trash2, label: t("删除智能体"), danger: true, line: true, act: () => remove(b) },
+        b.ready && (lead ? { icon: ArrowLeftRight, label: t("替换主 Agent…"), act: onLead } : { icon: Crown, label: t("设为主 Agent"), act: onLead }),
+        !lead && { icon: Trash2, label: t("删除智能体"), danger: true, line: true, act: () => remove(b) },
       ]} />
   );
 }

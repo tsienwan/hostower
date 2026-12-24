@@ -299,6 +299,7 @@ func serve(args []string) error {
 	go gw.RunSiteWatch(ctx)
 	go gw.RunLoginWatch(ctx)
 	go gw.RunRebootMaintenance(ctx)
+	go gw.RunCrewMain(ctx)
 	go gw.RunHostExpiry(ctx)
 	go gw.RunBackupWatch(ctx)
 	go gw.RunPanelBackup(ctx)

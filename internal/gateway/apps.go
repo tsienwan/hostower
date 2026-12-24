@@ -529,7 +529,7 @@ func (s *Server) planAppAction(ctx context.Context, a kernel.Actor, in appAction
 				return nil, fmt.Errorf("%s 上没有实例 %s", ha.Host, inst)
 			}
 			if _, removing := dropBackupNames[action]; removing && s.mainInstance(ha, inst, rec.App) {
-				return nil, errors.New(inst + "：它是主 Agent，先在“助手”里替换成别的助手才能卸载")
+				return nil, errors.New(inst + "：主 Agent 在这里，先在“助手”里替换成别的才能卸载")
 			}
 			if rec.MovedTo != "" && (action == apps.ActStart || action == apps.ActRestart || action == actUpdate) {
 				// 两边同时跑同一份数据会各写各的：迁出的实例只能停着，确认新的没问题后清理。
@@ -614,12 +614,16 @@ func (s *Server) mainInstance(ha hostApps, inst, app string) bool {
 	if m == nil {
 		return false
 	}
+	if m.Profile != "" { // 主 Agent 是住在里面的一个智能体
+		c, err := s.crewCard(m.Host, m.Kind, m.Profile)
+		return err == nil && c != nil && c.Host == ha.Host && c.Container == inst
+	}
 	for _, x := range ha.Installed {
 		if mcpTokenNameFor(ha.Host, x.Instance) == m.Name {
 			return x.Instance == inst
 		}
 	}
-	return boxedAgents[app] != "" && m.is(ha.Host, boxedAgents[app], inst)
+	return boxedAgents[app] != "" && m.is(ha.Host, boxedAgents[app], "", inst)
 }
 
 // inOrder 把同一台主机上的几条命令接成一条：依次执行，前一条失败就停。

@@ -93,7 +93,7 @@ export interface TierSetting { tier: Tier; by?: string; at?: string }
 /** source：host 单独设的 | default 跟随默认 | local 面板所在的主机，没单独设过时固定按审批。 */
 export interface HostTier extends TierSetting { source: "agent-host" | "agent" | "host" | "default" | "local"; agent?: string }
 /** 放行规则表的一行：一个助手（MCP 令牌）的默认和它在每台主机上实际生效的档位。 */
-export interface AgentTierRow { name: string; default?: TierSetting; hosts: Record<string, HostTier> }
+export interface AgentTierRow { name: string; bot?: string; default?: TierSetting; hosts: Record<string, HostTier> }
 export interface AgentTierChange { agent: string; host?: string; tier: Tier | "" }
 /** 助手卡片：一台主机上的一种 AI 编程助手，主 Agent 只能把任务交给有卡片的助手。 */
 export type CrewRole = "general" | "dev" | "review" | "qa";
@@ -106,8 +106,11 @@ export interface BotCard extends AgentCard, ChatTune {
   profile: string; container: string; face: string; persona?: string; ready?: boolean;
   job?: { op: "create" | "update" | "delete"; request: string; state: "pending" | "running" | "denied" | "failed"; error?: string };
 }
-export interface BotBody extends ChatTune { name: string; duty: string; persona: string; face: string }
-export interface CrewInfo { cards: AgentCard[]; bots: BotCard[]; main: { name: string; host?: string; kind?: string; by: string; at: string } | null; tokens: string[]; dispatches: CrewDispatch[]; limits: { active: number; perHour: number } }
+/** main：建好以后当主 Agent，只在新建时有用。 */
+export interface BotBody extends ChatTune { name: string; duty: string; persona: string; face: string; main?: boolean }
+/** 正在接成主 Agent 的智能体，或者上次没接成的那个。 */
+export interface CrewNext { host: string; kind: string; profile: string; request: string; state: "pending" | "running" | "denied" | "failed"; error?: string; at: string }
+export interface CrewInfo { cards: AgentCard[]; bots: BotCard[]; main: { name: string; host?: string; kind?: string; profile?: string; by: string; at: string } | null; next?: CrewNext; tokens: string[]; botTokens?: Record<string, string>; dispatches: CrewDispatch[]; limits: { active: number; perHour: number } }
 export interface TierInfo { default: TierSetting; hosts: (HostTier & { name: string })[]; agentAuto: { on: boolean; by?: string; at?: string }; agents: AgentTierRow[] }
 
 /** 和助手的会话（见 internal/gateway/agentchat.go）。 */
@@ -141,7 +144,7 @@ export interface ChatMade { chat: string; title: string; turn: number; at: strin
 /** 智能体的一件定时工作：底下是一个定时任务，task 是让它做的事，chat 是结果放在哪个会话。 */
 export interface BotTask extends ScheduleItem { task: string; chat?: string }
 /** chat 为空是新开一个会话，要带 peers；summary 是让哪个助手（主机/种类）汇总上一条里各个助手的回复；to 是群聊里只问哪几个。 */
-export interface ChatSend extends ChatTune { chat?: string; peers?: ChatPeer[]; lead?: boolean; text: string; write?: boolean; summary?: string; to?: string[] }
+export interface ChatSend extends ChatTune { chat?: string; peers?: ChatPeer[]; text: string; write?: boolean; summary?: string; to?: string[] }
 
 export interface Req {
   id: string; kind: "command" | "file.write" | "terminal" | "plan"; intent: string; actor: Actor; snippet?: string;
@@ -391,8 +394,10 @@ export const api = {
   updateBot: (host: string, profile: string, b: BotBody) => call<{ bot: BotCard; requests: Req[] }>("PUT", `/crew/bots/${encodeURIComponent(host)}/${encodeURIComponent(profile)}`, b),
   /** keep：只从列表里移走，不动 Hermes（主机或容器已经没有了时用）。 */
   deleteBot: (host: string, profile: string, keep = false) => call<{ requests: Req[] }>("DELETE", `/crew/bots/${encodeURIComponent(host)}/${encodeURIComponent(profile)}` + (keep ? "?keep=1" : "")),
-  /** host、kind：它是哪台主机上的哪种助手；不在面板管理的主机上就不填。 */
-  setCrewMain: (name: string, host = "", kind = "") => call<CrewInfo>("PUT", "/crew/main", { name, host, kind }),
+  /** 选智能体填 host、kind、profile，会提交一条接入的请求，做成了才换；选别的助手填它的令牌名和它是哪台主机上的哪种（不在面板管理的主机上就不填），马上换。 */
+  setCrewMain: (m: { name?: string; host?: string; kind?: string; profile?: string }) => call<CrewInfo & { requests?: Req[] }>("PUT", "/crew/main", { name: "", host: "", kind: "", ...m }),
+  /** 不接了，或者收起上次没接成的说明。 */
+  dropCrewNext: () => call<CrewInfo>("DELETE", "/crew/main/next"),
   crewMemory: (host: string, kind: string) => call<{ home: string; files: string[] }>("GET", "/crew/memory" + q({ host, kind })),
   setAgentTiers: (changes: AgentTierChange[]) => call<TierInfo>("PUT", "/tiers/agents", { changes }),
   setHostTier: (name: string, tier: Tier | "") => call<TierInfo>("PUT", `/hosts/${encodeURIComponent(name)}/tier`, { tier }),
@@ -678,7 +683,7 @@ async function getCredential(options: unknown): Promise<string> {
 
 /** MCP 令牌（外部 AI 助手连 /mcp 用）。令牌本体只在签发时返回一次。expiresAt 没有表示永久。 */
 /** linked：一键接入签发的令牌（面板存着它，写进了某个 Agent）。 */
-export type MCPToken = { id: string; userId: string; userName: string; name: string; createdAt: string; expiresAt?: string; lastUsedAt?: string; linked?: boolean; main?: boolean };
+export type MCPToken = { id: string; userId: string; userName: string; name: string; createdAt: string; expiresAt?: string; lastUsedAt?: string; linked?: boolean; main?: boolean; bot?: string };
 
 /** 聊天命令（Telegram 机器人）的设置、绑定和运行状态。 */
 export type ChatBot = {

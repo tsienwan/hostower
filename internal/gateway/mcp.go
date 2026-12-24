@@ -616,14 +616,15 @@ func (s *Server) mcpTokens(w http.ResponseWriter, r *http.Request) {
 	// linked：一键接入签发的令牌（本体存在凭据里，由面板写进了某个 Agent）。
 	type tokenView struct {
 		auth.MCPToken
-		Linked bool `json:"linked,omitempty"`
-		Main   bool `json:"main,omitempty"` // 主 Agent 在用
+		Linked bool   `json:"linked,omitempty"`
+		Main   bool   `json:"main,omitempty"` // 主 Agent 在用
+		Bot    string `json:"bot,omitempty"`  // 签发给智能体的：它叫什么
 	}
-	m := s.crewMainNow()
+	m, bots := s.crewMainNow(), s.botTokens()
 	out := make([]tokenView, len(list))
 	for i, t := range list {
 		_, err := s.Secrets.Get(mcpSecretName(t.ID))
-		out[i] = tokenView{t, err == nil, m != nil && m.Name == t.Name}
+		out[i] = tokenView{t, err == nil, m != nil && m.Name == t.Name, bots[t.Name]}
 	}
 	writeJSON(w, 200, map[string]any{"tokens": out, "endpoint": s.PublicURL + "/mcp"})
 }

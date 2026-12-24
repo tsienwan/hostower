@@ -2,7 +2,6 @@
 const dict: Record<string, string> = {
   "这个智能体已经删掉了": "Ce bot a été supprimé",
   "{a} 还没建好": "{a} n’est pas encore prêt",
-  "智能体不能当主 Agent": "Un bot ne peut pas être l’agent principal",
   "和智能体 {a} 对话：{b}": "Conversation avec le bot {a} : {b}",
   "智能体的编号不对": "Identifiant de bot non valide",
   "介绍最长 {a} 个字": "La description est limitée à {a} caractères",
@@ -37,7 +36,6 @@ const dict: Record<string, string> = {
   "没有写进去，请重试": "Non enregistré. Réessayez",
   "主 Agent 只能替换成别的助手，不能取消": "L’agent principal peut être remplacé, pas supprimé",
   "{a} 是主 Agent，先替换成别的助手才能删它的卡片": "{a} est l’agent principal. Remplacez-le avant de supprimer sa fiche",
-  "{a}：它是主 Agent，先在“助手”里替换成别的助手才能卸载": "{a} : c’est l’agent principal. Remplacez-le dans « Assistants » avant de le désinstaller",
   "群里至少要有两个助手": "Un groupe doit compter au moins deux assistants",
   "群名最长 {n} 个字": "Le nom du groupe est limité à {n} caractères",
   "没有删掉": "La suppression a échoué",
@@ -55,6 +53,17 @@ const dict: Record<string, string> = {
   "把 Hermes 的诊断信息和日志上传到外面的网站": "Envoie les diagnostics et les journaux de Hermes vers un site externe",
   "放开 Hermes 的审批或安全设置，之后它执行危险命令不再问人": "Assouplit les réglages d’approbation ou de sécurité de Hermes. Il exécute ensuite les commandes dangereuses sans rien demander",
   "看不出让 Hermes 做什么，可能会删掉它的智能体或数据": "Impossible de savoir ce qui est demandé à Hermes ; ses bots ou ses données pourraient être supprimés",
+  "给它的令牌已经吊销了": "Son jeton a été révoqué",
+  "正在把它接成主 Agent，等它结束再改": "Il est en train d’être connecté comme agent principal. Attendez la fin",
+  "{a} 是主 Agent，先换成别的再删": "{a} est l’agent principal. Passez à un autre avant de le supprimer",
+  "{a}：主 Agent 在这里，先在“助手”里替换成别的才能卸载": "{a} : l’agent principal s’y trouve. Remplacez-le dans « Assistants » avant de désinstaller",
+  "令牌 {a} 已经过期，先重新接入再指定": "Le jeton {a} a expiré. Reconnectez l’assistant avant de le choisir",
+  "让智能体 {a} 当主 Agent": "Faire du bot {a} l’agent principal",
+  "新建智能体 {a}，当主 Agent": "Créer le bot {a} comme agent principal",
+  "没能把令牌写给它": "Impossible de lui transmettre le jeton",
+  "它正在回答：等它说完再试": "Il est en train de répondre. Réessayez quand il aura fini",
+  "Hermes 没能重新载入它：先把这个 Hermes 更新到最新版再试": "Hermes n’a pas pu le recharger. Mettez ce Hermes à jour, puis réessayez",
+  "它连不上 {a}：确认这台主机能打开面板的访问地址、证书是正式的": "Il ne parvient pas à joindre {a}. Vérifiez que cet hôte peut ouvrir l’adresse du panneau et que son certificat est reconnu",
 };
 
 export default dict;

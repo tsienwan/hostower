@@ -13,6 +13,7 @@ import { ts, useT } from "../i18n";
 import { AgentFace, agents, type AgentID } from "./agentmeta";
 import { CrewTeam } from "./AgentCrew";
 import { AgentChats } from "./AgentChat";
+import { nextOpen } from "./MainAgent";
 import { BotEditor, botJobOpen } from "./BotEditor";
 
 const gateways: Record<string, { short: string; title: string }> = {
@@ -393,7 +394,7 @@ export function AgentsPage() {
   // 智能体建好、改好、删掉都在后台做：请求一有变化就重新取一次；推送断了的话，做完之前每 4 秒看一次。
   const requests = useStore((s) => s.requests);
   const jobs = requests.filter((r) => r.snippet?.startsWith("agent-bot:")).map((r) => r.id + r.state).join();
-  const making = !!crewInfo?.bots.some(botJobOpen), got = !!crewInfo;
+  const making = !!crewInfo?.bots.some(botJobOpen) || nextOpen(crewInfo), got = !!crewInfo;
   useEffect(() => {
     let on = true;
     const load = () => { api.crew().then((r) => { if (on) { setCrewInfo(r); setLost(false); } }).catch(() => { if (on) setLost(true); }); };

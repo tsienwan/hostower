@@ -27,7 +27,8 @@ import (
 //   - 新建、修改、删除都是普通的命令请求，照常走 Submit*、判级和审批；命令只在 Hermes 的容器里动它自己的目录。
 //     删除会连记忆、会话和技能一起删，按高危（L2）批准。请求做完了卡片才算数（botSettle）。
 //   - 只支持容器版的 Hermes：直接装在主机上的那种碰得到主机上的文件，每说一句话都是高危请求。
-//   - 登录和 API Key 用的是它所在的 Hermes 的。Hostower 的 MCP 令牌不给它：那是给 Hermes 本身的，带着主 Agent 的权限。
+//   - 登录和 API Key 用的是它所在的 Hermes 的。Hermes 本身接 Hostower 用的 MCP 令牌不给它；
+//     所有者选它当主 Agent 时，另外给它一个自己的（crewmain.go）。
 
 const (
 	botMaxPersona = 4000
@@ -87,18 +88,15 @@ func (s *Server) botSettle(c *agentCard, body string) (gone bool) {
 		j.State = string(req.State)
 		return false
 	}
-	var t *kernel.Target
-	if err == nil && len(req.Targets) > 0 {
-		t = req.Targets[0]
-	}
+	ok, state, why := jobResult(req, err)
 	switch {
-	case t != nil && t.State == "ok":
+	case ok, j.Op == "create" && err == nil && botMade(req): // 建好了、没接上 Hostower 的也算建好
 		if j.Op == "delete" {
 			s.DB.Exec(`DELETE FROM agent_cards WHERE host = ? AND kind = ? AND profile = ? AND body = ?`, c.Host, c.Kind, c.Profile, body)
 			return true
 		}
 		c.Ready, c.Job = true, nil
-	case t != nil && t.StartedAt == nil: // 拒绝、过期、没开始就取消了：什么都没动过
+	case state == "denied": // 拒绝、过期、没开始就取消了：什么都没动过
 		switch {
 		case j.Op != "delete":
 			j.State = "denied"
@@ -108,19 +106,19 @@ func (s *Server) botSettle(c *agentCard, body string) (gone bool) {
 			c.Job = &botJob{Op: "create", Request: j.Request, State: "failed"}
 		}
 	default:
-		j.State, j.Error = "failed", "没有做完就中断了"
-		if t != nil {
-			if out := strings.TrimSpace(ansiRe.ReplaceAllString(t.Output, "")); out != "" {
-				j.Error = botWhy(out)
-			} else if t.Error != "" {
-				j.Error = t.Error
-			}
-		}
+		j.State, j.Error = state, why
 	}
 	if b, err := json.Marshal(c); err == nil {
 		s.DB.Exec(`UPDATE agent_cards SET body = ? WHERE host = ? AND kind = ? AND profile = ? AND body = ?`, string(b), c.Host, c.Kind, c.Profile, body)
 	}
 	return false
+}
+
+// botMadeLine 是新建成功时命令打印的那一行。新建时一起设成主 Agent 的，后面还有接 Hostower 的一段。
+const botMadeLine = "hostower: 已建好"
+
+func botMade(req *kernel.Request) bool {
+	return len(req.Targets) > 0 && slices.Contains(strings.Split(strings.ReplaceAll(req.Targets[0].Output, "\r", ""), "\n"), botMadeLine)
 }
 
 // botWhy 从命令的输出里取没做成的原因：命令自己写的那一句，前面 Hermes 说了什么就把它的最后一行接在后面。
@@ -176,22 +174,37 @@ const (
 		`e="$4"; [ -n "$e" ] || e=$(hermes config get agent.reasoning_effort 2>/dev/null); [ -z "$e" ] || hermes -p "$1" config set agent.reasoning_effort "$e" >/dev/null 2>&1`
 )
 
+var errBotID = errors.New("智能体的编号不对")
+
+// botExec 是在它所在的 Hermes 容器里运行一条命令的开头。
+func botExec(c *agentCard) string {
+	return "docker exec -u " + agentContainerUser[c.Kind] + " " + c.Container + " "
+}
+
+// botScript 渲染在容器里运行的一段脚本，$1 是它的编号，后面是 args。
+func botScript(c *agentCard, script string, args ...string) string {
+	out := botExec(c) + "sh -c " + snippet.Quote(script) + " sh " + c.Profile
+	for _, a := range args {
+		out += " " + snippet.Quote(a)
+	}
+	return out + " </dev/null"
+}
+
+// botScriptIn 和 botScript 一样，但把命令的标准输入交给脚本。
+func botScriptIn(c *agentCard, script string) string {
+	return "docker exec -i -u " + agentContainerUser[c.Kind] + " " + c.Container + " sh -c " + snippet.Quote(script) + " sh " + c.Profile
+}
+
 // botCommand 渲染新建、修改、删除一个智能体的命令。都可以重复执行：上次做到一半的，再来一次就接着做完。
 func botCommand(op string, c *agentCard) (string, error) {
 	if c.Kind != "hermes" || !profileRe.MatchString(c.Profile) || !apps.InstanceRe.MatchString(c.Container) {
-		return "", errors.New("智能体的编号不对")
+		return "", errBotID
 	}
 	if _, err := c.flags(agentSpecs["hermes"]); err != nil {
 		return "", err
 	}
-	exec := "docker exec -u " + agentContainerUser["hermes"] + " " + c.Container + " "
-	sh := func(script string, args ...string) string {
-		out := exec + "sh -c " + snippet.Quote(script) + " sh"
-		for _, a := range args {
-			out += " " + snippet.Quote(a)
-		}
-		return out + " </dev/null"
-	}
+	exec := botExec(c)
+	sh := func(script string, args ...string) string { return botScript(c, script, args...) }
 	fail := func(what string) string { return " || { echo 'hostower: " + what + "'; exit 1; }; " }
 	check := containerUp(c.Container)
 	p := c.Profile
@@ -199,9 +212,9 @@ func botCommand(op string, c *agentCard) (string, error) {
 		return check + "if " + exec + "test ! -d /opt/data/profiles/" + p + "; then echo 'hostower: Hermes 里已经没有这个智能体'; exit 0; fi; " +
 			exec + "hermes profile delete " + p + " --yes </dev/null" + fail("没有删掉") + "echo 'hostower: 已删除'", nil
 	}
-	soul := sh(botSoul, p, c.soul()) + " || exit 1; "
-	env := sh(botEnv, p) + fail("改不了智能体的 .env")
-	model := sh(botModel, p, c.Provider, c.Model, c.Effort) + fail("写入模型设置失败")
+	soul := sh(botSoul, c.soul()) + " || exit 1; "
+	env := sh(botEnv) + fail("改不了智能体的 .env")
+	model := sh(botModel, c.Provider, c.Model, c.Effort) + fail("写入模型设置失败")
 	if op == "update" {
 		return check + soul + env + model + "echo 'hostower: 已保存'", nil
 	}
@@ -211,13 +224,13 @@ func botCommand(op string, c *agentCard) (string, error) {
 	}
 	cmd := check + "if " + exec + "test ! -d /opt/data/profiles/" + p + "; then out=$(" + exec + "hermes profile create " + p + " --clone-from default --no-alias --description " +
 		snippet.Quote(desc) + ` 2>&1 </dev/null) || { printf '%s\n' "$out" | tail -n 4; echo 'hostower: Hermes 没有建成智能体'; exit 1; }; fi; ` +
-		sh(botClean, p) + fail("改不了智能体的 .env") +
+		sh(botClean) + fail("改不了智能体的 .env") +
 		exec + "hermes -p " + p + " config unset mcp_servers." + apps.MCPServerName + " >/dev/null 2>&1 </dev/null; " +
 		soul + env
 	if c.Model != "" || c.Effort != "" {
 		cmd += model
 	}
-	return cmd + "echo 'hostower: 已建好'", nil
+	return cmd + "echo '" + botMadeLine + "'", nil
 }
 
 // soul 是写进 SOUL.md 的内容：它是谁、做什么，再加上所有者写的设定。
@@ -269,7 +282,11 @@ func (s *Server) botSync(host, container string, model bool) string {
 //   - 队友收到的话里没有这份名单，所以它不会再去找别人，不会互相问个没完。
 //   - 每个话题里每一对队友各用一条会话：前面问过什么记得住，不同话题不混，也不会两个人同时用一条而打架。
 
-const maxTeam = 12
+const (
+	maxTeam = 12
+	// teamHead 是队友那一段的第一句。
+	teamHead = "你有这些队友，各有自己的专长和记忆：\n"
+)
 
 // teamThread 是 thread 这个话题里 p 找队友时用的会话名。
 func teamThread(thread string, p chatPeer) string {
@@ -287,7 +304,8 @@ func (s *Server) teamNote(p chatPeer, me, thread string, here []chatPeer) string
 		return ""
 	}
 	list, n := "", 0
-	for _, c := range cards {
+	// 主 Agent 不在别人的名单里：它带着派任务的工具，别人能回头找它，就等于也有了那些工具，还会绕圈子。
+	for _, c := range s.notMain(cards) {
 		if c.Host != p.Host || c.Container != p.Container || c.Profile == "" || !c.Ready || n == maxTeam ||
 			slices.ContainsFunc(append(here, p), func(x chatPeer) bool { return x.key() == peerKey(c.Host, c.Kind, c.Profile) }) {
 			continue
@@ -302,7 +320,7 @@ func (s *Server) teamNote(p chatPeer, me, thread string, here []chatPeer) string
 	if list == "" {
 		return ""
 	}
-	return "你有这些队友，各有自己的专长和记忆：\n" + list +
+	return teamHead + list +
 		"需要谁的专长，或者我让你去问谁、交给谁时，自己在终端里运行下面这一段（换掉编号和内容，超时设成 600 秒），等它答完再接着做：\n" +
 		"hermes -p 编号 chat --in ~ -c " + teamThread(thread, p) + " --create-if-missing -Q --query-file - <<'EOF'\n" +
 		"来自队友" + me + "：要它做什么，带上它需要知道的背景\nEOF\n" +
@@ -326,6 +344,8 @@ type botBody struct {
 	Duty      string `json:"duty"`
 	Persona   string `json:"persona"`
 	Face      string `json:"face"`
+	// Main 表示建好以后当主 Agent，和新建放在同一个请求里。只在新建、接着建时有用。
+	Main bool `json:"main"`
 	agentTune
 }
 
@@ -368,8 +388,13 @@ func (c *agentCard) botLine(op string) string {
 var errBotSave = errors.New("保存智能体失败")
 
 // botSend 提交一次新建、修改或删除，把请求记到卡片上。by 是写在卡片上的人。审计由调用方在这之前写好。
-func (s *Server) botSend(ctx context.Context, a kernel.Actor, by, op, cmd string, c *agentCard) ([]*kernel.Request, error) {
-	reqs, err := s.submitPlanned(ctx, a, []plannedTarget{{host: c.Host, command: cmd}}, kernel.Strategy{}, func(int) string { return botVerb[op] + c.Name }, "agent-bot:"+op)
+func (s *Server) botSend(ctx context.Context, a kernel.Actor, by, op, cmd string, input *kernel.Input, c *agentCard) ([]*kernel.Request, error) {
+	reqs, err := s.submitPlanned(ctx, a, []plannedTarget{{host: c.Host, command: cmd, input: input}}, kernel.Strategy{}, func(int) string {
+		if input != nil {
+			return botVerb[op] + c.Name + "，当主 Agent"
+		}
+		return botVerb[op] + c.Name
+	}, "agent-bot:"+op)
 	if err != nil {
 		return nil, err
 	}
@@ -383,17 +408,37 @@ func (s *Server) botSend(ctx context.Context, a kernel.Actor, by, op, cmd string
 	return reqs, nil
 }
 
-// botSubmit 是网页上的新建、修改或删除：写审计、提交、把结果告诉页面。
-func (s *Server) botSubmit(w http.ResponseWriter, r *http.Request, op string, c *agentCard) {
+// botSubmit 是网页上的新建、修改或删除：写审计、提交、把结果告诉页面。main 表示建好以后当主 Agent。调用方拿着 crewMu。
+func (s *Server) botSubmit(w http.ResponseWriter, r *http.Request, op string, c *agentCard, main bool) {
 	cmd, err := botCommand(op, c)
+	link := ""
+	if err == nil && main {
+		link, err = botLinkCommand(c, s.PublicURL+"/mcp")
+	}
 	if err != nil {
 		writeErr(w, 400, err.Error())
 		return
 	}
+	// 以前当过主 Agent 的，令牌早就吊销了，顺手把留在它那里的清掉。
+	if op == "update" && !s.keepsLink(c) {
+		cmd = strings.Replace(cmd, "echo 'hostower: 已保存'", "if "+botScript(c, botLinked)+"; then "+botUnlink(c)+"fi; echo 'hostower: 已保存'", 1)
+	}
 	if !s.mustAudit(w, r, "agents.bot", c.botLine(op), c.detail()) {
 		return
 	}
-	reqs, err := s.botSend(r.Context(), actor(sessionOf(r)), sessionOf(r).User.Name, op, cmd, c)
+	var next *crewNext
+	var input *kernel.Input
+	if main {
+		if next, input, err = s.crewStart(r, c); err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
+		cmd += "; " + link
+	}
+	reqs, err := s.botSend(r.Context(), actor(sessionOf(r)), sessionOf(r).User.Name, op, cmd, input, c)
+	if main {
+		s.crewSent(r, next, reqs, err)
+	}
 	if errors.Is(err, errBotSave) {
 		writeErr(w, 500, err.Error())
 		return
@@ -436,10 +481,12 @@ func (s *Server) botCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c.Profile = newProfile(c.Name)
-	s.botSubmit(w, r, "create", &c)
+	s.crewMu.Lock()
+	defer s.crewMu.Unlock()
+	s.botSubmit(w, r, "create", &c, in.Main)
 }
 
-// botOf 取地址里说的那个智能体；没有时已经写好回应，返回 nil。
+// botOf 取地址里说的那个智能体；没有时已经写好回应，返回 nil。调用方拿着 crewMu。
 func (s *Server) botOf(w http.ResponseWriter, r *http.Request) *agentCard {
 	c, err := s.crewCard(r.PathValue("host"), "hermes", r.PathValue("profile"))
 	switch {
@@ -450,6 +497,12 @@ func (s *Server) botOf(w http.ResponseWriter, r *http.Request) *agentCard {
 	case c.Job.open():
 		writeErr(w, 409, "上一次的改动还没做完，等它结束再改")
 	default:
+		// 刚好接完的先换过去，免得把它的令牌当成没用的清掉。
+		s.crewSettleNow(r.Context())
+		if n := s.crewNextNow(); n.open() && n.isBot(c.Host, c.Profile) {
+			writeErr(w, 409, "正在把它接成主 Agent，等它结束再改")
+			return nil
+		}
 		return c
 	}
 	return nil
@@ -464,6 +517,8 @@ func (s *Server) botUpdate(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) {
 		return
 	}
+	s.crewMu.Lock()
+	defer s.crewMu.Unlock()
 	c := s.botOf(w, r)
 	if c == nil {
 		return
@@ -474,7 +529,7 @@ func (s *Server) botUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !c.Ready {
-		s.botSubmit(w, r, "create", c)
+		s.botSubmit(w, r, "create", c, in.Main)
 		return
 	}
 	if c.Face != prev.Face && c.Name == prev.Name && c.Duty == prev.Duty && c.Persona == prev.Persona && c.agentTune == prev.agentTune && c.Job == nil {
@@ -489,7 +544,7 @@ func (s *Server) botUpdate(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]any{"bot": c, "requests": []any{}})
 		return
 	}
-	s.botSubmit(w, r, "update", c)
+	s.botSubmit(w, r, "update", c, false)
 }
 
 // botMemory 读一个智能体自己记下的东西：Hermes 分两份存，一份是它做事记住的，一份是关于你的。
@@ -527,13 +582,19 @@ func (s *Server) botDelete(w http.ResponseWriter, r *http.Request) {
 	if !ownerOnly(w, r) || !s.requireVerified(w, r) {
 		return
 	}
+	s.crewMu.Lock()
+	defer s.crewMu.Unlock()
 	c := s.botOf(w, r)
 	if c == nil {
 		return
 	}
+	if s.crewMainNow().is(c.Host, c.Kind, c.Profile, c.Container) {
+		writeErr(w, 409, c.Name+" 是主 Agent，先换成别的再删")
+		return
+	}
 	never := !c.Ready && c.Job != nil && c.Job.State == "denied"
 	if r.URL.Query().Get("keep") != "1" && !never {
-		s.botSubmit(w, r, "delete", c)
+		s.botSubmit(w, r, "delete", c, false)
 		return
 	}
 	if !s.mustAudit(w, r, "agents.bot", "从列表里移走智能体 "+c.Name+"（"+c.Host+"，没有动 Hermes）", c.detail()) {
@@ -542,6 +603,9 @@ func (s *Server) botDelete(w http.ResponseWriter, r *http.Request) {
 	if err := s.cardDelete(c.Host, c.Kind, c.Profile); err != nil {
 		writeErr(w, 500, "移走智能体失败")
 		return
+	}
+	if s.crewNextNow().isBot(c.Host, c.Profile) { // 上次没接成主 Agent 留下的说明
+		s.crewNextClear()
 	}
 	s.botChanged()
 	writeJSON(w, 200, map[string]any{"bot": nil, "requests": []any{}})

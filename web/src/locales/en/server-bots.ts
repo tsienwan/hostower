@@ -2,7 +2,6 @@
 const dict: Record<string, string> = {
   "这个智能体已经删掉了": "This bot has been deleted",
   "{a} 还没建好": "{a} isn’t ready yet",
-  "智能体不能当主 Agent": "A bot can’t be the main agent",
   "和智能体 {a} 对话：{b}": "Chat with bot {a}: {b}",
   "智能体的编号不对": "Invalid bot ID",
   "介绍最长 {a} 个字": "The description can be at most {a} characters",
@@ -37,7 +36,6 @@ const dict: Record<string, string> = {
   "没有写进去，请重试": "It wasn’t saved. Try again",
   "主 Agent 只能替换成别的助手，不能取消": "The main agent can only be replaced, not removed",
   "{a} 是主 Agent，先替换成别的助手才能删它的卡片": "{a} is the main agent. Replace it with another assistant before deleting its card",
-  "{a}：它是主 Agent，先在“助手”里替换成别的助手才能卸载": "{a}: this is the main agent. Replace it under Agents before uninstalling",
   "群里至少要有两个助手": "A group needs at least two assistants",
   "群名最长 {n} 个字": "Group names can have up to {n} characters",
   "没有删掉": "Couldn’t delete it",
@@ -55,6 +53,17 @@ const dict: Record<string, string> = {
   "把 Hermes 的诊断信息和日志上传到外面的网站": "Uploads Hermes diagnostics and logs to an outside website",
   "放开 Hermes 的审批或安全设置，之后它执行危险命令不再问人": "Loosens Hermes approval or security settings. After that it runs dangerous commands without asking anyone",
   "看不出让 Hermes 做什么，可能会删掉它的智能体或数据": "Can’t tell what Hermes is being asked to do; it might delete its bots or data",
+  "给它的令牌已经吊销了": "Its token has been revoked",
+  "正在把它接成主 Agent，等它结束再改": "It’s being connected as the main agent. Wait for that to finish",
+  "{a} 是主 Agent，先换成别的再删": "{a} is the main agent. Switch to another one before deleting it",
+  "{a}：主 Agent 在这里，先在“助手”里替换成别的才能卸载": "{a}: the main agent lives here. Replace it under Agents before uninstalling",
+  "令牌 {a} 已经过期，先重新接入再指定": "Token {a} has expired. Reconnect the assistant, then set it",
+  "让智能体 {a} 当主 Agent": "Make bot {a} the main agent",
+  "新建智能体 {a}，当主 Agent": "Create bot {a} as the main agent",
+  "没能把令牌写给它": "Couldn’t give it the token",
+  "它正在回答：等它说完再试": "It’s in the middle of an answer. Try again when it’s done",
+  "Hermes 没能重新载入它：先把这个 Hermes 更新到最新版再试": "Hermes couldn’t reload it. Update this Hermes to the latest version and try again",
+  "它连不上 {a}：确认这台主机能打开面板的访问地址、证书是正式的": "It can’t reach {a}. Check that this host can open the panel’s address and that its certificate is trusted",
 };
 
 export default dict;

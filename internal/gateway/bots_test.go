@@ -162,7 +162,7 @@ func TestBots(t *testing.T) {
 		t.Fatalf("一起问：%d %v", code, out)
 	}
 	if code, _ = botWeb(t, s, s.agentChatSend, "POST", "", `{"lead":true,`+send[1:], true); code != 400 {
-		t.Fatalf("智能体不能当主 Agent：%d", code)
+		t.Fatalf("是不是主 Agent 不听页面的：%d", code)
 	}
 
 	// 接进来的应用也能看到它、和它说话。

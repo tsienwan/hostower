@@ -36,8 +36,9 @@ export const personURL = (key: string) => "/agents?with=" + encodeURIComponent(k
 /** 一个助手叫什么：智能体和登记过的用名字，别的写它是哪一种。 */
 export const slotName = (s: { kind: string; profile?: string; name?: string; card?: AgentCard }) => s.card?.name ?? (s.profile ? s.name || tr("智能体") : title(s.kind));
 
-/** 把助手、智能体和会话归到每个人名下。helpers 是主机上的助手，bots 是智能体；known 是名单已经取到了，这时才说得准谁已经删掉；groups 是起过的群名。 */
-export function peopleOf(helpers: Slot[], bots: Slot[], lead: Slot | undefined, chats: ChatBrief[], known: boolean, groups: Record<string, string>): Person[] {
+/** 把助手、智能体和会话归到每个人名下。helpers 是主机上的助手，bots 是智能体；known 是名单已经取到了，这时才说得准谁已经删掉；groups 是起过的群名。
+ * 建过智能体的 Hermes 自己不再单独占一行，除非它是主 Agent、和它聊过，或者正打开着它（open）：平时找的是里面的智能体，团队页上照样有它。 */
+export function peopleOf(helpers: Slot[], bots: Slot[], lead: Slot | undefined, chats: ChatBrief[], known: boolean, groups: Record<string, string>, open = ""): Person[] {
   const m = new Map<string, Person>();
   const all = new Map([...helpers, ...bots].map((s) => [slotKey(s), s]));
   const add = (s: Slot) => {
@@ -46,7 +47,7 @@ export function peopleOf(helpers: Slot[], bots: Slot[], lead: Slot | undefined, 
   };
   if (lead) add(lead);
   bots.forEach(add);
-  helpers.forEach(add);
+  helpers.filter((s) => slotKey(s) === open || !(s.kind === "hermes" && bots.some((b) => b.host === s.host && b.container === s.container))).forEach(add);
   for (const c of chats) {
     const key = personKey(c.peers);
     let p = m.get(key);
@@ -77,7 +78,7 @@ export const peerOf = (s: Slot): ChatPeer => ({ host: s.host, kind: s.kind, cont
 export function PersonFace({ p, size, mood, follow }: { p: { peers: ChatPeer[]; slots?: Slot[]; gone?: boolean; lead?: boolean }; size: number; mood?: Mood; follow?: boolean }) {
   const list = p.peers.filter((x) => agents.some((a) => a.id === x.kind)).slice(0, 2);
   const faceOf = (x: ChatPeer) => p.slots?.find((s) => slotKey(s) === slotKey(x)) ?? x;
-  if (list.length < 2) return <span className={"p-face" + (p.gone ? " gone" : "")} style={{ width: size, height: size }}>{list[0] && <SlotFace s={faceOf(list[0])} px={size} mood={mood} follow={follow} />}{p.lead && <LeadMark />}</span>;
+  if (list.length < 2) return <span className={"p-face" + (p.gone ? " gone" : "")} style={{ width: size, height: size }}>{list[0] && <SlotFace s={faceOf(list[0])} px={size} mood={mood} follow={follow} />}{p.lead && <LeadMark face={list[0] && faceOf(list[0]).face} />}</span>;
   return <span className={"p-face two" + (p.gone ? " gone" : "")} style={{ width: size, height: size }}>{list.map((x) => <SlotFace key={slotKey(x)} s={faceOf(x)} px={Math.round(size * 0.64)} mood={mood} />)}</span>;
 }
 

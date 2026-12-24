@@ -38,8 +38,8 @@ func (a *App) MCPCapable() bool {
 	return IsCLI(a.Type) || (inContainer && a.Type == TypeCompose)
 }
 
-// validMCPEndpoint 核对 MCP 地址：完整的 http(s) 地址，不带账号、参数，也没有会被 shell 或 JSON 误解的字符。
-func validMCPEndpoint(s string) error {
+// ValidMCPEndpoint 核对 MCP 地址：完整的 http(s) 地址，不带账号、参数，也没有会被 shell 或 JSON 误解的字符。
+func ValidMCPEndpoint(s string) error {
 	u, err := url.Parse(s)
 	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" ||
 		len(s) > 300 || strings.ContainsAny(s, "'\"`$\\ \n\r\t{}") {
@@ -58,7 +58,7 @@ func (a *App) PlanMCP(rec Record, endpoint string, connect bool) (string, error)
 		return "", errors.New("实例和应用对不上")
 	}
 	if connect {
-		if err := validMCPEndpoint(endpoint); err != nil {
+		if err := ValidMCPEndpoint(endpoint); err != nil {
 			return "", err
 		}
 	}

@@ -730,6 +730,12 @@ L1 hermes chat -Q -q 'x' --toolsets=web,search
 L1 hermes --version
 L1 hermes config set model.provider deepseek
 L1 hermes mcp test hostower
+L1 hermes -p writer-a1b2c3 mcp test hostower
+L1 docker exec -u hermes hermes hermes -p writer-a1b2c3 mcp test hostower
+L1 docker exec -u hermes hermes hermes -p writer-a1b2c3 config set mcp_servers.hostower.url 'https://hostower.example.com/mcp' >/dev/null </dev/null
+L1 docker exec -u hermes hermes hermes -p writer-a1b2c3 config set mcp_servers.hostower.headers.Authorization 'Bearer ${HOSTOWER_MCP_TOKEN}' >/dev/null </dev/null
+L1 docker exec -u hermes hermes hermes -p writer-a1b2c3 config unset mcp_servers.hostower >/dev/null 2>&1 </dev/null
+L1 docker exec -i -u hermes hermes sh -c 'umask 077; e="/opt/data/profiles/$1/.env"; touch "$e" && { grep -v "^HOSTOWER_MCP_TOKEN=" "$e"; cat; } > "$e.hostower" && mv -f "$e.hostower" "$e"' sh writer-a1b2c3
 
 # 智能体（Hermes 的 profile）：-p、--profile 后面跟的是名字，不是子命令；在主机上直接运行照样是高危
 L2 hermes -p writer chat -q 'x'
@@ -841,6 +847,7 @@ L1 docker exec hermes sh -c 'hermes -p "$1" chat -Q -q "$2"' sh writer 'x'
 L1 docker exec -u hermes hermes hermes profile create writer --clone-from default --no-alias --description 'x'
 L1 docker exec -u hermes hermes hermes -p writer chat --format stream-json -q 'x' --continue hostower-00 --create-if-missing; c=$?; docker exec -u hermes hermes python3 -c 'import sqlite3' hostower-00 writer 2>/dev/null; exit $c
 L1 docker exec -u hermes hermes hermes -p writer config unset mcp_servers.hostower >/dev/null 2>&1 </dev/null
+L1 docker exec -u hermes hermes hermes -p writer gateway restart </dev/null
 L1 docker exec -u hermes hermes sh -c 'umask 077; d="/opt/data/profiles/$1"; [ -d "$d" ] || exit 1; printf "%s\n" "$2" > "$d/SOUL.md"; e="$d/.env"; { grep -Ev "^(HOSTOWER_MCP_TOKEN|API_SERVER_KEY)=" "$e"; [ -z "$API_SERVER_KEY" ] || printf "API_SERVER_KEY=%s\n" "$API_SERVER_KEY"; } > "$e.hostower" && mv -f "$e.hostower" "$e"' sh writer 'x'
 
 # ---- MCP 入口（外部 AI 助手）文档和测试里的命令：判级和其他入口完全一样，入口和发起人种类都不参与判级 ----

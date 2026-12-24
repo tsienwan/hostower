@@ -463,8 +463,8 @@ func (s *Sim) canned(h inventory.Host, sh *simHost, command string) ([]string, i
 		}
 		sort.Strings(out)
 		return out, 0
-	case simBotCommand(cmd) != nil:
-		return simBotCommand(cmd), 0
+	case isSimBotCommand(cmd):
+		return simBotCommand(cmd)
 	case strings.HasPrefix(cmd, "dmesg"):
 		// 普通账号读不了内核日志：看得到页面上“权限不够”的说明和加 sudo 重试的按钮。
 		return []string{"dmesg: read kernel buffer failed: Operation not permitted"}, 1
@@ -1107,7 +1107,7 @@ func simLineDelay(command, line string) time.Duration {
 	if simAgentRun(command) {
 		return simAgentDelay
 	}
-	if simBotCommand(command) != nil {
+	if isSimBotCommand(command) {
 		return simBotDelay
 	}
 	return time.Duration(40+len(line)%120) * time.Millisecond

@@ -2,7 +2,7 @@
 // 叫什么、什么性格、管哪些事、哪些事要先问，全由所有者自己写，这里只给一份空的提纲，不预设任何智能体。
 // 新建、修改、删除在服务端都是普通请求（internal/gateway/bots.go），照常判级和审批；删除是高危，就地输入主机名确认。
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Check, Dices, ListPlus, LoaderCircle, Palette, Trash2, TriangleAlert } from "lucide-react";
 import { api, type BotCard, type ChatTune, type CrewInfo } from "../api";
 import { fail, toast, useStore } from "../store";
@@ -15,6 +15,7 @@ import { Modal } from "../ui";
 import { BotFace, faceColor, faceColors, faceShapes, parseFace, randomFace } from "./BotFace";
 import { TunePicker } from "./ChatTune";
 import type { HostCrew } from "./Agents";
+import { nextBot, nextOpen } from "./MainAgent";
 
 export const botID = (b: { host: string; profile: string }) => b.host + "/" + b.profile;
 export const botJobOpen = (b?: BotCard) => b?.job?.state === "pending" || b?.job?.state === "running";
@@ -58,16 +59,27 @@ export function BotEditor({ id, crews, loading, info, setInfo, close }: { id: st
   const [tune, setTune] = useState<ChatTune>({});
   const [dress, setDress] = useState(false); // 手机上挑形状和颜色的弹窗
   const [busy, setBusy] = useState(false);
+  // 建好以后当主 Agent：还没有主 Agent 时默认要，第一个建的就是。
+  const [params] = useSearchParams();
+  const [asked, setAsked] = useState<boolean | null>(params.has("main") || null);
+  const asMain = asked ?? (!!info && !info.main && !info.next);
+  const isMain = !!bot && info?.main?.host === bot.host && info.main.profile === bot.profile;
+  const linking = nextBot(info), makingNext = !!made && !!linking && botID(linking) === made; // 新建的同时在接成主 Agent
   const fill = (b: BotCard) => { setName(b.name); setDuty(b.duty ?? ""); setPersona(b.persona ?? ""); setFace(b.face); setTune({ model: b.model, effort: b.effort, provider: b.provider }); };
   useEffect(() => { if (bot) fill(bot); }, [bot?.host, bot?.profile, bot?.at]); // eslint-disable-line react-hooks/exhaustive-deps
   const removeBot = useBotDelete(setInfo);
   const chat = (b: BotCard) => nav("/agents?with=" + encodeURIComponent(b.host + "/hermes/" + b.profile), { replace: true });
-  useEffect(() => { if (making?.ready) chat(making); }, [making?.ready]); // eslint-disable-line react-hooks/exhaustive-deps
+  const done = !!making?.ready && !(makingNext && nextOpen(info));
+  useEffect(() => {
+    if (!done) return;
+    if (makingNext) toast(t("{name} 建好了，但没接上 Hostower，还不是主 Agent。到“团队”里再试一次。", { name: making!.name }), "err");
+    chat(making!);
+  }, [done]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = async () => {
     setBusy(true);
-    const body = { name: name.trim(), duty: duty.trim(), persona: persona.trim(), face, ...tune };
     const old = bot ?? making;
+    const body = { name: name.trim(), duty: duty.trim(), persona: persona.trim(), face, ...tune, main: (!old?.ready && asMain) || undefined };
     try {
       const r = await withVerify(() => (old ? api.updateBot(old.host, old.profile, body) : api.createBot({ host: at!.host, container: at!.container, ...body })));
       const fresh = !old?.ready;
@@ -147,7 +159,12 @@ export function BotEditor({ id, crews, loading, info, setInfo, close }: { id: st
             <Select value={at!.host + "/" + at!.container} onChange={setHome} options={homes.map((h) => ({ value: h.host + "/" + h.container, label: h.host + (homes.filter((x) => x.host === h.host).length > 1 ? " · " + h.container : "") + (h.online ? "" : " · " + t("离线")) }))} />
           </div>}
         </div>
-        {bot && <div className="bot-foot"><button className="btn ghost danger" disabled={busy || botJobOpen(bot)} onClick={() => removeBot(bot, close)}><Trash2 />{t("删除")}</button></div>}
+        {!bot?.ready && <div className="field">
+          <div className="bot-main"><label id="bot-main">{t("设为主 Agent")}</label><button type="button" role="switch" aria-checked={asMain} aria-labelledby="bot-main" className={"switch" + (asMain ? " on" : "")} onClick={() => setAsked(!asMain)}><span /></button></div>
+          <span className="hint">{info?.main ? t("主 Agent 只有一个：打开以后，建好就换成它。") : t("有事就跟主 Agent 说：它自己做，或者分给别的助手再汇总。第一个智能体默认就是它，以后随时能换。")}</span>
+        </div>}
+        {bot && isMain && <span className="hint">{t("它是主 Agent，要删的话先换成别的。")}</span>}
+        {bot && !isMain && <div className="bot-foot"><button className="btn ghost danger" disabled={busy || botJobOpen(bot)} onClick={() => removeBot(bot, close)}><Trash2 />{t("删除")}</button></div>}
       </div>
     </div>
   );

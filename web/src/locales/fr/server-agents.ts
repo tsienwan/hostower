@@ -16,7 +16,6 @@ const dict: Record<string, string> = {
   "{a} 没有容器版": "{a} n'a pas d'édition conteneur",
   "会话不存在": "Cette conversation n’existe pas",
   "至少选一个助手，最多 {a} 个": "Choisissez au moins un assistant et au plus {a}",
-  "交给主 Agent 时只能选它一个": "Pour confier une tâche à l’agent principal, ne choisissez que lui",
   "同一个助手选了两次": "Le même assistant est choisi deux fois",
   "这个会话太长了，请新开一个": "Cette conversation est trop longue ; commencez-en une nouvelle",
   "上一条还没回复完，等它结束再发": "La réponse au message précédent n’est pas terminée ; attendez la fin",

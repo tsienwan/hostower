@@ -560,14 +560,11 @@ func (s *Server) agentChatDelete(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// chatPeers 核对会话里的助手：主机存在、种类认识、不重复；交给主 Agent 的只能有它一个。
+// chatPeers 核对会话里的助手：主机存在、种类认识、不重复。
 // 智能体的名字、头像、容器和模型换成卡片上现在的，不用传进来的。
-func (s *Server) chatPeers(in []chatPeer, lead bool) error {
+func (s *Server) chatPeers(in []chatPeer) error {
 	if len(in) == 0 || len(in) > maxChatPeers {
 		return errors.New("至少选一个助手，最多 " + strconv.Itoa(maxChatPeers) + " 个")
-	}
-	if lead && len(in) != 1 {
-		return errors.New("交给主 Agent 时只能选它一个")
 	}
 	seen := map[string]bool{}
 	for i, p := range in {
@@ -593,8 +590,6 @@ func (s *Server) chatPeers(in []chatPeer, lead bool) error {
 			return errors.New("这个智能体已经删掉了")
 		case !c.Ready:
 			return errors.New(c.Name + " 还没建好")
-		case lead:
-			return errors.New("智能体不能当主 Agent")
 		}
 		in[i] = c.peer()
 	}
@@ -605,7 +600,6 @@ func (s *Server) chatPeers(in []chatPeer, lead bool) error {
 type chatMessage struct {
 	Chat  string     `json:"chat"`
 	Peers []chatPeer `json:"peers"`
-	Lead  bool       `json:"lead"`
 	Text  string     `json:"text"`
 	Write bool       `json:"write"`
 	// To 是群聊里点了名的那几个（peerKey）；空表示都回答。
@@ -665,12 +659,13 @@ func (s *Server) chatSend(w http.ResponseWriter, r *http.Request, a kernel.Actor
 	} else {
 		id := make([]byte, 8)
 		rand.Read(id)
-		c = &agentChat{V: 1, ID: "ch-" + hex.EncodeToString(id), Title: promptHead(text), Lead: in.Lead, Peers: in.Peers, At: time.Now().UTC()}
+		c = &agentChat{V: 1, ID: "ch-" + hex.EncodeToString(id), Title: promptHead(text), Peers: in.Peers, At: time.Now().UTC()}
 	}
-	if err := s.chatPeers(c.Peers, c.Lead); err != nil {
+	if err := s.chatPeers(c.Peers); err != nil {
 		writeErr(w, 400, err.Error())
 		return
 	}
+	c.Lead = s.leads(c.Peers)
 
 	turn := chatTurn{At: time.Now().UTC(), Text: text, Write: in.Write, agentTune: in.agentTune, Summary: in.Summary != ""}
 	if a.Entry == "chatlink" {
@@ -740,9 +735,7 @@ func (s *Server) chatSend(w http.ResponseWriter, r *http.Request, a kernel.Actor
 			return
 		}
 		prompt := chatPrompt(c, p, text, names)
-		if !c.Lead {
-			prompt = withTeam(s.teamNote(p, names[p.key()], c.ID, c.Peers), prompt)
-		}
+		prompt = withTeam(s.teamNote(p, names[p.key()], c.ID, c.Peers), prompt)
 		if turn.Summary {
 			prompt = summaryPrompt(c, c.Turns[len(c.Turns)-1], text)
 		}

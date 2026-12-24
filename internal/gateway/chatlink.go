@@ -136,9 +136,7 @@ func (s *Server) linkCrewList(ctx context.Context, a kernel.Actor) ([]linkAgent,
 			g.Name, g.Duty = card.Name, card.Duty
 			g.CanWrite = g.CanWrite && !card.readOnly()
 		}
-		if m != nil && p.Profile == "" {
-			g.Lead = m.is(p.Host, p.Kind, p.Container)
-		}
+		g.Lead = m.is(p.Host, p.Kind, p.Profile, p.Container)
 		out = append(out, g)
 	}
 	for i := range cards {
@@ -336,7 +334,6 @@ func (s *Server) linkSend(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			msg.Peers = append(msg.Peers, list[i].peer)
-			msg.Lead = len(in.Agents) == 1 && list[i].Lead
 		}
 	}
 	c, _, warn, ok := s.chatSend(w, r, a, msg, func(c *agentChat) error {

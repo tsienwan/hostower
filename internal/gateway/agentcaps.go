@@ -622,7 +622,7 @@ func (c *agentCaps) as(p chatPeer) *agentCaps {
 func (s *Server) capsPeer(r *http.Request) (chatPeer, error) {
 	q := r.URL.Query()
 	p := []chatPeer{{Host: q.Get("host"), Kind: q.Get("kind"), Container: q.Get("container"), Profile: q.Get("profile")}}
-	err := s.chatPeers(p, false)
+	err := s.chatPeers(p)
 	return p[0], err
 }
 
@@ -660,7 +660,7 @@ func (s *Server) agentModelsRead(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) {
 		return
 	}
-	if err := s.chatPeers(in.Peers, false); err != nil {
+	if err := s.chatPeers(in.Peers); err != nil {
 		writeErr(w, 400, err.Error())
 		return
 	}

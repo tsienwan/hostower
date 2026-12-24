@@ -6,22 +6,35 @@ import (
 	"time"
 )
 
-// 模拟 Hermes 容器里的智能体（gateway 的 bots.go）：新建、修改、删除只回一句话，对话按它的样子回答。
+// 模拟 Hermes 容器里的智能体（gateway 的 bots.go、crewmain.go）：新建、修改、删除、接成主 Agent 只回一句话，对话按它的样子回答。
+// 名字里带 offline 的接不上，用来看“没接成”的样子。
 // 不记住建过哪些：重启开发服务以后，库里已有的智能体照样能聊。
 
 var simBotChatRe = regexp.MustCompile(` hermes -p ([a-z0-9-]+) chat `)
 
-// simBotCommand 处理新建、修改、删除智能体的命令；不是这类命令时返回 nil。
-func simBotCommand(cmd string) []string {
+// simBotCommand 处理新建、修改、删除智能体和把它接成主 Agent 的命令；不是这类命令时返回 nil。
+func simBotCommand(cmd string) (out []string, code int) {
 	if !strings.Contains(cmd, "docker exec -u hermes ") || !strings.Contains(cmd, "/opt/data/profiles/") {
-		return nil
+		return nil, 0
 	}
 	for _, m := range [][2]string{{"hermes profile delete ", "hostower: 已删除"}, {"hermes profile create ", "hostower: 已建好"}, {"/SOUL.md", "hostower: 已保存"}} {
 		if strings.Contains(cmd, m[0]) {
-			return []string{m[1]}
+			out = []string{m[1]}
+			break
 		}
 	}
-	return nil
+	if !strings.Contains(cmd, " mcp test hostower ") {
+		return out, 0
+	}
+	if strings.Contains(cmd, "hermes -p offline-") {
+		return append(out, "✗ Connection failed: timed out", "hostower: 它连不上 https://hostower.example.com/mcp：确认这台主机能打开面板的访问地址、证书是正式的"), 1
+	}
+	return append(out, "hostower: 已接上 Hostower"), 0
+}
+
+func isSimBotCommand(cmd string) bool {
+	out, _ := simBotCommand(cmd)
+	return out != nil
 }
 
 // simBotDelay：真的 Hermes 建一个智能体要十几秒，这里等几秒，好看到“正在建”。

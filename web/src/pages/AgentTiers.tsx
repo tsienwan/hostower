@@ -100,7 +100,7 @@ export function AgentTierSettings({ owner, tiers }: { owner: boolean; tiers: Tie
                     <td>
                       <label className="row" style={{ gap: 6 }}>
                         {owner && <input type="checkbox" checked={rowKeys(a.name).every((k) => sel.has(k))} onChange={() => toggle(rowKeys(a.name))} aria-label={t("选中这一行")} />}
-                        <span className="mono">{a.name}</span>
+                        {a.bot ? <span className="cell-2"><b>{a.bot}</b><small className="mono">{a.name}</small></span> : <span className="mono">{a.name}</span>}
                       </label>
                     </td>
                     {cols.map((c) => cell(a.name, c))}

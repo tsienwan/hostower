@@ -59,7 +59,7 @@ func (s *Server) agentGroupName(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "群里至少要有两个助手")
 		return
 	}
-	if err := s.chatPeers(in.Peers, false); err != nil {
+	if err := s.chatPeers(in.Peers); err != nil {
 		writeErr(w, 400, err.Error())
 		return
 	}

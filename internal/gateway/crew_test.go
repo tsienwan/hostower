@@ -135,20 +135,24 @@ func TestCrew(t *testing.T) {
 // 主 Agent 只能替换，不能删除：它的卡片删不掉，装着它的应用实例也不能卸载。
 func TestMainAgentStays(t *testing.T) {
 	m := &crewMain{Name: "web-1.hermes", Host: "web-1", Kind: "hermes"}
+	bot := &crewMain{Name: "web-1.writer-a1b2c3", Host: "web-1", Kind: "hermes", Profile: "writer-a1b2c3"}
 	for _, c := range []struct {
-		m                    *crewMain
-		host, kind, instance string
-		want                 bool
+		m                             *crewMain
+		host, kind, profile, instance string
+		want                          bool
 	}{
-		{m, "web-1", "hermes", "hermes", true},
-		{m, "web-2", "hermes", "hermes", false},
-		{m, "web-1", "codex", "", false},
-		{&crewMain{Name: "web-1.hermes"}, "web-1", "hermes", "hermes", true}, // 没填主机的按一键接入的令牌名对
-		{&crewMain{Name: "laptop"}, "web-1", "hermes", "hermes", false},
-		{nil, "web-1", "hermes", "hermes", false},
+		{m, "web-1", "hermes", "", "hermes", true},
+		{m, "web-1", "hermes", "writer-a1b2c3", "hermes", false}, // 住在里面的智能体不是
+		{m, "web-2", "hermes", "", "hermes", false},
+		{m, "web-1", "codex", "", "", false},
+		{bot, "web-1", "hermes", "writer-a1b2c3", "hermes", true},
+		{bot, "web-1", "hermes", "", "hermes", false},
+		{&crewMain{Name: "web-1.hermes"}, "web-1", "hermes", "", "hermes", true}, // 没填主机的按一键接入的令牌名对
+		{&crewMain{Name: "laptop"}, "web-1", "hermes", "", "hermes", false},
+		{nil, "web-1", "hermes", "", "hermes", false},
 	} {
-		if got := c.m.is(c.host, c.kind, c.instance); got != c.want {
-			t.Errorf("%+v 对 %s/%s/%s：%v", c.m, c.host, c.kind, c.instance, got)
+		if got := c.m.is(c.host, c.kind, c.profile, c.instance); got != c.want {
+			t.Errorf("%+v 对 %s/%s/%s/%s：%v", c.m, c.host, c.kind, c.profile, c.instance, got)
 		}
 	}
 	// 同一台主机上装了两个容器版 Hermes：令牌名对得上哪个就只拦哪个，自己起名的令牌才都拦。

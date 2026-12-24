@@ -402,7 +402,7 @@
 .crew-card:hover { background: color-mix(in srgb, var(--c, var(--text)) 9%, color-mix(in srgb, var(--text) 4%, transparent)); }
 .crew-card-main { display: flex; align-items: flex-start; gap: 14px; flex: 1; min-width: 0; padding: 16px 16px 15px; border: 0; border-radius: inherit; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .crew-card-main:disabled { cursor: default; }
-.crew-card-main > .bot-face { margin: -2px -2px 0; }
+.crew-card-main > .p-face:has(> .bot-face) { margin: -2px -2px 0; }
 .crew-card-text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .crew-card-name { display: flex; align-items: center; gap: 8px; min-height: 22px; min-width: 0; }
 .crew-card.has-more .crew-card-name { padding-right: 26px; }
@@ -607,11 +607,16 @@
 .bot-tune .chat-tune { width: 100%; height: 38px; justify-content: space-between; padding: 0 12px; border: 1px solid var(--border); border-radius: 9px; font-size: 13px; }
 .bot-tune .chat-tune:hover, .bot-tune .chat-tune.open { border-color: var(--border-strong); }
 .bot-foot { padding-top: 2px; }
+.bot-main { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; }
 .bot-foot .btn.ghost.danger { border-color: transparent; margin-left: -8px; }
 .bot-err { display: block; margin-top: 4px; color: var(--text-2); overflow-wrap: anywhere; }
 .bot-none { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; min-height: min(460px, 60vh); text-align: center; }
 .bot-none b { font-size: 18px; font-weight: 650; }
 .bot-none .muted { max-width: 440px; line-height: 1.65; }
+.bot-none b > svg { margin-right: 7px; vertical-align: -2px; color: var(--warn); }
+.bot-none.main-job { min-height: 290px; padding: 10px 0; }
+.bot-none.lead-none { min-height: 0; }
+.lead-none-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 4px; }
 .bot-bar { width: 168px; height: 4px; border-radius: 2px; overflow: hidden; background: color-mix(in srgb, var(--text) 9%, transparent); }
 .bot-bar i { display: block; width: 40%; height: 100%; border-radius: 2px; background: var(--primary); animation: bot-bar 1.4s ease-in-out infinite; }
 @keyframes bot-bar { from { transform: translateX(-100%); } to { transform: translateX(250%); } }

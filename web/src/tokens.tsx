@@ -73,11 +73,11 @@ export function TokenRows({ tokens, icon, busy, revoke }: { tokens: MCPToken[]; 
           <div className="nt-row" key={tk.id}>
             <span className="cb-key">{icon}</span>
             <div className="cell-2" style={{ minWidth: 0, flex: 1 }}>
-              <b className="ellipsis mono">{tk.name}</b>
+              <b className={"ellipsis" + (tk.bot ? "" : " mono")}>{tk.bot ?? tk.name}</b>
               <small className="ellipsis">
-                {[t("代表 {user} 发起", { user: tk.userName }),
+                {[tk.bot && tk.name, t("代表 {user} 发起", { user: tk.userName }),
                   expired ? t("已过期") : tk.expiresAt ? t("{time} 到期", { time: stamp(tk.expiresAt) }) : t("永久有效"),
-                  tk.lastUsedAt ? t("最后使用 {time}", { time: stamp(tk.lastUsedAt) }) : t("还没用过")].join(" · ")}
+                  tk.lastUsedAt ? t("最后使用 {time}", { time: stamp(tk.lastUsedAt) }) : t("还没用过")].filter(Boolean).join(" · ")}
               </small>
             </div>
             {expired && <span className="badge neutral">{t("已过期")}</span>}

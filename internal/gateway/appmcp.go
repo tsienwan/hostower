@@ -2,6 +2,7 @@ package gateway
 
 import (
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -156,29 +157,12 @@ func (s *Server) appMCP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if s.Secrets == nil {
-		writeErr(w, 500, "存不下令牌")
-		return
-	}
-	token, t, err := s.Auth.CreateMCPToken(sessionOf(r).User.ID, name, in.Days)
+	t, input, err := s.issueMCPToken(r, name, in.Days, in.Instance+" 的 MCP 令牌", map[string]any{"host": in.Host, "instance": in.Instance})
 	if err != nil {
 		writeErr(w, 400, err.Error())
 		return
 	}
-	ref := mcpSecretName(t.ID)
-	if err := s.Secrets.Put(ref, []byte(token)); err != nil {
-		s.Auth.RevokeMCPToken(t.ID)
-		writeErr(w, 500, "存不下令牌")
-		return
-	}
-	detail := map[string]any{"id": t.ID, "name": t.Name, "days": in.Days, "host": in.Host, "instance": in.Instance}
-	if err := s.auditErr(r, audit.Entry{Type: "mcp.token.created", Message: "签发 MCP 令牌 " + t.Name, Detail: detail}); err != nil {
-		s.Auth.RevokeMCPToken(t.ID)
-		s.Secrets.Delete(ref)
-		writeErr(w, 500, "写审计失败，没有签发")
-		return
-	}
-	pt.input = &kernel.Input{Kind: "dotenv", Label: in.Instance + " 的 MCP 令牌", Env: []kernel.EnvRef{{Env: apps.MCPEnv, Ref: ref}}}
+	pt.input = input
 	reqs, err := s.submitPlanned(r.Context(), actor(sessionOf(r)), []plannedTarget{pt}, kernel.Strategy{}, intent, source)
 	if err != nil {
 		// 请求没交上去：令牌留着也没用，收回。
@@ -187,6 +171,30 @@ func (s *Server) appMCP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, map[string]any{"requests": reqs, "token": t})
+}
+
+// issueMCPToken 签发一个 MCP 令牌，本体存成凭据，不回给浏览器；返回的输入在执行时从标准输入把它交给命令，请求里只有引用。
+// 签发要写审计，写不进就收回。调用方已经当场验证过所有者。
+func (s *Server) issueMCPToken(r *http.Request, name string, days int, label string, detail map[string]any) (*auth.MCPToken, *kernel.Input, error) {
+	if s.Secrets == nil {
+		return nil, nil, errors.New("存不下令牌")
+	}
+	token, t, err := s.Auth.CreateMCPToken(sessionOf(r).User.ID, name, days)
+	if err != nil {
+		return nil, nil, err
+	}
+	ref := mcpSecretName(t.ID)
+	if err := s.Secrets.Put(ref, []byte(token)); err != nil {
+		s.Auth.RevokeMCPToken(t.ID)
+		return nil, nil, errors.New("存不下令牌")
+	}
+	detail["id"], detail["name"], detail["days"] = t.ID, t.Name, days
+	if err := s.auditErr(r, audit.Entry{Type: "mcp.token.created", Message: "签发 MCP 令牌 " + t.Name, Detail: detail}); err != nil {
+		s.Auth.RevokeMCPToken(t.ID)
+		s.Secrets.Delete(ref)
+		return nil, nil, errors.New("写审计失败，没有签发")
+	}
+	return t, &kernel.Input{Kind: "dotenv", Label: label, Env: []kernel.EnvRef{{Env: apps.MCPEnv, Ref: ref}}}, nil
 }
 
 // forgetMCPSecret 在令牌被吊销以后删掉存着的本体（不是一键接入签发的，本来就没有，删了也无妨）。

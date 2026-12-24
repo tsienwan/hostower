@@ -2,7 +2,6 @@
 const dict: Record<string, string> = {
   "这个智能体已经删掉了": "Dieser Bot wurde gelöscht",
   "{a} 还没建好": "{a} ist noch nicht bereit",
-  "智能体不能当主 Agent": "Ein Bot kann nicht der Haupt-Agent sein",
   "和智能体 {a} 对话：{b}": "Chat mit Bot {a}: {b}",
   "智能体的编号不对": "Ungültige Bot-ID",
   "介绍最长 {a} 个字": "Die Beschreibung darf höchstens {a} Zeichen haben",
@@ -37,7 +36,6 @@ const dict: Record<string, string> = {
   "没有写进去，请重试": "Nicht gespeichert. Versuchen Sie es erneut",
   "主 Agent 只能替换成别的助手，不能取消": "Der Haupt-Agent kann nur ersetzt, nicht entfernt werden",
   "{a} 是主 Agent，先替换成别的助手才能删它的卡片": "{a} ist der Haupt-Agent. Ersetzen Sie ihn, bevor Sie seine Karte löschen",
-  "{a}：它是主 Agent，先在“助手”里替换成别的助手才能卸载": "{a}: Das ist der Haupt-Agent. Ersetzen Sie ihn unter „Assistenten“, bevor Sie ihn deinstallieren",
   "群里至少要有两个助手": "Eine Gruppe braucht mindestens zwei Assistenten",
   "群名最长 {n} 个字": "Gruppennamen haben höchstens {n} Zeichen",
   "没有删掉": "Es konnte nicht gelöscht werden",
@@ -55,6 +53,17 @@ const dict: Record<string, string> = {
   "把 Hermes 的诊断信息和日志上传到外面的网站": "Lädt Diagnosedaten und Protokolle von Hermes auf eine externe Website hoch",
   "放开 Hermes 的审批或安全设置，之后它执行危险命令不再问人": "Lockert die Freigabe- oder Sicherheitseinstellungen von Hermes. Danach führt es gefährliche Befehle ohne Rückfrage aus",
   "看不出让 Hermes 做什么，可能会删掉它的智能体或数据": "Es ist nicht erkennbar, was Hermes tun soll; es könnte seine Bots oder Daten löschen",
+  "给它的令牌已经吊销了": "Sein Token wurde bereits widerrufen",
+  "正在把它接成主 Agent，等它结束再改": "Er wird gerade als Haupt-Agent verbunden. Bitte warten, bis das fertig ist",
+  "{a} 是主 Agent，先换成别的再删": "{a} ist der Haupt-Agent. Wechseln Sie erst zu einem anderen, bevor Sie ihn löschen",
+  "{a}：主 Agent 在这里，先在“助手”里替换成别的才能卸载": "{a}: Hier läuft der Haupt-Agent. Ersetzen Sie ihn unter „Assistenten“, bevor Sie deinstallieren",
+  "令牌 {a} 已经过期，先重新接入再指定": "Token {a} ist abgelaufen. Verbinden Sie den Assistenten neu, bevor Sie ihn festlegen",
+  "让智能体 {a} 当主 Agent": "Bot {a} zum Haupt-Agenten machen",
+  "新建智能体 {a}，当主 Agent": "Bot {a} als Haupt-Agent anlegen",
+  "没能把令牌写给它": "Das Token konnte nicht übergeben werden",
+  "它正在回答：等它说完再试": "Er antwortet gerade. Versuchen Sie es danach noch einmal",
+  "Hermes 没能重新载入它：先把这个 Hermes 更新到最新版再试": "Hermes konnte ihn nicht neu laden. Aktualisieren Sie dieses Hermes und versuchen Sie es erneut",
+  "它连不上 {a}：确认这台主机能打开面板的访问地址、证书是正式的": "{a} ist nicht erreichbar. Prüfen Sie, ob dieser Host die Panel-Adresse öffnen kann und das Zertifikat vertrauenswürdig ist",
 };
 
 export default dict;
