@@ -2,7 +2,7 @@
 // 主 Agent（一个 MCP 令牌，可以在任何能访问面板的主机上）多几样工具：看有哪些助手、看主机概况、把任务交给助手、收结果。
 // 交出去的任务照常判级、审批、审计；这一页只管设定和展示，改动都要所有者当场验证。各助手的记忆留在它自己那里，这里只读显示。
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeftRight, BookOpen, Crown, LoaderCircle, Pencil, Plus, Trash2, TriangleAlert, Users } from "lucide-react";
 import { cached, remember } from "../cache";
 import { api, type AgentCard, type BotCard, type CrewDispatch, type CrewInfo, type CrewRole } from "../api";
@@ -76,6 +76,14 @@ export function CrewTeam({ crews, checking, info, lost, setInfo }: { crews: Reco
   const [memory, setMemory] = useState<Slot | null>(null);
   const [picking, setPicking] = useState<{ first?: string } | null>(null); // 换主 Agent 的弹窗；first 是从哪个助手点进来的
   const slots = useMemo(() => slotsOf(crews, info?.cards), [crews, info]);
+  // 从别的应用点“设为主 Agent”过来的（?lead=主机/种类/编号）：打开同一个弹窗、选好它。要不要设，仍然在这里当场验证。
+  const [params, setParams] = useSearchParams();
+  const asked = params.get("lead"), known = !!info, there = !!info?.bots.some((b) => slotKey(b) === asked && slotKey(b) !== (info.main ? slotKey({ host: info.main.host ?? "", kind: info.main.kind ?? "", profile: info.main.profile }) : ""));
+  useEffect(() => {
+    if (!asked || !known) return;
+    if (owner && there) setPicking({ first: asked });
+    setParams((p) => { p.delete("lead"); return p; }, { replace: true });
+  }, [asked, known, owner, there, setParams]);
 
   const busy = useMemo(() => {
     const n: Record<string, number> = {};

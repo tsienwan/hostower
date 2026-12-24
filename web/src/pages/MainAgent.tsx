@@ -42,7 +42,10 @@ export function MainDialog({ info, slots, first, setInfo, onClose }: { info: Cre
   const linked = (s: Slot) => !!s.profile || info.tokens.includes(tokenOf(s));
   // 还没接入 Hostower 的选了也当不了，主机多时一长串：收在最后面，要看再展开。
   const ready = rows.filter(linked), rest = rows.filter((s) => !linked(s));
-  const [all, setAll] = useState(() => rest.length < 3 || rest.some((s) => slotKey(s) === pick));
+  // 弹窗可能在名单读完之前就打开（从别的应用点过来的）：那时先占一行，不要列几个又收回去。
+  const [few] = useState(rest.length > 0 && rest.length < 3);
+  const [more, setMore] = useState(false);
+  const all = more || few || rest.some((s) => slotKey(s) === (first ?? nowKey));
 
   const save = async (go: () => Promise<{ requests?: unknown }>) => {
     setBusy(true);
@@ -111,7 +114,7 @@ export function MainDialog({ info, slots, first, setInfo, onClose }: { info: Cre
           <span className="grp-icon"><KeyRound size={16} /></span>
           <span className="grp-text"><b>{t("用 MCP 令牌指定")}</b><span>{t("不在面板管理的主机上，或者自己接入的助手")}</span></span><ChevronRight size={16} className="grp-go" />
         </button>
-        {all ? rest.map(row) : <button type="button" className="chat-more" onClick={() => setAll(true)}>{t("还有 {n} 个没接入 Hostower 的助手", { n: rest.length })}<ChevronDown size={14} /></button>}
+        {all ? rest.map(row) : !!rest.length && <button type="button" className="chat-more" onClick={() => setMore(true)}>{t("还有 {n} 个没接入 Hostower 的助手", { n: rest.length })}<ChevronDown size={14} /></button>}
       </div>
       {bots.length > 0 && <span className="hint">{t("智能体当主 Agent 时，面板给它一个专用令牌，换走时收回。住在同一个 Hermes 里的智能体读得到这个令牌，要隔开就另装一个 Hermes。")}</span>}
       {info.main && <span className="hint">{t("现在的由 {by} 于 {at} 指定", { by: info.main.by, at: stamp(info.main.at) })}</span>}
