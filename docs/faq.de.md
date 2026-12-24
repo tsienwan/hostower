@@ -183,7 +183,7 @@ Neben dem Titel auf der Detailseite des Hosts gibt es „Alias“. Dort einen Na
 - **Wo der Alias erscheint**: in Aleph, in Benachrichtigungen, in Antworten des Telegram-Bots und als `hostower_host_alias` in den Metriken. Benachrichtigungen, die auf eine Genehmigung warten, schreiben „Alias (ursprünglicher Name)“, damit die Maschine eindeutig bleibt.
 - **Wo der ursprüngliche Name bleibt**: bei Genehmigungen, Befehlen, Terminals, Freigabemodi und Audit im Panel. Übersicht, Hostliste und Host-Umschalter zeigen den Alias klein hinter dem ursprünglichen Namen, und die Suche findet auch den Alias.
 - Hosts ohne Alias erscheinen überall mit ihrem ursprünglichen Namen. In Befehlen an den Telegram-Bot geht beides.
-- Ein Alias darf nicht mit dem Namen oder Alias eines anderen Hosts übereinstimmen (Groß- und Kleinschreibung zählt nicht).
+- Ein Alias darf nicht mit dem Namen oder Alias eines anderen Hosts übereinstimmen. Groß- und Kleinschreibung, vollbreite Zeichen und die Art des Strichs machen keinen Unterschied.
 
 ---
 

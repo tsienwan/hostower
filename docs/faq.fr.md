@@ -183,7 +183,7 @@ Oui. Quand vous supprimez un hôte depuis sa page de détail, tout ce qui est en
 - **Où l'alias s'affiche** : Aleph, les notifications, les réponses du bot Telegram et `hostower_host_alias` dans les métriques. Les notifications en attente d'approbation indiquent « alias (nom d'origine) », pour ne pas se tromper de machine.
 - **Où le nom d'origine reste** : les approbations, les commandes, les terminaux, les modes d'approbation et l'audit du panneau. La vue d'ensemble, la liste des hôtes et le menu de changement d'hôte affichent l'alias en petit après le nom d'origine, et la recherche trouve aussi l'alias.
 - Un hôte sans alias garde partout son nom d'origine. Dans les commandes au bot Telegram, les deux noms conviennent.
-- Un alias ne peut pas être identique au nom ou à l'alias d'un autre hôte (majuscules et minuscules confondues).
+- Un alias ne peut pas être identique au nom ou à l'alias d'un autre hôte. La casse, les caractères pleine chasse et le type de tiret ne font pas de différence.
 
 ---
 

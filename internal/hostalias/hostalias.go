@@ -48,12 +48,15 @@ func New(db *sql.DB, hosts func() []string) (*Book, error) {
 	return b, rows.Err()
 }
 
-// Clean 去掉首尾空白并校验；连着的空格并成一个。看不见的字符（零宽、方向控制、填充）一律不收：它们能让两个名字看上去一样。
+const brailleBlank = '\u2800' // 盲文空白：画出来是空的，却不算空格
+
+// Clean 去掉首尾空白并校验；连着的空格并成一个。看不见的字符（零宽、方向控制、填充）不收。
+// 变体选择符也看不见，但“🖥️”这样的图标里就带着它，所以收下，到查重时再不算数（见 plain）。
 func Clean(alias string) (string, error) {
 	alias = strings.TrimSpace(alias)
 	if strings.ContainsFunc(alias, func(r rune) bool {
-		return unicode.IsControl(r) || unicode.In(r, unicode.Cf, unicode.Zl, unicode.Zp, unicode.Other_Default_Ignorable_Code_Point)
-	}) {
+		return unicode.IsControl(r) || r == brailleBlank || unicode.In(r, unicode.Cf, unicode.Zl, unicode.Zp, unicode.Other_Default_Ignorable_Code_Point)
+	}) || alias != "" && plain(alias) == "" {
 		return "", errors.New("别名里不能有换行、控制字符和看不见的字符")
 	}
 	alias = strings.Join(strings.Fields(alias), " ")
@@ -62,6 +65,25 @@ func Clean(alias string) (string, error) {
 	}
 	return alias, nil
 }
+
+// plain 把名字换成查重用的样子：去掉变体选择符和多余的空格，全角换成半角，各种横线都换成“-”。只用来比较，存的和显示的仍是原来填的。
+// 防的是从别处粘贴时带进来的这些字符；不同文字里长得像的字母不管。
+func plain(name string) string {
+	return strings.Join(strings.Fields(strings.Map(func(r rune) rune {
+		switch {
+		case unicode.Is(unicode.Variation_Selector, r):
+			return -1
+		case unicode.Is(unicode.Pd, r), r == '\u2212': // 减号
+			return '-'
+		case r >= '！' && r <= '～':
+			return r - '！' + '!'
+		}
+		return r
+	}, name)), " ")
+}
+
+// alike 报告两个名字看上去是不是同一个（也不分大小写）。
+func alike(a, b string) bool { return strings.EqualFold(plain(a), plain(b)) }
 
 // Of 返回一台主机的别名，没设过是空的。
 // 配置文件里后来加了一台和它同名的主机时不作数：两台机器不能显示成同一个名字。
@@ -105,23 +127,23 @@ func (b *Book) Pick(hosts []string) map[string]string {
 	return out
 }
 
-// Owner 返回这个别名是哪台主机的（不分大小写），没有就是空的。清单里已经没有的主机不算。
+// Owner 返回这个别名是哪台主机的（看上去一样就算，见 alike），没有就是空的。清单里已经没有的主机不算。
 func (b *Book) Owner(alias string) string {
 	if b == nil {
 		return ""
 	}
 	for _, h := range b.hosts() {
-		if a := b.Of(h); a != "" && strings.EqualFold(a, alias) {
+		if a := b.Of(h); a != "" && alike(a, alias) {
 			return h
 		}
 	}
 	return ""
 }
 
-// named 返回真名和 name 一样（不分大小写）的主机，except 除外。
+// named 返回真名和 name 看上去一样的主机，except 除外。
 func (b *Book) named(name, except string) string {
 	for _, h := range b.hosts() {
-		if h != except && strings.EqualFold(h, name) {
+		if h != except && alike(h, name) {
 			return h
 		}
 	}
@@ -189,7 +211,7 @@ func (b *Book) Set(ctx context.Context, host, alias string, record func(old, now
 	old := b.by[host]
 	for h, a := range b.by {
 		// 查过重名还占着这个名字的，只会是从配置文件里去掉了的主机：让出来，免得它哪天回来时两台重名。
-		if alias != "" && h != host && strings.EqualFold(a, alias) {
+		if alias != "" && h != host && alike(a, alias) {
 			gone = append(gone, h)
 		}
 	}

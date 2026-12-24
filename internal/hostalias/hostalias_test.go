@@ -17,6 +17,7 @@ func TestClean(t *testing.T) {
 		"主力  出口":                    "主力 出口",
 		"a　b":                       "a b", // 全角空格
 		"🇩🇪 Frankfurt":              "🇩🇪 Frankfurt",
+		"🖥\ufe0f 主站":                "🖥\ufe0f 主站", // 图标里的变体选择符要留着，不然画成黑白的
 		strings.Repeat("长", MaxLen): strings.Repeat("长", MaxLen),
 	} {
 		if got, err := Clean(in); err != nil || got != want {
@@ -28,6 +29,7 @@ func TestClean(t *testing.T) {
 		"a\u200bb", "a\u200db", "a\ufeffb", "a\u2060b", "a\u00adb", // 零宽、软连字符
 		"a\u202eb", "a\u200fb", "a\u2066b", // 方向控制
 		"a\u2028b", "a\u2029b", "a\u3164b", "a\u115fb", // 行、段分隔，填充字
+		"a\u2800b", "\u2800", "\ufe0f", "\ufe0f \ufe0f", // 盲文空白；只剩变体选择符，等于什么都没写
 	} {
 		if got, err := Clean(in); err == nil {
 			t.Errorf("%q 应该拒绝，得到 %q", in, got)
@@ -135,6 +137,51 @@ func TestBook(t *testing.T) {
 		t.Fatal("空的别名簿也要能用")
 	}
 	none.Drop("web-1")
+}
+
+// 看上去一样的写法都算重名：变体选择符、全角、各种横线。
+func TestLookalike(t *testing.T) {
+	hosts := []string{"db-1", "web-1", "web-2"}
+	b, _ := book(t, &hosts)
+	ctx := context.Background()
+	ok := func(string, string) error { return nil }
+	if _, err := b.Set(ctx, "web-1", "🖥\ufe0f 主-站", ok); err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range []string{
+		"db-1\ufe0f", "d\ufe0eb-1", "db-1\u180b", "db-1\U000e0100", "db-1 \ufe0f", // 变体选择符
+		"ｄｂ－１", "DＢ-1", // 全角
+		"db\u20101", "db\u20111", "db\u20121", "db\u20131", "db\u20141", "db\u20151", "db\u22121", "db\ufe631", // 横线
+		"🖥 主-站", "🖥\ufe0f 主\u2013站", "🖥\ufe0e 主－站", // 和别的主机的别名
+	} {
+		if got, err := b.Set(ctx, "web-2", a, ok); err == nil {
+			t.Errorf("web-2 不应该能叫 %q，得到 %q", a, got)
+		}
+		if strings.ContainsRune(a, '主') && b.Free(a) == nil {
+			t.Errorf("新主机不应该能叫 %q", a)
+		}
+	}
+	// 自己的可以换个写法；存下来的是填的样子，不是比较用的样子。
+	if got, err := b.Set(ctx, "web-1", "主\u2013站 ＃１", ok); err != nil || got != "主\u2013站 ＃１" || b.Show("web-1") != got {
+		t.Fatal(got, err)
+	}
+	if _, err := b.Set(ctx, "web-2", "db-10", ok); err != nil {
+		t.Fatal("看得出不同的应该能用", err)
+	}
+	// 配置文件里后来加的主机和别名看上去一样：别名不再显示。
+	hosts = append(hosts, "主-站 #1")
+	if b.Of("web-1") != "" {
+		t.Fatal("和真名看上去一样的别名不应该再用", b.Of("web-1"))
+	}
+	// 从清单里去掉的主机让出看上去一样的别名。
+	hosts = []string{"db-1", "web-1"}
+	if _, err := b.Set(ctx, "db-1", "db\u201310", ok); err != nil {
+		t.Fatal(err)
+	}
+	hosts = []string{"db-1", "web-1", "web-2"}
+	if b.Of("web-2") != "" || b.Of("db-1") != "db\u201310" {
+		t.Fatal("别名应该让给了 db-1", b.Of("web-2"), b.Of("db-1"))
+	}
 }
 
 func TestCut(t *testing.T) {
