@@ -7,7 +7,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowUpCircle, Box, Copy, Download, FileText, Info, Pencil, Search, KeyRound, Layers, LogIn, Play, Plus, RefreshCw, RotateCw, ShieldAlert, Square, SquareCheck, Trash2, TriangleAlert, Upload, UserPlus } from "lucide-react";
 import { api, type AppInstalled, type Container, type ImageNews, type ContainerAction, type ContainerDetail, type ContainerStat, type Image, type Registry } from "../api";
 import { backAfterApproval, fail, onHost, toast, useRequestFinished, useStore } from "../store";
-import { Empty, Modal, Pager, SortTh, Sparkline, bytes, usePaged, useSort } from "../ui";
+import { Empty, Modal, Pager, SortTh, Sparkline, bytes, lastOnly, usePaged, useSort } from "../ui";
 import { Select } from "../controls";
 import { cached, remember } from "../cache";
 import { formatStamp, ts, useT } from "../i18n";
@@ -31,40 +31,69 @@ function sizeOf(text: string): number | undefined {
 const lines = (s: string) => s.split("\n").map((x) => x.trim()).filter(Boolean);
 
 export function Containers() {
-  const t = useT();
   const hosts = useStore((s) => s.hosts);
   const [sp, setSp] = useSearchParams();
-  const nav = useNavigate();
   const host = sp.get("host") ?? "";
-  const [data, setData] = useState<ContainersData | null>(() => (host ? cached<ContainersData>("containers:" + host) ?? null : null));
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [tick, setTick] = useState(0); // 数据卷跟着一起重新查
-  const [dialog, setDialog] = useState<Dialog>(null);
-  const [preset, setPreset] = useState<DeployPreset>({});
-  const [updates, setUpdates] = useState<Record<string, ImageNews>>({});
-  const [appInfo, setAppInfo] = useState<Record<string, AppInstalled>>({});
 
-  // 默认选第一台带 docker 标签的在线主机。
+  // 默认选第一台带 docker 标签的在线主机。选中后写进地址就定下来：谁在线随时会变，不能每次画的时候现挑，
+  // 否则页面会自己跳到另一台，停止、删除就点到别的主机上了。
   useEffect(() => {
     if (host || hosts.length === 0) return;
     const pick = hosts.find((h) => h.tags.includes("docker") && h.status.online) ?? hosts.find((h) => h.status.online) ?? hosts[0];
     setSp({ host: pick.name }, { replace: true });
   }, [host, hosts, setSp]);
 
+  // 换一台主机时整页重来：列表、更新信息、打开着的对话框都属于原来那台。
+  // 前一台的结果晚到时不会显示在这一台名下，停止、删除也就不会发给错的主机。
+  return <HostContainers key={host} host={host} />;
+}
+
+function HostContainers({ host }: { host: string }) {
+  const t = useT();
+  const hosts = useStore((s) => s.hosts);
+  const hostsLoaded = useStore((s) => s.hostsLoaded);
+  const [, setSp] = useSearchParams();
+  const nav = useNavigate();
+  const [data, setData] = useState<ContainersData | null>(() => (host ? cached<ContainersData>("containers:" + host) ?? null : null));
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [tick, setTick] = useState(0); // 数据卷跟着一起重新查
+  const [dialog, setDialog] = useState<Dialog>(null);
+  const [preset, setPreset] = useState<DeployPreset>({});
+  const [updates, setUpdates] = useState<Record<string, ImageNews>>(() => cached<Record<string, ImageNews>>("ctr-updates:" + host) ?? {});
+  const [appInfo, setAppInfo] = useState<Record<string, AppInstalled>>(() => cached<Record<string, AppInstalled>>("ctr-apps:" + host) ?? {});
+  // 这次进来重新读到容器列表了没有：没读到之前画的是上次的，会改动主机的按钮先禁用。
+  const [fresh, setFresh] = useState(false);
+  // 更新信息查完了没有：没查完时标签和按钮照上次的画、不撤掉，但“更新”先禁用，免得刚更新完又提交一遍。
+  const [checked, setChecked] = useState({ images: false, apps: false });
+  // 头一次看这台主机：更新标签会把那一行撑高，所以列表到了再等一小会儿，标签来得及就一起画；去镜像仓库查得慢时最多等 1 秒。
+  const [held, setHeld] = useState(() => !cached("containers:" + host));
+  useEffect(() => {
+    if (!held || !data) return;
+    if (checked.images && checked.apps) { setHeld(false); return; }
+    const timer = setTimeout(() => setHeld(false), 1000);
+    return () => clearTimeout(timer);
+  }, [held, data, checked]);
+
+  // 批准后接连执行完几个请求时会连着查几次：只认最后一次的结果。
+  const newest = useRef(lastOnly());
   const load = useCallback(() => {
     if (!host) return;
+    const last = newest.current();
     setLoading(true);
     setTick((n) => n + 1);
     setError("");
-    api.containers(host).then((r) => setData(remember("containers:" + host, r))).catch((e) => { setData(null); setError(e.message); }).finally(() => setLoading(false));
+    api.containers(host).then((r) => { if (last()) { setData(remember("containers:" + host, r)); setFresh(true); } })
+      .catch((e) => { if (last()) { setData(null); setError(e.message); } }).finally(() => { if (last()) setLoading(false); });
     // 更新信息：容器列表先显示，这两项（要去镜像仓库查）随后补上；查不到就不显示。
-    setUpdates({}); setAppInfo({});
-    api.containerUpdates(host).then((r) => setUpdates(r.containers)).catch(() => {});
-    api.appsInstalled([host]).then((r) => setAppInfo(Object.fromEntries((r.hosts[0]?.installed ?? []).map((x) => [x.instance, x])))).catch(() => {});
+    setChecked({ images: false, apps: false });
+    const gotUpdates = (v: Record<string, ImageNews>) => { if (last()) { setUpdates(remember("ctr-updates:" + host, v)); setChecked((c) => ({ ...c, images: true })); } };
+    const gotApps = (v: Record<string, AppInstalled>) => { if (last()) { setAppInfo(remember("ctr-apps:" + host, v)); setChecked((c) => ({ ...c, apps: true })); } };
+    api.containerUpdates(host).then((r) => gotUpdates(r.containers)).catch(() => gotUpdates({}));
+    api.appsInstalled([host]).then((r) => gotApps(Object.fromEntries((r.hosts[0]?.installed ?? []).map((x) => [x.instance, x])))).catch(() => gotApps({}));
   }, [host]);
-  // 换主机时先显示这台主机上次的结果（没有就是空），后台再取最新的：容器列表要经 SSH 现查，远端主机上要等一会儿。
-  useEffect(() => { setData(host ? cached<ContainersData>("containers:" + host) ?? null : null); load(); }, [load, host]);
+  // 进来先显示这台主机上次的结果（没有就是空），后台再取最新的：容器列表要经 SSH 现查，远端主机上要等一会儿。
+  useEffect(() => { load(); }, [load]);
   // 批准后回到这一页：这台主机上的操作执行完就重新查一遍。
   useRequestFinished(load, onHost(host));
 
@@ -82,13 +111,13 @@ export function Containers() {
     <>
       <div className="topbar ctr-top">
         <h1>{t("容器")}</h1>
-        <div className="ctr-host"><Select mono value={host} onChange={(v) => setSp({ host: v })} options={hostOptions} placeholder={t("选择主机")} /></div>
+        <div className="ctr-host"><Select mono value={host} onChange={(v) => setSp({ host: v })} options={hostOptions} placeholder={host || (hostsLoaded && hosts.length === 0 ? t("选择主机") : t("加载中…"))} /></div>
         <button className="btn ghost icon" onClick={load} disabled={loading || !host} title={t("刷新")} aria-label={t("刷新")}><RefreshCw className={loading ? "spin" : ""} /></button>
         <span className="grow" />
         <button className="btn" onClick={() => setDialog("registries")}><KeyRound /><span className="hide-sm">{t("镜像仓库")}</span></button>
-        <button className="btn" onClick={() => setDialog("upload")} disabled={!data?.available}><Upload /><span className="hide-sm">{t("上传镜像")}</span></button>
-        <button className="btn" onClick={() => setDialog("pull")} disabled={!data?.available}><Download /><span className="hide-sm">{t("拉取镜像")}</span></button>
-        <button className="btn primary" onClick={() => { setPreset({}); setDialog("deploy"); }} disabled={!data?.available}><Plus />{t("部署容器")}</button>
+        <button className="btn" onClick={() => setDialog("upload")} disabled={!data?.available || !fresh}><Upload /><span className="hide-sm">{t("上传镜像")}</span></button>
+        <button className="btn" onClick={() => setDialog("pull")} disabled={!data?.available || !fresh}><Download /><span className="hide-sm">{t("拉取镜像")}</span></button>
+        <button className="btn primary" onClick={() => { setPreset({}); setDialog("deploy"); }} disabled={!data?.available || !fresh}><Plus />{t("部署容器")}</button>
       </div>
       <div className="content">
         <div className="page">
@@ -97,22 +126,22 @@ export function Containers() {
           {data && !data.available && (
             <div className="card"><Empty icon={<Box />} title={t("这台主机上用不了 Docker")}>
               {data.message ? <span className="mono">{ts(data.message)}</span> : t("没有找到 docker 命令，或者当前账号没有权限访问它。")}
-              {data.fix === "docker-group" && data.user && <DockerFix host={host} user={data.user} local={!!data.local} canFix={!!data.canFix} onReconnected={load} />}
+              {data.fix === "docker-group" && data.user && <DockerFix host={host} user={data.user} local={!!data.local} canFix={!!data.canFix} fresh={fresh} onReconnected={load} />}
             </Empty>
             {data.fix !== "docker-group" && <div className="docker-setup-wrap"><DockerSetup host={host} /></div>}
             </div>
           )}
-          {!data && !error && <div className="card"><div className="empty">{host ? t("加载中…") : t("先选择一台主机")}</div></div>}
+          {(!data || (held && data.available)) && !error && <div className="card"><div className="empty">{!host && hostsLoaded && hosts.length === 0 ? t("还没有主机") : t("加载中…")}</div></div>}
 
-          {data?.available && (
+          {data?.available && !held && (
             <>
               <ContainerTable host={host} containers={data.containers} self={data.self} stats={hosts.find((h) => h.name === host)?.status.containers ?? []} onLogs={(name) => setDialog({ logs: name })} onAct={act}
                 onEdit={(p) => { if (p.app) setDialog({ app: p.app }); else { setPreset(p); setDialog("deploy"); } }}
                 onUninstallApp={(inst) => setDialog({ app: inst, uninstall: true })}
-                updates={updates} appInfo={appInfo}
+                updates={updates} appInfo={appInfo} fresh={fresh} checked={checked}
                 onUpdateApp={(inst) => setDialog({ app: inst, update: true })} />
 
-              <ImageTable host={host} images={data.images} containers={data.containers} onAct={act} onDeploy={(image) => { setPreset({ image }); setDialog("deploy"); }} />
+              <ImageTable host={host} fresh={fresh} images={data.images} containers={data.containers} onAct={act} onDeploy={(image) => { setPreset({ image }); setDialog("deploy"); }} />
 
               <VolumeTable host={host} tick={tick} onAct={act} />
             </>
@@ -128,7 +157,7 @@ export function Containers() {
       {dialog === "pull" && <PullDialog onClose={() => setDialog(null)} onSubmit={(image) => act({ action: "pull", image })} />}
       {dialog === "deploy" && <DeployDialog preset={preset} onClose={() => setDialog(null)} onSubmit={(deploy) => act({ action: "deploy", deploy })} />}
       {dialog === "upload" && <UploadDialog host={host} onClose={() => setDialog(null)} onSubmit={(upload) => act({ action: "load", upload })} />}
-      {dialog === "registries" && <RegistriesDialog host={host} canLogin={!!data?.available} onClose={() => setDialog(null)} onLogin={(registry) => act({ action: "login", registry })} />}
+      {dialog === "registries" && <RegistriesDialog host={host} canLogin={!!data?.available && fresh} onClose={() => setDialog(null)} onLogin={(registry) => act({ action: "login", registry })} />}
       {dialog && typeof dialog === "object" && "logs" in dialog && <LogsDialog host={host} name={dialog.logs} onClose={() => setDialog(null)} />}
     </>
   );
@@ -165,8 +194,8 @@ function imageUsers(images: Image[], containers: Container[]): Map<Image, string
 type ImageFilter = "all" | "used" | "unused";
 
 /** 镜像列表：标出每个镜像有没有容器在用；没人用的可以多选，一次提交成一个删除请求。 */
-function ImageTable({ host, images: all, containers, onAct, onDeploy }: {
-  host: string; images: Image[]; containers: Container[];
+function ImageTable({ host, fresh, images: all, containers, onAct, onDeploy }: {
+  host: string; /** 列表是这次重新读到的：不是的话只能看。 */ fresh: boolean; images: Image[]; containers: Container[];
   onAct: (a: Omit<ContainerAction, "host">) => void; onDeploy: (image: string) => void;
 }) {
   const t = useT();
@@ -209,11 +238,11 @@ function ImageTable({ host, images: all, containers, onAct, onDeploy }: {
         {picked.length > 0 ? (
           <div className="row wrap" style={{ gap: 6 }}>
             <span className="muted">{t("已选 {n} 个", { n: picked.length })}</span>
-            <button className="btn sm" onClick={() => { onAct(picked.length === 1 ? { action: "rmi", image: picked[0] } : { action: "rmi", images: picked }); setSel([]); }}><Trash2 />{t("删除")}</button>
+            <button className="btn sm" disabled={!fresh} onClick={() => { onAct(picked.length === 1 ? { action: "rmi", image: picked[0] } : { action: "rmi", images: picked }); setSel([]); }}><Trash2 />{t("删除")}</button>
             <button className="btn sm ghost" onClick={() => setSel([])}>{t("取消选择")}</button>
           </div>
         ) : unusedRefs.length > 0 && (
-          <button className="btn sm" title={t("选中所有没有容器在用的镜像，再一次提交删除")} onClick={() => { setSel(unusedRefs); setFilter("unused"); paged.setPage(0); }}><SquareCheck />{t("选中全部未使用的")}<span className="btn-n">{unusedRefs.length}</span></button>
+          <button className="btn sm" disabled={!fresh} title={t("选中所有没有容器在用的镜像，再一次提交删除")} onClick={() => { setSel(unusedRefs); setFilter("unused"); paged.setPage(0); }}><SquareCheck />{t("选中全部未使用的")}<span className="btn-n">{unusedRefs.length}</span></button>
         )}
         <div className="search" style={{ width: 240, maxWidth: "100%" }}>
           <Search />
@@ -246,9 +275,9 @@ function ImageTable({ host, images: all, containers, onAct, onDeploy }: {
                     <td className="hide-sm dim">{im.CreatedSince}</td>
                     <td className="act">
                       <div className="row act-row">
-                        <button className="btn ghost icon sm" title={t("用这个镜像部署容器")} aria-label={t("部署")} onClick={() => onDeploy(ref)}><Play /></button>
-                        <button className="btn ghost icon sm" title={t("重新拉取（更新）")} aria-label={t("重新拉取")} onClick={() => onAct({ action: "pull", image: ref })}><Download /></button>
-                        <button className="btn ghost icon sm" title={why || t("删除镜像")} aria-label={t("删除镜像")} disabled={used.length > 0} onClick={() => onAct({ action: "rmi", image: del })}><Trash2 /></button>
+                        <button className="btn ghost icon sm" disabled={!fresh} title={t("用这个镜像部署容器")} aria-label={t("部署")} onClick={() => onDeploy(ref)}><Play /></button>
+                        <button className="btn ghost icon sm" disabled={!fresh} title={t("重新拉取（更新）")} aria-label={t("重新拉取")} onClick={() => onAct({ action: "pull", image: ref })}><Download /></button>
+                        <button className="btn ghost icon sm" title={why || t("删除镜像")} aria-label={t("删除镜像")} disabled={used.length > 0 || !fresh} onClick={() => onAct({ action: "rmi", image: del })}><Trash2 /></button>
                       </div>
                     </td>
                   </tr>
@@ -305,11 +334,13 @@ function StateBadges({ state, health }: { state: string; health?: string }) {
 }
 
 /** 容器列表：每行是运行状态和资源占用，点名称看完整配置。默认只看运行中的，可筛选、搜索、分页。 */
-function ContainerTable({ host, containers, self, stats, onLogs, onAct, onEdit, onUninstallApp, updates, appInfo, onUpdateApp }: {
+function ContainerTable({ host, containers, self, stats, onLogs, onAct, onEdit, onUninstallApp, updates, appInfo, fresh, checked, onUpdateApp }: {
   host: string; containers: Container[]; self?: { id: string; version: string }; stats: ContainerStat[];
   onLogs: (name: string) => void; onAct: (a: Omit<ContainerAction, "host">) => void; onEdit: (p: DeployPreset) => void;
   onUninstallApp: (instance: string) => void;
   updates: Record<string, ImageNews>; appInfo: Record<string, AppInstalled>; onUpdateApp: (instance: string) => void;
+  /** 列表是这次重新读到的；更新信息（镜像、应用各查各的）查完了没有。 */
+  fresh: boolean; checked: { images: boolean; apps: boolean };
 }) {
   const t = useT();
   const nRunning = containers.filter((c) => c.State === "running").length;
@@ -407,19 +438,20 @@ function ContainerTable({ host, containers, self, stats, onLogs, onAct, onEdit, 
                             <button className="btn ghost icon sm" title={t("查看配置")} aria-label={t("查看配置")} onClick={() => setDetail(c)}><Info /></button>
                             <button className="btn ghost icon sm" title={t("看日志（只读）")} aria-label={t("看日志")} onClick={() => onLogs(c.Names)}><FileText /></button>
                             {running
-                              ? <button className="btn ghost icon sm" title={t("停止")} aria-label={t("停止")} onClick={() => onAct({ action: "stop", name: c.Names })}><Square /></button>
-                              : <button className="btn ghost icon sm" title={t("启动")} aria-label={t("启动")} onClick={() => onAct({ action: "start", name: c.Names })}><Play /></button>}
-                            <button className="btn ghost icon sm" title={t("重启")} aria-label={t("重启")} onClick={() => onAct({ action: "restart", name: c.Names })}><RotateCw /></button>
-                            {canUpdate && (app
-                              ? <button className="btn ghost icon sm" title={info?.update || info?.newer ? t("更新到 {v}", { v: (info.update || info.newer)! }) : t("拉取新构建并重建容器")} aria-label={t("更新")} onClick={() => onUpdateApp(app)}><ArrowUpCircle /></button>
+                              ? <button className="btn ghost icon sm" disabled={!fresh} title={t("停止")} aria-label={t("停止")} onClick={() => onAct({ action: "stop", name: c.Names })}><Square /></button>
+                              : <button className="btn ghost icon sm" disabled={!fresh} title={t("启动")} aria-label={t("启动")} onClick={() => onAct({ action: "start", name: c.Names })}><Play /></button>}
+                            <button className="btn ghost icon sm" disabled={!fresh} title={t("重启")} aria-label={t("重启")} onClick={() => onAct({ action: "restart", name: c.Names })}><RotateCw /></button>
+                            {/* 没有更新时也留着这一格：更新信息来得晚，图标补上时这一排不会挪位，不容易点错 */}
+                            {!canUpdate ? <span className="act-gap" aria-hidden /> : (app
+                              ? <button className="btn ghost icon sm" disabled={!fresh || !checked.apps} title={info?.update || info?.newer ? t("更新到 {v}", { v: (info.update || info.newer)! }) : t("拉取新构建并重建容器")} aria-label={t("更新")} onClick={() => onUpdateApp(app)}><ArrowUpCircle /></button>
                               : composeProject
                                 ? <button className="btn ghost icon sm" disabled title={t("这个容器由你自己的 Compose 项目管理：在它的 compose 目录里执行 docker compose pull && docker compose up -d 更新，在这里重建会让它脱离 Compose。")} aria-label={t("更新")}><ArrowUpCircle /></button>
-                                : <button className="btn ghost icon sm" title={news?.newer ? t("更新到 {v}：换成新标签，按原来的设置重建容器", { v: news.newer }) : t("更新：拉取新镜像，按原来的设置重建容器")} aria-label={t("更新")}
+                                : <button className="btn ghost icon sm" disabled={!fresh || !checked.images} title={news?.newer ? t("更新到 {v}：换成新标签，按原来的设置重建容器", { v: news.newer }) : t("更新：拉取新镜像，按原来的设置重建容器")} aria-label={t("更新")}
                                     onClick={() => edit(c.Names, true, news?.newerImage)}><ArrowUpCircle /></button>)}
-                            <button className="btn ghost icon sm" title={app ? t("修改应用 {name} 的设置", { name: app }) : t("修改设置（端口、挂载、环境变量、镜像）")} aria-label={t("修改设置")} onClick={() => (app ? onEdit({ app }) : edit(c.Names))}><Pencil /></button>
+                            <button className="btn ghost icon sm" disabled={!fresh} title={app ? t("修改应用 {name} 的设置", { name: app }) : t("修改设置（端口、挂载、环境变量、镜像）")} aria-label={t("修改设置")} onClick={() => (app ? onEdit({ app }) : edit(c.Names))}><Pencil /></button>
                             {app
-                              ? <button className="btn ghost icon sm" title={t("卸载应用 {name}", { name: app })} aria-label={t("卸载应用 {name}", { name: app })} onClick={() => onUninstallApp(app)}><Trash2 /></button>
-                              : <button className="btn ghost icon sm" title={t("删除容器")} aria-label={t("删除容器")} onClick={() => onAct({ action: "remove", name: c.Names })}><Trash2 /></button>}
+                              ? <button className="btn ghost icon sm" disabled={!fresh} title={t("卸载应用 {name}", { name: app })} aria-label={t("卸载应用 {name}", { name: app })} onClick={() => onUninstallApp(app)}><Trash2 /></button>
+                              : <button className="btn ghost icon sm" disabled={!fresh} title={t("删除容器")} aria-label={t("删除容器")} onClick={() => onAct({ action: "remove", name: c.Names })}><Trash2 /></button>}
                           </div>
                         </td>
                       </tr>
@@ -704,12 +736,13 @@ function UploadDialog({ host, onClose, onSubmit }: { host: string; onClose: () =
 
 function RegistriesDialog({ host, canLogin, onClose, onLogin }: { host: string; canLogin: boolean; onClose: () => void; onLogin: (name: string) => void }) {
   const t = useT();
-  const [list, setList] = useState<Registry[]>([]);
+  const [list, setList] = useState<Registry[] | null>(null);
+  const [failed, setFailed] = useState(false);
   const [available, setAvailable] = useState(true);
   const [adding, setAdding] = useState(false);
   const [form, setForm] = useState({ name: "", server: "docker.io", username: "", password: "" });
   const [busy, setBusy] = useState(false);
-  const load = useCallback(() => { api.registries().then((r) => { setList(r.registries); setAvailable(r.available); }).catch(fail); }, []);
+  const load = useCallback(() => { api.registries().then((r) => { setList(r.registries); setAvailable(r.available); }).catch((e) => { setFailed(true); fail(e); }); }, []);
   useEffect(load, [load]);
   const save = async () => {
     setBusy(true);
@@ -725,8 +758,8 @@ function RegistriesDialog({ host, canLogin, onClose, onLogin }: { host: string; 
     <Modal title={t("镜像仓库")} onClose={onClose} footer={<button className="btn" onClick={onClose}>{t("关闭")}</button>}>
       <p className="dim">{t("仓库的密码用信封加密保存在塔台，保存后任何界面都取不回。“在这台主机上登录”会生成一个请求：密码从标准输入送给 ")}<span className="mono">docker login</span>{t("，不出现在命令行和审计里。")}</p>
       {!available && <div className="note warn"><TriangleAlert /><span>{t("没有配置主密钥，凭据功能不可用（见“设置”页的说明）。")}</span></div>}
-      {list.length === 0 && !adding && <span className="muted">{t("还没有保存任何仓库。拉取公开镜像不需要登录。")}</span>}
-      {list.map((r) => (
+      {!list ? !failed && <span className="muted">{t("加载中…")}</span> : list.length === 0 && !adding && <span className="muted">{t("还没有保存任何仓库。拉取公开镜像不需要登录。")}</span>}
+      {list?.map((r) => (
         <div key={r.name} className="row">
           <KeyRound size={15} className="muted" />
           <div className="cell-2 grow"><span style={{ fontWeight: 600 }}>{r.name}</span><small className="mono ellipsis">{r.username}@{r.server}</small></div>
@@ -745,7 +778,7 @@ function RegistriesDialog({ host, canLogin, onClose, onLogin }: { host: string; 
           <span className="hint">{t("Docker Hub 的地址填 ")}<span className="mono">docker.io</span>{t("；建议用只读的访问令牌，而不是账号密码。")}</span>
           <div className="row" style={{ justifyContent: "flex-end" }}><button className="btn" onClick={() => setAdding(false)}>{t("取消")}</button><button className="btn primary" disabled={busy || !form.name || !form.server || !form.username || !form.password} onClick={save}>{t("加密保存")}</button></div>
         </>
-      ) : <button className="btn" disabled={!available} onClick={() => setAdding(true)} style={{ alignSelf: "flex-start" }}><Plus />{t("添加仓库")}</button>}
+      ) : <button className="btn" disabled={!available || (!list && !failed)} onClick={() => setAdding(true)} style={{ alignSelf: "flex-start" }}><Plus />{t("添加仓库")}</button>}
     </Modal>
   );
 }
@@ -764,7 +797,10 @@ function LogsDialog({ host, name, onClose }: { host: string; name: string; onClo
 }
 
 /** 账号没有权限访问 Docker 时的修复办法：把它加进 docker 组。面板不替你做（那是给自己提权），只给出命令。 */
-function DockerFix({ host, user, local, canFix, onReconnected }: { host: string; user: string; local: boolean; canFix: boolean; onReconnected: () => void }) {
+function DockerFix({ host, user, local, canFix, fresh, onReconnected }: {
+  host: string; user: string; local: boolean; canFix: boolean;
+  /** 现状是这次重新读到的：不是的话先不能提交，离开期间可能已经加过组了。 */ fresh: boolean; onReconnected: () => void;
+}) {
   const t = useT();
   const nav = useNavigate();
   const owner = useStore((s) => s.boot?.user?.role === "owner");
@@ -783,7 +819,7 @@ function DockerFix({ host, user, local, canFix, onReconnected }: { host: string;
       <span className="hint">{t("会生成一个请求（高危，要在网页上批准），执行完自动重新连接，新的组马上生效。docker 组等同 root 权限，不过这个账号本来就能免密 sudo，没有多给权限；面板里启停、部署容器照样要你审批。")}</span>
       {pending
         ? <Link className="btn sm" style={{ alignSelf: "flex-start" }} to={`/requests/${pending.id}`} state={backAfterApproval}>{pending.state === "pending" ? <ShieldAlert /> : <RefreshCw className="spin" />}{pending.state === "pending" ? t("等待批准") : t("正在执行…")}</Link>
-        : <button className="btn sm primary" style={{ alignSelf: "flex-start" }} disabled={busy} onClick={addGroup}><UserPlus />{t("加进 docker 组")}</button>}
+        : <button className="btn sm primary" style={{ alignSelf: "flex-start" }} disabled={busy || !fresh} onClick={addGroup}><UserPlus />{t("加进 docker 组")}</button>}
     </div>
   );
   // 远程主机：重新登录一次就能拿到新的组，不用重启 Hostower。
