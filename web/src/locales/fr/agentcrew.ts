@@ -159,8 +159,8 @@ const dict: Record<string, string> = {
   "没有批准": "Non approuvé",
   "{name} 没接上": "{name} n’a pas pu se connecter",
   "把 {name} 接到 Hostower 是一条普通请求，批准以后开始。": "Connecter {name} à Hostower est une requête ordinaire. Elle démarre une fois approuvée.",
-  "一般十几秒。接好才换，这期间原来的主 Agent 照常用。": "En général moins de 20 secondes. Le changement n’a lieu qu’une fois la connexion établie ; d’ici là, l’agent principal actuel reste en service.",
-  "一般十几秒，接好就能用。": "En général moins de 20 secondes, puis il est prêt.",
+  "大约半分钟。接好才换，这期间原来的主 Agent 照常用。": "Environ une demi-minute. Le changement n’a lieu qu’une fois la connexion établie ; d’ici là, l’agent principal actuel reste en service.",
+  "大约半分钟，接好就能用。": "Environ une demi-minute, puis il est prêt.",
   "选它在用的那个": "Choisissez celui qu’il utilise",
   "正在换成 {name}": "Passage à {name}",
   "选一个当主 Agent": "Choisissez un agent principal",
@@ -174,6 +174,15 @@ const dict: Record<string, string> = {
   "有事就跟主 Agent 说：它自己做，或者分给别的助手再汇总。第一个智能体默认就是它，以后随时能换。": "Dites à l’agent principal ce qu’il vous faut : il s’en charge ou répartit entre d’autres assistants, puis résume. Votre premier bot prend ce rôle par défaut ; vous pourrez changer à tout moment.",
   "它是主 Agent，要删的话先换成别的。": "C’est l’agent principal. Passez à un autre avant de le supprimer.",
   "还有 {n} 个没接入 Hostower 的助手": "{n} autres assistants non connectés à Hostower",
+  "指定主 Agent@@弹窗": "Choisir l’agent principal",
+  "新建 {name} 并设为主 Agent 是一条普通请求，批准以后开始。": "Créer {name} comme agent principal est une requête ordinaire. Elle démarre une fois approuvée.",
+  "大约一分钟。建好并接上以后，它就是主 Agent。": "Environ une minute. Une fois créé et connecté, il devient l’agent principal.",
+  "大约半分钟，这期间它照常用。": "Environ une demi-minute. Il reste utilisable pendant ce temps.",
+  "主 Agent 还是它，原来的令牌没有动。": "Il reste l’agent principal et son jeton n’a pas changé.",
+  "{name} 没建成": "{name} n’a pas pu être créé",
+  "正在重新接上 {name}": "Reconnexion de {name}",
+  "换好要重启它才能派任务": "À redémarrer après le changement pour pouvoir confier des tâches",
+  "不接了": "Ne pas reconnecter",
 };
 
 export default dict;

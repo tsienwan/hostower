@@ -135,7 +135,7 @@ func (a *App) PlanMCP(rec Record, endpoint string, connect bool) (string, error)
 	}
 
 	if inContainer {
-		// 容器里常驻的网关只在启动时连 MCP 服务（OpenClaw 连 .env 也只在启动时读）：重启，
+		// OpenClaw 的网关只在启动时连 MCP 服务、读 .env；Hermes 旧一点的版本也是，新的会自己发现配置变了。一律重启，
 		// 等健康检查通过（镜像没有健康检查的，等它跑起来）。
 		w("docker restart " + inst + " >/dev/null || exit 1; ")
 		w(`i=0; until [ "$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else if .State.Running}}healthy{{end}}' ` + inst + ` 2>/dev/null)" = healthy ]; do i=$((i+1)); `)

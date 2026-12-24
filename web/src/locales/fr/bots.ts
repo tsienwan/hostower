@@ -32,6 +32,7 @@ const dict: Record<string, string> = {
   "正在建 {name}": "Création de {name}",
   "新建是一条普通请求，批准以后开始。": "La création est une demande ordinaire : elle démarre une fois approuvée.",
   "一般十几秒。建好以后直接带你去和它聊。": "Moins de 20 secondes en général. La conversation s’ouvre dès qu’il est prêt.",
+  "大约一分钟。建好以后直接带你去和它聊。": "Environ une minute. La conversation s’ouvre dès qu’il est prêt.",
   "把 {name} 从列表里移走？": "Retirer {name} de la liste ?",
   "删除 {name}？它的记忆、会话和技能会一起删掉，找不回来。你和它的聊天记录还留在这里。": "Supprimer {name} ? Sa mémoire, ses sessions et ses compétences disparaissent définitivement. Vos conversations restent ici.",
   "移走": "Retirer",

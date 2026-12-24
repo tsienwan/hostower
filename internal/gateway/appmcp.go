@@ -194,7 +194,21 @@ func (s *Server) issueMCPToken(r *http.Request, name string, days int, label str
 		s.Secrets.Delete(ref)
 		return nil, nil, errors.New("写审计失败，没有签发")
 	}
-	return t, &kernel.Input{Kind: "dotenv", Label: label, Env: []kernel.EnvRef{{Env: apps.MCPEnv, Ref: ref}}}, nil
+	return t, mcpInput(t.ID, label), nil
+}
+
+// mcpInput 是从标准输入交给命令的那一行令牌；请求里只有引用。
+func mcpInput(tokenID, label string) *kernel.Input {
+	return &kernel.Input{Kind: "dotenv", Label: label, Env: []kernel.EnvRef{{Env: apps.MCPEnv, Ref: mcpSecretName(tokenID)}}}
+}
+
+// hasMCPSecret 看令牌的本体还在不在。
+func (s *Server) hasMCPSecret(tokenID string) bool {
+	if s.Secrets == nil {
+		return false
+	}
+	_, err := s.Secrets.Get(mcpSecretName(tokenID))
+	return err == nil
 }
 
 // forgetMCPSecret 在令牌被吊销以后删掉存着的本体（不是一键接入签发的，本来就没有，删了也无妨）。

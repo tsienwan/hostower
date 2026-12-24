@@ -391,7 +391,8 @@
 .crew-main:disabled { cursor: default; }
 .crew-main.on { border-style: solid; border-color: color-mix(in srgb, var(--warn) 45%, transparent); background: var(--warn-soft); color: var(--text); }
 .crew-main.on svg { color: var(--warn); }
-.crew-main-label { color: var(--text-3); }
+.crew-main svg { flex: none; }
+.crew-main-label { flex: none; white-space: nowrap; color: var(--text-3); }
 .crew-main.on .crew-main-label { color: var(--text-2); }
 .crew-main-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .crew-lede { font-size: 13px; }
@@ -446,7 +447,8 @@
 
 @media (max-width: 640px) {
   .crew-grid { grid-template-columns: 1fr; }
-  .crew-main { order: 1; width: 100%; justify-content: flex-start; } /* 手机上标题和“新建智能体”一行，主 Agent 在下一行 */
+  .crew-main { order: 1; width: 100%; height: auto; min-height: 30px; padding-block: 5px; border-radius: 15px; justify-content: flex-start; text-align: left; } /* 手机上标题和“新建智能体”一行，主 Agent 在下一行；写不下就换行 */
+  .crew-main-name { white-space: normal; overflow-wrap: anywhere; }
   .crew-log-row { grid-template-columns: auto 1fr auto; row-gap: 2px; }
   .crew-log-who { grid-column: 2; grid-row: 1; max-width: none; }
   .crew-log-at { grid-column: 3; grid-row: 1; justify-self: end; }

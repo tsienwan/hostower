@@ -159,8 +159,8 @@ const dict: Record<string, string> = {
   "没有批准": "Not approved",
   "{name} 没接上": "{name} couldn’t connect",
   "把 {name} 接到 Hostower 是一条普通请求，批准以后开始。": "Connecting {name} to Hostower is an ordinary request. It starts once you approve it.",
-  "一般十几秒。接好才换，这期间原来的主 Agent 照常用。": "Usually takes under 20 seconds. The switch happens only once it’s connected; until then the current main agent keeps working.",
-  "一般十几秒，接好就能用。": "Usually takes under 20 seconds, then it’s ready to use.",
+  "大约半分钟。接好才换，这期间原来的主 Agent 照常用。": "Takes about half a minute. The switch happens only once it’s connected; until then the current main agent keeps working.",
+  "大约半分钟，接好就能用。": "Takes about half a minute, then it’s ready to use.",
   "选它在用的那个": "Choose the one it uses",
   "正在换成 {name}": "Switching to {name}",
   "选一个当主 Agent": "Choose a main agent",
@@ -174,6 +174,15 @@ const dict: Record<string, string> = {
   "有事就跟主 Agent 说：它自己做，或者分给别的助手再汇总。第一个智能体默认就是它，以后随时能换。": "Tell the main agent what you need: it does the work itself, or hands it to other assistants and sums up. Your first bot takes the role by default; you can switch any time.",
   "它是主 Agent，要删的话先换成别的。": "This is the main agent. Switch to another one before deleting it.",
   "还有 {n} 个没接入 Hostower 的助手": "{n} more assistants not connected to Hostower",
+  "指定主 Agent@@弹窗": "Choose a main agent",
+  "新建 {name} 并设为主 Agent 是一条普通请求，批准以后开始。": "Creating {name} as the main agent is a regular request. It starts once approved.",
+  "大约一分钟。建好并接上以后，它就是主 Agent。": "Takes about a minute. Once it’s created and connected, it’s the main agent.",
+  "大约半分钟，这期间它照常用。": "Takes about half a minute. It keeps working in the meantime.",
+  "主 Agent 还是它，原来的令牌没有动。": "It’s still the main agent, and its token hasn’t changed.",
+  "{name} 没建成": "{name} couldn’t be created",
+  "正在重新接上 {name}": "Reconnecting {name}",
+  "换好要重启它才能派任务": "Restart it after switching so it can assign tasks",
+  "不接了": "Don’t reconnect",
 };
 
 export default dict;

@@ -62,9 +62,10 @@ export function BotEditor({ id, crews, loading, info, setInfo, close }: { id: st
   // 建好以后当主 Agent：还没有主 Agent 时默认要，第一个建的就是。
   const [params] = useSearchParams();
   const [asked, setAsked] = useState<boolean | null>(params.has("main") || null);
-  const asMain = asked ?? (!!info && !info.main && !info.next);
+  const asMain = asked ?? (!!info && !info.main && !nextOpen(info));
   const isMain = !!bot && info?.main?.host === bot.host && info.main.profile === bot.profile;
-  const linking = nextBot(info), makingNext = !!made && !!linking && botID(linking) === made; // 新建的同时在接成主 Agent
+  const [together, setTogether] = useState(false); // 刚交上去的这一次，新建的同时要接成主 Agent
+  const linking = nextBot(info), makingNext = together && !!made && !!linking && botID(linking) === made;
   const fill = (b: BotCard) => { setName(b.name); setDuty(b.duty ?? ""); setPersona(b.persona ?? ""); setFace(b.face); setTune({ model: b.model, effort: b.effort, provider: b.provider }); };
   useEffect(() => { if (bot) fill(bot); }, [bot?.host, bot?.profile, bot?.at]); // eslint-disable-line react-hooks/exhaustive-deps
   const removeBot = useBotDelete(setInfo);
@@ -83,7 +84,7 @@ export function BotEditor({ id, crews, loading, info, setInfo, close }: { id: st
     try {
       const r = await withVerify(() => (old ? api.updateBot(old.host, old.profile, body) : api.createBot({ host: at!.host, container: at!.container, ...body })));
       const fresh = !old?.ready;
-      if (fresh && r.bot) setMade(botID(r.bot));
+      if (fresh && r.bot) { setMade(botID(r.bot)); setTogether(!!body.main); setAsked(asMain); }
       setInfo(await api.crew());
       await afterSubmit(nav, r.requests, { stay: true });
       if (!fresh) { toast(t("已保存")); close(); }
@@ -104,7 +105,7 @@ export function BotEditor({ id, crews, loading, info, setInfo, close }: { id: st
     );
   }
   const job = (making ?? bot)?.job;
-  if (making && (botJobOpen(making) || making.ready)) return <Making b={making} />;
+  if (making && (botJobOpen(making) || making.ready)) return <Making b={making} main={makingNext} />;
 
   const host = bot ?? at;
   const failed = job && !botJobOpen(making ?? bot) ? job : undefined;
@@ -191,8 +192,8 @@ function Opt() {
   return <span className="muted" style={{ fontWeight: 400 }}> · {t("可以不填")}</span>;
 }
 
-/** 正在建：一般十几秒。要批准的给按钮。 */
-function Making({ b }: { b: BotCard }) {
+/** 正在建：一般十几秒，同时设成主 Agent 的还要接上 Hostower、大约一分钟。要批准的给按钮。 */
+function Making({ b, main }: { b: BotCard; main: boolean }) {
   const t = useT();
   const req = useStore((s) => s.requests.find((r) => r.id === b.job?.request));
   const wait = b.job?.state === "pending" && req?.state !== "running";
@@ -200,7 +201,7 @@ function Making({ b }: { b: BotCard }) {
     <div className="bot-none">
       <BotFace face={b.face} size={104} live mood={wait ? "idle" : b.ready ? "happy" : "busy"} />
       <b>{wait ? t("等你批准@@会话") : b.ready ? t("{name} 建好了", { name: b.name }) : t("正在建 {name}", { name: b.name })}</b>
-      <span className="muted">{wait ? t("新建是一条普通请求，批准以后开始。") : t("一般十几秒。建好以后直接带你去和它聊。")}</span>
+      <span className="muted">{wait ? t("新建是一条普通请求，批准以后开始。") : main ? t("大约一分钟。建好以后直接带你去和它聊。") : t("一般十几秒。建好以后直接带你去和它聊。")}</span>
       {wait ? req && canApproveHere(req) ? <button className="btn primary" onClick={() => approveHere(req, { quiet: true })}><Check />{t("批准@@按钮")}</button> : <Link className="btn primary" to={"/requests/" + b.job!.request}>{t("去批准")}</Link>
         : <span className="bot-bar"><i /></span>}
     </div>

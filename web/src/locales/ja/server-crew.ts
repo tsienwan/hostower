@@ -17,8 +17,12 @@ const dict: Record<string, string> = {
   "主 Agent：{a} → 没有（令牌已吊销）": "メイン Agent：{a} → なし（トークン失効）",
   "主 Agent：{a} → {b!}": "メイン Agent：{a} → {b!}",
   "主 Agent：没有 → {a}": "メイン Agent：なし → {a}",
-  "主 Agent：没有 → {a}（{b}）": "メイン Agent：なし → {a}（{b}）",
-  "主 Agent：{a}（{b}） → {c}（{d}）": "メイン Agent：{a}（{b}） → {c}（{d}）",
+  "主 Agent：没有 → {a}（{b!}）": "メイン Agent：なし → {a}（{b!}）",
+  "主 Agent：{a}（{b!}） → {c}（{d!}）": "メイン Agent：{a}（{b!}） → {c}（{d!}）",
+  "主 Agent：{a} → {b}（{c!}）": "メイン Agent：{a} → {b}（{c!}）",
+  "主 Agent：{a}（{b!}） → {c}": "メイン Agent：{a}（{b!}） → {c}",
+  "{a} · 智能体 {b}": "{a} · ボット {b}",
+  "正在新建 {a}，等它建好再换主 Agent": "{a} を作成中です。できてからメイン Agent を切り替えてください",
 };
 
 export default dict;

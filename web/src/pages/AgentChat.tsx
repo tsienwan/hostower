@@ -228,7 +228,7 @@ export function AgentChats({ crews, loading, checking, info, lost: noInfo, setIn
   return (
     <div className={"chat-page" + (home ? " home" : " talking")}>
       <PeopleList people={people} now={setting ? SETUP : narrow && home ? "" : person?.key ?? ""} requests={requests} unread={unread} canCreate={owner} setup={setup ? "choose" : owner && info?.main && !lead && !checking && slots.length > 0 ? "match" : ""} loading={loading || chats === null || !info}
-        onSetup={() => (setup ? open(SETUP) : setBox("lead"))} onOpen={open} onHit={(c, word) => { setFind({ word, turn: Math.max(0, c.turn) }); go({ chat: c.id }); }} onBot={() => nav(botEditURL())} onGroup={() => setBox("group")} />
+        onSetup={() => (setup ? open(SETUP) : setBox("match"))} onOpen={open} onHit={(c, word) => { setFind({ word, turn: Math.max(0, c.turn) }); go({ chat: c.id }); }} onBot={() => nav(botEditURL())} onGroup={() => setBox("group")} />
       <section className="chat-main">
         {setting && info ? <>
           <div className="chat-bare"><button className="chat-round" onClick={() => go({})} title={t("返回")} aria-label={t("返回")}><ChevronLeft /></button></div>
@@ -247,7 +247,7 @@ export function AgentChats({ crews, loading, checking, info, lost: noInfo, setIn
         </>)}
       </section>
       {box === "group" && <GroupDialog people={people} onClose={() => setBox(null)} onOpen={newGroup} />}
-      {box === "lead" && info && <MainDialog info={info} slots={slots} first={person && !person.lead && !setting ? person.key : undefined} setInfo={setInfo} onClose={() => setBox(null)} />}
+      {(box === "lead" || box === "match") && info && <MainDialog info={info} slots={slots} match={box === "match"} first={box === "lead" && person && !person.lead && !setting ? person.key : undefined} setInfo={setInfo} onClose={() => setBox(null)} />}
       {box === "members" && person && <MembersDialog p={person} people={people} onClose={() => setBox(null)} onSaved={() => { setBox(null); loadList(); }} />}
       {box === "library" && person && <LibraryDialog p={person} onClose={() => setBox(null)} />}
       {box === "tasks" && person?.slots[0]?.profile && <TasksDialog b={person.slots[0].card as BotCard} onClose={() => { setBox(null); if (tasks) go(id ? { chat: id } : { with: person.key, new: "1" }, true); }} onRan={() => { setRan((n) => n + 1); latest(person.key); }} />}
@@ -261,7 +261,7 @@ function Unread({ onRetry }: { onRetry: () => void }) {
   return <><MessageSquareDashed size={34} /><b>{t("没读到这段对话")}</b><span className="muted">{t("网络断了，或者面板正在重启。")}</span><button className="btn" onClick={onRetry}>{t("再试一次")}</button></>;
 }
 
-type Box = "group" | "members" | "library" | "tasks" | "lead";
+type Box = "group" | "members" | "library" | "tasks" | "lead" | "match";
 
 /** 还没聊过的群：按编号里的成员拼出来；有成员不在了就没有这个群。 */
 function groupOf(k: string, people: Person[], groups: Record<string, string>): Person | undefined {
@@ -430,7 +430,7 @@ function LeadSetup({ slots, info, home, setInfo }: { slots: Slot[]; info: CrewIn
     return (
       <div className="bot-none lead-none">
         <span className="bot-trio">{(bots.length > 2 ? bots.slice(0, 3).map((b) => b.face) : ["spark.amber", "ball.ink", "bloom.pink"]).map((f, i) => <BotFace key={i} face={f} size={i === 1 ? 84 : 66} live />)}</span>
-        <b>{next ? (nextOpen(info) ? t("正在让 {name} 接上 Hostower", { name: next.name }) : t("{name} 没接上", { name: next.name })) : bots.length ? t("选一个当主 Agent") : t("先建一个主 Agent")}</b>
+        <b>{next ? t(nextOpen(info) ? (next.ready ? "正在让 {name} 接上 Hostower" : "正在建 {name}") : next.ready ? "{name} 没接上" : "{name} 没建成", { name: next.name }) : bots.length ? t("选一个当主 Agent") : t("先建一个主 Agent")}</b>
         <span className="muted">{t("有事就跟主 Agent 说：它自己做，或者分给合适的助手再汇总。名字、介绍和设定都由你定，以后随时能改。")}</span>
         {!owner ? <span className="muted">{t("只有所有者能指定主 Agent")}</span> : (
           <div className="lead-none-acts">

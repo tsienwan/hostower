@@ -256,7 +256,8 @@ func TestBotFailed(t *testing.T) {
 	for out, want := range map[string]string{
 		"hostower: 改不了智能体的 .env":                            "改不了智能体的 .env",
 		"a\nError: no space left\nhostower: Hermes 没有建成智能体": "Hermes 没有建成智能体：Error: no space left",
-		"docker: permission denied":                         "docker: permission denied",
+		"Check the server\nhostower: 它连不上 https://p.example.com/mcp：确认这台主机能打开面板的访问地址、证书是正式的": "它连不上 https://p.example.com/mcp：确认这台主机能打开面板的访问地址、证书是正式的",
+		"docker: permission denied": "docker: permission denied",
 	} {
 		if why := botWhy(out); why != want {
 			t.Errorf("%q → %q", out, why)

@@ -17,8 +17,12 @@ const dict: Record<string, string> = {
   "主 Agent：{a} → 没有（令牌已吊销）": "主 Agent：{a} → 沒有（權杖已撤銷）",
   "主 Agent：{a} → {b!}": "主 Agent：{a} → {b!}",
   "主 Agent：没有 → {a}": "主 Agent：沒有 → {a}",
-  "主 Agent：没有 → {a}（{b}）": "主 Agent：沒有 → {a}（{b}）",
-  "主 Agent：{a}（{b}） → {c}（{d}）": "主 Agent：{a}（{b}） → {c}（{d}）",
+  "主 Agent：没有 → {a}（{b!}）": "主 Agent：沒有 → {a}（{b!}）",
+  "主 Agent：{a}（{b!}） → {c}（{d!}）": "主 Agent：{a}（{b!}） → {c}（{d!}）",
+  "主 Agent：{a} → {b}（{c!}）": "主 Agent：{a} → {b}（{c!}）",
+  "主 Agent：{a}（{b!}） → {c}": "主 Agent：{a}（{b!}） → {c}",
+  "{a} · 智能体 {b}": "{a} · 智慧體 {b}",
+  "正在新建 {a}，等它建好再换主 Agent": "正在新建 {a}，等它建好再換主 Agent",
 };
 
 export default dict;

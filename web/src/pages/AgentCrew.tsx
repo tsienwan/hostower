@@ -100,7 +100,9 @@ export function CrewTeam({ crews, checking, info, lost, setInfo }: { crews: Reco
   const cards = slots.filter((s) => s.card);
   const lead = leadSlot([...botSlots(bots), ...slots], info.main);
   const isLead = (s: { host: string; kind: string; profile?: string }) => !!lead && slotKey(s) === slotKey(lead);
-  const next = nextBot(info), changing = !!next && nextOpen(info); // 正在接成主 Agent 的，或者上次没接上的
+  // 正在接成主 Agent 的，或者上次没接上的。现在的主 Agent 重新接一次没批准的不用提：什么都没变。
+  const trying = nextBot(info), changing = !!trying && nextOpen(info), again = !!trying && isLead(trying);
+  const next = again && info.next!.state === "denied" ? undefined : trying;
   const tile = (s: Slot) => (
     <CrewTile key={slotKey(s)} slot={s} owner={owner} lead={isLead(s)} checking={checking} active={busy[slotKey(s)] ?? 0} onLead={() => setPicking({ first: isLead(s) ? undefined : slotKey(s) })} onEdit={() => setEditing(s)} onMemory={() => setMemory(s)} />
   );
@@ -116,7 +118,7 @@ export function CrewTeam({ crews, checking, info, lost, setInfo }: { crews: Reco
           title={owner ? t("指定或更换主 Agent") : t("只有所有者能指定主 Agent")}>
           {changing ? <LoaderCircle size={14} className="spin" /> : next ? <TriangleAlert size={14} /> : <Crown size={14} />}
           <span className="crew-main-label">{t("主 Agent")}</span>
-          {next ? <span className="crew-main-name">{changing ? t("正在换成 {name}", { name: next.name }) : t("{name} 没接上", { name: next.name })}</span>
+          {next ? <span className="crew-main-name">{changing ? t(again ? "正在重新接上 {name}" : "正在换成 {name}", { name: next.name }) : t(next.ready ? "{name} 没接上" : "{name} 没建成", { name: next.name })}</span>
             : lead?.profile ? <span className="crew-main-name">{lead.card!.name}</span>
             : <span className={"crew-main-name" + (info.main ? " mono" : "")}>{info.main ? info.main.name : t("未指定")}</span>}
         </button>

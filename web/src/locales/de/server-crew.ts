@@ -17,8 +17,12 @@ const dict: Record<string, string> = {
   "主 Agent：{a} → 没有（令牌已吊销）": "Haupt-Agent: {a} → keiner (Token widerrufen)",
   "主 Agent：{a} → {b!}": "Haupt-Agent: {a} → {b!}",
   "主 Agent：没有 → {a}": "Haupt-Agent: keiner → {a}",
-  "主 Agent：没有 → {a}（{b}）": "Haupt-Agent: keiner → {a} ({b})",
-  "主 Agent：{a}（{b}） → {c}（{d}）": "Haupt-Agent: {a} ({b}) → {c} ({d})",
+  "主 Agent：没有 → {a}（{b!}）": "Haupt-Agent: keiner → {a} ({b!})",
+  "主 Agent：{a}（{b!}） → {c}（{d!}）": "Haupt-Agent: {a} ({b!}) → {c} ({d!})",
+  "主 Agent：{a} → {b}（{c!}）": "Haupt-Agent: {a} → {b} ({c!})",
+  "主 Agent：{a}（{b!}） → {c}": "Haupt-Agent: {a} ({b!}) → {c}",
+  "{a} · 智能体 {b}": "{a} · Bot {b}",
+  "正在新建 {a}，等它建好再换主 Agent": "{a} wird gerade erstellt. Warten Sie, bis er fertig ist, bevor Sie den Haupt-Agenten wechseln",
 };
 
 export default dict;

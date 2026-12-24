@@ -136,7 +136,7 @@ func (s *Server) mcpServe(w http.ResponseWriter, r *http.Request) {
 		writeRPC(w, req.ID, map[string]any{}, nil)
 	case "tools/list":
 		tools := mcpTools
-		if s.isMain(mcpTokenOf(r)) {
+		if s.mayLead(mcpTokenOf(r)) {
 			tools = append(append([]mcpTool{}, mcpTools...), crewTools...)
 		}
 		writeRPC(w, req.ID, map[string]any{"tools": tools}, nil)
@@ -676,7 +676,7 @@ func (s *Server) mcpTokenRevoke(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) mcpInstructionsFor(t *auth.MCPToken) string {
-	if s.isMain(t) {
+	if s.mayLead(t) {
 		return mcpInstructions + crewInstructions
 	}
 	return mcpInstructions

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -267,7 +268,9 @@ func (s *Server) crewView() (map[string]any, error) {
 	ds, _ := s.dispatches(crewRecentLimit)
 	out := map[string]any{"cards": cards, "bots": bots, "main": s.crewMainNow(), "tokens": tokens, "botTokens": s.botTokens(), "dispatches": s.dispatchViews(ds),
 		"limits": map[string]int{"active": crewMaxActive, "perHour": crewMaxPerHour}}
-	if n := s.crewNextNow(); n != nil {
+	// 上次没接成的说明跟着那个智能体走：它删掉了就不提了。
+	n := s.crewNextNow()
+	if n != nil && (n.open() || slices.ContainsFunc(bots, func(c agentCard) bool { return n.isBot(c.Host, c.Profile) })) {
 		state := n.State
 		if state == "" {
 			state = string(kernel.StatePending)
@@ -453,7 +456,10 @@ func (s *Server) crewSetMain(w http.ResponseWriter, r *http.Request) {
 	s.crewMu.Lock()
 	defer s.crewMu.Unlock()
 	by := actor(sessionOf(r))
-	s.crewDropNext(r.Context(), by) // 改主意了：正在接的那个不要了
+	if err := s.crewDropNext(r.Context(), by); err != nil { // 改主意了：正在接的那个不要了
+		writeErr(w, 409, err.Error())
+		return
+	}
 	old, next := s.crewMainNow(), crewMain{Name: in.Name, Host: in.Host, Kind: in.Kind}
 	from, to := s.mainLabel(old), s.mainLabel(&next)
 	if from == to {
@@ -467,7 +473,9 @@ func (s *Server) crewSetMain(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, "保存主 Agent 失败")
 		return
 	}
-	s.dropOldMain(r.Context(), by, old, next.Name)
+	if err := s.dropIdleBots(r.Context(), by); err != nil { // 已经换好了；没收回的令牌，面板下次启动时再收
+		s.Log.Error("收回令牌失败", "err", err)
+	}
 	s.crewInfoLocked(w)
 }
 

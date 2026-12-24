@@ -159,8 +159,8 @@ const dict: Record<string, string> = {
   "没有批准": "Nicht freigegeben",
   "{name} 没接上": "{name} konnte nicht verbunden werden",
   "把 {name} 接到 Hostower 是一条普通请求，批准以后开始。": "{name} mit Hostower zu verbinden ist eine normale Anfrage. Sie startet nach Ihrer Freigabe.",
-  "一般十几秒。接好才换，这期间原来的主 Agent 照常用。": "Dauert meist unter 20 Sekunden. Gewechselt wird erst nach erfolgreicher Verbindung; bis dahin arbeitet der bisherige Haupt-Agent weiter.",
-  "一般十几秒，接好就能用。": "Dauert meist unter 20 Sekunden, danach ist er einsatzbereit.",
+  "大约半分钟。接好才换，这期间原来的主 Agent 照常用。": "Dauert etwa eine halbe Minute. Gewechselt wird erst nach erfolgreicher Verbindung; bis dahin arbeitet der bisherige Haupt-Agent weiter.",
+  "大约半分钟，接好就能用。": "Dauert etwa eine halbe Minute, danach ist er einsatzbereit.",
   "选它在用的那个": "Das verwendete auswählen",
   "正在换成 {name}": "Wechsel zu {name}",
   "选一个当主 Agent": "Haupt-Agenten auswählen",
@@ -174,6 +174,15 @@ const dict: Record<string, string> = {
   "有事就跟主 Agent 说：它自己做，或者分给别的助手再汇总。第一个智能体默认就是它，以后随时能换。": "Sagen Sie dem Haupt-Agenten, was Sie brauchen: Er erledigt es selbst oder verteilt es an andere Assistenten und fasst zusammen. Ihr erster Bot übernimmt das standardmäßig; Sie können jederzeit wechseln.",
   "它是主 Agent，要删的话先换成别的。": "Das ist der Haupt-Agent. Wechseln Sie erst zu einem anderen, bevor Sie ihn löschen.",
   "还有 {n} 个没接入 Hostower 的助手": "{n} weitere Assistenten ohne Hostower-Verbindung",
+  "指定主 Agent@@弹窗": "Haupt-Agent wählen",
+  "新建 {name} 并设为主 Agent 是一条普通请求，批准以后开始。": "{name} als Haupt-Agent anzulegen ist eine normale Anfrage. Sie startet nach Ihrer Freigabe.",
+  "大约一分钟。建好并接上以后，它就是主 Agent。": "Dauert etwa eine Minute. Sobald er erstellt und verbunden ist, ist er der Haupt-Agent.",
+  "大约半分钟，这期间它照常用。": "Dauert etwa eine halbe Minute. Er arbeitet währenddessen weiter.",
+  "主 Agent 还是它，原来的令牌没有动。": "Er bleibt der Haupt-Agent, sein Token ist unverändert.",
+  "{name} 没建成": "{name} konnte nicht erstellt werden",
+  "正在重新接上 {name}": "{name} wird neu verbunden",
+  "换好要重启它才能派任务": "Nach dem Wechsel neu starten, damit er Aufgaben verteilen kann",
+  "不接了": "Nicht verbinden",
 };
 
 export default dict;

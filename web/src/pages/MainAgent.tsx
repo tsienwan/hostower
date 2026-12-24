@@ -22,18 +22,20 @@ export const leadFit: Record<string, number> = { claude: 40, codex: 34, hermes: 
 export const nextBot = (info: CrewInfo | null | undefined): BotCard | undefined => info?.bots.find((b) => b.host === info.next?.host && b.profile === info.next?.profile);
 export const nextOpen = (info: CrewInfo | null | undefined) => info?.next?.state === "pending" || info?.next?.state === "running";
 
-export function MainDialog({ info, slots, first, setInfo, onClose }: { info: CrewInfo; slots: Slot[]; first?: string; setInfo: (r: CrewInfo) => void; onClose: () => void }) {
+/** first 是打开时就选好的那一个；match 表示现在的主 Agent 还不知道是哪台主机上的，直接打开令牌那一页去对。 */
+export function MainDialog({ info, slots, first, match, setInfo, onClose }: { info: CrewInfo; slots: Slot[]; first?: string; match?: boolean; setInfo: (r: CrewInfo) => void; onClose: () => void }) {
   const t = useT();
   const nav = useNavigate();
   const bots = botSlots(info.bots);
   const now = leadSlot([...bots, ...slots], info.main);
   const nowKey = now && slotKey(now);
   const [pick, setPick] = useState(first ?? nowKey ?? "");
-  const [byToken, setByToken] = useState<{ where: string } | null>(null); // 第二页：自己选令牌
+  const [byToken, setByToken] = useState<{ where: string } | null>(match ? { where: "" } : null); // 第二页：自己选令牌
   const [busy, setBusy] = useState(false);
   // 正在接（或刚接过）的那个智能体。打开时已经有一个在接的，先看它；从别的智能体点进来的，先挑。
+  // 上次给现在的主 Agent 重新接、没批准的，什么都没变，再打开就不提了。
   const next = info.next, going = next && slotKey(next);
-  const [goal, setGoal] = useState(going && (!first || first === going) ? going : "");
+  const [goal, setGoal] = useState(going && (!first || first === going) && !(going === nowKey && next.state === "denied") ? going : "");
 
   // 现在的主 Agent 排最前，然后是智能体，再是主机上的助手。
   const helpers = slots.filter((s) => s.kind in leadFit && (s.seen || slotKey(s) === nowKey));
@@ -64,7 +66,7 @@ export function MainDialog({ info, slots, first, setInfo, onClose }: { info: Cre
   };
 
   const target = goal ? info.bots.find((b) => slotKey(b) === goal) : undefined;
-  if (target && going === goal) return <Going b={target} info={info} busy={busy} onAgain={() => byBot(target)} onDrop={dropNext} onClose={onClose} />;
+  if (target && going === goal) return <Going b={target} info={info} again={nowKey === goal} busy={busy} onAgain={() => { if (target.ready) byBot(target); else { onClose(); nav(botEditURL(target) + "&main=1"); } }} onDrop={dropNext} onClose={onClose} />;
   if (target && nowKey === goal) {
     return (
       <Modal title={t("主 Agent")} onClose={onClose} footer={<><button className="btn" onClick={onClose}>{t("完成")}</button><button className="btn primary" onClick={() => { onClose(); nav(botChatURL(target)); }}><MessageCircle />{t("和它聊")}</button></>}>
@@ -76,7 +78,7 @@ export function MainDialog({ info, slots, first, setInfo, onClose }: { info: Cre
       </Modal>
     );
   }
-  if (byToken) return <ByToken info={info} slots={slots} where={byToken.where} busy={busy} onSave={byName} onBack={() => setByToken(null)} onClose={onClose} />;
+  if (byToken) return <ByToken info={info} slots={slots} where={byToken.where} busy={busy} onSave={byName} onBack={() => (match ? onClose() : setByToken(null))} onClose={onClose} />;
 
   const chosen = rows.find((s) => slotKey(s) === pick);
   const same = !!chosen && pick === nowKey;
@@ -92,13 +94,13 @@ export function MainDialog({ info, slots, first, setInfo, onClose }: { info: Cre
     return (
       <button key={k} type="button" role="radio" aria-checked={on} className={"grp-row" + (on ? " on" : "")} onClick={() => setPick(k)}>
         <span className="p-face"><SlotFace s={s} px={34} />{k === nowKey && <LeadMark face={s.face} />}</span>
-        <span className="grp-text"><b>{s.card?.name ?? title(s.kind)}</b><span>{[k === nowKey && t("现在的主 Agent"), sub, !linked(s) && t("还没接入 Hostower")].filter(Boolean).join(" · ")}</span></span>
+        <span className="grp-text"><b>{s.card?.name ?? title(s.kind)}</b><span>{[k === nowKey && t("现在的主 Agent"), sub, !linked(s) ? t("还没接入 Hostower") : k !== nowKey && s.kind === "hermes" && !s.profile && t("换好要重启它才能派任务")].filter(Boolean).join(" · ")}</span></span>
         <i className="grp-tick" aria-hidden>{on && <Check size={13} strokeWidth={3} />}</i>
       </button>
     );
   };
   return (
-    <Modal title={info.main ? t("替换主 Agent") : t("指定主 Agent")} onClose={onClose} footer={<>
+    <Modal title={info.main ? t("替换主 Agent") : t("指定主 Agent@@弹窗")} onClose={onClose} footer={<>
       <button className="btn" onClick={onClose}>{t("取消")}</button>
       {chosen && !linked(chosen) && chosen.instance ? <Link className="btn primary" to="/apps">{t("先去接入 MCP")}</Link>
         : <button className="btn primary" disabled={busy || !chosen || (same && !chosen.profile)} onClick={go}>{same && chosen.profile ? t("重新接入") : same ? t("现在就是它") : t("设为主 Agent")}</button>}
@@ -122,28 +124,31 @@ export function MainDialog({ info, slots, first, setInfo, onClose }: { info: Cre
   );
 }
 
-/** 正在接、没接上。 */
-function Going({ b, info, busy, onAgain, onDrop, onClose }: { b: BotCard; info: CrewInfo; busy: boolean; onAgain: () => void; onDrop: () => void; onClose: () => void }) {
+/**
+ * 正在接、没接上。新建时就选了当主 Agent 的（b 还没建好），新建和接入是同一个请求：这时不能只撤掉一半，没建成的要回去接着建。
+ * again 是给现在的主 Agent 重新接一次：用的还是它原来的令牌，没接上也不影响它。
+ */
+function Going({ b, info, again, busy, onAgain, onDrop, onClose }: { b: BotCard; info: CrewInfo; again: boolean; busy: boolean; onAgain: () => void; onDrop: () => void; onClose: () => void }) {
   const t = useT();
   const n = info.next!;
   const req = useStore((s) => s.requests.find((r) => r.id === n.request));
   const open = nextOpen(info), wait = n.state === "pending" && (!req || req.state === "pending");
-  const kept = info.main ? t("主 Agent 没有变，原来的照常用。") : t("现在还没有主 Agent。");
+  const kept = again ? t("主 Agent 还是它，原来的令牌没有动。") : info.main ? t("主 Agent 没有变，原来的照常用。") : t("现在还没有主 Agent。");
   return (
     <Modal title={t("主 Agent")} onClose={onClose} footer={open ? <>
-      <button className="btn" disabled={busy} onClick={onDrop} style={{ marginRight: "auto" }}>{t("不换了")}</button>
+      {b.ready && <button className="btn" disabled={busy} onClick={onDrop} style={{ marginRight: "auto" }}>{again ? t("不接了") : t("不换了")}</button>}
       <button className={"btn" + (wait ? "" : " primary")} onClick={onClose}>{t("关闭")}</button>
       {wait && (req && canApproveHere(req) ? <button className="btn primary" onClick={() => approveHere(req, { quiet: true })}><Check />{t("批准@@按钮")}</button> : <Link className="btn primary" to={"/requests/" + n.request}>{t("去批准")}</Link>)}
     </> : <>
       <button className="btn" disabled={busy} onClick={onDrop} style={{ marginRight: "auto" }}>{t("选别的")}</button>
       {n.state === "failed" && n.request && <Link className="btn" to={"/requests/" + n.request}>{t("看这次请求")}</Link>}
-      <button className="btn primary" disabled={busy} onClick={onAgain}><RotateCcw />{t("再试一次")}</button>
+      <button className="btn primary" disabled={busy} onClick={onAgain}><RotateCcw />{b.ready ? t("再试一次") : t("接着建")}</button>
     </>}>
       <div className="bot-none main-job">
         <BotFace face={b.face} size={96} live mood={open && !wait ? "busy" : "idle"} />
-        <b>{!open && <TriangleAlert size={18} />}{wait ? t("等你批准@@会话") : open ? t("正在让 {name} 接上 Hostower", { name: b.name }) : n.state === "denied" ? t("没有批准") : t("{name} 没接上", { name: b.name })}</b>
-        <span className="muted">{wait ? t("把 {name} 接到 Hostower 是一条普通请求，批准以后开始。", { name: b.name })
-          : open ? (info.main ? t("一般十几秒。接好才换，这期间原来的主 Agent 照常用。") : t("一般十几秒，接好就能用。")) : kept}</span>
+        <b>{!open && <TriangleAlert size={18} />}{wait ? t("等你批准@@会话") : open ? t(b.ready ? "正在让 {name} 接上 Hostower" : "正在建 {name}", { name: b.name }) : n.state === "denied" ? t("没有批准") : t(b.ready ? "{name} 没接上" : "{name} 没建成", { name: b.name })}</b>
+        <span className="muted">{wait ? t(b.ready ? "把 {name} 接到 Hostower 是一条普通请求，批准以后开始。" : "新建 {name} 并设为主 Agent 是一条普通请求，批准以后开始。", { name: b.name })
+          : open ? (!b.ready ? t("大约一分钟。建好并接上以后，它就是主 Agent。") : again ? t("大约半分钟，这期间它照常用。") : info.main ? t("大约半分钟。接好才换，这期间原来的主 Agent 照常用。") : t("大约半分钟，接好就能用。")) : kept}</span>
         {!open && n.error && <span className="bot-err">{ts(n.error)}</span>}
         {open && !wait && <span className="bot-bar"><i /></span>}
       </div>

@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"slices"
 	"strings"
@@ -21,8 +22,11 @@ import (
 //   - 所有者在网页上当场验证后选它，网关签发一个只给它用的 MCP 令牌（按“主机.编号”命名），存成凭据，
 //     再提交一个普通请求，把令牌从标准输入写进它自己的 .env、把 MCP 地址写进它自己的配置，最后试连一次。
 //     这个请求照常判级、审批、写审计；同一个 Hermes 里的别的智能体、Hermes 本身的配置都不动，也不用重启容器。
+//   - 接的这段时间，这个令牌读到的工具清单里已经有主 Agent 的那几样（mayLead），但还不能用（mcpCall 只认 isMain）：
+//     Hermes 只在接上的那一刻读一次清单，等换过去再给，它就一直看不到。
 //   - 请求做成了才换主 Agent（crewSettle）。没做成、没批准、过期、中途重启，都收回这个令牌，主 Agent 还是原来的。
-//   - 换走一个当主 Agent 的智能体时，吊销它的令牌、清掉按它设的档位。
+//   - 对现在的主 Agent 重新接一次，用的还是它原来的令牌：没批准、没接上都不影响它。
+//   - 换走一个当主 Agent 的智能体时，吊销它的令牌、清掉按它设的档位（dropIdleBots）。
 //   - 正在接的这一个记在设置项 agents.main.next 里，同时最多一个；读改都在 crewMu 里。
 
 const crewNextKey = "agents.main.next"
@@ -37,6 +41,8 @@ type crewNext struct {
 	Name    string `json:"name"`
 	Token   string `json:"token"`
 	Request string `json:"request,omitempty"`
+	// Keep 表示用的是它原来就有的令牌（现在的主 Agent 重新接一次）：没接成也不收回。
+	Keep bool `json:"keep,omitempty"`
 	// State 空的是还没做完；denied 没有批准，failed 没做成，Error 是原因。
 	State string    `json:"state,omitempty"`
 	Error string    `json:"error,omitempty"`
@@ -86,51 +92,97 @@ func (s *Server) ownerActor(id string) (kernel.Actor, bool) {
 	return actor(&auth.Session{User: u}), true
 }
 
-// dropBotToken 吊销给智能体签发的令牌，删掉存着的本体，清掉按它设的档位。令牌已经没有了时只做后两件。
-func (s *Server) dropBotToken(ctx context.Context, by kernel.Actor, id, name, why string) {
-	if t, err := s.Auth.RevokeMCPToken(id); err == nil {
-		if _, err := s.Kernel.Audit().Append(ctx, audit.Entry{Type: "mcp.token.revoked", Actor: by.Name, Entry: by.Entry, Message: "吊销 MCP 令牌 " + t.Name,
-			Detail: map[string]any{"id": t.ID, "reason": why}}); err != nil {
-			s.Log.Error("写审计失败", "err", err)
+// dropBotToken 吊销给智能体签发的令牌，删掉存着的本体；name 不空时再清掉按它设的档位。令牌已经没有了时只做后两件。
+// 审计写不进就不吊销，返回错误，由调用方留着以后再试。页面在这时关掉也要做完，所以不跟着请求取消。
+func (s *Server) dropBotToken(ctx context.Context, by kernel.Actor, id, name, why string) error {
+	ctx = context.WithoutCancel(ctx)
+	all, err := s.Auth.MCPTokens()
+	if err != nil {
+		return err
+	}
+	if i := slices.IndexFunc(all, func(t auth.MCPToken) bool { return t.ID == id }); i >= 0 {
+		if _, err := s.Kernel.Audit().Append(ctx, audit.Entry{Type: "mcp.token.revoked", Actor: by.Name, Entry: by.Entry, Message: "吊销 MCP 令牌 " + all[i].Name,
+			Detail: map[string]any{"id": id, "reason": why}}); err != nil {
+			return errors.New("写审计失败，没有修改")
+		}
+		if _, err := s.Auth.RevokeMCPToken(id); err != nil {
+			return err
 		}
 	}
 	s.forgetMCPSecret(id)
 	if name == "" {
-		return
+		return nil
 	}
 	if err := s.Kernel.ForgetAgentTiers(ctx, by, name); err != nil {
 		s.Log.Warn("清除助手的档位失败", "agent", name, "err", err)
 	}
+	return nil
+}
+
+// mayLead 看这个令牌的工具清单里要不要有主 Agent 的那几样：现在的主 Agent，或者正在接成主 Agent 的。
+// 正在接的还不能用，见 mcpCall。
+func (s *Server) mayLead(t *auth.MCPToken) bool {
+	if s.isMain(t) {
+		return true
+	}
+	n := s.crewNextNow()
+	return t != nil && n.open() && n.Token == t.ID
+}
+
+// crewMaking 看是不是正在新建一个要当主 Agent 的智能体：新建和接入是同一个请求，这时换别的会连新建一起取消。
+// 返回不能换的说明，能换时是空的。调用方拿着 crewMu。
+func (s *Server) crewMaking(ctx context.Context) string {
+	s.crewSettleNow(ctx) // 可能刚好做完
+	n := s.crewNextNow()
+	if !n.open() || n.Request == "" {
+		return ""
+	}
+	q, err := s.chatRequest(n.Request)
+	if err != nil || q.Snippet != "agent-bot:create" {
+		return ""
+	}
+	name := n.Profile
+	if c, err := s.crewCard(n.Host, n.Kind, n.Profile); err == nil && c != nil {
+		name = c.Name
+	}
+	return "正在新建 " + name + "，等它建好再换主 Agent"
 }
 
 // crewStart 给智能体签发令牌，记下“正在接它”。调用方已经当场验证过所有者、拿着 crewMu，接着提交请求再把编号交给 crewSent。
 // 返回的 input 从标准输入把令牌交给命令；请求里只有引用。
 func (s *Server) crewStart(r *http.Request, c *agentCard) (*crewNext, *kernel.Input, error) {
 	by := actor(sessionOf(r))
-	s.crewDropNext(r.Context(), by)
-	name := botTokenName(c.Host, c.Profile)
-	old, err := s.findMCPToken(name)
+	if err := s.crewDropNext(r.Context(), by); err != nil {
+		return nil, nil, err
+	}
+	n := &crewNext{Host: c.Host, Kind: c.Kind, Profile: c.Profile, Name: botTokenName(c.Host, c.Profile), By: by.Name, ByID: by.ID, At: time.Now().UTC()}
+	label := c.Name + " 的 MCP 令牌"
+	old, err := s.findMCPToken(n.Name)
 	if err != nil {
 		return nil, nil, err
 	}
 	m := s.crewMainNow()
-	again := m != nil && m.Name == name
+	again := m != nil && m.Name == n.Name
+	if again && old != nil && s.hasMCPSecret(old.ID) {
+		n.Token, n.Keep = old.ID, true
+		return n, mcpInput(old.ID, label), s.crewNextSave(n)
+	}
 	if old != nil {
-		if err := s.dropMCPToken(r, *old, "reconnect"); err != nil {
+		if err := s.dropBotToken(r.Context(), by, old.ID, "", "reconnect"); err != nil {
 			return nil, nil, err
 		}
 	}
 	if !again {
-		s.forgetAgentTiers(r, name) // 从头开始：不沿用以前同名的令牌留下的档位
+		s.forgetAgentTiers(r, n.Name) // 从头开始：不沿用以前同名的令牌留下的档位
 	}
 	// 没有到期时间：到期了主 Agent 会悄悄失去工具。它只在这个智能体和面板里，换掉主 Agent 时就吊销。
-	t, input, err := s.issueMCPToken(r, name, 0, c.Name+" 的 MCP 令牌", map[string]any{"host": c.Host, "instance": c.Container, "profile": c.Profile})
+	t, input, err := s.issueMCPToken(r, n.Name, 0, label, map[string]any{"host": c.Host, "instance": c.Container, "profile": c.Profile})
 	if err != nil {
 		return nil, nil, err
 	}
-	n := &crewNext{Host: c.Host, Kind: c.Kind, Profile: c.Profile, Name: name, Token: t.ID, By: by.Name, ByID: by.ID, At: time.Now().UTC()}
+	n.Token = t.ID
 	if err := s.crewNextSave(n); err != nil {
-		s.dropBotToken(r.Context(), by, t.ID, "", "submit-failed")
+		s.crewDropNextToken(r.Context(), by, n, "submit-failed")
 		return nil, nil, err
 	}
 	return n, input, nil
@@ -139,8 +191,9 @@ func (s *Server) crewStart(r *http.Request, c *agentCard) (*crewNext, *kernel.In
 // crewSent 记下请求编号；没交上去就收回令牌。
 func (s *Server) crewSent(r *http.Request, n *crewNext, reqs []*kernel.Request, err error) {
 	if err != nil || len(reqs) == 0 {
-		s.dropBotToken(r.Context(), actor(sessionOf(r)), n.Token, "", "submit-failed")
-		s.crewNextClear()
+		if err := s.crewDropNextToken(r.Context(), actor(sessionOf(r)), n, "submit-failed"); err == nil { // 收不回的留着，crewSettle 接着收
+			s.crewNextClear()
+		}
 		return
 	}
 	n.Request = reqs[0].ID
@@ -150,17 +203,15 @@ func (s *Server) crewSent(r *http.Request, n *crewNext, reqs []*kernel.Request, 
 	s.botChanged()
 }
 
-// crewDropNext 作废正在接的那一个：取消请求、收回令牌。上次没接成留下的说明也一起清掉。调用方拿着 crewMu。
-func (s *Server) crewDropNext(ctx context.Context, by kernel.Actor) {
+// crewDropNext 作废正在接的那一个：取消请求、收回令牌。上次没接成留下的说明也一起清掉。
+// 正在新建的不动，返回说明。调用方拿着 crewMu。
+func (s *Server) crewDropNext(ctx context.Context, by kernel.Actor) error {
+	if why := s.crewMaking(ctx); why != "" {
+		return errors.New(why)
+	}
 	n := s.crewNextNow()
 	if n == nil {
-		return
-	}
-	if n.open() {
-		s.crewSettleNow(ctx) // 可能刚好做完
-		if n = s.crewNextNow(); n == nil {
-			return
-		}
+		return nil
 	}
 	if n.open() {
 		if n.Request != "" {
@@ -168,19 +219,25 @@ func (s *Server) crewDropNext(ctx context.Context, by kernel.Actor) {
 				s.Log.Warn("取消接入主 Agent 的请求失败", "request", n.Request, "err", err)
 			}
 		}
-		s.crewDropNextToken(ctx, by, n, "cancelled")
+		if err := s.crewDropNextToken(ctx, by, n, "cancelled"); err != nil {
+			return err
+		}
 	}
 	s.crewNextClear()
 	s.botChanged()
+	return nil
 }
 
-// crewDropNextToken 收回给它签发的令牌。它本来就是主 Agent（重新接一次没成）时，按它设的档位留着。
-func (s *Server) crewDropNextToken(ctx context.Context, by kernel.Actor, n *crewNext, why string) {
+// crewDropNextToken 收回给它签发的令牌；用的是它原来的令牌时不收。它本来就是主 Agent 时，按它设的档位留着。
+func (s *Server) crewDropNextToken(ctx context.Context, by kernel.Actor, n *crewNext, why string) error {
+	if n.Keep {
+		return nil
+	}
 	name := n.Name
 	if m := s.crewMainNow(); m != nil && m.Name == name {
 		name = ""
 	}
-	s.dropBotToken(ctx, by, n.Token, name, why)
+	return s.dropBotToken(ctx, by, n.Token, name, why)
 }
 
 // crewSettle 看正在接的那一个接好没有：接好了就换主 Agent，没接成就收回令牌、记下原因。可以重复调用。
@@ -194,6 +251,7 @@ func (s *Server) crewSettle(ctx context.Context) {
 }
 
 func (s *Server) crewSettleNow(ctx context.Context) {
+	ctx = context.WithoutCancel(ctx) // 常由打开页面触发：页面这时关掉也要做完
 	n := s.crewNextNow()
 	if !n.open() {
 		return
@@ -203,7 +261,10 @@ func (s *Server) crewSettleNow(ctx context.Context) {
 		if !owner {
 			by = kernel.Actor{Name: n.By, Entry: "web"}
 		}
-		s.crewDropNextToken(ctx, by, n, "not-connected")
+		if err := s.crewDropNextToken(ctx, by, n, "not-connected"); err != nil {
+			s.Log.Error("收回令牌失败，下次再试", "err", err)
+			return
+		}
 		n.State, n.Error = state, why
 		if err := s.crewNextSave(n); err != nil {
 			s.Log.Error("记主 Agent 没接成失败", "err", err)
@@ -240,38 +301,64 @@ func (s *Server) crewSettleNow(ctx context.Context) {
 	}
 
 	old := s.crewMainNow()
-	if old != nil && old.Name == n.Name { // 本来就是它，只是重新接了一次
-		s.crewNextClear()
-		s.botChanged()
+	if old == nil || old.Name != n.Name { // 已经是它的：重新接了一次，或者上次换到一半面板停了
+		next := crewMain{Name: n.Name, Host: n.Host, Kind: n.Kind, Profile: n.Profile}
+		// 先写审计，写不进就不换，下次再试。
+		if _, err := s.Kernel.Audit().Append(ctx, audit.Entry{Type: "agents.main", Actor: n.By, Entry: "web", RequestID: n.Request,
+			Message: "主 Agent：" + s.mainLabel(old) + " → " + s.mainLabel(&next),
+			Detail:  map[string]any{"from": s.mainLabel(old), "to": n.Name, "host": n.Host, "kind": n.Kind, "profile": n.Profile}}); err != nil {
+			s.Log.Error("写审计失败，没有换主 Agent", "err", err)
+			return
+		}
+		if err := s.writeCrewMain(next, n.By); err != nil {
+			s.Log.Error("保存主 Agent 失败", "err", err)
+			return
+		}
+	}
+	if err := s.dropIdleBots(ctx, by); err != nil {
+		s.Log.Error("收回令牌失败，下次再试", "err", err)
 		return
 	}
-	next := crewMain{Name: n.Name, Host: n.Host, Kind: n.Kind, Profile: n.Profile}
-	// 先写审计，写不进就不换，下次再试。
-	if _, err := s.Kernel.Audit().Append(ctx, audit.Entry{Type: "agents.main", Actor: n.By, Entry: "web", RequestID: n.Request,
-		Message: "主 Agent：" + s.mainLabel(old) + " → " + s.mainLabel(&next),
-		Detail:  map[string]any{"from": s.mainLabel(old), "to": n.Name, "host": n.Host, "kind": n.Kind, "profile": n.Profile}}); err != nil {
-		s.Log.Error("写审计失败，没有换主 Agent", "err", err)
-		return
-	}
-	if err := s.writeCrewMain(next, n.By); err != nil {
-		s.Log.Error("保存主 Agent 失败", "err", err)
-		return
-	}
-	s.dropOldMain(ctx, by, old, n.Name)
 	s.crewNextClear()
 	s.botChanged()
 }
 
-// dropOldMain 收回换下来的主 Agent 的令牌：只有智能体的要收，别的助手的令牌是它自己接 Hostower 用的。now 是新的主 Agent 的令牌名。
-func (s *Server) dropOldMain(ctx context.Context, by kernel.Actor, old *crewMain, now string) {
-	if old == nil || old.Profile == "" || old.Name == now {
-		return
+// dropIdleBots 收回不当主 Agent 的智能体手里的令牌，清掉按它们设的档位。智能体只有当主 Agent 时才有令牌，
+// 所以除了现在的主 Agent 和正在接的那一个，都是换下来的，或者面板停在半路留下的。别的助手的令牌是它们自己接 Hostower 用的，不动。
+// by 空着时，用签发那个令牌的所有者的名义。调用方拿着 crewMu。
+func (s *Server) dropIdleBots(ctx context.Context, by kernel.Actor) error {
+	cards, err := s.crewCards()
+	if err != nil {
+		return err
 	}
-	if t, err := s.findMCPToken(old.Name); err != nil {
-		s.Log.Error("读取 MCP 令牌失败", "err", err)
-	} else if t != nil {
-		s.dropBotToken(ctx, by, t.ID, old.Name, "main-replaced")
+	all, err := s.Auth.MCPTokens()
+	if err != nil {
+		return err
 	}
+	m, n := s.crewMainNow(), s.crewNextNow()
+	for _, c := range cards {
+		if c.Profile == "" {
+			continue
+		}
+		name := botTokenName(c.Host, c.Profile)
+		if m != nil && m.Name == name || n.open() && n.Name == name {
+			continue
+		}
+		i, who, id := slices.IndexFunc(all, func(t auth.MCPToken) bool { return t.Name == name }), by, ""
+		if i >= 0 {
+			id = all[i].ID
+			if who.ID == "" {
+				who, _ = s.ownerActor(all[i].UserID)
+			}
+		}
+		if who.ID == "" {
+			continue
+		}
+		if err := s.dropBotToken(ctx, who, id, name, "main-replaced"); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // mainLabel 是审计里说的主 Agent。
@@ -299,6 +386,13 @@ func (s *Server) RunCrewMain(ctx context.Context) {
 	tick := time.NewTicker(30 * time.Second)
 	defer tick.Stop()
 	s.crewSettle(ctx)
+	if s.Auth != nil {
+		s.crewMu.Lock()
+		if err := s.dropIdleBots(ctx, kernel.Actor{}); err != nil {
+			s.Log.Error("收回令牌失败", "err", err)
+		}
+		s.crewMu.Unlock()
+	}
 	for {
 		select {
 		case <-ctx.Done():
@@ -333,13 +427,18 @@ func (s *Server) crewSetBot(w http.ResponseWriter, r *http.Request, host, profil
 		writeErr(w, 409, "上一次的改动还没做完，等它结束再改")
 		return
 	}
-	cmd, err := botLinkCommand(c, s.PublicURL+"/mcp")
-	if err != nil {
-		writeErr(w, 400, err.Error())
+	if why := s.crewMaking(r.Context()); why != "" {
+		writeErr(w, 409, why)
 		return
 	}
 	n, input, err := s.crewStart(r, c)
 	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	cmd, err := botLinkCommand(c, s.PublicURL+"/mcp", n.Keep)
+	if err != nil {
+		s.crewSent(r, n, nil, err)
 		writeErr(w, 400, err.Error())
 		return
 	}
@@ -365,8 +464,12 @@ func (s *Server) crewNextDrop(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.crewMu.Lock()
-	s.crewDropNext(r.Context(), actor(sessionOf(r)))
+	err := s.crewDropNext(r.Context(), actor(sessionOf(r)))
 	s.crewMu.Unlock()
+	if err != nil {
+		writeErr(w, 409, err.Error())
+		return
+	}
 	s.crewInfo(w, r)
 }
 
@@ -423,8 +526,9 @@ const (
 // 最后要让 Hermes 单独重新载入这个智能体（别的智能体和正在进行的回答不受影响）：智能体是照 Hermes 本身的样子建的，
 // 常驻进程在建的那一刻就让它沿用了 Hermes 本身的 MCP 连接，写了自己的令牌也不会换，会一直用别人的令牌说话；
 // mcp test 是另开的进程，查不出这件事。没有确认重新载入就不算接上。
+// keep 表示写进去的就是它原来的令牌：没接上也留着，不撤。
 // 接在 containerUp 后面用。
-func botLinkCommand(c *agentCard, endpoint string) (string, error) {
+func botLinkCommand(c *agentCard, endpoint string, keep bool) (string, error) {
 	if err := apps.ValidMCPEndpoint(endpoint); err != nil {
 		return "", err
 	}
@@ -435,11 +539,15 @@ func botLinkCommand(c *agentCard, endpoint string) (string, error) {
 	set := func(key, v string) string {
 		return hermes + "config set mcp_servers." + apps.MCPServerName + "." + key + " '" + v + "' >/dev/null </dev/null"
 	}
+	undo := botUnlink(c)
+	if keep {
+		undo = ""
+	}
 	return botScriptIn(c, botToken) + " || { echo 'hostower: 没能把令牌写给它'; exit 1; }; " +
-		"{ " + set("url", endpoint) + " && " + set("headers.Authorization", "Bearer ${"+apps.MCPEnv+"}") + "; } || { " + botUnlink(c) + "echo 'hostower: 写入 MCP 配置失败'; exit 1; }; " +
-		"if ! out=$(timeout 90 " + hermes + "mcp test " + apps.MCPServerName + " 2>&1 </dev/null); then " + botUnlink(c) + `printf '%s\n' "$out" | tail -n 8; ` +
+		"{ " + set("url", endpoint) + " && " + set("headers.Authorization", "Bearer ${"+apps.MCPEnv+"}") + "; } || { " + undo + "echo 'hostower: 写入 MCP 配置失败'; exit 1; }; " +
+		"if ! out=$(timeout 90 " + hermes + "mcp test " + apps.MCPServerName + " 2>&1 </dev/null); then " + undo + `printf '%s\n' "$out" | tail -n 8; ` +
 		"echo 'hostower: 它连不上 " + endpoint + "：确认这台主机能打开面板的访问地址、证书是正式的'; exit 1; fi; " +
-		"if out=$(timeout 90 " + hermes + `gateway restart 2>&1 </dev/null) && printf '%s' "$out" | grep -q 'restarted by the host gateway'; then echo 'hostower: 已接上 Hostower'; else ` + botUnlink(c) +
+		"if out=$(timeout 90 " + hermes + `gateway restart 2>&1 </dev/null) && printf '%s' "$out" | grep -q 'restarted by the host gateway'; then echo 'hostower: 已接上 Hostower'; else ` + undo +
 		`printf '%s\n' "$out" | tail -n 4; case "$out" in *'would be interrupted'*) echo 'hostower: 它正在回答：等它说完再试';; *) echo 'hostower: Hermes 没能重新载入它：先把这个 Hermes 更新到最新版再试';; esac; exit 1; fi`, nil
 }
 

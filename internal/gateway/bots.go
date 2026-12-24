@@ -122,12 +122,13 @@ func botMade(req *kernel.Request) bool {
 }
 
 // botWhy 从命令的输出里取没做成的原因：命令自己写的那一句，前面 Hermes 说了什么就把它的最后一行接在后面。
+// 那一句已经写明怎么办的（带冒号）就不接了：Hermes 的原话在这次请求的输出里。
 func botWhy(out string) string {
 	lines := strings.FieldsFunc(out, func(r rune) bool { return r == '\n' || r == '\r' })
 	for i := len(lines) - 1; i >= 0; i-- {
 		if why, ok := strings.CutPrefix(lines[i], "hostower: "); ok {
-			if i > 0 {
-				if said := strings.TrimSpace(lines[i-1]); said != "" {
+			if i > 0 && !strings.Contains(why, "：") {
+				if said := strings.TrimSpace(strings.TrimPrefix(lines[i-1], "hostower: ")); said != "" {
 					why += "：" + clipBytes(said, 300)
 				}
 			}
@@ -413,11 +414,17 @@ func (s *Server) botSubmit(w http.ResponseWriter, r *http.Request, op string, c 
 	cmd, err := botCommand(op, c)
 	link := ""
 	if err == nil && main {
-		link, err = botLinkCommand(c, s.PublicURL+"/mcp")
+		link, err = botLinkCommand(c, s.PublicURL+"/mcp", false)
 	}
 	if err != nil {
 		writeErr(w, 400, err.Error())
 		return
+	}
+	if main {
+		if why := s.crewMaking(r.Context()); why != "" {
+			writeErr(w, 409, why)
+			return
+		}
 	}
 	// 以前当过主 Agent 的，令牌早就吊销了，顺手把留在它那里的清掉。
 	if op == "update" && !s.keepsLink(c) {
@@ -438,6 +445,8 @@ func (s *Server) botSubmit(w http.ResponseWriter, r *http.Request, op string, c 
 	reqs, err := s.botSend(r.Context(), actor(sessionOf(r)), sessionOf(r).User.Name, op, cmd, input, c)
 	if main {
 		s.crewSent(r, next, reqs, err)
+	} else if n := s.crewNextNow(); op == "create" && n.isBot(c.Host, c.Profile) && !n.open() { // 上次想让它当主 Agent、没建成；这次没选
+		s.crewNextClear()
 	}
 	if errors.Is(err, errBotSave) {
 		writeErr(w, 500, err.Error())
