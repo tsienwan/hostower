@@ -31,7 +31,7 @@ if [ "$MODE" = args ]; then
   for a in "$@"; do printf '[%s]\n' "$a"; done
   echo "标准输入 $(wc -c) 字节"; echo 出错的话 >&2; exit 7
 fi
-[ "$MODE" = stubborn ] && trap '' TERM
+case $MODE in stubborn) trap '' TERM;; *) trap 'sleep 2; echo bye; exit' TERM;; esac
 sleep 300 & setsid sleep 300 &
 setsid sh -c "while kill -0 $$ 2>/dev/null; do sleep 0.1; done; sleep 300; :" &
 echo ready
@@ -175,6 +175,7 @@ func TestAgentGuardQuickExit(t *testing.T) {
 }
 
 // 主机上这头没了，容器里的助手和它开的命令都要停下，不管它理不理 TERM、命令在不在别的会话里。
+// 理 TERM 的（polite）要两秒收尾，得等它做完。
 func TestAgentGuardStops(t *testing.T) {
 	stops := map[string]func(cmd *exec.Cmd){
 		// 执行器取消、超时、暂停：整个进程组
@@ -188,11 +189,14 @@ func TestAgentGuardStops(t *testing.T) {
 				t.Run(name+"/"+mode+"/"+how, func(t *testing.T) {
 					t.Parallel()
 					cmd, left := guardRun(t, dir, mode, "x")
-					guardReady(t, cmd, left)
+					out := guardReady(t, cmd, left)
 					stop(cmd)
 					cmd.Process.Wait()
 					if !gone(left, 15*time.Second) {
-						t.Errorf("还剩 %d 个进程", left())
+						t.Fatalf("还剩 %d 个进程", left())
+					}
+					if last, _ := out.ReadString('\n'); (last == "bye\n") != (mode == "polite") {
+						t.Errorf("停下以后最后一句是 %q", last)
 					}
 				})
 			}
@@ -236,8 +240,8 @@ func TestAgentGuardStopsWithoutParent(t *testing.T) {
 	}
 }
 
-// guardReady 启动它，等到助手跑起来、两条命令也开了，再多看一会儿：没人停它的时候它不能自己停。
-func guardReady(t *testing.T, cmd *exec.Cmd, left func() int) {
+// guardReady 启动它，等到助手跑起来、几条命令也开了，再多看一会儿：没人停它的时候它不能自己停。返回它后面的输出。
+func guardReady(t *testing.T, cmd *exec.Cmd, left func() int) *bufio.Reader {
 	t.Helper()
 	out, err := cmd.StdoutPipe()
 	if err != nil {
@@ -246,11 +250,13 @@ func guardReady(t *testing.T, cmd *exec.Cmd, left func() int) {
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
-	if line, err := bufio.NewReader(out).ReadString('\n'); line != "ready\n" {
+	r := bufio.NewReader(out)
+	if line, err := r.ReadString('\n'); line != "ready\n" {
 		t.Fatalf("助手没跑起来：%q %v", line, err)
 	}
 	time.Sleep(2500 * time.Millisecond)
 	if n := left(); n < 6 {
 		t.Fatalf("没人停它，应该还在跑：剩 %d 个进程", n)
 	}
+	return r
 }
