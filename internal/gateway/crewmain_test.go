@@ -89,7 +89,7 @@ func TestBotLinkCommand(t *testing.T) {
 	if lvl := risk.New().Classify(containerUp(c.Container) + cmd).Level; lvl != risk.L1 {
 		t.Errorf("判成了 %v：%s", lvl, cmd)
 	}
-	create, _ := botCommand("create", &c)
+	create, _ := botCommand("create", &c, false)
 	if lvl := risk.New().Classify(create + "; " + cmd).Level; lvl != risk.L1 {
 		t.Errorf("新建时一起接的判成了 %v", lvl)
 	}

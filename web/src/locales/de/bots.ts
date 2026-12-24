@@ -150,6 +150,11 @@ const dict: Record<string, string> = {
   "Hermes 还没设备用模型。": "Hermes hat noch kein Ersatzmodell.",
   "去应用里设": "In Apps festlegen",
   "它现在还没有这几个，保存以后就和 Hermes 一样。": "Dieser Bot hat sie noch nicht. Nach dem Speichern ist er wie Hermes.",
+  "它现在用的还是 Hermes 以前的那几个，保存以后就和 Hermes 一样。": "Dieser Bot hat noch die früheren Ersatzmodelle von Hermes. Nach dem Speichern ist er wie Hermes.",
+  "另有 {n} 个名字特殊的，这里改不了，原样留着。": "Mit ungewöhnlichem Namen, hier nicht änderbar und unverändert beibehalten: {n}",
+  "{n} 个接口地址": "{n} API-Adressen",
+  "另一个接口地址": "andere API-Adresse",
+  "重新读取": "Neu lesen",
   "默认模型用不了时直接报错，不换别的。": "Fällt das Standardmodell aus, erscheint der Fehler. Ein anderes Modell wird nicht versucht.",
   "默认模型限流、额度用完、出错或连不上时，按顺序换下一个；下一条消息再先试默认的。": "Ist das Standardmodell gedrosselt, gestört oder nicht erreichbar oder ist das Kontingent aufgebraucht, antwortet das nächste Modell in der Liste. Die nächste Nachricht versucht zuerst wieder das Standardmodell.",
   "没单独设过的智能体会一起换。": "Bots ohne eigene Auswahl ändern sich mit.",
@@ -159,7 +164,6 @@ const dict: Record<string, string> = {
   "服务商说没有 {from} 这个模型，这条由备用模型 {model} 回答。": "Laut Anbieter gibt es {from} nicht. Geantwortet hat das Ersatzmodell {model}.",
   "连不上 {from}，这条由备用模型 {model} 回答。": "{from} ist nicht erreichbar. Geantwortet hat das Ersatzmodell {model}.",
   "{from} 没用上，这条由备用模型 {model} 回答。": "{from} konnte nicht genutzt werden. Geantwortet hat das Ersatzmodell {model}.",
-  "另一个接口地址": "andere API-Adresse",
 };
 
 export default dict;

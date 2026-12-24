@@ -150,6 +150,11 @@ const dict: Record<string, string> = {
   "Hermes 还没设备用模型。": "Hermes has no backup model yet.",
   "去应用里设": "Set it in Apps",
   "它现在还没有这几个，保存以后就和 Hermes 一样。": "This bot doesn’t have them yet. Save to make it match Hermes.",
+  "它现在用的还是 Hermes 以前的那几个，保存以后就和 Hermes 一样。": "This bot still has the backups Hermes used before. Save to make it match Hermes.",
+  "另有 {n} 个名字特殊的，这里改不了，原样留着。": "With unusual names, not editable here and left as they are: {n}",
+  "{n} 个接口地址": "{n} endpoints",
+  "另一个接口地址": "another endpoint",
+  "重新读取": "Read again",
   "默认模型用不了时直接报错，不换别的。": "If the default model fails, you get the error. No other model is tried.",
   "默认模型限流、额度用完、出错或连不上时，按顺序换下一个；下一条消息再先试默认的。": "If the default model is rate limited, out of quota, failing or unreachable, the next one in the list answers. The next message tries the default again first.",
   "没单独设过的智能体会一起换。": "Bots without their own backups change too.",
@@ -159,7 +164,6 @@ const dict: Record<string, string> = {
   "服务商说没有 {from} 这个模型，这条由备用模型 {model} 回答。": "The provider says {from} doesn’t exist. The backup model {model} answered this.",
   "连不上 {from}，这条由备用模型 {model} 回答。": "{from} couldn’t be reached. The backup model {model} answered this.",
   "{from} 没用上，这条由备用模型 {model} 回答。": "{from} couldn’t be used. The backup model {model} answered this.",
-  "另一个接口地址": "another endpoint",
 };
 
 export default dict;

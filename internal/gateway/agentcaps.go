@@ -54,9 +54,9 @@ type agentCaps struct {
 	Providers []capProvider `json:"providers"`
 	// Follow 是不指定模型时能选的思考强度。
 	Follow []string `json:"follow"`
-	// Fallback 是 Hermes 自己的备用模型，按顺序，没有这一项表示读不出来；Own 是和它不一样的智能体各自的（智能体的编号 → 备用模型）。
-	Fallback []modelRef            `json:"fallback,omitzero"`
-	Own      map[string][]modelRef `json:"own,omitempty"`
+	// Fallback 是 Hermes 自己的备用模型，没有这一项表示读不出来；Bots 是它的智能体现在各自的（智能体的编号 → 备用模型）。
+	Fallback *capChain            `json:"fallback,omitempty"`
+	Bots     map[string]*capChain `json:"bots,omitempty"`
 }
 
 // find 找一个现在能用的模型：登录过期的供应商不算。provider 空表示不分供应商。
@@ -99,7 +99,7 @@ func capsCommand(kind, container string) (string, error) {
 		}
 		cmd += container + " "
 		if kind == "hermes" {
-			return cmd + "timeout 90 /opt/hermes/.venv/bin/python -c " + snippet.Quote(hermesProbe), nil
+			return cmd + "timeout 90 /opt/hermes/.venv/bin/python -c " + snippet.Quote(chainScript+hermesProbe), nil
 		}
 		return cmd + `sh -c 'exec timeout 90 node --input-type=module -e "$0" "$(command -v openclaw)"' ` + snippet.Quote(openclawProbe), nil
 	}
@@ -122,7 +122,7 @@ func capsCommand(kind, container string) (string, error) {
 			`n=; [ -r ~/.hostower/apps/openclaw/nodebin ] && read -r n < ~/.hostower/apps/openclaw/nodebin; ` +
 			`PATH="${n:+$n:}$PATH" timeout 90 node --input-type=module -e ` + snippet.Quote(openclawProbe) + ` "$b"`, nil
 	case "hermes":
-		return hermesPython(snippet.Quote(hermesProbe)), nil
+		return hermesPython(snippet.Quote(chainScript + hermesProbe)), nil
 	}
 	return "", errors.New("不认识的 AI 编程助手")
 }
@@ -249,13 +249,6 @@ func (c *agentCaps) tidy(kind string) {
 	}
 	c.Providers = providers
 	c.Follow = c.follow(kind)
-	bad := func(m modelRef) bool { return !apps.ValidModel(m.Provider) || !apps.ValidModel(m.Model) }
-	c.Fallback = slices.DeleteFunc(c.Fallback, bad)
-	for id, list := range c.Own {
-		if c.Own[id] = slices.DeleteFunc(list, bad); !profileRe.MatchString(id) {
-			delete(c.Own, id)
-		}
-	}
 }
 
 func clipName(s string) string {
@@ -477,14 +470,23 @@ func (s *Server) hermesCaps(ctx context.Context, c *agentCaps, raw []byte) bool 
 	var in struct {
 		Provider, Model string
 		Providers       []capProvider
-		Fallback        []modelRef
-		Own             map[string][]modelRef
+		Fallback        *[]capRef
+		Bots            map[string][]capRef
+		Late            []string
 	}
 	if json.Unmarshal(raw, &in) != nil {
 		return false
 	}
 	c.Login, c.Provider, c.Model, c.Providers = "in", in.Provider, in.Model, in.Providers
-	c.Fallback, c.Own = in.Fallback, in.Own
+	if in.Fallback != nil {
+		c.Fallback, c.Bots = newChain(*in.Fallback), map[string]*capChain{}
+		for id, list := range in.Bots {
+			if profileRe.MatchString(id) {
+				c.Bots[id] = newChain(list)
+				c.Bots[id].Late = slices.Contains(in.Late, id)
+			}
+		}
+	}
 	if len(c.Providers) == 0 {
 		c.Login = "out"
 	}
@@ -558,7 +560,11 @@ func (s *Server) capsLoad(ctx context.Context, p chatPeer) capsRow {
 				if c, err := s.parseCaps(ctx, p.Kind, t.Output); err != nil {
 					row.err = err.Error()
 				} else {
+					// 记开始读的时间：取结果的时候可能已经过了好一会儿，中间改过的不能当成读到的是改过以后的。
 					row.caps, row.err, row.at = c, "", time.Now().UTC()
+					if t.StartedAt != nil {
+						row.at = t.StartedAt.UTC()
+					}
 				}
 			}
 		case string(kernel.StateDenied), string(kernel.StateExpired), string(kernel.StateCancelled):
@@ -589,16 +595,28 @@ func (s *Server) capsForget(host, kind string) {
 	s.DB.Exec(`DELETE FROM agent_models WHERE host = ? AND kind = ?`, host, kind)
 }
 
-// capsStale 在改模型设置的请求做完时再丢一次清单：提交以后、做完以前读到的还是改之前的。
+var appDirRe = regexp.MustCompile(`/\.hostower/apps/([a-z0-9][a-z0-9-]*)`)
+
+// capsStale 在一个请求做完时丢掉它动过的助手的清单。改模型设置的：提交以后、做完以前读到的还是改之前的。
+// 更新、启停这些（不带来源标记，自动更新的带 app-auto）：新版本能用的可能不一样，没在运行时没读到的也该再读一次。
 func (s *Server) capsStale(q *kernel.Request) {
-	name, ok := strings.CutPrefix(q.Snippet, "app-config:")
-	if !ok {
-		return
-	}
-	name, _, _ = strings.Cut(name, "@")
-	if a, ok := s.apps.Get(name); ok && a.Configure != nil {
+	src, name, _ := strings.Cut(q.Snippet, ":")
+	switch src {
+	case "app-config":
+		name, _, _ = strings.Cut(name, "@")
+		if a, ok := s.apps.Get(name); ok && a.Configure != nil {
+			for _, t := range q.Targets {
+				s.capsForget(t.Host, a.Configure.Kind)
+			}
+		}
+	case "", "app-auto":
 		for _, t := range q.Targets {
-			s.capsForget(t.Host, a.Configure.Kind)
+			for _, m := range appDirRe.FindAllStringSubmatch(t.Command, -1) {
+				s.DB.Exec(`DELETE FROM agent_models WHERE host = ? AND container = ?`, t.Host, m[1])
+				if a, ok := s.apps.Get(m[1]); ok && a.Configure != nil && apps.IsCLI(a.Type) {
+					s.DB.Exec(`DELETE FROM agent_models WHERE host = ? AND kind = ? AND container = ''`, t.Host, a.Configure.Kind)
+				}
+			}
 		}
 	}
 }
@@ -654,7 +672,7 @@ func (c *agentCaps) noFallback() *agentCaps {
 		return nil
 	}
 	v := *c
-	v.Fallback, v.Own = nil, nil
+	v.Fallback, v.Bots = nil, nil
 	return &v
 }
 

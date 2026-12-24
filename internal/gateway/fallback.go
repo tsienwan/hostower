@@ -26,20 +26,52 @@ type modelRef struct {
 	Model    string `json:"model"`
 }
 
+// capRef 是读清单时看到的一条备用模型。同一个模型设过几条、只是接口地址不同的合成一条，Count 是几条。
+type capRef struct {
+	modelRef
+	URL   bool `json:"url,omitempty"` // 写了自己的接口地址，和默认模型用的不是同一个：名字一样也是另一个接口
+	Count int  `json:"count,omitempty"`
+}
+
+// capChain 是读到的一份备用模型，按顺序。
+type capChain struct {
+	List []capRef `json:"list"`
+	Odd  int      `json:"odd,omitempty"`  // 另外有几条名字里有空格、中文这些，在面板上改不了的：原样留着
+	Late bool     `json:"late,omitempty"` // 只有智能体有：还是 Hermes 以前的名单，没跟上
+}
+
+func (c *capChain) refs() (out []modelRef) {
+	if c != nil {
+		for _, m := range c.List {
+			out = append(out, m.modelRef)
+		}
+	}
+	return
+}
+
+// newChain 整理读到的一份名单。
+func newChain(raw []capRef) *capChain {
+	c := &capChain{List: []capRef{}}
+	for _, m := range raw {
+		m.Count = 0
+		if !apps.ValidModel(m.Provider) || !apps.ValidModel(m.Model) {
+			c.Odd++
+		} else if i := slices.IndexFunc(c.List, func(x capRef) bool { return x.same(m.modelRef) }); i >= 0 {
+			c.List[i].URL, c.List[i].Count = c.List[i].URL || m.URL, max(c.List[i].Count, 1)+1
+		} else {
+			c.List = append(c.List, m)
+		}
+	}
+	return c
+}
+
 // maxFallback 是在面板上最多选几个。用命令设过更多的照样显示，能删、能调顺序，不能再加。
 const maxFallback = 3
 
-// botFallback 是一个智能体的备用模型怎么定。卡片上没有这一项的没在面板上选过：跟着 Hermes，用命令给它另外设过的不动。
+// botFallback 是一个智能体的备用模型怎么定。卡片上没有这一项就是跟着 Hermes。跟着 Hermes 的，后来用命令另外设过就不再跟着换。
 type botFallback struct {
 	Mode string     `json:"mode"` // follow 跟着 Hermes；own 用 List；off 不用备用
 	List []modelRef `json:"list,omitempty"`
-}
-
-func (f *botFallback) equal(o *botFallback) bool {
-	if f == nil || o == nil {
-		return f == o
-	}
-	return f.Mode == o.Mode && slices.Equal(f.List, o.List)
 }
 
 // text 是请求说明和审计里的写法：按顺序，括号里是供应商。
@@ -61,9 +93,9 @@ func fallbackText(list []modelRef) string {
 	return strings.Join(out, " → ")
 }
 
-// fallbackNote 是接在请求说明和审计后面的一句：这次把备用模型改成了什么；没改是空的。
-func (c *agentCard) fallbackNote(prev *botFallback) string {
-	if c.Fallback == nil || c.Fallback.equal(prev) {
+// fallbackNote 是接在请求说明和审计后面的一句：这次把备用模型写成什么；没选过是空的。
+func (c *agentCard) fallbackNote() string {
+	if c.Fallback == nil {
 		return ""
 	}
 	return "，备用模型：" + c.Fallback.text()
@@ -77,7 +109,8 @@ func (m modelRef) same(o modelRef) bool {
 
 func hasModel(list []modelRef, m modelRef) bool { return slices.ContainsFunc(list, m.same) }
 
-// checkFallback 核对要设的备用模型。main 是默认模型，now 是 Hermes 里现在设着的：留着它们总是可以，新加的要在读到的清单里。
+// checkFallback 核对要设的备用模型。main 是默认模型，now 是 Hermes 里现在设着的：留着它们总是可以（和默认的一样时轮到会跳过；
+// 也可能只是同名、接口地址不同），新加的不能就是默认模型，还要在读到的清单里。
 func checkFallback(list, now []modelRef, main modelRef, c *agentCaps) error {
 	fresh := 0
 	for i, m := range list {
@@ -87,11 +120,11 @@ func checkFallback(list, now []modelRef, main modelRef, c *agentCaps) error {
 		if hasModel(list[:i], m) {
 			return errors.New("备用模型 " + m.Model + " 重复了，去掉一个")
 		}
-		if main.Model != "" && main.same(m) {
-			return errors.New(m.Model + " 已经是默认模型，不能再当备用：从备用模型里去掉，或者换一个")
-		}
 		if hasModel(now, m) {
 			continue
+		}
+		if main.Model != "" && main.same(m) {
+			return errors.New(m.Model + " 已经是默认模型，不能再当备用：从备用模型里去掉，或者换一个")
 		}
 		fresh++
 		if c == nil {
@@ -113,8 +146,13 @@ func checkFallback(list, now []modelRef, main modelRef, c *agentCaps) error {
 
 // ---------- 写入 ----------
 
-//go:embed probe/fallback.py
-var fallbackScript string
+var (
+	// chainScript 是认名单的公共部分，接在读（probe/hermes.py）和写（probe/fallback.py）的脚本前面。
+	//go:embed probe/chain.py
+	chainScript string
+	//go:embed probe/fallback.py
+	fallbackScript string
+)
 
 // fallbackJob 是交给写入脚本的内容。
 type fallbackJob struct {
@@ -124,13 +162,19 @@ type fallbackJob struct {
 	Bots []fallbackBot `json:"bots,omitempty"`
 	// Was 是 Hermes 刚换掉的、自己填地址的接口：备用里还有它的模型时，要写明地址才连得上。
 	Was *fallbackWas `json:"was,omitempty"`
+	// Soft 表示这次不是来改备用模型的：这个版本的 Hermes 没有这个功能就算了，不报错。
+	Soft bool `json:"soft,omitempty"`
 }
 
 type fallbackBot struct {
-	ID string `json:"id"`
-	// Mode：follow 换成和 Hermes 一样；own 用 List；auto 原来和 Hermes 一样的才跟着换；keep 名单不变，只看地址要不要跟着换。
+	ID   string `json:"id"`
+	Name string `json:"name,omitempty"` // 没写成时说是哪一个
+	// Mode：follow 换成和 Hermes 一样；own 用 List；off 清空；auto 跟着 Hermes 换，用命令另外设过的不动；
+	// keep 名单不变，只看接口地址要不要补上、跟着换。
 	Mode string     `json:"mode"`
 	List []modelRef `json:"list,omitempty"`
+	// Fresh 表示刚建出来：现在的名单是照着 Hermes 抄的，不是它自己的。
+	Fresh bool `json:"fresh,omitempty"`
 }
 
 type fallbackWas struct {
@@ -145,24 +189,29 @@ func fallbackCommand(container string, job fallbackJob) string {
 	b, _ := json.Marshal(job)
 	// 再编成一个字符串：JSON 的 null、true 不是 Python 的写法。
 	arg, _ := json.Marshal(string(b))
-	script := snippet.Quote(fallbackScript + "\nimport json\nmain(json.loads(" + string(arg) + "))\n")
+	script := snippet.Quote(chainScript + fallbackScript + "import json\nmain(json.loads(" + string(arg) + "))\n")
 	if container != "" {
 		return "docker exec -u " + agentContainerUser["hermes"] + " " + container + " timeout 90 /opt/hermes/.venv/bin/python -c " + script + " </dev/null"
 	}
 	return hermesPython(script) + " >/dev/null </dev/null"
 }
 
-// job 是只写这一个智能体的内容。
-func (f *botFallback) job(profile string) fallbackJob {
-	b := fallbackBot{ID: profile, Mode: f.Mode, List: f.List}
-	if f.Mode == "off" {
-		b.Mode = "own"
+// fallbackJob 是新建、修改这个智能体时要写的内容。修改时 write 为假表示这次没动备用模型：名单不变，
+// 只看它换了默认模型以后，备用里自己填地址的接口要不要写明地址。
+func (c *agentCard) fallbackJob(op string, write bool) fallbackJob {
+	b := fallbackBot{ID: c.Profile, Mode: "keep", Fresh: op == "create"}
+	switch {
+	case c.Fallback != nil && (write || b.Fresh):
+		b.Mode, b.List = c.Fallback.Mode, c.Fallback.List
+		return fallbackJob{Bots: []fallbackBot{b}}
+	case b.Fresh:
+		b.Mode = "follow"
 	}
-	return fallbackJob{Bots: []fallbackBot{b}}
+	return fallbackJob{Bots: []fallbackBot{b}, Soft: true}
 }
 
 // fallbackSync 是改了 Hermes 自己的模型设置以后，接着写备用模型的命令；list 空指针表示名单不变。
-// 跟着 Hermes 的智能体一起换。两样都没变时是空的。
+// 跟着 Hermes 的智能体一起换，正在新建的也算（批准时可能已经建好了）。两样都没变时是空的。
 func (s *Server) fallbackSync(host, container string, list *[]modelRef, was *fallbackWas) string {
 	if list == nil && was == nil {
 		return ""
@@ -173,16 +222,14 @@ func (s *Server) fallbackSync(host, container string, list *[]modelRef, was *fal
 	}
 	cards, _ := s.crewCards()
 	for _, c := range cards {
-		if container == "" || c.Host != host || c.Container != container || c.Profile == "" || !c.Ready {
+		if container == "" || c.Host != host || c.Container != container || c.Profile == "" || !c.Ready && !c.Job.open() {
 			continue
 		}
-		b := fallbackBot{ID: c.Profile, Mode: "auto"}
-		if c.Fallback != nil {
-			b.Mode = map[string]string{"follow": "follow", "own": "keep"}[c.Fallback.Mode]
+		mode := "auto"
+		if c.Fallback != nil && c.Fallback.Mode != "follow" {
+			mode = "keep"
 		}
-		if b.Mode != "" {
-			job.Bots = append(job.Bots, b)
-		}
+		job.Bots = append(job.Bots, fallbackBot{ID: c.Profile, Name: c.Name, Mode: mode})
 	}
 	return fallbackCommand(container, job)
 }
@@ -196,7 +243,7 @@ func (s *Server) appFallback(ctx context.Context, a *apps.App, container string,
 	var main modelRef
 	var now []modelRef
 	if c != nil {
-		main, now = modelRef{c.Provider, c.Model}, c.Fallback
+		main, now = modelRef{c.Provider, c.Model}, c.Fallback.refs()
 	}
 	if in.AI != nil {
 		main = modelRef{in.AI.Provider, in.AI.Model}

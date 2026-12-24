@@ -430,8 +430,6 @@ button.step-head:hover .step-title { color: var(--text); }
 .tune-note.bad svg { color: var(--warn); }
 .tune-note a { flex: none; color: var(--accent); }
 .tune-note .btn { flex: none; align-self: center; }
-.field > .tune-note { align-items: center; }
-.field > .tune-note svg { margin-top: 0; }
 .chat-lock { display: inline-flex; align-items: center; gap: 5px; min-height: 34px; padding: 0 10px; font-size: 13px; color: var(--text-3); }
 .chat-send { display: grid; place-items: center; flex: none; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: var(--text); color: var(--bg); cursor: pointer; transition: background-color 0.2s, color 0.2s, opacity 0.2s, transform 0.15s; }
 .chat-send svg { width: 18px; height: 18px; }

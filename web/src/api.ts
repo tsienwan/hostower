@@ -107,11 +107,17 @@ export interface CrewDispatch { id: string; main: string; host: string; kind: st
 /** 智能体：住在一个容器版 Hermes 里，有自己的设定、记忆和会话（见 internal/gateway/bots.go）。profile 是它在 Hermes 里的编号；
  * job 是正在进行的、或者没做成的一次新建、修改、删除；ready 是已经建好、能聊天。 */
 export interface BotCard extends AgentCard, ChatTune {
-  profile: string; container: string; face: string; persona?: string; ready?: boolean; fallback?: BotFallback;
-  job?: { op: "create" | "update" | "delete"; request: string; state: "pending" | "running" | "denied" | "failed"; error?: string };
+  profile: string; container: string; face: string; persona?: string; ready?: boolean;
+  /** 在面板上给它选的备用模型；wrote 是上一次写进 Hermes 的时间，job.backup 是有一次还没写进去。 */
+  fallback?: BotFallback; wrote?: string;
+  job?: { op: "create" | "update" | "delete"; request: string; state: "pending" | "running" | "denied" | "failed"; error?: string; backup?: boolean };
 }
 /** 一个模型：哪个供应商的哪一个。 */
 export interface ModelRef { provider: string; model: string }
+/** 读到的一个备用模型：url 是写了自己的接口地址（和默认模型用的不是同一个），count 是同一个模型设了几个地址。 */
+export interface BackupRef extends ModelRef { url?: boolean; count?: number }
+/** 读到的一份备用模型：odd 是另外有几个名字特殊、面板上改不了的；late 是智能体那里还是 Hermes 以前的那一份。 */
+export interface BackupChain { list: BackupRef[]; odd?: number; late?: boolean }
 /** 智能体的备用模型：跟着 Hermes、自己选几个（list，按顺序试）、不用备用。 */
 export interface BotFallback { mode: "follow" | "own" | "off"; list?: ModelRef[] }
 /** main：建好以后当主 Agent，只在新建时有用。fallback 不带就是不改。 */
@@ -136,10 +142,10 @@ export interface AgentRun { kind: string; answer: string; steps: AgentStep[]; to
 /** 这一条用的模型和思考强度；provider 只有同时登录几家供应商的 Hermes 才带。 */
 export interface ChatTune { model?: string; effort?: string; provider?: string }
 /** 一个助手现在能用的模型。efforts 是这个模型认的思考强度：空的是调不了，null 是它没报出来。open 表示清单来自公开目录，模型名可以自己输。
- * fallback 是 Hermes 自己的备用模型，没读出来就没有；own 是和它不一样的智能体各自的。 */
+ * fallback 是 Hermes 自己的备用模型，没读出来就没有；bots 是它的智能体现在各自的（按编号）。 */
 export interface AgentCaps {
   open?: boolean; login?: "in" | "out"; account?: string; provider?: string; model?: string; follow: string[];
-  fallback?: ModelRef[]; own?: Record<string, ModelRef[]>;
+  fallback?: BackupChain; bots?: Record<string, BackupChain>;
   providers: { id: string; name: string; expired?: boolean; auth?: "key" | "login" | "own" | "free"; models: { id: string; name?: string; efforts: string[] | null }[] }[];
 }
 /** request 是正在读取的请求；efforts 是这种助手的命令行认的全部档位。 */

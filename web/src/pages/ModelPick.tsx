@@ -55,8 +55,16 @@ function range(m: Model): string {
 
 export type CapsState = ReturnType<typeof useCaps>;
 
-/** 几个助手能用的模型：先用记下来的，再去服务端取最新的一份；正在读的读完了自动更新。 */
-export function useCaps(who: ChatPeer[]) {
+/** 没读过的、过了半天的、上次看到没登录或登录过期的，要去助手那里读。 */
+function stale(r: AgentModels | null): boolean {
+  if (!r || r.request || (r.error && !r.caps)) return false;
+  const age = r.at ? Date.now() - Date.parse(r.at) : Infinity;
+  return !r.caps || age > STALE || (age > 60_000 && (r.caps.login === "out" || r.caps.providers.some((p) => p.expired)));
+}
+
+/** 几个助手能用的模型：先用记下来的，再去服务端取最新的一份；正在读的读完了自动更新。
+ * auto：一打开就要用（备用模型那一栏），取完接着看要不要去读；不给就等 refresh。 */
+export function useCaps(who: ChatPeer[], auto = false) {
   const nav = useNavigate();
   const requests = useStore((s) => s.requests);
   const paused = useStore((s) => s.paused);
@@ -65,7 +73,7 @@ export function useCaps(who: ChatPeer[]) {
   const keyOf = (p: ChatPeer) => [p.host, p.kind, p.container ?? "", p.profile ?? ""].join("|");
   const sig = who.map(keyOf).join();
   const [infos, setInfos] = useState<Record<string, AgentModels>>({});
-  const [got, setGot] = useState(""); // 这一次打开已经从服务端取到的是哪几个
+  const [got, setGot] = useState(""); // 这一次打开已经问过服务端的是哪几个
   const [asking, setAsking] = useState(false);
   const peers = useMemo<ChatPeer[]>(() => who.map((w) => ({ host: w.host, kind: w.kind, container: w.container || undefined, profile: w.profile || undefined })), [sig]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -75,13 +83,6 @@ export function useCaps(who: ChatPeer[]) {
     setInfos((m) => ({ ...m, [k]: r }));
     return r;
   }, []);
-  useEffect(() => {
-    let on = true;
-    setInfos(Object.fromEntries(peers.flatMap((p) => { const hit = cached<AgentModels>("agents:models:" + keyOf(p)); return hit ? [[keyOf(p), hit]] : []; })));
-    Promise.all(peers.map((p) => load(p))).then(() => on && setGot(sig)).catch(() => {});
-    return () => { on = false; };
-  }, [peers, load]); // eslint-disable-line react-hooks/exhaustive-deps
-
   // 去读一次：提交请求，读完（请求结束）再取清单。
   const ask = useCallback(async (list: ChatPeer[]) => {
     if (!list.length) return;
@@ -92,6 +93,16 @@ export function useCaps(who: ChatPeer[]) {
       await afterSubmit(nav, got, { stay: true });
     } catch (e) { fail(e); } finally { setAsking(false); }
   }, [load, nav]);
+  // 关了“提交后直接执行”的由人点一下再读。
+  const askStale = (list: (AgentModels | null)[]) => { if (autoL1() && !paused) ask(peers.filter((_, i) => stale(list[i]))); };
+  const fetchAll = () => Promise.all(peers.map((p) => load(p).catch(() => null)));
+  useEffect(() => {
+    let on = true;
+    setInfos(Object.fromEntries(peers.flatMap((p) => { const hit = cached<AgentModels>("agents:models:" + keyOf(p)); return hit ? [[keyOf(p), hit]] : []; })));
+    // 取完和“接着去读”在同一拍里定下来，页面不会先画一套再改掉。
+    fetchAll().then((list) => { if (on) { setGot(sig); if (auto) askStale(list); } });
+    return () => { on = false; };
+  }, [peers, load, auto]); // eslint-disable-line react-hooks/exhaustive-deps
   const now = peers.map((p) => infos[keyOf(p)]);
   const waiting = [...new Set(now.flatMap((i) => (i?.request ? [i.request] : [])))];
   const beat = waiting.map((id) => requests.find((r) => r.id === id)?.state ?? "").join();
@@ -103,24 +114,14 @@ export function useCaps(who: ChatPeer[]) {
     return () => clearInterval(timer);
   }, [waiting.join(), beat, peers, load]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // 没读过的、过了半天的、上次看到没登录或登录过期的，先去读。关了“提交后直接执行”的由人点一下再读。
-  const refresh = async () => {
-    if (!autoL1() || paused) return;
-    const got = await Promise.all(peers.map((p) => load(p).catch(() => null)));
-    ask(peers.filter((_, i) => {
-      const r = got[i];
-      if (!r || r.request || (r.error && !r.caps)) return false;
-      const age = r.at ? Date.now() - Date.parse(r.at) : Infinity;
-      return !r.caps || age > STALE || (age > 60_000 && (r.caps.login === "out" || r.caps.providers.some((p) => p.expired)));
-    }));
-  };
+  const refresh = async () => askStale(await fetchAll());
 
   const all = now.length > 0 && now.every((i) => i?.caps);
   const caps = useMemo(() => all && kind ? merge(now.map((i) => i!.caps!)) : null, [all, kind, infos, sig]); // eslint-disable-line react-hooks/exhaustive-deps
   return {
     kind, now, all, caps, refresh, waiting, host: who[0]?.host ?? "",
-    /** 已经从服务端取到最新的一份，不是上次记下的。 */
-    fresh: got === sig,
+    /** 已经问过服务端，要不要接着去读也定了（要读的话 busy 为真）。 */
+    settled: got === sig,
     read: () => ask(peers),
     busy: asking || waiting.length > 0,
     pending: !asking && now.some((i) => !!i?.request && (requests.find((r) => r.id === i.request)?.state ?? i.state) === "pending"),
@@ -141,16 +142,21 @@ export function CapsHead({ s, title }: { s: CapsState; title: string }) {
   );
 }
 
-/** 没读过、正在读、等批准、没读到、没登录时的说明；都正常时什么也没有。 */
-export function CapsNotes({ s }: { s: CapsState }) {
+export function ReadAgain({ s }: { s: CapsState }) {
+  const t = useT();
+  return <button type="button" className="btn sm" disabled={s.busy} onClick={s.read}>{t("重新读取")}</button>;
+}
+
+/** 没读过、正在读、等批准、没读到、没登录时的说明；都正常时什么也没有。上面没有 CapsHead 的地方给 again，出错时带“重新读取”。 */
+export function CapsNotes({ s, again }: { s: CapsState; again?: boolean }) {
   const t = useT();
   return (
     <>
-      {s.error && !s.busy && <div className="tune-note bad"><TriangleAlert size={14} /><span>{t("没读到能用的模型：")}{ts(s.error)}</span></div>}
+      {s.error && !s.busy && <div className="tune-note bad"><TriangleAlert size={14} /><span>{t("没读到能用的模型：")}{ts(s.error)}</span>{again && <ReadAgain s={s} />}</div>}
       {!s.all && !s.busy && !s.error && <div className="tune-note"><span>{t("还没读过这个助手能用哪些模型。读取是一条只读的查询，照常审批。")}</span><button type="button" className="btn sm" onClick={s.read}>{t("读取@@模型")}</button></div>}
       {s.pending && <div className="tune-note"><span>{t("读取的请求在等批准。")}</span><Link to={"/requests/" + s.waiting[0]}>{t("去批准")}</Link></div>}
       {!s.all && s.busy && !s.pending && <div className="tune-note"><span>{t("正在问助手能用哪些模型，一般几秒钟。")}</span></div>}
-      {s.caps?.login === "out" && <div className="tune-note bad"><TriangleAlert size={14} /><span>{t("{agent} 还没登录，也没填 API Key。登录好再重新读取。", { agent: s.kind ? title(s.kind) : "" })} <Link to={"/apps?tab=installed&host=" + encodeURIComponent(s.host)}>{t("去配置")}</Link></span></div>}
+      {s.caps?.login === "out" && <div className="tune-note bad"><TriangleAlert size={14} /><span>{t("{agent} 还没登录，也没填 API Key。登录好再重新读取。", { agent: s.kind ? title(s.kind) : "" })} <Link to={"/apps?tab=installed&host=" + encodeURIComponent(s.host)}>{t("去配置")}</Link></span>{again && <ReadAgain s={s} />}</div>}
     </>
   );
 }

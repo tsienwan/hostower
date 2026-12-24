@@ -150,6 +150,11 @@ const dict: Record<string, string> = {
   "Hermes 还没设备用模型。": "Hermes n’a pas encore de modèle de secours.",
   "去应用里设": "Le régler dans Applications",
   "它现在还没有这几个，保存以后就和 Hermes 一样。": "Ce bot ne les a pas encore. Enregistrez pour qu’il soit comme Hermes.",
+  "它现在用的还是 Hermes 以前的那几个，保存以后就和 Hermes 一样。": "Ce bot a encore les anciens modèles de secours de Hermes. Enregistrez pour qu’il soit comme Hermes.",
+  "另有 {n} 个名字特殊的，这里改不了，原样留着。": "Noms inhabituels, non modifiables ici et laissés tels quels : {n}",
+  "{n} 个接口地址": "{n} adresses d’API",
+  "另一个接口地址": "autre adresse d’API",
+  "重新读取": "Relire",
   "默认模型用不了时直接报错，不换别的。": "Si le modèle par défaut ne répond pas, vous voyez l’erreur : aucun autre modèle n’est essayé.",
   "默认模型限流、额度用完、出错或连不上时，按顺序换下一个；下一条消息再先试默认的。": "Si le modèle par défaut est limité, à court de quota, en erreur ou injoignable, le suivant de la liste répond. Le message d’après réessaie d’abord le modèle par défaut.",
   "没单独设过的智能体会一起换。": "Les bots sans réglage à eux changent aussi.",
@@ -159,7 +164,6 @@ const dict: Record<string, string> = {
   "服务商说没有 {from} 这个模型，这条由备用模型 {model} 回答。": "Le fournisseur dit que {from} n’existe pas. Le modèle de secours {model} a répondu.",
   "连不上 {from}，这条由备用模型 {model} 回答。": "{from} est injoignable. Le modèle de secours {model} a répondu.",
   "{from} 没用上，这条由备用模型 {model} 回答。": "{from} n’a pas pu être utilisé. Le modèle de secours {model} a répondu.",
-  "另一个接口地址": "autre adresse d’API",
 };
 
 export default dict;

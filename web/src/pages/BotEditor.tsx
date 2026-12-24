@@ -14,7 +14,7 @@ import { ts, useT } from "../i18n";
 import { Modal } from "../ui";
 import { BotFace, faceColor, faceColors, faceShapes, parseFace, randomFace } from "./BotFace";
 import { Tune } from "./ChatTune";
-import { botFallback, FallbackField } from "./Fallback";
+import { botFallback, FallbackField, refs } from "./Fallback";
 import { useCaps } from "./ModelPick";
 import type { HostCrew } from "./Agents";
 import { nextBot, nextOpen } from "./MainAgent";
@@ -74,10 +74,8 @@ export function BotEditor({ id, crews, loading, info, setInfo, close }: { id: st
   const host = bot ?? at;
   const where = host?.host, container = host?.container ?? "";
   const who = useMemo<ChatPeer[]>(() => (owner && where ? [{ host: where, kind: "hermes", container }] : []), [owner, where, container]);
-  const caps = useCaps(who);
   // 备用模型一打开就要显示现在是哪几个，不等点开再读。
-  const online = !!hosts.find((h) => h.name === where)?.status.online;
-  useEffect(() => { if (who.length && online) caps.refresh(); }, [who, online]); // eslint-disable-line react-hooks/exhaustive-deps
+  const caps = useCaps(who, !!hosts.find((h) => h.name === where)?.status.online);
   const shown = botFallback(bot ?? undefined, caps);
   const removeBot = useBotDelete(setInfo);
   const chat = (b: BotCard) => nav("/agents?with=" + encodeURIComponent(b.host + "/hermes/" + b.profile), { replace: true });
@@ -91,7 +89,9 @@ export function BotEditor({ id, crews, loading, info, setInfo, close }: { id: st
   const save = async () => {
     setBusy(true);
     const old = bot ?? making;
-    const body = { name: name.trim(), duty: duty.trim(), persona: persona.trim(), face, ...tune, main: (!old?.ready && asMain) || undefined, fallback: backup ?? (shown.behind ? shown.value : undefined) };
+    // 没动过备用模型就不带：Hermes 里现在是什么就留着什么。没跟上的带上，这次一起补上。
+    const next = backup ?? (caps.settled && shown.behind ? shown.value : undefined);
+    const body = { name: name.trim(), duty: duty.trim(), persona: persona.trim(), face, ...tune, main: (!old?.ready && asMain) || undefined, fallback: next && { ...next, list: next.list && refs(next.list) } };
     try {
       const r = await withVerify(() => (old ? api.updateBot(old.host, old.profile, body) : api.createBot({ host: at!.host, container: at!.container, ...body })));
       const fresh = !old?.ready;
@@ -170,7 +170,7 @@ export function BotEditor({ id, crews, loading, info, setInfo, close }: { id: st
             <Select value={at!.host + "/" + at!.container} onChange={(v) => { setHome(v); setBackup(null); }} options={homes.map((h) => ({ value: h.host + "/" + h.container, label: h.host + (homes.filter((x) => x.host === h.host).length > 1 ? " · " + h.container : "") + (h.online ? "" : " · " + t("离线")) }))} />
           </div>}
         </div>
-        {host && <FallbackField key={host.host + "/" + container} s={caps} value={backup ?? shown.value} behind={!backup && shown.behind} known={!!backup || !!bot?.fallback} model={tune.model ? { provider: tune.provider ?? "", model: tune.model } : undefined} onChange={setBackup} />}
+        {host && <FallbackField key={host.host + "/" + container} s={caps} value={backup ?? shown.value} odd={bot && caps.caps?.bots?.[bot.profile]?.odd} behind={backup ? undefined : shown.behind} model={tune.model ? { provider: tune.provider ?? "", model: tune.model } : undefined} onChange={setBackup} />}
         {!bot?.ready && <div className="field">
           <div className="bot-main"><label id="bot-main">{t("设为主 Agent")}</label><button type="button" role="switch" aria-checked={asMain} aria-labelledby="bot-main" className={"switch" + (asMain ? " on" : "")} onClick={() => setAsked(!asMain)}><span /></button></div>
           <span className="hint">{info?.main ? t("主 Agent 只有一个：打开以后，建好就换成它。") : t("有事就跟主 Agent 说：它自己做，或者分给别的助手再汇总。第一个智能体默认就是它，以后随时能换。")}</span>

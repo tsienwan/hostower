@@ -65,27 +65,38 @@ def main():
         except Exception:
             return None
 
-    # 备用模型：它自己的，和每个智能体的。条目里可能带接口地址和 Key，只取供应商和模型名；供应商写成清单里的编号。
+    # 备用模型：它自己的，和每个智能体的。条目里可能带接口地址和 Key，只取供应商和模型名，
+    # 再说一声有没有自己的地址；供应商写成清单里的编号。
     def backups(ids):
         from hermes_cli.config import read_raw_config
         from hermes_cli.fallback_config import get_fallback_chain
-        root = environ.get("HERMES_HOME") or os.path.expanduser("~/.hermes")
+        c = chains()
+
+        def read(home):
+            environ["HERMES_HOME"] = home
+            conf = read_raw_config()
+            return conf.get("model"), get_fallback_chain(conf)
 
         def named(p):
             bare = p[7:] if p.startswith("custom:") else p
             return next((i for i in (p, bare, "custom:" + bare) if i in ids), p)
 
-        def chain(home):
-            environ["HERMES_HOME"] = home
-            return [{"provider": named(e["provider"]), "model": e["model"]} for e in get_fallback_chain(read_raw_config())]
+        model, mine = read(c.root)
+        base = c.url(model) if isinstance(model, dict) else ""
 
-        mine, own, bots = chain(root), {}, os.path.join(root, "profiles")
-        for bot in sorted(os.listdir(bots)) if os.path.isdir(bots) else []:
-            if os.path.isfile(os.path.join(bots, bot, "config.yaml")):
-                got = chain(os.path.join(bots, bot))
-                if got != mine:
-                    own[bot] = got
-        return mine, own
+        # url：写了自己的接口地址，和默认模型用的不是同一个。
+        def show(chain):
+            return [{"provider": named(e["provider"]), "model": e["model"], "url": c.url(e) not in ("", base)} for e in chain]
+
+        # late：还是 Hermes 以前的名单，没跟上的。
+        bots, late, past, dirs = {}, [], c.past(), os.path.join(c.root, "profiles")
+        for bot in sorted(os.listdir(dirs)) if os.path.isdir(dirs) else []:
+            if os.path.isfile(os.path.join(dirs, bot, "config.yaml")):
+                got = read(os.path.join(dirs, bot))[1]
+                bots[bot] = show(got)
+                if c.keys(got) != c.keys(mine) and c.keys(got) in past:
+                    late.append(bot)
+        return {"fallback": show(mine), "bots": bots, "late": late}
 
     data = build_model_options_payload(load_picker_context(), refresh=True)
     rows = []
@@ -100,7 +111,7 @@ def main():
                      "models": [{"id": m, "efforts": safe(slug, m, caps.get(m) or {})} for m in models]})
     out = {"provider": data.get("provider") or "", "model": data.get("model") or "", "providers": rows}
     try:
-        out["fallback"], out["own"] = backups({r["id"] for r in rows})
+        out.update(backups({r["id"] for r in rows}))
     except Exception:
         pass
     print("\n@caps " + json.dumps(out, separators=(",", ":")))

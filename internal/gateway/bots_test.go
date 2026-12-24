@@ -50,7 +50,7 @@ func TestBotCommand(t *testing.T) {
 	c := agentCard{Host: "web-1", Kind: "hermes", Container: "hermes-docker", Profile: "writer-a1b2c3", Name: "写手", Duty: "选题",
 		botCard: botCard{Persona: "别运行 rm -rf / 或 `reboot`\n$(reboot); mkfs.ext4 /dev/sda '\"", agentTune: agentTune{Provider: "deepseek", Model: "deepseek-v4-pro", Effort: "high"}}}
 	for op, want := range map[string]risk.Level{"create": risk.L1, "update": risk.L1, "delete": risk.L2} {
-		cmd, err := botCommand(op, &c)
+		cmd, err := botCommand(op, &c, true)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -325,7 +325,7 @@ func TestChatLinkNewBot(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := agentCard{Host: "web-2", Kind: "hermes", Container: "hermes-docker", Profile: b.Profile, Name: "写手", Duty: "选题", botCard: botCard{Persona: "发布前先问我"}}
-	want, _ := botCommand("create", &c)
+	want, _ := botCommand("create", &c, false)
 	if a := q.Actor; a.Kind != kernel.AI || a.Entry != "chatlink" || a.Name != "aleph" || a.CanApprove || q.Targets[0].Command != want || q.Snippet != "agent-bot:create" {
 		t.Fatalf("请求不对：%+v %s", q.Actor, q.Targets[0].Command)
 	}

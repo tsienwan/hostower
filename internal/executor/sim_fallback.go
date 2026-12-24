@@ -3,6 +3,7 @@ package executor
 import (
 	"encoding/json"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -14,10 +15,10 @@ type simModel struct {
 	Model    string `json:"model"`
 }
 
-// simFallback 是一台主机上的备用模型：Hermes 自己的，和名单不一样的智能体各自的。
+// simFallback 是一台主机上的备用模型：Hermes 自己的，和每个智能体的。
 type simFallback struct {
 	home []simModel
-	own  map[string][]simModel
+	bots map[string][]simModel
 }
 
 var simFallbackRe = regexp.MustCompile(`main\(json\.loads\(("(?:[^"\\]|\\.)*")\)\)`)
@@ -25,7 +26,7 @@ var simFallbackRe = regexp.MustCompile(`main\(json\.loads\(("(?:[^"\\]|\\.)*")\)
 // fallbackNow 是现在设着的备用模型；没改过时模拟成用命令设过一个。
 func (sh *simHost) fallbackNow() *simFallback {
 	if sh.fallback == nil {
-		sh.fallback = &simFallback{home: []simModel{{"deepseek", "deepseek-flash"}}, own: map[string][]simModel{}}
+		sh.fallback = &simFallback{home: []simModel{{"deepseek", "deepseek-flash"}}, bots: map[string][]simModel{}}
 	}
 	return sh.fallback
 }
@@ -45,24 +46,28 @@ func (sh *simHost) noteFallback(cmd string) bool {
 		return false
 	}
 	now := sh.fallbackNow()
+	old := now.home
 	if job.List != nil {
 		now.home = job.List
 	}
 	for _, b := range job.Bots {
-		switch b.Mode {
-		case "own":
-			now.own[b.ID] = append([]simModel{}, b.List...)
-		case "follow":
-			delete(now.own, b.ID)
+		have, ok := now.bots[b.ID]
+		switch {
+		case b.Mode == "own":
+			now.bots[b.ID] = b.List
+		case b.Mode == "off":
+			now.bots[b.ID] = []simModel{}
+		case b.Mode == "follow" || !ok || b.Mode == "auto" && (len(have) == 0 || slices.Equal(have, old)):
+			now.bots[b.ID] = now.home
 		}
 	}
 	return true
 }
 
 func (f *simFallback) json() string {
-	home, _ := json.Marshal(append([]simModel{}, f.home...))
-	own, _ := json.Marshal(f.own)
-	return `"fallback":` + string(home) + `,"own":` + string(own)
+	home, _ := json.Marshal(f.home)
+	bots, _ := json.Marshal(f.bots)
+	return `"fallback":` + string(home) + `,"bots":` + string(bots)
 }
 
 // simSwitch 是换了备用模型时，会话记录里多出来的那一行；没提到备用模型时是空的。

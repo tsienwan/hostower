@@ -89,6 +89,9 @@ const dict: Record<string, string> = {
   "写入备用模型失败：{a!}": "寫入備用模型失敗：{a!}",
   "这个版本的 Hermes Agent 设不了备用模型，先把它更新到新版本": "這個版本的 Hermes Agent 設不了備用模型，先把它更新到新版本",
   "写入以后再读，备用模型对不上": "寫入以後再讀，備用模型對不上",
+  "智能体 {a} 没写进去，Hermes 的备用模型也先没换：看看它的 config.yaml 能不能打开，修好或者删掉它，再存一次": "智慧體 {a} 沒寫進去，Hermes 的備用模型也先沒換：看看它的 config.yaml 能不能開啟，修好或者刪掉它，再存一次",
+  "智能体 {a} 没写进去：看看它的 config.yaml 能不能打开，修好或者删掉它，再存一次": "智慧體 {a} 沒寫進去：看看它的 config.yaml 能不能開啟，修好或者刪掉它，再存一次",
+  "Hermes Agent 的 config.yaml 打不开，什么都没改：先把它修好，再存一次": "Hermes Agent 的 config.yaml 打不開，什麼都沒改：先把它修好，再存一次",
   "Hermes Agent 没有写进去：{a}": "Hermes Agent 沒有寫進去：{a}",
 };
 

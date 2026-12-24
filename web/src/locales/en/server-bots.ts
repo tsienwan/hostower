@@ -89,6 +89,9 @@ const dict: Record<string, string> = {
   "写入备用模型失败：{a!}": "Couldn’t write the backup models: {a!}",
   "这个版本的 Hermes Agent 设不了备用模型，先把它更新到新版本": "This version of Hermes Agent can’t have backup models. Update it first",
   "写入以后再读，备用模型对不上": "The backup models read back after writing don’t match",
+  "智能体 {a} 没写进去，Hermes 的备用模型也先没换：看看它的 config.yaml 能不能打开，修好或者删掉它，再存一次": "Couldn’t write to bot {a}, so Hermes keeps its current backup models for now. Check whether the bot’s config.yaml opens, repair or delete the bot, then save again",
+  "智能体 {a} 没写进去：看看它的 config.yaml 能不能打开，修好或者删掉它，再存一次": "Couldn’t write to bot {a}. Check whether its config.yaml opens, repair or delete the bot, then save again",
+  "Hermes Agent 的 config.yaml 打不开，什么都没改：先把它修好，再存一次": "Hermes Agent’s config.yaml can’t be opened, so nothing was changed. Repair it, then save again",
   "Hermes Agent 没有写进去：{a}": "Hermes Agent didn’t save it: {a}",
 };
 

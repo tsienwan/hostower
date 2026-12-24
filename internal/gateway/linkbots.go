@@ -124,7 +124,7 @@ func (s *Server) linkBotCreate(w http.ResponseWriter, r *http.Request) {
 		}
 		c.Profile = newProfile(c.Name)
 	}
-	cmd, err := botCommand("create", c)
+	cmd, err := botCommand("create", c, false)
 	if err != nil {
 		writeErr(w, 400, err.Error())
 		return
