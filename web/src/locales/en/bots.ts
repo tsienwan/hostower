@@ -165,6 +165,7 @@ const dict: Record<string, string> = {
   "服务商说没有 {from} 这个模型，这条由备用模型 {model} 回答。": "The provider says {from} doesn’t exist. The backup model {model} answered this.",
   "连不上 {from}，这条由备用模型 {model} 回答。": "{from} couldn’t be reached. The backup model {model} answered this.",
   "{from} 没用上，这条由备用模型 {model} 回答。": "{from} couldn’t be used. The backup model {model} answered this.",
+  "{from} 没用上，换成备用模型 {model} 也没答成。": "{from} couldn’t be used, and the backup model {model} didn’t get an answer either.",
 };
 
 export default dict;

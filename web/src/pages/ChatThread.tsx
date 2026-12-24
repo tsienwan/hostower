@@ -208,13 +208,15 @@ const endText: Record<string, string> = {
 };
 
 /** 选定的模型没用上、换了备用的：谁答的、为什么换。原因是助手自己记下的，没记就不说。
- * 同一个模型名换了一家的，带上供应商；供应商也一样的，是换了一个接口地址。 */
-function switchText(t: (s: string, v?: Record<string, string | number>) => string, s: ModelSwitch): string {
+ * 同一个模型名换了一家的，带上供应商；供应商也一样的，是换了一个接口地址。
+ * 没答成的（备用的也不行，或者半路停了）不能说是它答的；为什么没成，上面写着。 */
+function switchText(t: (s: string, v?: Record<string, string | number>) => string, s: ModelSwitch, answered: boolean): string {
   const v = { model: s.model, from: s.from };
   if (s.model.toLowerCase() === s.from.toLowerCase()) {
     if (s.fromProvider) v.from += " (" + s.fromProvider + ")";
     v.model += " (" + (s.provider && s.provider !== s.fromProvider ? s.provider : t("另一个接口地址")) + ")";
   }
+  if (!answered) return t("{from} 没用上，换成备用模型 {model} 也没答成。", v);
   switch (s.why) {
     case "limit": return t("{from} 限流或额度用完了，这条由备用模型 {model} 回答。", v);
     case "busy": return t("{from} 那边出错或太忙，这条由备用模型 {model} 回答。", v);
@@ -246,7 +248,7 @@ function Reply({ chat, n, turn, r, name, where, group, mate, retry }: { chat: st
           </div>
         )}
         <ReplyFiles chat={chat} turn={n} r={r} />
-        {!live && r.switch && <div className="chat-swap" data-nofind><Shuffle size={13} /><span>{switchText(t, r.switch)}</span></div>}
+        {!live && r.switch && <div className="chat-swap" data-nofind><Shuffle size={13} /><span>{switchText(t, r.switch, ok)}</span></div>}
         {!live && (
           <div className="chat-acts" data-nofind>
             {r.text && <button title={t("复制")} aria-label={t("复制")} onClick={() => navigator.clipboard?.writeText(r.text!).then(() => toast(t("已复制"))).catch(fail)}><Copy /></button>}
