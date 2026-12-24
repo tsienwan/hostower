@@ -24,6 +24,7 @@ export function Overview() {
   const groups = useStore((s) => s.groups);
   const loaded = useStore((s) => s.hostsLoaded);
   const requests = useStore((s) => s.requests);
+  const counted = useStore((s) => s.requestsLoaded);
   const [query, setQuery] = useState("");
   const [group, setGroup] = useState("");
   const [onlyIssues, setOnlyIssues] = useState(false);
@@ -83,9 +84,9 @@ export function Overview() {
               <div className="stat-icon"><Server /></div>
               <div className="stat-label">{t("主机在线")}</div>
               <div className="stat-line">
-                <div className="stat-value"><CountUp value={online} /><small>/ {hosts.length}</small></div>
+                <div className="stat-value">{loaded ? <><CountUp value={online} /><small>/ {hosts.length}</small></> : "—"}</div>
                 <div className="stat-foot">
-                  {offline > 0 ? <><span className="dot crit" />{t("{n} 台离线", { n: offline })}</> : issues > 0 ? <><span className="dot warn" />{t("{n} 台告警", { n: issues })}</> : maint > 0 ? <><span className="dot" />{t("{n} 台维护中", { n: maint })}</> : <><span className="dot ok" />{t("全部正常")}</>}
+                  {!loaded ? null : offline > 0 ? <><span className="dot crit" />{t("{n} 台离线", { n: offline })}</> : issues > 0 ? <><span className="dot warn" />{t("{n} 台告警", { n: issues })}</> : maint > 0 ? <><span className="dot" />{t("{n} 台维护中", { n: maint })}</> : <><span className="dot ok" />{t("全部正常")}</>}
                 </div>
               </div>
             </div>
@@ -93,15 +94,15 @@ export function Overview() {
               <div className="stat-icon"><ShieldCheck /></div>
               <div className="stat-label">{t("待审批")}</div>
               <div className="stat-line">
-                <div className="stat-value"><CountUp value={pending} /></div>
-                <div className="stat-foot">{pending > 0 ? <><span className="dot warn" />{t("等你批准")}</> : <><span className="dot ok" />{t("无需处理")}</>}</div>
+                <div className="stat-value">{counted ? <CountUp value={pending} /> : "—"}</div>
+                <div className="stat-foot">{!counted ? null : pending > 0 ? <><span className="dot warn" />{t("等你批准")}</> : <><span className="dot ok" />{t("无需处理")}</>}</div>
               </div>
             </Link>
             <Link to="/activity" className="card stat">
               <div className="stat-icon"><SquareTerminal /></div>
               <div className="stat-label">{t("近 24 小时操作")}</div>
               <div className="stat-line">
-                <div className="stat-value"><CountUp value={today.length} /><small>{t("次")}</small></div>
+                <div className="stat-value">{counted ? <CountUp value={today.length} /> : "—"}<small>{t("次")}</small></div>
                 {/* 数字是总数，旁边只说结果：有失败报失败，全部成功说全部成功，还有没做完的就说成功了几次；一次都没有就不写。 */}
                 <div className="stat-foot">
                   {todayFailed > 0 ? <><span className="dot crit" />{t("{n} 次失败", { n: todayFailed })}</>

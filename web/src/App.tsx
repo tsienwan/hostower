@@ -1,11 +1,11 @@
-import { Suspense, lazy, useEffect, useState } from "react";
+import { Suspense, lazy, use, useEffect, useState } from "react";
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 import {
   Activity, Bot, Box, CalendarClock, Ellipsis, FolderSync, Gauge, LayoutDashboard, KeyRound, CircleAlert, CircleCheck, FileCode2, LayoutGrid, LogOut, OctagonPause, ScrollText, Search,
   Settings as SettingsIcon, ShieldCheck, SquareTerminal, TriangleAlert, RefreshCw,
 } from "lucide-react";
 import { api } from "./api";
-import { connect, disconnect, fail, loadBoot, refreshHosts, refreshRequests, useStore } from "./store";
+import { connect, disconnect, loadBoot, loadFirst, useStore } from "./store";
 import { onNotificationClick } from "./push";
 import { paletteKey, usePalette } from "./usePalette";
 import { VerifyHost } from "./verify";
@@ -37,6 +37,12 @@ import { stamp, uptime } from "./ui";
 import { Backdrop, LangSwitch, Logo, ThemeSwitch } from "./fx";
 import { timeZone, timeZoneOffset, useT } from "./i18n";
 
+/** 登录以后：读第一屏要用的数据，连上实时通道。 */
+function begin() {
+  void loadFirst(location.pathname === "/");
+  connect();
+}
+
 export function App() {
   const t = useT();
   const boot = useStore((s) => s.boot);
@@ -44,7 +50,8 @@ export function App() {
 
   useEffect(() => {
     loadBoot().catch((e) => setError(e.message));
-    const onUnauthorized = () => { disconnect(); loadBoot().catch(() => {}); };
+    // 会话其实还在（只是那一次被拒）的话，登录状态没变，下面那个 effect 不会再跑：在这里重新开始。
+    const onUnauthorized = () => { disconnect(); loadBoot().then((b) => { if (b.user) begin(); }).catch(() => {}); };
     window.addEventListener("hostower:unauthorized", onUnauthorized);
     return () => window.removeEventListener("hostower:unauthorized", onUnauthorized);
   }, []);
@@ -52,9 +59,7 @@ export function App() {
   const authed = !!boot?.user;
   useEffect(() => {
     if (!authed) return;
-    refreshHosts().catch(fail);
-    refreshRequests().catch(fail);
-    connect();
+    begin();
     return disconnect;
   }, [authed]);
 
@@ -85,6 +90,12 @@ const nav = [
   { to: "/credentials", label: "凭据", icon: KeyRound },
   { to: "/audit", label: "审计", icon: ScrollText },
 ];
+
+/** 和各页放在同一个 Suspense 里：主机、请求这些第一次读到之前先不画内容，页面自己的代码照样同时在下载。 */
+function FirstData() {
+  use(useStore((s) => s.first));
+  return null;
+}
 
 /** 请求详情按编号重新挂载：从一个请求直接跳到另一个时，上一个的输出和文件内容不会串过来。 */
 function RequestRoute() {
@@ -160,9 +171,9 @@ function Shell() {
         <div className="side-foot">
           <SideClock />
           {/* 连接状态和运行时长合成一行；版本号只在正式版时显示，本地构建的版本名（比如 local）放进提示里。 */}
-          <div className="conn" title={(live ? t("实时通道已连接") : t("实时通道断开，正在重连")) + "\n" + t("塔台版本 {version}，启动于 {time}", { version: boot.version, time: stamp(boot.started) })}>
-            <span className={"dot " + (live ? "ok" : "warn pulse")} />
-            <span>{live ? t("实时连接") : t("正在重连…")}</span>
+          <div className="conn" title={(live ? t("实时通道已连接") : live === null ? t("连接中…") : t("实时通道断开，正在重连")) + "\n" + t("塔台版本 {version}，启动于 {time}", { version: boot.version, time: stamp(boot.started) })}>
+            <span className={"dot " + (live ? "ok" : live === null ? "" : "warn pulse")} />
+            <span>{live ? t("实时连接") : live === null ? t("连接中…") : t("正在重连…")}</span>
             <span className="grow" />
             <span>{t("已运行 {time}", { time: uptime(Math.max(60, (now - boot.started) / 1000)) })}</span>
           </div>
@@ -196,7 +207,7 @@ function Shell() {
         <div className="mobile-head">
           <Logo size={26} />
           <span className="brand-name">Hostower</span>
-          <span className={"dot " + (live ? "ok" : "warn")} title={live ? t("实时连接") : t("正在重连")} />
+          <span className={"dot " + (live ? "ok" : live === null ? "" : "warn")} title={live ? t("实时连接") : live === null ? t("连接中…") : t("正在重连")} />
           <span className="grow" />
           <MobileClock />
           {/* 几个图标合成一块玻璃，不各画一个圈 */}
@@ -236,6 +247,7 @@ function Shell() {
           </div>
         )}
         <Suspense fallback={<div className="topbar" aria-busy="true" />}>
+        <FirstData />
         <Routes>
           <Route path="/" element={<Overview />} />
           <Route path="/hosts/:name" element={<HostDetail />} />

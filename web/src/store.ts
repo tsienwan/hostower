@@ -1,7 +1,7 @@
 // 全局状态：主机、请求和实时事件。一条 WebSocket 多路复用所有实时数据。
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { api, targetKey, type Bootstrap, type Group, type Host, type HostStatus, type Req } from "./api";
-import { clearCache } from "./cache";
+import { clearCache, remember } from "./cache";
 
 export interface Toast { id: number; kind: "ok" | "err"; text: string }
 
@@ -11,14 +11,22 @@ interface State {
   groups: Group[];
   hostsLoaded: boolean;
   requests: Req[];
+  /** 请求列表读到过没有：没读到时不能说“没有请求”。 */
+  requestsLoaded: boolean;
+  /** 第一次要用的数据到齐了没有（见 loadFirst）：页面等它，一次画对。 */
+  first: Promise<void>;
   paused: boolean;
-  live: boolean;
+  /** 实时通道：null 是刚打开、还没连上过，不是断了。 */
+  live: boolean | null;
   toasts: Toast[];
   /** 会话在别处有了变化（智能体的定时工作到点自己开始了）：会话页看到它变了就重新取。 */
   chatsAt: number;
 }
 
-let state: State = { boot: null, hosts: [], groups: [], hostsLoaded: false, requests: [], paused: false, live: false, toasts: [], chatsAt: 0 };
+let opened = () => {};
+const gate = () => new Promise<void>((done) => { opened = done; });
+
+let state: State = { boot: null, hosts: [], groups: [], hostsLoaded: false, requests: [], requestsLoaded: false, first: gate(), paused: false, live: null, toasts: [], chatsAt: 0 };
 const listeners = new Set<() => void>();
 
 function set(patch: Partial<State>) {
@@ -91,7 +99,23 @@ export async function refreshHosts() {
 
 export async function refreshRequests() {
   const { requests } = await api.requests();
-  set({ requests });
+  set({ requests, requestsLoaded: true });
+}
+
+// 打开面板时各页都要用主机和请求，总览还要这台机器的状态和体检结果：先一起读到再画内容，
+// 免得先按“还没有主机”“0 个等待中”画一遍、再推翻。读不到或太慢（1.5 秒）就不等了，照样画。
+const firstWait = 1500;
+export async function loadFirst(home: boolean) {
+  const done = opened;
+  await Promise.race([
+    Promise.allSettled([
+      refreshHosts(), refreshRequests(),
+      home && api.self().then((r) => remember("self", r)),
+      home && api.checkups().then((r) => remember("checkups", r)),
+    ]).then((r) => { const bad = r.slice(0, 2).find((x) => x.status === "rejected"); if (bad) fail((bad as PromiseRejectedResult).reason); }),
+    new Promise((r) => setTimeout(r, firstWait)),
+  ]);
+  done();
 }
 
 /**
@@ -155,7 +179,7 @@ function drop(sock: WebSocket) {
   ws = null;
   sock.onopen = sock.onmessage = sock.onclose = null;
   try { sock.close(); } catch { /* 已经关了 */ }
-  set({ live: false });
+  if (state.live || retry > 0) set({ live: false }); // 打开面板后头一次没连上还算“连接中”，再连不上才说在重连
   if (stopped) return;
   // WebSocket 被拒时浏览器不给状态码：会话过期（默认 12 小时）的话这里只会一直“正在重连”。
   // 发一个普通请求问一下；返回 401 时 api() 会通知页面回到登录界面，也就不用再重连了。
@@ -248,7 +272,7 @@ export function connect() {
 export function disconnect() {
   clearCache(); // 退出登录：上一个会话看过的数据不留在内存里
   outputs.clear();
-  set({ hosts: [], groups: [], hostsLoaded: false, requests: [], toasts: [], live: false });
+  set({ hosts: [], groups: [], hostsLoaded: false, requests: [], requestsLoaded: false, first: gate(), toasts: [], live: null });
   stopped = true;
   clearTimeout(timer);
   clearInterval(watchdog);
