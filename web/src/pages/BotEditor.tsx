@@ -143,7 +143,7 @@ export function BotEditor({ id, crews, loading, info, setInfo, close }: { id: st
           <span className="hint">{t("主 Agent 靠这句话决定把事情交给谁。")}</span>
         </div>
         <div className="field">
-          <div className="bot-label"><label htmlFor="bot-persona">{t("设定")}<Opt /></label>
+          <div className="bot-label"><label htmlFor="bot-persona">{t("设定@@智能体")}<Opt /></label>
             {!persona.trim() && <button type="button" className="btn ghost sm" onClick={() => setPersona(t("性格和语气：\n\n负责什么：\n\n不做什么：\n\n资料从哪里来：\n\n哪些事先问我："))}><ListPlus />{t("用提纲写")}</button>}
           </div>
           <textarea id="bot-persona" className="textarea" rows={9} maxLength={4000} value={persona} onChange={(e) => setPersona(e.target.value)}

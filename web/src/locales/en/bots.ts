@@ -135,6 +135,7 @@ const dict: Record<string, string> = {
   "网络断了，或者面板正在重启。": "The network is down, or the panel is restarting.",
   "找不到这个助手": "Can't find this assistant",
   "它可能已经卸载或删除，也可能是那台主机离线了。": "It may have been uninstalled or deleted, or its host may be offline.",
+  "设定@@智能体": "Instructions",
 };
 
 export default dict;
