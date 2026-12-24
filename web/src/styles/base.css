@@ -369,6 +369,7 @@ button.tag:hover, a.tag:hover { color: var(--text); border-color: var(--border-s
   .metric-grid, .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .fact, .fact:nth-child(4n) { border-right: 0; border-bottom: 1px solid var(--border); }
   .fact.wide { grid-column: span 2; }
+  .fact dd { white-space: normal; overflow-wrap: anywhere; } /* 一行只有半屏宽，系统和内核的名字常放不下 */
   .fact:nth-last-child(-n + 3) { border-bottom: 1px solid var(--border); }
   .fact:last-child { border-bottom: 0; }
   .split, .split.even { grid-template-columns: minmax(0, 1fr); }
