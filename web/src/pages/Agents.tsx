@@ -8,7 +8,7 @@ import { api, type AppInstalled, type AppItem, type EnvTool, type HostApps, type
 import { useStore } from "../store";
 import { Logo } from "../fx";
 import { Empty } from "../ui";
-import { cached, remember } from "../cache";
+import { cached, remember, useCached } from "../cache";
 import { ts, useT } from "../i18n";
 import { AgentFace, Logos, agents, type AgentID } from "./agentmeta";
 import { CrewTeam } from "./AgentCrew";
@@ -378,14 +378,16 @@ export function AgentsPage() {
     }
     return m;
   }, [names, installed, toolsAt]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [crewInfo, setCrewInfo] = useState<CrewInfo | null>(null);
+  // 记着上次读到的：切到别的页再回来，谁是主 Agent 一开始就知道。
+  const [crewInfo, setCrewInfo] = useCached<CrewInfo>("agents:crew");
+  const [lost, setLost] = useState(false); // 名单没读到
   // 智能体建好、改好、删掉都在后台做：请求一有变化就重新取一次；推送断了的话，做完之前每 4 秒看一次。
   const requests = useStore((s) => s.requests);
   const jobs = requests.filter((r) => r.snippet?.startsWith("agent-bot:")).map((r) => r.id + r.state).join();
   const making = !!crewInfo?.bots.some(botJobOpen), got = !!crewInfo;
   useEffect(() => {
     let on = true;
-    const load = () => { api.crew().then((r) => { if (on) setCrewInfo(r); }).catch(() => {}); };
+    const load = () => { api.crew().then((r) => { if (on) { setCrewInfo(r); setLost(false); } }).catch(() => { if (on) setLost(true); }); };
     load();
     // 名单一次都没读到时也过一会儿再读，不然会一直停在“正在读取…”。
     const timer = making || !got ? setInterval(load, 4000) : 0;
@@ -403,7 +405,7 @@ export function AgentsPage() {
       </div>
       {editing ? (
         <div className="content"><div className="page"><BotEditor key={params.get("id") ?? ""} id={params.get("id") ?? ""} crews={crews} loading={installed === null} info={crewInfo} setInfo={setCrewInfo} close={() => (inside ? nav(-1) : nav("/agents?view=team", { replace: true }))} /></div></div>
-      ) : view === "chat" ? <AgentChats crews={crews} loading={loading} checking={installed === null || probing} info={crewInfo} setInfo={setCrewInfo} /> : (
+      ) : view === "chat" ? <AgentChats crews={crews} loading={loading} checking={installed === null || probing} info={crewInfo} lost={lost} setInfo={setCrewInfo} /> : (
         <div className="content">
           <div className="page">
             {view === "map" ? <>

@@ -70,7 +70,7 @@ function useNarrow(): boolean {
 
 const SETUP = "setup";
 
-export function AgentChats({ crews, loading, checking, info, setInfo }: { crews: Record<string, HostCrew>; loading: boolean; checking: boolean; info: CrewInfo | null; setInfo: (r: CrewInfo) => void }) {
+export function AgentChats({ crews, loading, checking, info, lost: noInfo, setInfo }: { crews: Record<string, HostCrew>; loading: boolean; checking: boolean; info: CrewInfo | null; lost: boolean; setInfo: (r: CrewInfo) => void }) {
   const t = useT();
   const nav = useNavigate();
   const narrow = useNarrow();
@@ -85,7 +85,9 @@ export function AgentChats({ crews, loading, checking, info, setInfo }: { crews:
   // 主 Agent 是哪台主机上的哪个助手。对不上（手动签发的令牌、不在面板管理的主机上）时面板没法直接把任务交给它。
   const offline = useStore((s) => { const h = s.hosts.find((x) => x.name === info?.main?.host); return !!h && h.status.known && !h.status.online; });
   const lead = useMemo(() => leadNow(slots, info?.main, checking, () => offline), [slots, info, checking, offline]);
-  const people = useMemo(() => peopleOf(slots, bots, lead, chats ?? [], !!info, groups), [slots, bots, lead, chats, info, groups]);
+  // 名单读到了才列人：先按会话列出来，名字、顺序和主 Agent 的皇冠过一会儿再换，看着会跳。名单读不到时照旧按会话列。
+  const known = !!info || noInfo;
+  const people = useMemo(() => (known ? peopleOf(slots, bots, lead, chats ?? [], !!info, groups) : []), [known, slots, bots, lead, chats, info, groups]);
   const setup = !!info && !info.main && slots.length > 0;
 
   // 地址：?with=和谁聊（没写话题就是最近的一个，&new=1 是新话题），?chat=某个话题。电脑上什么都不带时打开最近聊的那个人。
