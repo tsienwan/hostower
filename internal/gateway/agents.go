@@ -203,7 +203,8 @@ const agentPulse = `while read -r l </proc/$$/stat && case $l in *") "[!Z]" $PPI
 // 它退出后，或者 3 秒左右还没退，再把它开过的命令一起强行结束。
 //   - kin 顺着 /proc 找出这个 shell 的所有后代（不算看护自己）：助手运行的命令常在另外的会话里，按进程组结束不到。
 //     发 TERM 之前就要记下来，助手一退，它们就不再是后代了。
-//   - 助手在前台运行，标准输入是空的，输出、退出码和参数都原样；做完时看护跟着退出，不留进程。
+//   - 助手在前台运行，标准输入是空的，输出、退出码和参数都原样；做完时看护跟着退出，不留进程。结束看护要用 KILL：
+//     助手一启动就退出（比如没有这个命令）时看护刚开出来，dash 和 busybox 会丢掉这时收到的 TERM，这条命令就一直等到超时。
 //   - docker exec 开的 shell 自成一个进程组，kill 0 只到这一次运行。
 const agentGuard = `# 看护：标准输入断开（停下、超时、断线）就请助手退出，几秒后还在就连同它开的命令一起结束
 kin() { k=" $$ $me " x=; while o=$k; for d in /proc/[0-9]*; do read -r l <$d/stat || continue
@@ -211,7 +212,7 @@ d=${d#/proc/} l=${l##*) ? }; case "$k" in *" $d "*) ;; *" ${l%% *} "*) k="$k$d "
 trap s=1 TERM; exec 3<&0 </dev/null
 { while read -r l; do :; done; read -r me l </proc/self/stat; trap "" TERM; kin; a=$x; kill -TERM 0
 n=0; while sleep 1; kin; a=$a$x; [ "$x" ] && [ $n -lt 3 ]; do n=$((n+1)); done; kill -KILL $a; } <&3 >/dev/null 2>&1 &
-"$@" 3<&-; c=$?; { [ "$s" ] || kill $!; wait; } 2>/dev/null; exit $c`
+"$@" 3<&-; c=$?; [ "$s" ] || { kill -KILL $!; wait; } 2>/dev/null; exit $c`
 
 // containerRun 是在容器里运行一次助手的命令开头，后面接助手的命令和参数；opts 是 docker exec 的账号和容器名。
 // 助手做完时，agentPulse 下一次写就断了：最多多等一秒。管道的退出码是 docker exec 的，也就是助手的。

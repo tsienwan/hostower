@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"crypto/rand"
 	"encoding/hex"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -120,6 +121,29 @@ func TestAgentGuardKeepsRun(t *testing.T) {
 				t.Errorf("还剩 %d 个进程", left())
 			}
 		})
+	}
+}
+
+// 助手一启动就退出时（比如容器里没有这个命令），整条命令也要马上结束，不能卡到超时。看护这时刚开出来，每种 shell 多试几次才碰得到。
+func TestAgentGuardQuickExit(t *testing.T) {
+	for name, sh := range guardShells(t) {
+		for i := range 12 {
+			t.Run(fmt.Sprintf("%s/%d", name, i), func(t *testing.T) {
+				t.Parallel()
+				cmd, left := guardRun(t, sh, "", "x")
+				if err := os.Remove(filepath.Join(filepath.Dir(cmd.Path), "hermes")); err != nil {
+					t.Fatal(err)
+				}
+				stuck := time.AfterFunc(10*time.Second, func() { syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) })
+				cmd.Run()
+				if !stuck.Stop() || cmd.ProcessState.ExitCode() != 127 {
+					t.Errorf("应该马上退出，退出码 127：%v", cmd.ProcessState)
+				}
+				if !gone(left, 10*time.Second) {
+					t.Errorf("还剩 %d 个进程", left())
+				}
+			})
+		}
 	}
 }
 
