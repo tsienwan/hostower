@@ -6,7 +6,7 @@ title: Hindsight
 category: AI 工具
 icon: database
 summary: 给 AI 助手用的长期记忆：记住你说过的事，换了对话也查得到。两个人可以共用一个，各记各的，互相查不到。
-description: 用官方镜像，加一个只在容器网络里能访问的 PostgreSQL。每个人一把密钥，记忆在数据库里分开存放，拿自己的密钥只能查到自己的。检索用的两个小模型在这台主机的 CPU 上运行，懂中文；把对话整理成记忆要用一个大模型，每轮对话之后都会调用，对话内容会发给你选的模型供应商；查记忆时不调用。镜像下载约 2 GB，解开后占约 5 GB 磁盘；平时占内存约 1.5 GB，建议至少 2 核 4 GB 的主机。第一次启动还要从 Hugging Face 下载约 380 MB 的模型，一般要一两分钟。记忆和模型分别保存在名为 db 和 models 的 Docker 卷里（卸载并删除数据时一起删）。
+description: 用官方镜像，加一个只在容器网络里能访问的 PostgreSQL。每个人一把密钥，记忆在数据库里分开存放，拿自己的密钥只能查到自己的。检索用的两个小模型在这台主机的 CPU 上运行，懂中文；把对话整理成记忆要用一个大模型，每轮对话之后都会调用，对话内容会发给你选的模型供应商；查记忆时不调用。镜像下载约 2 GB，解开后占约 5 GB 磁盘；平时占内存约 1.5 GB，忙的时候约 2 GB，建议至少 2 核 4 GB 的主机。第一次启动还要从 Hugging Face 下载约 380 MB 的模型，一般要一两分钟。记忆和模型分别保存在名为 db 和 models 的 Docker 卷里（卸载并删除数据时一起删）。
 homepage: https://hindsight.ai/oss/ # hygiene:allow 项目的官方文档地址
 type: compose
 memory: true
@@ -95,6 +95,9 @@ compose: |
         # 只细排前 40 条、每条最多看 128 个 token：准头不降，记忆多、写得长时也查得快。
         HINDSIGHT_API_RERANKER_MAX_CANDIDATES: "40"
         HINDSIGHT_API_RERANKER_MAX_TOKENS_PER_CANDIDATE: "128"
+        # 两个小模型每批算 8 条（默认 32）：结果一样，速度也差不多，几个请求同时来时内存少占约 1 GB。
+        HINDSIGHT_API_EMBEDDINGS_ONNX_BATCH_SIZE: "8"
+        HINDSIGHT_API_RERANKER_ONNX_BATCH_SIZE: "8"
         HF_HOME: /home/hindsight/.pg0/models
         # 模型下载慢时最多等 30 分钟（默认 5 分钟，到点会停掉重来）。
         HINDSIGHT_API_MODEL_INIT_TIMEOUT: "1800"
@@ -132,7 +135,8 @@ compose: |
         retries: 3
       # 停的时候等手上的整理做完。
       stop_grace_period: 75s
-      mem_limit: 2g
+      # 实测六个请求同时来，最多用到约 1.8 GB；多留一些，免得正在整理记忆时被系统结束。
+      mem_limit: 3g
       cap_drop: [ALL]
       security_opt: ["no-new-privileges:true"]
     db:

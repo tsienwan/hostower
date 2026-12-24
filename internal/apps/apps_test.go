@@ -761,7 +761,8 @@ func TestHindsightParams(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, w := range []string{`"127.0.0.1:8888:8888"`, "/home/hindsight/.pg0/hostower/keys", `HINDSIGHT_ENABLE_CP: "false"`, "HINDSIGHT_API_LOG_LEVEL: error", `HINDSIGHT_API_LLM_TRACE_ENABLED: "false"`,
-		"- db:/var/lib/postgresql", `["CMD", "python3", "-I", "/opt/hostower/health.py"]`, "hs-embed-1", "hs-rerank-1", `RERANKER_MAX_CANDIDATES: "40"`} {
+		"- db:/var/lib/postgresql", `["CMD", "python3", "-I", "/opt/hostower/health.py"]`, "hs-embed-1", "hs-rerank-1", `RERANKER_MAX_CANDIDATES: "40"`,
+		`EMBEDDINGS_ONNX_BATCH_SIZE: "8"`, `RERANKER_ONNX_BATCH_SIZE: "8"`} {
 		if !strings.Contains(s, w) {
 			t.Errorf("缺少 %q", w)
 		}
