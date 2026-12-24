@@ -29,7 +29,7 @@ params:
     type: string
     optional: true
     pattern: "[a-z0-9][a-z0-9-]{0,30}"
-    hint: 可选。Lumibox 装在同一台主机上时，填它在“已安装”里的实例名（一般是 lumibox），qBittorrent 会加入它的容器网络，和它共用离线下载的目录；只共用这一个目录，看不到 Lumibox 的数据库和密钥。那个实例要已经装好、启动过。要 Docker 26、Docker Compose 2.26 以上，旧版本不会安装。
+    hint: 可选。Lumibox 装在同一台主机上时，填它在“已安装”里的实例名（一般是 lumibox），qBittorrent 会加入它的容器网络，和它共用离线下载的目录；只共用这一个目录，看不到 Lumibox 的数据库和密钥。那个实例要已经装好，版本太旧的先更新。要 Docker 26、Docker Compose 2.26 以上，旧版本不会安装。
   - name: bt
     title: 开放 BT 传入端口
     type: enum

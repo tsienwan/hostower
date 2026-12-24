@@ -1,10 +1,13 @@
 package apps
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -251,7 +254,7 @@ func parseAppData(inst string, secs map[string][]string) (*MigrateSource, error)
 	}
 	// 挂载清单：数据卷和应用目录里的条目可以迁移；别的主机路径只提醒。
 	appDir := strings.TrimRight(first(secs["home"]), "/") + "/.hostower/apps/" + inst + "/"
-	external := externalVolumes(src.Compose)
+	external := parseExternals(src.Compose).volumes
 	added := map[string]bool{}
 	var dests []string
 	for _, line := range secs["mounts"] {
@@ -324,29 +327,56 @@ func parseAppData(inst string, secs map[string][]string) (*MigrateSource, error)
 	return src, nil
 }
 
-// externalVolumes 找出 compose 里写成 external 的数据卷：它们是别的应用的，这个应用只是借来挂一下。
-// 不能算成这个应用的数据：不然备份会连别的应用的数据库、密钥一起带走，恢复和迁移会先清空那个卷。
-func externalVolumes(compose string) map[string]bool {
+// externals 是 compose 里写成 external 的东西：它们是别的应用的，这个应用只是借来用。
+type externals struct {
+	networks, volumes map[string]bool
+	subpaths          [][2]string // 只挂别的应用的数据卷里一个子目录的：{数据卷, 子目录}
+}
+
+// parseExternals 找出 compose 里借用的容器网络和数据卷。
+// 数据卷不能算成这个应用的数据：不然备份会连别的应用的数据库、密钥一起带走，恢复和迁移会先清空那个卷。
+func parseExternals(compose string) externals {
+	type res struct {
+		Name     string `yaml:"name"`
+		External bool   `yaml:"external"`
+	}
 	var doc struct {
-		Volumes map[string]struct {
-			Name     string `yaml:"name"`
-			External bool   `yaml:"external"`
-		} `yaml:"volumes"`
+		Services map[string]struct {
+			Volumes []yaml.Node `yaml:"volumes"`
+		} `yaml:"services"`
+		Networks map[string]res `yaml:"networks"`
+		Volumes  map[string]res `yaml:"volumes"`
 	}
 	if yaml.Unmarshal([]byte(compose), &doc) != nil {
-		return nil
+		return externals{}
 	}
-	out := map[string]bool{}
-	for key, v := range doc.Volumes {
-		if !v.External {
-			continue
+	pick := func(in map[string]res) map[string]bool {
+		out := map[string]bool{}
+		for key, r := range in {
+			if r.External {
+				out[cmp.Or(r.Name, key)] = true
+			}
 		}
-		if v.Name == "" {
-			v.Name = key
-		}
-		out[v.Name] = true
+		return out
 	}
-	return out
+	x := externals{networks: pick(doc.Networks), volumes: pick(doc.Volumes)}
+	for _, svc := range slices.Sorted(maps.Keys(doc.Services)) {
+		for _, n := range doc.Services[svc].Volumes {
+			var m struct {
+				Source string `yaml:"source"`
+				Volume struct {
+					Subpath string `yaml:"subpath"`
+				} `yaml:"volume"`
+			}
+			if n.Kind != yaml.MappingNode || n.Decode(&m) != nil || m.Volume.Subpath == "" {
+				continue
+			}
+			if v, ok := doc.Volumes[m.Source]; ok && v.External {
+				x.subpaths = append(x.subpaths, [2]string{cmp.Or(v.Name, m.Source), m.Volume.Subpath})
+			}
+		}
+	}
+	return x
 }
 
 var anonVolumeRe = regexp.MustCompile(`^[0-9a-f]{64}$`)
@@ -623,6 +653,7 @@ func (m *Migration) Steps() ([]MigrateStep, error) {
 	var prep strings.Builder
 	prep.WriteString("docker compose version >/dev/null 2>&1 || { echo 'hostower: 这台主机没有 Docker Compose v2（docker compose 命令）'; exit 3; }; ")
 	prep.WriteString(subpathGuard(m.Compose))
+	prep.WriteString(linkGuard(m.Compose))
 	prep.WriteString(`[ -z "$(docker volume ls -q --filter label=` + composeProject + "=" + inst + `)" ] || { echo 'hostower: 这台主机上留有同名应用的数据卷，先清理掉再迁移'; exit 4; }; `)
 	prep.WriteString("umask 077 && mkdir -p ~/.hostower/apps && mkdir " + dir + " && cd " + dir + " && : > .migrating && ")
 	if m.HasEnv {

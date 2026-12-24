@@ -20,10 +20,12 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"net"
 	"net/netip"
 	"net/url"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -585,6 +587,34 @@ func subpathGuard(compose string) string {
 		`print "hostower: 这个应用只挂另一个应用数据卷里的一个目录，要 Docker 26 和 Docker Compose 2.26 以上，这台主机上是 Docker " $2 "、Compose " $3 "。旧版本会把整个数据卷都挂进去，所以没有继续，什么都没改。请先升级 Docker"; exit 1 }' || exit 3; `
 }
 
+// linkGuard：要接到别的应用上的（compose 里有 external 的容器网络、数据卷），动手之前先看那个应用在不在。
+// 不在时 Docker 只用英文说一句找不到，那时设置和记录已经写进去了：“已安装”里多出一个没有容器的实例，点“启动”也没用。
+// 只挂对方一个子目录的，还要看那个目录建好没有（对方的版本太旧时没有）。
+func linkGuard(compose string) string {
+	var b strings.Builder
+	ext := parseExternals(compose)
+	refuse := func(why string) string {
+		return " || { echo " + snippet.Quote("hostower: "+why) + "; exit 3; }; "
+	}
+	for _, x := range []struct {
+		kind  string
+		names map[string]bool
+	}{{"network", ext.networks}, {"volume", ext.volumes}} {
+		for _, name := range slices.Sorted(maps.Keys(x.names)) {
+			inst, _, _ := strings.Cut(name, "_")
+			b.WriteString(`n="$(docker ` + x.kind + ` ls --format '{{.Name}}')" || exit 3; printf '%s\n' "$n" | grep -qxF ` + snippet.Quote(name) +
+				refuse("这台主机上没有应用实例 "+inst+"：名字填错了（以“已安装”里的为准），或者它还没装、已经卸载。没有继续，什么都没改"))
+		}
+	}
+	for _, s := range ext.subpaths {
+		inst, _, _ := strings.Cut(s[0], "_")
+		// 临时容器没起来时不在这里下结论，留给后面的 docker compose 报真正的原因。
+		b.WriteString(`[ "$(docker run --rm --network none -v ` + snippet.Quote(s[0]+":/d:ro") + " " + purgeHelperImage + ` sh -c '[ -d "/d/$1" ] || echo no' x ` + snippet.Quote(s[1]) + ` </dev/null 2>/dev/null)" != no ]` +
+			refuse("应用实例 "+inst+" 里还没有要共用的目录 "+s[1]+"：它的版本太旧。没有继续，什么都没改。先在“已安装”里更新它，再提交一次"))
+	}
+	return b.String()
+}
+
 // Values 校验安装时填的参数（不含密钥）。缺省的用默认值。
 func (a *App) Values(in map[string]string) (map[string]string, error) {
 	out := map[string]string{}
@@ -891,6 +921,7 @@ func (a *App) PlanInstall(instance string, values, secrets map[string]string, ve
 		var b strings.Builder
 		b.WriteString("docker compose version >/dev/null 2>&1 || { echo 'hostower: 这台主机没有 Docker Compose v2（docker compose 命令）'; exit 3; }; ")
 		b.WriteString(subpathGuard(compose))
+		b.WriteString(linkGuard(compose))
 		b.WriteString(a.nonlocalBind(values))
 		b.WriteString("umask 077 && mkdir -p " + dir + " && cd " + dir + " && ")
 		if len(in.Secrets) > 0 {
@@ -1044,6 +1075,7 @@ func (a *App) planCompose(rec Record, values, secrets map[string]string, pull bo
 	var b strings.Builder
 	b.WriteString("docker compose version >/dev/null 2>&1 || { echo 'hostower: 这台主机没有 Docker Compose v2（docker compose 命令）'; exit 3; }; ")
 	b.WriteString(subpathGuard(compose))
+	b.WriteString(linkGuard(compose))
 	b.WriteString(a.nonlocalBind(values))
 	b.WriteString("umask 077 && cd " + dir + " && ")
 	if len(in.Secrets) > 0 {

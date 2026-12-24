@@ -24,7 +24,7 @@ params:
     type: string
     optional: true
     pattern: "[a-z0-9][a-z0-9-]{0,30}"
-    hint: 可选。Aleph 装在同一台主机上时，填它在“已安装”里的实例名（一般是 aleph），Prowlarr 会加入它的容器网络，Aleph 就能直接用容器名连过来，不用对外开放端口。这个实例要已经装好，不然启动会失败。
+    hint: 可选。Aleph 装在同一台主机上时，填它在“已安装”里的实例名（一般是 aleph），Prowlarr 会加入它的容器网络，Aleph 就能直接用容器名连过来，不用对外开放端口。这个实例要已经装好，不然不会安装。
 compose: |
   services:
     prowlarr:

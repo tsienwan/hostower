@@ -618,8 +618,8 @@ func TestQbittorrentParams(t *testing.T) {
 			t.Errorf("默认的 compose 里不该有 %q：\n%s", bad, s)
 		}
 	}
-	if strings.Contains(cmd, "docker version") {
-		t.Error("没连 Lumibox 时不用检查 Docker 的版本")
+	if strings.Contains(cmd, "docker version") || strings.Contains(cmd, "docker network") || strings.Contains(cmd, "docker run") {
+		t.Error("没连 Lumibox 时不用检查 Docker 的版本，也不用找 Lumibox")
 	}
 	// lscr.io 的标签太多，列不到最新的；标签要能比较新旧。
 	for _, img := range a.Images() {
@@ -698,12 +698,41 @@ func TestQbittorrentParams(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, c := range map[string]string{"安装": cmd, "改设置": cfg.Command, "更新": upd.Command} {
-		guard, write := strings.Index(c, "docker version --format"), strings.Index(c, "umask 077")
-		if guard < 0 || write < 0 || guard > write {
-			t.Errorf("%s之前没有先检查 Docker 的版本：%s", name, c)
+		write := strings.Index(c, "umask 077")
+		for what, s := range map[string]string{
+			"Docker 的版本": "docker version --format", "Lumibox 的容器网络在不在": "grep -qxF my-lumibox_default", "Lumibox 的数据卷在不在": "grep -qxF my-lumibox_data",
+			"Lumibox 建没建好下载目录": "-v my-lumibox_data:/d:ro",
+		} {
+			if guard := strings.Index(c, s); guard < 0 || guard > write {
+				t.Errorf("%s之前没有先检查%s：%s", name, what, c)
+			}
 		}
 		if got := risk.New().Classify(c); got.Level != risk.L1 {
 			t.Errorf("%s应该是 L1，得到 %s：%+v", name, got.Level, got.Findings)
+		}
+	}
+}
+
+// 只接容器网络的应用（Prowlarr 接 Aleph）：实例名填错时也要在动手之前说清楚；不接的不多查。
+func TestLinkGuard(t *testing.T) {
+	a, _ := catalog(t).Get("prowlarr")
+	for name, want := range map[string]bool{"": false, "my-aleph": true} {
+		v, err := a.Values(map[string]string{"aleph": name})
+		if err != nil {
+			t.Fatal(err)
+		}
+		in, err := a.PlanInstall("prowlarr", v, nil, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Contains(in.Command, "没有应用实例 my-aleph"); got != want {
+			t.Errorf("要连接的实例名填 %q：%s", name, in.Command)
+		}
+		if strings.Contains(in.Command, "docker run") {
+			t.Errorf("没有共用目录，不用起临时容器：%s", in.Command)
+		}
+		if got := risk.New().Classify(in.Command); got.Level != risk.L1 {
+			t.Errorf("安装应该是 L1，得到 %s：%+v", got.Level, got.Findings)
 		}
 	}
 }
