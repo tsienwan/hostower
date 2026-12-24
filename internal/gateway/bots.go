@@ -71,6 +71,8 @@ type botJob struct {
 	// Want 是接进来的应用要改成的样子：做了才写到卡片上，没批准的卡片上一直是原来的（这一项留着，表示没动过）。
 	// 网页上的修改没有这一项：所有者当场验证过，提交时就写在卡片上。
 	Want *botWant `json:"want,omitempty"`
+	// Was 是提交删除之前的那一次：没批准删，就回到那时的样子。
+	Was *botJob `json:"was,omitempty"`
 }
 
 // botWant 是智能体能改的那几项。
@@ -152,8 +154,8 @@ func (s *Server) botSettle(c *agentCard, body string) (gone bool) {
 		switch {
 		case j.Op != "delete":
 			j.State = "denied"
-		case c.Ready:
-			c.Job = nil
+		case c.Ready || j.Was != nil: // 上次没写成的修改、没建成的原因都还在，下次保存时接着做
+			c.Job = j.Was
 		default: // 要删的是一个没建成的：还是没建成
 			c.Job = &botJob{Op: "create", Request: j.Request, State: "failed"}
 		}
@@ -567,7 +569,11 @@ func (s *Server) botSubmit(w http.ResponseWriter, r *http.Request, op string, c 
 		}
 		cmd += "; " + link
 	}
-	reqs, err := s.botSend(r.Context(), actor(sessionOf(r)), sessionOf(r).User.Name, cmd, note, input, c, botJob{Op: op, Backup: op == "create" || note != ""})
+	job := botJob{Op: op, Backup: op == "create" || note != ""}
+	if op == "delete" { // 卡片上的内容没动：原来还没写进去的，删不成时还是没写进去
+		job.Was, job.Backup = c.Job, c.Job != nil && c.Job.Backup
+	}
+	reqs, err := s.botSend(r.Context(), actor(sessionOf(r)), sessionOf(r).User.Name, cmd, note, input, c, job)
 	if main {
 		s.crewSent(r, next, reqs, err)
 	} else if n := s.crewNextNow(); op == "create" && n.isBot(c.Host, c.Profile) && !n.open() { // 上次想让它当主 Agent、没建成；这次没选

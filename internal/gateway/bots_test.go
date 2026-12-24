@@ -271,6 +271,46 @@ func TestBotFailed(t *testing.T) {
 	}
 }
 
+// 删除没批准：删之前没写成的修改、没建成的原因都还在，下次保存时接着做。
+func TestBotDeleteDenied(t *testing.T) {
+	s, _ := linkSetup(t)
+	const path = "/web-1/news-aa11bb"
+	off := &botFallback{Mode: "off"}
+	for _, was := range []botJob{
+		{Op: "create", Request: "x", State: "failed", Error: "写入备用模型失败", Backup: true},
+		{Op: "update", Request: "x", State: "failed", Error: "写入模型设置失败", Backup: true},
+		{Op: "update", Request: "x", State: "denied"},
+	} {
+		card := agentCard{V: 1, Host: "web-1", Kind: "hermes", Role: "general", Container: "hermes-docker", Profile: "news-aa11bb", Name: "早报",
+			botCard: botCard{Face: "bloom.pink", Ready: was.Op == "update", Fallback: off, Job: &was}}
+		if err := s.cardSave(card); err != nil {
+			t.Fatal(err)
+		}
+		code, out := botWeb(t, s, s.botDelete, "DELETE", path, "", true)
+		if c, _ := s.crewCard("web-1", "hermes", "news-aa11bb"); code != 200 || c.Job.Op != "delete" || c.Job.State != "pending" || c.Job.Backup != was.Backup {
+			t.Fatalf("在等批准：%d %+v", code, c.Job)
+		}
+		denyIt(t, s, botRequest(t, s, out).ID)
+		c, _ := s.crewCard("web-1", "hermes", "news-aa11bb")
+		if c.Job == nil || *c.Job != was || c.Ready != (was.Op == "update") {
+			t.Fatalf("应该和删之前一样：%+v %+v", was, c.Job)
+		}
+		_, out = botWeb(t, s, s.botUpdate, "PUT", path, `{"name":"早报","face":"bloom.pink"}`, true)
+		if q := botRequest(t, s, out); strings.Contains(q.Targets[0].Command, `\"mode\":\"off\"`) != was.Backup {
+			t.Errorf("%+v 接着做：%s", was, q.Intent)
+		}
+	}
+	// 本来就好好的：没批准就跟没提过一样。
+	if err := s.cardSave(agentCard{V: 1, Host: "web-1", Kind: "hermes", Role: "general", Container: "hermes-docker", Profile: "news-aa11bb", Name: "早报", botCard: botCard{Face: "bloom.pink", Ready: true}}); err != nil {
+		t.Fatal(err)
+	}
+	_, out := botWeb(t, s, s.botDelete, "DELETE", path, "", true)
+	denyIt(t, s, botRequest(t, s, out).ID)
+	if c, _ := s.crewCard("web-1", "hermes", "news-aa11bb"); c.Job != nil || !c.Ready {
+		t.Errorf("%+v", c.Job)
+	}
+}
+
 // 接进来的应用新建智能体：命令由这边定，照常判级；没设档位就等人批准，设成自动就一步建好；不能删。修改见 linkbots_test.go。
 func TestChatLinkNewBot(t *testing.T) {
 	s, tok := linkSetup(t)
