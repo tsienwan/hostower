@@ -19,6 +19,8 @@ export interface HostStatus {
   hardware?: Hardware;
   /** 本周期的流量用量；没有设流量配额时没有。 */
   quota?: QuotaStatus;
+  /** 别名，和 Host.alias 是同一个：跟着状态一起推过来。 */
+  alias?: string;
   latest?: Sample; history?: Sample[];
 }
 
@@ -32,6 +34,8 @@ export interface Hardware {
 export interface Host {
   name: string; addr: string; executor: string; credential?: string; tags: string[];
   sensitivity: "low" | "normal" | "high"; source: "file" | "managed" | "builtin"; status: HostStatus;
+  /** 对外显示的名字；没设过就没有。地址、接口、命令里一律用 name。 */
+  alias?: string;
   /** 实际生效的告警线。 */
   lines?: AlertLines;
   /** 有值表示正在维护：到 until 为止不发它的离线、资源、应用、证书、站点通知。auto 是经面板重启时自动设的。 */
@@ -375,6 +379,7 @@ export const api = {
   /** 用 root 接入新主机：密码或私钥只用这一次，不保存。返回等批准的接入请求。 */
   onboardHost: (b: Omit<HostBody, "credential"> & OneTimeLogin) => call<{ requests: Req[] }>("POST", "/hosts/onboard", b),
   updateHost: (b: HostBody) => call("PUT", "/hosts/" + encodeURIComponent(b.name), b),
+  saveHostAlias: (name: string, alias: string) => call<{ alias: string }>("PUT", `/hosts/${encodeURIComponent(name)}/alias`, { alias }),
   saveHostBilling: (name: string, b: Billing) => call("PUT", `/hosts/${encodeURIComponent(name)}/billing`, { provider: b.provider, expires: b.expires, cycle: b.cycle, price: b.price, currency: b.currency, note: b.note, url: b.url }),
   renewHost: (name: string, expires: string) => call<{ expires: string }>("POST", `/hosts/${encodeURIComponent(name)}/billing/renew`, { expires }),
   deleteHost: (name: string) => call("DELETE", "/hosts/" + encodeURIComponent(name)),

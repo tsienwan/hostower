@@ -10,6 +10,7 @@ import { Modal, SortTh, bytes, lastOnly, pctText, poll, useSort } from "../ui";
 import { Select, Tip } from "../controls";
 import { askConfirm } from "../dialogs";
 import { useT } from "../i18n";
+import { AliasOf } from "../HostAlias";
 
 export const modeNames: Record<QuotaMode, string> = { out: "仅出站", in: "仅入站", sum: "入站 + 出站", max: "入站、出站取较大值" };
 
@@ -362,7 +363,7 @@ export function TrafficRanking() {
           <tbody>
             {sorted.slice(0, 20).map((h) => (
               <tr key={h.host}>
-                <td><Link to={`/hosts/${h.host}`} style={{ fontWeight: 600 }}>{h.host}</Link></td>
+                <td><span className="host-names"><Link to={`/hosts/${h.host}`} style={{ fontWeight: 600 }}>{h.host}</Link><AliasOf host={h.host} /></span></td>
                 <td className="hide-sm num dim" style={{ fontSize: 12.5 }}>{h.start} ~ {lastDay(h.end)}</td>
                 <td className="hide-sm num">{fmt(h.in, h)}</td>
                 <td className="hide-sm num">{fmt(h.out, h)}</td>

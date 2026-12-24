@@ -10,13 +10,14 @@ import { Empty, bytes } from "../ui";
 import { Select } from "../controls";
 import { ts, useT } from "../i18n";
 import { afterSubmit } from "../quick";
+import { AliasText } from "../HostAlias";
 
 /** 选主机：全部、按标签筛、逐台勾。 */
 export function HostPicker({ picked, onChange }: { picked: string[]; onChange: (v: string[]) => void }) {
   const t = useT();
   const hosts = useStore((s) => s.hosts);
   const [query, setQuery] = useState("");
-  const shown = hosts.filter((h) => !query.trim() || [h.name, h.addr, ...h.tags].some((x) => x.toLowerCase().includes(query.trim().toLowerCase())));
+  const shown = hosts.filter((h) => !query.trim() || [h.name, h.alias ?? "", h.addr, ...h.tags].some((x) => x.toLowerCase().includes(query.trim().toLowerCase())));
   const toggle = (n: string) => onChange(picked.includes(n) ? picked.filter((x) => x !== n) : [...picked, n]);
   const online = (h: Host) => h.status.online || !h.status.known;
   return (
@@ -36,7 +37,7 @@ export function HostPicker({ picked, onChange }: { picked: string[]; onChange: (
         {shown.map((h) => (
           <label key={h.name} className={"app-host" + (picked.includes(h.name) ? " on" : "")}>
             <input type="checkbox" checked={picked.includes(h.name)} onChange={() => toggle(h.name)} />
-            <span className="mono ellipsis">{h.name}</span>
+            <span className="grow host-names"><span className="mono ellipsis">{h.name}</span><AliasText alias={h.alias} /></span>
             {!online(h) && <span className="badge neutral">{t("离线")}</span>}
           </label>
         ))}

@@ -11,6 +11,7 @@ import { DockerSetup } from "../DockerSetup";
 import { ts, useT } from "../i18n";
 import { afterSubmit } from "../quick";
 import { AIConfigForm, AppIcon, ParamInput, SecretField, fill, paramShown, usedValues } from "./AppShared";
+import { AliasText, hostNamed } from "../HostAlias";
 
 // ---------- 安装 ----------
 
@@ -81,7 +82,7 @@ export function InstallDialog({ app, initialHost, onClose }: { app: AppItem; ini
     setRows((rs) => Object.fromEntries(Object.entries(rs).map(([h, r]) => [h, { ...r, secrets: { ...r.secrets, [name]: r.secrets[name] || v } }])));
   };
 
-  const shownHosts = hosts.filter((h) => !hostQuery.trim() || h.name.toLowerCase().includes(hostQuery.trim().toLowerCase()) || h.tags.some((x) => x.includes(hostQuery.trim())));
+  const shownHosts = hosts.filter((h) => !hostQuery.trim() || hostNamed(h, hostQuery.trim().toLowerCase()) || h.tags.some((x) => x.includes(hostQuery.trim())));
   const pv: Preview | null = preview?.targets ? { level: preview.level!, targets: preview.targets } : null;
   const groups = typeof preview?.requests === "number" ? preview.requests : 0;
   // 现在用得上的参数：分别设置时，只要有一台用得上就列出来，用不上的那几格空着。
@@ -127,7 +128,7 @@ export function InstallDialog({ app, initialHost, onClose }: { app: AppItem; ini
           {shownHosts.map((h) => (
             <label key={h.name} className={"app-host" + (picked.includes(h.name) ? " on" : "")}>
               <input type="checkbox" checked={picked.includes(h.name)} onChange={() => toggle(h.name)} />
-              <span className="mono ellipsis">{h.name}</span>
+              <span className="grow host-names"><span className="mono ellipsis">{h.name}</span><AliasText alias={h.alias} /></span>
               {!h.status.online && h.status.known && <span className="badge neutral">{t("离线")}</span>}
               {app.type === "compose" && h.tags.includes("docker") && <span className="badge neutral">docker</span>}
             </label>

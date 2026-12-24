@@ -254,7 +254,7 @@ export function connect() {
               const old = before.get(c.name) ?? [];
               return { ...c, history: c.history ?? (fresh ? [...old, c.cpu].slice(-30) : old) };
             });
-            return { ...h, status: { ...st, history, containers } };
+            return { ...h, alias: st.alias, status: { ...st, history, containers } };
           }),
         });
         break;

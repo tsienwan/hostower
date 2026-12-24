@@ -8,6 +8,7 @@ import { useT } from "../i18n";
 import { useStore } from "../store";
 import { expiryText, expiryTone } from "./HostBilling";
 import { checkText } from "./HostCheckup";
+import { AliasOf } from "../HostAlias";
 
 const MAX = 5;
 
@@ -43,7 +44,7 @@ export function AttentionCard() {
           <li key={r.key}>
             <Link to={r.to} className="att-row">
               {r.icon}
-              <b>{r.host}</b>
+              <span className="host-names"><b>{r.host}</b><AliasOf host={r.host} /></span>
               <span className="att-text">{r.text.map((x) => <span key={x}>{x}</span>)}</span>
               <ChevronRight className="muted" />
             </Link>

@@ -522,10 +522,34 @@
 .host-switch-search svg { width: 14px; height: 14px; flex: none; color: var(--text-3); }
 .host-switch-search input { flex: 1; min-width: 0; border: 0; background: none; outline: none; color: var(--text); font: inherit; font-size: 13px; }
 .host-switch-search input::placeholder { color: var(--text-3); }
+/* 真名后面跟着别名：放不下就换到下一行，别名本身也可以折行，不截断。 */
+.host-names { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 7px; min-width: 0; max-width: 100%; }
+.cell-2 > span.host-names { white-space: normal; }
+.host-names > :is(a, b, .ellipsis) { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+.host-names > .badge { align-self: center; }
+.host-alias { min-width: 0; font: 400 12px/1.5 var(--sans); color: var(--text-3); overflow-wrap: anywhere; }
+.topbar > .host-alias { max-width: 240px; font-size: 13px; }
+/* 标题旁边的别名，点它就能改。太长时折成两行，不把右边的按钮挤到下一行去；手机上没设过时只留图标，设过的单独占标题下面一行。 */
+.alias-btn { display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 256px; min-height: 28px; padding: 3px 8px; margin: 0 -8px; border: 0; border-radius: 8px; background: none;
+  color: var(--text-2); font: 400 13px/1.45 var(--sans); text-align: left; overflow-wrap: anywhere; cursor: pointer; transition: background 0.15s, color 0.15s; }
+.alias-btn.none { color: var(--text-3); }
+.alias-btn svg { width: 14px; height: 14px; flex: none; }
+.alias-btn:hover { background: var(--hover); color: var(--text); }
+.alias-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* 说明和报错叠在同一格里：报错时换字不换高度，弹窗不跳。 */
+.alias-note { display: grid; }
+.alias-note > .hint { grid-area: 1 / 1; }
+.alias-note > .hint + .hint { color: var(--crit); }
+.alias-note.bad > .hint:first-child { visibility: hidden; }
 .host-switch-off { flex: none; font-size: 12px; color: var(--crit); }
 @media (max-width: 760px) {
   .host-switch { max-width: calc(100vw - 150px); height: 32px; }
   .host-switch-pop .listbox-item { min-height: 42px; }
+  .topbar:has(> .host-switch) { column-gap: 6px; }
+  .alias-btn:not(.none) { order: 1; flex: 0 0 auto; width: calc(100% + 16px); max-width: none; }
+  .topbar > .host-alias { order: 1; flex: 0 0 100%; max-width: none; }
+  .alias-btn.none { font-size: 0; gap: 0; }
+  .alias-btn.none svg { width: 16px; height: 16px; }
 }
 
 /* 应用备份 */

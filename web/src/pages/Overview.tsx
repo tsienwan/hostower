@@ -15,6 +15,7 @@ import { AttentionCard } from "./Attention";
 import { NetCell, TrafficRanking } from "./Traffic";
 import { ts, useT } from "../i18n";
 import { OsIcon } from "../osicon";
+import { AliasText, hostNamed } from "../HostAlias";
 
 const tone = (v?: number) => (v === undefined ? "" : v >= 90 ? "crit" : v >= 75 ? "warn" : "");
 
@@ -48,7 +49,7 @@ export function Overview() {
     return hosts.filter((h) =>
       (!members || members.has(h.name)) &&
       (!onlyIssues || hasIssue(h)) &&
-      (!q || h.name.toLowerCase().includes(q) || h.addr.includes(q) || h.tags.some((tag) => tag.includes(q)) || (h.status.os ?? "").toLowerCase().includes(q)));
+      (!q || hostNamed(h, q) || h.addr.includes(q) || h.tags.some((tag) => tag.includes(q)) || (h.status.os ?? "").toLowerCase().includes(q)));
   }, [hosts, groups, group, query, onlyIssues]);
 
   const sorter = useSort(shown, {
@@ -180,8 +181,9 @@ export function Overview() {
                             <div className="host-cell">
                               <span className={"dot " + (!st.known ? "" : st.online ? "ok" : "crit")} title={state} aria-label={state} />
                               <div className="cell-2">
-                                <span className="row" style={{ gap: 7 }}>
+                                <span className="host-names">
                                 <Link to={`/hosts/${h.name}`} style={{ fontWeight: 600 }} onClick={(e) => e.stopPropagation()}>{h.name}</Link>
+                                <AliasText alias={h.alias} />
                                 <MaintenanceBadge host={h} />
                                 {h.sensitivity === "high" && <span className="badge serious" title={t("高敏感：写操作自动升一级")}><ShieldAlert />{t("高敏感")}</span>}
                               </span>

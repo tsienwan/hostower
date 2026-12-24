@@ -19,7 +19,7 @@ interface Item {
   words: string; // 除了名称以外还能搜到它的字
   base: number;  // 同样匹配时谁在前面
   wait?: boolean; // “最近去过”里还没读到的那一条：先占住一行，点了、按回车都不响应
-  part?: { host: string; names: string }; // 主机的一个分页：要打了分页名、或者主机名打全了才列出来，不然搜 web 会刷出一屏
+  part?: { host: string; alias?: string; names: string }; // 主机的一个分页：要打了分页名、或者主机名打全了才列出来，不然搜 web 会刷出一屏
 }
 
 const RECENT = "hostower.recent";
@@ -31,7 +31,7 @@ function readRecent(): string[] {
 
 // 每个词都要对得上；名称开头对上的排最前，其次是名称里一个词的开头，再次是名称里任意位置，最后是别的字段。
 function score(words: string[], it: Item): number {
-  if (it.part) { const p = it.part; if (!words.some((w) => w === p.host || (p.names.includes(w) && !p.host.includes(w)))) return -1; }
+  if (it.part) { const p = it.part; if (!words.some((w) => w === p.host || w === p.alias || (p.names.includes(w) && !p.host.includes(w)))) return -1; }
   const label = it.label.toLowerCase(), rest = it.words.toLowerCase();
   let sum = it.base;
   for (const w of words) {
@@ -79,10 +79,10 @@ export default function Palette({ pages, onClose }: { pages: PalettePage[]; onCl
     const out: Item[] = [];
     const parts: [string, string, number][] = [["/terminal", "终端", 4], ["?tab=services", "服务@@页签", 3], ["?tab=disk", "磁盘", 3], ["?tab=files", "文件", 3], ["?tab=network", "网络", 3], ["?tab=security", "安全", 3], ["?tab=env", "环境", 2]];
     for (const h of hosts) {
-      const to = "/hosts/" + encodeURIComponent(h.name), icon = osIcon(h.status.os) ? <OsIcon os={h.status.os} /> : <Server />, words = `${h.addr} ${h.tags.join(" ")} ${h.status.os ?? ""}`;
-      out.push({ id: "host:" + h.name, group: "主机", label: h.name, sub: h.status.known && !h.status.online ? t("离线") : h.status.os ?? h.addr, to, icon, words, base: 9 });
-      for (const [suffix, name, base] of parts) out.push({ id: `host:${h.name}:${name}`, group: "主机", label: `${h.name} · ${t(name)}`, to: to + suffix, icon, words: name.split("@@")[0], base, part: { host: h.name.toLowerCase(), names: `${name.split("@@")[0]} ${t(name)}`.toLowerCase() } });
-      out.push({ id: `host:${h.name}:容器`, group: "主机", label: `${h.name} · ${t("容器")}`, to: "/containers?host=" + encodeURIComponent(h.name), icon, words: "容器 docker", base: 2, part: { host: h.name.toLowerCase(), names: `容器 docker ${t("容器")}`.toLowerCase() } });
+      const to = "/hosts/" + encodeURIComponent(h.name), icon = osIcon(h.status.os) ? <OsIcon os={h.status.os} /> : <Server />, words = `${h.alias ?? ""} ${h.addr} ${h.tags.join(" ")} ${h.status.os ?? ""}`;
+      out.push({ id: "host:" + h.name, group: "主机", label: h.name, sub: (h.alias ? h.alias + " · " : "") + (h.status.known && !h.status.online ? t("离线") : h.status.os ?? h.addr), to, icon, words, base: 9 });
+      for (const [suffix, name, base] of parts) out.push({ id: `host:${h.name}:${name}`, group: "主机", label: `${h.name} · ${t(name)}`, to: to + suffix, icon, words: `${name.split("@@")[0]} ${h.alias ?? ""}`, base, part: { host: h.name.toLowerCase(), alias: h.alias?.toLowerCase(), names: `${name.split("@@")[0]} ${t(name)}`.toLowerCase() } });
+      out.push({ id: `host:${h.name}:容器`, group: "主机", label: `${h.name} · ${t("容器")}`, to: "/containers?host=" + encodeURIComponent(h.name), icon, words: `容器 docker ${h.alias ?? ""}`, base: 2, part: { host: h.name.toLowerCase(), alias: h.alias?.toLowerCase(), names: `容器 docker ${t("容器")}`.toLowerCase() } });
     }
     for (const p of pages) out.push({ id: "page:" + p.to, group: "页面", label: t(p.label), to: p.to, icon: <p.icon />, words: p.label + " " + p.to, base: 6 });
     for (const h of (done.app && apps) || []) for (const x of h.installed) {

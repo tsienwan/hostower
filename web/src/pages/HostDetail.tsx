@@ -25,6 +25,7 @@ import { BillingCard } from "./HostBilling";
 import { CheckupCard } from "./HostCheckup";
 import { OsIcon } from "../osicon";
 import { HostSwitch } from "../HostSwitch";
+import { HostAlias } from "../HostAlias";
 
 // days 是这个范围覆盖多少天：超过 15 分钟级数据的保留时长的范围不显示。
 const ranges = [
@@ -135,6 +136,7 @@ function HostPage({ name }: { name: string }) {
         <Link to="/" className="crumb">{t("总览")}</Link>
         <ChevronRight size={14} className="crumb-sep" />
         <HostSwitch current={host.name} />
+        <HostAlias host={host} />
         <span className={"badge " + (!st.known ? "neutral" : st.online ? "ok" : "crit")}>
           <span className={"dot " + (!st.known ? "" : st.online ? "ok" : "crit")} style={{ boxShadow: "none" }} />
           {!st.known ? t("尚未采样") : st.online ? t("在线") : t("离线")}

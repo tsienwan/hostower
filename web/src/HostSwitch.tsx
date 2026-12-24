@@ -6,6 +6,7 @@ import { Check, ChevronDown, ChevronLeft, ChevronRight, Search } from "lucide-re
 import { useStore } from "./store";
 import { useT } from "./i18n";
 import { OsIcon } from "./osicon";
+import { AliasText, hostNamed } from "./HostAlias";
 
 interface Pos { left: number; top: number; width: number; maxHeight: number }
 
@@ -29,7 +30,7 @@ export function HostSwitch({ current }: { current: string }) {
   const shown = useMemo(() => {
     const w = q.trim().toLowerCase();
     if (!w) return hosts;
-    return hosts.filter((h) => h.name.toLowerCase().includes(w) || h.tags.some((tg) => tg.includes(w)) || (h.status.os ?? "").toLowerCase().includes(w));
+    return hosts.filter((h) => hostNamed(h, w) || h.tags.some((tg) => tg.includes(w)) || (h.status.os ?? "").toLowerCase().includes(w));
   }, [hosts, q]);
 
   const close = useCallback((focus = false) => { setOpen(false); if (focus) btn.current?.focus(); }, []);
@@ -145,7 +146,7 @@ export function HostSwitch({ current }: { current: string }) {
                   <span className={"dot " + state} style={{ boxShadow: "none" }} />
                   {state !== "crit" && <span className="sr-only">{!st.known ? t("尚未采样") : t("在线")}</span>}
                   <OsIcon os={st.os} reserve />
-                  <span className="grow ellipsis mono">{h.name}</span>
+                  <span className="grow host-names"><span className="ellipsis mono">{h.name}</span><AliasText alias={h.alias} /></span>
                   {st.known && !st.online && <span className="host-switch-off">{t("离线")}</span>}
                   {h.name === current && <Check className="tick" />}
                 </div>
