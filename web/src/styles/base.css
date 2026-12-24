@@ -301,6 +301,7 @@ button.tag:hover, a.tag:hover { color: var(--text); border-color: var(--border-s
 .approval { border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
 .approval.l2 { border-color: color-mix(in srgb, var(--serious) 55%, transparent); }
 .approval-why { display: flex; flex-direction: column; gap: 3px; font-size: 14px; line-height: 1.55; font-weight: 560; overflow-wrap: anywhere; }
+.approval .card-body > .row { flex-wrap: wrap; } /* 德文、法文的按钮在手机上并排放不下，“拒绝”会被切掉 */
 .approval-why small { font-size: 12px; font-weight: 400; color: var(--text-3); }
 .approval .card-head { background: linear-gradient(to right, var(--warn-soft), transparent 70%); border-radius: var(--r) var(--r) 0 0; }
 .approval.l2 .card-head { background: linear-gradient(to right, var(--serious-soft), transparent 70%); }
