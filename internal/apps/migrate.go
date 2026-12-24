@@ -622,6 +622,7 @@ func (m *Migration) Steps() ([]MigrateStep, error) {
 	// ---- 新主机：拉取同一份镜像，写好配置，建好容器和数据卷，但不启动 ----
 	var prep strings.Builder
 	prep.WriteString("docker compose version >/dev/null 2>&1 || { echo 'hostower: 这台主机没有 Docker Compose v2（docker compose 命令）'; exit 3; }; ")
+	prep.WriteString(subpathGuard(m.Compose))
 	prep.WriteString(`[ -z "$(docker volume ls -q --filter label=` + composeProject + "=" + inst + `)" ] || { echo 'hostower: 这台主机上留有同名应用的数据卷，先清理掉再迁移'; exit 4; }; `)
 	prep.WriteString("umask 077 && mkdir -p ~/.hostower/apps && mkdir " + dir + " && cd " + dir + " && : > .migrating && ")
 	if m.HasEnv {

@@ -108,6 +108,29 @@ func TestExternalVolumeIsNotOurs(t *testing.T) {
 	}
 }
 
+// 只挂数据卷一个子目录的应用，迁到新主机时也要先看那边的 Docker 够不够新。
+func TestMigrateChecksSubpath(t *testing.T) {
+	m := sampleMigration()
+	steps, err := m.Steps()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(steps[0].Command, "docker version") {
+		t.Error("没用到子目录挂载时不用检查版本")
+	}
+	m.Compose = "services:\n  a:\n    image: busybox:1.36\n    volumes:\n      - {type: volume, source: data, target: /d, volume: {subpath: offline}}\nvolumes:\n  data: {}\n"
+	if steps, err = m.Steps(); err != nil {
+		t.Fatal(err)
+	}
+	guard, write := strings.Index(steps[0].Command, "docker version --format"), strings.Index(steps[0].Command, "mkdir")
+	if guard < 0 || write < guard {
+		t.Errorf("新主机的准备步骤没有先检查 Docker 的版本：%s", steps[0].Command)
+	}
+	if v := risk.New().Classify(steps[0].Command); v.Level >= risk.L3 {
+		t.Errorf("准备步骤被判为 %s：%+v", v.Level, v.Findings)
+	}
+}
+
 func TestParseMigrateTarget(t *testing.T) {
 	out, err := os.ReadFile("testdata/migrate-target.txt")
 	if err != nil {

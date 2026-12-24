@@ -570,6 +570,19 @@ func (a *App) nonlocalBind(values map[string]string) string {
 		snippet.Quote("hostower: 监听隧道地址要先打开 net.ipv4.ip_nonlocal_bind（开机时隧道网卡比 Docker 晚起来也能监听），需要 root 或免密 sudo") + `; exit 3; }; fi; `
 }
 
+// subpathGuard：只挂数据卷里一个子目录（volume.subpath）的应用，动手之前先看 Docker 和 Compose 够不够新。
+// 旧版本不报错，而是把整个数据卷都挂进去：Compose 2.26 之前会丢掉这个字段，Docker 26（API 1.45）之前会忽略它。
+// 那样别的应用的数据库和主密钥就露给了这个容器，所以不够新、或者看不出版本，就停在这里，什么都不改。
+func subpathGuard(compose string) string {
+	if !strings.Contains(compose, "subpath:") {
+		return ""
+	}
+	return `v="$(docker version --format '{{.Server.APIVersion}} {{.Server.Version}}')" || exit 3; ` +
+		`echo "$v $(docker compose version --short 2>/dev/null)" | awk '{ sub(/^v/, "", $3); split($1, a, "."); split($3, c, "."); ` +
+		`if (a[1] == 1 && a[2] + 0 >= 45 && (c[1] + 0 > 2 || c[1] == 2 && c[2] + 0 >= 26)) exit 0; ` +
+		`print "hostower: 这个应用只挂另一个应用数据卷里的一个目录，要 Docker 26 和 Docker Compose 2.26 以上，这台主机上是 Docker " $2 "、Compose " $3 "。旧版本会把整个数据卷都挂进去，所以没有继续，什么都没改。请先升级 Docker"; exit 1 }' || exit 3; `
+}
+
 // Values 校验安装时填的参数（不含密钥）。缺省的用默认值。
 func (a *App) Values(in map[string]string) (map[string]string, error) {
 	out := map[string]string{}
@@ -872,6 +885,7 @@ func (a *App) PlanInstall(instance string, values, secrets map[string]string, ve
 		dir := instanceDir(instance)
 		var b strings.Builder
 		b.WriteString("docker compose version >/dev/null 2>&1 || { echo 'hostower: 这台主机没有 Docker Compose v2（docker compose 命令）'; exit 3; }; ")
+		b.WriteString(subpathGuard(compose))
 		b.WriteString(a.nonlocalBind(values))
 		b.WriteString("umask 077 && mkdir -p " + dir + " && cd " + dir + " && ")
 		if len(in.Secrets) > 0 {
@@ -1024,6 +1038,7 @@ func (a *App) planCompose(rec Record, values, secrets map[string]string, pull bo
 	dir, p := instanceDir(rec.Instance), " -p "+rec.Instance
 	var b strings.Builder
 	b.WriteString("docker compose version >/dev/null 2>&1 || { echo 'hostower: 这台主机没有 Docker Compose v2（docker compose 命令）'; exit 3; }; ")
+	b.WriteString(subpathGuard(compose))
 	b.WriteString(a.nonlocalBind(values))
 	b.WriteString("umask 077 && cd " + dir + " && ")
 	if len(in.Secrets) > 0 {
