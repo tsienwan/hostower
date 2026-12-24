@@ -79,6 +79,8 @@ type App struct {
 	Binary      *Binary `yaml:"binary" json:"binary,omitempty"`
 	// SSO 标出统一登录服务（Authelia）：它的“配置”管登录要求、Passkey 和接入的应用，见 sso.go。
 	SSO bool `yaml:"sso" json:"sso,omitempty"`
+	// Memory 标出长期记忆服务（Hindsight）：“已安装”里的“记忆”管人、密钥和接着的 Hermes，见 memory.go。
+	Memory bool `yaml:"memory" json:"memory,omitempty"`
 	// Upgrade 是升级说明：可以原地升级的给出提示，不能原地升级的（数据格式不兼容）列在 BlockFrom 里。
 	Upgrade *Upgrade `yaml:"upgrade" json:"upgrade,omitempty"`
 	// Configure 是 AI 命令行工具的配置方式（API Key、模型供应商、订阅登录），见 ai.go。
@@ -483,10 +485,28 @@ func Parse(data []byte) (*App, error) {
 	if a.Homepage != "" && !homepageRe.MatchString(a.Homepage) {
 		return nil, errors.New("homepage 要是 https:// 开头的地址")
 	}
+	if err := a.checkMemory(); err != nil {
+		return nil, err
+	}
 	if err := a.checkGuide(); err != nil {
 		return nil, err
 	}
 	return &a, nil
+}
+
+// checkMemory 校验清单里的长期记忆服务：命令和状态都按这几个名字找容器和参数。
+func (a *App) checkMemory() error {
+	if !a.Memory {
+		return nil
+	}
+	have := map[string]string{}
+	for _, p := range a.Params {
+		have[p.Name] = p.Type
+	}
+	if a.Type != TypeCompose || have["bind"] != "bind" || have["port"] != "port" {
+		return errors.New("memory 只用在有 bind、port 两个参数的容器应用上")
+	}
+	return nil
 }
 
 func validPort(s string) bool {

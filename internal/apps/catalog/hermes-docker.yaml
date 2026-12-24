@@ -98,6 +98,6 @@ guide:
     - 在终端里直接对话用 `docker exec -it {{ .instance }} hermes`；只交代一件事用 `docker exec -it {{ .instance }} hermes chat -q "要做的事"`。
     - 别的程序把它当 OpenAI 兼容接口用：地址是入口地址后面加 `/v1`，模型名填 `hermes-agent`，API Key 填接口密钥。
     - 要接 Telegram 这类消息通道，在主机的终端里运行 `docker exec -it {{ .instance }} hermes setup`。
-    - 想让它长期记住你说过的事、换了对话也记得，在应用目录里再装一个 Hindsight，按它的上手指南接上。
+    - 想让它长期记住你说过的事、换了对话也记得，在应用目录里再装一个 Hindsight，在它的“记忆”里接上。
     - 它在容器里干活，看不到主机上的文件；数据都在数据卷里（容器内的 `/opt/data`）。要给另一个人用，就换一个实例名和端口再装一个，不要让两个实例共用数据。
 notes: 装好后先在“已安装”里配模型（填 API Key，或者用订阅登录），步骤在“上手指南”里；接口地址 {{ .bind }}:{{ .port }}，调用时带安装时选的接口密钥。
