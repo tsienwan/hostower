@@ -4,6 +4,22 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.39.1
+
+### Improved
+
+- Pages no longer draw one thing and then change it once the data arrives. Opening the panel used to say "No hosts yet", "All good" or "0 waiting" for a moment and then correct itself, and cards and buttons were inserted one after another, pushing the rest of the page down. The overview, approvals, activity, credentials, containers, apps, host details, speed test and settings pages now appear complete, and returning to a page shows what you last saw while it refreshes.
+- "Team" is now a single list. The bots you created and the assistants installed on your hosts used to be in two cards that looked and worked the same; now the main agent comes first, then the bots, then the assistants, and "New bot" and "Main agent" are at the top.
+- Assistants are shown with their official logos without a colored plate behind them, the same as in Aleph.
+- When the panel has just been opened, the connection status says "Connecting…" instead of "Reconnecting…".
+- The app catalog installs Lumibox 0.4.4.
+
+### Fixed
+
+- Switching hosts quickly on the Containers page could leave the previous host's containers under the new host's name if its answer arrived late, so "Stop" or "Delete" would have been requested for the wrong host. Late answers are now ignored.
+- The main agent's avatar no longer jumps from large to small when you open the Assistant page.
+- On the live map, the running tasks at the top now move to the next line together when they don't fit. Before, one stayed in the top right corner while the other dropped to the left. Long task names wrap to two lines instead of being cut off after one.
+
 ## v0.39.0
 
 ### Added
