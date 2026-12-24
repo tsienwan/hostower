@@ -449,6 +449,7 @@ button.step-head:hover .step-title { color: var(--text); }
   .chat-find { height: 40px; border-radius: 20px; }
   .chat-find input, .find-box input, .tune-find input { font-size: 16px; } /* 小于 16px 时 iPhone 会在点输入框时放大整页 */
   .btn.chat-add { width: 40px; height: 40px; }
+  .tune-row, .tune-note .btn { min-height: 40px; }
   .chat-list { padding: 2px 8px calc(var(--dock) + 12px); }
   .chat-item { min-height: 68px; padding: 10px 8px; }
   /* 底栏已经写着在哪一页，标题让给页签；聊着的时候整块屏幕都给对话 */
