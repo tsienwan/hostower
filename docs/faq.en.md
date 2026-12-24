@@ -181,7 +181,7 @@ Yes. When you delete a host from its detail page, everything recorded under its 
 Next to the title on the host's detail page there is an "Alias" button. Enter one (up to 32 characters) and save; it takes effect right away. Change or remove it in the same place. Hosts from the config file and the machine running the panel can have one too.
 
 - **Where the alias is shown**: Aleph, notifications, replies from the Telegram bot, and `hostower_host_alias` in the metrics. Notifications waiting for approval say "alias (original name)", so you can tell which machine it is.
-- **Where the original name stays**: approvals, commands, terminals, approval modes and audit in the panel. The overview, the host list and the host switcher show the alias in small text after the original name, and searching for the alias finds the host.
+- **Where the original name stays**: approvals, commands, terminals, approval modes and audit in the panel. The overview, the host list, the host switcher and the request details show the alias in small text after the original name, and searching for the alias finds the host. When an approval asks you to type the host name, it is still the original one.
 - Hosts without an alias show their original name everywhere. In commands to the Telegram bot you can use either name.
 - An alias cannot match another host's name or alias. Case, full-width characters and different kinds of dashes make no difference.
 

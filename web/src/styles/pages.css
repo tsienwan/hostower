@@ -529,6 +529,9 @@
 .host-names > .badge { align-self: center; }
 .host-alias { min-width: 0; font: 400 12px/1.5 var(--sans); color: var(--text-3); overflow-wrap: anywhere; }
 .topbar > .host-alias { max-width: 240px; font-size: 13px; }
+/* 主机小标签里带着别名：放在同一个标签里才看得出是谁的；长的折行，标签跟着变高。 */
+.tag.host-tag { flex-wrap: wrap; gap: 0 7px; max-width: 100%; height: auto; min-height: 24px; padding-block: 1px; border-radius: 12px; line-height: 18px; overflow-wrap: anywhere; }
+:root:not([data-platform="apple"]) .tag.host-tag { padding-top: 2.5px; } /* 和别的标签一样把字往下挪一点，见 tables.css */
 /* 标题旁边的别名，点它就能改。太长时折成两行，不把右边的按钮挤到下一行去；手机上没设过时只留图标，设过的单独占标题下面一行。 */
 .alias-btn { display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 256px; min-height: 28px; padding: 3px 8px; margin: 0 -8px; border: 0; border-radius: 8px; background: none;
   color: var(--text-2); font: 400 13px/1.45 var(--sans); text-align: left; overflow-wrap: anywhere; cursor: pointer; transition: background 0.15s, color 0.15s; }

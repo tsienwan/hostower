@@ -5,6 +5,7 @@ import { api, ApiError, targetKey, type Finding, type HostTier, type Req, type T
 import { tierNames } from "./Tiers";
 import { MigrateProgress } from "./AppMigrate";
 import { canRerun, rerunState } from "./Run";
+import { AliasOf } from "../HostAlias";
 import { backAfterApproval, fail, seedOutput, toast, upsertRequest, useOutput, useStore } from "../store";
 import { verify } from "../verify";
 import { Empty, LevelBadge, Modal, StateBadge, TargetIcon, ago, b64text, bytes, duration, levelMeta, stamp as clock, targetText } from "../ui";
@@ -242,9 +243,10 @@ export function RequestDetail() {
                   )}
                   <div className="row wrap" style={{ gap: 4 }}>
                     <span className="muted" style={{ fontSize: 12 }}>{t("目标 {n} 台：", { n: hostNames.length })}</span>
+                    {/* 从 Aleph、通知点进来的人看到的是别名：跟在真名后面，认得出是同一台。 */}
                     {hostNames.map((h) => r.targets.find((x) => x.host === h)!).map((tg) => (
-                      <Link key={tg.host} to={`/hosts/${encodeURIComponent(tg.host)}`} className="tag mono" title={tg.sensitivity === "high" ? t("高敏感主机") : undefined}>
-                        {tg.sensitivity === "high" && <ShieldAlert size={11} style={{ color: "var(--serious)", marginRight: 4 }} />}{tg.host}
+                      <Link key={tg.host} to={`/hosts/${encodeURIComponent(tg.host)}`} className="tag mono host-tag" title={tg.sensitivity === "high" ? t("高敏感主机") : undefined}>
+                        {tg.sensitivity === "high" && <ShieldAlert size={11} style={{ color: "var(--serious)" }} />}{tg.host}<AliasOf host={tg.host} />
                       </Link>
                     ))}
                   </div>
@@ -294,7 +296,7 @@ export function RequestDetail() {
                     {!r.terminal ? <span className="dim">{t("已确认，等待连接（两分钟内不连就作废）。到")} <Link to={`/hosts/${r.targets[0].host}/terminal`} style={{ color: "var(--accent)" }}>{t("主机的终端页")}</Link>{t(" 重新打开。")}</span> : (
                       <>
                         <dl className="kv">
-                          <dt>{t("主机")}</dt><dd className="mono">{r.targets[0].host}</dd>
+                          <dt>{t("主机")}</dt><dd><span className="host-names"><span className="mono">{r.targets[0].host}</span><AliasOf host={r.targets[0].host} /></span></dd>
                           <dt>{t("开始")}</dt><dd className="mono">{clock(r.terminal.attachedAt)}</dd>
                           <dt>{t("结束")}</dt><dd className="mono">{r.terminal.closedAt ? clock(r.terminal.closedAt) : t("进行中")}</dd>
                           <dt>{t("输出量")}</dt><dd>{bytes(r.terminal.bytes)}{r.terminal.truncated ? t("（录像达到上限，后面的没有录）") : ""}</dd>
@@ -343,7 +345,7 @@ export function RequestDetail() {
                         {r.targets.map((tg) => (
                           <div key={targetKey(tg)} className={"host-row" + (targetKey(tg) === targetKey(current) ? " active" : "")} onClick={() => setSelected(targetKey(tg))}>
                             <TargetIcon state={tg.state} />
-                            {plan ? <span className="ellipsis" title={tg.host}>{tg.step}. {ts(tg.title)}{tg.undoState && <span className="muted">{" · "}{tg.undoState === "running" ? t("回滚中") : tg.undoState === "ok" ? t("已回滚") : t("回滚失败")}</span>}</span> : <span className="mono ellipsis">{tg.host}</span>}
+                            {plan ? <span className="ellipsis" title={tg.host}>{tg.step}. {ts(tg.title)}{tg.undoState && <span className="muted">{" · "}{tg.undoState === "running" ? t("回滚中") : tg.undoState === "ok" ? t("已回滚") : t("回滚失败")}</span>}</span> : <span className="host-names"><span className="mono ellipsis">{tg.host}</span><AliasOf host={tg.host} /></span>}
                             <span className="muted" style={{ fontSize: 12 }}>{tg.state === "ok" || tg.state === "failed" ? duration(tg.startedAt, tg.endedAt) : t(targetText[tg.state])}</span>
                           </div>
                         ))}
@@ -353,7 +355,7 @@ export function RequestDetail() {
                       <div className="row wrap">
                         <TargetIcon state={current.state} />
                         {plan && <b>{current.step}. {ts(current.title)}</b>}
-                        <b className="mono">{current.host}</b>
+                        <span className="host-names"><b className="mono">{current.host}</b><AliasOf host={current.host} /></span>
                         <span className="dim">{t(targetText[current.state])}</span>
                         {current.endedAt && <span className="muted">{duration(current.startedAt, current.endedAt)}</span>}
                         <span className="grow" />
