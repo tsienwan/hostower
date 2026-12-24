@@ -3,7 +3,7 @@ package executor
 import "strings"
 
 // simAgentModels 模拟“这个助手现在能用哪些模型”的查询（gateway 的 capsCommand），格式和真的一样；不是这种命令返回 nil。
-func simAgentModels(cmd string) []string {
+func (sh *simHost) simAgentModels(cmd string) []string {
 	switch {
 	case strings.Contains(cmd, " claude auth status --json"):
 		return []string{"@model", "@auth", `"loggedIn": true`, `"authMethod": "claude.ai"`, `"apiProvider": "firstParty"`, `"subscriptionType": "max"`}
@@ -43,7 +43,7 @@ func simAgentModels(cmd string) []string {
 			`{"id":"deepseek","name":"DeepSeek","auth":"key","expired":false,"models":[{"id":"deepseek-v4-pro","efforts":["none","low","high","max"]},{"id":"deepseek-flash","efforts":["none","low","high","max"]}]},` +
 			`{"id":"openai-codex","name":"OpenAI Codex","auth":"login","expired":false,"models":[{"id":"gpt-6.3-astra","efforts":["low","medium","high","xhigh","max","persistent"]},{"id":"gpt-6.2-sol","efforts":["low","medium","high","xhigh","max"]},{"id":"gpt-6-luna","efforts":["none","low","medium","high","xhigh","max"]}]},` +
 			`{"id":"nous","name":"Nous Portal","auth":"login","expired":true,"models":[{"id":"nousresearch/hermes-5-405b","efforts":` + all + `},{"id":"openai/gpt-5.5","efforts":` + all + `}]},` +
-			`{"id":"custom","name":"Custom endpoint","auth":"own","expired":false,"models":[{"id":"qwen3-coder:30b","efforts":[]}]}]}`}
+			`{"id":"custom","name":"Custom endpoint","auth":"own","expired":false,"models":[{"id":"qwen3-coder:30b","efforts":[]}]}],` + sh.fallbackNow().json() + `}`}
 	}
 	return nil
 }

@@ -52,6 +52,7 @@ type simHost struct {
 	cleaned         map[string]bool        // 磁盘清理过的几项
 	removedVolumes  map[string]bool        // 删掉的数据卷
 	copies          []simCopy              // 从别的主机复制来的应用备份
+	fallback        *simFallback           // Hermes 的备用模型
 }
 
 // hasCurl：模拟一部分主机上没有 curl，用来演示“先安装再测速”。
@@ -464,14 +465,17 @@ func (s *Sim) canned(h inventory.Host, sh *simHost, command string) ([]string, i
 		sort.Strings(out)
 		return out, 0
 	case isSimBotCommand(cmd):
+		sh.noteFallback(cmd)
 		return simBotCommand(cmd)
 	case strings.HasPrefix(cmd, "dmesg"):
 		// 普通账号读不了内核日志：看得到页面上“权限不够”的说明和加 sudo 重试的按钮。
 		return []string{"dmesg: read kernel buffer failed: Operation not permitted"}, 1
 	case strings.HasPrefix(cmd, "sudo -n dmesg"):
 		return []string{"[二 12月 23 08:12:04 2025] EXT4-fs (sda1): warning: mounting unchecked fs, running e2fsck is recommended"}, 0
-	case simAgentModels(cmd) != nil:
-		return simAgentModels(cmd), 0
+	case sh.simAgentModels(cmd) != nil:
+		return sh.simAgentModels(cmd), 0
+	case sh.noteFallback(cmd):
+		return []string{"hostower: 备用模型已保存"}, 0
 	case simAgentRun(cmd) && (strings.Contains(cmd, `PATH="$HOME/.local/bin:$PATH" `) || strings.Contains(cmd, "docker exec ")):
 		// Agent 任务（gateway 的 agentCommand）：模拟助手想一会儿再回答，每台主机的结论不太一样。
 		if strings.HasPrefix(cmd, "cd ") && sh.seed > 0.9 {

@@ -400,10 +400,14 @@ func (s *Server) RunCrewMain(ctx context.Context) {
 		case <-tick.C:
 			s.crewSettle(ctx)
 		case ev := <-events:
-			if q, ok := ev.Data.(*kernel.Request); ok && ev.Type == "request" && strings.HasPrefix(q.Snippet, "agent-bot:") &&
-				q.State != kernel.StatePending && q.State != kernel.StateRunning {
+			q, ok := ev.Data.(*kernel.Request)
+			if !ok || ev.Type != "request" || q.State == kernel.StatePending || q.State == kernel.StateRunning {
+				continue
+			}
+			if strings.HasPrefix(q.Snippet, "agent-bot:") {
 				s.crewSettle(ctx)
 			}
+			s.capsStale(q)
 		}
 	}
 }

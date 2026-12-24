@@ -1,5 +1,6 @@
-# 问 Hermes Agent 自己：登录了哪些供应商、各有哪些模型、每个模型认哪几档思考强度。只读，不带出任何凭据。
-import json, sys
+# 问 Hermes Agent 自己：登录了哪些供应商、各有哪些模型、每个模型认哪几档思考强度，现在设了哪些备用模型。只读，不带出任何凭据。
+import json, os, sys
+from os import environ
 
 def main():
     from hermes_cli.inventory import build_model_options_payload, load_picker_context
@@ -64,6 +65,28 @@ def main():
         except Exception:
             return None
 
+    # 备用模型：它自己的，和每个智能体的。条目里可能带接口地址和 Key，只取供应商和模型名；供应商写成清单里的编号。
+    def backups(ids):
+        from hermes_cli.config import read_raw_config
+        from hermes_cli.fallback_config import get_fallback_chain
+        root = environ.get("HERMES_HOME") or os.path.expanduser("~/.hermes")
+
+        def named(p):
+            bare = p[7:] if p.startswith("custom:") else p
+            return next((i for i in (p, bare, "custom:" + bare) if i in ids), p)
+
+        def chain(home):
+            environ["HERMES_HOME"] = home
+            return [{"provider": named(e["provider"]), "model": e["model"]} for e in get_fallback_chain(read_raw_config())]
+
+        mine, own, bots = chain(root), {}, os.path.join(root, "profiles")
+        for bot in sorted(os.listdir(bots)) if os.path.isdir(bots) else []:
+            if os.path.isfile(os.path.join(bots, bot, "config.yaml")):
+                got = chain(os.path.join(bots, bot))
+                if got != mine:
+                    own[bot] = got
+        return mine, own
+
     data = build_model_options_payload(load_picker_context(), refresh=True)
     rows = []
     for r in data.get("providers") or []:
@@ -75,6 +98,11 @@ def main():
             continue
         rows.append({"id": slug, "name": r.get("name") or slug, "expired": bool(r.get("reauth_required")), "auth": how(slug, r),
                      "models": [{"id": m, "efforts": safe(slug, m, caps.get(m) or {})} for m in models]})
-    print("\n@caps " + json.dumps({"provider": data.get("provider") or "", "model": data.get("model") or "", "providers": rows}, separators=(",", ":")))
+    out = {"provider": data.get("provider") or "", "model": data.get("model") or "", "providers": rows}
+    try:
+        out["fallback"], out["own"] = backups({r["id"] for r in rows})
+    except Exception:
+        pass
+    print("\n@caps " + json.dumps(out, separators=(",", ":")))
 
 main()

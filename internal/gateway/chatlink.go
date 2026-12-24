@@ -219,7 +219,7 @@ func (s *Server) linkModels(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, g := range list {
 		if g.peer.key() == peerKey(q.Get("host"), q.Get("kind"), q.Get("profile")) {
-			writeJSON(w, 200, map[string]any{"caps": s.capsLoad(r.Context(), g.peer).caps.as(g.peer), "efforts": kindEfforts(g.Kind)})
+			writeJSON(w, 200, map[string]any{"caps": s.capsLoad(r.Context(), g.peer).caps.as(g.peer).noFallback(), "efforts": kindEfforts(g.Kind)})
 			return
 		}
 	}

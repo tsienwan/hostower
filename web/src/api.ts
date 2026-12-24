@@ -107,11 +107,15 @@ export interface CrewDispatch { id: string; main: string; host: string; kind: st
 /** 智能体：住在一个容器版 Hermes 里，有自己的设定、记忆和会话（见 internal/gateway/bots.go）。profile 是它在 Hermes 里的编号；
  * job 是正在进行的、或者没做成的一次新建、修改、删除；ready 是已经建好、能聊天。 */
 export interface BotCard extends AgentCard, ChatTune {
-  profile: string; container: string; face: string; persona?: string; ready?: boolean;
+  profile: string; container: string; face: string; persona?: string; ready?: boolean; fallback?: BotFallback;
   job?: { op: "create" | "update" | "delete"; request: string; state: "pending" | "running" | "denied" | "failed"; error?: string };
 }
-/** main：建好以后当主 Agent，只在新建时有用。 */
-export interface BotBody extends ChatTune { name: string; duty: string; persona: string; face: string; main?: boolean }
+/** 一个模型：哪个供应商的哪一个。 */
+export interface ModelRef { provider: string; model: string }
+/** 智能体的备用模型：跟着 Hermes、自己选几个（list，按顺序试）、不用备用。 */
+export interface BotFallback { mode: "follow" | "own" | "off"; list?: ModelRef[] }
+/** main：建好以后当主 Agent，只在新建时有用。fallback 不带就是不改。 */
+export interface BotBody extends ChatTune { name: string; duty: string; persona: string; face: string; main?: boolean; fallback?: BotFallback }
 /** 正在接成主 Agent 的智能体，或者上次没接成的那个。 */
 export interface CrewNext { host: string; kind: string; profile: string; request: string; state: "pending" | "running" | "denied" | "failed"; error?: string; at: string }
 export interface CrewInfo { cards: AgentCard[]; bots: BotCard[]; main: { name: string; host?: string; kind?: string; profile?: string; by: string; at: string } | null; next?: CrewNext; tokens: string[]; botTokens?: Record<string, string>; dispatches: CrewDispatch[]; limits: { active: number; perHour: number } }
@@ -131,9 +135,11 @@ export interface AgentRun { kind: string; answer: string; steps: AgentStep[]; to
 /** 用哪个模型、想多深；空表示跟随助手自己的设置。 */
 /** 这一条用的模型和思考强度；provider 只有同时登录几家供应商的 Hermes 才带。 */
 export interface ChatTune { model?: string; effort?: string; provider?: string }
-/** 一个助手现在能用的模型。efforts 是这个模型认的思考强度：空的是调不了，null 是它没报出来。open 表示清单来自公开目录，模型名可以自己输。 */
+/** 一个助手现在能用的模型。efforts 是这个模型认的思考强度：空的是调不了，null 是它没报出来。open 表示清单来自公开目录，模型名可以自己输。
+ * fallback 是 Hermes 自己的备用模型，没读出来就没有；own 是和它不一样的智能体各自的。 */
 export interface AgentCaps {
   open?: boolean; login?: "in" | "out"; account?: string; provider?: string; model?: string; follow: string[];
+  fallback?: ModelRef[]; own?: Record<string, ModelRef[]>;
   providers: { id: string; name: string; expired?: boolean; auth?: "key" | "login" | "own" | "free"; models: { id: string; name?: string; efforts: string[] | null }[] }[];
 }
 /** request 是正在读取的请求；efforts 是这种助手的命令行认的全部档位。 */
@@ -552,7 +558,7 @@ export const api = {
   hostTailscale: (host: string, b: { action: "install" | "up" | "set" | "down" | "logout" | "uninstall"; options?: TSOptions; secret?: string; preview?: boolean }) => call<AppPlanResult>("POST", `/hosts/${encodeURIComponent(host)}/tailscale`, b),
   hostWireGuard: (host: string, b: WGBody) => call<AppPlanResult>("POST", `/hosts/${encodeURIComponent(host)}/wireguard`, b),
   hostNetLog: (host: string, q: { kind: "access" | "error" | "fail2ban"; server?: string; address?: string }) => call<{ text: string }>("GET", `/hosts/${encodeURIComponent(host)}/netlog?${new URLSearchParams(Object.entries(q).filter((e): e is [string, string] => !!e[1]))}`),
-  appConfigure: (b: { host: string; instance: string; params?: Record<string, string>; secrets?: Record<string, string>; ai?: AIConfig; preview?: boolean }) => call<AppPlanResult>("POST", "/apps/configure", b),
+  appConfigure: (b: { host: string; instance: string; params?: Record<string, string>; secrets?: Record<string, string>; ai?: AIConfig; fallback?: ModelRef[]; preview?: boolean }) => call<AppPlanResult>("POST", "/apps/configure", b),
   dnsLookup: (name: string) => call<{ addrs: string[] }>("POST", "/dns", { name }),
   appExpose: (b: AppExposeBody) => call<{ check?: AppExposeCheck; request?: Req }>("POST", "/apps/expose", b),
   /** 应用备份：查看、渲染命令、马上备份、删除、恢复（和服务端的 appBackupBody 对应）。 */

@@ -1,8 +1,8 @@
 // “已安装”这一栏：各主机上的实例、启停更新卸载、自动更新，以及容器页也用的卸载和配置对话框。
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowRightLeft, ArrowUpCircle, Bot, Box, DatabaseBackup, Ellipsis, Eye, Package, Play, RefreshCw, RotateCw, Search, ExternalLink, Globe, KeyRound, Link2, Loader, Plug, Rocket, Settings2, ShieldCheck, Square, Trash2, TriangleAlert } from "lucide-react";
-import { api, isCliApp, type Req, type AIConfig, type AppAutoOptions, type AppAutoStatus, type AppActionName, type AppBackupBrief, type AppInstalled, type AppItem, type AppPlanResult, type HostApps, type Preview } from "../api";
+import { api, isCliApp, type Req, type AIConfig, type AppAutoOptions, type AppAutoStatus, type AppActionName, type AppBackupBrief, type AppInstalled, type AppItem, type AppPlanResult, type ChatPeer, type HostApps, type ModelRef, type Preview } from "../api";
 import { fail, toast, useRequestFinished, useStore } from "../store";
 import { Empty, Modal, ago, stamp } from "../ui";
 import { VerifyCancelled, withVerify } from "../verify";
@@ -20,6 +20,8 @@ import { SSODialog } from "./SSO";
 import { AppSiteDialog } from "./NetSite";
 import { AppMCPDialog } from "./AppMCP";
 import { afterSubmit } from "../quick";
+import { CapsNotes, useCaps } from "./ModelPick";
+import { FallbackList } from "./Fallback";
 import { AIConfigForm, AppIcon, ParamInput, SecretField, paramShown, usedValues } from "./AppShared";
 
 // ---------- 已安装 ----------
@@ -465,6 +467,9 @@ export function AppConfigureDialog({ host, instance, ai: aiMode, onClose }: { ho
   const [perr, setPerr] = useState("");
   const [busy, setBusy] = useState(false);
   const [ai, setAI] = useState<AIConfig>({ provider: "" });
+  const [was, setWas] = useState(""); // 打开时的模型设置，用来看改没改
+  const [backup, setBackup] = useState<ModelRef[] | null>(null); // Hermes 的备用模型；空表示没动过
+  const owner = useStore((s) => s.boot?.user?.role === "owner");
 
   useEffect(() => {
     Promise.all([api.apps(), api.appsInstalled([host]), api.appSecrets().catch(() => ({ secrets: [] as { name: string }[] }))]).then(([c, i, sec]) => {
@@ -478,14 +483,21 @@ export function AppConfigureDialog({ host, instance, ai: aiMode, onClose }: { ho
       if (a.ai) {
         const cfg = r.config ?? {};
         const prov = a.ai.providers.find((x) => x.id === cfg.provider) ?? a.ai.providers[0];
-        setAI({ provider: prov.id, baseUrl: prov.custom || a.ai.kind === "dsh" ? (cfg.base_url ?? "") : "", model: cfg.model ?? "", smallModel: cfg.small_model ?? "",
-          api: prov.apis ? (cfg.api ?? prov.apis[0]) : undefined });
+        const now: AIConfig = { provider: prov.id, baseUrl: prov.custom || a.ai.kind === "dsh" ? (cfg.base_url ?? "") : "", model: cfg.model ?? "", smallModel: cfg.small_model ?? "",
+          api: prov.apis ? (cfg.api ?? prov.apis[0]) : undefined };
+        setAI(now); setWas(JSON.stringify(now));
       }
     }).catch((e) => setError(e instanceof Error ? e.message : String(e)));
   }, [host, instance, t]);
 
   const isAI = !!app && !!app.ai && (isCliApp(app.type) || !!aiMode);
-  const body = isAI ? { host, instance, ai } : { host, instance, ...usedValues(app?.params ?? [], values, secrets) };
+  // 备用模型：只有 Hermes 有，只有所有者能改。只动了它的话，不重写模型设置（订阅登录的 Hermes 没在这里填过供应商）。
+  const hermes = isAI && owner && app?.ai?.kind === "hermes", boxed = app?.type === "compose";
+  const caps = useCaps(useMemo<ChatPeer[]>(() => (hermes ? [{ host, kind: "hermes", container: boxed ? instance : "" }] : []), [hermes, boxed, host, instance]));
+  useEffect(() => { if (hermes) caps.refresh(); }, [hermes]); // eslint-disable-line react-hooks/exhaustive-deps
+  const chain = caps.caps?.fallback, moved = JSON.stringify(ai) !== was;
+  const main = !moved && caps.caps?.model ? { provider: caps.caps.provider ?? "", model: caps.caps.model } : { provider: ai.provider, model: ai.model ?? "" };
+  const body = isAI ? { host, instance, ...(backup && !moved ? {} : { ai }), ...(backup ? { fallback: backup } : {}) } : { host, instance, ...usedValues(app?.params ?? [], values, secrets) };
   const key = JSON.stringify(body);
   useEffect(() => { setPreview(null); setPerr(""); }, [key]);
   const params = isAI ? [] : (app?.params ?? []).filter((p) => paramShown(p, values)); // 配 API Key 和模型时不显示端口这些参数
@@ -499,7 +511,7 @@ export function AppConfigureDialog({ host, instance, ai: aiMode, onClose }: { ho
   const submit = async () => {
     setBusy(true);
     try {
-      const r = await api.appConfigure(body);
+      const r = await withVerify(() => api.appConfigure(body));
       const reqs = Array.isArray(r.requests) ? r.requests : [];
       onClose();
       await afterSubmit(nav, reqs);
@@ -533,6 +545,15 @@ export function AppConfigureDialog({ host, instance, ai: aiMode, onClose }: { ho
           </div>
           {isAI && app.ai && <AIConfigForm ai={app.ai} value={ai} onChange={setAI} known={known} current={rec.config} onKnown={setKnown}
             login={app.ai.login ? loginLink(host, app.name, instance) : undefined} />}
+          {hermes && (
+            <div className="field">
+              <label>{t("备用模型")}</label>
+              {chain || backup ? <FallbackList s={caps} list={backup ?? chain!} main={main} onChange={setBackup} /> : <CapsNotes s={caps} />}
+              {caps.all && !chain && <span className="hint">{t("没读到 Hermes 现在的备用模型。先把它更新到新版本，再重新读取一次。")}</span>}
+              <span className="hint">{t("默认模型限流、额度用完、出错或连不上时，按顺序换下一个；下一条消息再先试默认的。")}</span>
+              {boxed && <span className="hint">{t("没单独设过的智能体会一起换。")}</span>}
+            </div>
+          )}
           {!isAI && rec.version !== app.version && <div className="note"><ArrowUpCircle /><span>{t("目录里的版本较新：保存设置会同时更新到 {v}（先拉取新镜像）。", { v: app.version })}</span></div>}
           {!isAI && plain.length === 0 && <div className="muted">{t("这个应用没有可以修改的参数。")}</div>}
           <div className="form-grid">

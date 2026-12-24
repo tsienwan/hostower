@@ -151,7 +151,7 @@ func (s *Server) linkBotCreate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, "写审计失败，没有新建")
 		return
 	}
-	if _, err := s.botSend(r.Context(), a, t.UserName, "create", cmd, nil, c); err != nil {
+	if _, err := s.botSend(r.Context(), a, t.UserName, "create", cmd, "", nil, c); err != nil {
 		fail(w, err)
 		return
 	}

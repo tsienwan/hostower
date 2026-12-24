@@ -39,7 +39,7 @@ type capProvider struct {
 }
 
 // capsV 是存着的清单的版本：读取的办法变了就加一，旧的不再用，页面会重新读。
-const capsV = 2
+const capsV = 3
 
 type agentCaps struct {
 	V int `json:"v"`
@@ -54,6 +54,9 @@ type agentCaps struct {
 	Providers []capProvider `json:"providers"`
 	// Follow 是不指定模型时能选的思考强度。
 	Follow []string `json:"follow"`
+	// Fallback 是 Hermes 自己的备用模型，按顺序，没有这一项表示读不出来；Own 是和它不一样的智能体各自的（智能体的编号 → 备用模型）。
+	Fallback []modelRef            `json:"fallback,omitzero"`
+	Own      map[string][]modelRef `json:"own,omitempty"`
 }
 
 // find 找一个现在能用的模型：登录过期的供应商不算。provider 空表示不分供应商。
@@ -119,13 +122,17 @@ func capsCommand(kind, container string) (string, error) {
 			`n=; [ -r ~/.hostower/apps/openclaw/nodebin ] && read -r n < ~/.hostower/apps/openclaw/nodebin; ` +
 			`PATH="${n:+$n:}$PATH" timeout 90 node --input-type=module -e ` + snippet.Quote(openclawProbe) + ` "$b"`, nil
 	case "hermes":
-		// Hermes 的 Python 环境每次更新会换地方，由它的启动脚本找：借标准库的 timeit 在那个环境里跑一次这段代码。
-		// 早先的版本没有 --run-module，环境固定在 venv 里。
-		return `s=` + snippet.Quote(hermesProbe) + `; h="$(` + agentPath + `command -v hermes)"; [ -n "$h" ] || { echo 'hostower: 这台主机上没有 hermes 命令'; exit 3; }; cd /; ` +
-			`if grep -qs -e --run-module "$h"; then timeout 90 "$h" --run-module timeit -n 1 -r 1 "$s"; ` +
-			`else timeout 90 "$HOME/.hermes/hermes-agent/venv/bin/python" -c "$s"; fi`, nil
+		return hermesPython(snippet.Quote(hermesProbe)), nil
 	}
 	return "", errors.New("不认识的 AI 编程助手")
+}
+
+// hermesPython 渲染在直接装在主机上的 Hermes 的 Python 环境里运行一段代码的命令；script 是加好引号的代码。
+// 那个环境每次更新会换地方，由它的启动脚本找：借标准库的 timeit 在里面跑一次。早先的版本没有 --run-module，环境固定在 venv 里。
+func hermesPython(script string) string {
+	return `s=` + script + `; h="$(` + agentPath + `command -v hermes)"; [ -n "$h" ] || { echo 'hostower: 这台主机上没有 hermes 命令'; exit 3; }; cd /; ` +
+		`if grep -qs -e --run-module "$h"; then timeout 90 "$h" --run-module timeit -n 1 -r 1 "$s"; ` +
+		`else timeout 90 "$HOME/.hermes/hermes-agent/venv/bin/python" -c "$s"; fi`
 }
 
 // ---------- 解析 ----------
@@ -242,6 +249,13 @@ func (c *agentCaps) tidy(kind string) {
 	}
 	c.Providers = providers
 	c.Follow = c.follow(kind)
+	bad := func(m modelRef) bool { return !apps.ValidModel(m.Provider) || !apps.ValidModel(m.Model) }
+	c.Fallback = slices.DeleteFunc(c.Fallback, bad)
+	for id, list := range c.Own {
+		if c.Own[id] = slices.DeleteFunc(list, bad); !profileRe.MatchString(id) {
+			delete(c.Own, id)
+		}
+	}
 }
 
 func clipName(s string) string {
@@ -463,11 +477,14 @@ func (s *Server) hermesCaps(ctx context.Context, c *agentCaps, raw []byte) bool 
 	var in struct {
 		Provider, Model string
 		Providers       []capProvider
+		Fallback        []modelRef
+		Own             map[string][]modelRef
 	}
 	if json.Unmarshal(raw, &in) != nil {
 		return false
 	}
 	c.Login, c.Provider, c.Model, c.Providers = "in", in.Provider, in.Model, in.Providers
+	c.Fallback, c.Own = in.Fallback, in.Own
 	if len(c.Providers) == 0 {
 		c.Login = "out"
 	}
@@ -572,6 +589,20 @@ func (s *Server) capsForget(host, kind string) {
 	s.DB.Exec(`DELETE FROM agent_models WHERE host = ? AND kind = ?`, host, kind)
 }
 
+// capsStale 在改模型设置的请求做完时再丢一次清单：提交以后、做完以前读到的还是改之前的。
+func (s *Server) capsStale(q *kernel.Request) {
+	name, ok := strings.CutPrefix(q.Snippet, "app-config:")
+	if !ok {
+		return
+	}
+	name, _, _ = strings.Cut(name, "@")
+	if a, ok := s.apps.Get(name); ok && a.Configure != nil {
+		for _, t := range q.Targets {
+			s.capsForget(t.Host, a.Configure.Kind)
+		}
+	}
+}
+
 // checkTune 核对选的模型和思考强度这个助手支不支持。还没读到过清单的只能按种类核对（agentTune.flags）。
 func (s *Server) checkTune(ctx context.Context, p chatPeer, t agentTune) error {
 	if t.Model == "" && t.Effort == "" {
@@ -614,6 +645,16 @@ func (c *agentCaps) as(p chatPeer) *agentCaps {
 	if m := c.find(v.Provider, v.Model); m != nil && m.Efforts != nil {
 		v.Follow = m.Efforts
 	}
+	return &v
+}
+
+// noFallback 是去掉备用模型的清单：接进来的应用不能改它，也就不给看。
+func (c *agentCaps) noFallback() *agentCaps {
+	if c == nil {
+		return nil
+	}
+	v := *c
+	v.Fallback, v.Own = nil, nil
 	return &v
 }
 

@@ -724,8 +724,10 @@ type appConfigureBody struct {
 	Params   map[string]string `json:"params"`
 	Secrets  map[string]string `json:"secrets"` // 参数名 → 应用密钥名；为空表示密钥不变
 	// AI 是 AI 命令行工具的配置（命令行工具用这个，不用 Params）。
-	AI      *apps.AIConfig `json:"ai"`
-	Preview bool           `json:"preview"`
+	AI *apps.AIConfig `json:"ai"`
+	// Fallback 是 Hermes Agent 自己的备用模型（fallback.go），按顺序；不带表示不改。可以和 AI 一起带，也可以单独带。
+	Fallback *[]modelRef `json:"fallback"`
+	Preview  bool        `json:"preview"`
 }
 
 // appConfigure 修改一个容器应用实例的设置：按新参数重新生成 compose 文件，docker compose up -d 让它生效。
@@ -759,9 +761,30 @@ func (s *Server) appConfigure(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, in.Instance+"：目录里没有这个应用，不能修改设置")
 		return
 	}
+	container := in.Instance
+	if apps.IsCLI(rec.Type) {
+		container = "" // 直接装在主机上的
+	}
+	if in.Fallback != nil {
+		// 和改智能体的一样：只有所有者能改，还要当场验证。
+		if !ownerOnly(w, r) || !in.Preview && !s.requireVerified(w, r) {
+			return
+		}
+		if err := s.appFallback(r.Context(), a, container, &in); err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
+	}
 	var pt plannedTarget
 	// 带着 AI 配置来的：命令行工具只有这一种设置；容器版的 Agent 另有端口这些参数，没带 AI 配置时改的是那些。
-	if apps.IsCLI(rec.Type) || (in.AI != nil && a.Configure != nil) {
+	model := apps.IsCLI(rec.Type) || (in.AI != nil && a.Configure != nil)
+	switch {
+	case in.AI == nil && in.Fallback != nil: // 只改备用模型
+		pt = plannedTarget{host: in.Host}
+		if container != "" {
+			pt.command = containerUp(container)
+		}
+	case model:
 		if in.AI == nil {
 			writeErr(w, 400, "缺少配置")
 			return
@@ -778,7 +801,7 @@ func (s *Server) appConfigure(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	var notes []string
-	if !(apps.IsCLI(rec.Type) || (in.AI != nil && a.Configure != nil)) {
+	if !model && in.Fallback == nil {
 		p, err := a.PlanConfigure(*rec, in.Params, in.Secrets)
 		if err != nil {
 			writeErr(w, 400, err.Error())
@@ -793,13 +816,31 @@ func (s *Server) appConfigure(w http.ResponseWriter, r *http.Request) {
 			notes = s.configureSiteNotes(r.Context(), actor(sessionOf(r)), in.Host, a, *rec, in.Params)
 		}
 	}
-	if in.AI != nil && !in.Preview {
+	if (in.AI != nil || in.Fallback != nil) && !in.Preview {
 		s.capsForget(in.Host, a.Configure.Kind) // 换了供应商或模型，能用的模型要重新读
 	}
-	if boxedAgents[a.Name] == "hermes" {
+	if boxedAgents[a.Name] == "hermes" && (in.AI != nil || in.Fallback == nil) {
 		pt.command += s.botSync(in.Host, in.Instance, in.AI != nil) // 这个 Hermes 里的智能体跟着换
 	}
-	intent := func(int) string { return "修改应用实例 " + in.Instance + " 的设置" }
+	more := ""
+	if a.Configure != nil && a.Configure.Kind == "hermes" {
+		if cmd := s.fallbackSync(in.Host, container, in.Fallback, fallbackMoved(*rec, in.AI)); cmd != "" {
+			done, bad := "备用模型已保存", "备用模型没写进去"
+			if in.AI != nil {
+				bad = "模型设置已经生效，但备用模型没写进去：再存一次"
+				pt.command += "\nc=$?; [ $c -eq 0 ] || exit $c; "
+			}
+			pt.command += cmd + " || { echo 'hostower: " + bad + "'; exit 1; }; echo 'hostower: " + done + "'"
+		}
+		if in.Fallback != nil {
+			f := botFallback{Mode: "own", List: *in.Fallback}
+			if len(f.List) == 0 {
+				f.Mode = "off"
+			}
+			more = "，备用模型：" + f.text()
+		}
+	}
+	intent := func(int) string { return "修改应用实例 " + in.Instance + " 的设置" + more }
 	s.submitPlanNotes(w, r, []plannedTarget{pt}, in.Preview, kernel.Strategy{}, intent, "app-config:"+a.Name+"@"+a.Version, notes)
 }
 

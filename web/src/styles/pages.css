@@ -635,6 +635,27 @@
 .bot-more.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .bot-tune .chat-tune { width: 100%; height: 38px; justify-content: space-between; padding: 0 12px; border: 1px solid var(--border); border-radius: 9px; font-size: 13px; }
 .bot-tune .chat-tune:hover, .bot-tune .chat-tune.open { border-color: var(--border-strong); }
+/* 备用模型：一行一个，行和行之间有线；最后一行是空位，挑好了就变成它 */
+.fb-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 9px; }
+.fb-list li + li { border-top: 1px solid var(--line); }
+.fb-list li > .hint { display: block; padding: 0 12px 10px 38px; margin-top: -3px; }
+.fb-row { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 8px 6px 12px; }
+.fb-n { flex: none; width: 16px; text-align: center; font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--text-3); }
+.fb-name { flex: 1; min-width: 0; font-size: 13.5px; line-height: 1.4; overflow-wrap: anywhere; }
+.fb-name b { display: block; font-weight: 560; }
+.fb-name small { display: block; font-size: 12px; color: var(--text-3); }
+.fb-acts { display: flex; flex: none; }
+.fb-acts button { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--text-2); cursor: pointer; }
+.fb-acts button:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.fb-acts button:disabled { opacity: 0.3; cursor: default; }
+.fb-acts svg { width: 16px; height: 16px; }
+.fb-add { width: 100%; padding-right: 16px; border: 0; border-radius: 0 0 8px 8px; background: none; color: var(--text-2); font: inherit; text-align: left; cursor: pointer; }
+.fb-list li:first-child > .fb-add { border-radius: 8px; }
+.fb-add:hover, .fb-add.open { background: var(--hover); color: var(--text); }
+.fb-add > svg { flex: none; color: var(--text-3); }
+.fb-list.ro { background: color-mix(in srgb, var(--text) 3%, transparent); border-color: transparent; }
+.fb-seg { align-self: flex-start; max-width: 100%; }
+.fb-seg button { height: 30px; padding-inline: 14px; }
 .bot-foot { padding-top: 2px; }
 .bot-main { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; }
 .bot-foot .btn.ghost.danger { border-color: transparent; margin-left: -8px; }
@@ -668,6 +689,12 @@
   #bot-persona { min-height: 148px; field-sizing: content; max-height: 60vh; }
   .bot-form { padding: 14px; gap: 16px; }
   .bot-more.two { grid-template-columns: 1fr; }
+  .fb-seg { display: flex; align-self: stretch; }
+  .fb-seg button { flex: 1 1 auto; height: 40px; padding-inline: 6px; }
+  .fb-acts button { width: 40px; height: 40px; }
+  .fb-row { gap: 8px; padding-inline: 10px 4px; }
+  .fb-add { padding-right: 16px; }
+  .fb-list li > .hint { padding-left: 34px; }
   .bot-empty { flex-direction: column; text-align: center; gap: 14px; }
   .bot-empty .btn { width: 100%; justify-content: center; }
 }

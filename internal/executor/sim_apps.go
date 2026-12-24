@@ -283,6 +283,7 @@ func (s *Sim) appCommand(h inventory.Host, sh *simHost, cmd string) (lines []str
 
 	case strings.HasPrefix(cmd, `umask 077; a="$HOME/.hostower/apps/`) && strings.Contains(cmd, `config.json"`):
 		out := sh.applyConfig(cmd)
+		sh.noteFallback(cmd)
 		if out == nil {
 			return []string{"模拟主机：看不懂这条配置命令"}, 1, true
 		}
