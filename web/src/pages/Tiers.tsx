@@ -106,7 +106,7 @@ export function TierSettings({ owner, tiers }: { owner: boolean; tiers: TierStat
           </div>
         </div>
         <div className="table-wrap">
-          <table className="table">
+          <table className="table tier-hosts">
             <thead><tr><th>{t("主机")}</th><th>{t("档位")}</th><th>{t("来源@@档位")}</th></tr></thead>
             <tbody>
               {info.hosts.map((h) => (
@@ -117,7 +117,7 @@ export function TierSettings({ owner, tiers }: { owner: boolean; tiers: TierStat
                       options={[{ value: "", label: local.includes(h.name) ? t("跟随默认（固定审批）") : t("跟随默认（{tier}）", { tier: t(tierNames[info.default.tier]) }) }, ...opts]}
                       onChange={(v) => change(t("主机 {name}", { name: h.name }), (v as Tier | "") || (local.includes(h.name) ? "ask" : info.default.tier), () => api.setHostTier(h.name, v as Tier | ""))} />
                   </td>
-                  <td>{h.tier === "full" && <span className="badge crit" style={{ marginRight: 6 }}><TriangleAlert size={12} />{t("完全放开")}</span>}<TierSource h={h} /></td>
+                  <td className={h.source === "default" && h.tier !== "full" ? "same" : undefined}>{h.tier === "full" && <span className="badge crit" style={{ marginRight: 6 }}><TriangleAlert size={12} />{t("完全放开")}</span>}<TierSource h={h} /></td>
                 </tr>
               ))}
             </tbody>

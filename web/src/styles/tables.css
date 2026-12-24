@@ -385,7 +385,18 @@ button.tier-pill:disabled { cursor: default; }
   .tier-list li { grid-template-columns: 34px minmax(0, 1fr); padding: 16px 0; }
   .tier-pills { grid-column: 1 / -1; justify-content: flex-start; }
 }
-@media (max-width: 760px) { .tier-pill { height: 40px; border-radius: 20px; } }
+@media (max-width: 760px) {
+  .tier-pill { height: 40px; border-radius: 20px; }
+  /* 主机的档位：三列放不下，来源会被挤成一个字一行。来源挪到选择框下面；跟随默认的选择框里已经写着，不再重复。 */
+  .tier-hosts, .tier-hosts tbody { display: block; }
+  .tier-hosts thead, .tier-hosts td.same { display: none; }
+  .tier-hosts tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); align-items: center; gap: 6px 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .tier-hosts tr:last-child { border-bottom: 0; }
+  .tier-hosts td, .tier-hosts td:first-child, .tier-hosts td:last-child { padding: 0; border: 0; overflow-wrap: anywhere; }
+  .tier-hosts td:nth-child(3) { grid-column: 2; font-size: 12px; }
+  .tier-hosts .select-btn { height: auto; min-height: 40px; padding-block: 6px; }
+  .tier-hosts .select-btn .ellipsis { white-space: normal; line-height: 1.35; }
+}
 /* 签发令牌：名称、期限、按钮排成一行，按钮不被挤窄。 */
 .token-form { display: grid; grid-template-columns: minmax(0, 1fr) 124px auto; gap: 8px; align-items: center; }
 .token-form .input { width: 100%; min-width: 0; }
