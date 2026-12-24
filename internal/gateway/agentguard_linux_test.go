@@ -176,25 +176,38 @@ func TestAgentGuardStops(t *testing.T) {
 }
 
 // 面板退出或者 SSH 断开时没有谁来发信号，只是父进程没了：也要停下。
+// 面板更新、从页面重启是原地换成新进程，父进程的进程号还在，一样要停下。
 func TestAgentGuardStopsWithoutParent(t *testing.T) {
+	sleep, err := exec.LookPath("sleep")
+	if err != nil {
+		t.Skip("没有 sleep")
+	}
+	ends := map[string]string{
+		"父进程没了":   "",
+		"父进程原地换掉": "; exec env -i " + sleep + " 60", // 不带记号，不会数进剩下的进程里
+	}
 	for name, sh := range guardShells(t) {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			cmd, left := guardRun(t, sh, "polite", "x")
-			line := cmd.Args[2]
-			cmd.Args = []string{"sh", "-c", `sh -c "$LINE" & read -r x`}
-			cmd.Env = append(cmd.Env, "LINE="+line)
-			in, err := cmd.StdinPipe()
-			if err != nil {
-				t.Fatal(err)
-			}
-			guardReady(t, cmd, left)
-			in.Close()
-			cmd.Process.Wait()
-			if !gone(left, 15*time.Second) {
-				t.Errorf("还剩 %d 个进程", left())
-			}
-		})
+		for how, end := range ends {
+			t.Run(name+"/"+how, func(t *testing.T) {
+				t.Parallel()
+				cmd, left := guardRun(t, sh, "polite", "x")
+				line := cmd.Args[2]
+				cmd.Args = []string{"sh", "-c", `sh -c "$LINE" & read -r x` + end}
+				cmd.Env = append(cmd.Env, "LINE="+line)
+				in, err := cmd.StdinPipe()
+				if err != nil {
+					t.Fatal(err)
+				}
+				guardReady(t, cmd, left)
+				in.Close()
+				ok := gone(left, 15*time.Second)
+				cmd.Process.Kill()
+				cmd.Process.Wait()
+				if !ok {
+					t.Errorf("还剩 %d 个进程", left())
+				}
+			})
+		}
 	}
 }
 

@@ -197,7 +197,9 @@ const leadNote = "你是 Hostower 的主 Agent。先看这个任务要不要拆�
 
 // agentPulse 在跑这条命令的 shell 还在、父进程也没换的时候每秒写一个空行。父进程换了就是面板退出了或者 SSH 断开了；
 // 有的 SSH 服务端停下时只结束这个 shell，管道里的别的进程还在，也靠它发现。
-const agentPulse = `while read -r l </proc/$$/stat && case $l in *") "[!Z]" $PPID "*) echo;; *) false;; esac; do sleep 1; done 2>/dev/null`
+// 面板更新、从页面重启时原地换成新进程，进程号不变：看父进程的第 28 项（栈的起点，换一次程序就变），变了也算没了。
+// 读不到父进程的那一行时，看到的一直是这个 shell 自己的，不会误停。
+const agentPulse = `b=; while read -r l </proc/$$/stat && case $l in *") "[!Z]" $PPID "*) read -r l </proc/$PPID/stat; set -- ${l##*\) }; [ "${b:=${26}}" = "${26}" ] && echo;; *) false;; esac; do sleep 1; done 2>/dev/null`
 
 // agentGuard 在容器里运行助手（写法是 sh -c agentGuard hostower 助手的命令和参数…），标准输入断开时先给它和同组的进程发 TERM，
 // 它退出后，或者 3 秒左右还没退，再把它开过的命令一起强行结束。
