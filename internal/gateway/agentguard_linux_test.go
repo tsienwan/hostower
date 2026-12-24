@@ -126,6 +126,26 @@ func TestAgentGuardKeepsRun(t *testing.T) {
 	}
 }
 
+// 助手做完，整条命令就结束，不等主机这头的心跳睡完那一秒。机器忙的时候会慢一点，跑几次看最快的。
+func TestAgentGuardNoDelay(t *testing.T) {
+	for name, sh := range guardShells(t) {
+		t.Run(name, func(t *testing.T) {
+			best := time.Hour
+			for i := 0; i < 5 && best > 800*time.Millisecond; i++ {
+				cmd, _ := guardRun(t, sh, "args", "x")
+				var out bytes.Buffer // 不是文件：要等到没有人占着输出才算结束，和执行器一样
+				cmd.Stdout, cmd.Stderr = &out, &out
+				start := time.Now()
+				cmd.Run()
+				best = min(best, time.Since(start))
+			}
+			if best > 800*time.Millisecond {
+				t.Errorf("做完以后还在等：最快 %v", best)
+			}
+		})
+	}
+}
+
 // 助手一启动就退出时（比如容器里没有这个命令），整条命令也要马上结束，不能卡到超时。看护这时刚开出来，每种 shell 多试几次才碰得到。
 func TestAgentGuardQuickExit(t *testing.T) {
 	for name, sh := range guardShells(t) {
