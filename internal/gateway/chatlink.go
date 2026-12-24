@@ -22,7 +22,7 @@ import (
 // 它是网关的一个入口，不是旁路：对方用所有者在网页上签发的会话令牌认证（apiLink），网关核对令牌有效、签发人仍然是所有者，
 // 才构造 kernel.Actor（Kind 是 AI，Entry 是 "chatlink"，不能批准），之后照常走 Submit* → 判级 → 审批。
 // 它只能：列出助手和它们能用的模型，看、找和发签发人自己的会话，取回复里提到的文件，停止它自己发出的消息，
-// 在容器版 Hermes 里新建智能体（linkbots.go，不能改也不能删）。
+// 在容器版 Hermes 里新建、修改智能体（linkbots.go，不能删）。
 // 这里没有批准、拒绝、恢复执行、开终端、读写别的文件、看别的请求、改设置、凭据和档位的接口，也不能删会话。
 // 会话只存在 Hostower 一份；令牌只存摘要；签发、吊销和每次发送都写审计，写不进去就不发。
 
@@ -180,13 +180,13 @@ func (s *Server) linkAgents(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Query().Get("bots") != "1" {
 		list = slices.DeleteFunc(list, func(g linkAgent) bool { return g.Profile != "" })
 	}
-	// newBots、names 告诉对方这个版本能不能新建智能体、能不能改会话和群的名字。
+	// newBots、editBots、names 告诉对方这个版本能不能新建、修改智能体，能不能改会话和群的名字。
 	// leadSet 是指定过主 Agent 没有：指定的那个可能不在上面的名单里（没登记的、不在面板管理的主机上的）。
 	hosts := make([]string, len(list))
 	for i, g := range list {
 		hosts[i] = g.Host
 	}
-	writeJSON(w, 200, map[string]any{"agents": list, "newBots": true, "names": true, "leadSet": s.crewMainNow() != nil,
+	writeJSON(w, 200, map[string]any{"agents": list, "newBots": true, "editBots": true, "names": true, "leadSet": s.crewMainNow() != nil,
 		"aliases": s.linkAliases(r.Context(), chatActor(r).ID, hosts...)})
 }
 

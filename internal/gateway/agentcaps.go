@@ -666,7 +666,8 @@ func (c *agentCaps) as(p chatPeer) *agentCaps {
 	return &v
 }
 
-// noFallback 是去掉备用模型的清单：接进来的应用不能改它，也就不给看。
+// noFallback 是去掉备用模型的清单，给接进来的应用：清单里有同一个 Hermes 的每个智能体各自的，
+// 它要看、要改的只是一个智能体的，在那个智能体自己的 edit 里（linkbots.go）。
 func (c *agentCaps) noFallback() *agentCaps {
 	if c == nil {
 		return nil

@@ -271,7 +271,7 @@ func TestBotFailed(t *testing.T) {
 	}
 }
 
-// 接进来的应用新建智能体：命令由这边定，照常判级；没设档位就等人批准，设成自动就一步建好；只能新建，不能改、删。
+// 接进来的应用新建智能体：命令由这边定，照常判级；没设档位就等人批准，设成自动就一步建好；不能删。修改见 linkbots_test.go。
 func TestChatLinkNewBot(t *testing.T) {
 	s, tok := linkSetup(t)
 	other, _, err := s.Auth.CreateChatToken("u1", "other", 30)
@@ -363,7 +363,7 @@ func TestChatLinkNewBot(t *testing.T) {
 	if code, _, _ := post(tok, body(map[string]any{"retry": b.Profile})); code != 404 {
 		t.Fatalf("建好的不能再改：%d", code)
 	}
-	for _, m := range []string{"PUT", "DELETE", "PATCH"} {
+	for _, m := range []string{"DELETE", "PATCH"} {
 		if w := link(s, tok, m, "/chatlink/v1/bots/web-2/"+b.Profile, body(nil)); w.Code == 200 {
 			t.Errorf("%s 不该有：%d", m, w.Code)
 		}

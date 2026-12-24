@@ -22,7 +22,7 @@ import (
 
 // 智能体：在一个 Hermes 里分出来的几个“人”，各有自己的身份设定、记忆、会话和技能（Hermes 叫 profile）。
 //   - 一个智能体就是一张带 Profile 的助手卡片（crew.go），只有所有者能在网页上当场验证后新建、修改、删除，每次写审计。
-//     接进来的应用（会话令牌）也能新建，但不能改、不能删，见 linkbots.go。
+//     接进来的应用（会话令牌）也能新建、修改，照常判级、按档位审批，但不能删，见 linkbots.go。
 //     叫什么、是什么性格、管哪些事、哪些事要先问，全由所有者自己写，这里不预设任何智能体。
 //   - 新建、修改、删除都是普通的命令请求，照常走 Submit*、判级和审批；命令只在 Hermes 的容器里动它自己的目录。
 //     删除会连记忆、会话和技能一起删，按高危（L2）批准。请求做完了卡片才算数（botSettle）。
@@ -65,8 +65,41 @@ type botJob struct {
 	// State：pending 等批准、running 正在做、denied 没有批准、failed 没做成。
 	State string `json:"state,omitempty"`
 	Error string `json:"error,omitempty"`
-	// Backup 表示这次也写备用模型。没做成的，下次保存时接着写。
+	// Backup 表示卡片上的备用模型还没写进 Hermes：在写，或者没写成。没写成的，下次保存时接着写。
 	Backup bool `json:"backup,omitempty"`
+	// Want 是接进来的应用要改成的样子：做了才写到卡片上，没批准的卡片上一直是原来的（这一项留着，表示没动过）。
+	// 网页上的修改没有这一项：所有者当场验证过，提交时就写在卡片上。
+	Want *botWant `json:"want,omitempty"`
+}
+
+// botWant 是智能体能改的那几项。
+type botWant struct {
+	Name    string `json:"name"`
+	Duty    string `json:"duty,omitempty"`
+	Persona string `json:"persona,omitempty"`
+	Face    string `json:"face"`
+	agentTune
+	Fallback *botFallback `json:"fallback,omitempty"`
+	By       string       `json:"by"`
+	// Backup 表示这次也写备用模型。
+	Backup bool `json:"backup,omitempty"`
+	// Behind 表示提交这一次之前，卡片上的就还没写进 Hermes（behind）。
+	Behind bool `json:"behind,omitempty"`
+}
+
+// behind 看卡片上的内容是不是还没写进 Hermes：上次做到一半，或者网页上改的没有批准。这时原样再存一次也要做。
+func (c *agentCard) behind() bool {
+	j := c.Job
+	return j != nil && j.Op == "update" && (j.Want == nil || j.Want.Behind)
+}
+
+// put 把要改成的样子写到卡片上；没有时不动。时间也换新，开着编辑页的浏览器才会跟着换成新的。
+func (w *botWant) put(c *agentCard) {
+	if w == nil {
+		return
+	}
+	c.Name, c.Duty, c.Persona, c.Face, c.agentTune, c.Fallback = w.Name, w.Duty, w.Persona, w.Face, w.agentTune, w.Fallback
+	c.By, c.At = w.By, time.Now().UTC()
 }
 
 func (j *botJob) open() bool { return j != nil && j.State != "denied" && j.State != "failed" }
@@ -80,6 +113,11 @@ func (c *agentCard) peer() chatPeer {
 		p.Dir = c.Dir
 	}
 	return p
+}
+
+// home 是智能体所在的那个 Hermes：能用的模型、备用模型的清单都是它那一份。
+func (c *agentCard) home() chatPeer {
+	return chatPeer{Host: c.Host, Kind: c.Kind, Container: c.Container}
 }
 
 // botSettle 按请求的结果更新卡片。body 是刚读出来的原文：写回时原文没变才写，免得盖掉别处刚存的。
@@ -101,12 +139,13 @@ func (s *Server) botSettle(c *agentCard, body string) (gone bool) {
 			s.DB.Exec(`DELETE FROM agent_cards WHERE host = ? AND kind = ? AND profile = ? AND body = ?`, c.Host, c.Kind, c.Profile, body)
 			return true
 		}
-		if j.Backup {
+		if j.Backup || j.Want != nil && j.Want.Backup {
 			c.Wrote = time.Now().UTC()
 			if t := req.Targets[0].EndedAt; t != nil {
 				c.Wrote = t.UTC()
 			}
 		}
+		j.Want.put(c)
 		c.Ready, c.Job = true, nil
 	case state == "denied": // 拒绝、过期、没开始就取消了：什么都没动过
 		switch {
@@ -117,8 +156,12 @@ func (s *Server) botSettle(c *agentCard, body string) (gone bool) {
 		default: // 要删的是一个没建成的：还是没建成
 			c.Job = &botJob{Op: "create", Request: j.Request, State: "failed"}
 		}
-	default:
-		j.State, j.Error = state, why
+	default: // 可能做到一半：卡片上写要改成的样子，再存一次就接着做完
+		if j.Want != nil {
+			j.Want.put(c)
+			j.Backup = j.Backup || j.Want.Backup
+		}
+		j.State, j.Error, j.Want = state, why, nil
 	}
 	if b, err := json.Marshal(c); err == nil {
 		s.DB.Exec(`UPDATE agent_cards SET body = ? WHERE host = ? AND kind = ? AND profile = ? AND body = ?`, string(b), c.Host, c.Kind, c.Profile, body)
@@ -402,7 +445,7 @@ func (s *Server) botFallback(ctx context.Context, f *botFallback, c *agentCard) 
 	case len(f.List) == 0:
 		return errors.New("还没选备用模型：选一个，或者改成跟着 Hermes、不用备用")
 	}
-	caps := s.capsLoad(ctx, chatPeer{Host: c.Host, Kind: c.Kind, Container: c.Container}).caps
+	caps := s.capsLoad(ctx, c.home()).caps
 	main := modelRef{c.Provider, c.Model}
 	var now []modelRef
 	if caps != nil {
@@ -436,20 +479,23 @@ func (c *agentCard) botLine(op string) string {
 
 var errBotSave = errors.New("保存智能体失败")
 
-// botSend 提交一次新建、修改或删除，把请求记到卡片上。by 是写在卡片上的人，note 是写了备用模型时接在请求说明后面的话。
-// 审计由调用方在这之前写好。
-func (s *Server) botSend(ctx context.Context, a kernel.Actor, by, op, cmd, note string, input *kernel.Input, c *agentCard) ([]*kernel.Request, error) {
+// botSend 提交一次新建、修改或删除，把请求记到卡片上。by 是写在卡片上的人，note 接在请求说明后面。审计由调用方在这之前写好。
+// job 写明是哪一种、写不写备用模型；带着 Want 的（接进来的应用改的）卡片先留着原来的内容，请求说明里也写原来的名字。
+func (s *Server) botSend(ctx context.Context, a kernel.Actor, by, cmd, note string, input *kernel.Input, c *agentCard, job botJob) ([]*kernel.Request, error) {
 	reqs, err := s.submitPlanned(ctx, a, []plannedTarget{{host: c.Host, command: cmd, input: input}}, kernel.Strategy{}, func(int) string {
 		if input != nil {
-			return botVerb[op] + c.Name + "，当主 Agent" + note
+			return botVerb[job.Op] + c.Name + "，当主 Agent" + note
 		}
-		return botVerb[op] + c.Name + note
-	}, "agent-bot:"+op)
+		return botVerb[job.Op] + c.Name + note
+	}, "agent-bot:"+job.Op)
 	if err != nil {
 		return nil, err
 	}
-	c.V, c.By, c.At = 1, by, time.Now().UTC()
-	c.Job = &botJob{Op: op, Request: reqs[0].ID, State: string(kernel.StatePending), Backup: op == "create" || note != ""}
+	if job.Want == nil {
+		c.V, c.By, c.At = 1, by, time.Now().UTC()
+	}
+	job.Request, job.State = reqs[0].ID, string(kernel.StatePending)
+	c.Job = &job
 	if err := s.cardSave(*c); err != nil {
 		s.Log.Error("保存智能体失败", "err", err)
 		return nil, errBotSave
@@ -458,10 +504,19 @@ func (s *Server) botSend(ctx context.Context, a kernel.Actor, by, op, cmd, note 
 	return reqs, nil
 }
 
+// botRender 是真要提交的命令，backup 见 botCommand。修改时，以前当过主 Agent 的令牌早就吊销了，顺手把留在它那里的清掉；现在的主 Agent 不动它的令牌。
+func (s *Server) botRender(op string, c *agentCard, backup bool) (string, error) {
+	cmd, err := botCommand(op, c, backup)
+	if err == nil && op == "update" && !s.keepsLink(c) {
+		cmd = strings.Replace(cmd, "echo 'hostower: 已保存'", "if "+botScript(c, botLinked)+"; then "+botUnlink(c)+"fi; echo 'hostower: 已保存'", 1)
+	}
+	return cmd, err
+}
+
 // botSubmit 是网页上的新建、修改或删除：写审计、提交、把结果告诉页面。main 表示建好以后当主 Agent；
 // note 说备用模型写成什么（fallbackNote），接在请求说明和审计后面；空的就是这次不改它。调用方拿着 crewMu。
 func (s *Server) botSubmit(w http.ResponseWriter, r *http.Request, op string, c *agentCard, main bool, note string) {
-	cmd, err := botCommand(op, c, note != "")
+	cmd, err := s.botRender(op, c, note != "")
 	link := ""
 	if err == nil && main {
 		link, err = botLinkCommand(c, s.PublicURL+"/mcp", false)
@@ -475,10 +530,6 @@ func (s *Server) botSubmit(w http.ResponseWriter, r *http.Request, op string, c 
 			writeErr(w, 409, why)
 			return
 		}
-	}
-	// 以前当过主 Agent 的，令牌早就吊销了，顺手把留在它那里的清掉。
-	if op == "update" && !s.keepsLink(c) {
-		cmd = strings.Replace(cmd, "echo 'hostower: 已保存'", "if "+botScript(c, botLinked)+"; then "+botUnlink(c)+"fi; echo 'hostower: 已保存'", 1)
 	}
 	detail := c.detail()
 	if note != "" {
@@ -496,7 +547,7 @@ func (s *Server) botSubmit(w http.ResponseWriter, r *http.Request, op string, c 
 		}
 		cmd += "; " + link
 	}
-	reqs, err := s.botSend(r.Context(), actor(sessionOf(r)), sessionOf(r).User.Name, op, cmd, note, input, c)
+	reqs, err := s.botSend(r.Context(), actor(sessionOf(r)), sessionOf(r).User.Name, cmd, note, input, c, botJob{Op: op, Backup: op == "create" || note != ""})
 	if main {
 		s.crewSent(r, next, reqs, err)
 	} else if n := s.crewNextNow(); op == "create" && n.isBot(c.Host, c.Profile) && !n.open() { // 上次想让它当主 Agent、没建成；这次没选

@@ -120,8 +120,10 @@ type Server struct {
 	linkLimiter *limiter
 	// linkBotLimiter 按会话令牌限制一小时能新建几个智能体。
 	linkBotLimiter *limiter
-	link           linkCrew
-	bot            *chatBot
+	// linkEditLimiter 按会话令牌限制一小时能改几次智能体。
+	linkEditLimiter *limiter
+	link            linkCrew
+	bot             *chatBot
 	// 应用市场：内置目录，以及查 npm 最新版本（检测命令行工具的更新）。
 	apps        *apps.Catalog
 	appRegistry *apps.Registry
@@ -149,7 +151,7 @@ func New(o Options) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Server{Options: o, origin: auth.Origin(u), secure: u.Scheme == "https", limiter: newLimiter(20, time.Minute), mcpLimiter: newLimiter(mcpPerMinute, time.Minute), promLimiter: newLimiter(promPerMinute, time.Minute), linkLimiter: newLimiter(linkPerMinute, time.Minute), linkBotLimiter: newLimiter(linkBotsPerHour, time.Hour)}
+	s := &Server{Options: o, origin: auth.Origin(u), secure: u.Scheme == "https", limiter: newLimiter(20, time.Minute), mcpLimiter: newLimiter(mcpPerMinute, time.Minute), promLimiter: newLimiter(promPerMinute, time.Minute), linkLimiter: newLimiter(linkPerMinute, time.Minute), linkBotLimiter: newLimiter(linkBotsPerHour, time.Hour), linkEditLimiter: newLimiter(linkEditsPerHour, time.Hour)}
 	s.origins = map[string]bool{s.origin: true}
 	for _, a := range o.AltOrigins {
 		s.origins[a] = true
@@ -459,6 +461,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /chatlink/v1/models", s.apiLink(s.linkModels))
 	mux.Handle("POST /chatlink/v1/bots", s.apiLink(s.linkBotCreate))
 	mux.Handle("GET /chatlink/v1/bots/{host}/{profile}", s.apiLink(s.linkBotGet))
+	mux.Handle("PUT /chatlink/v1/bots/{host}/{profile}", s.apiLink(s.linkBotUpdate))
 	mux.Handle("GET /chatlink/v1/chats", s.apiLink(s.linkChats))
 	mux.Handle("POST /chatlink/v1/chats", s.apiLink(s.linkSend))
 	mux.Handle("GET /chatlink/v1/chats/search", s.apiLink(s.agentChatFind))

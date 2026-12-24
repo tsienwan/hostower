@@ -9,6 +9,7 @@ const dict: Record<string, string> = {
   "列出助手和它们能用的模型": "List the assistants and the models they can use",
   "看你的会话、发消息，取回复里提到的文件": "Read your chats, send messages, and fetch files mentioned in replies",
   "停止它自己发出的消息": "Stop the messages it sent itself",
+  "在 Hermes 里新建和修改智能体，照常判级、审批": "Create and change bots in Hermes, rated and approved as usual",
   "接入的应用不能做": "A connected app cannot",
   "批准或拒绝任何请求": "Approve or reject any request",
   "开终端、暂停或恢复执行，改设置、凭据和档位": "Open terminals, pause or resume execution, or change settings, credentials or modes",

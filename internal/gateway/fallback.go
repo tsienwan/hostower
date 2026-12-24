@@ -18,7 +18,8 @@ import (
 //   - Hermes 自己有一份；它的每个智能体也各有一份：跟着 Hermes（默认）、自己另选几个，或者不用备用。
 //   - 名单里只有供应商和模型名。Hermes 里一个条目还可能带接口地址和 Key：由写入的脚本在它那里原样留着，
 //     不读出来，也不进命令、日志、审计和接口响应。
-//   - 只有所有者能在网页上改智能体的（和改它的模型在同一个请求里）。接进来的应用、MCP 和聊天入口都不能改。
+//   - Hermes 自己那一份只有所有者能在网页上改。智能体的和改它的模型在同一个请求里：所有者在网页上改，
+//     接进来的应用也能改（linkbots.go，核对用的是同一套，照常判级、按档位审批）。MCP 和聊天入口都不能改。
 
 // modelRef 是一个模型：哪个供应商的哪一个。
 type modelRef struct {
@@ -49,6 +50,11 @@ func (c *capChain) refs() (out []modelRef) {
 	return
 }
 
+// equal 看两份名单是不是一样，不管写没写接口地址。
+func (c *capChain) equal(o *capChain) bool {
+	return c != nil && o != nil && c.Odd == o.Odd && slices.EqualFunc(c.List, o.List, func(a, b capRef) bool { return a.same(b.modelRef) })
+}
+
 // newChain 整理读到的一份名单。
 func newChain(raw []capRef) *capChain {
 	c := &capChain{List: []capRef{}}
@@ -72,6 +78,10 @@ const maxFallback = 3
 type botFallback struct {
 	Mode string     `json:"mode"` // follow 跟着 Hermes；own 用 List；off 不用备用
 	List []modelRef `json:"list,omitempty"`
+}
+
+func (f *botFallback) equal(o *botFallback) bool {
+	return f.Mode == o.Mode && slices.EqualFunc(f.List, o.List, modelRef.same)
 }
 
 // text 是请求说明和审计里的写法：按顺序，括号里是供应商。
@@ -99,6 +109,30 @@ func (c *agentCard) fallbackNote() string {
 		return ""
 	}
 	return "，备用模型：" + c.Fallback.text()
+}
+
+// fallbackShown 是编辑时该显示的备用模型，和网页上（Fallback.tsx 的 botFallback）一致：以读到的为准（用命令改过的也认得）；
+// 有一次还没写进去、或者清单是写进去以前读的，才按卡片上的。behind：说好跟着 Hermes，它那里却是空的或者还是以前的那几个，再存一次就跟上。
+func (c *agentCard) fallbackShown(row capsRow) (f botFallback, behind bool) {
+	card := botFallback{Mode: "follow"}
+	if c.Fallback != nil {
+		card = *c.Fallback
+	}
+	var now *capChain
+	if row.caps != nil {
+		now = row.caps.Bots[c.Profile]
+	}
+	if now == nil || c.Job != nil && c.Job.Backup || !c.Wrote.IsZero() && !row.at.After(c.Wrote) {
+		return card, false
+	}
+	none := len(now.List) == 0 && now.Odd == 0
+	if card.Mode == "follow" && (now.equal(row.caps.Fallback) || none || now.Late) {
+		return card, !now.equal(row.caps.Fallback)
+	}
+	if none {
+		return botFallback{Mode: "off"}, false
+	}
+	return botFallback{Mode: "own", List: now.refs()}, false
 }
 
 // same 看是不是同一个模型。Hermes 里自己加的接口有时写成 custom:<名字>。

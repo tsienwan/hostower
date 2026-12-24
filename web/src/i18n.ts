@@ -229,7 +229,7 @@ function tsIn(l: string, text: string, depth: number): string | null {
   const dict = serverDicts[l];
   const exact = dict[text] ?? dicts[l]?.[text];
   if (exact !== undefined) return exact;
-  if (depth > 4) return null;
+  if (depth > 8) return null; // 改智能体时一次最多列七项，一项套一项
   for (const tpl of templates(l)) {
     const m = tpl.re.exec(text);
     if (!m) continue;

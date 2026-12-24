@@ -59,6 +59,7 @@ export function ChatLinkSettings({ owner, settled }: { owner: boolean; settled: 
               <li>{t("列出助手和它们能用的模型")}</li>
               <li>{t("看你的会话、发消息，取回复里提到的文件")}</li>
               <li>{t("停止它自己发出的消息")}</li>
+              <li>{t("在 Hermes 里新建和修改智能体，照常判级、审批")}</li>
             </ul>
           </div>
           <div>
