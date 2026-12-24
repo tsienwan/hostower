@@ -17,7 +17,7 @@ import (
 	"github.com/tsienwan/hostower/internal/kernel/risk"
 )
 
-// ---------- “已安装 → 记忆”：加人、换密钥、移除、清空 ----------
+// ---------- “已安装 → 记忆”：加人、换密钥、移除、清空（接上和断开 Hermes 见 appmemorylink.go） ----------
 //
 // 每个操作渲染成一个分步请求交给内核，照常判级、审批、执行、审计；这里没有自己的执行通道，也没有放行途径。
 // 每个人的密钥由这里生成，直接存进凭据库（memory/<人>-<随机>），不回给浏览器；请求里只有引用，执行时从标准输入送到主机。
@@ -26,17 +26,22 @@ import (
 type appMemoryBody struct {
 	Host     string `json:"host"`
 	Instance string `json:"instance"`
-	// Op：add、readd、rotate、remove、clear、repair、retry。
+	// Op：add、readd、rotate、remove、clear、repair、retry（人和密钥）；connect、disconnect、size、forget（Hermes）。
 	Op     string `json:"op"`
 	Person string `json:"person"`
 	// Name 是新加的人的名字；清空时是手动输入的名字，要和名单里的一样。
-	Name    string `json:"name"`
-	Preview bool   `json:"preview"`
+	Name string `json:"name"`
+	Link struct {
+		Host     string `json:"host"`
+		Instance string `json:"instance"`
+	} `json:"link"`
+	Size    int  `json:"size"`
+	Preview bool `json:"preview"`
 }
 
 // memoryOps 是各种操作，值是要不要当场验证身份。
-var memoryOps = map[string]bool{"add": true, "readd": true, "rotate": true, "remove": true, "clear": true, "repair": true,
-	"retry": false}
+var memoryOps = map[string]bool{"add": true, "readd": true, "rotate": true, "remove": true, "clear": true, "repair": true, "connect": true,
+	"retry": false, "disconnect": false, "size": false, "forget": false}
 
 type memoryPreview struct {
 	Level risk.Level        `json:"level"`
@@ -189,6 +194,8 @@ func (s *Server) planMemory(ctx context.Context, a kernel.Actor, in appMemoryBod
 			err = p.clear(who, in.Name)
 		case "retry":
 			err = p.retry(who)
+		default:
+			err = p.link(who, in)
 		}
 	}
 	if err != nil {

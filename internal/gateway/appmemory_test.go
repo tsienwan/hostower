@@ -137,6 +137,10 @@ func mbody(op string, kv ...any) map[string]any {
 	return b
 }
 
+func hermesAt(host, inst string) map[string]string {
+	return map[string]string{"host": host, "instance": inst}
+}
+
 // 只有所有者能看、能改；会动到密钥、清空记忆和接 Hermes 的还要当场验证身份，预览不用。
 func TestMemoryWhoMay(t *testing.T) {
 	s := memorySetup(t, "mem")
@@ -165,7 +169,7 @@ func TestMemoryWhoMay(t *testing.T) {
 		t.Fatal("预览不该生成密钥")
 	}
 	for op, verify := range memoryOps {
-		if want := !slices.Contains([]string{"retry"}, op); verify != want {
+		if want := !slices.Contains([]string{"retry", "disconnect", "size", "forget"}, op); verify != want {
 			t.Errorf("%s：要不要验证身份不对", op)
 		}
 	}

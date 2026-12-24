@@ -28,6 +28,8 @@ def ready():
         except OSError:
             time.sleep(1)
     die("Hermes 没有起来：到“已安装”里看它的状态")
+def ask(url, key):
+    urllib.request.urlopen(urllib.request.Request(url + "/v1/default/banks", headers={"Authorization": "Bearer " + key}), timeout=10).read()
 def hermes(name, *args, wait=180, both=False):
     try:
         r = subprocess.run(["hermes"] + (["-p", name] if name else []) + list(args), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT if both else subprocess.DEVNULL, encoding="utf-8", errors="replace", timeout=wait)
@@ -65,7 +67,7 @@ if op == "on":
     end = time.time() + 150
     while True:
         try:
-            urllib.request.urlopen(urllib.request.Request(url + "/v1/default/banks", headers={"Authorization": "Bearer " + key}), timeout=10).read()
+            ask(url, key)
             break
         except urllib.error.HTTPError as e:
             if e.code in (401, 403):
@@ -102,6 +104,10 @@ elif op == "test":
         save(tag(h), t)
         if not t["ready"]:
             die("记忆插件装上了，但没跑起来：再接一次会重装，还不行就先更新 Hermes")
+        try:  # 地址或密钥填错时 hermes memory status 照样显示 available：带着写进去的密钥真的连一次
+            ask(load(cfg(h)).get("api_url") or "", load(cfg(h)).get("api_key") or "")
+        except (OSError, ValueError, http.client.HTTPException):
+            die("没接上：再试一次")
 elif op == "size":
     if not mine:
         die("这个 Hermes 没接着他的记忆：先断开，再重新接")
