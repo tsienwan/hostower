@@ -186,7 +186,8 @@ func TestBotAsMain(t *testing.T) {
 	go s.RunCrewMain(ctx)
 	_, out = setMain(t, s, pick(a.Profile))
 	approveIt(t, s, botRequest(t, s, out).ID)
-	for i := 0; s.crewMainNow().Profile == "" && i < 200; i++ {
+	// 先存下新的主 Agent，再清掉“正在接”：两样都好了才算换完，不然正好在中间去看会误报。
+	for i := 0; (s.crewMainNow().Profile == "" || s.crewNextNow() != nil && s.crewNextNow().open()) && i < 500; i++ {
 		time.Sleep(10 * time.Millisecond)
 	}
 	m := s.crewMainNow()
