@@ -265,9 +265,11 @@ type linkChange struct {
 // 改了备用模型时返回原来的那一份；没带、选的就是现在这几个，都是空的。
 func (in *linkChange) apply(ctx context.Context, s *Server, was, next *agentCard) (backup *botFallback, err error) {
 	body := botBody{Name: was.Name, Duty: was.Duty, Persona: was.Persona, Face: was.Face, agentTune: was.agentTune}
-	for _, x := range []struct{ to, from *string }{{&body.Name, in.Name}, {&body.Duty, in.Duty}, {&body.Persona, in.Persona}, {&body.Face, in.Face}} {
-		if x.from != nil {
-			*x.to = *x.from
+	texts := []struct{ in, body, was, next *string }{{in.Name, &body.Name, &was.Name, &next.Name}, {in.Duty, &body.Duty, &was.Duty, &next.Duty},
+		{in.Persona, &body.Persona, &was.Persona, &next.Persona}, {in.Face, &body.Face, &was.Face, &next.Face}}
+	for _, x := range texts {
+		if x.in != nil {
+			*x.body = *x.in
 		}
 	}
 	if in.Tune != nil {
@@ -275,6 +277,11 @@ func (in *linkChange) apply(ctx context.Context, s *Server, was, next *agentCard
 	}
 	if err := body.apply(next); err != nil {
 		return nil, err
+	}
+	for _, x := range texts { // 没带的原样留着，早先存的里面有看不见的字符也不顺手去掉
+		if x.in == nil {
+			*x.next = *x.was
+		}
 	}
 	if next.agentTune != was.agentTune {
 		if err := s.checkTune(ctx, was.home(), next.agentTune); err != nil {

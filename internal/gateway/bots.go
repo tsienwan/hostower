@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/tsienwan/hostower/internal/apps"
 	"github.com/tsienwan/hostower/internal/executor"
@@ -412,9 +413,25 @@ type botBody struct {
 	Fallback *botFallback `json:"fallback"`
 }
 
+// visibleText 去掉控制字符和看不见的字符（零宽、方向控制、标签字符）：它们能让批准的人看到的和真写进去的不一样，
+// 也能让两个名字看上去一样。各种换行都写成 \n；拼表情和有些文字要用的连接符留着。
+func visibleText(s string) string {
+	return strings.Map(func(r rune) rune {
+		switch {
+		case r == '\n', r == '\t', r == '\u200c', r == '\u200d':
+			return r
+		case strings.ContainsRune("\r\v\f\u0085\u2028\u2029", r):
+			return '\n'
+		case unicode.IsControl(r) || unicode.In(r, unicode.Cf, unicode.Other_Default_Ignorable_Code_Point):
+			return -1
+		}
+		return r
+	}, strings.ReplaceAll(s, "\r\n", "\n"))
+}
+
 // apply 核对填的内容，写到卡片上。
 func (in *botBody) apply(c *agentCard) error {
-	in.Name, in.Duty, in.Persona = strings.TrimSpace(in.Name), strings.Join(strings.Fields(in.Duty), " "), strings.TrimSpace(strings.ReplaceAll(in.Persona, "\r\n", "\n"))
+	in.Name, in.Duty, in.Persona = strings.TrimSpace(visibleText(in.Name)), strings.Join(strings.Fields(visibleText(in.Duty)), " "), strings.TrimSpace(visibleText(in.Persona))
 	switch {
 	case in.Name == "" || !validCardText(in.Name, crewMaxName) || strings.ContainsAny(in.Name, "\n\t"):
 		return errors.New("名字不能为空，最长 " + strconv.Itoa(crewMaxName) + " 个字")

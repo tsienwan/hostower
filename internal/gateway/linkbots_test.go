@@ -5,7 +5,11 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"reflect"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -478,6 +482,85 @@ func TestChatLinkEditLost(t *testing.T) {
 		code, _, out := linkEditCall(t, s, tok, "PUT", fields{})
 		if again := auditCount(t, s, "agents.bot") - n; code != 200 || again != map[string]int{"denied": 0, "failed": 1}[x.state] {
 			t.Errorf("%s：说不准做过没有的，再存一次要写回去；没动过的不用：%d %s", name, code, out)
+		}
+	}
+}
+
+// 填什么都只是一段文字：引号、换行、$() 不会变成命令，写进 SOUL.md 的和卡片上的一字不差；控制字符和看不见的字符去掉，
+// 批准的人看到的就是要写进去的。
+func TestChatLinkEditText(t *testing.T) {
+	s, tok := linkEditSetup(t)
+	for in, want := range map[string]string{"晚\x1b[31m报": "晚[31m报", "晚\u202e报\u200b": "晚报", " \u3164晚报\ufeff ": "晚报", "👩\u200d💻": "👩\u200d💻", "晚\r报": "", "晚\u2028报": "", "\u200b\u3164": ""} {
+		code, b, out := linkEditCall(t, s, tok, "PUT", fields{"name": in})
+		if want == "" {
+			if code != 400 {
+				t.Errorf("名字 %q 应该 400：%d %s", in, code, out)
+			}
+			continue
+		}
+		if q := s.Kernel.List(1)[0]; code != 200 || q.Intent != "修改智能体 早报，改了：名字（"+want+"）" {
+			t.Errorf("名字 %q：%d %q", in, code, q.Intent)
+		}
+		denyIt(t, s, b.Edit.Job.Wait.ID)
+	}
+	old := newsCard(t, s) // 早先存的不顺手改
+	if old.Persona = "只说\u200b重点"; s.cardSave(*old) != nil {
+		t.Fatal("没存上")
+	}
+	_, b, _ := linkEditCall(t, s, tok, "PUT", fields{"face": "cat.sky"})
+	if q := s.Kernel.List(1)[0]; q.Intent != "修改智能体 早报，改了：头像" || !strings.Contains(q.Targets[0].Command, old.Persona) {
+		t.Errorf("没带的不能动：%s", q.Intent)
+	}
+	denyIt(t, s, b.Edit.Job.Wait.ID)
+
+	sh, err := exec.LookPath("sh")
+	if err != nil || runtime.GOOS == "windows" {
+		t.Skip("没有 sh")
+	}
+	dir := t.TempDir()
+	bin, data := filepath.Join(dir, "bin"), filepath.Join(dir, "data")
+	soul := filepath.Join(data, "profiles", "news-aa11bb", "SOUL.md")
+	for _, d := range []string{bin, filepath.Dir(soul)} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// 假的 docker 把“在容器里运行”换成直接运行，假的 hermes 什么也不做。
+	for name, body := range map[string]string{
+		"docker": `[ "$1" != inspect ] || { echo true; exit; }; shift; while :; do case "$1" in -i) shift;; -u) shift 2;; *) break;; esac; done; shift; exec "$@"`,
+		"hermes": `[ "$3" != get ] || echo '{"default":"m","provider":"p"}'`, "python3": "cat",
+	} {
+		if err := os.WriteFile(filepath.Join(bin, name), []byte("#!/bin/sh\n"+body+"\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, x := range []fields{
+		{"name": "'; touch pwned; '", "duty": "$(touch pwned) `touch pwned` '\"\\", "persona": "第一行 '\"`$(touch pwned)`\n; touch pwned #\n\\n%s%d \\ ${HOME} $1 !!\nEOF\n--yes"},
+		{"name": "-n", "duty": "", "persona": "-e \\x41 \r\n一\r二\x07\u202e三\U000e0041"},
+		{"name": "%s", "persona": strings.Repeat("'", botMaxPersona)},
+	} {
+		code, b, out := linkEditCall(t, s, tok, "PUT", x)
+		if code != 200 {
+			t.Fatalf("%v：%d %s", x, code, out)
+		}
+		q, _ := s.Kernel.Get(b.Edit.Job.Wait.ID)
+		if q.Level != risk.L1 {
+			t.Errorf("%v 判成了 %v", x, q.Level)
+		}
+		c := exec.Command(sh, "-c", strings.ReplaceAll(q.Targets[0].Command, "/opt/data", data))
+		c.Dir, c.Env = dir, append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"))
+		if out, err := c.CombinedOutput(); err != nil || string(out) != "hostower: 已保存\n" {
+			t.Fatalf("%v：%v %s", x, err, out)
+		}
+		approveIt(t, s, q.ID)
+		if got, _ := os.ReadFile(soul); string(got) != newsCard(t, s).soul()+"\n" {
+			t.Errorf("写进去的和卡片上的不一样：%q", got)
+		}
+		if _, err := os.Stat(filepath.Join(dir, "pwned")); err == nil {
+			t.Fatalf("%v 变成命令了", x)
+		}
+		if c := newsCard(t, s); c.Name == "-n" && c.Persona != "-e \\x41 \n一\n二三" {
+			t.Errorf("看不见的字符没去掉：%q", c.Persona)
 		}
 	}
 }
