@@ -181,7 +181,8 @@ func (s *Server) linkAgents(w http.ResponseWriter, r *http.Request) {
 		list = slices.DeleteFunc(list, func(g linkAgent) bool { return g.Profile != "" })
 	}
 	// newBots、names 告诉对方这个版本能不能新建智能体、能不能改会话和群的名字。
-	writeJSON(w, 200, map[string]any{"agents": list, "newBots": true, "names": true})
+	// leadSet 是指定过主 Agent 没有：指定的那个可能不在上面的名单里（没登记的、不在面板管理的主机上的）。
+	writeJSON(w, 200, map[string]any{"agents": list, "newBots": true, "names": true, "leadSet": s.crewMainNow() != nil})
 }
 
 // linkModels 返回一个助手能用的模型：只给上次读到的，不会因为来问就到主机上读。

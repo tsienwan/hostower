@@ -298,7 +298,7 @@ func TestChatLinkNewBot(t *testing.T) {
 		}
 		return b
 	}
-	if w := link(s, tok, "GET", "/chatlink/v1/agents", nil); !strings.Contains(w.Body.String(), `"newBots":true`) {
+	if w := link(s, tok, "GET", "/chatlink/v1/agents", nil); !strings.Contains(w.Body.String(), `"newBots":true`) || !strings.Contains(w.Body.String(), `"leadSet":false`) {
 		t.Fatalf("要告诉对方能新建：%s", w.Body)
 	}
 	// 网页的登录进不来；没有 Hermes 的主机、不合规的内容、想自己指定容器或编号的，都不行。
