@@ -18,6 +18,7 @@
 | 1password-cli.svg | 1Password | #145FE4 |
 | bitwarden-secrets.svg、bitwarden-cli.svg | Bitwarden | #175DDC |
 | authelia.svg | Authelia | #113155 |
+| qbittorrent.svg | qBittorrent | #2F67BA |
 
 下面六个图标取自各项目自己的仓库，按仓库的许可使用：
 

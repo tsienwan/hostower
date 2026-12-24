@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"gopkg.in/yaml.v3"
+
 	"github.com/tsienwan/hostower/internal/kernel/risk"
 )
 
@@ -558,6 +560,143 @@ func TestProwlarrParams(t *testing.T) {
 	for _, bad := range []string{"My Aleph", "a_default", "../x", "x\n    privileged: true"} {
 		if _, err := a.Values(map[string]string{"aleph": bad}); err == nil {
 			t.Errorf("实例名 %q 应该被拒绝", bad)
+		}
+	}
+}
+
+// qBittorrent：填了 Lumibox 的实例名才加入它的容器网络、挂它的下载目录，而且只挂那一个子目录（整个数据卷里有数据库和主密钥）。
+func TestQbittorrentParams(t *testing.T) {
+	a, ok := catalog(t).Get("qbittorrent")
+	if !ok {
+		t.Fatal("目录里没有 qbittorrent")
+	}
+	if a.Logo == "" {
+		t.Error("没有图标")
+	}
+	secrets := map[string]string{"password": "test"}
+	// plan 渲染一次安装，返回 compose 和命令；怎么填都应该还是 L1。
+	plan := func(params map[string]string) (string, string) {
+		t.Helper()
+		v, err := a.Values(params)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s, err := a.render(v, "bt")
+		if err != nil {
+			t.Fatal(err)
+		}
+		in, err := a.PlanInstall("bt", v, secrets, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := risk.New().Classify(in.Command); got.Level != risk.L1 {
+			t.Errorf("%v：安装应该是 L1，得到 %s：%+v", params, got.Level, got.Findings)
+		}
+		return s, in.Command
+	}
+	guide := func(params map[string]string) string {
+		t.Helper()
+		v, _ := a.Values(params)
+		g, err := a.GuideFor(Record{App: a.Name, Type: a.Type, Instance: "bt", Params: v})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.Join(g.Steps, "\n")
+	}
+
+	s, cmd := plan(nil)
+	for _, w := range []string{`"127.0.0.1:8080:8080"`, `PUID: "65532"`, `PGID: "65532"`, "QBITTORRENT_PASSWORD: ${QBITTORRENT_PASSWORD}", "- downloads:/downloads", `"PortForwardingEnabled", "false"`, "cap_drop: [AUDIT_WRITE, ", "no-new-privileges:true"} {
+		if !strings.Contains(s, w) {
+			t.Errorf("缺少 %q：\n%s", w, s)
+		}
+	}
+	// 写 cap_add 会判成 L2：每次更新都要当场验证，也不能自动更新。
+	for _, bad := range []string{"cap_add", "networks:", "external:", "subpath", "TORRENTING_PORT", "6881"} {
+		if strings.Contains(s, bad) {
+			t.Errorf("默认的 compose 里不该有 %q：\n%s", bad, s)
+		}
+	}
+	if strings.Contains(cmd, "docker version") {
+		t.Error("没连 Lumibox 时不用检查 Docker 的版本")
+	}
+	// lscr.io 的标签太多，列不到最新的；标签要能比较新旧。
+	for _, img := range a.Images() {
+		_, tag := splitImage(img)
+		if _, ok := parseSemverTag(tag); !ok || strings.HasPrefix(img, "lscr.io/") {
+			t.Errorf("镜像 %s 查不到新版本", img)
+		}
+	}
+
+	if s, _ = plan(map[string]string{"bt": "on", "bt_port": "29881"}); !strings.Contains(s, `"29881:29881/tcp"`) || !strings.Contains(s, `"29881:29881/udp"`) || !strings.Contains(s, `TORRENTING_PORT: "29881"`) {
+		t.Errorf("没有开放 BT 传入端口：\n%s", s)
+	}
+	if g := guide(map[string]string{"bt": "on", "bt_port": "29881"}); !strings.Contains(g, "放行 29881 端口") {
+		t.Errorf("上手指南没有写明要放行的端口：%s", g)
+	}
+
+	linked := map[string]string{"lumibox": "my-lumibox"}
+	s, cmd = plan(linked)
+	var doc struct {
+		Services map[string]struct {
+			Networks []string
+			Volumes  []any
+		}
+		Volumes, Networks map[string]struct {
+			Name     string
+			External bool
+		}
+	}
+	if err := yaml.Unmarshal([]byte(s), &doc); err != nil {
+		t.Fatal(err)
+	}
+	if v := doc.Volumes["lumibox"]; v.Name != "my-lumibox_data" || !v.External {
+		t.Errorf("数据卷不对：%+v", doc.Volumes)
+	}
+	if n := doc.Networks["lumibox"]; n.Name != "my-lumibox_default" || !n.External || strings.Join(doc.Services["qbittorrent"].Networks, " ") != "default lumibox" {
+		t.Errorf("没有加入 Lumibox 的容器网络：\n%s", s)
+	}
+	mounts := 0
+	for _, v := range doc.Services["qbittorrent"].Volumes {
+		if x, ok := v.(string); ok && strings.HasPrefix(x, "lumibox") {
+			t.Errorf("把 Lumibox 的整个数据卷挂进去了：%s", x)
+		}
+		if x, ok := v.(map[string]any); ok && x["source"] == "lumibox" {
+			mounts++
+			if o, _ := x["volume"].(map[string]any); o["subpath"] != "offline" || x["target"] != "/data/offline" {
+				t.Errorf("只能挂 offline 这一个子目录，两边路径要一样：%v", x)
+			}
+		}
+	}
+	if mounts != 1 {
+		t.Errorf("Lumibox 的下载目录应该挂一次，得到 %d 次", mounts)
+	}
+	if g := guide(linked); !strings.Contains(g, "`http://bt:8080`") {
+		t.Errorf("上手指南没有写明给 Lumibox 填的地址：%s", g)
+	}
+	for _, bad := range []string{"My Lumibox", "a_data", "../x", "x\n    privileged: true"} {
+		if _, err := a.Values(map[string]string{"lumibox": bad}); err == nil {
+			t.Errorf("实例名 %q 应该被拒绝", bad)
+		}
+	}
+
+	// 旧版 Docker 会悄悄挂上整个数据卷：安装、改设置、更新都要先查版本，再写文件和启动。
+	v, _ := a.Values(linked)
+	rec := Record{App: a.Name, Version: a.Version, Type: a.Type, Instance: "bt", Params: v, Envs: []string{"QBITTORRENT_PASSWORD"}}
+	cfg, err := a.PlanConfigure(rec, linked, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	upd, err := a.PlanUpdate(rec, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, c := range map[string]string{"安装": cmd, "改设置": cfg.Command, "更新": upd.Command} {
+		guard, write := strings.Index(c, "docker version --format"), strings.Index(c, "umask 077")
+		if guard < 0 || write < 0 || guard > write {
+			t.Errorf("%s之前没有先检查 Docker 的版本：%s", name, c)
+		}
+		if got := risk.New().Classify(c); got.Level != risk.L1 {
+			t.Errorf("%s应该是 L1，得到 %s：%+v", name, got.Level, got.Findings)
 		}
 	}
 }

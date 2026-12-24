@@ -1,0 +1,151 @@
+apiVersion: hostower/v1
+kind: App
+name: qbittorrent
+version: 5.3.1-1
+title: qBittorrent
+category: 存储
+icon: box
+summary: BT 下载工具：下种子和磁力链接，自带网页；能接到同一台主机上的 Lumibox，下完自动传进网盘。
+description: 用 LinuxServer 的镜像，容器先以 root 启动整理好数据卷的权限，再降到普通用户（uid 65532，和 Lumibox 一样）运行，只留下启动要用的几项内核能力。设置和任务保存在名为 data 的 Docker 卷里，下载的文件在名为 downloads 的卷里（卸载并删除数据时一起删）。有些主机商禁止 BT 下载，装之前先看一下条款。
+homepage: https://www.qbittorrent.org # hygiene:allow 项目主页
+type: compose
+params:
+  - name: bind
+    title: 监听地址
+    type: bind
+    default: 127.0.0.1
+    hint: 127.0.0.1 只能在主机本机访问（配合反向代理或 SSH 隧道）；0.0.0.0 对外开放。登录以后能让它在容器里运行程序，建议只在本机监听，对外用反向代理加 HTTPS。
+  - name: port
+    title: 端口
+    type: port
+    default: "8080"
+  - name: password
+    title: 网页端登录密码
+    type: secret
+    env: QBITTORRENT_PASSWORD
+    hint: 用户名固定是 admin。每次启动都按这里选的重新设一遍：要改密码，在“修改设置”里换一个应用密钥；在 qBittorrent 自己的页面里改的，重启后会换回来。
+  - name: lumibox
+    title: 要连接的 Lumibox 实例名
+    type: string
+    optional: true
+    pattern: "[a-z0-9][a-z0-9-]{0,30}"
+    hint: 可选。Lumibox 装在同一台主机上时，填它在“已安装”里的实例名（一般是 lumibox），qBittorrent 会加入它的容器网络，和它共用离线下载的目录；只共用这一个目录，看不到 Lumibox 的数据库和密钥。那个实例要已经装好、启动过。要 Docker 26、Docker Compose 2.26 以上，旧版本不会安装。
+  - name: bt
+    title: 开放 BT 传入端口
+    type: enum
+    options: ["off", "on"]
+    default: "off"
+    hint: 不开也能下载。开了以后别的下载者能主动连进来，通常下得更快，冷门的资源也更容易下到；还要在云服务商的防火墙（安全组）里放行下面这个端口的 TCP 和 UDP。
+  - name: bt_port
+    title: BT 传入端口
+    type: port
+    when: bt=on
+    default: "6881"
+    hint: 对外开放，TCP 和 UDP 都用它，不受上面的监听地址限制。
+compose: |
+  services:
+    qbittorrent:
+      # 用 Docker Hub 上的地址：LinuxServer 自己的仓库地址标签太多，列不到最新的，查不出新版本。
+      image: linuxserver/qbittorrent:5.3.1
+      restart: unless-stopped
+      ports:
+        - "{{ .bind }}:{{ .port }}:8080"
+        {{- if eq .bt "on" }}
+        - "{{ .bt_port }}:{{ .bt_port }}/tcp"
+        - "{{ .bt_port }}:{{ .bt_port }}/udp"
+        {{- end }}
+      environment:
+        # 和 Lumibox 用同一个用户，下载目录里的文件两边都能读写、删除。
+        PUID: "65532"
+        PGID: "65532"
+        QBITTORRENT_PASSWORD: ${QBITTORRENT_PASSWORD}
+        {{- if eq .bt "on" }}
+        TORRENTING_PORT: "{{ .bt_port }}"
+        {{- end }}
+      # qBittorrent 的设置里存的是密码的摘要：启动前按环境变量里的密码算好写进去，再交给镜像自己的启动程序。
+      # 密码用完就从环境变量里去掉，qBittorrent 和它运行的搜索插件都拿不到。算不出来就不启动。
+      entrypoint: ["python3", "-I", "-c"]
+      command:
+        - |
+          import base64, hashlib, os, sys
+          conf = "/config/qBittorrent/qBittorrent.conf"
+          pw = os.environb.pop(b"QBITTORRENT_PASSWORD", b"")
+          if not pw:
+              sys.exit("hostower: 没有设置网页端登录密码，不启动")
+          first = not os.path.exists(conf)
+          with open("/defaults/qBittorrent.conf" if first else conf, encoding="utf-8", errors="surrogateescape") as f:
+              lines = f.read().split("\n")
+          def put(section, key, value):
+              if section not in lines:
+                  lines.append(section)
+              i = lines.index(section) + 1
+              while i < len(lines) and not lines[i].startswith("["):
+                  if lines[i].startswith(key + "="):
+                      del lines[i]
+                  else:
+                      i += 1
+              lines.insert(lines.index(section) + 1, key + "=" + value)
+          salt = os.urandom(16)
+          digest = hashlib.pbkdf2_hmac("sha512", pw, salt, 100000)
+          b64 = lambda b: base64.b64encode(b).decode()
+          put("[WebUI]", "Password_PBKDF2", '"@ByteArray(' + b64(salt) + ":" + b64(digest) + ')"')
+          put("[WebUI]", "Username", "admin")
+          if first:
+              # 不去改路由器的端口映射（UPnP）。以后在它自己的页面里改了，照改的来。
+              put("[Network]", "PortForwardingEnabled", "false")
+          os.makedirs(os.path.dirname(conf), exist_ok=True)
+          with open(conf + ".hostower", "w", encoding="utf-8", errors="surrogateescape") as f:
+              f.write("\n".join(lines))
+          os.replace(conf + ".hostower", conf)
+          os.execv("/init", ["/init"])
+      volumes:
+        - data:/config
+        - downloads:/downloads
+        {{- if .lumibox }}
+        # 只挂 Lumibox 数据卷里的下载目录：整个卷里还有它的数据库和主密钥。两边的路径一样，Lumibox 里不用另外填。
+        - type: volume
+          source: lumibox
+          target: /data/offline
+          volume:
+            subpath: offline
+        {{- end }}
+      {{- if .lumibox }}
+      networks: [default, lumibox]
+      {{- end }}
+      # 只留下启动时整理数据卷权限、切换到普通用户，和停止时发信号要用的能力，默认带的其余几项都去掉
+      cap_drop: [AUDIT_WRITE, FSETID, MKNOD, NET_BIND_SERVICE, NET_RAW, SETFCAP, SETPCAP, SYS_CHROOT]
+      security_opt: ["no-new-privileges:true"]
+      healthcheck:
+        test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8080/"]
+        interval: 30s
+        timeout: 5s
+        start_period: 60s
+        retries: 3
+  volumes:
+    data: {}
+    downloads: {}
+    {{- if .lumibox }}
+    lumibox:
+      name: {{ .lumibox }}_data
+      external: true
+    {{- end }}
+  {{- if .lumibox }}
+  networks:
+    lumibox:
+      name: {{ .lumibox }}_default
+      external: true
+  {{- end }}
+guide:
+  open:
+    - title: 网页端
+      panel: true
+      port: "{{ .port }}"
+      bind: "{{ .bind }}"
+  account: 用户名 `admin`，密码是安装时选的“网页端登录密码”。
+  steps:
+    - "{{ if .lumibox }}在 Lumibox 的“设置 → 离线下载”里启用 qBittorrent：Web UI 地址填 `http://{{ .instance }}:8080`，用户名填 `admin`，密码填安装时选的“网页端登录密码”。之后在 Lumibox 里添加种子或磁力链接，下完会自动传进网盘，这边的任务和文件跟着删掉。{{ else }}要给同一台主机上的 Lumibox 用：在“修改设置”里填上 Lumibox 的实例名，提交后再打开这份指南，会写明在 Lumibox 里填什么地址。{{ end }}"
+    - "{{ if .lumibox }}文件先下到这台主机的硬盘，再传进网盘：硬盘要留够空间，至少放得下同时在下的文件。{{ else }}下载的文件在数据卷 `{{ .instance }}_downloads` 里，占这台主机的硬盘，要留够空间。{{ end }}"
+    - 有些主机商禁止 BT 下载，违反了可能会停机：下载之前先看一下它的条款。
+    - "{{ if eq .bt \"on\" }}在云服务商的防火墙（安全组）里放行 {{ .bt_port }} 端口的 TCP 和 UDP，别的下载者才能连进来。{{ else }}觉得下得慢时，在“修改设置”里把“开放 BT 传入端口”选成 on，并在云服务商的防火墙（安全组）里放行那个端口的 TCP 和 UDP。{{ end }}"
+    - 要改登录密码，在 Hostower 的“修改设置”里换一个应用密钥；在 qBittorrent 自己的页面里改的，重启后会换回来。
+notes: 装好以后怎么登录、怎么接到 Lumibox，在“上手指南”里。文件先下到这台主机的硬盘，要留够空间。
