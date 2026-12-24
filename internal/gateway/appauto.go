@@ -326,12 +326,16 @@ func (s *Server) autoUpdateCheck(ctx context.Context) (int, error) {
 	var order []string
 	var failed []string
 	aa := s.appAuto
+	inUse := memoryHosts(s.Kernel.List(0))
 	for start := 0; start < len(hosts); start += maxAppTargets {
 		end := min(start+maxAppTargets, len(hosts))
 		for _, ha := range s.installedOn(ctx, appAutoActor, hosts[start:end]) {
 			if ha.Error != "" {
 				failed = append(failed, ha.Host)
 				continue
+			}
+			if inUse[ha.Host] {
+				continue // “记忆”正在改这台主机上的应用：下一轮再看
 			}
 			for _, x := range ha.Installed {
 				key, ok := autoKey(ha.Host, x)

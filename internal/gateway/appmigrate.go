@@ -245,6 +245,12 @@ func (s *Server) planMigrate(ctx context.Context, a kernel.Actor, in appMigrateB
 	}
 	m := &apps.Migration{Rec: inst.Record, Compose: src.Compose, Images: src.Images, SrcAddr: addr, SrcPort: port, SrcUser: src.User,
 		SrcHostKey: src.HostKey, TargetIP: tg.From, To: in.To}
+	if app, ok := s.apps.Get(inst.App); ok && app.Memory {
+		if m.Memory, err = apps.ParseMemory(inst.Record); err != nil {
+			return nil, nil, errors.New(in.Instance + " 的“记忆”名单读不出来，先不要迁移：看看 " + in.From + " 上这个应用目录里的 config.json")
+		}
+		m.Rec.Config = nil
+	}
 	seen := map[string]bool{}
 	for _, key := range chosen {
 		it, ok := avail[key]

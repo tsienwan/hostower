@@ -178,6 +178,9 @@ func (s *Sim) appCommand(h inventory.Host, sh *simHost, cmd string) (lines []str
 				return []string{"mkdir: cannot create directory '/home/deploy/.hostower/apps/" + m[1] + "': File exists"}, 1, true
 			}
 			apps[rec.Instance] = &simApp{record: m0(simRecordRe.FindStringSubmatch(cmd)), services: svcs, images: imgs, stopped: true, migrating: true, noData: noData}
+			if m := simMigConfigRe.FindStringSubmatch(cmd); m != nil {
+				apps[rec.Instance].config = strings.ReplaceAll(m[1], `'\''`, "'")
+			}
 			for _, img := range imgs {
 				lines = append(lines, "Status: Downloaded newer image for "+img)
 			}

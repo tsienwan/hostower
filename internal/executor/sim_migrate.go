@@ -23,6 +23,7 @@ var (
 	simMigCleanRe   = regexp.MustCompile(`rm -f ~/\.hostower/apps/([a-z0-9-]+)/\.migrating$`)
 	simMigPullRe    = regexp.MustCompile(`^ssh -F /dev/null -i .* data \| docker run`)
 	simMigQuietRe   = regexp.MustCompile(`^(IFS= read -r k; |(?:\{ )?sed -i '/ hostower-(?:migrate|backup-copy)-|\[ "\$\(ssh -F /dev/null |rm -rf ~/\.hostower/(?:migrate|backup-copy)/)`)
+	simMigConfigRe  = regexp.MustCompile(`printf '%s\\n' '((?:[^']|'\\'')*)' > config\.json && `)
 	simMigPrepareRe = regexp.MustCompile(`mkdir ~/\.hostower/apps/([a-z0-9-]+) && cd `)
 )
 

@@ -555,7 +555,9 @@ func SameArch(a, b string) bool {
 type Migration struct {
 	Rec     Record
 	Compose string
-	Images  []MigrateImage
+	// Memory 是长期记忆的名单（记在 config.json 里，不在 app.json 里），跟着迁到新主机；别的应用为 nil。
+	Memory *Memory
+	Images []MigrateImage
 	// Volumes、Paths 是选中要迁移的数据卷和应用目录里的条目；都为空表示只迁配置、不搬数据。
 	Volumes []string
 	Paths   []string
@@ -660,6 +662,9 @@ func (m *Migration) Steps() ([]MigrateStep, error) {
 		prep.WriteString("cat > .env && ")
 	}
 	prep.WriteString("printf '%s\\n' " + snippet.Quote(recordJSON(m.Rec)) + " > app.json && ")
+	if m.Memory != nil && m.Memory.Rev != "" {
+		prep.WriteString("printf '%s\\n' " + snippet.Quote(m.Memory.configJSON(inst)) + " > config.json && ")
+	}
 	prep.WriteString("cat > compose.yaml <<'" + heredocTag + "' && ")
 	for _, img := range m.Images {
 		prep.WriteString("docker pull " + img.Pull + " && docker tag " + img.Pull + " " + img.Ref + " && ")

@@ -289,6 +289,19 @@ func touchesApp(r *kernel.Request, host, inst string) bool {
 	return false
 }
 
+// memoryHosts 是有“记忆”的请求没做完的主机：它会依次重启几台主机上的应用，这期间不自动更新。
+func memoryHosts(reqs []*kernel.Request) map[string]bool {
+	out := map[string]bool{}
+	for _, r := range reqs {
+		if memoryPending(r) && strings.HasPrefix(r.Snippet, memorySource) {
+			for _, t := range r.Targets {
+				out[t.Host] = true
+			}
+		}
+	}
+	return out
+}
+
 // appMemory 是“记忆”页的数据。带 hermes=1 时另外列出能选来接的 Hermes（要查每台主机，打开“接上 Hermes”时才查）。
 func (s *Server) appMemory(w http.ResponseWriter, r *http.Request) {
 	if !ownerOnly(w, r) {

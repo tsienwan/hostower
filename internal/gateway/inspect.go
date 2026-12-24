@@ -77,7 +77,7 @@ type ctrDetail struct {
 }
 
 var (
-	secretKeyRe = regexp.MustCompile(`(?i)(pass|secret|token|key|credential|auth|dsn|private|cookie|session)`)
+	secretKeyRe = regexp.MustCompile(`(?i)(pass|secret|token|key|credential|auth|dsn|private|cookie|session|tenant_users)`)
 	urlCredRe   = regexp.MustCompile(`(://[^:/@\s]*):[^@\s]+@`)
 )
 

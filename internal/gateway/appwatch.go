@@ -85,6 +85,9 @@ func appsBusy(reqs []*kernel.Request) busyMap {
 		if _, rest, ok := strings.Cut(r.Snippet, ":"); ok && strings.HasPrefix(r.Snippet, "app") {
 			name, _, _ = strings.Cut(rest, "@")
 		}
+		if strings.HasPrefix(r.Snippet, memorySource) {
+			name = "" // 会重启接着的几个 Hermes，不只标记里的那一个：按整台主机算
+		}
 		for _, t := range r.Targets {
 			if name != "" {
 				out[t.Host+"/"+name] = true

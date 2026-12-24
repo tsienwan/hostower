@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http/httptest"
 	"regexp"
 	"slices"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	"github.com/tsienwan/hostower/internal/kernel"
 	"github.com/tsienwan/hostower/internal/kernel/risk"
 	"github.com/tsienwan/hostower/internal/netcfg"
+	"github.com/tsienwan/hostower/internal/secrets"
 )
 
 // 加人、接上、改每轮带多少、换密钥、断开、移除、加回来、清空，从头走一遍。
@@ -325,5 +327,82 @@ func TestMemoryAcrossHosts(t *testing.T) {
 	ms.hosts["web-2"] = hostApps{Host: "web-2", Error: "连不上"}
 	if st := ms.linkState(ms.list.Links[1]); st != linkOffline {
 		t.Fatalf("应是连不上：%s", st)
+	}
+}
+
+// 名单跟着应用迁移走；“已安装”里看不到名单，凭据列表里看不到密钥；做着的时候两台主机上的应用都算忙。
+func TestMemoryElsewhere(t *testing.T) {
+	s := memorySetup(t, "mem")
+	ctx := context.Background()
+	memoryDo(t, s, mbody("add", "name", "甲's"), kernel.StateDone)
+	a := memoryGet(t, s, "mem", "").People[0].ID
+	memoryDo(t, s, mbody("connect", "person", a, "link", hermesAt("web-1", "hermes-a"), "size", 1000), kernel.StateDone)
+
+	w := httptest.NewRecorder()
+	s.appInstalled(w, asOwner(httptest.NewRequest("GET", "/api/v1/apps/installed?hosts=web-1", nil)))
+	if w.Code != 200 || strings.Contains(w.Body.String(), "甲") || strings.Contains(w.Body.String(), "memory/") {
+		t.Fatalf("“已安装”里不该有名单：%d %s", w.Code, w.Body)
+	}
+	w = httptest.NewRecorder()
+	s.listSecrets(w, asOwner(httptest.NewRequest("GET", "/api/v1/secrets", nil)))
+	if w.Code != 200 || strings.Contains(w.Body.String(), "memory/") {
+		t.Fatalf("凭据列表里不该有记忆密钥：%s", w.Body)
+	}
+	if !secrets.Reserved("memory/x") {
+		t.Fatal("memory/ 开头的凭据名是系统自己用的")
+	}
+	if e := maskEnv("HINDSIGHT_API_TENANT_USERS=甲:abc"); !e.Masked {
+		t.Fatal("每个人的密钥应遮住")
+	}
+
+	pw := memoryPost(s, memorySession("owner", true), mbody("disconnect", "person", a, "link", hermesAt("web-1", "hermes-a")))
+	var out struct{ Request *kernel.Request }
+	json.Unmarshal(pw.Body.Bytes(), &out)
+	reqs := s.Kernel.List(0)
+	if !appsBusy(reqs).has("web-1", "hermes-a") || !memoryHosts(reqs)["web-1"] || memoryHosts(reqs)["web-2"] {
+		t.Fatal("做着的时候应算忙")
+	}
+	if _, err := s.Kernel.Deny(ctx, out.Request.ID, testOwner, "测试"); err != nil {
+		t.Fatal(err)
+	}
+	if len(memoryHosts(s.Kernel.List(0))) != 0 {
+		t.Fatal("做完就不算忙了")
+	}
+
+	for _, n := range []string{"llm", "db"} {
+		if err := s.Secrets.Put("app/"+n, []byte("x")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, spec, err := s.planMigrate(ctx, testOwner, appMigrateBody{From: "web-1", Instance: "mem", To: "web-2", Mode: "submit", Ack: true,
+		Items: []string{"volume:mem_data"}, Secrets: map[string]string{"llm_key": "llm", "db_password": "db"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, st := range spec.Steps {
+		if strings.Contains(st.Command, "app.json") && regexp.MustCompile(`"config":\{[^\n]*app\.json`).MatchString(strings.SplitN(st.Command, "config.json", 2)[0]) {
+			t.Fatal("名单不该写进 app.json")
+		}
+	}
+	req, err := s.Kernel.SubmitPlan(ctx, testOwner, *spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Kernel.Approve(ctx, req.ID, testOwner, kernel.Proof{Digest: req.Digest, Reauthed: true, Typed: req.Confirm}); err != nil {
+		t.Fatal(err)
+	}
+	waitState(t, s, req.ID, kernel.StateDone)
+	r := httptest.NewRequest("GET", "/api/v1/apps/memory?host=web-2&instance=mem", nil)
+	w = httptest.NewRecorder()
+	s.appMemory(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, memorySession("owner", true))))
+	var v memoryView
+	if json.Unmarshal(w.Body.Bytes(), &v); w.Code != 200 || len(v.People) != 1 || v.People[0].Name != "甲's" || v.People[0].Links[0].State != "moved" {
+		t.Fatalf("迁到新主机以后名单应还在、Hermes 要重新接上：%d %s", w.Code, w.Body)
+	}
+	r = httptest.NewRequest("GET", "/api/v1/apps/memory?host=web-1&instance=mem", nil)
+	w = httptest.NewRecorder()
+	s.appMemory(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, memorySession("owner", true))))
+	if w.Code == 200 {
+		t.Fatal("旧主机上的那个不该再能管")
 	}
 }

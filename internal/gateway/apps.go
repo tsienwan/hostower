@@ -191,7 +191,16 @@ func (s *Server) appInstalled(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "一次最多查询 "+strconv.Itoa(maxAppTargets)+" 台主机")
 		return
 	}
-	writeJSON(w, 200, map[string]any{"hosts": s.installedOn(r.Context(), actor(sessionOf(r)), hosts)})
+	list := s.installedOn(r.Context(), actor(sessionOf(r)), hosts)
+	for _, ha := range list {
+		for i := range ha.Installed {
+			// “记忆”的名单里有人名和密钥的引用：只经 appMemory 给所有者看。
+			if app, ok := s.apps.Get(ha.Installed[i].App); ok && app.Memory {
+				ha.Installed[i].Config = nil
+			}
+		}
+	}
+	writeJSON(w, 200, map[string]any{"hosts": list})
 }
 
 // appReveal 读一个实例的初始账号：清单里写好的一条只读命令（比如从容器日志里找第一次启动时生成的密码）。
