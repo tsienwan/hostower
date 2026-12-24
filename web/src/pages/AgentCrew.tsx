@@ -69,7 +69,7 @@ export const tokenNameOf = (host: string, instance: string) => (host + "." + ins
 
 export const readOnlyRole = (r?: CrewRole) => r === "review" || r === "qa";
 
-export function CrewTeam({ crews, checking, info, setInfo }: { crews: Record<string, HostCrew>; checking: boolean; info: CrewInfo | null; setInfo: (r: CrewInfo) => void }) {
+export function CrewTeam({ crews, checking, info, lost, setInfo }: { crews: Record<string, HostCrew>; checking: boolean; info: CrewInfo | null; lost: boolean; setInfo: (r: CrewInfo) => void }) {
   const t = useT();
   const owner = useStore((s) => s.boot?.user?.role === "owner");
   const [editing, setEditing] = useState<Slot | null>(null);
@@ -87,7 +87,7 @@ export function CrewTeam({ crews, checking, info, setInfo }: { crews: Record<str
   useEffect(() => { if (whole) remember("crew:whole", true); }, [whole]);
   const listed = whole || !!cached("crew:whole"); // 各台主机都查过一遍了，能列“还没登记的助手”
 
-  if (!info) return null;
+  if (!info) return <div className="card"><div className="empty">{lost ? t("读取失败") : t("加载中…")}</div></div>;
   const bots = info.bots;
   const cards = slots.filter((s) => s.card);
   const lead = leadSlot(slots, info.main);

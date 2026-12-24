@@ -427,7 +427,7 @@ export function AgentsPage() {
             {view === "map" ? <>
               <p className="lede">{t("实时显示塔台在给哪台主机下发什么、哪个助手正在思考、助手经由哪台网关调用模型。")}</p>
               <CrewFlow crews={holding ? {} : crews} unsure={(installed === null && !missed) || holding ? hosts.map((h) => h.name) : firstSeen} />
-            </> : <CrewTeam crews={crews} checking={checking} info={crewInfo} setInfo={setCrewInfo} />}
+            </> : <CrewTeam crews={crews} checking={checking} info={crewInfo} lost={lost} setInfo={setCrewInfo} />}
           </div>
         </div>
       )}
