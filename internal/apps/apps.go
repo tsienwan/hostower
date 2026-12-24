@@ -184,11 +184,13 @@ func (a *App) Bins() []string {
 
 // Param 是安装时要填的一项。
 type Param struct {
-	Name    string   `yaml:"name" json:"name"`
-	Title   string   `yaml:"title" json:"title"`
-	Type    string   `yaml:"type" json:"type"` // port | string | enum | secret | bind
-	Default string   `yaml:"default" json:"default,omitempty"`
-	Pattern string   `yaml:"pattern" json:"-"`
+	Name    string `yaml:"name" json:"name"`
+	Title   string `yaml:"title" json:"title"`
+	Type    string `yaml:"type" json:"type"` // port | string | enum | secret | bind
+	Default string `yaml:"default" json:"default,omitempty"`
+	Pattern string `yaml:"pattern" json:"-"`
+	// Except 只用于 port：容器里已经有别的东西在用、不能再填的端口。
+	Except  []string `yaml:"except" json:"-"`
 	Options []string `yaml:"options" json:"options,omitempty"`
 	Hint    string   `yaml:"hint" json:"hint,omitempty"`
 	// Optional 用于 string 和 secret：可以不填。string 不填时值是空的（不按 pattern 校验）；
@@ -361,7 +363,7 @@ func Parse(data []byte) (*App, error) {
 		}
 		switch p.Type {
 		case "port":
-			if p.Default != "" && !validPort(p.Default) {
+			if p.Default != "" && !validPort(p.Default) || contains(p.Except, p.Default) {
 				return nil, fmt.Errorf("参数 %s 的默认端口不合法", p.Name)
 			}
 		case "bind":
@@ -598,6 +600,9 @@ func (a *App) Values(in map[string]string) (map[string]string, error) {
 		case "port":
 			if !validPort(v) {
 				return nil, fmt.Errorf("%s：端口要在 1 到 65535 之间", p.Title)
+			}
+			if contains(p.Except, v) {
+				return nil, fmt.Errorf("%s：不能用 %s，这个应用自己在用，换一个端口", p.Title, v)
 			}
 		case "enum":
 			if !contains(p.Options, v) {

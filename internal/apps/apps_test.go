@@ -636,6 +636,11 @@ func TestQbittorrentParams(t *testing.T) {
 		t.Errorf("上手指南没有写明要放行的端口：%s", g)
 	}
 
+	// 容器里的 8080 是网页端：BT 端口也填 8080 的话，两个抢同一个端口，网页端还会被发布到所有网卡上。
+	if _, err := a.Values(map[string]string{"bt": "on", "bt_port": "8080"}); err == nil {
+		t.Error("BT 传入端口不能填 8080")
+	}
+
 	linked := map[string]string{"lumibox": "my-lumibox"}
 	s, cmd = plan(linked)
 	var doc struct {

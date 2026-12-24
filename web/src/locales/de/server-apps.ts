@@ -98,6 +98,7 @@ const dict: Record<string, string> = {
   "{a}：目录里没有这个应用，不能更新": "{a}: App nicht im Katalog, Aktualisierung nicht möglich",
   "{a}：{b!}": "{a}: {b!}",
   "{a}：端口要在 1 到 65535 之间": "{a}: Der Port muss zwischen 1 und 65535 liegen",
+  "{a}：不能用 {b}，这个应用自己在用，换一个端口": "{a}: {b} geht nicht, diese App nutzt den Port selbst; wählen Sie einen anderen",
   "{a}：不是可选的值": "{a}: kein zulässiger Wert",
   "{a}：格式不对": "{a}: ungültiges Format",
   "{a!}：要先填对外地址": "{a!}: Füllen Sie zuerst die öffentliche Adresse aus",

@@ -41,6 +41,7 @@ params:
     type: port
     when: bt=on
     default: "6881"
+    except: ["8080"] # 容器里的网页端占着；填了它，网页端就会被发布到所有网卡上
     hint: 对外开放，TCP 和 UDP 都用它，不受上面的监听地址限制。
 compose: |
   services:
