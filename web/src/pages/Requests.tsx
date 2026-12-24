@@ -30,7 +30,7 @@ function RequestTable({ rows, back }: { rows: Req[]; back?: boolean }) {
   const nav = useNavigate();
   return (
     <div className="table-wrap">
-      <table className="table req-table">
+      <table className={"table req-table" + (back ? " full" : "")}>
         <thead>
           <tr><th style={{ width: 64 }}>{t("等级")}</th><th>{t("操作@@请求")}</th><th style={{ width: "16%" }}>{t("目标")}</th><th className="hide-sm" style={{ width: "13%" }}>{t("发起人")}</th><th className="req-state">{t("状态")}</th><th style={{ width: 112 }}>{t("时间")}</th></tr>
         </thead>

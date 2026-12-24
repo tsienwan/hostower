@@ -341,6 +341,14 @@
 .req-table .req-state { width: 172px; }
 @media (min-width: 761px) { .req-table { table-layout: fixed; } .req-table td.req-action { max-width: 0; } }
 @media (max-width: 760px) { .req-table td.req-action { max-width: 200px; } }
+/* 审批页要看着它决定批不批：说明折行写全，太长的才收住。手机上只留等级、操作和目标，状态都一样，时间点进去看。 */
+.req-table.full .ellipsis { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 8; white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .req-table.full { table-layout: fixed; }
+  .req-table.full td.req-action { max-width: none; }
+  .req-table.full th:nth-child(3) { width: 30% !important; }
+  .req-table.full :is(th, td):nth-child(n + 5) { display: none; }
+}
 
 /* 助手的档位：每个助手一行，后面一排小按钮。单独设过的字深、有描边，跟随来的是灰的。 */
 .tier-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
