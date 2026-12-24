@@ -370,6 +370,8 @@ button.step-head:hover .step-title { color: var(--text); }
 .chat-opt i { font-size: 12px; }
 .chat-opt.need, .chat-opt.need svg { color: var(--warn); }
 .tune-pop { position: fixed; z-index: 40; display: flex; flex-direction: column; overflow: auto; border-radius: 18px; background: var(--glass-pop); -webkit-backdrop-filter: blur(10px) saturate(1.6); backdrop-filter: blur(10px) saturate(1.6); box-shadow: var(--glass-rim), var(--shadow); animation: tune-in 0.14s ease-out; }
+.tune-pop.over { z-index: 60; } /* 按钮可能在弹窗里 */
+.tune-pop.over .tune-list { max-height: 430px; }
 @keyframes tune-in { from { opacity: 0; transform: translateY(4px); } }
 .tune-sec { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: none; padding: 12px 14px 14px; }
 .tune-sec + .tune-sec { border-top: 1px solid var(--line); }
@@ -410,7 +412,9 @@ button.step-head:hover .step-title { color: var(--text); }
 .tune-row small { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; line-height: 1.5; color: var(--text-3); }
 .tune-row i { flex: 0 1 auto; max-width: 60%; font-style: normal; font-size: 12px; text-align: right; color: var(--text-3); overflow-wrap: anywhere; }
 .tune-row > .id + i { flex: none; white-space: nowrap; }
-.tune-row:hover { background: var(--hover); }
+.tune-row:hover:not(:disabled) { background: var(--hover); }
+.tune-row:disabled { cursor: default; }
+.tune-row:disabled > .id { opacity: 0.5; }
 .tune-row.on { background: var(--accent-soft); font-weight: 600; }
 .tune-row.on i { font-weight: 400; color: var(--text-2); }
 .tune-row .tune-tick { flex: none; color: var(--accent); visibility: hidden; }
@@ -422,6 +426,8 @@ button.step-head:hover .step-title { color: var(--text); }
 .tune-note.bad svg { color: var(--warn); }
 .tune-note a { flex: none; color: var(--accent); }
 .tune-note .btn { flex: none; align-self: center; }
+.field > .tune-note { align-items: center; }
+.field > .tune-note svg { margin-top: 0; }
 .chat-lock { display: inline-flex; align-items: center; gap: 5px; min-height: 34px; padding: 0 10px; font-size: 13px; color: var(--text-3); }
 .chat-send { display: grid; place-items: center; flex: none; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: var(--text); color: var(--bg); cursor: pointer; transition: background-color 0.2s, color 0.2s, opacity 0.2s, transform 0.15s; }
 .chat-send svg { width: 18px; height: 18px; }

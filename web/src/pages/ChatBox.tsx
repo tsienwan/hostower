@@ -52,7 +52,7 @@ const join = (...parts: string[]) => parts.filter((x) => x.trim()).join("\n");
 function OptPicker({ choice, locked, write, setWrite, dir }: { choice: boolean; locked: boolean; write: boolean; setWrite: (v: boolean) => void; dir?: Dir }) {
   const t = useT();
   const [open, setOpen] = useState(false);
-  const { btn, pop } = usePopUp(open, () => setOpen(false), "left");
+  const { btn, pop } = usePopUp(open, () => setOpen(false), { side: "left" });
   const path = useRef<HTMLInputElement>(null);
   useEffect(() => { if (open && dir?.need && matchMedia("(pointer: fine)").matches) path.current?.focus(); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const [Icon, label] = dir?.need ? [FolderOpen, t("填工作目录")] : write ? [Pencil, t("可改文件")] : choice || locked ? [Lock, t("只读")] : [FolderOpen, t("工作目录")];
