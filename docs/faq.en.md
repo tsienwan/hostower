@@ -174,7 +174,16 @@ hostower hostkey forget web-1
 
 ### After deleting a host, can I give its name to another machine?
 
-Yes. When you delete a host from its detail page, everything recorded under its name is cleared too: the pinned SSH host key, SSH short-lived certificate state, approval mode, traffic quota and statistics, alert records, app panel addresses, metrics history and speed test results. A new machine connected under the same name starts fresh: it is not rejected for a mismatched host key and does not inherit the old machine's settings. Request history and the audit log are kept (the audit log is append-only), so the old machine's entries still carry the name. A host that scheduled tasks still target cannot be deleted; change or delete those tasks first so they don't move to the new machine.
+Yes. When you delete a host from its detail page, everything recorded under its name is cleared too: the pinned SSH host key, SSH short-lived certificate state, approval mode, traffic quota and statistics, the alias, alert records, app panel addresses, metrics history and speed test results. A new machine connected under the same name starts fresh: it is not rejected for a mismatched host key and does not inherit the old machine's settings. Request history and the audit log are kept (the audit log is append-only), so the old machine's entries still carry the name. A host that scheduled tasks still target cannot be deleted; change or delete those tasks first so they don't move to the new machine.
+
+### How do I give a host a display name?
+
+Next to the title on the host's detail page there is an "Alias" button. Enter one (up to 32 characters) and save; it takes effect right away. Change or remove it in the same place. Hosts from the config file and the machine running the panel can have one too.
+
+- **Where the alias is shown**: Aleph, notifications, replies from the Telegram bot, and `hostower_host_alias` in the metrics. Notifications waiting for approval say "alias (original name)", so you can tell which machine it is.
+- **Where the original name stays**: approvals, commands, terminals, approval modes and audit in the panel. The overview, the host list and the host switcher show the alias in small text after the original name, and searching for the alias finds the host.
+- Hosts without an alias show their original name everywhere. In commands to the Telegram bot you can use either name.
+- An alias cannot match another host's name or alias (case is ignored).
 
 ---
 
@@ -900,7 +909,7 @@ If you see one you don't recognise, sign it out first, then change your password
 
 Go to Settings → Security → Metrics endpoint and click Issue (you verify your identity first), then copy the token and the configuration shown below it into your Prometheus configuration file. The token is shown only once; if you lose it, reissue it and the old one stops working at once.
 
-The token can only read `/metrics` and works on no other endpoint. The output is sample data the panel already holds (online state, OS version, CPU, memory, disks, network, container usage, traffic usage); scraping runs no command on any host. At most 30 scrapes per minute, which covers Prometheus's usual 15-second or 1-minute interval.
+The token can only read `/metrics` and works on no other endpoint. The output is sample data the panel already holds (online state, OS version, CPU, memory, disks, network, container usage, traffic usage, host aliases); scraping runs no command on any host. At most 30 scrapes per minute, which covers Prometheus's usual 15-second or 1-minute interval.
 
 A 401 means the token is wrong or none has been issued. A 429 means you are scraping too often, or a wrong token was tried many times in a short while; wait a minute.
 

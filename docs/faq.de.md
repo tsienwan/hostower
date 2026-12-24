@@ -174,7 +174,16 @@ hostower hostkey forget web-1
 
 ### Kann ich nach dem Löschen eines Hosts seinen Namen für eine andere Maschine verwenden?
 
-Ja. Wenn Sie einen Host auf seiner Detailseite löschen, wird alles, was unter seinem Namen gespeichert ist, mitgelöscht: der festgehaltene SSH-Hostschlüssel, der Status der Anmeldung mit kurzlebigen SSH-Zertifikaten, der Freigabemodus, Traffic-Kontingent und -Statistik, Hinweisprotokolle, Panel-Adressen von Apps, der Monitoring-Verlauf und Speedtest-Ergebnisse. Eine neue Maschine unter demselben Namen beginnt neu: Sie wird nicht wegen eines abweichenden Schlüssels abgelehnt und übernimmt keine Einstellungen der alten. Anfrageverlauf und Audit bleiben erhalten (das Audit wird nur ergänzt), Einträge der alten Maschine tragen also weiter diesen Namen. Ein Host, auf den noch geplante Aufträge zielen, lässt sich nicht löschen; ändern oder löschen Sie diese Aufträge zuerst, damit sie nicht auf der neuen Maschine laufen.
+Ja. Wenn Sie einen Host auf seiner Detailseite löschen, wird alles, was unter seinem Namen gespeichert ist, mitgelöscht: der festgehaltene SSH-Hostschlüssel, der Status der Anmeldung mit kurzlebigen SSH-Zertifikaten, der Freigabemodus, Traffic-Kontingent und -Statistik, der Alias, Hinweisprotokolle, Panel-Adressen von Apps, der Monitoring-Verlauf und Speedtest-Ergebnisse. Eine neue Maschine unter demselben Namen beginnt neu: Sie wird nicht wegen eines abweichenden Schlüssels abgelehnt und übernimmt keine Einstellungen der alten. Anfrageverlauf und Audit bleiben erhalten (das Audit wird nur ergänzt), Einträge der alten Maschine tragen also weiter diesen Namen. Ein Host, auf den noch geplante Aufträge zielen, lässt sich nicht löschen; ändern oder löschen Sie diese Aufträge zuerst, damit sie nicht auf der neuen Maschine laufen.
+
+### Wie gebe ich einem Host einen Anzeigenamen?
+
+Neben dem Titel auf der Detailseite des Hosts gibt es „Alias“. Dort einen Namen eingeben (höchstens 32 Zeichen) und speichern; er gilt sofort. Ändern und entfernen lässt er sich an derselben Stelle. Auch Hosts aus der Konfigurationsdatei und die Maschine, auf der das Panel läuft, können einen Alias bekommen.
+
+- **Wo der Alias erscheint**: in Aleph, in Benachrichtigungen, in Antworten des Telegram-Bots und als `hostower_host_alias` in den Metriken. Benachrichtigungen, die auf eine Genehmigung warten, schreiben „Alias (ursprünglicher Name)“, damit die Maschine eindeutig bleibt.
+- **Wo der ursprüngliche Name bleibt**: bei Genehmigungen, Befehlen, Terminals, Freigabemodi und Audit im Panel. Übersicht, Hostliste und Host-Umschalter zeigen den Alias klein hinter dem ursprünglichen Namen, und die Suche findet auch den Alias.
+- Hosts ohne Alias erscheinen überall mit ihrem ursprünglichen Namen. In Befehlen an den Telegram-Bot geht beides.
+- Ein Alias darf nicht mit dem Namen oder Alias eines anderen Hosts übereinstimmen (Groß- und Kleinschreibung zählt nicht).
 
 ---
 
@@ -900,7 +909,7 @@ Kommt Ihnen eines unbekannt vor, melden Sie es zuerst ab, ändern Sie dann das P
 
 Gehen Sie zu Einstellungen → Sicherheit → Metrik-Endpunkt und klicken Sie auf Ausstellen (zuvor bestätigen Sie Ihre Identität). Übertragen Sie dann das Token und die darunter angezeigte Konfiguration in die Konfigurationsdatei von Prometheus. Das Token wird nur einmal angezeigt; bei Verlust stellen Sie es neu aus, das alte funktioniert dann sofort nicht mehr.
 
-Das Token kann nur `/metrics` lesen und funktioniert an keinem anderen Endpunkt. Ausgegeben werden Messdaten, die das Panel bereits hat (Online-Status, Systemversion, CPU, Arbeitsspeicher, Datenträger, Netzwerk, Container-Auslastung, Datenverbrauch); das Abfragen führt auf keinem Host einen Befehl aus. Höchstens 30 Abfragen pro Minute, das reicht für das übliche Intervall von 15 Sekunden oder einer Minute.
+Das Token kann nur `/metrics` lesen und funktioniert an keinem anderen Endpunkt. Ausgegeben werden Messdaten, die das Panel bereits hat (Online-Status, Systemversion, CPU, Arbeitsspeicher, Datenträger, Netzwerk, Container-Auslastung, Datenverbrauch, Host-Aliase); das Abfragen führt auf keinem Host einen Befehl aus. Höchstens 30 Abfragen pro Minute, das reicht für das übliche Intervall von 15 Sekunden oder einer Minute.
 
 Eine 401 bedeutet, dass das Token falsch ist oder noch keines ausgestellt wurde. Eine 429 bedeutet, dass zu häufig abgefragt wird oder in kurzer Zeit oft ein falsches Token probiert wurde; warten Sie eine Minute.
 

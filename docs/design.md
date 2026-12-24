@@ -77,6 +77,7 @@
 | `internal/executor` | 执行器接口与 SSH、本机、模拟三种实现；固定的采样命令 |
 | `internal/gateway` | HTTP 接口、WebSocket、安全响应头、静态资源 |
 | `internal/inventory` | 主机清单、分组与选择器、内置本机主机 |
+| `internal/hostalias` | 主机的别名：校验、查重、按原名换成给人看的名字，以及从别名找回主机 |
 | `internal/snippet` | Snippet 解析、参数校验、渲染与转义 |
 | `internal/secrets` | 信封加密的凭据存储 |
 | `internal/auth` | Passkey、密码、动态码（TOTP）的登录和身份验证，登录方式设置，会话，首次启动的初始密码 |
@@ -205,6 +206,10 @@ Snippet 是参数化的操作模板：
   启动、停止、重启、开机启动开关按查到的权限拼成一条 `systemctl`，作为普通请求提交。停掉会把人关在外面的（SSH、网络、内网隧道、防火墙、容器引擎、面板自己、登录和总线）由规则引擎判 L2，页面先说清后果再提交；
   面板换了服务名时规则认不出来，网关从 `/proc/self/cgroup` 认出自己的服务名，把声明等级补到 L2。没有 systemd 的主机（Alpine、容器）直接说明。
 - 服务商、到期日和费用（主机页的“概览”，`internal/hostbill`、`gateway/hostbill.go`）：所有者自己填的资料，存在 `host_billing` 表里，配置文件里的主机也能填；不碰主机，不去服务商那边查，也不走审批，每次改动写审计。只有所有者看得到。
+- 主机的别名（主机详情标题旁边，`internal/hostalias`、`gateway/hostalias.go`）：给外面看的名字，存在 `host_aliases` 表里，配置文件里的主机和本机也能设。主机名仍是唯一标识：接口里的 `host`、地址、存储的键、命令、请求摘要、判级、档位和审计都只用主机名，别名不参与。
+  - **显示别名的地方**：通知（`notify/alias.go` 统一换名；等待批准的写成“别名（主机名）”；链接仍用主机名）、聊天机器人的回复（它的命令里主机名和别名都认）、指标和会话入口。MCP 的 `list_hosts` 和主 Agent 的 `host_overview` 多带 `alias`，工具参数只认主机名。网页上在主机名后面用小字带上。
+  - **校验**：去掉首尾空白，最长 32 个字，不含换行、控制字符和看不见的字符；不能和别的主机的名字或别名相同（不分大小写），新接入的主机也不能叫已有的别名。配置文件后来加进一台和某个别名同名的主机时，那个别名不再显示，直到改掉其中一个。
+  - 只有所有者能改（`PUT /api/v1/hosts/<主机名>/alias`，空的就是去掉），不碰主机、不走审批；先写审计 `host.alias.updated`（旧值、新值）再保存，写不进去就不改。删除主机时一并清掉。
   续费页面只许 `https`。“已续费”把到期日按周期往后推（早已过期的推到今天之后），请求里带着页面上看到的到期日，点两次也只推一个周期；原来是 31 号的，过了 2 月再续会回到 31 号。
   面板每 6 小时看一遍到期日，没有通知渠道订阅“主机快到期”时不做；每个到期日的每一档只发一次（`host_expiry_alerts`），面板重启不重发。还剩几天按面板所在机器的日期算。
   总览的主机列表下面按币种给出每月合计（按续费周期折算，不换算汇率，不续费的不算）。
@@ -521,7 +526,7 @@ Claude Code、Codex、OpenClaw、Hermes Agent 这类支持 MCP 的 AI 助手可�
 
 | 工具 | 作用 |
 | --- | --- |
-| `list_hosts` | 主机名、标签、敏感度、执行方式、凭据引用（只有 `ref:名称`）、在线状态 |
+| `list_hosts` | 主机名、别名（设过才有）、标签、敏感度、执行方式、凭据引用（只有 `ref:名称`）、在线状态 |
 | `host_metrics` | 一台主机最近一次采样：CPU、内存、磁盘、负载、网络速率、各挂载点用量 |
 | `classify_command` | 预估一条命令在这些主机上的等级和理由，不提交、不碰主机 |
 | `submit_command` | 主机、命令、意图（必填）→ 和网页同一个 `plan` 和 `SubmitCommand`：L0 直接执行；L1、L2 生成请求，回网页批准（主机的档位允许时按策略直接执行）；L3 等所有者在网页上当场验证后批准。返回请求编号和网页上的批准链接 |
@@ -534,7 +539,7 @@ Claude Code、Codex、OpenClaw、Hermes Agent 这类支持 MCP 的 AI 助手可�
 - **令牌**：所有者在“设置 → 安全 → MCP 接入”签发，签发前要验证身份；名称只能用字母、数字、点、横线、下划线，不能重复，会作为发起人名称出现在请求和审计里。令牌以 `hto_` 开头，只显示一次，库里只存 SHA-256 摘要（`mcp_tokens` 表）。有效期 7、30（默认）、90、365 天或永久，可以随时吊销；“吊销所有会话”会一起吊销。最多 20 个。
 - **一键接入**：面板装的 Hermes Agent、OpenClaw（脚本版和容器版）、Claude Code、Codex 可以在“应用 → 已安装”里“连接到 Hostower”（`POST /api/v1/apps/mcp`，只有所有者）。接入要当场验证：签发名为“主机.实例”的令牌，本体存进凭据 `mcp/<编号的十六进制>`，提交一个普通请求（来源 `app-mcp:`），执行时从标准输入把 `HOSTOWER_MCP_TOKEN` 写进助手的 `.env`（Claude Code、Codex 写进实例目录的 `mcp.env`，由面板的启动脚本读进环境），配置里只引用这个变量，最后用助手自己的命令或 `curl` 试连一次。重新接入先吊销旧令牌；断开先吊销、删掉存着的本体，再提交删配置的请求。令牌列表里一键接入签发的标为 `linked`。
 - **给别的应用开启 Agent 接口服务**：别的应用（比如所有者自己的个人门户）要调用 Agent 时，从那个应用打开 `/link/agent?kind=<种类>&from=<它的来源>`（`web/src/pages/AgentLink.tsx`；`kind` 必须写明，现在认 `hermes` 和 `openclaw`，别的直接回 `unsupported`）。页面先让所有者确认来源，再向 `window.opener` 发 `hostower.agent.ready`；只收来源等于 `from`、来自 opener 的 `hostower.agent.key`（密钥 32 到 256 个字符，由那个应用在浏览器里生成）。所有者选实例和监听地址后，页面把密钥存成应用密钥 `agent-api.<主机>.<实例>`（`PUT /api/v1/appsecrets`），再提交普通请求，照常判级、就地批准：容器版走“修改设置”（`POST /api/v1/apps/configure`）、重建容器：Hermes Agent 本来就开着接口服务，换掉安装参数 `api_key` 和 `bind`（网页端没设单独的登录密码 `web_password` 时，登录密码就是接口密钥，会跟着换，页面上会提醒）；OpenClaw 换掉网关令牌 `token` 和 `bind`，并把安装参数 `api` 设成 `on`（启动时打开 `gateway.http.endpoints.chatCompletions.enabled`，`off` 时删掉这一项），换令牌会让控制界面和已连着的客户端要用新令牌重新登录，页面上会提醒；Hermes Agent 的命令行版（脚本安装）走 `POST /api/v1/apps/agentapi`（只有所有者），命令把 `API_SERVER_ENABLED`、`API_SERVER_HOST`、`API_SERVER_PORT` 写进 `~/.hermes/.env`，`API_SERVER_KEY` 经标准输入写入（命令里只有应用密钥的引用），然后 `hermes gateway restart --detach`、`hermes gateway ensure`，最后带着密钥在本机请求一次 `/v1/models`；OpenClaw 的命令行版（npm 安装）也走这个接口，命令从标准输入读出密钥（只认页面生成密钥用的字符），写成只有本账号能读的临时批量文件交给 `openclaw config set --batch-file`（设 `gateway.mode`、`gateway.bind`（127.0.0.1 是 `loopback`、0.0.0.0 是 `lan`、内网地址是 `custom` 加 `gateway.customBindHost`）、`gateway.port`、`gateway.auth.mode`/`token`，打开 `gateway.http.endpoints.chatCompletions.enabled`），用完即删；`openclaw gateway status --json --no-probe` 显示装成了服务就 `openclaw gateway restart`，没装就 `nohup setsid openclaw gateway --force` 在后台起一个，再带着密钥请求 `/v1/models`（换令牌时旧网关可能还在，401 也接着等，最多两分钟）。请求结束后只给 `from` 回 `hostower.agent.result`（成败、种类、主机、实例、监听地址、端口和由此拼出的地址，没有密钥）。消息都带 `v: 1`。`Cross-Origin-Opener-Policy` 只对 `/link/agent` 这一个路径是 `unsafe-none`，别的路径仍是 `same-origin`。
-- **主 Agent 和助手团队**：所有者可以在“助手”页给各台主机上的助手登记卡片（`agent_cards` 表，主键是主机、种类和智能体的编号，助手本身的编号是空的；名字、职责、角色、工作目录、长期指示），并指定一个主 Agent：一个 MCP 令牌，或者一个智能体（设置项 `agents.main`，同时最多一个）。改卡片、指定或更换主 Agent 都要当场验证，写 `agents.card`、`agents.main` 审计；吊销令牌时一并取消主 Agent。只有当前主 Agent 的 `tools/list` 里多出四个工具：`list_agents`（卡片和检测到的助手）、`host_overview`（资源、已装应用和端口、网络，不含凭据和文件内容）、`dispatch_task`（目标助手、任务、可选的工作目录和是否可改文件）、`get_task`（可等待）。`dispatch_task` 由网关拼出和网页会话相同的命令（前面附上卡片里的身份、职责和长期指示），发起人是主 Agent、入口是 `mcp`，照常走 `SubmitCommand`；审查、答疑角色固定只读。同时进行最多 3 件、每小时最多 20 件。派发记录存在 `agent_dispatches` 表，属于主 Agent 这个位置，换人后新的能看到。各助手的记忆文件只在网页上只读列出（只读查询列出家目录下固定位置的文件，再用读文件接口显示），面板不复制、不合并。
+- **主 Agent 和助手团队**：所有者可以在“助手”页给各台主机上的助手登记卡片（`agent_cards` 表，主键是主机、种类和智能体的编号，助手本身的编号是空的；名字、职责、角色、工作目录、长期指示），并指定一个主 Agent：一个 MCP 令牌，或者一个智能体（设置项 `agents.main`，同时最多一个）。改卡片、指定或更换主 Agent 都要当场验证，写 `agents.card`、`agents.main` 审计；吊销令牌时一并取消主 Agent。只有当前主 Agent 的 `tools/list` 里多出四个工具：`list_agents`（卡片和检测到的助手）、`host_overview`（主机的别名、资源、已装应用和端口、网络，不含凭据和文件内容）、`dispatch_task`（目标助手、任务、可选的工作目录和是否可改文件）、`get_task`（可等待）。`dispatch_task` 由网关拼出和网页会话相同的命令（前面附上卡片里的身份、职责和长期指示），发起人是主 Agent、入口是 `mcp`，照常走 `SubmitCommand`；审查、答疑角色固定只读。同时进行最多 3 件、每小时最多 20 件。派发记录存在 `agent_dispatches` 表，属于主 Agent 这个位置，换人后新的能看到。各助手的记忆文件只在网页上只读列出（只读查询列出家目录下固定位置的文件，再用读文件接口显示），面板不复制、不合并。
   页面上的新会话默认交给主 Agent：`agents.main` 里记着它是哪台主机上的哪种助手、哪个智能体（`host`、`kind`、`profile`；一键接入的令牌名是“主机.实例”，页面据此自动对上），派任务时就在那台主机上非交互地运行它，任务前面加一段说明，Claude Code 另外带 `--allowedTools mcp__hostower`（只放开 Hostower 自己的 MCP 工具）。这仍然是人发起的普通请求（`POST /api/v1/agents/chats`）；是不是主 Agent 由服务端按现在的指定判断，不听页面的。还没指定主 Agent 时页面先让所有者定一个：有容器版 Hermes 的引导新建一个智能体，没有的按“接没接入 MCP、助手种类、主机 CPU 和内存余量”在前端算出一个推荐，只是建议。容器版的 Hermes Agent、OpenClaw 用 `docker exec <实例名>` 在容器里运行（`agentCommand`），卡片上记 `container`，不用工作目录。
 - **智能体**（`gateway/bots.go`）：在一个容器版 Hermes 里分出来的几个“人”，各有自己的设定、记忆、会话和技能，对应 Hermes 的 profile（目录是容器里的 `/opt/data/profiles/<编号>`）。一个智能体就是一张带编号的助手卡片，多几项：头像（形状和颜色，图形由前端画）、设定、单独选的模型和思考强度。编号由网关生成（名字里的英文加一段随机字符），叫什么、管哪些事全由所有者写，程序里不预设。
   - 新建、修改、删除（`POST /api/v1/crew/bots`，`PUT`、`DELETE /api/v1/crew/bots/<主机>/<编号>`）只有所有者能做，要当场验证，写 `agents.bot` 审计；各是一个普通的命令请求（来源 `agent-bot:`），照常走 `Submit*`。新建是 `hermes profile create --clone-from default`，再写它的 `SOUL.md`（名字、介绍和设定）、把 Hermes 的 API Key 和接口密钥带进它的 `.env`、按选择写模型；同时去掉从 Hermes 带过来的 Hostower 令牌和 MCP 设置，因为那是给 Hermes 本身的，可能带着主 Agent 的权限。命令可以重复执行，做到一半失败的再来一次就接着做完。请求执行成功后卡片才算建好；没批准或没做成的留着原因，可以改了再提交。只换头像不动 Hermes。
@@ -551,7 +556,7 @@ Claude Code、Codex、OpenClaw、Hermes Agent 这类支持 MCP 的 AI 助手可�
   - **查找和资料库**（`gateway/chatfind.go`）：在自己的会话里找字，和一个助手（或一个群）在各个会话里交出来的文件（最多 300 个，同一个文件只列最近那次，写明交出来的时间）。两样都只看已经存下来的会话，不碰主机；打开文件仍走原来那条回复的读取接口。
   - **模型和思考强度**：每条消息可以带 `model`、`effort`（都可省略），由网关换成各个命令行工具自己的参数（`agentTune.flags`）：模型名按固定字符核对后加引号，强度只认这种助手有的几档；不改主机上的设置。带着参数的命令照常判级。能选什么问助手自己（`gateway/agentcaps.go`）：`POST /api/v1/agents/models` 提交一条固定的只读命令（`capsCommand`，不带用户输入；L1，由看页面的人发起、照常审批和审计），在主机或容器里让助手报出接了哪些供应商、各有哪些模型、每个模型认哪几档，只打印这几样，不带出账号和密钥。结果按“主机 + 助手 + 容器”存在 `agent_models` 表，`GET /api/v1/agents/models?host=&kind=&container=` 返回；读失败时留着上一次的清单、另记原因，在面板上改了它的供应商或模型就丢掉重读。Codex、Antigravity、OpenClaw、Hermes 只能选清单里有的；Claude Code 没有列模型的命令（在面板上配了别家供应商的 Codex 也报不出），按公开的模型目录列，模型名可以自己输。发送和预览时后端按清单再核对一次，不支持的模型和档位直接拒绝。Hermes 对没单独登记过的模型报的是全部档位，再按目录收窄。Codex 的 `persistent` 会一直干到任务做完，不适合一问一答，不列。同时接了几家供应商的 Hermes 另带 `provider`（`--provider`）。不同种类的助手一起问时不能指定模型。
   - **思考过程和用过的工具**（`gateway/agentsteps.go`）：各助手都用自己的 JSON 输出运行（Claude Code、Antigravity 的 `stream-json`，Codex 和 OpenClaw 的 `--json`，Hermes 的 `--format stream-json`），面板从里面读出最后的回复和一步一步的过程。`GET /api/v1/requests/<编号>/steps?host=` 返回思考、中途说的话和每次调用工具的参数、结果、用时，正在运行时读到哪里算哪里；不另存，都从请求的输出里现读。会话里只记“有没有思考、用了几次工具”，页面据此显示一行，点开才取。认得出的工具归成几类动作（运行命令、读取文件、修改文件……），认不出的显示它自己的名字。各助手给的不一样：Claude Code 带 `--settings '{"showThinkingSummaries":true}'`、Codex 带 `model_reasoning_summary=auto`，给的是思考摘要；Hermes 的输出里没有思考，命令给这次对话起一个随机名字，做完后从它自己的会话库里只读地取出来；Antigravity 没有思考；OpenClaw 只有工具名和次数。请求页上助手的任务同样这样显示，原始输出另外点开看；聊天入口和主 Agent 的工具只给回复正文。
-  - **从别的应用接入会话**（`gateway/chatlink.go`，`/chatlink/v1`）：所有者在“设置 → 安全 → 会话接入”当场验证后签发会话令牌（`htc_` 开头，和 MCP 令牌同一张表、不同的用途，互相不能代替）。网关核对令牌和签发人之后构造不能批准的 AI 发起人，之后和网页走同一段代码、照常走 `Submit*`。能做的只有：列助手（`GET /agents`）、列模型（`/models`）、列和看签发人的会话（`/chats`、`/chats/<编号>`）、发消息（`POST /chats`）、停止自己发出的（`/chats/<编号>/stop`）、取回复里提到的文件（`/chats/<编号>/file`）、查找和资料库（`/chats/search`、`/library`）、给会话和群改名（`PUT /chats/<编号>/title`、`PUT /groups`，只是显示用的名字）、在容器版 Hermes 里新建智能体（`POST /bots`，见 `gateway/linkbots.go`：命令和网页上新建的是同一条，不是 L1 就不提交，要不要等人批准只看这个令牌名称的档位，每小时最多 10 个；不能修改、删除）。等批准的只告诉它请求编号、等级和过期时间，批准回网页上做。会话里记下每条是从哪个应用发的。智能体带着 `profile`、名字和头像，只有请求写明 `?bots=1` 时才列出来：不认识编号的旧应用会把它当成 Hermes 本身，消息就发错了对象。
+  - **从别的应用接入会话**（`gateway/chatlink.go`，`/chatlink/v1`）：所有者在“设置 → 安全 → 会话接入”当场验证后签发会话令牌（`htc_` 开头，和 MCP 令牌同一张表、不同的用途，互相不能代替）。网关核对令牌和签发人之后构造不能批准的 AI 发起人，之后和网页走同一段代码、照常走 `Submit*`。能做的只有：列助手（`GET /agents`）、列模型（`/models`）、列和看签发人的会话（`/chats`、`/chats/<编号>`）、发消息（`POST /chats`）、停止自己发出的（`/chats/<编号>/stop`）、取回复里提到的文件（`/chats/<编号>/file`）、查找和资料库（`/chats/search`、`/library`）、给会话和群改名（`PUT /chats/<编号>/title`、`PUT /groups`，只是显示用的名字）、在容器版 Hermes 里新建智能体（`POST /bots`，见 `gateway/linkbots.go`：命令和网页上新建的是同一条，不是 L1 就不提交，要不要等人批准只看这个令牌名称的档位，每小时最多 10 个；不能修改、删除）。等批准的只告诉它请求编号、等级和过期时间，批准回网页上做。会话里记下每条是从哪个应用发的。智能体带着 `profile`、名字和头像，只有请求写明 `?bots=1` 时才列出来：不认识编号的旧应用会把它当成 Hermes 本身，消息就发错了对象。列助手和列会话的响应顶层都有 `aliases`（主机名对别名），只含响应里涉及到、并且设了别名的主机，没有就是空对象；它只用来显示，发消息时填的仍是主机名。
   - **回复里的图片和文档**：返回会话时从每条回复的文字里认出图片、PDF、Office、CSV、Markdown 和 zip 的路径（`replyFiles`，不存库，一条最多 12 个），页面据此显示图片和文件卡片。`GET /api/v1/agents/chats/<编号>/file?turn=&host=&kind=&path=` 只给这条回复里提到的路径，上限 20 MB，按附件返回。直接安装的助手走内核的读文件；容器版走 `Kernel.PreviewContainerFile`：固定的 `docker cp <容器>:<路径> -`，容器名和路径先核对，和读文件一样拒绝 L3 路径、每次写 `file.read` 审计，只取普通文件（不跟随符号链接）。
 - **认证**：经过网关的同一个包装（`gateway.guard`）：请求体上限 1 MB；只认 `Authorization: Bearer`，不认 Cookie；带 Origin 头时必须是本站。每次都重新检查令牌没过期、签发人仍然是所有者。认证失败按来源限速，每个令牌每分钟最多 60 次调用。
 - **发起人**：`Kind: "ai"`、`Entry: "mcp"`、`CanApprove: false`，编号是签发人的编号，名称是令牌名称。
@@ -564,7 +569,7 @@ Claude Code、Codex、OpenClaw、Hermes Agent 这类支持 MCP 的 AI 助手可�
 
 - **令牌**：所有者在“设置 → 安全 → 指标端点”签发，签发前要验证身份。令牌以 `htm_` 开头，只显示一次，库里只存 SHA-256 摘要。同一时间只有一个：重新签发替换旧的，停用就删掉；“吊销所有会话”会一起作废。没签发过令牌时端点一律回 401。
 - **只读、只有这一个地址**：令牌只能读 `/metrics`，别的接口和 MCP 入口都不认它；只认 `Authorization` 头，不认 Cookie；请求带了 `Origin` 就必须是本站。
-- **内容**：每台主机的在线状态、系统版本（`hostower_host_info` 的 `os`、`kernel`、`arch` 标签）、CPU、内存与缓存、交换分区、负载、网络和磁盘速率、温度、开机时长、进程数、各分区占用、每个容器的 CPU 和内存、本周期流量用量和额度，外加主机数和 Hostower 版本。全是采样器内存里的最新一轮，抓取不触达主机。离线的主机只输出 `hostower_host_up 0`。
+- **内容**：每台主机的在线状态、系统版本（`hostower_host_info` 的 `os`、`kernel`、`arch` 标签）、CPU、内存与缓存、交换分区、负载、网络和磁盘速率、温度、开机时长、进程数、各分区占用、每个容器的 CPU 和内存、本周期流量用量和额度、主机的别名（`hostower_host_alias` 的 `host` 是主机名、`alias` 是别名，值固定是 1，只有设过的主机才有），外加主机数和 Hostower 版本。全是采样器内存里的最新一轮，抓取不触达主机。离线的主机只输出 `hostower_host_up 0`。
 - **限速**：每分钟最多 30 次；令牌不对的请求按来源限速（IPv6 按 /64）。
 - **审计**：签发和停用写审计；抓取本身不逐次写。
 
@@ -629,7 +634,7 @@ Claude Code、Codex、OpenClaw、Hermes Agent 这类支持 MCP 的 AI 助手可�
 
 ### 9.2 兼容
 
-- **数据库**：`internal/store` 里按序追加迁移（目前 v1–v43：从基础表、页面管理的主机和 Snippet、指标历史，到通知渠道、测速结果、审计归档、密码和动态码、月流量、资源告警、MCP 令牌、证书到期提醒，再到定时任务、SSH 短期证书、应用的来源标记、应用健康检查、助手卡片和主 Agent 的派发记录、免打扰时段攒着的通知、维护中的主机、关掉了检查的站点、每台主机的登录来源、登录面板的设备、主机的服务商和费用、应用备份提醒、定时任务的执行记录、和助手的会话、各助手能用的模型、令牌的用途、Hermes 里的智能体、智能体的定时工作、群的名字、审计按类型的索引），只进不退；运行时代码只认当前格式。
+- **数据库**：`internal/store` 里按序追加迁移（目前 v1–v44：从基础表、页面管理的主机和 Snippet、指标历史，到通知渠道、测速结果、审计归档、密码和动态码、月流量、资源告警、MCP 令牌、证书到期提醒，再到定时任务、SSH 短期证书、应用的来源标记、应用健康检查、助手卡片和主 Agent 的派发记录、免打扰时段攒着的通知、维护中的主机、关掉了检查的站点、每台主机的登录来源、登录面板的设备、主机的服务商和费用、应用备份提醒、定时任务的执行记录、和助手的会话、各助手能用的模型、令牌的用途、Hermes 里的智能体、智能体的定时工作、群的名字、审计按类型的索引、主机的别名），只进不退；运行时代码只认当前格式。
 - **配置文件**：主机清单、Snippet、规则包都带 `apiVersion`。
 - **审计**：历史记录永不改写（改写会破坏哈希链）。
 - **界面文案**：服务端只输出中文原文，由界面在显示时翻译，所以写进审计的文字也能显示成英文。

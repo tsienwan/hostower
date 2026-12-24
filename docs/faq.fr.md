@@ -174,7 +174,16 @@ hostower hostkey forget web-1
 
 ### Après avoir supprimé un hôte, puis-je donner son nom à une autre machine ?
 
-Oui. Quand vous supprimez un hôte depuis sa page de détail, tout ce qui est enregistré sous son nom est aussi effacé : la clé d'hôte SSH épinglée, l'état de la connexion par certificat SSH court, le mode d'approbation, le quota et les statistiques de trafic, les enregistrements d'alertes, les adresses de panneau des applications, l'historique de supervision et les résultats de test de débit. Une nouvelle machine connectée sous le même nom repart de zéro : elle n'est pas refusée pour une clé différente et n'hérite pas des réglages de l'ancienne. L'historique des demandes et l'audit sont conservés (l'audit est en ajout seul), les entrées de l'ancienne machine portent donc toujours ce nom. Un hôte encore ciblé par des tâches planifiées ne peut pas être supprimé ; modifiez ou supprimez d'abord ces tâches pour qu'elles ne passent pas à la nouvelle machine.
+Oui. Quand vous supprimez un hôte depuis sa page de détail, tout ce qui est enregistré sous son nom est aussi effacé : la clé d'hôte SSH épinglée, l'état de la connexion par certificat SSH court, le mode d'approbation, le quota et les statistiques de trafic, l'alias, les enregistrements d'alertes, les adresses de panneau des applications, l'historique de supervision et les résultats de test de débit. Une nouvelle machine connectée sous le même nom repart de zéro : elle n'est pas refusée pour une clé différente et n'hérite pas des réglages de l'ancienne. L'historique des demandes et l'audit sont conservés (l'audit est en ajout seul), les entrées de l'ancienne machine portent donc toujours ce nom. Un hôte encore ciblé par des tâches planifiées ne peut pas être supprimé ; modifiez ou supprimez d'abord ces tâches pour qu'elles ne passent pas à la nouvelle machine.
+
+### Comment donner à un hôte un nom d'affichage ?
+
+À côté du titre, sur la page de détail de l'hôte, ouvrez « Alias », saisissez un nom (32 caractères au plus) et enregistrez : il s'applique aussitôt. On le modifie ou on le retire au même endroit. Les hôtes du fichier de configuration et la machine qui fait tourner le panneau peuvent aussi en avoir un.
+
+- **Où l'alias s'affiche** : Aleph, les notifications, les réponses du bot Telegram et `hostower_host_alias` dans les métriques. Les notifications en attente d'approbation indiquent « alias (nom d'origine) », pour ne pas se tromper de machine.
+- **Où le nom d'origine reste** : les approbations, les commandes, les terminaux, les modes d'approbation et l'audit du panneau. La vue d'ensemble, la liste des hôtes et le menu de changement d'hôte affichent l'alias en petit après le nom d'origine, et la recherche trouve aussi l'alias.
+- Un hôte sans alias garde partout son nom d'origine. Dans les commandes au bot Telegram, les deux noms conviennent.
+- Un alias ne peut pas être identique au nom ou à l'alias d'un autre hôte (majuscules et minuscules confondues).
 
 ---
 
@@ -900,7 +909,7 @@ Si vous n’en reconnaissez pas un, déconnectez-le d’abord, puis changez votr
 
 Allez dans Paramètres → Sécurité → Point d'accès aux métriques et cliquez sur Émettre (après avoir vérifié votre identité), puis copiez le jeton et la configuration affichée en dessous dans le fichier de configuration de Prometheus. Le jeton n'est affiché qu'une fois ; en cas de perte, réémettez-le : l'ancien cesse aussitôt de fonctionner.
 
-Ce jeton ne permet que de lire `/metrics` et ne fonctionne sur aucun autre point d'accès. La sortie contient les données d'échantillonnage que le panneau possède déjà (état en ligne, version du système, CPU, mémoire, disques, réseau, utilisation des conteneurs, trafic consommé) ; la collecte n'exécute aucune commande sur les hôtes. 30 collectes par minute au maximum, ce qui suffit pour l'intervalle habituel de 15 secondes ou d'une minute de Prometheus.
+Ce jeton ne permet que de lire `/metrics` et ne fonctionne sur aucun autre point d'accès. La sortie contient les données d'échantillonnage que le panneau possède déjà (état en ligne, version du système, CPU, mémoire, disques, réseau, utilisation des conteneurs, trafic consommé, alias des hôtes) ; la collecte n'exécute aucune commande sur les hôtes. 30 collectes par minute au maximum, ce qui suffit pour l'intervalle habituel de 15 secondes ou d'une minute de Prometheus.
 
 Une réponse 401 signifie que le jeton est incorrect ou qu'aucun n'a été émis. Une réponse 429 signifie que la collecte est trop fréquente, ou qu'un mauvais jeton a été essayé de nombreuses fois en peu de temps ; attendez une minute.
 
