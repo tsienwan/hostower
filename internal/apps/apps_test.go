@@ -605,7 +605,9 @@ func TestQbittorrentParams(t *testing.T) {
 	}
 
 	s, cmd := plan(nil)
-	for _, w := range []string{`"127.0.0.1:8080:8080"`, `PUID: "65532"`, `PGID: "65532"`, "QBITTORRENT_PASSWORD: ${QBITTORRENT_PASSWORD}", "- downloads:/downloads", `"PortForwardingEnabled", "false"`, "cap_drop: [AUDIT_WRITE, ", "no-new-privileges:true"} {
+	for _, w := range []string{`"127.0.0.1:8080:8080"`, `PUID: "65532"`, `PGID: "65532"`, "QBITTORRENT_PASSWORD: ${QBITTORRENT_PASSWORD}", "- downloads:/downloads", `"PortForwardingEnabled", "false"`,
+		// 不关掉的话，端口不是 8080、隧道换了本地端口、反向代理不在 443 上时，整个网页端都是 401，密码对也登录不了。
+		`put("[WebUI]", "HostHeaderValidation", "false")`, "cap_drop: [AUDIT_WRITE, ", "no-new-privileges:true"} {
 		if !strings.Contains(s, w) {
 			t.Errorf("缺少 %q：\n%s", w, s)
 		}

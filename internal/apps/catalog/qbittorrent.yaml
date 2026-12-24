@@ -90,6 +90,9 @@ compose: |
           b64 = lambda b: base64.b64encode(b).decode()
           put("[WebUI]", "Password_PBKDF2", '"@ByteArray(' + b64(salt) + ":" + b64(digest) + ')"')
           put("[WebUI]", "Username", "admin")
+          # 它默认核对网址里的端口是不是自己监听的 8080：端口映射、SSH 隧道、反向代理用了别的端口，整个网页端就都是 401。
+          # 镜像的默认设置本来就不限域名，这项核对只会挡住正常的访问，关掉。
+          put("[WebUI]", "HostHeaderValidation", "false")
           if first:
               # 不去改路由器的端口映射（UPnP）。以后在它自己的页面里改了，照改的来。
               put("[Network]", "PortForwardingEnabled", "false")
