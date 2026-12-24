@@ -207,9 +207,14 @@ const endText: Record<string, string> = {
   cancelled: "已停止", interrupted: "已中断", lost: "找不到这次执行的记录了",
 };
 
-/** 选定的模型没用上、换了备用的：谁答的、为什么换。原因是助手自己记下的，没记就不说。 */
+/** 选定的模型没用上、换了备用的：谁答的、为什么换。原因是助手自己记下的，没记就不说。
+ * 同一个模型名换了一家的，带上供应商；供应商也一样的，是换了一个接口地址。 */
 function switchText(t: (s: string, v?: Record<string, string | number>) => string, s: ModelSwitch): string {
   const v = { model: s.model, from: s.from };
+  if (s.model.toLowerCase() === s.from.toLowerCase()) {
+    if (s.fromProvider) v.from += " (" + s.fromProvider + ")";
+    v.model += " (" + (s.provider && s.provider !== s.fromProvider ? s.provider : t("另一个接口地址")) + ")";
+  }
   switch (s.why) {
     case "limit": return t("{from} 限流或额度用完了，这条由备用模型 {model} 回答。", v);
     case "busy": return t("{from} 那边出错或太忙，这条由备用模型 {model} 回答。", v);

@@ -159,6 +159,7 @@ const dict: Record<string, string> = {
   "服务商说没有 {from} 这个模型，这条由备用模型 {model} 回答。": "Laut Anbieter gibt es {from} nicht. Geantwortet hat das Ersatzmodell {model}.",
   "连不上 {from}，这条由备用模型 {model} 回答。": "{from} ist nicht erreichbar. Geantwortet hat das Ersatzmodell {model}.",
   "{from} 没用上，这条由备用模型 {model} 回答。": "{from} konnte nicht genutzt werden. Geantwortet hat das Ersatzmodell {model}.",
+  "另一个接口地址": "andere API-Adresse",
 };
 
 export default dict;

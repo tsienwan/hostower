@@ -221,7 +221,7 @@ func TestHermesThoughts(t *testing.T) {
 	}
 	if out, err := run(`import os, sqlite3
 db = sqlite3.connect(os.environ["HERMES_HOME"] + "/state.db")
-db.executescript("""create table sessions (id text, title text, model text, billing_provider text, model_config text); create table messages (id integer primary key, session_id text, role text, tool_calls text, reasoning text, reasoning_content text);
+db.executescript("""create table sessions (id text, title text, model text, billing_provider text, billing_base_url text, model_config text); create table messages (id integer primary key, session_id text, role text, tool_calls text, reasoning text, reasoning_content text);
 insert into sessions (id, title) values ('s1','hostower-1'),('s2','别的');
 insert into messages (session_id, role, tool_calls, reasoning, reasoning_content) values ('s1','user',null,null,null),('s1','assistant','[{"id":"call_1"}]','先读文件。','先读文件。'),
  ('s1','tool',null,null,null),('s1','assistant',null,null,'可以回答了。'),('s2','assistant',null,'不该出现',null);""")`); err != nil {
@@ -256,12 +256,17 @@ func TestHermesSwitch(t *testing.T) {
 	os.MkdirAll(filepath.Join(home, "profiles", "news-1", "logs"), 0o755)
 	const build = `import json, os, sqlite3, sys
 db = sqlite3.connect(os.environ["HERMES_HOME"] + "/profiles/news-1/state.db")
-db.executescript("create table sessions (id text, title text, model text, billing_provider text, model_config text); create table messages (id integer primary key, session_id text, tool_calls text, reasoning text, reasoning_content text)")
-def add(n, model, provider, asked, active): db.execute("insert into sessions values (?,?,?,?,?)", ("sid-" + n, n, model, provider, json.dumps({"gateway_runtime": {"provider": "x", "base_url": "https://u:secret@llm.example.com", "model": asked, "fallback_active": active}})))
+db.executescript("create table sessions (id text, title text, model text, billing_provider text, billing_base_url text, model_config text); create table messages (id integer primary key, session_id text, tool_calls text, reasoning text, reasoning_content text)")
+first = "https://u:secret@llm.example.com"
+def add(n, model, provider, asked, active, url="https://b.example.com/v1/", at=first, frm="x"): db.execute("insert into sessions values (?,?,?,?,?,?)", ("sid-" + n, n, model, provider, url, json.dumps({"gateway_runtime": {"provider": frm, "base_url": at, "model": asked, "fallback_active": active}})))
 for n in ("limit", "busy", "login", "missing", "net", "odd", "quiet"): add(n, "backup-a", "beta", "main-x", True)
 add("same", "main-x", "x", "main-x", False)
-add("once", "main-x", "x", "main-x", True)
-db.execute("insert into sessions values ('sid-none','none','main-x','x',null)")
+add("once", "main-x", "custom", "main-x", True, first + "/")  # 试过别的又回来了：地址一样，供应商的写法会不一样
+add("noaddr", "main-x", "custom:x", "main-x", True, None)
+add("vendor", "main-x", "custom:beta", "main-x", True, frm="custom:gamma")
+add("addr", "main-x", "custom", "main-x", True, frm="custom")
+add("zh", "[官转] gpt x", "relay", "main-x", True)
+db.execute("insert into sessions values ('sid-none','none','main-x','x','',null)")
 db.commit()`
 	run(build)
 	line := func(sid, model, rest string) string {
@@ -271,31 +276,39 @@ db.commit()`
 		line("limit", "backup-0", "error_type=NotFoundError") + "HTTP 404: x\n" + line("other", "main-x", "error_type=NotFoundError") + "HTTP 404: x\n" +
 		line("busy", "main-x", "error_type=InternalServerError") + "HTTP 529: x\n" + line("login", "main-x", "error_type=AuthenticationError") + "HTTP 401: x\n" +
 		line("missing", "main-x", "error_type=NotFoundError") + "HTTP 404: x\n" + line("net", "main-x", "error_type=APIConnectionError") + "Connection error.\n" +
-		line("odd", "main-x", "error_type=BadRequestError") + "HTTP 400: x\n"
+		line("odd", "main-x", "error_type=BadRequestError") + "HTTP 400: x\n" + line("vendor", "main-x", "error_type=RateLimitError") + "HTTP 429: x\n" +
+		strings.Replace(line("vendor", "main-x", "error_type=NotFoundError"), "u:secret@llm", "b", 1) + "HTTP 404: x\n"
 	if err := os.WriteFile(filepath.Join(home, "profiles", "news-1", "logs", "agent.log"), []byte(log), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	for title, why := range map[string]string{"limit": "limit", "busy": "busy", "login": "login", "missing": "missing", "net": "net", "odd": "", "quiet": ""} {
+	sw := func(why string) modelSwitch {
+		return modelSwitch{From: "main-x", FromProvider: "x", Model: "backup-a", Provider: "beta", Why: why}
+	}
+	for title, want := range map[string]modelSwitch{"limit": sw("limit"), "busy": sw("busy"), "login": sw("login"), "missing": sw("missing"), "net": sw("net"), "odd": sw(""), "quiet": sw(""),
+		// 同一个模型名、换了供应商或者接口地址；原因只看选定的那个接口的。
+		"vendor": {From: "main-x", FromProvider: "gamma", Model: "main-x", Provider: "beta", Why: "limit"},
+		"addr":   {From: "main-x", FromProvider: "custom", Model: "main-x", Provider: "custom"},
+		"zh":     {From: "main-x", FromProvider: "x", Model: "[官转] gpt x", Provider: "relay"}} {
 		out := run(hermesThoughts, title, "news-1")
 		r := readAgentRun("hermes", `{"type":"result","text":"好"}`+"\n"+out)
-		if r.Switch == nil || *r.Switch != (modelSwitch{From: "main-x", Model: "backup-a", Provider: "beta", Why: why}) || r.Answer != "好" {
+		if r.Switch == nil || *r.Switch != want || r.Answer != "好" {
 			t.Errorf("%s：%+v %s", title, r.Switch, out)
 		}
 		if strings.Contains(out, "secret") {
 			t.Errorf("%s 带出了不该带的：%s", title, out)
 		}
 	}
-	for _, title := range []string{"same", "once", "none"} {
+	for _, title := range []string{"same", "once", "noaddr", "none"} {
 		if out := run(hermesThoughts, title, "news-1"); out != "" {
 			t.Errorf("%s 没换过：%s", title, out)
 		}
 	}
-	// 会话里的回复带着它；名字不合规的不要。
+	// 会话里的回复带着它；没有名字的不要。
 	req := &kernel.Request{State: kernel.StateDone, Targets: []*kernel.Target{{Host: "web-1", State: "ok", Output: `{"type":"result","text":"好"}` + "\n" + run(hermesThoughts, "limit", "news-1")}}}
 	if r := replyOf(chatReply{Host: "web-1", Kind: "hermes"}, req); r.Switch == nil || r.Switch.Why != "limit" || r.Text != "好" {
 		t.Errorf("回复：%+v", r)
 	}
-	if r := readAgentRun("hermes", `{"type":"switch","model":"<b>","from":"a"}`); r.Switch != nil {
+	if r := readAgentRun("hermes", `{"type":"switch","model":" ","from":"a"}`); r.Switch != nil {
 		t.Errorf("%+v", r.Switch)
 	}
 }

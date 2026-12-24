@@ -7,7 +7,7 @@ import (
 )
 
 // 模拟 Hermes 的备用模型（gateway 的 fallback.go）：记住写进来的名单，读可用的模型时一起报出来。
-// 消息里提到“备用模型”（或 backup model）时，回答按“换了备用模型”的样子给，用来看会话里的说明。
+// 消息里提到“备用模型”（或 backup model）时，回答按“换了备用模型”的样子给，用来看会话里的说明；再提到“同名”就是换了一家的同一个模型。
 
 type simModel struct {
 	Provider string `json:"provider"`
@@ -70,5 +70,8 @@ func simSwitch(ask string) []string {
 	if !strings.Contains(ask, "备用模型") && !strings.Contains(strings.ToLower(ask), "backup model") {
 		return nil
 	}
-	return []string{`{"type":"switch","model":"deepseek-flash","provider":"deepseek","from":"gpt-6.2-sol","why":"429"}`}
+	if strings.Contains(ask, "同名") {
+		return []string{`{"type":"switch","model":"deepseek-flash","provider":"relay","from":"deepseek-flash","fromProvider":"deepseek","why":"429"}`}
+	}
+	return []string{`{"type":"switch","model":"deepseek-flash","provider":"deepseek","from":"gpt-6.2-sol","fromProvider":"openai-codex","why":"429"}`}
 }

@@ -130,27 +130,33 @@ var agentSpecs = map[string]agentSpec{
 // hermesThoughts 从 Hermes 的会话记录里取出一次运行的思考内容：它按 JSON 输出过程时不带思考，换了备用模型也不说。
 // 只读打开，只取这一个会话（按名字认）的思考和紧跟着用的工具编号。第二个参数是智能体的编号，它的会话记录在自己的目录里。
 //
-// 最后一段看这次是不是换了备用模型：会话记录里写着选定的是哪个、最后是哪个答的。为什么换只有它的日志里有，
-// 按这次会话的编号找选定的那个模型最后一次出错的那一行，只取状态码，不带出原文；找不到就不说原因。
+// 最后一段看这次是不是换了备用模型：会话记录里写着选定的是哪个、最后是哪个答的。模型名一样时看接口地址，没记地址才看供应商：
+// 自己加的供应商，它有时记成自己的名字、有时只记 custom。为什么换只有它的日志里有，按这次会话的编号找选定的那个最后一次出错的那一行，
+// 只取状态码，不带出原文；找不到就不说原因。
 const hermesThoughts = `import json, os, re, sqlite3, sys
 home = (os.environ.get("HERMES_HOME") or os.path.expanduser("~/.hermes")) + "".join("/profiles/" + p for p in sys.argv[2:])
 db = sqlite3.connect("file:" + home + "/state.db?mode=ro", uri=True)
 for calls, text in db.execute("select tool_calls, coalesce(reasoning, reasoning_content) t from messages where t is not null and session_id = (select id from sessions where title = ?) order by id", sys.argv[1:2]):
     print(json.dumps({"type": "reasoning", "ids": [c["id"] for c in json.loads(calls or "[]")], "text": text[:12000]}))
-sid, model, provider, conf = db.execute("select id, model, billing_provider, model_config from sessions where title = ?", sys.argv[1:2]).fetchone()
+sid, model, provider, url, conf = db.execute("select id, model, billing_provider, billing_base_url, model_config from sessions where title = ?", sys.argv[1:2]).fetchone()
 run = json.loads(conf or "{}").get("gateway_runtime") or {}
-if run.get("fallback_active") and model and run.get("model") not in (None, "", model):
+bare = lambda p: re.sub("^custom:", "", p or "")
+at = lambda u: (u or "").rstrip("/")
+first, asked = (bare(run.get("provider")), at(run.get("base_url"))), run.get("model")
+same = asked == model
+moved = (at(url) != first[1] if url and first[1] else bare(provider) != first[0]) if same else asked
+if run.get("fallback_active") and model and moved:
     why = ""
     try:
         with open(home + "/logs/agent.log", "rb") as f:
             f.seek(max(0, os.fstat(f.fileno()).st_size - (2 << 20)))
             for line in f.read().decode("utf-8", "replace").splitlines():
-                if "[" + sid + "]" in line and "API call failed" in line and " model=" + run["model"] + " " in line:
+                if "[" + sid + "]" in line and "API call failed" in line and " model=" + asked + " " in line and (not same or " base_url=" + first[1] in line):
                     code = re.search(r" summary=HTTP (\d{3})\b", line)
                     why = code[1] if code else "net" if re.search(r" error_type=API(Connection|Timeout)Error ", line) else ""
     except OSError:
         pass
-    print(json.dumps({"type": "switch", "model": model, "provider": provider or "", "from": run["model"], "why": why}))`
+    print(json.dumps({"type": "switch", "model": model, "provider": bare(provider), "from": asked, "fromProvider": first[0], "why": why}))`
 
 // hermesRun 是运行一次 Hermes 的命令：给这次会话起一个不会重复的名字，执行完按名字取出思考内容。
 // 取不到思考不算失败，退出码还是 Hermes 自己的。profile 非空就是和这个智能体说。

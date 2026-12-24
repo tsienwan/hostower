@@ -159,6 +159,7 @@ const dict: Record<string, string> = {
   "服务商说没有 {from} 这个模型，这条由备用模型 {model} 回答。": "提供元に {from} というモデルがないため、予備のモデル {model} が答えました。",
   "连不上 {from}，这条由备用模型 {model} 回答。": "{from} につながらないため、予備のモデル {model} が答えました。",
   "{from} 没用上，这条由备用模型 {model} 回答。": "{from} は使われず、予備のモデル {model} が答えました。",
+  "另一个接口地址": "別の接続先",
 };
 
 export default dict;

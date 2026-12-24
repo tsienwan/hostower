@@ -12,7 +12,6 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/tsienwan/hostower/internal/apps"
 	"github.com/tsienwan/hostower/internal/kernel"
 )
 
@@ -62,10 +61,12 @@ type agentRun struct {
 }
 
 // modelSwitch 说明一次回复不是用选定的模型答的：From 是选定的，Model 是最后答的那个（Hermes 的会话记录里写的）。
+// 两个可能是同一个模型名、不同的供应商，所以各带着供应商。
 type modelSwitch struct {
-	From     string `json:"from"`
-	Model    string `json:"model"`
-	Provider string `json:"provider,omitempty"`
+	From         string `json:"from"`
+	FromProvider string `json:"fromProvider,omitempty"`
+	Model        string `json:"model"`
+	Provider     string `json:"provider,omitempty"`
 	// Why 是选定的那个为什么没用上：limit 限流或额度用完、busy 服务出错或过载、login 登录或 Key 用不了、
 	// missing 没有这个模型、net 连不上；空表示不知道。
 	Why string `json:"why,omitempty"`
@@ -411,14 +412,16 @@ func (p *runParser) hermes(line []byte) {
 		IsError                         bool  `json:"is_error"`
 		IDs                             []string
 		Model, Provider, From, Why      string
+		FromProvider                    string
 	}
 	if !decodeEvent(line, &e) {
 		return
 	}
 	switch e.Type {
 	case "switch":
-		if apps.ValidModel(e.Model) && apps.ValidModel(e.From) {
-			p.swap = &modelSwitch{From: e.From, Model: e.Model, Provider: clipName(e.Provider), Why: switchWhy(e.Why)}
+		// 名字只拿来显示：用命令设的备用模型，名字里可能有空格、中文，换到它也要说。
+		if from, model := clipName(e.From), clipName(e.Model); from != "" && model != "" {
+			p.swap = &modelSwitch{From: from, FromProvider: clipName(e.FromProvider), Model: model, Provider: clipName(e.Provider), Why: switchWhy(e.Why)}
 		}
 	case "text":
 		p.text("say", "text", e.Text)

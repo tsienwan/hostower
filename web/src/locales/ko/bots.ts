@@ -159,6 +159,7 @@ const dict: Record<string, string> = {
   "服务商说没有 {from} 这个模型，这条由备用模型 {model} 回答。": "제공자에 {from} 모델이 없어 예비 모델 {model}이(가) 답했습니다.",
   "连不上 {from}，这条由备用模型 {model} 回答。": "{from}에 연결할 수 없어 예비 모델 {model}이(가) 답했습니다.",
   "{from} 没用上，这条由备用模型 {model} 回答。": "{from}을(를) 쓰지 못해 예비 모델 {model}이(가) 답했습니다.",
+  "另一个接口地址": "다른 엔드포인트",
 };
 
 export default dict;
