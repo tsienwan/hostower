@@ -684,7 +684,7 @@ func TestChatLinkEditLimits(t *testing.T) {
 	}
 }
 
-// 同时来的改动只有一个算数，网页上的也算在内；没建成的重来也一样。
+// 同时来的改动只有一个算数，网页上的也算在内；没建成的重来也一样。存不进卡片时说清楚是这边的问题，不是填错了。
 func TestChatLinkEditRace(t *testing.T) {
 	s, tok := linkEditSetup(t)
 	w := link(s, tok, "POST", "/chatlink/v1/bots", fields{"host": "web-2", "name": "自己建的", "face": "ball.teal"})
@@ -713,6 +713,14 @@ func TestChatLinkEditRace(t *testing.T) {
 		if len(s.Kernel.List(100)) != n+1 || codes[0] != 200 || codes[1] != 409 {
 			t.Errorf("同时%s：%v，提交了 %d 个", name, codes, len(s.Kernel.List(100))-n)
 		}
+	}
+
+	s, tok = linkEditSetup(t)
+	if _, err := s.DB.Exec(`CREATE TRIGGER card_full BEFORE UPDATE ON agent_cards BEGIN SELECT RAISE(ABORT, 'disk full'); END`); err != nil {
+		t.Fatal(err)
+	}
+	if w := link(s, tok, "PUT", linkBotPath, fields{"name": "晚报"}); w.Code != 500 {
+		t.Errorf("存不进卡片：%d %s", w.Code, w.Body)
 	}
 }
 

@@ -823,6 +823,8 @@ func fail(w http.ResponseWriter, err error) {
 		status = http.StatusConflict
 	case errors.Is(err, kernel.ErrReauth):
 		status = http.StatusPreconditionRequired
+	case errors.Is(err, errBotSave):
+		status = http.StatusInternalServerError
 	case errors.Is(err, auth.ErrBusy):
 		status = http.StatusTooManyRequests
 		w.Header().Set("Retry-After", "5")

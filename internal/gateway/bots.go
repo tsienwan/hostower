@@ -573,10 +573,6 @@ func (s *Server) botSubmit(w http.ResponseWriter, r *http.Request, op string, c 
 	} else if n := s.crewNextNow(); op == "create" && n.isBot(c.Host, c.Profile) && !n.open() { // 上次想让它当主 Agent、没建成；这次没选
 		s.crewNextClear()
 	}
-	if errors.Is(err, errBotSave) {
-		writeErr(w, 500, err.Error())
-		return
-	}
 	if err != nil {
 		fail(w, err)
 		return
