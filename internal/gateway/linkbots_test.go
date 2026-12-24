@@ -710,6 +710,26 @@ func TestChatLinkEditLimits(t *testing.T) {
 	}
 }
 
+// 没给令牌单独设过档位时看主机的；单独设成“审批”的，主机是“自动”也要等人批准。
+func TestChatLinkEditTier(t *testing.T) {
+	s, tok := linkEditSetup(t)
+	owner := testOwner
+	owner.MaxLevel = risk.L3
+	if err := s.Kernel.SetHostTier(context.Background(), owner, "web-2", kernel.TierAuto); err != nil {
+		t.Fatal(err)
+	}
+	setTier(t, s, "aleph", kernel.TierAsk)
+	if _, b, out := linkEditCall(t, s, tok, "PUT", fields{"name": "晚报"}); b.Edit.Job == nil || b.Edit.Job.Wait == nil {
+		t.Fatalf("给令牌设的先算：%s", out)
+	} else {
+		denyIt(t, s, b.Edit.Job.Wait.ID)
+	}
+	setTier(t, s, "aleph", "")
+	if _, _, out := linkEditCall(t, s, tok, "PUT", fields{"name": "晚报"}); strings.Contains(out, `"wait"`) || !strings.Contains(linkAudit(t, s, "approval.policy"), "web-2：自动") {
+		t.Fatalf("没单独设过就看主机的，审计里写明依据：%s %s", out, linkAudit(t, s, "approval.policy"))
+	}
+}
+
 // 同时来的改动只有一个算数，网页上的也算在内；没建成的重来也一样。存不进卡片时说清楚是这边的问题，不是填错了。
 func TestChatLinkEditRace(t *testing.T) {
 	s, tok := linkEditSetup(t)
