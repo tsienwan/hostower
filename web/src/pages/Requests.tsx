@@ -405,7 +405,7 @@ export function RequestDetail() {
                 <div className="card-head"><h2>{t("详情")}</h2></div>
                 <div className="card-body">
                   <dl className="kv">
-                    <dt>{t("意图")}</dt><dd>{ts(r.intent) || <span className="muted">{t("未填写")}</span>}</dd>
+                    {(r.state !== "pending" || !r.intent) && <><dt>{t("意图")}</dt><dd>{ts(r.intent) || <span className="muted">{t("未填写")}</span>}</dd></>}
                     <dt>{t("发起人")}</dt><dd>{ts(r.actor.name)} <span className="muted">· {actorKinds[r.actor.kind] ?? r.actor.kind} · {r.actor.entry}</span></dd>
                     {r.snippet && <><dt>Snippet</dt><dd className="mono">{r.snippet}</dd></>}
                     <dt>{t("目标")}</dt><dd>{t("{n} 台主机", { n: hostNames.length })}</dd>
@@ -571,6 +571,8 @@ export function ApprovalCard({ r, title, lead }: { r: Req; title?: string; lead?
         {minsLeft !== null && <span className="muted">{t("{n} 分钟后过期", { n: minsLeft })}</span>}
       </div>
       <div className="card-body col" style={{ gap: 14 }}>
+        {/* 命令可能很长（例如从接入的应用改智能体），先说清楚是要做什么；下面“详情”里这时就不重复写。 */}
+        {!title && r.intent && <div className="approval-why"><small>{t("意图")}</small><span>{ts(r.intent)}</span></div>}
         <div className="dim">{lead ?? (r.kind === "file.write" ? t("请先核对下面的文件改动、目标主机和判定理由。批准绑定到这份内容的摘要。") : r.kind === "plan" ? t("请先核对下面的每一步、它的回滚命令、目标主机和判定理由。批准一次，全部步骤按顺序执行；批准绑定到这份内容的摘要。") : t("请先核对下面的实际命令、目标主机和判定理由。批准绑定到这份内容的摘要。"))}</div>
         {l2 && (
           <div className="field" style={{ maxWidth: 420 }}>
