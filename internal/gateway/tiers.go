@@ -28,7 +28,9 @@ func (s *Server) tiers(w http.ResponseWriter, r *http.Request) {
 // agentTierRow 是放行规则表里的一行：一个助手（MCP 令牌或会话令牌）在每台主机上实际生效的档位。
 type agentTierRow struct {
 	Name    string                     `json:"name"`
-	Bot     string                     `json:"bot,omitempty"`     // 签发给智能体的：它叫什么
+	Bot     string                     `json:"bot,omitempty"` // 签发给智能体的：它叫什么、长什么样
+	Face    string                     `json:"face,omitempty"`
+	Chat    bool                       `json:"chat,omitempty"`    // 会话令牌；不是就是 MCP 令牌
 	Default *kernel.TierSetting        `json:"default,omitempty"` // 这个助手的默认（没设过时为空）
 	Hosts   map[string]kernel.HostTier `json:"hosts"`
 }
@@ -42,10 +44,21 @@ func (s *Server) agentTierRows(hosts []tierView) []agentTierRow {
 	if err != nil {
 		return rows
 	}
+	chats, err := s.Auth.ChatTokens()
+	if err != nil {
+		return rows
+	}
+	chat := map[string]bool{}
+	for _, t := range chats {
+		chat[t.Name] = true
+	}
 	set := s.Kernel.AgentTiers()
-	inv, bots := s.Kernel.Inventory(), s.botTokens()
+	inv, bots := s.Kernel.Inventory(), s.botsByToken()
 	for _, t := range toks {
-		row := agentTierRow{Name: t.Name, Bot: bots[t.Name], Hosts: map[string]kernel.HostTier{}}
+		row := agentTierRow{Name: t.Name, Chat: chat[t.Name], Hosts: map[string]kernel.HostTier{}}
+		if b, ok := bots[t.Name]; ok {
+			row.Bot, row.Face = b.Name, b.Face
+		}
 		if ts, ok := set[t.Name]; ok {
 			row.Default = &ts
 		}

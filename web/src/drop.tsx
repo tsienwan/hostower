@@ -5,8 +5,8 @@ import type { LucideIcon } from "lucide-react";
 
 export interface DropItem { icon?: LucideIcon; label: ReactNode; side?: ReactNode; on?: boolean; danger?: boolean; line?: boolean; act: () => void }
 
-export function Drop({ items, children, className, label, side = "right", width }: { items: (DropItem | null | false | undefined)[]; children: ReactNode; className: string; label: string; side?: "left" | "right" | "center"; width?: number }) {
-  const [open, setOpen] = useState(false);
+export function Drop({ items, children, className, label, side = "right", width, disabled, opened }: { items: (DropItem | null | false | undefined)[]; children: ReactNode; className: string; label: string; side?: "left" | "right" | "center"; width?: number; disabled?: boolean; /** 一画出来就打开。 */ opened?: boolean }) {
+  const [open, setOpen] = useState(!!opened);
   const [pos, setPos] = useState<{ left: number; top: number; maxHeight: number } | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const pop = useRef<HTMLDivElement>(null);
@@ -45,7 +45,7 @@ export function Drop({ items, children, className, label, side = "right", width 
   }, [open, close, place]);
   return (
     <>
-      <button ref={btn} type="button" className={className + (open ? " open" : "")} aria-haspopup="menu" aria-expanded={open} aria-label={label} title={label} onClick={() => (open ? close() : setOpen(true))}>{children}</button>
+      <button ref={btn} type="button" className={className + (open ? " open" : "")} aria-haspopup="menu" aria-expanded={open} aria-label={label} title={label} disabled={disabled} onClick={() => (open ? close() : setOpen(true))}>{children}</button>
       {open && createPortal(
         <div ref={pop} className="menu drop" role="menu" aria-label={label} style={{ ...(pos ?? { left: 0, top: 0, visibility: "hidden" }), width }}>
           {items.map((x, i) => x && (

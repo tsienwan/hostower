@@ -13,7 +13,7 @@ import { autoL1, setAutoL1 } from "../quick";
 
 // 键带“@@档位”：“审批”“自动”在别处另有译法（导航里的“审批”、开关里的“自动”）。
 export const tierNames: Record<Tier, string> = { ask: "审批@@档位", auto: "自动@@档位", full: "完全放开" };
-const tierHint: Record<Tier, string> = {
+export const tierHint: Record<Tier, string> = {
   ask: "AI 提交的变更都等人批",
   auto: "AI 提交的 L1 直接执行，L2 仍等人批",
   full: "AI 提交的 L1、L2 都直接执行",

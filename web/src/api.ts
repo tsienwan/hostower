@@ -92,8 +92,8 @@ export type Tier = "ask" | "auto" | "full";
 export interface TierSetting { tier: Tier; by?: string; at?: string }
 /** source：host 单独设的 | default 跟随默认 | local 面板所在的主机，没单独设过时固定按审批。 */
 export interface HostTier extends TierSetting { source: "agent-host" | "agent" | "host" | "default" | "local"; agent?: string }
-/** 放行规则表的一行：一个助手（MCP 令牌）的默认和它在每台主机上实际生效的档位。 */
-export interface AgentTierRow { name: string; bot?: string; default?: TierSetting; hosts: Record<string, HostTier> }
+/** 一个助手（MCP 令牌，chat 是会话令牌）的默认和它在每台主机上实际生效的档位。签发给智能体的带它的名字和头像。 */
+export interface AgentTierRow { name: string; bot?: string; face?: string; chat?: boolean; default?: TierSetting; hosts: Record<string, HostTier> }
 export interface AgentTierChange { agent: string; host?: string; tier: Tier | "" }
 /** 助手卡片：一台主机上的一种 AI 编程助手，主 Agent 只能把任务交给有卡片的助手。 */
 export type CrewRole = "general" | "dev" | "review" | "qa";

@@ -500,14 +500,23 @@ func botTokenName(host, profile string) string {
 
 // botTokens 是签发给智能体的令牌各是谁的（令牌名 → 智能体的名字）：令牌名里只有编号，页面上要写它叫什么。
 func (s *Server) botTokens() map[string]string {
+	m := map[string]string{}
+	for name, c := range s.botsByToken() {
+		m[name] = c.Name
+	}
+	return m
+}
+
+// botsByToken 按令牌名称找是哪个智能体。
+func (s *Server) botsByToken() map[string]agentCard {
 	cards, err := s.crewCards()
 	if err != nil {
 		return nil
 	}
-	m := map[string]string{}
+	m := map[string]agentCard{}
 	for _, c := range cards {
 		if c.Profile != "" {
-			m[botTokenName(c.Host, c.Profile)] = c.Name
+			m[botTokenName(c.Host, c.Profile)] = c
 		}
 	}
 	return m

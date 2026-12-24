@@ -342,15 +342,40 @@
 @media (min-width: 761px) { .req-table { table-layout: fixed; } .req-table td.req-action { max-width: 0; } }
 @media (max-width: 760px) { .req-table td.req-action { max-width: 200px; } }
 
-/* 助手的档位：点格子选中，选中的格子描边（不只靠颜色：选中时边框加粗，读屏用 aria-selected）。 */
-.agent-tier-table td.agent-tier-cell { cursor: pointer; }
-.agent-tier-table td.agent-tier-cell:hover { background: var(--hover); }
-.agent-tier-table td.agent-tier-cell.sel { box-shadow: inset 0 0 0 2px var(--accent); background: var(--accent-soft); }
-.agent-tier-table td.agent-tier-cell .muted { margin-left: 4px; font-weight: 400; }
-.agent-tier-bar { position: sticky; bottom: 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-solid); }
-@media (max-width: 760px) { .agent-tier-bar { bottom: calc(var(--dock) + 8px); } }
-.agent-tier-table th, .agent-tier-table td { white-space: nowrap; }
-.agent-tier-table th:first-child, .agent-tier-table td:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface-solid); }
+/* 助手的档位：每个助手一行，后面一排小按钮。单独设过的字深、有描边，跟随来的是灰的。 */
+.tier-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.tier-list li { display: grid; grid-template-columns: 34px minmax(132px, 1fr) auto; align-items: center; gap: 12px; padding: 14px 0; border-top: 1px solid var(--border); }
+.tier-list li:first-child { border-top: 0; }
+.tier-list li:last-child { padding-bottom: 2px; }
+.tier-face { display: grid; place-items: center; width: 34px; height: 34px; }
+.tier-key { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--glass); box-shadow: var(--glass-rim); color: var(--text-2); }
+.tier-key svg { width: 15px; height: 15px; }
+.tier-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tier-who b { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.tier-who small { font-size: 12px; color: var(--text-3); overflow-wrap: anywhere; }
+.tier-pills { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.tier-pill { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; height: 34px; padding: 0 14px; border: 0; border-radius: 17px; background: transparent; box-shadow: inset 0 0 0 1px var(--border); color: var(--text-2); font: inherit; font-size: 13px; line-height: 1; white-space: nowrap; }
+button.tier-pill { padding-right: 10px; cursor: pointer; transition: background 0.15s var(--ease); }
+button.tier-pill:hover:not(:disabled), button.tier-pill.open { background: var(--glass-on); color: var(--text); }
+button.tier-pill:disabled { cursor: default; }
+.tier-pill b { display: inline-flex; align-items: center; gap: 4px; font-weight: 400; }
+.tier-pill b svg { width: 13px; height: 13px; }
+.tier-pill .tier-at { overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; color: var(--text-3); }
+.tier-pill.own { background: var(--glass); box-shadow: var(--glass-rim); color: var(--text); }
+.tier-pill.own b { font-weight: 650; }
+.tier-pill.own .tier-at { color: var(--text-2); }
+.tier-pill.full b { color: var(--crit); }
+.tier-chev { width: 14px; height: 14px; flex: none; color: var(--text-3); transition: transform 0.2s var(--ease); }
+.tier-pill.open .tier-chev { transform: rotate(180deg); }
+.tier-opt { display: flex; flex-direction: column; gap: 3px; }
+.tier-opt small { font-size: 12px; font-weight: 400; line-height: 1.45; color: var(--text-3); }
+.tier-now { flex: none; font-size: 12.5px; color: var(--text-3); }
+.menu.drop .menu-item svg.tier-tick { width: 16px; height: 16px; color: inherit; }
+@media (max-width: 760px) {
+  .tier-list li { grid-template-columns: 34px minmax(0, 1fr); padding: 16px 0; }
+  .tier-pills { grid-column: 1 / -1; justify-content: flex-start; }
+  .tier-pill { height: 40px; border-radius: 20px; }
+}
 /* 签发令牌：名称、期限、按钮排成一行，按钮不被挤窄。 */
 .token-form { display: grid; grid-template-columns: minmax(0, 1fr) 124px auto; gap: 8px; align-items: center; }
 .token-form .input { width: 100%; min-width: 0; }
