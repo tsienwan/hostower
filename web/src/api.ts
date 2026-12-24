@@ -121,11 +121,13 @@ export interface TierInfo { default: TierSetting; hosts: (HostTier & { name: str
 /** 智能体带 profile、名字和头像；其他助手没有。 */
 export interface ChatPeer { host: string; kind: string; dir?: string; container?: string; profile?: string; name?: string; face?: string }
 /** state：等批准 pending、在跑 running，结束后是 ok / failed / error / skipped，或者请求自己的结果；lost 是找不到记录了。name、face 由页面按智能体补上。 */
-export interface ChatReply { host: string; kind: string; profile?: string; name?: string; face?: string; request: string; state: string; text?: string; start?: string; end?: string; files?: string[]; think?: boolean; tools?: number; asked?: string[] }
+export interface ChatReply { host: string; kind: string; profile?: string; name?: string; face?: string; request: string; state: string; text?: string; start?: string; end?: string; files?: string[]; think?: boolean; tools?: number; asked?: string[]; switch?: ModelSwitch }
+/** 选定的模型 from 没用上，换成备用的 model 答的。why 是原因：limit 限流或额度用完、busy 出错或过载、login 登录或 Key 用不了、missing 没有这个模型、net 连不上；不知道就没有。 */
+export interface ModelSwitch { from: string; model: string; provider?: string; why?: string }
 /** 助手做的一步。act 是归好类的动作（run、read、edit…），认不出的没有，显示 tool（它自己的名字）。
  * act 是 ask 时是智能体去问了队友：tool 是队友的编号，who、face 是它的名字和头像，title 是问的话，output 是回答。 */
 export interface AgentStep { kind: "think" | "say" | "tool"; text?: string; act?: string; tool?: string; title?: string; args?: string; output?: string; ms?: number; state?: "running" | "failed"; who?: string; face?: string }
-export interface AgentRun { kind: string; answer: string; steps: AgentStep[]; tools: number; think: boolean; cut?: boolean; asked?: string[] }
+export interface AgentRun { kind: string; answer: string; steps: AgentStep[]; tools: number; think: boolean; cut?: boolean; asked?: string[]; switch?: ModelSwitch }
 /** 用哪个模型、想多深；空表示跟随助手自己的设置。 */
 /** 这一条用的模型和思考强度；provider 只有同时登录几家供应商的 Hermes 才带。 */
 export interface ChatTune { model?: string; effort?: string; provider?: string }

@@ -136,6 +136,12 @@ const dict: Record<string, string> = {
   "找不到这个助手": "Can't find this assistant",
   "它可能已经卸载或删除，也可能是那台主机离线了。": "It may have been uninstalled or deleted, or its host may be offline.",
   "设定@@智能体": "Instructions",
+  "{from} 限流或额度用完了，这条由备用模型 {model} 回答。": "{from} hit a rate limit or ran out of quota. The backup model {model} answered this.",
+  "{from} 那边出错或太忙，这条由备用模型 {model} 回答。": "{from} returned an error or was too busy. The backup model {model} answered this.",
+  "{from} 的登录或 API Key 用不了，这条由备用模型 {model} 回答。": "The sign-in or API key for {from} didn’t work. The backup model {model} answered this.",
+  "服务商说没有 {from} 这个模型，这条由备用模型 {model} 回答。": "The provider says {from} doesn’t exist. The backup model {model} answered this.",
+  "连不上 {from}，这条由备用模型 {model} 回答。": "{from} couldn’t be reached. The backup model {model} answered this.",
+  "{from} 没用上，这条由备用模型 {model} 回答。": "{from} couldn’t be used. The backup model {model} answered this.",
 };
 
 export default dict;

@@ -2,8 +2,8 @@
 // 群聊里每条回复开头写一次是谁。每条消息背后是普通请求，要批准时这里就有按钮；它是怎么做的，点气泡上面那一行展开看。
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { Link } from "react-router-dom";
-import { ArrowDown, CalendarClock, Check, ChevronDown, ChevronUp, CircleSlash, Copy, ExternalLink, Pencil, RotateCcw, Search, Sigma, TriangleAlert } from "lucide-react";
-import type { AgentChat, ChatBrief, ChatReply, ChatTurn, Req } from "../api";
+import { ArrowDown, CalendarClock, Check, ChevronDown, ChevronUp, CircleSlash, Copy, ExternalLink, Pencil, RotateCcw, Search, Shuffle, Sigma, TriangleAlert } from "lucide-react";
+import type { AgentChat, ChatBrief, ChatReply, ChatTurn, ModelSwitch, Req } from "../api";
 import { backAfterApproval, fail, toast } from "../store";
 import { Select } from "../controls";
 import { At } from "../at";
@@ -207,12 +207,25 @@ const endText: Record<string, string> = {
   cancelled: "已停止", interrupted: "已中断", lost: "找不到这次执行的记录了",
 };
 
+/** 选定的模型没用上、换了备用的：谁答的、为什么换。原因是助手自己记下的，没记就不说。 */
+function switchText(t: (s: string, v?: Record<string, string | number>) => string, s: ModelSwitch): string {
+  const v = { model: s.model, from: s.from };
+  switch (s.why) {
+    case "limit": return t("{from} 限流或额度用完了，这条由备用模型 {model} 回答。", v);
+    case "busy": return t("{from} 那边出错或太忙，这条由备用模型 {model} 回答。", v);
+    case "login": return t("{from} 的登录或 API Key 用不了，这条由备用模型 {model} 回答。", v);
+    case "missing": return t("服务商说没有 {from} 这个模型，这条由备用模型 {model} 回答。", v);
+    case "net": return t("连不上 {from}，这条由备用模型 {model} 回答。", v);
+  }
+  return t("{from} 没用上，这条由备用模型 {model} 回答。", v);
+}
+
 function Reply({ chat, n, turn, r, name, where, group, mate, retry }: { chat: string; n: number; turn: ChatTurn; r: ChatReply; name: string; where: string; group: boolean; mate: (host: string, profile: string) => string; retry?: () => Promise<boolean> }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
   const live = r.state === "running", ok = r.state === "ok";
   const parts = ok && r.text ? bubbles(r.text) : [];
-  const used = [r.start && r.end && took(Date.parse(r.end) - Date.parse(r.start)), turn.model, turn.effort && t("思考：{level}", { level: t(effortName[turn.effort] ?? turn.effort) })].filter(Boolean).join(" · ");
+  const used = [r.start && r.end && took(Date.parse(r.end) - Date.parse(r.start)), r.switch?.model ?? turn.model, turn.effort && t("思考：{level}", { level: t(effortName[turn.effort] ?? turn.effort) })].filter(Boolean).join(" · ");
   return (
     <div className={"chat-reply" + (group ? " named" : "") + (live ? " live" : "")}>
       {group && <div className="chat-who"><SlotFace s={r} px={28} mood={live ? "busy" : undefined} /><b>{name}</b>{where && <span className="mono">{where}</span>}</div>}
@@ -228,6 +241,7 @@ function Reply({ chat, n, turn, r, name, where, group, mate, retry }: { chat: st
           </div>
         )}
         <ReplyFiles chat={chat} turn={n} r={r} />
+        {!live && r.switch && <div className="chat-swap" data-nofind><Shuffle size={13} /><span>{switchText(t, r.switch)}</span></div>}
         {!live && (
           <div className="chat-acts" data-nofind>
             {r.text && <button title={t("复制")} aria-label={t("复制")} onClick={() => navigator.clipboard?.writeText(r.text!).then(() => toast(t("已复制"))).catch(fail)}><Copy /></button>}

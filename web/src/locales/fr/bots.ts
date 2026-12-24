@@ -136,6 +136,12 @@ const dict: Record<string, string> = {
   "找不到这个助手": "Assistant introuvable",
   "它可能已经卸载或删除，也可能是那台主机离线了。": "Il a peut-être été désinstallé ou supprimé, ou son hôte est hors ligne.",
   "设定@@智能体": "Instructions",
+  "{from} 限流或额度用完了，这条由备用模型 {model} 回答。": "{from} a atteint une limite ou n’a plus de quota. Le modèle de secours {model} a répondu.",
+  "{from} 那边出错或太忙，这条由备用模型 {model} 回答。": "{from} a renvoyé une erreur ou était surchargé. Le modèle de secours {model} a répondu.",
+  "{from} 的登录或 API Key 用不了，这条由备用模型 {model} 回答。": "La connexion ou la clé API de {from} ne marche pas. Le modèle de secours {model} a répondu.",
+  "服务商说没有 {from} 这个模型，这条由备用模型 {model} 回答。": "Le fournisseur dit que {from} n’existe pas. Le modèle de secours {model} a répondu.",
+  "连不上 {from}，这条由备用模型 {model} 回答。": "{from} est injoignable. Le modèle de secours {model} a répondu.",
+  "{from} 没用上，这条由备用模型 {model} 回答。": "{from} n’a pas pu être utilisé. Le modèle de secours {model} a répondu.",
 };
 
 export default dict;

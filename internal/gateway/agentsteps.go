@@ -12,6 +12,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/tsienwan/hostower/internal/apps"
 	"github.com/tsienwan/hostower/internal/kernel"
 )
 
@@ -56,6 +57,35 @@ type agentRun struct {
 	Think  bool        `json:"think"`           // 有没有思考的内容
 	Cut    bool        `json:"cut,omitempty"`   // 过程太长，中间省略了
 	Asked  []string    `json:"asked,omitempty"` // 找过哪些队友（智能体的编号）
+	// Switch 只有换了备用模型才有。
+	Switch *modelSwitch `json:"switch,omitempty"`
+}
+
+// modelSwitch 说明一次回复不是用选定的模型答的：From 是选定的，Model 是最后答的那个（Hermes 的会话记录里写的）。
+type modelSwitch struct {
+	From     string `json:"from"`
+	Model    string `json:"model"`
+	Provider string `json:"provider,omitempty"`
+	// Why 是选定的那个为什么没用上：limit 限流或额度用完、busy 服务出错或过载、login 登录或 Key 用不了、
+	// missing 没有这个模型、net 连不上；空表示不知道。
+	Why string `json:"why,omitempty"`
+}
+
+// switchWhy 把服务返回的状态码归成几类；归不进去的不说原因，不猜。
+func switchWhy(code string) string {
+	switch {
+	case code == "net":
+		return "net"
+	case code == "429" || code == "402":
+		return "limit"
+	case code == "401" || code == "403":
+		return "login"
+	case code == "404":
+		return "missing"
+	case len(code) == 3 && code[0] == '5':
+		return "busy"
+	}
+	return ""
 }
 
 // agentAnswer 从一次运行的输出里取出回复正文。认不出格式时原样返回，不丢内容。
@@ -92,6 +122,7 @@ type runParser struct {
 	raw    []string       // 不是 JSON 的行：没登录、找不到命令这些
 	tools  int            // OpenClaw 自己报的次数
 	cut    bool
+	swap   *modelSwitch
 }
 
 func (p *runParser) add(s agentStep) int {
@@ -157,7 +188,7 @@ func (p *runParser) done() agentRun {
 		lines := slices.DeleteFunc(p.raw, func(l string) bool { return sessionIDRe.MatchString(l) })
 		answer = strings.TrimSpace(strings.Join(lines, "\n"))
 	}
-	r := agentRun{Answer: clipBytes(answer, maxReplyBytes), Steps: []agentStep{}, Tools: p.tools, Cut: p.cut}
+	r := agentRun{Answer: clipBytes(answer, maxReplyBytes), Steps: []agentStep{}, Tools: p.tools, Cut: p.cut, Switch: p.swap}
 	for _, s := range p.steps {
 		s.Text, s.Args = clipStep(s.Text), clipStep(s.Args)
 		s.Title, s.Output = clipMiddle(s.Title, maxStepTitle), clipMiddle(strings.Trim(s.Output, "\n"), maxStepOut)
@@ -370,6 +401,7 @@ func (p *runParser) agy(line []byte) {
 
 // hermes chat --format stream-json：text 是一小块一小块的文字，tool_use、tool_result 成对，result 是回复。
 // 思考不在这份输出里：执行完由 hermesThoughts 从它的会话记录里取出来，一行一段，ids 是这一段之后用的工具。
+// 换了备用模型时后面还有一行 switch。
 func (p *runParser) hermes(line []byte) {
 	var e struct {
 		Type, Text, Name, Output, Error string
@@ -378,11 +410,16 @@ func (p *runParser) hermes(line []byte) {
 		Ms                              int64 `json:"duration_ms"`
 		IsError                         bool  `json:"is_error"`
 		IDs                             []string
+		Model, Provider, From, Why      string
 	}
 	if !decodeEvent(line, &e) {
 		return
 	}
 	switch e.Type {
+	case "switch":
+		if apps.ValidModel(e.Model) && apps.ValidModel(e.From) {
+			p.swap = &modelSwitch{From: e.From, Model: e.Model, Provider: clipName(e.Provider), Why: switchWhy(e.Why)}
+		}
 	case "text":
 		p.text("say", "text", e.Text)
 	case "tool_use":

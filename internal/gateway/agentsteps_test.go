@@ -4,9 +4,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http/httptest"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/tsienwan/hostower/internal/kernel"
 )
 
 // showSteps 把过程写成一行一步，方便比较。
@@ -217,8 +221,8 @@ func TestHermesThoughts(t *testing.T) {
 	}
 	if out, err := run(`import os, sqlite3
 db = sqlite3.connect(os.environ["HERMES_HOME"] + "/state.db")
-db.executescript("""create table sessions (id text, title text); create table messages (id integer primary key, session_id text, role text, tool_calls text, reasoning text, reasoning_content text);
-insert into sessions values ('s1','hostower-1'),('s2','别的');
+db.executescript("""create table sessions (id text, title text, model text, billing_provider text, model_config text); create table messages (id integer primary key, session_id text, role text, tool_calls text, reasoning text, reasoning_content text);
+insert into sessions (id, title) values ('s1','hostower-1'),('s2','别的');
 insert into messages (session_id, role, tool_calls, reasoning, reasoning_content) values ('s1','user',null,null,null),('s1','assistant','[{"id":"call_1"}]','先读文件。','先读文件。'),
  ('s1','tool',null,null,null),('s1','assistant',null,null,'可以回答了。'),('s2','assistant',null,'不该出现',null);""")`); err != nil {
 		t.Fatal(out, err)
@@ -230,5 +234,68 @@ insert into messages (session_id, role, tool_calls, reasoning, reasoning_content
 	r := readAgentRun("hermes", `{"type":"tool_use","name":"read_file","tool_call_id":"call_1","input":{}}`+"\n"+`{"type":"result","text":"好"}`+"\n"+out)
 	if got := showSteps(r); got != "think 先读文件。\ntool read/read_file [] {} () running 0\nthink 可以回答了。\n" {
 		t.Errorf("过程：%s", got)
+	}
+}
+
+// 换了备用模型：从会话记录里认出来，原因只取日志里这次会话、选定的那个模型的状态码。
+func TestHermesSwitch(t *testing.T) {
+	py, err := exec.LookPath("python3")
+	if err != nil {
+		t.Skip("没有 python3")
+	}
+	home := t.TempDir()
+	run := func(code string, args ...string) string {
+		c := exec.Command(py, append([]string{"-c", code}, args...)...)
+		c.Env = append(c.Environ(), "HERMES_HOME="+home, "PYTHONUTF8=1")
+		out, err := c.Output()
+		if err != nil {
+			t.Fatal(err, string(out))
+		}
+		return string(out)
+	}
+	os.MkdirAll(filepath.Join(home, "profiles", "news-1", "logs"), 0o755)
+	const build = `import json, os, sqlite3, sys
+db = sqlite3.connect(os.environ["HERMES_HOME"] + "/profiles/news-1/state.db")
+db.executescript("create table sessions (id text, title text, model text, billing_provider text, model_config text); create table messages (id integer primary key, session_id text, tool_calls text, reasoning text, reasoning_content text)")
+def add(n, model, provider, asked, active): db.execute("insert into sessions values (?,?,?,?,?)", ("sid-" + n, n, model, provider, json.dumps({"gateway_runtime": {"provider": "x", "base_url": "https://u:secret@llm.example.com", "model": asked, "fallback_active": active}})))
+for n in ("limit", "busy", "login", "missing", "net", "odd", "quiet"): add(n, "backup-a", "beta", "main-x", True)
+add("same", "main-x", "x", "main-x", False)
+add("once", "main-x", "x", "main-x", True)
+db.execute("insert into sessions values ('sid-none','none','main-x','x',null)")
+db.commit()`
+	run(build)
+	line := func(sid, model, rest string) string {
+		return "2026-12-24 06:17:15,169 WARNING [sid-" + sid + "] agent.conversation_loop: API call failed (attempt 1/3) " + rest + " provider=custom base_url=https://u:secret@llm.example.com model=" + model + " summary="
+	}
+	log := line("limit", "main-x", "error_type=InternalServerError") + "HTTP 503: x\n" + line("limit", "main-x", "error_type=RateLimitError") + "HTTP 429: secret text\n" +
+		line("limit", "backup-0", "error_type=NotFoundError") + "HTTP 404: x\n" + line("other", "main-x", "error_type=NotFoundError") + "HTTP 404: x\n" +
+		line("busy", "main-x", "error_type=InternalServerError") + "HTTP 529: x\n" + line("login", "main-x", "error_type=AuthenticationError") + "HTTP 401: x\n" +
+		line("missing", "main-x", "error_type=NotFoundError") + "HTTP 404: x\n" + line("net", "main-x", "error_type=APIConnectionError") + "Connection error.\n" +
+		line("odd", "main-x", "error_type=BadRequestError") + "HTTP 400: x\n"
+	if err := os.WriteFile(filepath.Join(home, "profiles", "news-1", "logs", "agent.log"), []byte(log), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for title, why := range map[string]string{"limit": "limit", "busy": "busy", "login": "login", "missing": "missing", "net": "net", "odd": "", "quiet": ""} {
+		out := run(hermesThoughts, title, "news-1")
+		r := readAgentRun("hermes", `{"type":"result","text":"好"}`+"\n"+out)
+		if r.Switch == nil || *r.Switch != (modelSwitch{From: "main-x", Model: "backup-a", Provider: "beta", Why: why}) || r.Answer != "好" {
+			t.Errorf("%s：%+v %s", title, r.Switch, out)
+		}
+		if strings.Contains(out, "secret") {
+			t.Errorf("%s 带出了不该带的：%s", title, out)
+		}
+	}
+	for _, title := range []string{"same", "once", "none"} {
+		if out := run(hermesThoughts, title, "news-1"); out != "" {
+			t.Errorf("%s 没换过：%s", title, out)
+		}
+	}
+	// 会话里的回复带着它；名字不合规的不要。
+	req := &kernel.Request{State: kernel.StateDone, Targets: []*kernel.Target{{Host: "web-1", State: "ok", Output: `{"type":"result","text":"好"}` + "\n" + run(hermesThoughts, "limit", "news-1")}}}
+	if r := replyOf(chatReply{Host: "web-1", Kind: "hermes"}, req); r.Switch == nil || r.Switch.Why != "limit" || r.Text != "好" {
+		t.Errorf("回复：%+v", r)
+	}
+	if r := readAgentRun("hermes", `{"type":"switch","model":"<b>","from":"a"}`); r.Switch != nil {
+		t.Errorf("%+v", r.Switch)
 	}
 }

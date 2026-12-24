@@ -97,6 +97,8 @@ type chatReply struct {
 	Tools int  `json:"tools,omitempty"`
 	// Asked 是这次运行里它找过哪些队友（智能体的编号）。
 	Asked []string `json:"asked,omitempty"`
+	// Switch 写明这条不是用选定的模型答的；没换过是空的。
+	Switch *modelSwitch `json:"switch,omitempty"`
 }
 
 func (r chatReply) open() bool { return r.State == "pending" || r.State == "running" }
@@ -280,7 +282,7 @@ func replyOf(r chatReply, req *kernel.Request) chatReply {
 	}
 	r.State, r.Start, r.End = t.State, t.StartedAt, t.EndedAt
 	run := readAgentRun(r.Kind, t.Output)
-	r.Text, r.Think, r.Tools, r.Asked = run.Answer, run.Think, run.Tools, run.Asked
+	r.Text, r.Think, r.Tools, r.Asked, r.Switch = run.Answer, run.Think, run.Tools, run.Asked, run.Switch
 	if r.Text == "" {
 		r.Text = t.Error
 	}

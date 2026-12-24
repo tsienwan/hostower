@@ -1058,7 +1058,8 @@ func simAgentEvents(cmd string, zh bool, answer string) []string {
 			return []string{j(m{"type": "tool_use", "name": name, "tool_call_id": id, "input": in}),
 				j(m{"type": "tool_result", "name": name, "tool_call_id": id, "output": j(m{"output": out}), "duration_ms": ms, "is_error": false})}
 		}
-		if mate := simTeammate(cmd, cmd[max(0, strings.LastIndex(cmd, "我现在说：\n")):]); mate != nil {
+		said := cmd[max(0, strings.LastIndex(cmd, "我现在说：\n")):]
+		if mate := simTeammate(cmd, said); mate != nil {
 			ev := append([]string{j(m{"type": "system", "subtype": "init"}), j(m{"type": "text", "text": say("这个她更拿手，我去问一声。", "That's their area. Let me ask.")})},
 				use("a", "terminal", m{"command": simTeamCommand(mate[1], zh), "timeout": 600}, simTeamReply(zh), 6400)...)
 			return append(ev, j(m{"type": "result", "exit_code": 0, "text": answer}), "session_id: 20260110_093000_1a2b3c",
@@ -1068,13 +1069,15 @@ func simAgentEvents(cmd string, zh bool, answer string) []string {
 			note, think, _ := simBotAnswer(zh)
 			ev := append([]string{j(m{"type": "system", "subtype": "init"}), j(m{"type": "text", "text": note})},
 				use("a", "web_search", m{"query": say("本周 热门话题 生活", "trending lifestyle topics this week")}, say("早餐、收纳、周末短途", "breakfast, storage, weekend trips"), 1860)...)
-			return append(ev, j(m{"type": "result", "exit_code": 0, "text": answer}), "session_id: 20260110_093000_1a2b3c", j(m{"type": "reasoning", "ids": []string{"a"}, "text": think}))
+			ev = append(ev, j(m{"type": "result", "exit_code": 0, "text": answer}), "session_id: 20260110_093000_1a2b3c", j(m{"type": "reasoning", "ids": []string{"a"}, "text": think}))
+			return append(ev, simSwitch(said)...)
 		}
 		ev := []string{j(m{"type": "system", "subtype": "init"}), j(m{"type": "text", "text": note})}
 		ev = append(append(ev, use("a", "terminal", m{"command": run}, runOut, 320)...), use("b", "read_file", m{"path": conf}, confOut, 90)...)
 		ev = append(ev, use("c", "search_files", m{"pattern": find, "path": "/var/log"}, findOut, 1240)...)
-		return append(ev, j(m{"type": "result", "exit_code": 0, "text": answer}), "session_id: 20260110_093000_1a2b3c",
+		ev = append(ev, j(m{"type": "result", "exit_code": 0, "text": answer}), "session_id: 20260110_093000_1a2b3c",
 			j(m{"type": "reasoning", "ids": []string{"a"}, "text": think1}), j(m{"type": "reasoning", "ids": []string{"c"}, "text": think2}))
+		return append(ev, simSwitch(said)...)
 	case strings.Contains(cmd, " agy -p "):
 		step := func(i int, st m) string {
 			st["step_index"] = i
