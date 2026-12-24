@@ -58,7 +58,7 @@ export function Installed({ byName, catalogReady }: { byName: Map<string, AppIte
   const auto = useAppAuto();
   const [sel, setSel] = useState<string[]>([]);
   const [confirm, setConfirm] = useState<{ action: AppActionName; keys: string[] } | null>(null);
-  const [configuring, setConfiguring] = useState<{ host: string; instance: string; ai?: boolean } | null>(null);
+  const [configuring, setConfiguring] = useState<{ host: string; instance: string; ai?: boolean; title?: string } | null>(null); // title 是点的那一项的叫法
   const [sso, setSSO] = useState<{ host: string; instance: string; ai?: boolean } | null>(null);
   const [guiding, setGuiding] = useState<string | null>(null);
   const [paneling, setPaneling] = useState<string | null>(null);
@@ -200,6 +200,7 @@ export function Installed({ byName, catalogReady }: { byName: Map<string, AppIte
                   {rows.map((r) => {
                     const app = byName.get(r.app);
                     const running = r.containers.filter((c) => c.state === "running").length;
+                    const keys = app?.ai?.vault ? t("配置访问令牌") : isCliApp(r.type) ? t("配置 API Key 和模型") : undefined;
                     return (
                       <tr key={r.key} data-key={r.key} className={flash === r.key ? "flash" : undefined}>
                         <td><input type="checkbox" aria-label={t("选择 {name}", { name: r.instance })} checked={sel.includes(r.key)} onChange={() => toggle(r.key)} /></td>
@@ -271,8 +272,8 @@ export function Installed({ byName, catalogReady }: { byName: Map<string, AppIte
                               : { icon: <Play />, label: t("启动"), narrow: true, disabled: !fresh, onClick: () => run("start", [r.key]) }),
                             r.type === "compose" && !r.movedTo && { icon: <RotateCw />, label: t("重启"), narrow: true, disabled: !fresh, onClick: () => run("restart", [r.key]) },
                             panelEntry(r) && { icon: <Link2 />, label: t("面板地址"), title: t("面板地址：反向代理、SSH 隧道、改过的端口和路径"), disabled: !fresh, onClick: () => setPaneling(r.key) },
-                            r.known && (r.type === "compose" || app?.ai) && { icon: <Settings2 />, label: app?.ai?.vault ? t("配置访问令牌") : isCliApp(r.type) ? t("配置 API Key 和模型") : t("修改设置"), onClick: () => setConfiguring({ host: r.host, instance: r.instance }) },
-                            r.known && r.type === "compose" && app?.ai && { icon: <Bot />, label: t("配置 API Key 和模型"), onClick: () => setConfiguring({ host: r.host, instance: r.instance, ai: true }) },
+                            r.known && (r.type === "compose" || app?.ai) && { icon: <Settings2 />, label: keys ?? t("修改设置"), onClick: () => setConfiguring({ host: r.host, instance: r.instance, title: keys }) },
+                            r.known && r.type === "compose" && app?.ai && { icon: <Bot />, label: t("配置 API Key 和模型"), onClick: () => setConfiguring({ host: r.host, instance: r.instance, ai: true, title: t("配置 API Key 和模型") }) },
                             r.known && app?.sso && { icon: <ShieldCheck />, label: t("统一登录"), title: t("统一登录：登录要求、Passkey、接入的应用"), onClick: () => setSSO({ host: r.host, instance: r.instance }) },
                             r.known && app?.mcp && !r.movedTo && owner && { icon: <Plug />, label: t("连接到 Hostower"), title: t("连接到 Hostower：让它通过 MCP 查看主机、提交请求"), onClick: () => setMcping(r.key) },
                             r.known && app?.ai?.login && { icon: <KeyRound />, label: t("订阅登录"), onClick: () => nav(loginLink(r.host, r.app, r.instance)) },
@@ -293,7 +294,7 @@ export function Installed({ byName, catalogReady }: { byName: Map<string, AppIte
           )}
       </div>
       {data && <BackupCopies data={data} byName={byName} />}
-      {configuring && <AppConfigureDialog host={configuring.host} instance={configuring.instance} ai={configuring.ai} onClose={() => setConfiguring(null)} />}
+      {configuring && <AppConfigureDialog host={configuring.host} instance={configuring.instance} ai={configuring.ai} title={configuring.title} onClose={() => setConfiguring(null)} />}
       {sso && <SSODialog host={sso.host} instance={sso.instance} onClose={() => setSSO(null)} />}
       {paneled && <AppPanelDialog row={paneled} title={ts(byName.get(paneled.app)?.title) || paneled.app} onClose={() => setPaneling(null)} onSaved={load} />}
       {(() => { const m = rows.find((r) => r.key === exposing); return m ? <AppExposeDialog host={m.host} instance={m.instance} title={ts(byName.get(m.app)?.title) || m.app} onClose={() => setExposing(null)} /> : null; })()}
@@ -453,8 +454,9 @@ function loginLink(host: string, app: string, instance: string): string {
 }
 
 /** 修改应用市场实例的设置（应用页和容器页共用）：按应用自己的参数改，重新生成 compose 文件后 up -d。
- *  命令行工具改的是 API Key 和模型；容器版的 Agent 两样都有，ai 为真时改 API Key 和模型。 */
-export function AppConfigureDialog({ host, instance, ai: aiMode, onClose }: { host: string; instance: string; ai?: boolean; onClose: () => void }) {
+ *  命令行工具改的是 API Key 和模型；容器版的 Agent 两样都有，ai 为真时改 API Key 和模型。
+ *  title 是点进来的那一项的叫法：应用的资料要等一下才有，标题一开始就得写对。 */
+export function AppConfigureDialog({ host, instance, ai: aiMode, title, onClose }: { host: string; instance: string; ai?: boolean; title?: string; onClose: () => void }) {
   const t = useT();
   const nav = useNavigate();
   const [app, setApp] = useState<AppItem | null>(null);
@@ -521,7 +523,7 @@ export function AppConfigureDialog({ host, instance, ai: aiMode, onClose }: { ho
   const pv: Preview | null = preview?.targets ? { level: preview.level!, targets: preview.targets } : null;
 
   return (
-    <Modal wide title={isAI ? t("配置 {name}", { name: ts(app?.title) || instance }) : t("修改 {name} 的设置", { name: instance })} onClose={onClose}
+    <Modal wide title={title ?? t("修改 {name} 的设置", { name: instance })} onClose={onClose}
       footer={<>
         <button className="btn" onClick={onClose}>{t("取消")}</button>
         <button className="btn" onClick={doPreview} disabled={busy || !app}><Eye />{t("预览")}</button>

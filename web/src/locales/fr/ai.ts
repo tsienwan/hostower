@@ -2,7 +2,6 @@
 const dict: Record<string, string> = {
   "配置 API Key 和模型": "Configurer la clé d’API et le modèle",
   "订阅登录": "Connexion par abonnement",
-  "配置 {name}": "Configurer {name}",
   "配置写进主机上只有登录账号可读的文件，下次运行时生效；API Key 不会出现在命令和审计里。不碰你自己的配置目录。": "Les réglages sont écrits dans des fichiers de l’hôte lisibles par le seul compte de connexion et s’appliquent au prochain lancement ; la clé d’API n’apparaît ni dans les commandes ni dans l’audit. Votre propre répertoire de configuration n’est pas touché.",
   "装好后直接配置（API Key、模型供应商），开箱即用": "Configurer juste après l’installation (clé d’API, fournisseur) : prêt à l’emploi",
   "也可以装好后在“已安装”里配置，或者用订阅登录。": "Vous pouvez aussi configurer plus tard dans Installées, ou vous connecter avec un abonnement.",
