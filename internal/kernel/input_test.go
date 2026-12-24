@@ -79,3 +79,47 @@ func TestEnvFileSecretsOnlyTravelOnStdin(t *testing.T) {
 		}
 	}
 }
+
+// compose 的 .env：单引号里结尾的反斜杠会把收尾的引号变成普通字符，docker compose 读不下去，
+// 报错时把密钥的内容（或者下一行的）一起打印出来，就进了命令输出。这种值不能送出去。
+func TestDotenvRejectsUnquotableSecrets(t *testing.T) {
+	dir := t.TempDir()
+	db, err := store.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	inv, _ := inventory.Parse([]byte(testInventory))
+	ex := &captureExec{Sim: executor.NewSim()}
+	secrets := map[string]string{"app/plain": `a\b"$HOME#:@`, "app/quote": "k'1", "app/slash": `k-12345\`, "app/slashes": `k-12345\\`}
+	k, err := kernel.New(kernel.Config{DataDir: dir, Secret: func(name string) ([]byte, error) { return []byte(secrets[name]), nil }},
+		db, risk.New(), audit.Open(db, nil), executor.Registry{"sim": ex}, inv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	for ref, ok := range map[string]bool{"app/plain": true, "app/quote": false, "app/slash": false, "app/slashes": false} {
+		ex.command, ex.stdin = "", ""
+		r, err := k.SubmitCommand(ctx, owner, kernel.CommandSpec{Hosts: []string{"web-1"}, Commands: map[string]string{"web-1": "cat > .env && docker compose -p x up -d"},
+			Input: &kernel.Input{Kind: "dotenv", Label: "x/.env", Env: []kernel.EnvRef{{Env: "API_KEY", Ref: ref}}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := k.Approve(ctx, r.ID, owner, kernel.Proof{Digest: r.Digest}); err != nil {
+			t.Fatal(err)
+		}
+		got := wait(t, k, r.ID)
+		if ok {
+			if got.State != kernel.StateDone || ex.stdin != "API_KEY='"+secrets[ref]+"'\n" {
+				t.Errorf("%s 应该原样写进去：%s %q", ref, got.State, ex.stdin)
+			}
+			continue
+		}
+		if got.State == kernel.StateDone || ex.stdin != "" {
+			t.Errorf("%s 不该送到主机上：%s %q", ref, got.State, ex.stdin)
+		}
+		if req, _ := json.Marshal(got); strings.Contains(string(req), "k-12345") {
+			t.Errorf("%s 的值出现在请求里", ref)
+		}
+	}
+}
