@@ -115,6 +115,10 @@ func newFbHome(t *testing.T) *fbHome {
 			t.Fatal(err)
 		}
 	}
+	// 真的 Hermes 自带 yaml，跑测试的机器不一定有：放一份假的，两种机器上结果才一样。
+	if err := os.WriteFile(filepath.Join(h.lib, "yaml.py"), []byte("import json\nsafe_load = json.load\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	return h
 }
 
@@ -384,9 +388,17 @@ func TestFallbackRetry(t *testing.T) {
 		}
 	}
 	// Hermes 自己的写不进去：说清楚，智能体那里已经换好的，下次照样接得上。
-	h.write("", `{"model": `)
-	if out, err := h.try(fallbackJob{List: []modelRef{{"deepseek", "d"}}}); err == nil || !strings.Contains(out, "Hermes Agent 没有写进去") || strings.Contains(out, "Traceback") {
+	if out, err := h.try(fallbackJob{List: []modelRef{{"custom", "refused"}}}); err == nil || !strings.Contains(out, "Hermes Agent 没有写进去") || strings.Contains(out, "Traceback") {
 		t.Errorf("%v %s", err, out)
+	}
+	// Hermes 自己的设置坏了：读出来是空的，不能照着空的往智能体那里写。
+	was := h.names("late-1")
+	h.write("", `{"model": `)
+	if out, err := h.try(fallbackJob{List: []modelRef{{"deepseek", "d"}}, Bots: []fallbackBot{{ID: "late-1", Mode: "auto"}}}); err == nil || !strings.Contains(out, "config.yaml 打不开，什么都没改") || strings.Contains(out, "Traceback") {
+		t.Errorf("%v %s", err, out)
+	}
+	if got := h.names("late-1"); got != was {
+		t.Errorf("Hermes 的设置坏了，智能体的却改了：%q，原来 %q", got, was)
 	}
 }
 
