@@ -40,12 +40,26 @@ while :; do sleep 300; done
 }
 
 // guardShells 是用来当 sh 的几种 shell：容器里和主机上可能是其中任何一种，这台机器上有哪些就试哪些。
+// 每种给一个目录，里面是它（叫 sh）和假的 docker、hermes。要在用例并行起来之前写好：一边写一边有别的用例在启动进程的话，
+// 那个进程会短暂地占着正在写的文件，这时运行它会报“文件正忙”。
 func guardShells(t *testing.T) map[string]string {
+	t.Helper()
 	out := map[string]string{}
 	for _, name := range []string{"dash", "bash", "busybox"} {
-		if p, err := exec.LookPath(name); err == nil {
-			out[name] = p
+		p, err := exec.LookPath(name)
+		if err != nil {
+			continue
 		}
+		dir := t.TempDir()
+		for name, body := range guardFakes {
+			if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := os.Symlink(p, filepath.Join(dir, "sh")); err != nil {
+			t.Fatal(err)
+		}
+		out[name] = dir
 	}
 	if _, err := exec.LookPath("setsid"); err != nil || len(out) == 0 {
 		t.Skip("没有 setsid 或认识的 shell")
@@ -53,18 +67,9 @@ func guardShells(t *testing.T) map[string]string {
 	return out
 }
 
-// guardRun 准备好一次运行：命令就是真的渲染出来的那一条。left 数还剩几个由它开出来的进程（按环境变量里的记号认）。
-func guardRun(t *testing.T, shell, mode, prompt string) (cmd *exec.Cmd, left func() int) {
+// guardRun 准备好一次运行：命令就是真的渲染出来的那一条，dir 是 guardShells 给的目录。left 数还剩几个由它开出来的进程（按环境变量里的记号认）。
+func guardRun(t *testing.T, dir, mode, prompt string) (cmd *exec.Cmd, left func() int) {
 	t.Helper()
-	dir := t.TempDir()
-	for name, body := range guardFakes {
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o755); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := os.Symlink(shell, filepath.Join(dir, "sh")); err != nil {
-		t.Fatal(err)
-	}
 	line, err := agentCommand(chatPeer{Kind: "hermes", Container: "hermes"}, prompt, false, false, agentTune{})
 	if err != nil {
 		t.Fatal(err)
@@ -99,10 +104,10 @@ func gone(left func() int, within time.Duration) bool {
 // 正常做完时，看护不改变参数、标准输入、输出和退出码，也不留下进程。
 func TestAgentGuardKeepsRun(t *testing.T) {
 	prompt := "第一行 \"双引号\" '单引号' $HOME `id` \\n *\n第二行"
-	for name, sh := range guardShells(t) {
+	for name, dir := range guardShells(t) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			cmd, left := guardRun(t, sh, "args", prompt)
+			cmd, left := guardRun(t, dir, "args", prompt)
 			var stdout, stderr bytes.Buffer
 			cmd.Stdout, cmd.Stderr = &stdout, &stderr
 			start := time.Now()
@@ -128,11 +133,11 @@ func TestAgentGuardKeepsRun(t *testing.T) {
 
 // 助手做完，整条命令就结束，不等主机这头的心跳睡完那一秒。机器忙的时候会慢一点，跑几次看最快的。
 func TestAgentGuardNoDelay(t *testing.T) {
-	for name, sh := range guardShells(t) {
+	for name, dir := range guardShells(t) {
 		t.Run(name, func(t *testing.T) {
 			best := time.Hour
 			for i := 0; i < 5 && best > 800*time.Millisecond; i++ {
-				cmd, _ := guardRun(t, sh, "args", "x")
+				cmd, _ := guardRun(t, dir, "args", "x")
 				var out bytes.Buffer // 不是文件：要等到没有人占着输出才算结束，和执行器一样
 				cmd.Stdout, cmd.Stderr = &out, &out
 				start := time.Now()
@@ -148,14 +153,14 @@ func TestAgentGuardNoDelay(t *testing.T) {
 
 // 助手一启动就退出时（比如容器里没有这个命令），整条命令也要马上结束，不能卡到超时。看护这时刚开出来，每种 shell 多试几次才碰得到。
 func TestAgentGuardQuickExit(t *testing.T) {
-	for name, sh := range guardShells(t) {
+	for name, dir := range guardShells(t) {
+		if err := os.Remove(filepath.Join(dir, "hermes")); err != nil {
+			t.Fatal(err)
+		}
 		for i := range 12 {
 			t.Run(fmt.Sprintf("%s/%d", name, i), func(t *testing.T) {
 				t.Parallel()
-				cmd, left := guardRun(t, sh, "", "x")
-				if err := os.Remove(filepath.Join(filepath.Dir(cmd.Path), "hermes")); err != nil {
-					t.Fatal(err)
-				}
+				cmd, left := guardRun(t, dir, "", "x")
 				stuck := time.AfterFunc(10*time.Second, func() { syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) })
 				cmd.Run()
 				if !stuck.Stop() || cmd.ProcessState.ExitCode() != 127 {
@@ -177,12 +182,12 @@ func TestAgentGuardStops(t *testing.T) {
 		// 有的 SSH 服务端只结束登录 shell
 		"只有shell": func(cmd *exec.Cmd) { cmd.Process.Kill() },
 	}
-	for name, sh := range guardShells(t) {
+	for name, dir := range guardShells(t) {
 		for _, mode := range []string{"polite", "stubborn"} {
 			for how, stop := range stops {
 				t.Run(name+"/"+mode+"/"+how, func(t *testing.T) {
 					t.Parallel()
-					cmd, left := guardRun(t, sh, mode, "x")
+					cmd, left := guardRun(t, dir, mode, "x")
 					guardReady(t, cmd, left)
 					stop(cmd)
 					cmd.Process.Wait()
@@ -206,11 +211,11 @@ func TestAgentGuardStopsWithoutParent(t *testing.T) {
 		"父进程没了":   "",
 		"父进程原地换掉": "; exec env -i " + sleep + " 60", // 不带记号，不会数进剩下的进程里
 	}
-	for name, sh := range guardShells(t) {
+	for name, dir := range guardShells(t) {
 		for how, end := range ends {
 			t.Run(name+"/"+how, func(t *testing.T) {
 				t.Parallel()
-				cmd, left := guardRun(t, sh, "polite", "x")
+				cmd, left := guardRun(t, dir, "polite", "x")
 				line := cmd.Args[2]
 				cmd.Args = []string{"sh", "-c", `sh -c "$LINE" & read -r x` + end}
 				cmd.Env = append(cmd.Env, "LINE="+line)
