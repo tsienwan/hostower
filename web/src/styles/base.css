@@ -235,7 +235,7 @@ button.tag:hover, a.tag:hover { color: var(--text); border-color: var(--border-s
 .fact:nth-child(4n), .fact:last-child { border-right: 0; }
 .fact:nth-last-child(-n + 3) { border-bottom: 0; }
 .fact dt { font-size: 12px; color: var(--text-3); margin-bottom: 3px; }
-.fact dd { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fact dd { margin: 0; min-width: 0; overflow-wrap: anywhere; } /* 手机上一格只有半屏宽，外文也更长：放不下就折行，不截断 */
 .empty.sm { flex-direction: row; justify-content: center; padding: 22px; gap: 10px; }
 .empty.sm svg { width: 16px; height: 16px; flex: none; }
 
@@ -370,7 +370,6 @@ button.tag:hover, a.tag:hover { color: var(--text); border-color: var(--border-s
   .metric-grid, .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .fact, .fact:nth-child(4n) { border-right: 0; border-bottom: 1px solid var(--border); }
   .fact.wide { grid-column: span 2; }
-  .fact dd { white-space: normal; overflow-wrap: anywhere; } /* 一行只有半屏宽，系统和内核的名字常放不下 */
   .fact:nth-last-child(-n + 3) { border-bottom: 1px solid var(--border); }
   .fact:last-child { border-bottom: 0; }
   .split, .split.even { grid-template-columns: minmax(0, 1fr); }
