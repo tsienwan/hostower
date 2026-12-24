@@ -662,6 +662,7 @@
 .fb-list.ro { background: color-mix(in srgb, var(--text) 3%, transparent); border-color: transparent; }
 .fb-seg { align-self: flex-start; max-width: 100%; }
 .fb-seg button { height: 30px; padding-inline: 14px; }
+@media (max-width: 760px) { .bot-ed-head h2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 16px; line-height: 1.25; white-space: normal; overflow-wrap: anywhere; } }
 .bot-doing { align-items: center; }
 .bot-doing > svg { margin-top: 0; }
 .bot-doing > .btn { flex: none; }
