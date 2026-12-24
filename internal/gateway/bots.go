@@ -157,11 +157,14 @@ func (s *Server) botSettle(c *agentCard, body string) (gone bool) {
 			c.Job = &botJob{Op: "create", Request: j.Request, State: "failed"}
 		}
 	default: // 可能做到一半：卡片上写要改成的样子，再存一次就接着做完
-		if j.Want != nil {
-			j.Want.put(c)
-			j.Backup = j.Backup || j.Want.Backup
+		if w := j.Want; w != nil && err == nil {
+			w.put(c)
+			j.Backup, j.Want = j.Backup || w.Backup, nil
+		} else if w != nil { // 请求找不到了，说不准批准过没有：不能写到卡片上；再存一次就把卡片上的写回去（没在面板上选过备用模型的，卡片上没有可写的）
+			w.Behind = true
+			j.Backup = j.Backup || w.Backup && c.Fallback != nil
 		}
-		j.State, j.Error, j.Want = state, why, nil
+		j.State, j.Error = state, why
 	}
 	if b, err := json.Marshal(c); err == nil {
 		s.DB.Exec(`UPDATE agent_cards SET body = ? WHERE host = ? AND kind = ? AND profile = ? AND body = ?`, string(b), c.Host, c.Kind, c.Profile, body)

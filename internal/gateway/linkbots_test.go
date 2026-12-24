@@ -6,12 +6,15 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/tsienwan/hostower/internal/executor"
 	"github.com/tsienwan/hostower/internal/inventory"
 	"github.com/tsienwan/hostower/internal/kernel"
+	"github.com/tsienwan/hostower/internal/kernel/audit"
 	"github.com/tsienwan/hostower/internal/kernel/risk"
 )
 
@@ -353,22 +356,41 @@ func readBots(t *testing.T, s *Server, bots string) {
 	}
 }
 
+// failIt 把一个等批准的请求换成批准过、做到一半失败的。output 是它的输出，why 是连不上主机这类没有输出的原因。
+func failIt(t *testing.T, s *Server, id, output, why string) {
+	t.Helper()
+	q, err := s.Kernel.Get(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	q.State, q.FinishedAt = kernel.StateFailed, &now
+	q.Targets[0].State, q.Targets[0].StartedAt, q.Targets[0].Output, q.Targets[0].Error = "failed", &now, output, why
+	b, _ := json.Marshal(q)
+	if _, err := s.DB.Exec(`UPDATE requests SET state = 'failed', body = ? WHERE id = ?`, string(b), id); err != nil {
+		t.Fatal(err)
+	}
+	restart(t, s, 0)
+}
+
+// restart 相当于重启面板。ttl 是请求等批准的最长时间，0 是默认的。
+func restart(t *testing.T, s *Server, ttl time.Duration) {
+	t.Helper()
+	k, err := kernel.New(kernel.Config{DataDir: t.TempDir(), PendingTTL: ttl}, s.DB, risk.New(), audit.Open(s.DB, nil), executor.Registry{"sim": executor.NewSim()}, s.Kernel.Inventory())
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Kernel = k
+}
+
 // 做到一半失败的：看得到原因（不带网址），原样再存一次就接着做；网页上改的失败了，别的令牌只看得到状态。
 func TestChatLinkEditFailed(t *testing.T) {
 	s, tok := linkEditSetup(t)
 	_, b, _ := linkEditCall(t, s, tok, "PUT", fields{"name": "晚报"})
+	failIt(t, s, b.Edit.Job.Wait.ID, "POST https://llm.example.com/v1?api_key=sk-secret 不通\nhostower: 写入模型设置失败\n", "")
 	c := newsCard(t, s)
-	c.Job.Request = "gone"
-	if err := s.cardSave(*c); err != nil {
-		t.Fatal(err)
-	}
-	if c = newsCard(t, s); c.Name != "晚报" || c.Job.State != "failed" || c.Job.Want != nil {
-		t.Fatalf("可能做到一半，写上要改成的：%+v", c)
-	}
-	c.Job.Request, c.Job.Error = b.Edit.Job.Wait.ID, "写入模型设置失败：POST https://llm.example.com/v1?api_key=sk-secret 不通"
-	denyIt(t, s, b.Edit.Job.Wait.ID)
-	if err := s.cardSave(*c); err != nil {
-		t.Fatal(err)
+	if c.Name != "晚报" || c.Job.State != "failed" || c.Job.Want != nil {
+		t.Fatalf("可能做到一半，写上要改成的：%+v %+v", c, c.Job)
 	}
 	if _, b, out := linkEditCall(t, s, tok, "GET", nil); b.Edit.Job.State != "failed" || !strings.Contains(b.Edit.Job.Error, "写入模型设置失败") || strings.Contains(out, "example.com") || strings.Contains(out, "sk-secret") {
 		t.Fatalf("原因里不能有接口地址和 Key：%s", out)
@@ -394,6 +416,46 @@ func TestChatLinkEditFailed(t *testing.T) {
 	approveIt(t, s, b.Edit.Job.Wait.ID)
 	if c = newsCard(t, s); c.Name != "晚报" || c.Job != nil {
 		t.Fatalf("%+v", c)
+	}
+}
+
+// 没批准就过期、面板重启的，名字和介绍都还是原来的。重启时只带回最近 300 个请求，更早的找不到了，也不能当成批准过。
+func TestChatLinkEditLost(t *testing.T) {
+	for name, x := range map[string]struct {
+		ttl   time.Duration
+		end   func(*Server, string)
+		state string
+	}{
+		"过期": {time.Millisecond, func(s *Server, id string) {
+			q, _ := s.Kernel.Get(id)
+			time.Sleep(5 * time.Millisecond)
+			if _, err := s.Kernel.Approve(context.Background(), id, testOwner, kernel.Proof{Digest: q.Digest, Reauthed: true}); err == nil {
+				t.Error("过期了不能再批准")
+			}
+		}, "denied"},
+		"重启": {0, func(s *Server, _ string) { restart(t, s, 0) }, "denied"},
+		"找不到了": {0, func(s *Server, _ string) {
+			for i := range 300 {
+				if _, err := s.DB.Exec(`INSERT INTO requests (id, created_at, state, body) VALUES (?, ?, 'done', '{"state":"done"}')`, "rq_"+strconv.Itoa(i), time.Now().Add(time.Minute).UTC().Format(time.RFC3339Nano)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			restart(t, s, 0)
+		}, "failed"},
+	} {
+		s, tok := linkEditSetup(t)
+		restart(t, s, x.ttl)
+		_, b, _ := linkEditCall(t, s, tok, "PUT", fields{"name": "晚报", "duty": "看晚上的新闻"})
+		x.end(s, b.Edit.Job.Wait.ID)
+		if c := newsCard(t, s); c.Name != "早报" || c.Duty != "看新闻" || c.Job == nil || c.Job.State != x.state {
+			t.Errorf("%s：没批准的不能写到卡片上：%s %s %+v", name, c.Name, c.Duty, c.Job)
+			continue
+		}
+		n := auditCount(t, s, "agents.bot")
+		code, _, out := linkEditCall(t, s, tok, "PUT", fields{})
+		if again := auditCount(t, s, "agents.bot") - n; code != 200 || again != map[string]int{"denied": 0, "failed": 1}[x.state] {
+			t.Errorf("%s：说不准做过没有的，再存一次要写回去；没动过的不用：%d %s", name, code, out)
+		}
 	}
 }
 
