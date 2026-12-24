@@ -177,7 +177,8 @@ func loginSources(ctx context.Context, db querier, host string) (map[string]logi
 	return out, rows.Err()
 }
 
-// loginViews 排成通知里的样子：来源是清单里别的主机时带上名字，时间尽量换成面板的时区。
+// loginViews 排成通知里的样子：来源是清单里别的主机时带上对外显示的名字，时间尽量换成面板的时区。
+// 这个名字夹在来源那一栏里，通知统一换名（notify/alias.go）时认不出来，所以在这里就换好。
 func (s *Server) loginViews(list []netcfg.Accepted) []notify.HostLogin {
 	names := map[netip.Addr]string{}
 	for _, h := range s.Kernel.Inventory().Hosts() {
@@ -193,7 +194,7 @@ func (s *Server) loginViews(list []netcfg.Accepted) []notify.HostLogin {
 	for _, l := range list {
 		v := notify.HostLogin{User: l.User, From: l.From.String(), Method: l.Method, At: l.At}
 		if n := names[l.From]; n != "" {
-			v.From += "（" + n + "）"
+			v.From += "（" + s.Aliases.Show(n) + "）"
 		}
 		if !l.Time.IsZero() {
 			v.At = l.Time.Local().Format("2006-01-02 15:04:05")

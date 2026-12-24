@@ -118,4 +118,9 @@ func TestLoginViews(t *testing.T) {
 		got[1].From != "203.0.113.200" || got[1].At != "Dec 10 09:30:11" {
 		t.Fatalf("得到 %+v", got)
 	}
+	// 来源那台设了别名就写别名，和通知里别的主机名一样。
+	withAliases(t, s, map[string]string{"web-2": "东京 备用"})
+	if got = s.loginViews(list); got[0].From != h.Addr+"（东京 备用）" || got[1].From != "203.0.113.200" {
+		t.Fatalf("来源应该写别名，得到 %+v", got)
+	}
 }
