@@ -83,6 +83,10 @@ func TestBuiltinLevels(t *testing.T) {
 			if got := e.Classify(cmd).Level; got != risk.L2 {
 				t.Errorf("%s 连数据删除应是 L2，得到 %s", a.Name, got)
 			}
+			// 数据卷还被别的应用挂着时删不掉，docker compose 却不报错：要先看清楚，再动手。
+			if used, down := strings.Index(cmd, "--filter volume="), strings.Index(cmd, " down -v"); used < 0 || used > down {
+				t.Errorf("%s 删数据之前没有先看数据卷还有没有别人在用：%s", a.Name, cmd)
+			}
 			// 连备份一起删：只卸载、留着数据时也是 L2。
 			drop, err := BackupsDropCommand(rec.Instance)
 			if err != nil || !strings.HasSuffix(drop, "/app-backups/"+rec.Instance) {

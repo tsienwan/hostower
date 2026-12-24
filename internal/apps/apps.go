@@ -1280,7 +1280,12 @@ func PlanAction(rec Record, pkg, action string) (string, error) {
 			// （没配 sudo，或者塔台的服务设置了 NoNewPrivileges），借一个临时容器把目录里的东西删掉。
 			// 能跑 docker compose 就能跑 docker，所以最后这一步总能成功。整条命令仍是 L2。
 			abs := `"$HOME/.hostower/apps/` + rec.Instance + `:/d"`
-			return "cd " + dir + " && docker compose" + p + " down -v && cd && { rm -rf " + dir + " 2>/dev/null || sudo -n rm -rf " + dir + " 2>/dev/null || " +
+			// 别的应用还挂着它的数据卷（比如 qBittorrent 挂着 Lumibox 的下载目录）时那个卷删不掉，docker compose 却照样算成功，
+			// 数据库和密钥就悄悄留在主机上。所以先看有没有别的容器在用，有就停在这里，什么都不改。
+			inUse := `for v in $(docker volume ls -q --filter label=` + composeProject + "=" + rec.Instance + `); do ` +
+				`u="$(docker ps -a --filter volume="$v" --format '{{.Label "` + composeProject + `"}} {{.Names}}' | awk '$1 != "` + rec.Instance + `" { printf "%s%s", s, $NF; s = "、" }')"; ` +
+				`[ -z "$u" ] || { echo "hostower: 别的容器还在用它的数据卷 ${v}，删不掉：${u}。没有继续，什么都没改。先卸载它们，或者在它们的“修改设置”里清空要连接的实例名，再来删"; exit 3; }; done; `
+			return inUse + "cd " + dir + " && docker compose" + p + " down -v && cd && { rm -rf " + dir + " 2>/dev/null || sudo -n rm -rf " + dir + " 2>/dev/null || " +
 				"{ docker run --rm -v " + abs + " " + purgeHelperImage + " sh -c 'rm -rf /d/* /d/.[!.]* /d/..?*' && rm -rf " + dir + "; }; }", nil
 		}
 	case TypeNpm:
