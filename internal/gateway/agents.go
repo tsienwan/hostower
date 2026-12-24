@@ -123,7 +123,7 @@ var agentSpecs = map[string]agentSpec{
 		return agentPath + "openclaw agent exec " + snippet.Quote(p) + " --json --timeout 600" + tune + " --config-override " + snippet.Quote(override)
 	}},
 	"hermes": {title: "Hermes Agent", model: "-m", provider: "--provider", effort: "--reasoning", efforts: efforts("none", "minimal", "ultra"), run: func(p string, _ bool, tune string) string {
-		return hermesRun(agentPath, "", p, tune+" --toolsets file,web", false)
+		return hermesRun(agentPath, agentPath, "", p, tune+" --toolsets file,web", false)
 	}},
 }
 
@@ -159,9 +159,9 @@ if run.get("fallback_active") and model and moved:
     print(json.dumps({"type": "switch", "model": model, "provider": bare(provider), "from": asked, "fromProvider": first[0], "why": why}))`
 
 // hermesRun 是运行一次 Hermes 的命令：给这次会话起一个不会重复的名字，执行完按名字取出思考内容。
-// 取不到思考不算失败，退出码还是 Hermes 自己的。profile 非空就是和这个智能体说。
-// timed 是定时任务的命令：它会反复运行，名字里加上运行时的时间，每次都是新的一次会话。
-func hermesRun(prefix, profile, prompt, flags string, timed bool) string {
+// 取不到思考不算失败，退出码还是 Hermes 自己的。run、read 是运行它、取思考内容这两条命令的开头（容器版要进到容器里）。
+// profile 非空就是和这个智能体说。timed 是定时任务的命令：它会反复运行，名字里加上运行时的时间，每次都是新的一次会话。
+func hermesRun(run, read, profile, prompt, flags string, timed bool) string {
 	b := make([]byte, 6)
 	rand.Read(b)
 	name, set := "hostower-"+hex.EncodeToString(b), ""
@@ -172,8 +172,8 @@ func hermesRun(prefix, profile, prompt, flags string, timed bool) string {
 	if profile != "" {
 		pick, profile = "-p "+profile+" ", " "+profile
 	}
-	return set + prefix + "hermes " + pick + "chat --format stream-json -q " + snippet.Quote(prompt) + flags + " --continue " + name + " --create-if-missing; " +
-		"c=$?; " + prefix + "python3 -c " + snippet.Quote(hermesThoughts) + " " + name + profile + " 2>/dev/null; exit $c"
+	return set + run + "hermes " + pick + "chat --format stream-json -q " + snippet.Quote(prompt) + flags + " --continue " + name + " --create-if-missing; " +
+		"c=$?; " + read + "python3 -c " + snippet.Quote(hermesThoughts) + " " + name + profile + " 2>/dev/null; exit $c"
 }
 
 // agentContainerUser 是容器版助手在容器里运行用的账号（空表示镜像本来的那个）：和接入 MCP、配模型时用的一致。
@@ -190,8 +190,37 @@ const leadNote = "你是 Hostower 的主 Agent。先看这个任务要不要拆�
 	"需要别的主机或别的助手时，用 hostower 这个 MCP 服务的工具（list_agents、host_overview、dispatch_task、get_task）交给合适的助手，" +
 	"工具列表里没直接看到它们时，先用 tool_search 找 hostower；等它们做完再把结果汇总成一份回复。下面要是有队友名单，名单里的直接问，不用这些工具。\n\n"
 
+// 容器里的助手怎样停下。请求停下时（取消、超时、暂停全部执行），执行器只结束得了主机上的 docker exec，
+// 容器里的助手什么也收不到，会接着把这一轮做完，照样花模型额度。所以命令自己带着看护：主机这头（agentPulse）每秒往
+// docker exec 的标准输入写一个空行，容器那头（agentGuard）读着；读到结尾就是这头没了，让助手停下。
+// 两段都在提交时写进命令里，和别的内容一样判级、进摘要；停下时不会另外跑别的命令。
+
+// agentPulse 在跑这条命令的 shell 还在、父进程也没换的时候每秒写一个空行。父进程换了就是面板退出了或者 SSH 断开了；
+// 有的 SSH 服务端停下时只结束这个 shell，管道里的别的进程还在，也靠它发现。
+const agentPulse = `while read -r l </proc/$$/stat && case $l in *") "[!Z]" $PPID "*) echo;; *) false;; esac; do sleep 1; done 2>/dev/null`
+
+// agentGuard 在容器里运行助手（写法是 sh -c agentGuard hostower 助手的命令和参数…），标准输入断开时先给它和同组的进程发 TERM，
+// 它退出后，或者 3 秒左右还没退，再把它开过的命令一起强行结束。
+//   - kin 顺着 /proc 找出这个 shell 的所有后代（不算看护自己）：助手运行的命令常在另外的会话里，按进程组结束不到。
+//     发 TERM 之前就要记下来，助手一退，它们就不再是后代了。
+//   - 助手在前台运行，标准输入是空的，输出、退出码和参数都原样；做完时看护跟着退出，不留进程。
+//   - docker exec 开的 shell 自成一个进程组，kill 0 只到这一次运行。
+const agentGuard = `# 看护：标准输入断开（停下、超时、断线）就请助手退出，几秒后还在就连同它开的命令一起结束
+kin() { k=" $$ $me " x=; while o=$k; for d in /proc/[0-9]*; do read -r l <$d/stat || continue
+d=${d#/proc/} l=${l##*) ? }; case "$k" in *" $d "*) ;; *" ${l%% *} "*) k="$k$d " x="$x $d";; esac; done; [ "$o" != "$k" ]; do :; done; }
+trap s=1 TERM; exec 3<&0 </dev/null
+{ while read -r l; do :; done; read -r me l </proc/self/stat; trap "" TERM; kin; a=$x; kill -TERM 0
+n=0; while sleep 1; kin; a=$a$x; [ "$x" ] && [ $n -lt 3 ]; do n=$((n+1)); done; kill -KILL $a; } <&3 >/dev/null 2>&1 &
+"$@" 3<&-; c=$?; { [ "$s" ] || kill $!; wait; } 2>/dev/null; exit $c`
+
+// containerRun 是在容器里运行一次助手的命令开头，后面接助手的命令和参数；opts 是 docker exec 的账号和容器名。
+// 助手做完时，agentPulse 下一次写就断了：最多多等一秒。管道的退出码是 docker exec 的，也就是助手的。
+func containerRun(opts string) string {
+	return agentPulse + " | docker exec -i " + opts + "sh -c " + snippet.Quote(agentGuard) + " hostower "
+}
+
 // agentCommand 渲染一次助手运行的完整命令。
-//   - container 非空：交给这台主机上应用市场装的容器版（Hermes、OpenClaw）。用 docker exec 在容器里运行，
+//   - container 非空：交给这台主机上应用市场装的容器版（Hermes、OpenClaw）。用 docker exec 在容器里运行（带着看护，见 agentGuard），
 //     碰不到主机上的文件，不用工作目录；Hermes 在容器里照它自己的工具设置运行（它的文件和终端工具都只作用在容器里）。
 //   - profile 非空：交给这个 Hermes 里的某个智能体（bots.go），只有容器版有。
 //   - lead：交给主 Agent。任务前面加上 leadNote；Claude Code 非交互运行时调用 MCP 工具要先放开，只放开 Hostower 自己的那些。
@@ -223,17 +252,16 @@ func agentCommand(p chatPeer, prompt string, write, lead bool, tune agentTune) (
 		if !apps.InstanceRe.MatchString(container) {
 			return "", errors.New("容器实例名不对")
 		}
-		exec := "docker exec "
+		opts := container + " "
 		if user != "" {
-			exec += "-u " + user + " "
+			opts = "-u " + user + " " + opts
 		}
-		exec += container + " "
-		check := containerUp(container)
+		check, run := containerUp(container), containerRun(opts)
 		switch kind {
 		case "hermes":
-			return check + hermesRun(exec, p.Profile, prompt, flags, p.timed), nil
+			return check + hermesRun(run, "docker exec "+opts, p.Profile, prompt, flags, p.timed), nil
 		default: // openclaw：在容器里也照样禁掉命令执行，默认连写文件也禁掉
-			return check + exec + strings.TrimPrefix(spec.run(prompt, write, flags), agentPath), nil
+			return check + run + strings.TrimPrefix(spec.run(prompt, write, flags), agentPath), nil
 		}
 	}
 	d, ok := cleanRemote(dir)

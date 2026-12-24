@@ -59,7 +59,7 @@ func TestBotCommand(t *testing.T) {
 		}
 	}
 	cmd, err := agentCommand(c.peer(), "你好", false, false, agentTune{})
-	if err != nil || !strings.Contains(cmd, "docker exec -u hermes hermes-docker hermes -p writer-a1b2c3 chat ") || !strings.Contains(cmd, " writer-a1b2c3 2>/dev/null; exit $c") {
+	if err != nil || !strings.Contains(cmd, " | docker exec -i -u hermes hermes-docker sh -c ") || !strings.Contains(cmd, " hostower hermes -p writer-a1b2c3 chat ") || !strings.Contains(cmd, " writer-a1b2c3 2>/dev/null; exit $c") {
 		t.Fatalf("%v %s", err, cmd)
 	}
 	if lvl := risk.New().Classify(cmd).Level; lvl != risk.L1 {
@@ -149,7 +149,7 @@ func TestBots(t *testing.T) {
 		t.Fatalf("聊天：%d %v", code, out)
 	}
 	q = botRequest(t, s, out)
-	if cmd := q.Targets[0].Command; q.Snippet != "agent:hermes/"+profile || agentKindOf(q.Snippet) != "hermes" || q.Level != risk.L1 || !strings.Contains(cmd, "hermes-docker hermes -p "+profile+" chat ") || strings.Contains(cmd, "evil") {
+	if cmd := q.Targets[0].Command; q.Snippet != "agent:hermes/"+profile || agentKindOf(q.Snippet) != "hermes" || q.Level != risk.L1 || !strings.Contains(cmd, " hermes-docker sh -c ") || !strings.Contains(cmd, " hostower hermes -p "+profile+" chat ") || strings.Contains(cmd, "evil") {
 		t.Fatalf("聊天的请求不对：%s %v %s", q.Snippet, q.Level, cmd)
 	}
 	peer := out["chat"].(map[string]any)["peers"].([]any)[0].(map[string]any)
@@ -566,7 +566,7 @@ func TestBotTasks(t *testing.T) {
 	if code != 200 || v.Prior != "ok" || v.Level != risk.L1 || v.Name != "早报：整理今天的科技新闻" || v.Source != "agent:hermes/news-aa11bb" {
 		t.Fatalf("新建：%d %+v", code, v)
 	}
-	if !strings.Contains(v.Command, "-$(date +%s); docker exec -u hermes hermes-docker hermes -p news-aa11bb chat") || !strings.Contains(v.Command, ` --continue "$n" --create-if-missing`) || !strings.Contains(v.Command, "不要等我回答") {
+	if !strings.Contains(v.Command, "-$(date +%s); "+agentPulse+" | docker exec -i -u hermes hermes-docker sh -c ") || !strings.Contains(v.Command, " hostower hermes -p news-aa11bb chat ") || !strings.Contains(v.Command, ` --continue "$n" --create-if-missing`) || !strings.Contains(v.Command, "不要等我回答") {
 		t.Fatalf("命令：%s", v.Command)
 	}
 	at := func(hm string) time.Time {

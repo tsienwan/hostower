@@ -16,8 +16,8 @@ func TestAgentCommand(t *testing.T) {
 	}{
 		{"claude", "", "/srv/app", false, false, []string{"cd /srv/app && ", "claude -p "}},
 		{"claude", "", "/srv/app", true, true, []string{"--permission-mode acceptEdits", "--allowedTools mcp__hostower", "主 Agent"}},
-		{"hermes", "hermes", "", false, false, []string{"docker exec -u hermes hermes hermes chat --format stream-json -q ", " --continue hostower-", "docker exec -u hermes hermes python3 -c ", "; exit $c"}},
-		{"openclaw", "claw-1", "", false, true, []string{"docker exec claw-1 openclaw agent exec ", `"group:runtime"`}},
+		{"hermes", "hermes", "", false, false, []string{" | docker exec -i -u hermes hermes sh -c ", " hostower hermes chat --format stream-json -q ", " --continue hostower-", "docker exec -u hermes hermes python3 -c ", "; exit $c"}},
+		{"openclaw", "claw-1", "", false, true, []string{" | docker exec -i claw-1 sh -c ", " hostower openclaw agent exec ", `"group:runtime"`}},
 	}
 	for _, c := range cases {
 		cmd, err := agentCommand(chatPeer{Kind: c.kind, Container: c.container, Dir: c.dir}, "check the nginx config", c.write, c.lead, agentTune{})
