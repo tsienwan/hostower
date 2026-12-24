@@ -25,6 +25,7 @@ const dict: Record<string, string> = {
   "智能体住在容器版的 Hermes 里。现在还没有哪台主机装了它。": "Les bots vivent dans Hermes Agent (Docker). Aucun de vos hôtes ne l’a encore.",
   "上次没有批准，还没建。改好再点一次就行。": "Non approuvé la dernière fois : rien n’a été créé. Corrigez puis réessayez.",
   "上次的修改没有批准，还没写进 Hermes。": "La dernière modification n’a pas été approuvée et n’est pas dans Hermes.",
+  "有一次改动在等批准，批准或拒绝以后才能再改。": "Une modification attend votre décision. Vous pourrez de nouveau modifier ce bot une fois qu’elle sera approuvée ou refusée.",
   "上次没建成。改好再点一次会接着做完。": "La création a échoué. Réessayez : elle reprendra là où elle s’est arrêtée.",
   "上次没删掉。": "La suppression a échoué.",
   "上次的修改没写进 Hermes，再存一次试试。": "La dernière modification n’a pas atteint Hermes. Enregistrez à nouveau.",

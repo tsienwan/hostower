@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Check, Dices, ListPlus, LoaderCircle, Palette, Trash2, TriangleAlert } from "lucide-react";
 import { api, type BotCard, type BotFallback, type ChatPeer, type ChatTune, type CrewInfo } from "../api";
-import { fail, toast, useStore } from "../store";
+import { backAfterApproval, fail, toast, useStore } from "../store";
 import { Select } from "../controls";
 import { askConfirm } from "../dialogs";
 import { VerifyCancelled, withVerify } from "../verify";
@@ -47,6 +47,7 @@ export function BotEditor({ id, crews, loading, info, setInfo, close }: { id: st
   const owner = useStore((s) => s.boot?.user?.role === "owner");
   const hosts = useStore((s) => s.hosts);
   const bot = info?.bots.find((b) => botID(b) === id);
+  const doing = useStore((s) => s.requests.find((r) => r.id === bot?.job?.request));
   // 新建时先留在这一页看着它建好；made 是刚提交的那一个。
   const [made, setMade] = useState("");
   const making = info?.bots.find((b) => botID(b) === made);
@@ -118,6 +119,7 @@ export function BotEditor({ id, crews, loading, info, setInfo, close }: { id: st
   const job = (making ?? bot)?.job;
   if (making && (botJobOpen(making) || making.ready)) return <Making b={making} main={makingNext} />;
 
+  const waiting = bot?.job?.state === "pending" && doing?.state !== "running";
   const failed = job && !botJobOpen(making ?? bot) ? job : undefined;
   return (
     <div className="bot-ed">
@@ -142,6 +144,12 @@ export function BotEditor({ id, crews, loading, info, setInfo, close }: { id: st
           <div className="note warn"><TriangleAlert /><span>{failed.state === "denied"
             ? t(failed.op === "create" ? "上次没有批准，还没建。改好再点一次就行。" : "上次的修改没有批准，还没写进 Hermes。")
             : <>{t(failed.op === "create" ? "上次没建成。改好再点一次会接着做完。" : failed.op === "delete" ? "上次没删掉。" : "上次的修改没写进 Hermes，再存一次试试。")}{failed.error && <span className="bot-err">{ts(failed.error)}</span>}</>}</span></div>
+        )}
+        {/* 接进来的应用也会改它，改动可能在等批准：说清楚为什么现在存不了。自己点了保存的那一下不用说。 */}
+        {!busy && botJobOpen(bot) && (
+          <div className="note bot-doing">{waiting ? <TriangleAlert /> : <LoaderCircle className="spin" />}
+            <span className="grow">{t(waiting ? "有一次改动在等批准，批准或拒绝以后才能再改。" : bot!.job!.op === "delete" ? "正在删…" : "正在改…")}</span>
+            {waiting && <Link className="btn sm" to={"/requests/" + bot!.job!.request} state={backAfterApproval}>{t("去批准")}</Link>}</div>
         )}
         <div className="field">
           <label htmlFor="bot-name">{t("名字")}</label>
