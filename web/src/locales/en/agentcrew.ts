@@ -1,12 +1,11 @@
 // 助手：助手团队、主 Agent、派任务。
 const dict: Record<string, string> = {
   "团队": "Team",
-  "主机上的助手": "Agents on your hosts",
   "指定或更换主 Agent": "Set or change the main agent",
   "只有所有者能指定主 Agent": "Only the owner can set the main agent",
   "主 Agent": "Main agent",
   "未指定": "Not set",
-  "给助手登记职责和角色，主 Agent 就能按职责把事情交给合适的助手，没有合适的就自己做。交出去的任务照常判级，要不要等你批准看主 Agent 的档位。": "Register each assistant’s duty and role so the main agent can hand work to the right one, or do it itself when none fits. Handed-off tasks are rated as usual; whether they wait for your approval depends on the main agent’s tier.",
+  "你建的智能体和装在主机上的助手都在这里，都能单独聊。主 Agent 按各自的职责把事情交给它们，没有合适的就自己做；交出去的任务照常判级，要不要等你批准看主 Agent 的档位。": "The bots you created and the assistants installed on your hosts are all here, and you can chat with each one. The main agent hands work to them by their duties, or does it itself when none fits. Handed-out tasks are rated as usual; whether they wait for your approval depends on the main agent’s tier.",
   "还没检测到能交任务的助手。先在“应用”里给主机装上 Claude Code、Codex 这类命令行助手。": "No assistants that can take tasks were found yet. Install a command-line assistant such as Claude Code or Codex on a host under “Apps” first.",
   "还没登记的助手": "Not registered yet",
   "检测到这些助手，登记后主 Agent 才能把任务交给它们": "These assistants were found. Register them so the main agent can hand them tasks",

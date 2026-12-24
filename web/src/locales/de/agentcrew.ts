@@ -1,12 +1,11 @@
 // 助手：助手团队、主 Agent、派任务。
 const dict: Record<string, string> = {
   "团队": "Team",
-  "主机上的助手": "Assistenten auf Ihren Hosts",
   "指定或更换主 Agent": "Haupt-Agent festlegen oder wechseln",
   "只有所有者能指定主 Agent": "Nur der Eigentümer kann den Haupt-Agent festlegen",
   "主 Agent": "Haupt-Agent",
   "未指定": "Nicht festgelegt",
-  "给助手登记职责和角色，主 Agent 就能按职责把事情交给合适的助手，没有合适的就自己做。交出去的任务照常判级，要不要等你批准看主 Agent 的档位。": "Hinterlegen Sie Aufgabe und Rolle jedes Assistenten, dann übergibt der Haupt-Agent die Arbeit an den passenden – oder erledigt sie selbst, wenn keiner passt. Übergebene Aufgaben werden wie üblich eingestuft; ob sie auf Ihre Freigabe warten, hängt von der Stufe des Haupt-Agents ab.",
+  "你建的智能体和装在主机上的助手都在这里，都能单独聊。主 Agent 按各自的职责把事情交给它们，没有合适的就自己做；交出去的任务照常判级，要不要等你批准看主 Agent 的档位。": "Ihre selbst erstellten Bots und die auf den Hosts installierten Assistenten stehen alle hier, und Sie können mit jedem einzeln chatten. Der Haupt-Agent übergibt ihnen Arbeit nach ihren Aufgaben oder erledigt sie selbst, wenn niemand passt. Übergebene Aufgaben werden wie üblich eingestuft; ob sie auf Ihre Freigabe warten, hängt von der Stufe des Haupt-Agenten ab.",
   "还没检测到能交任务的助手。先在“应用”里给主机装上 Claude Code、Codex 这类命令行助手。": "Noch keine Assistenten gefunden, die Aufgaben übernehmen können. Installieren Sie zuerst unter „Apps“ einen Kommandozeilen-Assistenten wie Claude Code oder Codex auf einem Host.",
   "还没登记的助手": "Noch nicht registrierte Assistenten",
   "检测到这些助手，登记后主 Agent 才能把任务交给它们": "Diese Assistenten wurden gefunden. Registrieren Sie sie, damit der Haupt-Agent ihnen Aufgaben übergeben kann",

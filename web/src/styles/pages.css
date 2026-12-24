@@ -441,8 +441,7 @@
 
 @media (max-width: 640px) {
   .crew-grid { grid-template-columns: 1fr; }
-  .crew-head .grow { display: none; }
-  .crew-main { width: 100%; justify-content: flex-start; }
+  .crew-main { order: 1; width: 100%; justify-content: flex-start; } /* 手机上标题和“新建智能体”一行，主 Agent 在下一行 */
   .crew-log-row { grid-template-columns: auto 1fr auto; row-gap: 2px; }
   .crew-log-who { grid-column: 2; grid-row: 1; max-width: none; }
   .crew-log-at { grid-column: 3; grid-row: 1; justify-self: end; }

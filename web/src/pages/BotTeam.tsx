@@ -1,4 +1,4 @@
-// 助手团队页上的智能体：每个一张卡片（头像、名字、介绍、在哪个 Hermes 里），点开就聊；还没建过时是一段说明和新建的入口。
+// 助手团队页上的智能体：每个一张卡片（头像、名字、介绍、在哪个 Hermes 里），点开就聊，和主机上的助手排在同一份名单里（见 AgentCrew.tsx）；还没建过时是一段说明和新建的入口。
 import { Link, useNavigate } from "react-router-dom";
 import { CalendarClock, Check, LoaderCircle, Plus, Settings2, Trash2, TriangleAlert } from "lucide-react";
 import type { BotCard, CrewInfo } from "../api";
@@ -12,32 +12,18 @@ import { CrewCard } from "./CrewCard";
 export const botEditURL = (b?: { host: string; profile: string }) => "/agents?view=bot" + (b ? "&id=" + encodeURIComponent(botID(b)) : "");
 export const botChatURL = (b: { host: string; profile: string }) => "/agents?with=" + encodeURIComponent(b.host + "/hermes/" + b.profile);
 
-export function BotTeam({ info, setInfo, busy }: { info: CrewInfo; setInfo: (r: CrewInfo) => void; busy: Record<string, number> }) {
+export function BotNew() {
   const t = useT();
-  const owner = useStore((s) => s.boot?.user?.role === "owner");
-  const bots = info.bots;
-  if (!bots.length && !owner) return null;
   return (
-    <div className="card crew">
-      <div className="card-head">
-        <h2>{t("智能体")}</h2>
-        <span className="muted num">{bots.length || ""}</span>
-        {owner && bots.length > 0 && <Link className="btn sm primary" style={{ marginLeft: "auto" }} to={botEditURL()}><Plus />{t("新建智能体")}</Link>}
-      </div>
-      <div className="card-body">
-        {bots.length ? <div className="crew-grid">{bots.map((b) => <BotTile key={botID(b)} b={b} owner={owner} active={busy[b.host + "/hermes/" + b.profile] ?? 0} setInfo={setInfo} />)}</div> : (
-          <div className="bot-empty">
-            <span className="bot-trio"><BotFace face="spark.amber" size={48} live /><BotFace face="ball.ink" size={60} live /><BotFace face="bloom.pink" size={48} live /></span>
-            <div><b>{t("给自己建几个智能体")}</b><span className="muted">{t("名字、性格、管哪些事都由你定。每个有自己的记忆和会话，可以单独聊，主 Agent 也能把事情交给它们。")}</span></div>
-            <Link className="btn primary" to={botEditURL()}><Plus />{t("新建智能体")}</Link>
-          </div>
-        )}
-      </div>
+    <div className="bot-empty">
+      <span className="bot-trio"><BotFace face="spark.amber" size={48} live /><BotFace face="ball.ink" size={60} live /><BotFace face="bloom.pink" size={48} live /></span>
+      <div><b>{t("给自己建几个智能体")}</b><span className="muted">{t("名字、性格、管哪些事都由你定。每个有自己的记忆和会话，可以单独聊，主 Agent 也能把事情交给它们。")}</span></div>
+      <Link className="btn primary" to={botEditURL()}><Plus />{t("新建智能体")}</Link>
     </div>
   );
 }
 
-function BotTile({ b, owner, active, setInfo }: { b: BotCard; owner: boolean; active: number; setInfo: (r: CrewInfo) => void }) {
+export function BotTile({ b, owner, active, setInfo }: { b: BotCard; owner: boolean; active: number; setInfo: (r: CrewInfo) => void }) {
   const t = useT();
   const nav = useNavigate();
   const req = useStore((s) => s.requests.find((r) => r.id === b.job?.request));

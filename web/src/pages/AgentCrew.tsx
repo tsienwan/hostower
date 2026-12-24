@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { BookOpen, Crown, Pencil, Plus, Trash2, Users } from "lucide-react";
+import { cached, remember } from "../cache";
 import { api, type AgentCard, type BotCard, type CrewDispatch, type CrewInfo, type CrewRole } from "../api";
 import { fail, toast, useStore } from "../store";
 import { Modal, StateBadge, ago, stamp } from "../ui";
@@ -12,8 +13,9 @@ import { askConfirm } from "../dialogs";
 import { VerifyCancelled, withVerify } from "../verify";
 import { useT } from "../i18n";
 import { AgentFace, agents, type AgentID } from "./agentmeta";
+import { botID } from "./BotEditor";
 import { BotFace, faceColor, type Mood } from "./BotFace";
-import { BotTeam } from "./BotTeam";
+import { botEditURL, BotNew, BotTile } from "./BotTeam";
 import { CrewCard } from "./CrewCard";
 import type { HostCrew } from "./Agents";
 
@@ -81,18 +83,24 @@ export function CrewTeam({ crews, checking, info, setInfo }: { crews: Record<str
     return n;
   }, [info]);
 
+  const whole = !checking;
+  useEffect(() => { if (whole) remember("crew:whole", true); }, [whole]);
+
   if (!info) return null;
-  const registered = slots.filter((s) => s.card).length;
+  const bots = info.bots;
+  const cards = slots.filter((s) => s.card);
   const lead = leadSlot(slots, info.main);
   const isLead = (s: Slot) => !!lead && slotKey(s) === slotKey(lead);
+  const tile = (s: Slot) => (
+    <CrewTile key={slotKey(s)} slot={s} owner={owner} lead={isLead(s)} checking={checking} active={busy[slotKey(s)] ?? 0} onEdit={() => setEditing(s)} onMemory={() => setMemory(s)} />
+  );
 
-  return <>
-    <BotTeam info={info} setInfo={setInfo} busy={busy} />
+  return (
     <div className="card crew">
       <div className="card-head crew-head">
         <Users size={16} />
-        <h2>{t("主机上的助手")}</h2>
-        <span className="muted num">{registered || ""}</span>
+        <h2>{t("团队")}</h2>
+        <span className="muted num">{bots.length + cards.length || ""}</span>
         <div className="grow" />
         <button className={"crew-main" + (info.main ? " on" : "")} onClick={() => owner && setPicking(true)} disabled={!owner}
           title={owner ? t("指定或更换主 Agent") : t("只有所有者能指定主 Agent")}>
@@ -100,35 +108,33 @@ export function CrewTeam({ crews, checking, info, setInfo }: { crews: Record<str
           <span className="crew-main-label">{t("主 Agent")}</span>
           <span className="mono crew-main-name">{info.main ? info.main.name : t("未指定")}</span>
         </button>
+        {owner && bots.length > 0 && <Link className="btn sm primary crew-new" to={botEditURL()}><Plus />{t("新建智能体")}</Link>}
       </div>
       <div className="card-body col" style={{ gap: 14 }}>
-        <span className="dim crew-lede">{t("给助手登记职责和角色，主 Agent 就能按职责把事情交给合适的助手，没有合适的就自己做。交出去的任务照常判级，要不要等你批准看主 Agent 的档位。")}</span>
-        {slots.length === 0 ? (
-          <span className="hint">{t("还没检测到能交任务的助手。先在“应用”里给主机装上 Claude Code、Codex 这类命令行助手。")}</span>
-        ) : (
-          <>
-            {registered > 0 && (
-              <div className="crew-grid">
-                {slots.filter((s) => s.card).map((s) => (
-                  <CrewTile key={s.host + "/" + s.kind} slot={s} owner={owner} lead={isLead(s)} checking={checking} active={busy[s.host + "/" + s.kind] ?? 0}
-                    onEdit={() => setEditing(s)} onMemory={() => setMemory(s)} />
-                ))}
-              </div>
-            )}
-            {registered < slots.length && (
-              <div className="crew-spare">
-                <span className="crew-spare-title">{registered ? t("还没登记的助手") : t("检测到这些助手，登记后主 Agent 才能把任务交给它们")}</span>
-                <div className="crew-chips">
-                  {slots.filter((s) => !s.card).map((s) => (
-                    <button key={s.host + "/" + s.kind} className="crew-chip" disabled={!owner} onClick={() => setEditing(s)}
-                      title={owner ? t("登记 {host} 上的 {agent}", { host: s.host, agent: title(s.kind) }) : title(s.kind)}>
-                      <AgentFace id={s.kind} size="xs" /><span className="mono">{s.host}</span>{owner && <Plus size={12} />}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </>
+        <span className="dim crew-lede">{t("你建的智能体和装在主机上的助手都在这里，都能单独聊。主 Agent 按各自的职责把事情交给它们，没有合适的就自己做；交出去的任务照常判级，要不要等你批准看主 Agent 的档位。")}</span>
+        {/* 主 Agent 排最前，然后是智能体，再是主机上的助手 */}
+        {bots.length + cards.length > 0 && (
+          <div className="crew-grid">
+            {cards.filter(isLead).map(tile)}
+            {bots.map((b) => <BotTile key={botID(b)} b={b} owner={owner} active={busy[b.host + "/hermes/" + b.profile] ?? 0} setInfo={setInfo} />)}
+            {cards.filter((s) => !isLead(s)).map(tile)}
+          </div>
+        )}
+        {owner && !bots.length && <BotNew />}
+        {/* 各台主机逐台查：头一次等查完再一起列出来，免得按钮一个个往外冒 */}
+        {!slots.length && <span className="hint">{checking ? t("正在查看各台主机上的助手…") : t("还没检测到能交任务的助手。先在“应用”里给主机装上 Claude Code、Codex 这类命令行助手。")}</span>}
+        {cards.length < slots.length && (whole || cached("crew:whole")) && (
+          <div className="crew-spare">
+            <span className="crew-spare-title">{cards.length ? t("还没登记的助手") : t("检测到这些助手，登记后主 Agent 才能把任务交给它们")}</span>
+            <div className="crew-chips">
+              {slots.filter((s) => !s.card).map((s) => (
+                <button key={slotKey(s)} className="crew-chip" disabled={!owner} onClick={() => setEditing(s)}
+                  title={owner ? t("登记 {host} 上的 {agent}", { host: s.host, agent: title(s.kind) }) : title(s.kind)}>
+                  <AgentFace id={s.kind} size="xs" /><span className="mono">{s.host}</span>{owner && <Plus size={12} />}
+                </button>
+              ))}
+            </div>
+          </div>
         )}
         {info.dispatches.length > 0 && <DispatchList list={info.dispatches} bots={info.bots} />}
       </div>
@@ -136,7 +142,7 @@ export function CrewTeam({ crews, checking, info, setInfo }: { crews: Record<str
       {memory && <MemoryDialog slot={memory} onClose={() => setMemory(null)} />}
       {picking && <MainDialog info={info} slots={slots} onClose={() => setPicking(false)} onSaved={(r) => { setInfo(r); setPicking(false); }} />}
     </div>
-  </>;
+  );
 }
 
 function CrewTile({ slot, owner, lead, checking, active, onEdit, onMemory }: { slot: Slot; owner: boolean; lead: boolean; checking: boolean; active: number; onEdit: () => void; onMemory: () => void }) {

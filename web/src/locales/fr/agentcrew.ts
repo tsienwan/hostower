@@ -1,12 +1,11 @@
 // 助手：助手团队、主 Agent、派任务。
 const dict: Record<string, string> = {
   "团队": "Équipe",
-  "主机上的助手": "Assistants sur vos hôtes",
   "指定或更换主 Agent": "Choisir ou changer l’agent principal",
   "只有所有者能指定主 Agent": "Seul le propriétaire peut choisir l’agent principal",
   "主 Agent": "Agent principal",
   "未指定": "Non défini",
-  "给助手登记职责和角色，主 Agent 就能按职责把事情交给合适的助手，没有合适的就自己做。交出去的任务照常判级，要不要等你批准看主 Agent 的档位。": "Enregistrez la mission et le rôle de chaque assistant : l’agent principal confie alors le travail au bon assistant, ou le fait lui-même si aucun ne convient. Les tâches confiées sont évaluées comme d’habitude ; l’attente de votre approbation dépend du niveau de l’agent principal.",
+  "你建的智能体和装在主机上的助手都在这里，都能单独聊。主 Agent 按各自的职责把事情交给它们，没有合适的就自己做；交出去的任务照常判级，要不要等你批准看主 Agent 的档位。": "Les bots que vous avez créés et les assistants installés sur vos hôtes sont tous ici, et vous pouvez discuter avec chacun. L’agent principal leur confie le travail selon leur mission, ou le fait lui-même si aucun ne convient. Les tâches confiées sont classées comme d’habitude ; l’attente de votre approbation dépend du palier de l’agent principal.",
   "还没检测到能交任务的助手。先在“应用”里给主机装上 Claude Code、Codex 这类命令行助手。": "Aucun assistant capable de recevoir des tâches n’a encore été détecté. Installez d’abord un assistant en ligne de commande comme Claude Code ou Codex sur un hôte, dans « Applications ».",
   "还没登记的助手": "Assistants non enregistrés",
   "检测到这些助手，登记后主 Agent 才能把任务交给它们": "Ces assistants ont été détectés. Enregistrez-les pour que l’agent principal puisse leur confier des tâches",
