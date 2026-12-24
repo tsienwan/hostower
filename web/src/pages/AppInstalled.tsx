@@ -12,7 +12,7 @@ import { BackupCopies } from "./AppBackupCopy";
 import { AppMigrateDialog } from "./AppMigrate";
 import { AppUpdateDialog } from "./AppUpdate";
 import { AppExposeDialog } from "./AppExpose";
-import { cached, remember } from "../cache";
+import { cached, remember, useCached } from "../cache";
 import { ts, useT } from "../i18n";
 import { AppGuideDialog, guideUrl } from "./AppGuide";
 import { AppPanelDialog, panelEntry, panelLink, panelSite, usePanelSites } from "./AppPanel";
@@ -38,10 +38,11 @@ function updatingKeys(reqs: Req[]): Map<string, Req> {
 
 const actionLabel: Record<AppActionName, string> = { start: "启动", stop: "停止", restart: "重启", update: "更新", uninstall: "卸载", purge: "卸载并删除数据" };
 
-export function Installed({ byName }: { byName: Map<string, AppItem> }) {
+export function Installed({ byName, catalogReady }: { byName: Map<string, AppItem>; /** 应用目录有结果了没有（读不到也算）：图标和名字都从它来。 */ catalogReady: boolean }) {
   const t = useT();
   const nav = useNavigate();
   const hosts = useStore((s) => s.hosts);
+  const hostsLoaded = useStore((s) => s.hostsLoaded);
   const reqs = useStore((s) => s.requests);
   const owner = useStore((s) => s.boot?.user?.role === "owner");
   const updating = updatingKeys(reqs);
@@ -49,6 +50,10 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
   const [submitting, setSubmitting] = useState(false);
   const [data, setData] = useState<HostApps[] | null>(() => cached<HostApps[]>("apps:installed") ?? null);
   const [loading, setLoading] = useState(false);
+  const [err, setErr] = useState("");
+  // 这次进来重新读到了没有：没读到之前表格还是上次的，会提交请求的按钮先禁用，免得按旧状态再更新一遍、停错。
+  const [fresh, setFresh] = useState(false);
+  const auto = useAppAuto();
   const [sel, setSel] = useState<string[]>([]);
   const [confirm, setConfirm] = useState<{ action: AppActionName; keys: string[] } | null>(null);
   const [configuring, setConfiguring] = useState<{ host: string; instance: string; ai?: boolean } | null>(null);
@@ -66,7 +71,8 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
   const load = useCallback(() => {
     if (!names) return;
     setLoading(true);
-    api.appsInstalledAll(names.split(",")).then((r) => setData(remember("apps:installed", r))).catch(fail).finally(() => setLoading(false));
+    api.appsInstalledAll(names.split(",")).then((r) => { setData(remember("apps:installed", r)); setErr(""); setFresh(true); })
+      .catch((e) => { setErr(e instanceof Error ? e.message : String(e)); fail(e); }).finally(() => setLoading(false));
   }, [names]);
   useEffect(() => { load(); }, [load]);
   // 批准后回到这一页：装好、更新完、卸载完就重新查一遍。
@@ -80,6 +86,9 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
     for (const h of data ?? []) for (const c of h.copies ?? []) if (c.from === host && c.instance === instance) m.set(c.name, [...(m.get(c.name) ?? []), h.host]);
     return m;
   };
+  // 自动更新的卡片、“有新版本”和连不上的主机都写在表格上面，图标和名字要等目录：都有结果了再一起画，
+  // 表格不会被推下去，也不会先画一遍代号。
+  const ready = catalogReady && auto.ready && (!!data || !!err || (hostsLoaded && hosts.length === 0));
   // 有面板、又没设过面板地址的实例：查它所在主机上的站点，有反向代理到应用端口的就让“打开面板”用站点地址。
   // 面板只在隧道地址上监听的实例，可能是经别的主机的域名公开的：那就把所有主机的站点都查一遍。
   const followRows = rows.filter((r) => panelEntry(r) && !r.panel);
@@ -106,13 +115,13 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
   const at = sp.get("at");
   const [flash, setFlash] = useState("");
   useEffect(() => {
-    if (!at || !data) return;
+    if (!at || !data || !ready) return;
     setFlash(at);
     setSp({ tab: "installed" }, { replace: true });
     requestAnimationFrame(() => document.querySelector(`tr[data-key="${CSS.escape(at)}"]`)?.scrollIntoView({ block: "center" }));
     const timer = setTimeout(() => setFlash(""), 2000);
     return () => clearTimeout(timer);
-  }, [at, data]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [at, data, ready]); // eslint-disable-line react-hooks/exhaustive-deps
   const guided = rows.find((r) => r.key === guiding);
   const paneled = rows.find((r) => r.key === paneling && panelEntry(r));
   const toggle = (k: string) => setSel((s) => (s.includes(k) ? s.filter((x) => x !== k) : [...s, k]));
@@ -142,13 +151,14 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
   const selRows = rows.filter((r) => sel.includes(r.key));
   const selCompose = selRows.every((r) => r.type === "compose");
 
+  if (!ready) return <div className="card"><div className="empty">{t("加载中…")}</div></div>;
   return (
     <>
-      <AutoUpdateCard onChecked={load} />
+      <AutoUpdateCard {...auto} onChecked={load} />
       {updates.length > 0 && (
         <div className="note"><ArrowUpCircle /><span>{t("{n} 个实例有新版本。", { n: updates.length })}
           {[...new Set(updates.filter((r) => r.update).map((r) => byName.get(r.app)?.upgrade?.note).filter(Boolean))].map((n) => <span key={n} className="hint" style={{ display: "block", marginTop: 4 }}>{ts(n!)}</span>)}</span>
-          <button className="btn sm" style={{ marginLeft: "auto" }} disabled={submitting || todo.length === 0} onClick={() => ask("update", todo.map((r) => r.key))}>
+          <button className="btn sm" style={{ marginLeft: "auto" }} disabled={submitting || !fresh || loading || todo.length === 0} onClick={() => ask("update", todo.map((r) => r.key))}>
             {todo.length === 0 ? <><Loader className="spin" />{t("更新中")}</> : t("全部更新")}</button></div>
       )}
       {rows.filter((r) => r.blocked).map((r) => (
@@ -160,20 +170,22 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
       <div className="card">
         <div className="card-head wrap">
           <h2>{t("已安装")}</h2>
-          <span className="muted num">{rows.length}</span>
-          <button className="btn ghost icon sm" onClick={load} disabled={loading} title={t("刷新")} aria-label={t("刷新")}><RefreshCw className={loading ? "spin" : ""} /></button>
+          <span className="muted num">{data ? rows.length : "…"}</span>
+          {/* 进来时没读到自动更新的状态的话，它的开关一直点不了：刷新时一起补读 */}
+          <button className="btn ghost icon sm" onClick={() => { load(); if (!auto.fresh) auto.load(); }} disabled={loading} title={t("刷新")} aria-label={t("刷新")}><RefreshCw className={loading ? "spin" : ""} /></button>
           <span className="grow" />
           {sel.length > 0 && (
             <div className="row wrap" style={{ gap: 6 }}>
               <span className="muted">{t("已选 {n} 个", { n: sel.length })}</span>
-              <button className="btn sm" onClick={() => ask("update", sel)} disabled={submitting || !selRows.every((r) => r.known)}><ArrowUpCircle />{t("更新")}</button>
-              {selCompose && <button className="btn sm" onClick={() => run("start", sel)}><Play />{t("启动")}</button>}
-              {selCompose && <button className="btn sm" onClick={() => run("stop", sel)}><Square />{t("停止")}</button>}
-              <button className="btn sm" onClick={() => ask("uninstall", sel)}><Trash2 />{t("卸载")}</button>
+              <button className="btn sm" onClick={() => ask("update", sel)} disabled={submitting || !fresh || !selRows.every((r) => r.known)}><ArrowUpCircle />{t("更新")}</button>
+              {selCompose && <button className="btn sm" disabled={!fresh} onClick={() => run("start", sel)}><Play />{t("启动")}</button>}
+              {selCompose && <button className="btn sm" disabled={!fresh} onClick={() => run("stop", sel)}><Square />{t("停止")}</button>}
+              <button className="btn sm" disabled={!fresh} onClick={() => ask("uninstall", sel)}><Trash2 />{t("卸载")}</button>
             </div>
           )}
         </div>
-        {!data ? <div className="empty">{loading ? t("加载中…") : t("还没有主机")}</div>
+        {!data ? (err ? <div className="card-body"><div className="note crit"><TriangleAlert /><span>{ts(err)}</span></div></div>
+            : <div className="empty">{hostsLoaded && hosts.length === 0 ? t("还没有主机") : t("加载中…")}</div>)
           : rows.length === 0 ? <Empty icon={<Package />} title={t("还没有通过应用市场安装的应用")}><button className="btn primary sm" onClick={() => setSp({ tab: "catalog" })}><Search />{t("应用目录")}</button></Empty>
           : (
             <div className="table-wrap">
@@ -229,7 +241,7 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
                             const pe = panelEntry(r);
                             if (!pe) return null;
                             const l = panelLink(hosts.find((h) => h.name === r.host), pe, r.panel, r.panel ? undefined : panelSite(sites, r.host, pe));
-                            if (!l.url) return <button className="btn sm" title={t("这个应用只在主机本机（127.0.0.1）监听：先设置面板地址（反向代理的域名或 SSH 隧道）")} aria-label={t("打开面板")} onClick={() => setPaneling(r.key)}><ExternalLink /><span className="act-label">{t("打开面板")}</span></button>;
+                            if (!l.url) return <button className="btn sm" disabled={!fresh} title={t("这个应用只在主机本机（127.0.0.1）监听：先设置面板地址（反向代理的域名或 SSH 隧道）")} aria-label={t("打开面板")} onClick={() => setPaneling(r.key)}><ExternalLink /><span className="act-label">{t("打开面板")}</span></button>;
                             return <a className={"btn sm" + (running > 0 ? "" : " disabled")} href={l.url} target="_blank" rel="noopener noreferrer"
                               title={running === 0 ? t("应用已停止") : l.ssh ? t("经由 SSH 隧道：先在自己电脑上运行 {cmd}", { cmd: l.ssh }) : l.url}
                               onClick={(e) => { if (running === 0) e.preventDefault(); }} aria-disabled={running === 0} aria-label={t("打开面板")}><ExternalLink /><span className="act-label">{t("打开面板")}</span></a>;
@@ -239,24 +251,24 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
                           {r.guide && <button className="btn sm" title={t("上手指南：访问地址、初始账号、接下来几步")} aria-label={t("上手指南")} onClick={() => setGuiding(r.key)}><Rocket /><span className="act-label">{t("上手指南")}</span></button>}
                         </td>
                         <td className="act-slot act-opt">
-                          {(r.update || r.rebuilt || r.newer) && !r.movedTo && !updating.has(r.key) && <button className="btn ghost icon sm act-update" disabled={submitting} title={r.update || r.newer ? t("更新到 {v}", { v: (r.update || r.newer)! }) : t("拉取新构建并重建容器")} aria-label={t("更新")} onClick={() => ask("update", [r.key])}><ArrowUpCircle /></button>}
+                          {(r.update || r.rebuilt || r.newer) && !r.movedTo && !updating.has(r.key) && <button className="btn ghost icon sm act-update" disabled={submitting || !fresh} title={r.update || r.newer ? t("更新到 {v}", { v: (r.update || r.newer)! }) : t("拉取新构建并重建容器")} aria-label={t("更新")} onClick={() => ask("update", [r.key])}><ArrowUpCircle /></button>}
                         </td>
                         <td className="act-slot act-opt">
                           {r.type === "compose" && !r.movedTo && (running > 0
-                            ? <button className="btn ghost icon sm" title={t("停止")} aria-label={t("停止")} onClick={() => run("stop", [r.key])}><Square /></button>
-                            : <button className="btn ghost icon sm" title={t("启动")} aria-label={t("启动")} onClick={() => run("start", [r.key])}><Play /></button>)}
+                            ? <button className="btn ghost icon sm" disabled={!fresh} title={t("停止")} aria-label={t("停止")} onClick={() => run("stop", [r.key])}><Square /></button>
+                            : <button className="btn ghost icon sm" disabled={!fresh} title={t("启动")} aria-label={t("启动")} onClick={() => run("start", [r.key])}><Play /></button>)}
                         </td>
                         <td className="act-slot act-opt">
-                          {r.type === "compose" && !r.movedTo && <button className="btn ghost icon sm" title={t("重启")} aria-label={t("重启")} onClick={() => run("restart", [r.key])}><RotateCw /></button>}
+                          {r.type === "compose" && !r.movedTo && <button className="btn ghost icon sm" disabled={!fresh} title={t("重启")} aria-label={t("重启")} onClick={() => run("restart", [r.key])}><RotateCw /></button>}
                         </td>
                         <td className="act-slot act-last">
                           <MoreMenu label={t("更多操作")} items={[
-                            (r.update || r.rebuilt || r.newer) && !r.movedTo && !updating.has(r.key) && { icon: <ArrowUpCircle />, label: t("更新"), narrow: true, onClick: () => ask("update", [r.key]) },
+                            (r.update || r.rebuilt || r.newer) && !r.movedTo && !updating.has(r.key) && { icon: <ArrowUpCircle />, label: t("更新"), narrow: true, disabled: !fresh, onClick: () => ask("update", [r.key]) },
                             r.type === "compose" && !r.movedTo && (running > 0
-                              ? { icon: <Square />, label: t("停止"), narrow: true, onClick: () => run("stop", [r.key]) }
-                              : { icon: <Play />, label: t("启动"), narrow: true, onClick: () => run("start", [r.key]) }),
-                            r.type === "compose" && !r.movedTo && { icon: <RotateCw />, label: t("重启"), narrow: true, onClick: () => run("restart", [r.key]) },
-                            panelEntry(r) && { icon: <Link2 />, label: t("面板地址"), title: t("面板地址：反向代理、SSH 隧道、改过的端口和路径"), onClick: () => setPaneling(r.key) },
+                              ? { icon: <Square />, label: t("停止"), narrow: true, disabled: !fresh, onClick: () => run("stop", [r.key]) }
+                              : { icon: <Play />, label: t("启动"), narrow: true, disabled: !fresh, onClick: () => run("start", [r.key]) }),
+                            r.type === "compose" && !r.movedTo && { icon: <RotateCw />, label: t("重启"), narrow: true, disabled: !fresh, onClick: () => run("restart", [r.key]) },
+                            panelEntry(r) && { icon: <Link2 />, label: t("面板地址"), title: t("面板地址：反向代理、SSH 隧道、改过的端口和路径"), disabled: !fresh, onClick: () => setPaneling(r.key) },
                             r.known && (r.type === "compose" || app?.ai) && { icon: <Settings2 />, label: app?.ai?.vault ? t("配置访问令牌") : isCliApp(r.type) ? t("配置 API Key 和模型") : t("修改设置"), onClick: () => setConfiguring({ host: r.host, instance: r.instance }) },
                             r.known && r.type === "compose" && app?.ai && { icon: <Bot />, label: t("配置 API Key 和模型"), onClick: () => setConfiguring({ host: r.host, instance: r.instance, ai: true }) },
                             r.known && app?.sso && { icon: <ShieldCheck />, label: t("统一登录"), title: t("统一登录：登录要求、Passkey、接入的应用"), onClick: () => setSSO({ host: r.host, instance: r.instance }) },
@@ -267,7 +279,7 @@ export function Installed({ byName }: { byName: Map<string, AppItem> }) {
                             r.type === "compose" && !r.movedTo && { icon: <DatabaseBackup />, label: t("备份和恢复"), onClick: () => setBacking(r.key) },
                             r.type === "compose" && !r.movedTo && hosts.length > 1 && { icon: <ArrowRightLeft />, label: t("迁移到另一台主机"), onClick: () => setMigrating(r.key) },
                             r.type === "compose" && { icon: <Box />, label: t("在容器页查看"), onClick: () => nav(`/containers?host=${encodeURIComponent(r.host)}`) },
-                            { icon: <Trash2 />, label: t("卸载"), danger: true, onClick: () => ask("uninstall", [r.key]) },
+                            { icon: <Trash2 />, label: t("卸载"), danger: true, disabled: !fresh, onClick: () => ask("uninstall", [r.key]) },
                           ]} />
                         </td>
                       </tr>
@@ -335,20 +347,29 @@ function UninstallDialog({ count, rows, onClose, onSubmit }: { count: number; ro
   );
 }
 
+/** 自动更新的状态。ready：有东西可画，或者已经知道读不到；fresh：这次进来重新读到了，开关才能动（改选项是整份存回去的，不能拿旧的存）。 */
+function useAppAuto() {
+  const [st, setSt] = useCached<AppAutoStatus>("apps:auto");
+  const [read, setRead] = useState<"" | "ok" | "err">("");
+  const load = useCallback(() => {
+    // 没有上次的可画时读不到就不显示这张卡片；画着上次的、开关又动不了，就要说一声为什么。
+    api.appAuto().then((v) => { setSt(v); setRead("ok"); }).catch((e) => { setRead((r) => r || "err"); if (cached("apps:auto")) fail(e); });
+  }, [setSt]);
+  useEffect(load, [load]);
+  useRequestFinished(load);
+  return { st, setSt, load, fresh: read === "ok", ready: !!st || read !== "" };
+}
+
 /**
  * 自动发起更新：发现新版本时以系统身份提交更新请求，照常等人批准。
  * 打开“应用更新自动执行”后，内核对其中 L1 的请求直接放行（kernel/appauto.go）；开关要当场验证。
  */
-function AutoUpdateCard({ onChecked }: { onChecked: () => void }) {
+function AutoUpdateCard({ st, setSt, fresh, onChecked }: { st: AppAutoStatus | null; setSt: (v: AppAutoStatus) => void; fresh: boolean; onChecked: () => void }) {
   const t = useT();
   const owner = useStore((s) => s.boot?.user?.role === "owner");
-  const [st, setSt] = useState<AppAutoStatus | null>(null);
   const [busy, setBusy] = useState(false);
   // 点了“立即检查”之后等着：直到出现一次新的检查结果（最多一分钟）。
   const [waitSince, setWaitSince] = useState<number | null>(null);
-  const load = useCallback(() => api.appAuto().then(setSt).catch(() => {}), []);
-  useEffect(() => { load(); }, [load]);
-  useRequestFinished(load);
   useEffect(() => {
     if (waitSince === null) return;
     const started = Date.now();
@@ -357,7 +378,7 @@ function AutoUpdateCard({ onChecked }: { onChecked: () => void }) {
       if ((!n.running && (n.lastRun ?? 0) > waitSince) || Date.now() - started > 60000) { setWaitSince(null); onChecked(); }
     }).catch(() => {}), 2000);
     return () => clearInterval(id);
-  }, [waitSince, onChecked]);
+  }, [waitSince, onChecked, setSt]);
   // 返回是否成功：失败时不要开始“正在检查”的轮询。
   const act = async (f: () => Promise<AppAutoStatus>) => {
     setBusy(true);
@@ -372,7 +393,7 @@ function AutoUpdateCard({ onChecked }: { onChecked: () => void }) {
         <div className="setting-desc">{desc}</div>
         {more}
       </div>
-      <button role="switch" aria-checked={on} aria-label={name} className={"switch" + (on ? " on" : "")} disabled={!owner || busy} title={owner ? undefined : t("只有所有者能修改")} onClick={flip}><span /></button>
+      <button role="switch" aria-checked={on} aria-label={name} className={"switch" + (on ? " on" : "")} disabled={!owner || busy || !fresh} title={owner ? undefined : t("只有所有者能修改")} onClick={flip}><span /></button>
     </div>
   );
   const option = (key: keyof AppAutoOptions, name: string, desc: string) => row(name, desc, st.options[key], () => act(() => api.setAppAutoOptions({ ...st.options, [key]: !st.options[key] })));
@@ -387,7 +408,7 @@ function AutoUpdateCard({ onChecked }: { onChecked: () => void }) {
                 {waiting ? t("正在检查…") : st.lastRun ? t("上次检查：{when}，提交了 {n} 个更新请求。", { when: ago(st.lastRun), n: st.submitted }) : t("还没有检查过：打开后两分钟内会查第一次。")}
                 {st.error && <span className="crit-text"> {ts(st.error)}</span>}
               </span>
-              {owner && <button className="btn sm" disabled={busy || waiting} onClick={() => { const since = st.lastRun ?? 0; act(api.checkAppAuto).then((ok) => ok && setWaitSince(since)); }}><RefreshCw className={waiting ? "spin" : ""} />{t("立即检查")}</button>}
+              {owner && <button className="btn sm" disabled={busy || waiting || !fresh} onClick={() => { const since = st.lastRun ?? 0; act(api.checkAppAuto).then((ok) => ok && setWaitSince(since)); }}><RefreshCw className={waiting ? "spin" : ""} />{t("立即检查")}</button>}
             </div>
           ))}
         {st.enabled && <>
@@ -539,7 +560,7 @@ export function AppConfigureDialog({ host, instance, ai: aiMode, onClose }: { ho
 }
 
 // narrow：外面已经有按钮的操作，只在表格窄到把那几格藏起来时才出现在菜单里。
-type MenuItem = { icon: ReactNode; label: string; title?: string; danger?: boolean; narrow?: boolean; onClick: () => void };
+type MenuItem = { icon: ReactNode; label: string; title?: string; danger?: boolean; narrow?: boolean; disabled?: boolean; onClick: () => void };
 
 /**
  * 一行的“更多”菜单：不常用的操作收在这里，每项都有文字。
@@ -573,7 +594,7 @@ function MoreMenu({ label, items }: { label: string; items: (MenuItem | false | 
       {pos && (
         <div ref={box} className="menu row-menu" role="menu" aria-label={label} style={{ position: "fixed", top: pos.top, bottom: pos.bottom, right: pos.right, left: "auto" }}>
           {list.map((it) => (
-            <button key={it.label} role="menuitem" className={"menu-item" + (it.danger ? " danger" : "") + (it.narrow ? " narrow-only" : "")} title={it.title}
+            <button key={it.label} role="menuitem" className={"menu-item" + (it.danger ? " danger" : "") + (it.narrow ? " narrow-only" : "")} disabled={it.disabled} title={it.title}
               onClick={() => { setPos(null); it.onClick(); }}>
               {it.icon}<span>{it.label}</span>
             </button>

@@ -18,15 +18,18 @@ export function VolumeTable({ host, tick, onAct }: { host: string; /** 变一次
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [sel, setSel] = useState<string[]>([]);
+  const [fresh, setFresh] = useState(false); // 这次重新读到了没有：没读到之前画的是上次的，先不能删
 
   useEffect(() => {
     let live = true;
     setList(cached<Volume[]>("volumes:" + host));
     setSizes(cached("volume-sizes:" + host));
     setError("");
+    setFresh(false);
     api.volumes(host).then(async (r) => {
       if (!live) return;
       setList(remember("volumes:" + host, r.volumes));
+      setFresh(true);
       if (r.volumes.length === 0) return;
       // Docker 要把每个卷数一遍才知道多大，慢：列表先显示，大小随后补上；查不到就显示“—”。
       const s = await api.volumeSizes(host).catch(() => ({ sizes: {} }));
@@ -79,7 +82,7 @@ export function VolumeTable({ host, tick, onAct }: { host: string; /** 变一次
         {picked.length > 0 ? (
           <div className="row wrap" style={{ gap: 6 }}>
             <span className="muted">{t("已选 {n} 个", { n: picked.length })}</span>
-            <button className="btn sm" onClick={() => { onAct({ action: "volume-rm", volumes: picked }); setSel([]); }}><Trash2 />{t("删除")}</button>
+            <button className="btn sm" disabled={!fresh} onClick={() => { onAct({ action: "volume-rm", volumes: picked }); setSel([]); }}><Trash2 />{t("删除")}</button>
             <button className="btn sm ghost" onClick={() => setSel([])}>{t("取消选择")}</button>
           </div>
         ) : anon.length > 1 && (
@@ -120,7 +123,7 @@ export function VolumeTable({ host, tick, onAct }: { host: string; /** 变一次
                     <td className="hide-sm">{usage(v)}</td>
                     <td className="num">{size !== undefined ? bytes(size) : sizes ? "—" : "…"}</td>
                     <td className="hide-sm dim" title={v.created ? stamp(v.created * 1000) : undefined}>{ago(v.created && v.created * 1000)}</td>
-                    <td className="act"><button className="btn ghost icon sm" title={why || t("删除数据卷")} aria-label={t("删除数据卷")} disabled={!free(v)} onClick={() => onAct({ action: "volume-rm", volumes: [v.name] })}><Trash2 /></button></td>
+                    <td className="act"><button className="btn ghost icon sm" title={why || t("删除数据卷")} aria-label={t("删除数据卷")} disabled={!fresh || !free(v)} onClick={() => onAct({ action: "volume-rm", volumes: [v.name] })}><Trash2 /></button></td>
                   </tr>
                 );
               })}

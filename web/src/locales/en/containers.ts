@@ -89,7 +89,6 @@ const dict: Record<string, string> = {
   "这台主机上用不了 Docker": "Docker is not available on this host",
   "没有找到 docker 命令，或者当前账号没有权限访问它。": "The docker command was not found, or the current account has no permission to use it.",
   "加载中…": "Loading…",
-  "先选择一台主机": "Select a host first",
   "{a} / {b} 运行中": "{a} / {b} running",
   "还没有容器": "No containers yet",
   "点右上角的“部署容器”，给一个镜像地址就能拉取并运行。": "Click \"Deploy container\" at the top right and enter an image reference to pull and run it.",

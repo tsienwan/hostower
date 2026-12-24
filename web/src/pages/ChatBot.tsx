@@ -11,7 +11,7 @@ import { Select } from "../controls";
 import { BrandIcon } from "../brand";
 import { ts, useT } from "../i18n";
 
-export function ChatBotSettings({ version }: { version: number }) {
+export function ChatBotSettings({ version, settled }: { version: number; settled: (card: string) => void }) {
   const t = useT();
   const owner = useStore((s) => s.boot?.user?.role === "owner");
   const [bot, setBot] = useCached<ChatBot>("settings.chatbot");
@@ -21,7 +21,7 @@ export function ChatBotSettings({ version }: { version: number }) {
 
   // ttlDays 为 0 表示永久：输入框里留着上次的天数，方便取消“永久”时直接用。
   const apply = useCallback((b: ChatBot) => { setBot(b); if (b.ttlDays) setTtl(String(b.ttlDays)); else setTtl((v) => v || "30"); }, [setBot]);
-  const load = useCallback(() => { if (owner) api.chatBot().then(apply).catch(fail); }, [owner, apply]);
+  const load = useCallback(() => { if (owner) api.chatBot().then(apply).catch(fail).finally(() => settled("chatbot")); }, [owner, apply, settled]);
   // version 变了说明通知渠道有改动（新增、删除了 Telegram 渠道），重新取一次。
   useEffect(() => { load(); }, [load, version]);
 

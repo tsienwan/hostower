@@ -18,13 +18,21 @@ import { SiteDialog, SiteGuide } from "./NetSite";
 import { SiteCheckButton, SiteCheckHint, SiteCheckLine } from "./SiteCheck";
 import { SSHCertCard } from "./SSHCert";
 
+/** “SSH 登录”卡片夹在防火墙和站点中间：先把它的状态读进缓存再画，免得它晚一步插进来。读不到就算了，那张卡片自己还会再读。 */
+const readCert = async (host: string) => {
+  if (cached("sshcert:" + host)) return;
+  try { remember("sshcert:" + host, await api.hostSSHCert(host)); } catch { /* 不显示那张卡片就是了 */ }
+};
+
 export function NetworkPanel({ host }: { host: string }) {
   const t = useT();
   const [sp, setSp] = useSearchParams();
   const reqs = useStore((s) => s.requests);
-  const [data, setData] = useState<NetworkView | null>(() => cached<NetworkView>("net:" + host) ?? null);
+  const [data, setData] = useState<NetworkView | null>(() => (cached("sshcert:" + host) ? cached<NetworkView>("net:" + host) ?? null : null));
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  // 这次进来重新检测过没有：没检测完之前画的是上次的现状，改设置的表单会拿它当初值，所以按钮先禁用。
+  const [fresh, setFresh] = useState(false);
   const [dialog, setDialog] = useState<null | "setup" | "allow" | "ping" | "site" | "caddy" | "nginx" | "start-caddy" | "start-nginx" | "f2b" | { remove: NetPort } | { unsite: string } | { editSite: NetSite }
     | { log: string } | { cert: "dry-run" | "renew" } | { force: string } | { unban: { jail: string; ip: string } } | { uninstall: "caddy" | "nginx" }>(null);
   const [purge, setPurge] = useState(false);
@@ -34,14 +42,21 @@ export function NetworkPanel({ host }: { host: string }) {
 
   const load = useCallback(() => {
     setLoading(true); setError("");
-    api.hostNetwork(host).then((r) => setData(remember("net:" + host, r))).catch((e) => setError(e.message)).finally(() => setLoading(false));
+    // 先连上主机、再读登录状态：反过来的话，面板刚启动时读到的是“还没登录过”，画出来又要改。
+    api.hostNetwork(host).then(async (r) => { await readCert(host); setData(remember("net:" + host, r)); setFresh(true); }).catch((e) => setError(e.message)).finally(() => setLoading(false));
   }, [host]);
   useEffect(() => { load(); }, [load]);
+  // 别的页面已经读过这台主机的现状：只差登录状态，读到就能先画上次的。
+  useEffect(() => {
+    const last = cached<NetworkView>("net:" + host);
+    if (last) readCert(host).then(() => setData((d) => d ?? last));
+  }, [host]);
   // 批准后回到这一页：放行端口、改站点等执行完就重新查一遍。
   useRequestFinished(load, onHost(host));
+  // 等这次重新检测完再打开：表单拿现状当初值（用哪个服务器、443 有没有被占），而且只取一次。
   useEffect(() => {
-    if (presetPort && data) { setDialog("site"); const n = new URLSearchParams(sp); n.delete("port"); setSp(n, { replace: true }); }
-  }, [presetPort, data, sp, setSp]);
+    if (presetPort && data && fresh) { setDialog("site"); const n = new URLSearchParams(sp); n.delete("port"); setSp(n, { replace: true }); }
+  }, [presetPort, data, fresh, sp, setSp]);
 
   if (error) return <div className="note crit"><TriangleAlert /><span>{ts(error)}</span></div>;
   if (!data) return <div className="card"><div className="empty">{t("加载中…")}</div></div>;
@@ -49,7 +64,8 @@ export function NetworkPanel({ host }: { host: string }) {
   const fw = st.firewall;
   const f2b = st.fail2ban;
   const keep = new Set(data.keep.map(portText));
-  const canRoot = st.root || (st.sudo && !st.noNewPrivs);
+  const root = st.root || (st.sudo && !st.noNewPrivs);
+  const canRoot = root && fresh;
   const toolName = fw.tool === "ufw" ? "ufw" : fw.tool === "firewalld" ? "firewalld" : "";
   // 请求刚结束、现状还在重新检测时（loading），这几个“安装”按钮先禁用：这时页面上还是装之前的状态。
   const fwReq = activeReq(reqs, host, (i) => i.startsWith(`在 ${host} 上启用防火墙 `));
@@ -70,7 +86,7 @@ export function NetworkPanel({ host }: { host: string }) {
         <span className="muted" style={{ fontSize: 12.5 }}>{st.os}</span>
         <button className="btn ghost icon sm" onClick={load} disabled={loading} title={t("刷新")} aria-label={t("刷新")}><RefreshCw className={loading ? "spin" : ""} /></button>
       </div>
-      {!canRoot && (st.noNewPrivs
+      {!root && (st.noNewPrivs
         ? <div className="note warn"><TriangleAlert /><span>
             {t("这台主机上的命令由 Hostower 进程直接执行，而服务设置了 NoNewPrivileges（禁止提权的安全加固），所以 sudo 用不了，改不了防火墙和 Caddy。")}
             <br />{t("推荐：点右上角的“编辑”，把这台主机的连接方式改成 SSH（地址 127.0.0.1，选一条能免密 sudo 的账号的凭据）。它还是这一台，不用另外添加主机。也可以去掉服务文件里的 NoNewPrivileges=true，但那会削弱加固。")}
@@ -106,7 +122,7 @@ export function NetworkPanel({ host }: { host: string }) {
                 return (
                   <span key={r} className="tag mono" style={{ gap: 6 }}>
                     {r}{locked && <Lock size={12} aria-label={t("SSH 或面板在用，不能关")} />}
-                    {m && !locked && <button className="link-btn" title={t("关闭这个端口")} aria-label={t("关闭这个端口")} onClick={() => setDialog({ remove: { port: Number(m[1]), proto: m[2] as "tcp" | "udp" } })}><Trash2 size={12} /></button>}
+                    {m && !locked && <button className="link-btn" title={t("关闭这个端口")} aria-label={t("关闭这个端口")} disabled={!fresh} onClick={() => setDialog({ remove: { port: Number(m[1]), proto: m[2] as "tcp" | "udp" } })}><Trash2 size={12} /></button>}
                   </span>
                 );
               })}
@@ -187,7 +203,7 @@ export function NetworkPanel({ host }: { host: string }) {
                           onChange={(c) => setData((d) => d && remember("net:" + host, { ...d, siteChecks: { ...d.siteChecks, [s.address]: c } }))} />}
                         <button className="btn ghost icon sm" title={t("修改站点")} aria-label={t("修改站点")} disabled={!canRoot} onClick={() => setDialog({ editSite: s })}><Pencil /></button>
                         <button className="btn ghost icon sm" title={t("看日志")} aria-label={t("看日志")} onClick={() => setDialog({ log: s.address })}><FileText /></button>
-                        <button className="btn ghost icon sm" title={t("撤下站点")} aria-label={t("撤下站点")} onClick={() => setDialog({ unsite: s.address })}><Trash2 /></button>
+                        <button className="btn ghost icon sm" title={t("撤下站点")} aria-label={t("撤下站点")} disabled={!fresh} onClick={() => setDialog({ unsite: s.address })}><Trash2 /></button>
                       </td>
                     </tr>
                     );

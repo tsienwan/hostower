@@ -1,9 +1,10 @@
 // 主机的档位：让 AI（MCP 入口）提交的请求少等人批。所有人能看，只有所有者能在当场验证后改。
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Cpu, Gauge, TriangleAlert, Zap } from "lucide-react";
 import { api, type HostTier, type Tier, type TierInfo } from "../api";
 import { askConfirm } from "../dialogs";
 import { fail, toast } from "../store";
+import { useCached } from "../cache";
 import { Select } from "../controls";
 import { VerifyCancelled, withVerify } from "../verify";
 import { stamp } from "../ui";
@@ -17,6 +18,21 @@ const tierHint: Record<Tier, string> = {
   auto: "AI 提交的 L1 直接执行，L2 仍等人批",
   full: "AI 提交的 L1、L2 都直接执行",
 };
+
+/** 设置页上三张档位卡片（主机、助手、采集程序自动更新）看的是同一份：只读一次，一张里改了另外两张也跟着变。 */
+export interface TierState {
+  info: TierInfo | null;
+  setInfo: (v: TierInfo) => void;
+  /** 这次打开设置页以后读到过。档位是权限设置：上次记下的只用来显示，读到之前不能改。 */
+  fresh: boolean;
+}
+
+export function useTiers(settled: (card: string) => void): TierState {
+  const [info, setInfo] = useCached<TierInfo>("settings.tiers");
+  const [fresh, setFresh] = useState(false);
+  useEffect(() => { api.tiers().then((v) => { setInfo(v); setFresh(true); }).catch(fail).finally(() => settled("tiers")); }, [setInfo, settled]);
+  return { info, setInfo, fresh };
+}
 
 /** 一台主机的档位怎么来的。 */
 export function TierSource({ h }: { h: HostTier }) {
@@ -48,12 +64,10 @@ export function OwnActionSettings() {
   );
 }
 
-export function TierSettings({ owner }: { owner: boolean }) {
+export function TierSettings({ owner, tiers }: { owner: boolean; tiers: TierState }) {
   const t = useT();
-  const [info, setInfo] = useState<TierInfo | null>(null);
+  const { info, setInfo, fresh } = tiers;
   const [busy, setBusy] = useState(false);
-  const load = useCallback(() => { api.tiers().then(setInfo).catch(fail); }, []);
-  useEffect(load, [load]);
   if (!info) return null;
 
   // 调到“完全放开”之前说清楚风险；改动都要当场验证。
@@ -79,7 +93,7 @@ export function TierSettings({ owner }: { owner: boolean }) {
             <div className="setting-desc">{t("没单独设过的主机跟随它（现在 {n} 台）。{hint}", { n: following, hint: t(tierHint[info.default.tier]) })}</div>
           </div>
           <div style={{ minWidth: 160 }}>
-            <Select value={info.default.tier} options={opts} disabled={!owner || busy}
+            <Select value={info.default.tier} options={opts} disabled={!owner || busy || !fresh}
               onChange={(v) => v !== info.default.tier && change(t("默认档位"), v as Tier, () => api.setDefaultTier(v as Tier))} />
           </div>
         </div>
@@ -91,7 +105,7 @@ export function TierSettings({ owner }: { owner: boolean }) {
                 <tr key={h.name}>
                   <td className="mono">{h.name}</td>
                   <td style={{ minWidth: 170 }}>
-                    <Select value={h.source === "host" ? h.tier : ""} disabled={!owner || busy}
+                    <Select value={h.source === "host" ? h.tier : ""} disabled={!owner || busy || !fresh}
                       options={[{ value: "", label: h.source === "local" ? t("跟随默认（固定审批）") : t("跟随默认（{tier}）", { tier: t(tierNames[info.default.tier]) }) }, ...opts]}
                       onChange={(v) => change(t("主机 {name}", { name: h.name }), v as Tier | "", () => api.setHostTier(h.name, v as Tier | ""))} />
                   </td>
@@ -110,21 +124,22 @@ export function TierSettings({ owner }: { owner: boolean }) {
 /**
  * 增强采集程序的自动更新开关。单独一张卡片，主机页的进程卡片直接链到这里（#agent-auto）。
  * 开关只有所有者能在当场验证后改；放行的判断在内核里（kernel/agentauto.go）。
+ * shown：“安全”分区已经画出来了（没画出来时滚不过去）。
  */
-export function AgentAutoSettings({ owner }: { owner: boolean }) {
+export function AgentAutoSettings({ owner, tiers, shown }: { owner: boolean; tiers: TierState; shown: boolean }) {
   const t = useT();
-  const [info, setInfo] = useState<TierInfo | null>(null);
+  const { info, setInfo, fresh } = tiers;
   const [busy, setBusy] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => { api.tiers().then(setInfo).catch(fail); }, []);
-  // 从主机页点过来时滚到这张卡片。上面的卡片各自异步加载、会把它往下推，所以等一会儿再对准一次。
+  // 从主机页点过来时，等分区画出来再滚到这张卡片。有卡片读得特别慢、分区先画出来时，它晚到会把这张往下推，所以等一会儿再对准一次。
+  const there = !!info && shown;
   useEffect(() => {
-    if (!info || location.hash !== "#agent-auto") return;
+    if (!there || location.hash !== "#agent-auto") return;
     const go = () => ref.current?.scrollIntoView({ block: "center", behavior: "instant" });
     go();
     const ids = [300, 900].map((ms) => setTimeout(go, ms));
     return () => ids.forEach(clearTimeout);
-  }, [info]);
+  }, [there]);
   if (!info) return null;
   return (
     <div className="card" id="agent-auto" ref={ref}>
@@ -136,7 +151,7 @@ export function AgentAutoSettings({ owner }: { owner: boolean }) {
         <div className="setting-desc">{t("面板更新以后，把主机上旧版的增强采集程序直接换成面板自带的版本，不用再批准。只放行这一种请求：命令固定、程序是面板自己带着的那一份（内核会核对摘要）、只更新原本就装着的主机。关着时照样发起更新请求，等你批准。在审计里记为“增强采集自动更新”。")}</div>
         {info.agentAuto.on && info.agentAuto.by && <div className="setting-desc" style={{ marginTop: 6 }}>{t("{by} 于 {at} 打开", { by: info.agentAuto.by, at: stamp(info.agentAuto.at!) })}</div>}
       </div>
-      <button role="switch" aria-checked={info.agentAuto.on} aria-label={t("增强采集自动更新")} className={"switch" + (info.agentAuto.on ? " on" : "")} disabled={!owner || busy}
+      <button role="switch" aria-checked={info.agentAuto.on} aria-label={t("增强采集自动更新")} className={"switch" + (info.agentAuto.on ? " on" : "")} disabled={!owner || busy || !fresh}
         onClick={async () => {
           setBusy(true);
           try {

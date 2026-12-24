@@ -39,8 +39,10 @@ export function AuditPage() {
   const t = useT();
   // 切回审计页时先显示上次的第一页和校验结果，后台再刷新。
   const first = cached<{ records: AuditRecord[]; total: number }>("audit.first");
-  const [records, setRecords] = useState<AuditRecord[]>(first?.records ?? []);
-  const [total, setTotal] = useState(first?.total ?? 0);
+  // null 是还没读到：这时只写“加载中…”，不报 0 条，也不说“还没有审计记录”。
+  const [records, setRecords] = useState<AuditRecord[] | null>(first?.records ?? null);
+  const [total, setTotal] = useState<number | null>(first?.total ?? null);
+  const [lost, setLost] = useState(false); // 最近一次没读到
   const [verify, setVerify] = useState<VerifyResult | null>(() => cached<VerifyResult>("audit.verify") ?? null);
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState<AuditRecord | null>(null);
@@ -57,6 +59,7 @@ export function AuditPage() {
 
   const load = useCallback(async () => {
     setBusy(true);
+    setLost(false);
     try {
       // 事件在页面上显示的是名字（“打开终端”），记录里存的是代码：把名字对得上的代码一起发给服务端。
       const w = query.toLowerCase();
@@ -65,7 +68,7 @@ export function AuditPage() {
       setRecords(r.records);
       setTotal(r.total);
       if (!query && scope === "key" && page === 0) remember("audit.first", { records: r.records, total: r.total });
-    } catch (e) { fail(e); } finally { setBusy(false); }
+    } catch (e) { setLost(true); fail(e); } finally { setBusy(false); }
   }, [query, scope, page, t]);
   // 进页面时静默刷新校验结果；手动点“重新校验”时才先清空，让人看到它确实重新算了。
   const refresh = useCallback(() => { api.auditVerify().then((v) => setVerify(remember("audit.verify", v))).catch(fail); }, []);
@@ -98,17 +101,18 @@ export function AuditPage() {
           <div className="card">
             <div className="card-head wrap">
               <h2>{t("记录")}</h2>
-              <span className="muted num">{total.toLocaleString()}</span>
               <div className="row wrap" role="group" aria-label={t("显示范围")} style={{ gap: 4 }}>
                 {scopes.map((x) => <button key={x.key} className={"tag" + (scope === x.key ? " on" : "")} aria-pressed={scope === x.key} title={x.hint} onClick={() => { setScope(x.key); setPage(0); }}>{x.label}</button>)}
               </div>
+              {/* 条数放在按钮后面：它的位数随范围和搜索变，放在前面会把按钮左右推。 */}
+              {total !== null && <span className="muted num">{total.toLocaleString()}</span>}
               <span className="grow" />
               <div className="search" style={{ width: 280, maxWidth: "100%" }}>
                 <Search />
                 <input className="input" placeholder={t("搜索人、主机、命令、事件")} value={input} onChange={(e) => setInput(e.target.value)} aria-label={t("搜索审计记录")} />
               </div>
             </div>
-            {records.length === 0 ? (busy ? <div className="empty">{t("加载中…")}</div> : <Empty icon={query ? <Search /> : <ScrollText />} title={query ? t("没有匹配的记录") : t("还没有审计记录")}>{scope === "key" && t("当前只显示关键操作。")}</Empty>) : (
+            {!records || (records.length === 0 && (busy || lost)) ? <div className="empty">{lost ? t("读取失败") : t("加载中…")}</div> : records.length === 0 ? <Empty icon={query ? <Search /> : <ScrollText />} title={query ? t("没有匹配的记录") : t("还没有审计记录")}>{scope === "key" && t("当前只显示关键操作。")}</Empty> : (
               <>
                 <div className="table-wrap">
                   <table className="table audit-table">
@@ -137,7 +141,7 @@ export function AuditPage() {
                     </tbody>
                   </table>
                 </div>
-                <Pager p={{ page, pages: Math.max(1, Math.ceil(total / SIZE)), setPage, total, size: SIZE }} />
+                <Pager p={{ page, pages: Math.max(1, Math.ceil((total ?? 0) / SIZE)), setPage, total: total ?? 0, size: SIZE }} />
               </>
             )}
           </div>

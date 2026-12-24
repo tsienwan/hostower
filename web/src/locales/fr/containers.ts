@@ -89,7 +89,6 @@ const dict: Record<string, string> = {
   "这台主机上用不了 Docker": "Docker n'est pas disponible sur cet hôte",
   "没有找到 docker 命令，或者当前账号没有权限访问它。": "La commande docker est introuvable, ou le compte actuel n'a pas l'autorisation de l'utiliser.",
   "加载中…": "Chargement…",
-  "先选择一台主机": "Sélectionnez d'abord un hôte",
   "{a} / {b} 运行中": "{a} / {b} en cours d'exécution",
   "还没有容器": "Aucun conteneur pour l'instant",
   "点右上角的“部署容器”，给一个镜像地址就能拉取并运行。": "Cliquez sur « Déployer un conteneur » en haut à droite et saisissez une référence d'image pour la récupérer et l'exécuter.",

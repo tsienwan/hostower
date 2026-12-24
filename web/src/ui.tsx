@@ -99,8 +99,10 @@ export interface Series { pick: (s: Sample) => number; label?: string }
 
 /** 趋势图：一个纵轴、最多两条线（第二条用虚线和另一种颜色，图例里有名字，不只靠颜色区分）。
  *  带纵轴刻度和时间轴；悬停显示十字线和各条线的数值。 */
-export function TrendChart({ samples, series, format, max, height = 120 }: {
+export function TrendChart({ samples, series, format, max, height = 120, loading }: {
   samples: Sample[]; series: Series[]; format: (n: number) => string; max?: number; height?: number;
+  /** 历史还没读到：写“加载中”，不说“正在收集数据”。 */
+  loading?: boolean;
 }) {
   const t = useT();
   const ref = useRef<HTMLDivElement>(null);
@@ -116,7 +118,7 @@ export function TrendChart({ samples, series, format, max, height = 120 }: {
   }, []);
   const lines = useMemo(() => series.map((sr) => samples.map(sr.pick)), [samples, series]);
   const n = samples.length;
-  if (n < 2) return <div ref={ref} className="chart muted" style={{ height, display: "grid", placeItems: "center", fontSize: 12.5 }}>{t("正在收集数据…")}</div>;
+  if (n < 2) return <div ref={ref} className="chart muted" style={{ height, display: "grid", placeItems: "center", fontSize: 12.5 }}>{loading ? t("加载中…") : t("正在收集数据…")}</div>;
   const axis = 18, plot = height - axis;
   const peak = Math.max(...lines.flat(), 0);
   const top = max ?? (peak > 0 ? peak * 1.25 : 1);

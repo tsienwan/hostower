@@ -8,7 +8,7 @@ import { TagInput } from "../controls";
 import { VerifyCancelled, withVerify } from "../verify";
 import { ts, useT } from "../i18n";
 
-export function OIDCSettings({ owner }: { owner: boolean }) {
+export function OIDCSettings({ owner, settled }: { owner: boolean; settled: (card: string) => void }) {
   const t = useT();
   // 先用上次的数据把卡片和表单填好；重新取到的和它不一样才换（一样就不动，免得冲掉正在填的内容）。
   const [seen] = useState(() => cached<OIDCView>("settings.oidc"));
@@ -20,6 +20,7 @@ export function OIDCSettings({ owner }: { owner: boolean }) {
   const [allowed, setAllowed] = useState<string[]>(seen?.config.allowed ?? []);
   const [secret, setSecret] = useState("");
   const [clearSecret, setClearSecret] = useState(false);
+  const [fresh, setFresh] = useState(false); // 这次打开以后读到过：在那之前表单只看不改，免得把旧设置存回去
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
 
@@ -28,7 +29,7 @@ export function OIDCSettings({ owner }: { owner: boolean }) {
     setEnabled(v.config.enabled); setName(v.config.name ?? ""); setIssuer(v.config.issuer ?? ""); setClientId(v.config.clientId ?? "");
     setAllowed(v.config.allowed ?? []); setSecret(""); setClearSecret(false);
   };
-  useEffect(() => { api.oidc().then((v) => { if (JSON.stringify(v) !== JSON.stringify(seen)) apply(v); }).catch(() => {}); }, []);
+  useEffect(() => { api.oidc().then((v) => { if (JSON.stringify(v) !== JSON.stringify(seen)) apply(v); setFresh(true); }).catch(fail).finally(() => settled("oidc")); }, []);
   if (!view) return null;
 
   const save = async () => {
@@ -40,7 +41,7 @@ export function OIDCSettings({ owner }: { owner: boolean }) {
     } catch (e) { if (!(e instanceof VerifyCancelled)) setErr(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
   };
   const copy = () => navigator.clipboard?.writeText(view.redirectUrl).then(() => toast(t("已复制"))).catch(fail);
-  const locked = !owner || busy;
+  const locked = !owner || busy || !fresh;
 
   return (
     <div className="card">

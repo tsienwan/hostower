@@ -10,6 +10,7 @@ const dict: Record<string, string> = {
   "请求失败（{status}）": "請求失敗（{status}）",
   "上传中断": "上傳中斷",
   "上传失败（{status}）": "上傳失敗（{status}）",
+  "读取失败": "讀取失敗",
   "这个浏览器不支持 Passkey，请换用较新的浏览器": "這個瀏覽器不支援 Passkey，請改用較新的瀏覽器",
   "Passkey 注册被取消": "Passkey 註冊已取消",
   "Passkey 验证被取消": "Passkey 驗證已取消",

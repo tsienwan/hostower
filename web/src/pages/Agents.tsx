@@ -122,9 +122,11 @@ function HostFaces({ list, doing, tip, empty }: { list: HostCrew["agents"]; doin
   );
 }
 
-function CrewFlow({ crews, loading }: { crews: Record<string, HostCrew>; loading?: boolean }) {
+/** unsure：头一次在查、还没查完的主机：不能说“没有助手”，也不往后排，查完再一起定。 */
+function CrewFlow({ crews, unsure }: { crews: Record<string, HostCrew>; unsure: string[] }) {
   const t = useT();
   const hosts = useStore((s) => s.hosts);
+  const hostsLoaded = useStore((s) => s.hostsLoaded);
   const requests = useStore((s) => s.requests);
   const running = requests.filter((r) => r.state === "running");
   const pending = new Set(requests.filter((r) => r.state === "pending").flatMap((r) => r.targets.map((tg) => tg.host)));
@@ -142,13 +144,14 @@ function CrewFlow({ crews, loading }: { crews: Record<string, HostCrew>; loading
   const stateOf = (h: (typeof hosts)[number]) => (h.status.known && !h.status.online ? "off" : flows.has(h.name) ? "active" : pending.has(h.name) ? "waiting" : h.status.online ? "ok" : "off");
   const counts = agents.map((a) => ({ a, n: hosts.filter((h) => crews[h.name]?.agents.some((x) => x.id === a.id)).length })).filter((x) => x.n > 0);
   // 还在查各台主机上有哪些助手时不画占位的“全部助手”，免得先出现一堆、过几秒再变成实际的样子。
-  const ghost = counts.length === 0 && !loading;
+  const ghost = counts.length === 0 && unsure.length === 0;
   const column = ghost ? agents.filter((a) => a.task).map((a) => ({ a, n: 0 })) : counts;
   const working = new Set([...busyAgents.values()].flatMap((x) => [...x]));
   // 主机排序：正在干活的、等批准的、有助手的、没助手的、离线的。
   const rank = { active: 0, waiting: 1, ok: 2, off: 4 } as Record<string, number>;
+  const bare = (x: { h: { name: string }; crew?: HostCrew }) => (x.crew?.agents.length || unsure.includes(x.h.name) ? 0 : 1);
   const rows = hosts.map((h) => ({ h, state: stateOf(h), crew: crews[h.name] }))
-    .sort((x, y) => (rank[x.state] + (x.crew?.agents.length ? 0 : 1)) - (rank[y.state] + (y.crew?.agents.length ? 0 : 1)) || x.h.name.localeCompare(y.h.name));
+    .sort((x, y) => (rank[x.state] + bare(x)) - (rank[y.state] + bare(y)) || x.h.name.localeCompare(y.h.name));
   const total = counts.reduce((n, c) => n + c.n, 0);
   const crewed = hosts.filter((h) => crews[h.name]?.agents.length).length;
 
@@ -199,6 +202,7 @@ function CrewFlow({ crews, loading }: { crews: Record<string, HostCrew>; loading
     return () => { ro.disconnect(); window.removeEventListener("resize", calc); };
   }, [shape]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  if (hosts.length === 0 && !hostsLoaded) return <div className="empty">{t("加载中…")}</div>;
   if (hosts.length === 0) return <Empty icon={<Bot />} title={t("还没有主机")} />;
   // 聚焦时和它有关的节点：助手 → 它所在的主机；主机 → 它上面的助手。
   const lit = (k: string) => {
@@ -216,9 +220,9 @@ function CrewFlow({ crews, loading }: { crews: Record<string, HostCrew>; loading
   return (
     <div className={"flow" + (busy ? " busy" : "") + (focus ? " focusing" : "")}>
       <div className="flow-head">
-        <div className="flow-stat"><b className="num">{total}</b><span>{t("个助手")}</span></div>
-        <div className="flow-stat"><b className="num">{crewed}<i>/{hosts.length}</i></b><span>{t("台主机上有助手")}</span></div>
-        <div className={"flow-live" + (busy ? " on" : "")}><i />{busy ? t("{n} 个操作进行中", { n: running.length }) : loading && !total ? <span className="shimmer">{t("正在查看各台主机上的助手…")}</span> : t("没有进行中的操作")}</div>
+        <div className="flow-stat"><b className="num">{total || (unsure.length ? "…" : 0)}</b><span>{t("个助手")}</span></div>
+        <div className="flow-stat"><b className="num">{crewed || (unsure.length ? "…" : 0)}<i>/{hosts.length}</i></b><span>{t("台主机上有助手")}</span></div>
+        <div className={"flow-live" + (busy ? " on" : "")}><i />{busy ? t("{n} 个操作进行中", { n: running.length }) : unsure.length > 0 ? <span className="shimmer">{t("正在查看各台主机上的助手…")}</span> : t("没有进行中的操作")}</div>
         <span className="grow" />
         {running.slice(0, 2).map((r) => (
           <Link key={r.id} className="flow-op" to={`/requests/${r.id}`}><i className={"lg-packet " + flowKind(r)} /><span>{ts(r.intent)}</span></Link>
@@ -291,7 +295,7 @@ function CrewFlow({ crews, loading }: { crews: Record<string, HostCrew>; loading
                   const meta = agents.find((g) => g.id === x.id)!;
                   const route = modelRoute(h, x, hosts, crews);
                   return [meta.title, x.docker && t("容器版：在容器里常驻，碰不到主机上的文件"), x.version, x.model, route && t("经由 {host} 的 {gateway}", { host: route.host, gateway: route.gateway })].filter(Boolean).join(" · ");
-                }} empty={loading && !crew?.agents.length ? "" : state === "off" || !crew ? t("查不到") : t("没有助手")} />
+                }} empty={unsure.includes(h.name) ? "" : state === "off" || !crew ? t("查不到") : t("没有助手")} />
                 <span className="fh-cpu mono hide-sm" title="CPU">{cpu !== undefined && <><i style={{ width: `${Math.min(100, Math.max(3, cpu))}%` }} className={cpu >= 90 ? "crit" : cpu >= 70 ? "warn" : ""} />{Math.round(cpu)}%</>}</span>
                 <span className={"fh-state " + state}>{label}</span>
               </div>
@@ -317,6 +321,9 @@ function CrewFlow({ crews, loading }: { crews: Record<string, HostCrew>; loading
 
 const views = [{ id: "chat", title: "会话@@助手" }, { id: "map", title: "协作图" }, { id: "team", title: "团队" }] as const;
 
+/** 从没查过上面有哪些命令的主机。 */
+const neverSeen = (names: string) => (names ? names.split(",") : []).filter((n) => !cached("tools:" + n) && !cached("env:" + n));
+
 export function AgentsPage() {
   const t = useT();
   // 切到别的页再回来，还是刚才那个会话。
@@ -330,18 +337,26 @@ export function AgentsPage() {
   const hosts = useStore((s) => s.hosts);
   const names = hosts.map((h) => h.name).join(",");
   const [installed, setInstalled] = useState<HostApps[] | null>(() => cached<HostApps[]>("apps:installed") ?? null);
+  const [missed, setMissed] = useState(false); // “已安装”没读到：协作图别一直等，认不出的写“查不到”
   useEffect(() => {
     if (!names) return;
-    let on = true;
-    api.appsInstalledAll(names.split(",")).then((r) => { if (on) setInstalled(remember("apps:installed", r)); }).catch(() => {});
-    return () => { on = false; };
+    let on = true, bad = false;
+    const load = () => { api.appsInstalledAll(names.split(",")).then((r) => { bad = false; if (on) { setInstalled(remember("apps:installed", r)); setMissed(false); } }).catch(() => { bad = true; if (on) setMissed(true); }); };
+    load();
+    // 没读到的，连回来以后再读一次，不然会话和团队会一直停在“正在查看…”。
+    const again = () => { if (bad) load(); };
+    window.addEventListener("hostower:reconnected", again);
+    return () => { on = false; window.removeEventListener("hostower:reconnected", again); };
   }, [names]);
   // 不是从应用市场装的助手（自己用 npm 装的 Claude Code 之类）只能在主机上查命令才知道：
   // 打开这一页时查一遍在线的主机（只查命令、不测网络），十分钟内查过的不再查。
   const online = hosts.filter((h) => h.status.online).map((h) => h.name).join(",");
   const [toolsAt, setToolsAt] = useState(0);
   const [probing, setProbing] = useState(false);
+  // 这一轮里头一次查的主机：第一帧就要知道，不能等查起来才算，不然会先闪一下“没有助手”。
+  const [firstSeen, setFirstSeen] = useState(() => neverSeen(online));
   useEffect(() => {
+    setFirstSeen(neverSeen(online));
     if (!online) return;
     let on = true;
     const queue = online.split(",").filter((n) => {
@@ -355,7 +370,7 @@ export function AgentsPage() {
         const name = n;
         await api.hostTools(name).then((r) => { remember("tools:" + name, r); if (on) setToolsAt(Date.now()); }).catch(() => {});
       }
-    })).then(() => { if (on) setProbing(false); });
+    })).then(() => { if (on) { setProbing(false); setFirstSeen([]); } });
     return () => { on = false; };
   }, [online]);
   // 只跟着主机名单和“已安装”变：主机的指标每隔几秒推一次，不必每次都重算。
@@ -385,7 +400,17 @@ export function AgentsPage() {
     window.addEventListener("hostower:reconnected", load);
     return () => { on = false; clearInterval(timer); window.removeEventListener("hostower:reconnected", load); };
   }, [jobs, making, got, setCrewInfo]);
-  const loading = installed === null || (probing && Object.keys(crews).every((h) => !crews[h].agents.length));
+  const checking = installed === null || probing || firstSeen.length > 0;
+  // 头一次查时一台一台出结果：查到第一个助手以后再等一小会儿，来得及的一起画，别一台冒一次；有主机慢时最多等 2 秒。
+  const some = Object.values(crews).some((c) => c.agents.length > 0);
+  const [patient, setPatient] = useState(true);
+  useEffect(() => {
+    if (!some) return;
+    const timer = setTimeout(() => setPatient(false), 2000);
+    return () => clearTimeout(timer);
+  }, [some]);
+  const holding = patient && firstSeen.length > 0;
+  const loading = installed === null || (checking && (!some || holding));
   return (
     <>
       <div className={"topbar agents-top" + (view === "chat" && !editing ? " chatting" : "")}>
@@ -396,13 +421,13 @@ export function AgentsPage() {
       </div>
       {editing ? (
         <div className="content"><div className="page"><BotEditor key={params.get("id") ?? ""} id={params.get("id") ?? ""} crews={crews} loading={installed === null} info={crewInfo} setInfo={setCrewInfo} close={() => (inside ? nav(-1) : nav("/agents?view=team", { replace: true }))} /></div></div>
-      ) : view === "chat" ? <AgentChats crews={crews} loading={loading} checking={installed === null || probing} info={crewInfo} lost={lost} setInfo={setCrewInfo} /> : (
+      ) : view === "chat" ? <AgentChats crews={crews} loading={loading} checking={checking} info={crewInfo} lost={lost} setInfo={setCrewInfo} /> : (
         <div className="content">
           <div className="page">
             {view === "map" ? <>
               <p className="lede">{t("实时显示塔台在给哪台主机下发什么、哪个助手正在思考、助手经由哪台网关调用模型。")}</p>
-              <CrewFlow crews={crews} loading={loading} />
-            </> : <CrewTeam crews={crews} checking={installed === null || probing} info={crewInfo} setInfo={setCrewInfo} />}
+              <CrewFlow crews={holding ? {} : crews} unsure={(installed === null && !missed) || holding ? hosts.map((h) => h.name) : firstSeen} />
+            </> : <CrewTeam crews={crews} checking={checking} info={crewInfo} setInfo={setCrewInfo} />}
           </div>
         </div>
       )}

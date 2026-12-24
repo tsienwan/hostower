@@ -6,6 +6,7 @@ import { CircleAlert, CircleCheck, Download, Power, RefreshCw, ShieldAlert, Wren
 import { api, type HostMaint, type HostMaintAction, type Req } from "./api";
 import { askConfirm } from "./dialogs";
 import { backAfterApproval, fail, useRequestFinished, useStore } from "./store";
+import { useCached } from "./cache";
 import { ts, useT } from "./i18n";
 import { afterSubmit } from "./quick";
 import { ago } from "./ui";
@@ -28,14 +29,18 @@ export function MaintCard({ host, online, local }: { host: string; online: boole
   const t = useT();
   const nav = useNavigate();
   const reqs = useStore((s) => s.requests);
-  const [st, setSt] = useState<HostMaint | null>(null);
+  // 切回概览时先显示上次的结果，卡片不会先矮一截、再把下面的图推下去。
+  const [st, setSt] = useCached<HostMaint>("maint:" + host);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  // 正在检查：这时画的可能是上次的结果（离开期间也许刚升级、重启过），升级、重启、修复先不让点。
+  const [checking, setChecking] = useState(online);
   const [showPkgs, setShowPkgs] = useState(false);
   const load = useCallback(() => {
     if (!online) return;
-    api.hostMaint(host).then((r) => { setSt(r); setErr(""); }).catch((e) => setErr(e instanceof Error ? e.message : String(e)));
-  }, [host, online]);
+    setChecking(true);
+    api.hostMaint(host).then((r) => { setSt(r); setErr(""); }).catch((e) => setErr(e instanceof Error ? e.message : String(e))).finally(() => setChecking(false));
+  }, [host, online, setSt]);
   useEffect(load, [load]);
   useRequestFinished(load, (r) => Object.values(intents).includes(r.intent) && r.targets[0]?.host === host);
 
@@ -56,7 +61,7 @@ export function MaintCard({ host, online, local }: { host: string; online: boole
         {p.state === "pending" ? <ShieldAlert /> : <RefreshCw className="spin" />}{p.state === "pending" ? t("等待批准") : t("正在执行…")}
       </Link>
     );
-    return <button className={"btn sm" + (primary ? " primary" : "")} disabled={busy || !canRun} onClick={() => run(action)}>{icon}{label}</button>;
+    return <button className={"btn sm" + (primary ? " primary" : "")} disabled={busy || checking || !canRun} onClick={() => run(action)}>{icon}{label}</button>;
   };
 
   const canRun = !!st && (st.root || st.sudo);
@@ -69,13 +74,16 @@ export function MaintCard({ host, online, local }: { host: string; online: boole
         <h2>{t("系统维护")}</h2>
         <span className="muted hide-sm" style={{ fontSize: 12.5 }}>{t("账号权限、主机名、系统更新和重启；操作都会生成请求，批准后才执行")}</span>
         <span className="grow" />
-        <button className="btn ghost icon sm" title={t("重新检查")} aria-label={t("重新检查")} disabled={!online} onClick={load}><RefreshCw /></button>
+        <button className="btn ghost icon sm" title={t("重新检查")} aria-label={t("重新检查")} disabled={!online || checking} onClick={load}><RefreshCw className={online && checking ? "spin" : ""} /></button>
       </div>
       <div className="card-body maint-list">
         <MaintenanceRow host={host} />
         {!online ? <div className="empty sm"><span>{t("主机离线，检查不了")}</span></div>
           : err ? <div className="note crit"><CircleAlert /><span>{ts(err)}</span></div>
-          : !st ? <div className="empty sm"><span>{t("检查中…")}</span></div> : (
+          : !st ? [t("登录账号"), t("主机名"), t("系统更新"), t("重启")].map((name, i) => (
+            // 要经 SSH 现查，比页面别处慢：先把四行的位置占住，查完只换里面的字，下面的图不挪。
+            <div key={name} className="maint-row maint-wait"><span className="maint-label">{name}</span><div className="maint-body"><span className="muted">{i ? "…" : t("检查中…")}</span></div></div>
+          )) : (
           <>
             <div className="maint-row">
               <span className="maint-label">{t("登录账号")}</span>

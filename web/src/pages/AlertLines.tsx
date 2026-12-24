@@ -20,12 +20,12 @@ const span = (m: number) => (m === 60 ? tr("1 小时") : m > 60 && m % 60 === 0 
 const lineText = (l: AlertLine) => (l.off ? tr("不通知") : `${l.over}% · ${span(l.minutes ?? 0)}`);
 
 /** 设置页的卡片：默认的一套，下面是单独设过的主机。 */
-export function AlertLinesCard({ owner }: { owner: boolean }) {
+export function AlertLinesCard({ owner, settled }: { owner: boolean; settled: (card: string) => void }) {
   const t = useT();
   const [cfg, setCfg] = useCached<AlertLinesConfig>("settings.alertlines");
   const [editing, setEditing] = useState<{ host: string; pick?: boolean } | null>(null);
   const hosts = useStore((s) => s.hosts);
-  const load = useCallback(() => { api.alertLines().then(setCfg).catch(fail); }, [setCfg]);
+  const load = useCallback(() => { api.alertLines().then(setCfg).catch(fail).finally(() => settled("lines")); }, [setCfg, settled]);
   useEffect(load, [load]);
   if (!cfg) return null;
   const own = Object.keys(cfg.hosts).sort();

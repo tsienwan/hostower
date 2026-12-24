@@ -2,28 +2,30 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { RefreshCw, ShieldAlert, ShieldCheck, ShieldQuestion } from "lucide-react";
 import { api, type HostLogins } from "../api";
+import { useCached } from "../cache";
 import { useT } from "../i18n";
 
 /** 主机详情页的“登录记录”：现在谁登录着、最近的登录、sshd 日志里的失败记录。只读查询，主机上的内容都按纯文本显示。 */
 export function LoginsCard({ host, online }: { host: string; online: boolean }) {
   const t = useT();
-  const [data, setData] = useState<HostLogins | null>(null);
+  const [data, setData] = useCached<HostLogins>("logins:" + host); // 切回概览时先显示上次的，后台再读
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const load = useCallback(() => {
     setBusy(true);
     api.hostLogins(host).then((d) => { setData(d); setErr(""); }).catch((e) => setErr(String(e?.message ?? e))).finally(() => setBusy(false));
-  }, [host]);
-  useEffect(() => { setData(null); setErr(""); if (online) load(); }, [host, online, load]);
+  }, [host, setData]);
+  useEffect(() => { setErr(""); if (online) load(); }, [host, online, load]);
 
   const panel = <span className="badge neutral" title={t("来源地址就是 Hostower 连这台主机用的地址，多半是在面板上开的终端")}>{t("来自面板")}</span>;
   return (
     <div className="card">
       <div className="card-head">
         <h2>{t("登录记录")}</h2>
-        {data && <span className="muted">{t("现在登录着 {n} 个会话", { n: data.sessions.length })}</span>}
+        {/* 离线时不写：手上的是上次的数，不能说成“现在” */}
+        {online && data && <span className="muted">{t("现在登录着 {n} 个会话", { n: data.sessions.length })}</span>}
         <span className="grow" />
-        <button className="btn icon" disabled={busy || !online} onClick={load} title={t("刷新")} aria-label={t("刷新")}><RefreshCw /></button>
+        <button className="btn icon" disabled={busy || !online} onClick={load} title={t("刷新")} aria-label={t("刷新")}><RefreshCw className={busy ? "spin" : ""} /></button>
       </div>
       {!online ? <div className="empty sm"><span>{t("主机离线，读不了登录记录")}</span></div>
         : err ? <div className="empty sm"><span>{t("读不到登录记录：{err}", { err })}</span></div>

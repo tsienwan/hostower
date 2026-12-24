@@ -76,7 +76,9 @@ export function QuotaMini({ q }: { q: QuotaStatus }) {
 export function TrafficCard({ host, status }: { host: string; status?: QuotaStatus }) {
   const t = useT();
   const owner = useStore((s) => s.boot?.user?.role === "owner");
-  const [view, setView] = useState<TrafficView | null>(null);
+  const [view, setView] = useCached<TrafficView>("traffic:" + host); // 切回概览时先画上次的，卡片不会先矮后高
+  // 这次进来读到了没有：配额表单的初值取自 view，用上次的打开再保存会把别处刚改过的配额盖回去。
+  const [fresh, setFresh] = useState(false);
   const [err, setErr] = useState("");
   const [mode, setMode] = useState<"days" | "periods">(() => (localStorage.getItem("hostower.traffic.view") === "periods" ? "periods" : "days"));
   const [editing, setEditing] = useState(false);
@@ -85,16 +87,17 @@ export function TrafficCard({ host, status }: { host: string; status?: QuotaStat
     let on = true;
     const next = lastOnly();
     const load = () => {
-      const fresh = next();
-      api.hostTraffic(host).then((v) => { if (on && fresh()) { setView(v); setErr(""); } }).catch((e) => { if (on && fresh()) setErr(String(e?.message ?? e)); });
+      const newest = next();
+      api.hostTraffic(host).then((v) => { if (on && newest()) { setView(v); setFresh(true); setErr(""); } }).catch((e) => { if (on && newest()) setErr(String(e?.message ?? e)); });
     };
     load();
     const stop = poll(load, 60_000);
     return () => { on = false; stop(); };
-  }, [host, tick]);
+  }, [host, tick, setView]);
   useEffect(() => { try { localStorage.setItem("hostower.traffic.view", mode); } catch { /* 存不了就算了 */ } }, [mode]);
 
-  const q = status ?? view?.status ?? undefined;
+  // 上次的 view 里的用量不能顶替主机列表里的：配额可能刚在别处取消了。
+  const q = status ?? (fresh ? view?.status : undefined) ?? undefined;
   const fmt = (v: number) => (q ? quotaBytes(v, q) : bytes(v));
   const totals = useMemo(() => (view?.days ?? []).reduce((a, d) => ({ in: a.in + d.in, out: a.out + d.out }), { in: 0, out: 0 }), [view]);
   const tone = q ? quotaTone(q) : "";
@@ -106,13 +109,14 @@ export function TrafficCard({ host, status }: { host: string; status?: QuotaStat
       <div className="card-head wrap">
         <Activity size={16} className="muted" />
         <h2>{t("流量")}</h2>
-        {view && <span className="muted num" style={{ fontSize: 12.5 }}>{t("{start} ~ {end}", { start: view.start, end: lastDay(view.end) })}</span>}
+        {/* 没读到时占着同样宽的位置：手机上这一行放不下会折行 */}
+        <span className="muted num" style={{ fontSize: 12.5, visibility: view ? undefined : "hidden" }}>{t("{start} ~ {end}", view ? { start: view.start, end: lastDay(view.end) } : { start: "0000-00-00", end: "0000-00-00" })}</span>
         <span className="grow" />
         <div className="row" role="group" aria-label={t("流量图")} style={{ gap: 4 }}>
           <button className={"tag" + (mode === "days" ? " on" : "")} onClick={() => setMode("days")}>{t("按天")}</button>
           <button className={"tag" + (mode === "periods" ? " on" : "")} onClick={() => setMode("periods")}>{t("按月")}</button>
         </div>
-        {owner && <button className="btn sm" disabled={!view} onClick={() => setEditing(true)}><Settings2 />{view?.quota ? t("修改配额") : t("设置配额")}</button>}
+        {owner && <button className="btn sm" disabled={!fresh} onClick={() => setEditing(true)}><Settings2 />{view?.quota || q ? t("修改配额") : t("设置配额")}</button>}
       </div>
       <div className="card-body col" style={{ gap: 12 }}>
         {err && <div className="note crit"><TriangleAlert /><span>{t("读取流量失败：{error}", { error: err })}</span></div>}
@@ -139,7 +143,7 @@ export function TrafficCard({ host, status }: { host: string; status?: QuotaStat
               <div className="note warn"><TriangleAlert /><span>{t("按本周期的平均速度，到周期末约用 {v}，会超出额度。", { v: quotaBytes(q.projected, q) })}</span></div>
             ) : null}
           </>
-        ) : view && (
+        ) : view && (fresh || !view.quota) && (
           <div className="quota-facts">
             <span className="muted">{t("没有设流量配额，按自然月统计。")}</span>
             <span>{t("入站")} <b>{bytes(totals.in)}</b></span>
@@ -147,7 +151,7 @@ export function TrafficCard({ host, status }: { host: string; status?: QuotaStat
             <span>{t("合计")} <b>{bytes(totals.in + totals.out)}</b></span>
           </div>
         )}
-        {view && (mode === "days"
+        {!view ? !err && <div className={"empty sm traffic-wait" + (q ? "" : " with-sum")}><span>{t("加载中…")}</span></div> : (mode === "days"
           ? <TrafficBars bars={fillDays(view.days, view.start, view.end)} fmt={fmt} empty={t("这个周期还没有流量数据")} />
           : <TrafficBars bars={view.periods.map((p) => ({ key: p.start, label: p.start.slice(2, 7), title: `${p.start} ~ ${lastDay(p.end)}`, in: p.in, out: p.out }))} fmt={fmt} empty={t("还没有流量数据")} />)}
         <span className="hint">{t("只算出口网卡：隧道（WireGuard 等）、网桥、VLAN 子接口、绑定的成员网卡上是同一份流量，不重复算；lo、docker、veth 这类虚拟网卡也不算。按面板所在机器的时区划分日期。主机重启前最后几秒的流量可能漏算，以服务商的账单为准。")}</span>

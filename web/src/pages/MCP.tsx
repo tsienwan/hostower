@@ -22,16 +22,17 @@ function CopyBlock({ text, label }: { text: string; label: string }) {
   );
 }
 
-export function MCPSettings({ owner }: { owner: boolean }) {
+export function MCPSettings({ owner, settled }: { owner: boolean; settled: (card: string) => void }) {
   const t = useT();
   const [tokens, setTokens] = useCached<MCPToken[]>("settings.mcp");
   const [endpoint, setEndpoint] = useState(() => cached<string>("settings.mcp.endpoint") ?? "");
+  const [fresh, setFresh] = useState(false); // 这次打开以后读到过
   const [busy, setBusy] = useState(false);
   const [issued, setIssued] = useState<{ token: string; name: string } | null>(null);
 
   const load = useCallback(() => {
-    if (owner) api.mcpTokens().then((v) => { setTokens(v.tokens); setEndpoint(remember("settings.mcp.endpoint", v.endpoint)); }).catch(fail);
-  }, [owner]);
+    if (owner) api.mcpTokens().then((v) => { setTokens(v.tokens); setEndpoint(remember("settings.mcp.endpoint", v.endpoint)); setFresh(true); }).catch(fail).finally(() => settled("mcp"));
+  }, [owner, setTokens, settled]);
   useEffect(() => { load(); }, [load]);
   if (!owner || !tokens) return null;
 
@@ -73,7 +74,7 @@ export function MCPSettings({ owner }: { owner: boolean }) {
       <div className="card-body">
         <TokenForm first="claude-code" busy={busy} issue={create} desc={t("每个 AI 助手用一个令牌，名称会出现在请求和审计里。令牌只显示一次，签发前要先验证身份。")} />
         {issued && <IssuedToken name={issued.name} token={issued.token} done={() => setIssued(null)} />}
-        <TokenRows tokens={tokens} icon={<Bot />} busy={busy} revoke={revoke} />
+        <TokenRows tokens={tokens} icon={<Bot />} busy={busy || !fresh} revoke={revoke} />
 
         <div className="col" style={{ gap: 14, marginTop: 18 }}>
           <CopyBlock label="Claude Code" text={claude} />

@@ -1,33 +1,31 @@
 // 助手的档位：同一台主机上，不同的 AI 助手（MCP 令牌）可以有不同的档位。
 // 表里每行一个助手，“默认”一列是这个助手的默认，其余每列一台主机；格子里是实际生效的档位，继承来的显示成“跟随”。
 // 点格子、行首或列头的勾选框选中若干格，一次“设为…”批量改，只验证一次。只有所有者能改（内核再核对一遍）。
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { TriangleAlert, Users } from "lucide-react";
-import { api, type AgentTierChange, type HostTier, type Tier, type TierInfo } from "../api";
+import { api, type AgentTierChange, type HostTier, type Tier } from "../api";
 import { askConfirm } from "../dialogs";
 import { fail, toast } from "../store";
 import { VerifyCancelled, withVerify } from "../verify";
 import { useT } from "../i18n";
-import { tierNames } from "./Tiers";
+import { tierNames, type TierState } from "./Tiers";
 
 const DEF = ""; // “默认”一列
 
 const key = (agent: string, host: string) => agent + "\n" + host;
 
-export function AgentTierSettings({ owner }: { owner: boolean }) {
+export function AgentTierSettings({ owner, tiers }: { owner: boolean; tiers: TierState }) {
   const t = useT();
-  const [info, setInfo] = useState<TierInfo | null>(null);
+  const { info, setInfo, fresh } = tiers;
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
-  const load = useCallback(() => { api.tiers().then(setInfo).catch(fail); }, []);
-  useEffect(load, [load]);
   const hosts = useMemo(() => info?.hosts.map((h) => h.name) ?? [], [info]);
   const cols = useMemo(() => [DEF, ...hosts], [hosts]);
   if (!info) return null;
   const agents = info.agents ?? [];
 
   const toggle = (keys: string[]) => {
-    if (!owner) return;
+    if (!owner || !fresh) return; // 上次记下的只用来看：照着它选中的助手可能已经没了
     const next = new Set(sel);
     const all = keys.every((k) => next.has(k));
     keys.forEach((k) => (all ? next.delete(k) : next.add(k)));
@@ -116,9 +114,9 @@ export function AgentTierSettings({ owner }: { owner: boolean }) {
           <div className="agent-tier-bar row" style={{ gap: 8, flexWrap: "wrap" }}>
             <span>{t("已选 {n} 项，设为", { n: sel.size })}</span>
             {(Object.keys(tierNames) as Tier[]).map((k) => (
-              <button key={k} className={"btn sm" + (k === "full" ? " danger" : "")} disabled={busy} onClick={() => apply(k)}>{t(tierNames[k])}</button>
+              <button key={k} className={"btn sm" + (k === "full" ? " danger" : "")} disabled={busy || !fresh} onClick={() => apply(k)}>{t(tierNames[k])}</button>
             ))}
-            <button className="btn sm" disabled={busy} onClick={() => apply("")}>{t("跟随")}</button>
+            <button className="btn sm" disabled={busy || !fresh} onClick={() => apply("")}>{t("跟随")}</button>
             <button className="btn sm ghost" disabled={busy} onClick={() => setSel(new Set())}>{t("取消选择")}</button>
           </div>
         )}

@@ -65,7 +65,8 @@ function fresh(e: HostEnv | undefined): HostEnv | null {
 function useEnv(host: string, auto: boolean) {
   const key = "env:" + host;
   const [env, setEnv] = useState<HostEnv | null>(() => fresh(cached<HostEnv>(key)));
-  const [busy, setBusy] = useState(false);
+  // 没有上次的结果就马上开始检测：第一眼就写“检测中”，不先写“还没有检测”。
+  const [busy, setBusy] = useState(() => auto && !fresh(cached<HostEnv>(key)));
   const [err, setErr] = useState("");
   // 切到另一台主机时：换成那台的缓存，晚到的旧主机结果不要串过来。
   const cur = useRef(host);
@@ -273,6 +274,7 @@ const matrixSites = ["google", "youtube", "netflix", "disney", "tiktok", "chatgp
 export function EnvMatrix() {
   const t = useT();
   const hosts = useStore((s) => s.hosts);
+  const hostsLoaded = useStore((s) => s.hostsLoaded);
   const [data, setData] = useState<Record<string, HostEnv>>(() => {
     const m: Record<string, HostEnv> = {};
     for (const h of hosts) { const c = fresh(cached<HostEnv>("env:" + h.name)); if (c) m[h.name] = c; }
@@ -314,7 +316,7 @@ export function EnvMatrix() {
         <span className="grow" />
         <button className="btn sm" disabled={busy.length > 0 || hosts.length === 0} onClick={checkAll}><Radar className={busy.length ? "spin" : ""} />{busy.length ? t("检测中…") : t("检测全部在线主机")}</button>
       </div>
-      {hosts.length === 0 ? <Empty icon={<Radar />} title={t("还没有主机")} />
+      {hosts.length === 0 ? <Empty icon={<Radar />} title={hostsLoaded ? t("还没有主机") : t("加载中…")} />
         : !sample ? <Empty icon={<Radar />} title={busy.length ? t("检测中…") : t("还没有检测")}>{t("点“检测全部在线主机”：每台主机上只做只读查询。")}</Empty>
         : (
           <div className="table-wrap">

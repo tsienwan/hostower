@@ -127,6 +127,7 @@ h1, h2, .brand-name, .stat-value, .metric-val { letter-spacing: -0.02em; }
 .ctr-ports .tag.dim { color: var(--text-3); background: transparent; }
 .link-btn { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--text); text-align: left; cursor: pointer; max-width: 100%; }
 .link-btn:hover { color: var(--accent); }
+.tag .link-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 .link-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
 .usage-table { table-layout: fixed; }
 .usage-table th:nth-child(2) { width: 132px; }
@@ -239,7 +240,10 @@ h1, h2, .brand-name, .stat-value, .metric-val { letter-spacing: -0.02em; }
 /* 文件列表：筛选栏固定在上面，列表自己滚动，目录再大页面也不会被拉得很长。 */
 .file-tools { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
 .file-tools .input { height: 32px; }
+.file-count { flex: none; min-width: 4ch; font-size: 12px; text-align: right; }
 .file-list { max-height: max(320px, calc(100vh - 330px)); overflow: auto; }
+/* 正在读另一个目录：旧列表变淡、点不了；隔一会儿才变，读得快时不闪 */
+.file-list.wait { opacity: 0.5; pointer-events: none; transition: opacity 0.2s 0.2s; }
 .file-found { display: flex; align-items: center; gap: 8px; padding: 8px 18px; font-size: 12.5px; color: var(--text-2); border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--surface-solid); z-index: 1; }
 .host-row { border-bottom-color: var(--line); }
 

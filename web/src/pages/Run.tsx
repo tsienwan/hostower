@@ -3,7 +3,7 @@ import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Play } from "lucide-react";
 import { api, type Preview, type Req } from "../api";
 import { fail, useStore } from "../store";
-import { PreviewPanel, StrategyFields, TargetPicker, type StrategyValue } from "../shared";
+import { PreviewPanel, StrategyFields, TargetPicker, quickMatch, type StrategyValue } from "../shared";
 import { TargetIcon, ago, useDebounced } from "../ui";
 import { ts, useT } from "../i18n";
 import { afterSubmit } from "../quick";
@@ -23,17 +23,20 @@ const examples = ["df -h", "docker ps", "systemctl restart nginx", "rm -rf /opt/
 export function Run() {
   const t = useT();
   const [sp] = useSearchParams();
+  const hosts = useStore((s) => s.hosts);
+  const groups = useStore((s) => s.groups);
   const [selector, setSelector] = useState(sp.get("hosts")?.split(",").join(" or ") ?? sp.get("selector") ?? "");
   const [command, setCommand] = useState(sp.get("command") ?? "");
   const [intent, setIntent] = useState("");
-  const [matched, setMatched] = useState<string[]>([]);
+  // 从主机页带着几台主机过来时，一开始就知道是不是多台：“批量执行方式”不用等接口再插进来。
+  const [matched, setMatched] = useState<string[]>(() => quickMatch(selector, hosts, groups) ?? []);
   const [strategy, setStrategy] = useState<StrategyValue>({ concurrency: 5, canary: true, stopOnError: true });
   const [preview, setPreview] = useState<Preview | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
-  const hosts = useStore((s) => s.hosts);
   const requests = useStore((s) => s.requests);
+  const loaded = useStore((s) => s.requestsLoaded);
   const user = useStore((s) => s.boot?.user?.id);
   const paused = useStore((s) => s.paused);
   const nav = useNavigate();
@@ -102,7 +105,8 @@ export function Run() {
                   <textarea id="command" ref={input} className="textarea mono" rows={5} value={command} onChange={(e) => setCommand(e.target.value)} spellCheck={false}
                     placeholder={t("例如 {example}", { example: "systemctl status nginx" })}
                     onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && preview && !stale && !busy) submit(); }} />
-                  {history.length === 0 && (
+                  {/* 没读到请求列表时还不知道有没有敲过命令：先不画示例，免得画了又撤掉。 */}
+                  {loaded && history.length === 0 && (
                     <div className="row wrap" style={{ gap: 4 }}>
                       <span className="hint">{t("试试：")}</span>
                       {examples.map((ex) => <button key={ex} type="button" className="tag mono" onClick={() => setCommand(ex)}>{ex}</button>)}

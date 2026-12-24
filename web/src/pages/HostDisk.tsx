@@ -75,9 +75,10 @@ function CleanCard({ host }: { host: string }) {
   const [off, setOff] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [fresh, setFresh] = useState(false); // 这次进来重新读到了没有：没读到之前画的是上次的，先不能清
   const load = useCallback(() => {
     setLoading(true);
-    api.hostDiskClean(host).then((r) => { setData(remember("disk-clean:" + host, r)); setErr(""); }).catch((e) => setErr(e instanceof Error ? e.message : String(e))).finally(() => setLoading(false));
+    api.hostDiskClean(host).then((r) => { setData(remember("disk-clean:" + host, r)); setErr(""); setFresh(true); }).catch((e) => setErr(e instanceof Error ? e.message : String(e))).finally(() => setLoading(false));
   }, [host]);
   useEffect(load, [load]);
   useRequestFinished(load, cleaned(host));
@@ -104,7 +105,7 @@ function CleanCard({ host }: { host: string }) {
               <span className="num">{t("约 {n}", { n: bytes(i.bytes) })}</span>
             </label>
           ))}
-          {items.length > 0 && <div className="row wrap"><button className="btn primary" disabled={busy || picked.length === 0} onClick={run}><Eraser />{picked.length ? t("清理选中的，约 {n}", { n: bytes(total) }) : t("先选要清理的")}</button></div>}
+          {items.length > 0 && <div className="row wrap"><button className="btn primary" disabled={busy || !fresh || picked.length === 0} onClick={run}><Eraser />{picked.length ? t("清理选中的，约 {n}", { n: bytes(total) }) : t("先选要清理的")}</button></div>}
           {(data.unused ?? 0) > 100e6 && <span className="hint">{t("另外还有约 {n} 的镜像没有容器在用。里面可能有你自己构建的，删了找不回来，所以不放在这里一起清：", { n: bytes(data.unused!) })} <Link to={`/containers?host=${encodeURIComponent(host)}`}>{t("去容器页挑着删")}</Link></span>}
         </div>
       )}

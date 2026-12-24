@@ -47,14 +47,14 @@ const eventNames: Record<string, [string, string]> = {
 const groupNames: Record<string, string> = { approval: "审批", run: "执行@@通知分组", host: "主机@@通知分组", security: "安全", system: "系统" };
 
 
-export function NotifySettings({ onChange }: { onChange?: () => void }) {
+export function NotifySettings({ onChange, settled }: { onChange?: () => void; settled: (card: string) => void }) {
   const t = useT();
   const owner = useStore((s) => s.boot?.user?.role === "owner");
   const [data, setData] = useCached<{ channels: NotifyChannel[]; status: Record<string, NotifyStatus>; events: NotifyEvent[]; defaults: string[]; available: boolean }>("settings.notify");
   const [editing, setEditing] = useState<NotifyChannel | "new" | null>(null);
   const [busy, setBusy] = useState("");
   const [mine, setMine] = useState(""); // 这台设备的推送地址的指纹
-  const load = useCallback(() => api.notifyList().then((d) => { setData(d); onChange?.(); }).catch(fail), [onChange]);
+  const load = useCallback(() => api.notifyList().then((d) => { setData(d); onChange?.(); }).catch(fail).finally(() => settled("channels")), [onChange, setData, settled]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => { thisDevice().then(setMine).catch(() => {}); }, [data]);
   if (!data) return null;

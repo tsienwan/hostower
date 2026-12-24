@@ -13,11 +13,12 @@ const methodNames: Record<string, string> = {
   passkey: "Passkey", password: "密码", "password+totp": "密码 + 动态码", oidc: "单点登录", dev: "开发模式",
 };
 
-export function SessionsCard() {
+export function SessionsCard({ settled }: { settled: (card: string) => void }) {
   const t = useT();
   const [list, setList] = useCached<PanelSession[]>("security.sessions");
+  const [fresh, setFresh] = useState(false); // 这次打开以后读到过
   const [busy, setBusy] = useState(false);
-  const load = useCallback(() => api.sessions().then((r) => setList(r.sessions)).catch(fail), []);
+  const load = useCallback(() => api.sessions().then((r) => { setList(r.sessions); setFresh(true); }).catch(fail).finally(() => settled("sessions")), [setList, settled]);
   useEffect(() => { load(); }, [load]);
   if (!list) return null;
 
@@ -42,7 +43,7 @@ export function SessionsCard() {
                 {s.seenAt > 0 && <> · <span title={stamp(s.seenAt)}>{t("最近使用 {when}", { when: ago(s.seenAt) })}</span></>}
               </div>
             </div>
-            {!s.current && <button className="btn sm" disabled={busy} aria-label={t("让“{name}”退出登录", { name: name(s) })} onClick={() => end(s)}><LogOut />{t("退出")}</button>}
+            {!s.current && <button className="btn sm" disabled={busy || !fresh} aria-label={t("让“{name}”退出登录", { name: name(s) })} onClick={() => end(s)}><LogOut />{t("退出")}</button>}
           </div>
         ))}
         <div className="hint" style={{ marginTop: 14 }}>{t("有不认识的，先让它退出，再改密码、检查 Passkey。没登录过的设备或地址登录成功时，会按“通知与机器人”里的设置通知你。")}</div>

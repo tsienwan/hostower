@@ -16,7 +16,7 @@ import { ChatLinkSettings } from "./ChatLink";
 import { MCPSettings } from "./MCP";
 import { MetricsTokenSettings } from "./MetricsToken";
 import { AuditForwardSettings } from "./AuditForward";
-import { AgentAutoSettings, OwnActionSettings, TierSettings } from "./Tiers";
+import { AgentAutoSettings, OwnActionSettings, TierSettings, useTiers } from "./Tiers";
 import { AgentTierSettings } from "./AgentTiers";
 import { LoginSecurity } from "./Security";
 import { SessionsCard } from "./Sessions";
@@ -33,11 +33,29 @@ const sections = [
   { key: "security", label: "安全", icon: Shield },
 ] as const;
 
+/**
+ * 一个分区里有好几张卡片，各读各的，没读到的先不画。第一次打开时等它们都有了结果（读到或失败）再一起显示，
+ * 不然会一张张插进来，把下面的往下推；有接口特别慢时最多等 1.5 秒。
+ */
+function useSettled(section: string, cards: string[]): [boolean, (card: string) => void] {
+  const key = `settings.${section}.ready`;
+  const [waiting] = useState(() => new Set(cards));
+  const [ready, setReady] = useState(() => cached<boolean>(key) ?? false);
+  const settled = useCallback((card: string) => { if (waiting.delete(card) && waiting.size === 0) setReady(remember(key, true)); }, [waiting, key]);
+  useEffect(() => {
+    if (ready) return;
+    const timer = setTimeout(() => setReady(true), 1500);
+    return () => clearTimeout(timer);
+  }, [ready]);
+  return [ready, settled];
+}
+
 export function SettingsPage() {
   const t = useT();
   const boot = useStore((s) => s.boot)!;
   const paused = useStore((s) => s.paused);
-  const [sys, setSys] = useState<Sys | null>(null);
+  const owner = boot.user?.role === "owner";
+  const [sys, setSys] = useCached<Sys>("settings.system");
   const [confirm, setConfirm] = useState<"pause" | "revoke" | null>(null);
   const [busy, setBusy] = useState(false);
   const [sp, setSp] = useSearchParams();
@@ -53,8 +71,14 @@ export function SettingsPage() {
 
   const load = useCallback(() => {
     api.system().then(setSys).catch(fail);
-  }, []);
+  }, [setSys]);
   useEffect(load, [load]);
+
+  const [ready, settled] = useSettled("security", ["factors", "sessions", "oidc", "tiers", "routine", "archive", ...(owner ? ["mcp", "chatlink", "metrics", "forward"] : [])]);
+  const [panelReady, panelSettled] = useSettled("panel", ["panel", ...(owner ? ["backup"] : [])]);
+  const [notifyReady, notifySettled] = useSettled("notify", ["channels", "lines", ...(owner ? ["chatbot"] : [])]);
+  const holding = (tab === "security" && !ready) || (tab === "panel" && !panelReady) || (tab === "notify" && !notifyReady);
+  const tiers = useTiers(settled);
 
   const act = async (fn: () => Promise<unknown>, done?: string) => {
     setBusy(true);
@@ -81,7 +105,7 @@ export function SettingsPage() {
                     <dl className="kv">
                       <dt>{t("版本")}</dt><dd className="mono">Hostower {sys?.version ?? boot.version}</dd>
                       <dt>{t("已运行")}</dt><dd>{uptime(Math.max(60, (Date.now() - boot.started) / 1000))}<span className="muted">　{t("启动于 {time}", { time: stamp(boot.started) })}</span></dd>
-                      <dt>{t("访问地址")}</dt><dd className="mono">{sys?.publicURL}</dd>
+                      <dt>{t("访问地址")}</dt><dd className="mono">{sys?.publicURL ?? "—"}</dd>
                       <dt>{t("模式")}</dt><dd>{boot.dev ? t("开发模式（模拟主机）") : t("正常")}</dd>
                       <dt>{t("构建")}</dt><dd><BuildBadge build={boot.build} /></dd>
                       {boot.build?.fingerprint && <><dt>{t("发布公钥指纹")}</dt><dd className="mono">{boot.build.fingerprint}<div className="hint">{t("和官方公布的指纹一致，才是官方构建。也可以在主机上运行 hostower verify <官方公钥> 离线校验。")}</div></dd></>}
@@ -97,29 +121,31 @@ export function SettingsPage() {
                 </div>
                 <UpdateSettings />
                 <InterfaceSettings />
-                <RetentionSettings owner={boot.user?.role === "owner"} />
+                <RetentionSettings owner={owner} />
             </section>
 
-            <section className="settings-section" hidden={tab !== "panel"}><PanelSettings dev={boot.dev} /><PanelBackupSettings /></section>
+            {holding && <section className="settings-section"><div className="card"><div className="empty">{t("加载中…")}</div></div></section>}
 
-            <section className="settings-section" hidden={tab !== "notify"}>
-                <NotifySettings onChange={bumpNotify} />
-                <AlertLinesCard owner={boot.user?.role === "owner"} />
-                <ChatBotSettings version={notifyVersion} />
+            <section className="settings-section" hidden={tab !== "panel" || !panelReady}><PanelSettings dev={boot.dev} settled={panelSettled} /><PanelBackupSettings settled={panelSettled} /></section>
+
+            <section className="settings-section" hidden={tab !== "notify" || !notifyReady}>
+                <NotifySettings onChange={bumpNotify} settled={notifySettled} />
+                <AlertLinesCard owner={owner} settled={notifySettled} />
+                <ChatBotSettings version={notifyVersion} settled={notifySettled} />
             </section>
 
-            <section className="settings-section" hidden={tab !== "security"}>
-                <LoginSecurity />
-                <SessionsCard />
-                <OIDCSettings owner={boot.user?.role === "owner"} />
-                <MCPSettings owner={boot.user?.role === "owner"} />
-                <ChatLinkSettings owner={boot.user?.role === "owner"} />
-                <MetricsTokenSettings owner={boot.user?.role === "owner"} />
-                <AuditForwardSettings owner={boot.user?.role === "owner"} />
+            <section className="settings-section" hidden={tab !== "security" || !ready}>
+                <LoginSecurity settled={settled} />
+                <SessionsCard settled={settled} />
+                <OIDCSettings owner={owner} settled={settled} />
+                <MCPSettings owner={owner} settled={settled} />
+                <ChatLinkSettings owner={owner} settled={settled} />
+                <MetricsTokenSettings owner={owner} settled={settled} />
+                <AuditForwardSettings owner={owner} settled={settled} />
                 <OwnActionSettings />
-                <TierSettings owner={boot.user?.role === "owner"} />
-                <AgentTierSettings owner={boot.user?.role === "owner"} />
-                <AgentAutoSettings owner={boot.user?.role === "owner"} />
+                <TierSettings owner={owner} tiers={tiers} />
+                <AgentTierSettings owner={owner} tiers={tiers} />
+                <AgentAutoSettings owner={owner} tiers={tiers} shown={tab === "security" && ready} />
 
                 <div className="card">
                   <div className="card-head"><h2>{t("紧急开关")}</h2></div>
@@ -137,7 +163,7 @@ export function SettingsPage() {
                   </div>
                 </div>
 
-                <AuditSettings />
+                <AuditSettings settled={settled} />
             </section>
           </div>
         </div>
@@ -169,9 +195,10 @@ const split = (listen: string): [string, string] => {
 function UpdateSettings() {
   const t = useT();
   const [st, setSt] = useCached<UpdateStatus>("settings.update");
+  const [read, setRead] = useState<"" | "ok" | "failed">(""); // 这一次读得怎么样：读到之前开关和更新按钮不能点
   const [busy, setBusy] = useState(false);
   const [switching, setSwitching] = useState("");
-  const load = useCallback(() => api.update().then(setSt).catch(() => {}), []);
+  const load = useCallback(() => api.update().then((v) => { setSt(v); setRead("ok"); }).catch((e) => { setRead((s) => s || "failed"); fail(e); }), [setSt]);
   useEffect(() => { load(); }, [load]);
 
   // 下载或切换的过程中轮询；切换时服务会断开几秒，连回来之后版本号变了就刷新页面。
@@ -193,11 +220,11 @@ function UpdateSettings() {
     setBusy(true);
     try { setSt(await fn()); if (done) toast(done); } catch (e) { fail(e); load(); } finally { setBusy(false); }
   };
-  if (!st) return null;
-  const working = st.state === "downloading" || st.state === "restarting" || !!switching;
+  // 没读到时也把卡片画出来占住位置，值写“—”：它在“关于”和“界面”中间，晚到会把下面的推走。
+  const working = st?.state === "downloading" || st?.state === "restarting" || !!switching;
   return (
     <div className="card">
-      <div className="card-head"><h2>{t("更新")}</h2>{st.newer && !working && <span className="badge accent">{t("有新版本 {v}", { v: st.latest ?? "" })}</span>}</div>
+      <div className="card-head"><h2>{t("更新")}</h2>{st?.newer && !working && <span className="badge accent">{t("有新版本 {v}", { v: st.latest ?? "" })}</span>}{!st && read === "failed" && <span className="muted">{t("读取失败")}</span>}</div>
       <div className="card-body">
         <div className="row" style={{ alignItems: "flex-start", gap: 20 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -205,23 +232,25 @@ function UpdateSettings() {
             <div className="setting-desc">{t("每隔几小时看一次发布页。有新版本时自动下载，验证发布签名后切换过去；切换时页面会断开几秒，正在执行的操作会被中断。新版本起不来时自动退回现在的版本。")}</div>
           </div>
           <div>
-            <button role="switch" aria-checked={st.auto} aria-label={t("自动更新")} className={"switch" + (st.auto ? " on" : "")} disabled={busy || !st.supported}
-              onClick={() => run(() => api.setUpdate(!st.auto), st.auto ? t("已关闭自动更新") : t("已打开自动更新"))}><span /></button>
+            {/* 还不知道开没开时不画圆点：画在左边就等于说“关”。 */}
+            {!st ? <button className="switch" disabled aria-label={t("自动更新")} />
+              : <button role="switch" aria-checked={st.auto} aria-label={t("自动更新")} className={"switch" + (st.auto ? " on" : "")} disabled={busy || read !== "ok" || !st.supported}
+                onClick={() => run(() => api.setUpdate(!st.auto), st.auto ? t("已关闭自动更新") : t("已打开自动更新"))}><span /></button>}
           </div>
         </div>
-        {!st.supported && <div className="note"><TriangleAlert /><span>{ts(st.reason ?? "")}</span></div>}
+        {st && !st.supported && <div className="note"><TriangleAlert /><span>{ts(st.reason ?? "")}</span></div>}
         <dl className="kv" style={{ marginTop: 14 }}>
-          <dt>{t("当前版本")}</dt><dd className="mono">{st.current}</dd>
+          <dt>{t("当前版本")}</dt><dd className="mono">{st?.current ?? "—"}</dd>
           <dt>{t("最新版本")}</dt>
-          <dd className="mono">{st.latest ? <>{st.latest}{!st.newer && <span className="muted" style={{ fontFamily: "var(--sans)" }}>　{t("已经是最新")}</span>}{st.url && <>　<a href={st.url} target="_blank" rel="noreferrer">{t("发布说明")}</a></>}</> : <span className="muted">—</span>}</dd>
-          <dt>{t("上次检查")}</dt><dd>{st.checkedAt ? stamp(st.checkedAt) : <span className="muted">{t("还没有检查过")}</span>}</dd>
+          <dd className="mono">{st?.latest ? <>{st.latest}{!st.newer && <span className="muted" style={{ fontFamily: "var(--sans)" }}>　{t("已经是最新")}</span>}{st.url && <>　<a href={st.url} target="_blank" rel="noreferrer">{t("发布说明")}</a></>}</> : <span className="muted">—</span>}</dd>
+          <dt>{t("上次检查")}</dt><dd>{!st ? "—" : st.checkedAt ? stamp(st.checkedAt) : <span className="muted">{t("还没有检查过")}</span>}</dd>
         </dl>
-        {st.failed && !working && <div className="note" style={{ marginTop: 14 }}><TriangleAlert /><span>{t("上次更新到 {v} 后没能启动，已退回现在的版本。自动更新会跳过它，你可以手动再试。", { v: st.failed.version || "?" })}{st.failed.restored && <> {t("数据库也换回了升级之前的快照。")}</>}</span></div>}
-        {st.error && !working && <div className="note crit" style={{ marginTop: 14 }}><TriangleAlert /><span>{ts(st.error)}</span></div>}
-        {working && <div className="note" style={{ marginTop: 14 }}><RefreshCw className="spin" /><span>{st.state === "downloading" ? t("正在下载并验证新版本…") : t("正在切换到新版本，页面会自动重新连接…")}</span></div>}
+        {st?.failed && !working && <div className="note" style={{ marginTop: 14 }}><TriangleAlert /><span>{t("上次更新到 {v} 后没能启动，已退回现在的版本。自动更新会跳过它，你可以手动再试。", { v: st.failed.version || "?" })}{st.failed.restored && <> {t("数据库也换回了升级之前的快照。")}</>}</span></div>}
+        {st?.error && !working && <div className="note crit" style={{ marginTop: 14 }}><TriangleAlert /><span>{ts(st.error)}</span></div>}
+        {working && <div className="note" style={{ marginTop: 14 }}><RefreshCw className="spin" /><span>{st?.state === "downloading" ? t("正在下载并验证新版本…") : t("正在切换到新版本，页面会自动重新连接…")}</span></div>}
         <div className="row" style={{ marginTop: 16 }}>
-          <button className="btn sm" disabled={busy || working || !st.supported} onClick={() => run(api.checkUpdate)}><RefreshCw className={st.state === "checking" ? "spin" : ""} />{t("检查更新")}</button>
-          {st.newer && <button className="btn primary sm" disabled={busy || working} onClick={() => { setSwitching(st.current); run(api.applyUpdate); }}>{t("更新到 {v}", { v: st.latest ?? "" })}</button>}
+          <button className="btn sm" disabled={busy || working || !st?.supported} onClick={() => run(api.checkUpdate)}><RefreshCw className={st?.state === "checking" ? "spin" : ""} />{t("检查更新")}</button>
+          {st?.newer && <button className="btn primary sm" disabled={busy || working || read !== "ok"} onClick={() => { setSwitching(st.current); run(api.applyUpdate); }}>{t("更新到 {v}", { v: st.latest ?? "" })}</button>}
         </div>
       </div>
     </div>
@@ -229,11 +258,13 @@ function UpdateSettings() {
 }
 
 /** 审计的范围：日常查看要不要也记下来。关键操作永远记录，不受这个开关影响。 */
-function AuditSettings() {
+function AuditSettings({ settled }: { settled: (card: string) => void }) {
   const t = useT();
   const [record, setRecord] = useCached<boolean>("settings.routine");
+  const [fresh, setFresh] = useState(false); // 这次打开以后读到过
   const [busy, setBusy] = useState(false);
-  useEffect(() => { api.auditRoutine().then((r) => setRecord(r.record)).catch(() => {}); }, []);
+  // 没读到时卡片不画，里面的归档也就不会去读，一起算有了结果。
+  useEffect(() => { api.auditRoutine().then((r) => { setRecord(r.record); setFresh(true); }).catch((e) => { settled("archive"); fail(e); }).finally(() => settled("routine")); }, [setRecord, settled]);
   if (record === null) return null;
   const toggle = async () => {
     setBusy(true);
@@ -253,21 +284,22 @@ function AuditSettings() {
             <div className="setting-desc">{t("翻目录、列容器、看容器日志和配置、搜文件，以及接入的 AI 助手来查主机和请求状态，这类只读查看要不要也写进审计。默认不记：它们数量很多，会淹没关键操作，也让审计越长越快。")}</div>
             <div className="setting-desc" style={{ marginTop: 6 }}>{t("不受这个开关影响、永远记录的：登录、提交和批准、每一次执行、打开终端、读取和下载文件内容、上传、改设置。开关本身的每次改动也会记录。")}</div>
           </div>
-          <button role="switch" aria-checked={record} aria-label={t("记录日常查看")} className={"switch" + (record ? " on" : "")} disabled={busy} onClick={toggle}><span /></button>
+          <button role="switch" aria-checked={record} aria-label={t("记录日常查看")} className={"switch" + (record ? " on" : "")} disabled={busy || !fresh} onClick={toggle}><span /></button>
         </div>
-        <AuditArchiveSettings />
+        <AuditArchiveSettings settled={settled} />
       </div>
     </div>
   );
 }
 
 /** 审计归档：记录多到一定程度后，把旧的写进带摘要的归档文件再从数据库里删掉。 */
-function AuditArchiveSettings() {
+function AuditArchiveSettings({ settled }: { settled: (card: string) => void }) {
   const t = useT();
   const owner = useStore((s) => s.boot?.user?.role === "owner");
   const [v, setV] = useCached<AuditArchiveView>("settings.archive");
+  const [fresh, setFresh] = useState(false); // 这次打开以后读到过：改一项会把另一项一起存回去，不能拿旧的存
   const [busy, setBusy] = useState(false);
-  const load = useCallback(() => api.auditArchive().then(setV).catch(() => {}), []);
+  const load = useCallback(() => api.auditArchive().then((r) => { setV(r); setFresh(true); }).catch(fail).finally(() => settled("archive")), [setV, settled]);
   useEffect(() => { load(); }, [load]);
   if (!v) return null;
   const count = (n: number) => (n === 0 ? t("不自动归档") : t("超过 {n} 条", { n: n.toLocaleString() }));
@@ -292,10 +324,10 @@ function AuditArchiveSettings() {
           <div className="setting-desc">{t("数据库里的记录超过设定的条数后，把早于设定时长的记录写进数据目录的 audit-archive/（压缩、带摘要），在链里留一个检查点，再从数据库里删掉。归档文件可以离线校验：")}<span className="mono">hostower audit verify</span></div>
         </div>
         <div className="col" style={{ gap: 10 }}>
-          <Select value={String(v.policy.maxRecords)} disabled={!owner || busy} onChange={(x) => save({ ...v.policy, maxRecords: Number(x) })}
+          <Select value={String(v.policy.maxRecords)} disabled={!owner || busy || !fresh} onChange={(x) => save({ ...v.policy, maxRecords: Number(x) })}
             options={v.maxRecordChoices.map((n) => ({ value: String(n), label: count(n) }))} />
           {v.policy.maxRecords > 0 && (
-            <Select value={String(v.policy.keepDays)} disabled={!owner || busy} onChange={(x) => save({ ...v.policy, keepDays: Number(x) })}
+            <Select value={String(v.policy.keepDays)} disabled={!owner || busy || !fresh} onChange={(x) => save({ ...v.policy, keepDays: Number(x) })}
               options={v.keepDayChoices.map((n) => ({ value: String(n), label: t("归档早于 {d} 的", { d: days(n) }) }))} />
           )}
         </div>
@@ -304,7 +336,7 @@ function AuditArchiveSettings() {
         {t("数据库里现有 {n} 条；已归档 {a} 条，共 {f} 个文件。归档的记录不在审计页上显示。每 6 小时检查一次。", { n: v.records.toLocaleString(), a: v.archivedRecords.toLocaleString(), f: v.archives })}
         {" "}{t("数据目录里的 audit.jsonl 是另一份独立副本，不随归档清理。")}
       </div>
-      {owner && v.policy.maxRecords > 0 && <div className="row" style={{ marginTop: 12 }}><button className="btn sm" disabled={busy} onClick={run}><Archive />{t("现在检查一次")}</button></div>}
+      {owner && v.policy.maxRecords > 0 && <div className="row" style={{ marginTop: 12 }}><button className="btn sm" disabled={busy || !fresh} onClick={run}><Archive />{t("现在检查一次")}</button></div>}
       {v.checkpoints.length > 0 && (
         <div className="arch-list">
           {v.checkpoints.slice(0, 5).map((c) => (
@@ -330,7 +362,7 @@ function altPlaceholder(publicURL: string): string {
   } catch { return "https://cn.panel.example.com"; }
 }
 
-function PanelSettings({ dev }: { dev: boolean }) {
+function PanelSettings({ dev, settled }: { dev: boolean; settled: (card: string) => void }) {
   const t = useT();
   // 先用上次的数据把卡片和表单填好；重新取到的和它不一样才换（一样就不动，免得冲掉正在填的内容）。
   const [seen] = useState(() => cached<PanelView>("settings.panel"));
@@ -339,6 +371,7 @@ function PanelSettings({ dev }: { dev: boolean }) {
   const [v, setV] = useState<Record<string, string>>(stored0);
   const [ip, setIP] = useState(() => split(stored0.listen || "")[0]);
   const [port, setPort] = useState(() => split(stored0.listen || "")[1]);
+  const [fresh, setFresh] = useState(false); // 这次打开以后读到过：保存会把整份设置一起存回去，不能拿旧的存
   const [busy, setBusy] = useState(false);
   const [restarting, setRestarting] = useState(false);
   const owner = useStore((s) => s.boot?.user?.role === "owner");
@@ -350,7 +383,7 @@ function PanelSettings({ dev }: { dev: boolean }) {
     const [h, p] = split(stored.listen || "");
     setIP(h); setPort(p);
   }, []);
-  useEffect(() => { api.panel().then((pv) => { if (JSON.stringify(pv) !== JSON.stringify(seen)) apply(pv); }).catch(fail); }, [apply, seen]);
+  useEffect(() => { api.panel().then((pv) => { if (JSON.stringify(pv) !== JSON.stringify(seen)) apply(pv); setFresh(true); }).catch(fail).finally(() => settled("panel")); }, [apply, seen, settled]);
   if (!view) return null;
 
   const f = Object.fromEntries(view.fields.map((x) => [x.key, x]));
@@ -460,7 +493,7 @@ function PanelSettings({ dev }: { dev: boolean }) {
           <span className="muted" style={{ fontSize: 12.5 }}>{t("留空表示用默认值。保存前会检查这样设置能不能正常启动。")}</span>
           <div className="row" style={{ gap: 8 }}>
             {owner && !dev && <button className="btn" disabled={busy} onClick={() => setRestarting(true)}><RotateCcw />{t("重启 Hostower")}</button>}
-            <button className="btn primary" disabled={busy || dev} onClick={save}>{t("保存")}</button>
+            <button className="btn primary" disabled={busy || dev || !fresh} onClick={save}>{t("保存")}</button>
           </div>
         </div>
       </div>
@@ -570,10 +603,16 @@ function InterfaceSettings() {
 function RetentionSettings({ owner }: { owner: boolean }) {
   const t = useT();
   const [v, setV] = useCached<RetentionView>("settings.retention");
+  const [read, setRead] = useState<"" | "ok" | "failed">(""); // 这一次读得怎么样：改一项会把另一项一起存回去，读到之前不能改
   const [busy, setBusy] = useState(false);
   const hosts = useStore((st) => st.hosts.length) || 1;
-  useEffect(() => { api.retention().then(setV).catch(() => {}); }, []);
-  if (!v) return null;
+  useEffect(() => { api.retention().then((r) => { setV(r); setRead("ok"); }).catch((e) => { setRead("failed"); fail(e); }); }, [setV]);
+  if (!v) return (
+    <div className="card">
+      <div className="card-head"><h2>{t("数据保留")}</h2><span className="muted hide-sm">{t("指标历史在数据库里存多久")}</span></div>
+      <div className="card-body muted">{read === "failed" ? t("读取失败") : t("加载中…")}</div>
+    </div>
+  );
   const days = (n: number) => (n >= 365 && n % 365 === 0 ? t("{n} 年", { n: n / 365 }) : t("{n} 天", { n }));
   const save = async (next: { fineDays: number; coarseDays: number }) => {
     const shorter = next.fineDays < v.retention.fineDays || next.coarseDays < v.retention.coarseDays;
@@ -589,12 +628,12 @@ function RetentionSettings({ owner }: { owner: boolean }) {
       <div className="card-body">
         <div className="setting-row">
           <div><div className="setting-name">{t("分钟级数据")}</div><div className="setting-desc">{t("每分钟一个点，用来画 1 小时到几天的细图。保留得越久，“7 天”这类图就越细。")}</div></div>
-          <Select value={String(v.retention.fineDays)} disabled={!owner || busy} onChange={(x) => save({ ...v.retention, fineDays: Number(x) })}
+          <Select value={String(v.retention.fineDays)} disabled={!owner || busy || read !== "ok"} onChange={(x) => save({ ...v.retention, fineDays: Number(x) })}
             options={v.fine.map((n) => ({ value: String(n), label: days(n) }))} />
         </div>
         <div className="setting-row">
           <div><div className="setting-name">{t("15 分钟级数据")}</div><div className="setting-desc">{t("每 15 分钟一个平均值，用来看长期趋势。保留一年以上时，主机详情里可以看“90 天”和“1 年”。")}</div></div>
-          <Select value={String(v.retention.coarseDays)} disabled={!owner || busy} onChange={(x) => save({ ...v.retention, coarseDays: Number(x) })}
+          <Select value={String(v.retention.coarseDays)} disabled={!owner || busy || read !== "ok"} onChange={(x) => save({ ...v.retention, coarseDays: Number(x) })}
             options={v.coarse.map((n) => ({ value: String(n), label: days(n) }))} />
         </div>
         <div className="hint" style={{ marginTop: 14 }}>

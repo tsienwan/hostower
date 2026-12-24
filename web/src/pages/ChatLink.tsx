@@ -10,12 +10,13 @@ import { CopyButton, IssuedToken, TokenForm, TokenRows } from "../tokens";
 import { VerifyCancelled, withVerify } from "../verify";
 import { useT } from "../i18n";
 
-export function ChatLinkSettings({ owner }: { owner: boolean }) {
+export function ChatLinkSettings({ owner, settled }: { owner: boolean; settled: (card: string) => void }) {
   const t = useT();
   const [info, setInfo] = useCached<{ tokens: MCPToken[]; url: string }>("settings.chatlink");
+  const [fresh, setFresh] = useState(false); // 这次打开以后读到过
   const [busy, setBusy] = useState(false);
   const [issued, setIssued] = useState<{ token: string; name: string } | null>(null);
-  const load = useCallback(() => { if (owner) api.chatTokens().then(setInfo).catch(fail); }, [owner]); // eslint-disable-line react-hooks/exhaustive-deps
+  const load = useCallback(() => { if (owner) api.chatTokens().then((v) => { setInfo(v); setFresh(true); }).catch(fail).finally(() => settled("chatlink")); }, [owner, settled]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, [load]);
   if (!owner || !info) return null;
 
@@ -48,7 +49,7 @@ export function ChatLinkSettings({ owner }: { owner: boolean }) {
             <span className="row" style={{ gap: 6, flexWrap: "wrap" }}>{t("面板的地址")}<span className="mono" style={{ overflowWrap: "anywhere" }}>{info.url}</span><CopyButton text={info.url} /></span>
           </IssuedToken>
         )}
-        <TokenRows tokens={info.tokens} icon={<MessagesSquare />} busy={busy} revoke={revoke} />
+        <TokenRows tokens={info.tokens} icon={<MessagesSquare />} busy={busy || !fresh} revoke={revoke} />
         <div className="cb-scope">
           <div>
             <div className="cb-scope-title ok"><Check />{t("接入的应用能做")}</div>

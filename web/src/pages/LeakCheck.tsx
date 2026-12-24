@@ -2,10 +2,11 @@
 // 时区和语言是浏览器自己读的；出口地址是面板从连接上看到的；WebRTC 是浏览器向面板临时开的 STUN 端口问出来的公网地址。
 // DNS 是让这台设备去解析一个随机名字，看是哪个解析器来问的面板（要所有者先把一个子域名用 NS 记录指到面板）。
 // 地址、地区、运营商都是外来的内容，只按纯文本显示。
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, Info, RefreshCw, ShieldCheck, TriangleAlert } from "lucide-react";
 import { api, type LeakDNSConfig, type LeakDNSHost, type LeakResult, type LeakStart } from "../api";
 import { fail, toast, useStore } from "../store";
+import { useCached } from "../cache";
 import { Select } from "../controls";
 import { lang, useT } from "../i18n";
 import { place } from "./SpeedReport";
@@ -54,20 +55,27 @@ async function gather(port: number, dnsName = ""): Promise<{ supported: boolean;
   return { supported: true, srflx: [...srflx], host: [...host] };
 }
 
-export function LeakCard() {
+/** onRead：DNS 检测的设置有了结果（读到或失败）时告诉测速页，它等着画下面几张卡片。 */
+export function LeakCard({ onRead }: { onRead: () => void }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
   const [rows, setRows] = useState<Row[] | null>(null);
   const owner = useStore((s) => s.boot?.user?.role === "owner");
   const hosts = useStore((s) => s.hosts);
-  const [dns, setDns] = useState<LeakDNSConfig | null>(null);
-  const [zone, setZone] = useState("");
-  const [port, setPort] = useState("53");
+  // 先用上次的数据把设置和表单都填好：只填设置的话，空着的表单会被当成“清空子域名”。
+  const [dns, setDns] = useCached<LeakDNSConfig>("leak.dns");
+  const [zone, setZone] = useState(dns?.zone ?? "");
+  const [port, setPort] = useState(String(dns?.port || 53));
+  const [read, setRead] = useState<"" | "ok" | "failed">(""); // 这一次读得怎么样：读到之前不能保存
   const [host, setHost] = useState("");
   const [hostBusy, setHostBusy] = useState(false);
   const [hostRes, setHostRes] = useState<{ host: string; res: LeakDNSHost } | null>(null);
   const applyDns = (c: LeakDNSConfig) => { setDns(c); setZone(c.zone); setPort(String(c.port || 53)); };
-  useEffect(() => { api.leakDNS().then(applyDns).catch(() => {}); }, []);
+  const dirty = !!dns && (zone.trim() !== dns.zone || (Number(port) || 53) !== (dns.port || 53));
+  const editing = useRef(dirty);
+  editing.current = dirty;
+  // 已经在改了就只更新设置，不冲掉正在填的。
+  useEffect(() => { api.leakDNS().then((c) => { if (editing.current) setDns(c); else applyDns(c); setRead("ok"); }).catch((e) => { setRead("failed"); fail(e); }).finally(onRead); }, [onRead]); // eslint-disable-line react-hooks/exhaustive-deps
   const saveDns = async () => {
     try { applyDns(await api.leakDNSSet({ zone: zone.trim(), port: Number(port) || 53 })); toast(t("已保存")); } catch (e) { fail(e); }
   };
@@ -218,10 +226,11 @@ export function LeakCard() {
             )}
           </div>
         )}
-        {owner && dns && (
+        {/* 没读到时这一行也在，只是展不开，也不说“未设置”。 */}
+        {owner && (
           <details className="leak-dns">
-            <summary>{t("DNS 检测设置")}{dns.zone ? <span className="muted mono"> {dns.zone}</span> : <span className="muted"> {t("未设置")}</span>}</summary>
-            <div className="col" style={{ gap: 12, marginTop: 10 }}>
+            <summary aria-disabled={!dns} onClick={(e) => { if (!dns) e.preventDefault(); }}>{t("DNS 检测设置")}{!dns ? read === "failed" && <span className="muted"> {t("读取失败")}</span> : dns.zone ? <span className="muted mono"> {dns.zone}</span> : <span className="muted"> {t("未设置")}</span>}</summary>
+            {dns && <div className="col" style={{ gap: 12, marginTop: 10 }}>
               <span className="hint">{t("要检测 DNS，先在你的域名那里加一条 NS 记录，把一个专用的子域名（比如 dnscheck.example.com）指到面板的域名，再把这个子域名填在这里。检测时面板会临时开放下面这个 UDP 端口一分钟，只回答这个子域名下的查询，而且一律回“没有记录”。留空表示不用。")}</span>
               <div className="form-grid">
                 <div className="field"><label htmlFor="ld-zone">{t("子域名")}</label>
@@ -230,8 +239,8 @@ export function LeakCard() {
                   <input id="ld-port" className="input mono" inputMode="numeric" value={port} onChange={(e) => setPort(e.target.value)} />
                   <span className="hint">{t("解析器只会来问 53 端口。面板自己监听别的端口时，要在防火墙或容器的端口映射里把 53/udp 转过来。")}</span></div>
               </div>
-              <div><button className="btn primary sm" disabled={zone.trim() === dns.zone && (Number(port) || 53) === (dns.port || 53)} onClick={saveDns}>{t("保存")}</button></div>
-            </div>
+              <div><button className="btn primary sm" disabled={!dirty || read !== "ok"} onClick={saveDns}>{t("保存")}</button></div>
+            </div>}
           </details>
         )}
       </div>

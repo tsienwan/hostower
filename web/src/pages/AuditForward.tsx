@@ -1,25 +1,32 @@
 // 审计外发：把审计的副本发到面板之外的 syslog 或 Webhook。只有所有者能改，改之前要验证身份。
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { TriangleAlert } from "lucide-react";
 import { api, type AuditForwardView } from "../api";
 import { fail, toast } from "../store";
+import { useCached } from "../cache";
 import { stamp } from "../ui";
 import { Select } from "../controls";
 import { VerifyCancelled, withVerify } from "../verify";
 import { ts, useT } from "../i18n";
 
-export function AuditForwardSettings({ owner }: { owner: boolean }) {
+export function AuditForwardSettings({ owner, settled }: { owner: boolean; settled: (card: string) => void }) {
   const t = useT();
-  const [view, setView] = useState<AuditForwardView | null>(null);
-  const [kind, setKind] = useState("");
-  const [proto, setProto] = useState("tls");
-  const [addr, setAddr] = useState("");
-  const [url, setUrl] = useState("");
+  // 先用上次的数据把卡片和表单都填好：只填卡片的话，空着的表单会被当成“改成不外发”。
+  const [view, setView] = useCached<AuditForwardView>("settings.auditForward");
+  const [kind, setKind] = useState(view?.kind ?? "");
+  const [proto, setProto] = useState(view?.proto || "tls");
+  const [addr, setAddr] = useState(view?.addr ?? "");
+  const [url, setUrl] = useState(view?.url ?? "");
   const [token, setToken] = useState("");
+  const [fresh, setFresh] = useState(false); // 这次打开以后读到过：在那之前不能保存
   const [busy, setBusy] = useState(false);
 
   const apply = (v: AuditForwardView) => { setView(v); setKind(v.kind); setProto(v.proto || "tls"); setAddr(v.addr); setUrl(v.url); setToken(""); };
-  const load = useCallback(() => { if (owner) api.auditForward().then(apply).catch(fail); }, [owner]);
+  const dirty = !!view && (kind !== view.kind || (kind === "syslog" && (proto !== view.proto || addr !== view.addr)) || (kind === "webhook" && (url !== view.url || token !== "")));
+  const editing = useRef(dirty);
+  editing.current = dirty;
+  // 已经在改了就只更新卡片上的状态，不冲掉正在填的。
+  const load = useCallback(() => { if (owner) api.auditForward().then((v) => { if (editing.current) setView(v); else apply(v); setFresh(true); }).catch(fail).finally(() => settled("forward")); }, [owner, settled]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, [load]);
   // 开着的时候每 15 秒看一眼积压和最近的错误。
   useEffect(() => {
@@ -29,7 +36,6 @@ export function AuditForwardSettings({ owner }: { owner: boolean }) {
   }, [owner, view?.kind]);
   if (!owner || !view) return null;
 
-  const dirty = kind !== view.kind || (kind === "syslog" && (proto !== view.proto || addr !== view.addr)) || (kind === "webhook" && (url !== view.url || token !== ""));
   const ready = kind === "" || (kind === "syslog" ? addr.trim() !== "" : url.trim() !== "");
   const save = async () => {
     setBusy(true);
@@ -87,7 +93,7 @@ export function AuditForwardSettings({ owner }: { owner: boolean }) {
           </div>
         )}
         <div className="row" style={{ gap: 8, marginTop: 14 }}>
-          <button className="btn primary sm" disabled={busy || !dirty || !ready} onClick={save}>{t("保存")}</button>
+          <button className="btn primary sm" disabled={busy || !fresh || !dirty || !ready} onClick={save}>{t("保存")}</button>
           {dirty && <button className="btn sm" disabled={busy} onClick={() => apply(view)}>{t("取消")}</button>}
         </div>
       </div>

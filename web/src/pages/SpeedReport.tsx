@@ -374,7 +374,7 @@ function RouteView({ r, host, geo, loading, open }: { r: SpeedRoute; host?: stri
 }
 
 /** 路由追踪目标：所有者可以改。名字只给人看；目标是 IP 地址或者域名。 */
-export function SpeedTargets({ targets, max, presets, geo, geoService, reload }: { targets: SpeedTarget[]; max: number; presets: SpeedPreset[]; geo: boolean; geoService: string; reload: () => void }) {
+export function SpeedTargets({ targets, max, presets, geo, geoService, fresh, reload }: { targets: SpeedTarget[]; max: number; presets: SpeedPreset[]; geo: boolean; geoService: string; /** 这次进来重新读到过：目标是整份存回去的，不能拿旧的存。 */ fresh: boolean; reload: () => void }) {
   const t = useT();
   const owner = useStore((s) => s.boot?.user?.role === "owner");
   const [rows, setRows] = useState<SpeedTarget[]>(targets);
@@ -403,7 +403,7 @@ export function SpeedTargets({ targets, max, presets, geo, geoService, reload }:
         <h2>{t("路由追踪目标")}</h2><span className="muted num">{rows.length}/{max}</span>
         <span className="grow" />
         {owner && <button className="btn ghost sm" disabled={busy || rows.length >= max} onClick={() => setRows([...rows, { name: "", target: "" }])}><Plus />{t("添加")}</button>}
-        {owner && <button className="btn primary sm" disabled={busy || !dirty} onClick={save}><Save />{t("保存")}</button>}
+        {owner && <button className="btn primary sm" disabled={busy || !fresh || !dirty} onClick={save}><Save />{t("保存")}</button>}
       </div>
       <div className="card-body sr-targets-body">
         <div className="col" style={{ gap: 10, minWidth: 0 }}>

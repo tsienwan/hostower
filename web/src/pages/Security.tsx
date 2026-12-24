@@ -12,17 +12,19 @@ import { Select } from "../controls";
 import { withVerify } from "../verify";
 import { ts, useT } from "../i18n";
 
-export function LoginSecurity() {
+/** settled：这张卡片的数据有了结果（读到或失败）时告诉设置页，见 Settings.tsx 的“安全”分区。下面几张卡片同理。 */
+export function LoginSecurity({ settled }: { settled: (card: string) => void }) {
   const t = useT();
   const owner = useStore((s) => s.boot?.user?.role === "owner");
   const defaultName = useStore((s) => !!s.boot?.defaultUsername);
   const [info, setInfo] = useCached<AuthFactors>("security.factors");
+  const [fresh, setFresh] = useState(false); // 这次打开以后读到过：上次记下的只用来显示，不能照着它改登录方式
   const [busy, setBusy] = useState(false);
   const [dialog, setDialog] = useState<"password" | "totp" | "username" | null>(null);
   // 当前访问地址能不能用 Passkey（用 IP 访问时不能）。
   const passkeyOK = useStore((s) => s.boot?.passkey !== false);
   const userName = useStore((s) => s.boot?.user?.name ?? "");
-  const load = useCallback(() => api.factors().then(setInfo).catch(fail), []);
+  const load = useCallback(() => api.factors().then((v) => { setInfo(v); setFresh(true); }).catch(fail).finally(() => settled("factors")), [setInfo, settled]);
   useEffect(() => { load(); }, [load]);
 
   const act = async (fn: () => Promise<unknown>, done?: string) => {
@@ -32,6 +34,7 @@ export function LoginSecurity() {
   if (!info) return null;
   const f = info.factors;
   const m = info.methods;
+  const locked = !owner || busy || !fresh;
   const saveMethods = (next: Partial<Methods>) => act(() => api.setMethods({ ...m, ...next }), t("已保存"));
 
   const loginOptions = [
@@ -73,11 +76,11 @@ export function LoginSecurity() {
           )}
           <div className="setting-row">
             <div><div className="setting-name">{t("Passkey 登录")}</div><div className="setting-desc">{f.passkeys > 0 ? t("已注册 {n} 把。", { n: f.passkeys }) : t("还没有注册 Passkey，开着也用不了。")}</div></div>
-            <div><label className="check"><input type="checkbox" checked={m.passkey} disabled={!owner || busy} onChange={(e) => saveMethods({ passkey: e.target.checked })} />{m.passkey ? t("已开启") : t("已关闭")}</label></div>
+            <div><label className="check"><input type="checkbox" checked={m.passkey} disabled={locked} onChange={(e) => saveMethods({ passkey: e.target.checked })} />{m.passkey ? t("已开启") : t("已关闭")}</label></div>
           </div>
           <div className="setting-row">
             <div><div className="setting-name">{t("密码登录")}</div><div className="setting-desc">{f.password ? (f.totp ? t("登录时先输密码，再输动态码。") : t("绑定动态码后，登录时还要再输一次动态码。")) : t("还没有设置密码，开着也用不了。")}</div></div>
-            <div><label className="check"><input type="checkbox" checked={m.password} disabled={!owner || busy} onChange={(e) => saveMethods({ password: e.target.checked })} />{m.password ? t("已开启") : t("已关闭")}</label></div>
+            <div><label className="check"><input type="checkbox" checked={m.password} disabled={locked} onChange={(e) => saveMethods({ password: e.target.checked })} />{m.password ? t("已开启") : t("已关闭")}</label></div>
           </div>
           <div className="setting-row">
             <div><div className="setting-name">{t("单点登录")}</div><div className="setting-desc">{t("在下面的“单点登录（OIDC）”里设置。")}</div></div>
@@ -85,11 +88,11 @@ export function LoginSecurity() {
           </div>
           <div className="setting-row">
             <div><div className="setting-name">{t("默认登录方式")}</div><div className="setting-desc">{t("登录页先显示哪一种；其他能用的方式放在下面。")}</div></div>
-            <div><Select value={m.defaultLogin} disabled={!owner || busy} options={loginOptions} onChange={(v) => saveMethods({ defaultLogin: v as Methods["defaultLogin"] })} /></div>
+            <div><Select value={m.defaultLogin} disabled={locked} options={loginOptions} onChange={(v) => saveMethods({ defaultLogin: v as Methods["defaultLogin"] })} /></div>
           </div>
           <div className="setting-row">
             <div><div className="setting-name">{t("默认验证方式")}</div><div className="setting-desc">{t("改登录设置、批准高危操作时先用哪一种验证身份。有 Passkey 或动态码时，密码不能用来验证。")}</div></div>
-            <div><Select value={m.defaultVerify} disabled={!owner || busy} options={verifyOptions} onChange={(v) => saveMethods({ defaultVerify: v as Methods["defaultVerify"] })} /></div>
+            <div><Select value={m.defaultVerify} disabled={locked} options={verifyOptions} onChange={(v) => saveMethods({ defaultVerify: v as Methods["defaultVerify"] })} /></div>
           </div>
           <div className="hint" style={{ marginTop: 12 }}>{t("至少要保留一种开着、并且已经设置好的登录方式。所有方式都丢了时，在服务器上运行 hostower auth reset-password。")}</div>
         </div>
@@ -111,7 +114,7 @@ export function LoginSecurity() {
               <div className="setting-desc">{f.totp ? t("已绑定。用密码登录时要再输一次动态码，也可以用它验证身份、批准高危操作。") : t("用 Google Authenticator、1Password、Bitwarden 这类 App 生成 6 位动态码。它不能单独用来登录。")}</div>
             </div>
             <div>{f.totp
-              ? <button className="btn danger" disabled={busy} onClick={async () => (await askConfirm(t("解绑动态码？之后用密码登录不再需要动态码。"))) && act(() => api.totpRemove(), t("已解绑动态码"))}>{t("解绑")}</button>
+              ? <button className="btn danger" disabled={busy || !fresh} onClick={async () => (await askConfirm(t("解绑动态码？之后用密码登录不再需要动态码。"))) && act(() => api.totpRemove(), t("已解绑动态码"))}>{t("解绑")}</button>
               : <button className="btn" disabled={busy} onClick={() => setDialog("totp")}>{t("绑定")}</button>}</div>
           </div>
         </div>
@@ -138,7 +141,7 @@ export function LoginSecurity() {
             <div key={p.id} className="row">
               <Fingerprint size={16} className="muted" /><span style={{ fontWeight: 520 }}>{p.name}</span><span className="grow" />
               <span className="muted">{t("添加于 {when}", { when: ago(p.createdAt) })}</span>
-              <button className="btn ghost icon sm" disabled={busy} title={t("删除")} aria-label={t("删除 {name}", { name: p.name })}
+              <button className="btn ghost icon sm" disabled={busy || !fresh} title={t("删除")} aria-label={t("删除 {name}", { name: p.name })}
                 onClick={async () => (await askConfirm(t("删除 Passkey {name}？", { name: p.name }))) && act(() => api.deletePasskey(p.id), t("已删除"))}><Trash2 /></button>
             </div>
           ))}

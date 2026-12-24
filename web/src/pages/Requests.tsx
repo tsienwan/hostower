@@ -73,16 +73,18 @@ function BackButton({ primary }: { primary?: boolean }) {
 export function Approvals() {
   const t = useT();
   const pending = useStore((s) => s.requests).filter((r) => r.state === "pending");
+  // 请求列表还没读到时不说“没有”，也不报数量；实时推送先到的那几条照样列出来，不耽误批准。
+  const loaded = useStore((s) => s.requestsLoaded);
   // 一次提交了好几个请求时会被带到这里（带了 backAfterApproval），这时才有“刚才的页面”；从导航栏点进来的没有。
   const sent = !!(useLocation().state as { back?: boolean } | null)?.back;
   return (
     <>
-      <div className="topbar">{sent && <BackButton />}<h1>{t("审批")}</h1><span className="muted num">{t("{n} 个等待中", { n: pending.length })}</span></div>
+      <div className="topbar">{sent && <BackButton />}<h1>{t("审批")}</h1>{loaded && <span className="muted num">{t("{n} 个等待中", { n: pending.length })}</span>}</div>
       <div className="content">
         <div className="page">
           <p className="lede">{t("这里是所有等待人来决定的操作。批准的是你看到的那一份内容：命令或文件变了，批准自动作废。")}</p>
           <div className="card">
-            {pending.length === 0
+            {pending.length === 0 && !loaded ? <div className="empty">{t("加载中…")}</div> : pending.length === 0
               ? <Empty icon={<ShieldCheck />} title={t("没有等待批准的操作")}>{t("只读操作会自动执行；变更和高危操作会出现在这里。")}</Empty>
               : <RequestTable rows={pending} back />}
           </div>
@@ -103,11 +105,12 @@ const filters: { key: string; label: string; match: (r: Req) => boolean }[] = [
 export function ActivityPage() {
   const t = useT();
   const requests = useStore((s) => s.requests);
+  const loaded = useStore((s) => s.requestsLoaded);
   const [filter, setFilter] = useState("all");
   const rows = requests.filter(filters.find((f) => f.key === filter)!.match);
   return (
     <>
-      <div className="topbar"><h1>{t("活动")}</h1><span className="muted num">{t("最近 {n} 个请求", { n: requests.length })}</span></div>
+      <div className="topbar"><h1>{t("活动")}</h1>{loaded && <span className="muted num">{t("最近 {n} 个请求", { n: requests.length })}</span>}</div>
       <div className="content">
         <div className="page">
           <div className="card">
@@ -116,7 +119,7 @@ export function ActivityPage() {
                 {filters.map((f) => <button key={f.key} className={"tag" + (filter === f.key ? " on" : "")} onClick={() => setFilter(f.key)}>{t(f.label)}</button>)}
               </div>
             </div>
-            {rows.length === 0 ? <Empty icon={<Activity />} title={t("没有记录")} /> : <RequestTable rows={rows} />}
+            {rows.length > 0 ? <RequestTable rows={rows} /> : loaded ? <Empty icon={<Activity />} title={t("没有记录")} /> : <div className="empty">{t("加载中…")}</div>}
           </div>
         </div>
       </div>

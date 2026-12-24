@@ -9,7 +9,7 @@ import { fail, toast, upsertRequest, useStore } from "../store";
 import { Empty, LevelBadge, Modal, Pager, StateBadge, ago, stamp, usePaged } from "../ui";
 import { Select } from "../controls";
 import { ApprovalCard } from "./Requests";
-import { cached, remember } from "../cache";
+import { cached, remember, useCached } from "../cache";
 import { ts, useT } from "../i18n";
 import { SpeedReport, SpeedTargets } from "./SpeedReport";
 import { ClientCard, useClientNets } from "./SpeedClient";
@@ -376,13 +376,22 @@ function ServerPicker({ picked, onPick, service }: { picked: Picked | null; onPi
 export function SpeedtestPage() {
   const t = useT();
   const hosts = useStore((s) => s.hosts);
+  const hostsLoaded = useStore((s) => s.hostsLoaded);
   const requests = useStore((s) => s.requests);
   const [data, setData] = useState<SpeedConfig | null>(() => cached<SpeedConfig>("speedtest") ?? null);
   const [picked, setPicked] = useState<string[]>([]);
   const [dialog, setDialog] = useState<string[] | null>(null);
   const [openReq, setOpenReq] = useState("");
   const [report, setReport] = useState<SpeedResult | null>(null);
-  const load = useCallback(() => api.speedtest().then((r) => setData(remember("speedtest", r))).catch(fail), []);
+  const [read, setRead] = useState<"" | "ok" | "failed">(""); // 这一次读得怎么样
+  const load = useCallback(() => api.speedtest().then((r) => { setData(remember("speedtest", r)); setRead("ok"); }).catch((e) => { setRead((s) => s || "failed"); fail(e); }), []);
+  // 泄露检测里有没有“主机的 DNS”那一块，要读到设置才知道：第一次进来等它和测速结果都有了结果，再画它和下面的几张，
+  // 免得把结果和历史往下推；有接口特别慢时最多等 1.5 秒。
+  const [leakRead, setLeakRead] = useState(() => cached("leak.dns") !== undefined);
+  const [late, setLate] = useState(false);
+  useEffect(() => { const timer = setTimeout(() => setLate(true), 1500); return () => clearTimeout(timer); }, []);
+  const onLeakRead = useCallback(() => setLeakRead(true), []);
+  const ready = late || (leakRead && (!!data || !!read));
   const nets = useClientNets(data?.results);
   useEffect(() => { load(); }, [load]);
 
@@ -429,10 +438,12 @@ export function SpeedtestPage() {
           <div className="speed-layout">
           <div className="speed-main">
           <ClientCard onDone={load} results={data?.results ?? []} nets={nets} />
-          <LeakCard />
+          {!ready && <div className="card"><div className="empty">{t("加载中…")}</div></div>}
+          <div style={{ display: ready ? "contents" : "none" }}>
+          <LeakCard onRead={onLeakRead} />
           <div className="card">
             <div className="card-head"><h2>{t("各主机最近一次结果")}</h2></div>
-            {hosts.length === 0 ? <Empty icon={<Gauge />} title={t("还没有主机")} /> : (
+            {hosts.length === 0 && !hostsLoaded ? <div className="empty">{t("加载中…")}</div> : hosts.length === 0 ? <Empty icon={<Gauge />} title={t("还没有主机")} /> : (
               <div className="table-wrap">
                 <table className="table speed-table">
                   <thead>
@@ -457,7 +468,7 @@ export function SpeedtestPage() {
                               <Link to={`/hosts/${h.name}`} style={{ fontWeight: 600 }}>{h.name}</Link>
                             </div>
                           </td>
-                          {!r ? <td colSpan={3} className="muted">{t("还没测过")}</td>
+                          {!r ? <td colSpan={3} className="muted">{data ? t("还没测过") : read === "failed" ? t("读取失败") : t("加载中…")}</td>
                             : r.error ? <td colSpan={3}><span className="crit-text">{ts(r.error)}</span></td>
                             : <>
                               <td className="num"><b>{r.pingMs ? r.pingMs.toFixed(0) : "—"}</b> <span className="muted">ms</span></td>
@@ -477,14 +488,15 @@ export function SpeedtestPage() {
               </div>
             )}
           </div>
-          {data && <SpeedHistory results={data.results} nets={nets} reload={load} onReport={setReport} />}
+          {data && <SpeedHistory results={data.results} nets={nets} fresh={read === "ok"} reload={load} onReport={setReport} />}
           </div>
-          {data && (
+          </div>
+          {data && ready && (
             <section className="speed-settings" aria-label={t("测速设置")}>
               <h2 className="speed-section">{t("测速设置")}</h2>
               <div className="speed-settings-grid">
                 <OoklaCard license={data.ookla} reload={load} />
-                <SpeedTargets targets={data.targets ?? []} max={data.maxTargets ?? 6} presets={data.presets ?? []} geo={data.geo ?? true} geoService={data.geoService ?? ""} reload={load} />
+                <SpeedTargets targets={data.targets ?? []} max={data.maxTargets ?? 6} presets={data.presets ?? []} geo={data.geo ?? true} geoService={data.geoService ?? ""} fresh={read === "ok"} reload={load} />
               </div>
             </section>
           )}
@@ -499,15 +511,17 @@ export function SpeedtestPage() {
 }
 
 /** 测速历史：可以删单条、清空，所有者可以设定保留规则。删的只是测速结果的副本，请求和输出仍在审计里。 */
-function SpeedHistory({ results, nets, reload, onReport }: { results: SpeedResult[]; nets: Record<string, string>; reload: () => void; onReport: (r: SpeedResult) => void }) {
+function SpeedHistory({ results, nets, fresh, reload, onReport }: { results: SpeedResult[]; nets: Record<string, string>; fresh: boolean; reload: () => void; onReport: (r: SpeedResult) => void }) {
   const t = useT();
   const owner = useStore((s) => s.boot?.user?.role === "owner");
   const paged = usePaged(results, 20);
   // “这台设备”测速是从哪个网络测的（认不出就写地址）。
   const via = (r: SpeedResult) => r.clientIp ? " · " + (nets[r.clientIp] || r.clientIp) : "";
-  const [ret, setRet] = useState<{ retention: { days: number; perHost: number }; days: number[]; perHost: number[] } | null>(null);
+  const [ret, setRet] = useCached<{ retention: { days: number; perHost: number }; days: number[]; perHost: number[] }>("speedtest.retention");
+  // 这一次读得怎么样：改一项会把另一项一起存回去，读到之前只看不改，免得把别处刚改的盖回去。
+  const [read, setRead] = useState<"" | "ok" | "failed">("");
   const [busy, setBusy] = useState(false);
-  useEffect(() => { api.speedtestRetention().then(setRet).catch(() => setRet(null)); }, []);
+  useEffect(() => { api.speedtestRetention().then((r) => { setRet(r); setRead("ok"); }).catch((e) => { setRead("failed"); fail(e); }); }, [setRet]);
   const save = (r: { days: number; perHost: number }) => {
     setBusy(true);
     api.speedtestRetention(r).then((x) => { setRet(x); toast(t("已保存")); reload(); }).catch(fail).finally(() => setBusy(false));
@@ -521,17 +535,25 @@ function SpeedHistory({ results, nets, reload, onReport }: { results: SpeedResul
       <div className="card-head wrap">
         <h2>{t("历史")}</h2><span className="muted num">{results.length || ""}</span>
         <span className="grow" />
+        {/* 第一次还没读到时先画两个空的占住位置，免得晚一步把标题行挤成两行。 */}
+        {owner && !ret && read !== "failed" && (
+          <div className="row wrap speed-keep">
+            <span className="muted">{t("保留")}</span>
+            <Select value="" disabled placeholder="…" onChange={() => {}} options={[]} />
+            <Select value="" disabled placeholder="…" onChange={() => {}} options={[]} />
+          </div>
+        )}
         {owner && ret && (
           <div className="row wrap speed-keep" title={t("测速结果只是副本：删掉后，对应的请求和输出仍在审计里")}>
             <span className="muted">{t("保留")}</span>
-            <Select value={String(ret.retention.days)} disabled={busy} onChange={(v) => save({ ...ret.retention, days: +v })}
+            <Select value={String(ret.retention.days)} disabled={busy || read !== "ok"} onChange={(v) => save({ ...ret.retention, days: +v })}
               options={ret.days.map((d) => ({ value: String(d), label: d === 0 ? t("不按时间删") : t("{n} 天内", { n: d }) }))} />
-            <Select value={String(ret.retention.perHost)} disabled={busy} onChange={(v) => save({ ...ret.retention, perHost: +v })}
+            <Select value={String(ret.retention.perHost)} disabled={busy || read !== "ok"} onChange={(v) => save({ ...ret.retention, perHost: +v })}
               options={ret.perHost.map((n) => ({ value: String(n), label: t("每台最多 {n} 条", { n }) }))} />
           </div>
         )}
         {owner && results.length > 0 && (
-          <button className="btn ghost sm danger" disabled={busy} onClick={async () => (await askConfirm(t("清空全部测速历史？对应的请求和输出仍在审计里。"))) && remove([], true)}><Trash2 />{t("清空")}</button>
+          <button className="btn ghost sm danger" disabled={busy || !fresh} onClick={async () => (await askConfirm(t("清空全部测速历史？对应的请求和输出仍在审计里。"))) && remove([], true)}><Trash2 />{t("清空")}</button>
         )}
       </div>
       {results.length === 0 ? <div className="empty sm"><span>{t("还没有测速记录")}</span></div> : (
@@ -553,7 +575,7 @@ function SpeedHistory({ results, nets, reload, onReport }: { results: SpeedResul
                     <td className="muted" title={stamp(r.ts)}>{ago(r.ts)}</td>
                     <td className="act" onClick={(e) => e.stopPropagation()}>
                       <button className="btn ghost icon sm" title={t("测速报告")} aria-label={t("测速报告")} onClick={() => onReport(r)}><FileText /></button>
-                      {owner && <button className="btn ghost icon sm" disabled={busy} title={t("删除这条记录")} aria-label={t("删除这条记录")} onClick={() => remove([{ requestId: r.requestId, host: r.host }])}><Trash2 /></button>}
+                      {owner && <button className="btn ghost icon sm" disabled={busy || !fresh} title={t("删除这条记录")} aria-label={t("删除这条记录")} onClick={() => remove([{ requestId: r.requestId, host: r.host }])}><Trash2 /></button>}
                     </td>
                   </tr>
                 ))}

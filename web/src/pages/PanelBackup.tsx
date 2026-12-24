@@ -16,13 +16,13 @@ import { systemTimeZone, ts, useT } from "../i18n";
 const MIN_PASS = 12;
 const MAX_KEEP = 60;
 
-export function PanelBackupSettings() {
+export function PanelBackupSettings({ settled }: { settled: (card: string) => void }) {
   const t = useT();
   const owner = useStore((s) => s.boot?.user?.role === "owner");
   const [v, setV] = useCached<PanelBackupView>("settings.panelBackup");
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
-  const load = useCallback(() => api.panelBackup().then(setV).catch(() => {}), [setV]);
+  const load = useCallback(() => api.panelBackup().then(setV).catch(() => {}).finally(() => settled("backup")), [setV, settled]);
   useEffect(() => { if (owner) load(); }, [owner, load]);
   useEffect(() => {
     if (!v?.running) return;

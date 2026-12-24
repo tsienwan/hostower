@@ -2,7 +2,7 @@
 // 安装、更新、启停、卸载都生成请求，走和手敲命令相同的判级与审批。批量操作是一个请求、一次审批。
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Download, Search, ExternalLink, ShieldAlert } from "lucide-react";
+import { Download, Search, ExternalLink, ShieldAlert, TriangleAlert } from "lucide-react";
 import { api, type AppItem, type Req } from "../api";
 import { fail, useStore } from "../store";
 import { Empty } from "../ui";
@@ -22,12 +22,15 @@ export function AppsPage() {
   // “已安装”最常用，排在最前、默认打开；目录和环境用 ?tab= 指定。
   const tab = sp.get("tab") === "catalog" ? "catalog" : sp.get("tab") === "env" ? "env" : "installed";
   const [catalog, setCatalog] = useState<AppItem[] | null>(() => cached<AppItem[]>("apps:catalog") ?? null);
-  const [categories, setCategories] = useState<string[]>([]);
+  // 分类和目录是同一个接口给的，要一起画。快速跳转只记下了目录：这时从目录里取分类（目录本来就按分类的先后排）。
+  const [categories, setCategories] = useState<string[]>(() => cached<string[]>("apps:categories") ?? [...new Set((catalog ?? []).map((a) => a.category))]);
+  const [catalogErr, setCatalogErr] = useState("");
   const [installing, setInstalling] = useState<AppItem | null>(null);
   const [installHost, setInstallHost] = useState("");
 
   useEffect(() => {
-    api.apps().then((r) => { setCatalog(remember("apps:catalog", r.apps)); setCategories(r.categories); }).catch(fail);
+    api.apps().then((r) => { setCatalog(remember("apps:catalog", r.apps)); setCategories(remember("apps:categories", r.categories)); })
+      .catch((e) => { setCatalogErr(e instanceof Error ? e.message : String(e)); fail(e); });
   }, []);
   const byName = useMemo(() => new Map((catalog ?? []).map((a) => [a.name, a])), [catalog]);
   // 从主机的“环境”页点“安装”过来（?install=应用&host=主机）：直接打开安装框并选好那台主机。
@@ -75,9 +78,9 @@ export function AppsPage() {
         <div className="page">
           <p className="lede">{t("安装、更新、启停和卸载都会变成请求：先看到每台主机上实际要执行的命令、要写进主机的 compose 文件和风险等级，批准后才执行。应用要的权限由判级引擎看实际内容决定，不由清单自己说了算。")}</p>
           {tab === "catalog"
-            ? <Catalog apps={catalog} categories={categories} onInstall={(a) => { setInstallHost(""); setInstalling(a); }} />
+            ? <Catalog apps={catalog} err={catalogErr} categories={categories} onInstall={(a) => { setInstallHost(""); setInstalling(a); }} />
             : tab === "env" ? <EnvMatrix />
-            : <Installed byName={byName} />}
+            : <Installed byName={byName} catalogReady={!!catalog || !!catalogErr} />}
         </div>
       </div>
       {installing && <InstallDialog app={installing} initialHost={installHost} onClose={() => setInstalling(null)} />}
@@ -87,7 +90,7 @@ export function AppsPage() {
 
 // ---------- 目录 ----------
 
-function Catalog({ apps, categories, onInstall }: { apps: AppItem[] | null; categories: string[]; onInstall: (a: AppItem) => void }) {
+function Catalog({ apps, err, categories, onInstall }: { apps: AppItem[] | null; err: string; categories: string[]; onInstall: (a: AppItem) => void }) {
   const t = useT();
   const [cat, setCat] = useState("");
   const [query, setQuery] = useState("");
@@ -106,7 +109,7 @@ function Catalog({ apps, categories, onInstall }: { apps: AppItem[] | null; cate
           <input className="input" placeholder={t("搜索应用")} aria-label={t("搜索应用")} value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
       </div>
-      {!apps ? <div className="card"><div className="empty">{t("加载中…")}</div></div>
+      {!apps ? (err ? <div className="note crit"><TriangleAlert /><span>{ts(err)}</span></div> : <div className="card"><div className="empty">{t("加载中…")}</div></div>)
         : shown.length === 0 ? <div className="card"><Empty icon={<Search />} title={t("没有匹配的应用")} /></div>
         : (
           <div className="app-grid">

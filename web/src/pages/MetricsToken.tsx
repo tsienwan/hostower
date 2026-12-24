@@ -4,17 +4,21 @@ import { Copy, KeyRound, TriangleAlert } from "lucide-react";
 import { api, type MetricsTokenView } from "../api";
 import { askConfirm } from "../dialogs";
 import { fail, toast } from "../store";
+import { useCached } from "../cache";
 import { stamp } from "../ui";
 import { VerifyCancelled, withVerify } from "../verify";
 import { useT } from "../i18n";
 
-export function MetricsTokenSettings({ owner }: { owner: boolean }) {
+export function MetricsTokenSettings({ owner, settled }: { owner: boolean; settled: (card: string) => void }) {
   const t = useT();
-  const [view, setView] = useState<MetricsTokenView | null>(null);
+  const [view, setCachedView] = useCached<MetricsTokenView>("settings.metrics");
+  // 签发时返回的内容带着令牌原文：它只显示这一次（放在 issued 里），记下来的那份要去掉。
+  const setView = useCallback((v: MetricsTokenView) => setCachedView({ ...v, token: undefined }), [setCachedView]);
+  const [fresh, setFresh] = useState(false); // 这次打开以后读到过：在那之前不知道现在有没有令牌，不能签发
   const [busy, setBusy] = useState(false);
   const [issued, setIssued] = useState("");
 
-  const load = useCallback(() => { if (owner) api.metricsToken().then(setView).catch(fail); }, [owner]);
+  const load = useCallback(() => { if (owner) api.metricsToken().then((v) => { setView(v); setFresh(true); }).catch(fail).finally(() => settled("metrics")); }, [owner, setView, settled]);
   useEffect(() => { load(); }, [load]);
   if (!owner || !view) return null;
 
@@ -55,8 +59,8 @@ export function MetricsTokenSettings({ owner }: { owner: boolean }) {
             </div>
           </div>
           <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-            <button className="btn primary sm" disabled={busy} onClick={issue}><KeyRound />{view.enabled ? t("重新签发") : t("签发")}</button>
-            {view.enabled && <button className="btn sm danger" disabled={busy} onClick={disable}>{t("停用")}</button>}
+            <button className="btn primary sm" disabled={busy || !fresh} onClick={issue}><KeyRound />{view.enabled ? t("重新签发") : t("签发")}</button>
+            {view.enabled && <button className="btn sm danger" disabled={busy || !fresh} onClick={disable}>{t("停用")}</button>}
           </div>
         </div>
 

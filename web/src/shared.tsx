@@ -1,17 +1,36 @@
 // 提交操作时共用的部件：目标选择、判级预览、批量策略。
 import { useEffect, useState } from "react";
 import { ShieldAlert, ShieldCheck, ShieldX, TriangleAlert } from "lucide-react";
-import { api, type Finding, type Level, type Preview } from "./api";
+import { api, type Finding, type Group, type Host, type Level, type Preview } from "./api";
 import { useStore } from "./store";
 import { LevelBadge, levelMeta, useDebounced } from "./ui";
 import { ts, useT } from "./i18n";
+
+/**
+ * 简单的选择器（主机名、*、tag:、group:，用 or 或逗号连起来）按手上的主机名单当场算出匹配哪几台，
+ * 进页面第一眼就画对，不用等接口；写得更复杂的返回 null。只用来显示，正式的结果以服务端为准。
+ */
+export function quickMatch(selector: string, hosts: Host[], groups: Group[]): string[] | null {
+  if (!selector.trim()) return [];
+  if (!hosts.length) return null;
+  const on = new Set<string>();
+  for (const term of selector.trim().split(/\s+or\s+|\s*,\s*/)) {
+    const m = /^(?:(tag|group):)?([^\s()*?[\]\\:]+)$/.exec(term);
+    if (term !== "*" && (!m || /^(and|or|not)$/.test(term))) return null;
+    for (const h of hosts) {
+      if (!m || (m[1] === "tag" ? h.tags.includes(m[2]) : m[1] === "group" ? groups.some((g) => g.name === m[2] && g.members.includes(h.name)) : h.name === m[2])) on.add(h.name);
+    }
+  }
+  return hosts.filter((h) => on.has(h.name)).map((h) => h.name);
+}
 
 /** 目标选择：选择器表达式，或点分组快速填入。实时显示匹配到的主机。 */
 export function TargetPicker({ value, onChange, onMatched }: { value: string; onChange: (v: string) => void; onMatched?: (hosts: string[]) => void }) {
   const t = useT();
   const groups = useStore((s) => s.groups);
   const hosts = useStore((s) => s.hosts);
-  const [matched, setMatched] = useState<string[]>([]);
+  // null 是还不知道：先占住“匹配几台”那一行，结果到了不把下面的往下推。
+  const [matched, setMatched] = useState<string[] | null>(() => quickMatch(value, hosts, groups));
   const [error, setError] = useState("");
   const debounced = useDebounced(value, 200);
 
@@ -40,6 +59,8 @@ export function TargetPicker({ value, onChange, onMatched }: { value: string; on
       </div>
       {error ? (
         <div className="hint" style={{ color: "var(--crit)" }}>{error}</div>
+      ) : !matched ? (
+        <div className="row wrap" style={{ gap: 4, minHeight: 21 }}><span className="hint">{t("加载中…")}</span></div>
       ) : matched.length > 0 ? (
         <div className="row wrap" style={{ gap: 4 }}>
           <span className="hint">{t("匹配 {n} 台：", { n: matched.length })}</span>

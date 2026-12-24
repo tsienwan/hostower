@@ -2,10 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { askConfirm } from "../dialogs";
 import { useNavigate, useParams } from "react-router-dom";
 import { ArrowDown, ArrowUp, Copy, FileCode2, Pencil, Play, Plus, Trash2, TriangleAlert } from "lucide-react";
-import { api, type Level, type Preview, type Snippet, type SnippetParam } from "../api";
+import { ApiError, api, type Level, type Preview, type Snippet, type SnippetParam } from "../api";
 import { fail, toast, useStore } from "../store";
 import { cached, remember } from "../cache";
-import { PreviewPanel, StrategyFields, TargetPicker, type StrategyValue } from "../shared";
+import { PreviewPanel, StrategyFields, TargetPicker, quickMatch, type StrategyValue } from "../shared";
 import { Empty, LevelBadge, Modal, useDebounced } from "../ui";
 import { Select } from "../controls";
 import { useT } from "../i18n";
@@ -21,12 +21,14 @@ export function Snippets() {
   const nav = useNavigate();
   // 再次进来先显示上次的列表，后台刷新；第一次加载完成前什么都不画，免得闪出一张空的列表卡片。
   const [list, setList] = useState<Snippet[] | null>(() => cached<Snippet[]>("snippets") ?? null);
+  const [read, setRead] = useState<"" | "ok" | "failed">(""); // 这一次读得怎么样：读到之前不能照着旧的编辑、删除
   const [editing, setEditing] = useState<{ spec: Snippet; create: boolean } | null>(null);
   const [yaml, setYaml] = useState<Snippet | null>(null);
 
-  const load = useCallback(() => api.snippets().then((r) => { setList(remember("snippets", r.snippets)); return r.snippets; }).catch((e) => { fail(e); return [] as Snippet[]; }), []);
+  const load = useCallback(() => api.snippets().then((r) => { setList(remember("snippets", r.snippets)); setRead("ok"); return r.snippets; }).catch((e) => { setRead((s) => s || "failed"); fail(e); return [] as Snippet[]; }), []);
   useEffect(() => { load(); }, [load]);
-  const current = list?.find((s) => s.name === name) ?? null;
+  // 地址里还没带名字时直接画第一个，不等下面跳转过去：不然右半边先空一下。
+  const current = (name ? list?.find((s) => s.name === name) : list?.[0]) ?? null;
   useEffect(() => { if (list && list.length && !name && !editing) nav(`/snippets/${list[0].name}`, { replace: true }); }, [list, name, nav, editing]);
 
   const remove = async (s: Snippet) => {
@@ -51,13 +53,13 @@ export function Snippets() {
           {editing ? (
             <Editor key={editing.spec.name + String(editing.create)} initial={editing.spec} create={editing.create} onCancel={() => setEditing(null)}
               onSaved={async (s) => { await load(); setEditing(null); nav(`/snippets/${s.name}`); }} />
-          ) : !list ? null : list.length === 0 ? (
+          ) : !list ? <div className="card"><div className="empty">{read === "failed" ? t("读取失败") : t("加载中…")}</div></div> : list.length === 0 ? (
             <div className="card"><Empty icon={<FileCode2 />} title={t("还没有 Snippet")}>{t("把常做的操作做成模板：参数有类型和校验，渲染出的命令照样要判级和审批。点右上角“新建 Snippet”开始。")}</Empty></div>
           ) : (
             <div className="split even">
               <div className="card sticky-col">
                 {list.map((s) => (
-                  <div key={s.name} className={"list-item" + (s.name === name ? " active" : "")} onClick={() => nav(`/snippets/${s.name}`)}>
+                  <div key={s.name} className={"list-item" + (s.name === current?.name ? " active" : "")} onClick={() => nav(`/snippets/${s.name}`)}>
                     <div className="row"><span className="grow ellipsis" style={{ fontWeight: 560 }}>{s.title}</span><LevelBadge level={s.level} /></div>
                     <div className="muted ellipsis" style={{ fontSize: 12 }}>{s.description || s.name}</div>
                   </div>
@@ -66,10 +68,10 @@ export function Snippets() {
               {current && (
                 <SnippetForm key={current.name + current.version} s={current} actions={
                   <>
-                    {current.source === "managed" && <button className="btn sm" onClick={() => setEditing({ spec: current, create: false })}><Pencil />{t("编辑")}</button>}
+                    {current.source === "managed" && <button className="btn sm" disabled={read !== "ok"} onClick={() => setEditing({ spec: current, create: false })}><Pencil />{t("编辑")}</button>}
                     <button className="btn sm" title={t("以它为基础新建一个")} onClick={() => setEditing({ spec: { ...current, name: current.name + "-copy", title: current.title + t("（副本）") }, create: true })}><Copy /><span className="hide-sm">{t("复制")}</span></button>
                     {current.source === "managed" && <button className="btn sm" onClick={() => setYaml(current)}>YAML</button>}
-                    {current.source === "managed" && <button className="btn ghost icon sm" title={t("删除")} aria-label={t("删除")} onClick={() => remove(current)}><Trash2 /></button>}
+                    {current.source === "managed" && <button className="btn ghost icon sm" disabled={read !== "ok"} title={t("删除")} aria-label={t("删除")} onClick={() => remove(current)}><Trash2 /></button>}
                   </>
                 } />
               )}
@@ -95,33 +97,44 @@ function SnippetForm({ s, actions }: { s: Snippet; actions: React.ReactNode }) {
   const params = s.params ?? [];
   const [values, setValues] = useState<Record<string, unknown>>(() => Object.fromEntries(params.map((p) => [p.name, p.default ?? (p.type === "bool" ? false : "")])));
   const [selector, setSelector] = useState(s.selector ?? "");
-  const [matched, setMatched] = useState<string[]>([]);
-  const [strategy, setStrategy] = useState<StrategyValue>({ concurrency: s.strategy.concurrency || 5, canary: s.strategy.canary, stopOnError: s.strategy.stopOnError });
-  const [preview, setPreview] = useState<Preview | null>(null);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
   const hosts = useStore((st) => st.hosts);
+  const groups = useStore((st) => st.groups);
+  // 默认目标匹配几台一开始就算好：“批量执行方式”晚到会把“提交”和预览往下推。
+  const [matched, setMatched] = useState<string[]>(() => quickMatch(selector, hosts, groups) ?? []);
+  const [strategy, setStrategy] = useState<StrategyValue>({ concurrency: s.strategy.concurrency || 5, canary: s.strategy.canary, stopOnError: s.strategy.stopOnError });
+  const [busy, setBusy] = useState(false);
   const paused = useStore((st) => st.paused);
   const nav = useNavigate();
 
-  const body = { snippet: s.name, params: values, selector };
-  const debounced = useDebounced(JSON.stringify(body), 250);
+  const body = JSON.stringify({ snippet: s.name, params: values, selector });
+  // 刚打开、什么都没改时的预览（或者判不了的原因，比如缺必填参数）记着：再打开这一个就先画上次的。
+  // 能不能提交只看这一次判的（checked）。
+  const [opened] = useState({ body, key: `snippet.preview:${s.version}:${body}` });
+  const [last] = useState(() => cached<{ preview: Preview | null; error: string }>(opened.key));
+  const [preview, setPreview] = useState<Preview | null>(last?.preview ?? null);
+  const [error, setError] = useState(last?.error ?? "");
+  const [checked, setChecked] = useState(""); // 现在的预览是按哪份内容判的
+  const debounced = useDebounced(body, 250);
   useEffect(() => {
     let live = true;
     const b = JSON.parse(debounced);
     if (!b.selector.trim()) { setPreview(null); setError(""); return; }
-    api.classify(b).then((p) => { if (live) { setPreview(p); setError(""); } }).catch((e) => { if (live) { setPreview(null); setError(e.message); } });
+    const keep = (preview: Preview | null, error: string) => { if (debounced === opened.body) remember(opened.key, { preview, error }); };
+    api.classify(b).then((p) => { if (live) { setPreview(p); setError(""); setChecked(debounced); keep(p, ""); } })
+      .catch((e) => { if (live) { setPreview(null); setError(e.message); if (e instanceof ApiError && e.status === 400) keep(null, e.message); } });
     return () => { live = false; };
-  }, [debounced]);
+  }, [debounced, opened]);
 
   const multi = matched.length > 1;
   const forcedRolling = multi && matched.some((n) => hosts.find((h) => h.name === n)?.sensitivity === "high");
-  const stale = debounced !== JSON.stringify(body);
+  // 实际等级不会低于模板声明的：声明 L1 以上的，不用等判级就知道提交后要审批，按钮上的字从头到尾不变。
+  const level = preview?.level ?? s.level;
+  const n = preview?.targets.length ?? matched.length;
 
   const submit = async () => {
     setBusy(true);
     try {
-      const r = await api.submit({ ...body, strategy: multi ? strategy : undefined });
+      const r = await api.submit({ ...JSON.parse(body), strategy: multi ? strategy : undefined });
       nav(`/requests/${r.id}`);
     } catch (e) { fail(e); } finally { setBusy(false); }
   };
@@ -147,8 +160,8 @@ function SnippetForm({ s, actions }: { s: Snippet; actions: React.ReactNode }) {
           <TargetPicker value={selector} onChange={setSelector} onMatched={setMatched} />
           {multi && <StrategyFields value={strategy} onChange={setStrategy} forcedRolling={forcedRolling} />}
           <div className="row" style={{ justifyContent: "flex-end" }}>
-            <button className="btn primary lg" disabled={busy || paused || !preview || stale} onClick={submit}>
-              <Play />{paused ? t("执行已暂停") : !preview ? t("提交") : preview.level === "L0" ? t("在 {n} 台主机上执行", { n: preview.targets.length }) : t("提交审批")}
+            <button className="btn primary lg" disabled={busy || paused || !preview || checked !== body} onClick={submit}>
+              <Play />{paused ? t("执行已暂停") : level !== "L0" ? t("提交审批") : n > 0 ? t("在 {n} 台主机上执行", { n }) : t("提交")}
             </button>
           </div>
         </div>
@@ -157,7 +170,8 @@ function SnippetForm({ s, actions }: { s: Snippet; actions: React.ReactNode }) {
         <div className="card-head"><h2>{t("渲染与判级预览")}</h2></div>
         <div className="card-body col" style={{ gap: 14 }}>
           {preview && new Set(preview.targets.map((tg) => tg.command)).size === 1 && <pre className="code"><span className="prompt">$ </span>{preview.targets[0].command}</pre>}
-          <PreviewPanel preview={preview} error={error} />
+          {/* 目标已经有了、结果还没到时说“判级中…”，不说“填好目标和命令后……”。 */}
+          <PreviewPanel preview={preview} error={error} loading={!!selector.trim()} />
         </div>
       </div>
     </div>
@@ -335,7 +349,7 @@ function Editor({ initial, create, onCancel, onSaved }: { initial: Snippet; crea
             <span className="hint">{t("参数用默认值；没有默认值的用示例值。只渲染和判级，不执行。")}</span>
           </div>
           {preview && new Set(preview.targets.map((tg) => tg.command)).size === 1 && <pre className="code"><span className="prompt">$ </span>{preview.targets[0].command}</pre>}
-          <PreviewPanel preview={preview} error={error} />
+          <PreviewPanel preview={preview} error={error} loading={!!spec.name && !!spec.command.trim()} />
           {declaredLow && <div className="note warn"><TriangleAlert /><span>{t("渲染出的命令被判为 {actual}，高于声明的 {declared}。执行时按较高的等级处理——声明等级只能加严，不能放宽。", { actual: preview!.level, declared: spec.level })}</span></div>}
         </div>
       </div>

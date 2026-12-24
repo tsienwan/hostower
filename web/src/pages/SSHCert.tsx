@@ -4,17 +4,20 @@ import { useCallback, useEffect, useState } from "react";
 import { KeyRound, RefreshCw, TriangleAlert } from "lucide-react";
 import { api, type SSHCertAction, type SSHCertStatus } from "../api";
 import { fail, onHost, toast, useRequestFinished, useStore } from "../store";
+import { useCached } from "../cache";
 import { ts, useT } from "../i18n";
 import { PlanDialog, ReqLink, activeReq } from "./NetShared";
 
 export function SSHCertCard({ host }: { host: string }) {
   const t = useT();
   const reqs = useStore((s) => s.requests);
-  const [st, setSt] = useState<SSHCertStatus | null>(null);
+  // 第一次的状态由网络页先读进缓存（见 NetworkPanel 的 readCert），这张卡片才能和前后两张一起出现。
+  const [st, setSt] = useCached<SSHCertStatus>("sshcert:" + host);
   const [dialog, setDialog] = useState<SSHCertAction | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const load = useCallback(() => { api.hostSSHCert(host).then(setSt).catch(() => setSt(null)); }, [host]);
+  // 读不到时留着上次的，不把卡片撤掉；要改什么都会先由服务端按现状重新预览。
+  const load = useCallback(() => { api.hostSSHCert(host).then(setSt).catch(() => {}); }, [host, setSt]);
   useEffect(() => { load(); }, [load]);
   useRequestFinished(load, onHost(host));
 

@@ -85,6 +85,7 @@ export function CrewTeam({ crews, checking, info, setInfo }: { crews: Record<str
 
   const whole = !checking;
   useEffect(() => { if (whole) remember("crew:whole", true); }, [whole]);
+  const listed = whole || !!cached("crew:whole"); // 各台主机都查过一遍了，能列“还没登记的助手”
 
   if (!info) return null;
   const bots = info.bots;
@@ -122,8 +123,8 @@ export function CrewTeam({ crews, checking, info, setInfo }: { crews: Record<str
         )}
         {owner && !bots.length && <BotNew />}
         {/* 各台主机逐台查：头一次等查完再一起列出来，免得按钮一个个往外冒 */}
-        {!slots.length && <span className="hint">{checking ? t("正在查看各台主机上的助手…") : t("还没检测到能交任务的助手。先在“应用”里给主机装上 Claude Code、Codex 这类命令行助手。")}</span>}
-        {cards.length < slots.length && (whole || cached("crew:whole")) && (
+        {(!slots.length || (!listed && cards.length < slots.length)) && <span className="hint">{checking ? t("正在查看各台主机上的助手…") : t("还没检测到能交任务的助手。先在“应用”里给主机装上 Claude Code、Codex 这类命令行助手。")}</span>}
+        {cards.length < slots.length && listed && (
           <div className="crew-spare">
             <span className="crew-spare-title">{cards.length ? t("还没登记的助手") : t("检测到这些助手，登记后主 Agent 才能把任务交给它们")}</span>
             <div className="crew-chips">

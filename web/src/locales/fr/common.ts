@@ -10,6 +10,7 @@ const dict: Record<string, string> = {
   "请求失败（{status}）": "Échec de la requête ({status})",
   "上传中断": "Téléversement interrompu",
   "上传失败（{status}）": "Échec du téléversement ({status})",
+  "读取失败": "Échec de la lecture",
   "这个浏览器不支持 Passkey，请换用较新的浏览器": "Ce navigateur ne prend pas en charge les Passkeys. Veuillez utiliser un navigateur plus récent.",
   "Passkey 注册被取消": "Enregistrement de la Passkey annulé",
   "Passkey 验证被取消": "Vérification de la Passkey annulée",
