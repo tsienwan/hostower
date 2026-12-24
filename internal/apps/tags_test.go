@@ -31,6 +31,11 @@ func TestNewerTags(t *testing.T) {
 	if same, major := NewerTags("lts", tags); same != "" || major != "" {
 		t.Error("不是 x.y.z 写法时不比较")
 	}
+	// LinuxServer 的仓库里同一个版本有好几种写法，还有另一套依赖和每日构建：只认干净的 x.y.z。
+	lsio := []string{"latest", "nightly", "libtorrentv1", "5.3.1", "5.3.2-libtorrentv1", "libtorrentv1-5.3.2", "5.3.2-r0-ls500", "version-5.3.2-r0", "amd64-5.3.2", "arm64v8-5.3.2", "20.04.1"}
+	if same, major := NewerTags("5.3.1", lsio); same != "" || major != "" {
+		t.Errorf("LinuxServer 的标签：%q %q", same, major)
+	}
 	if same, _ := NewerTags("v3.9.0", []string{"v3.10.0", "v3.9.10"}); same != "v3.10.0" {
 		t.Errorf("按数字比较而不是按字符：得到 %q", same)
 	}
@@ -61,6 +66,23 @@ func TestTagsPaging(t *testing.T) {
 	tags, err := r.Tags(context.Background(), "ghcr.io/mhsanaei/3x-ui:v3.9.0")
 	if err != nil || strings.Join(tags, ",") != "v3.8.5,v3.9.0,v3.10.2,v3.11.0" {
 		t.Fatalf("翻页读标签不对：%v %v", tags, err)
+	}
+}
+
+// 仓库里打错的标签写法和版本号一样，不去掉就会一直提示有新的大版本。
+func TestTagsStray(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"tags":["14.3.9","20.04.1","5.2.4","5.3.0","5.3.1","nightly"]}`))
+	}))
+	defer srv.Close()
+	r := NewRegistry()
+	r.RegistryBase = func(string) string { return srv.URL }
+	tags, err := r.Tags(context.Background(), "linuxserver/qbittorrent:5.3.0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if same, major := NewerTags("5.3.0", tags); same != "5.3.1" || major != "" {
+		t.Errorf("得到 %q %q，期望 5.3.1，没有新的大版本", same, major)
 	}
 }
 

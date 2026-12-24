@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -15,7 +16,13 @@ import (
 // 固定版本标签（v3.9.0、1.2.3）的新版本：这种标签发布后不会再变，看“新构建”永远看不到更新，
 // 要读仓库的标签列表，找出同一种写法里更新的版本。
 
-var semverTagRe = regexp.MustCompile(`^(v?)(\d+)\.(\d+)\.(\d+)$`)
+// 有前导零的（20.04.1）不算：那是系统版本之类的别的编号，而且换算成数字再拼回来就不是原来的标签了。
+var semverTagRe = regexp.MustCompile(`^(v?)(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$`)
+
+// strayTags 是仓库里写成 x.y.z、其实不是这个软件版本号的标签（发布时打错的）。读标签列表时去掉，不然会一直提示有新的大版本。
+var strayTags = map[string][]string{
+	"registry-1.docker.io/linuxserver/qbittorrent": {"14.3.9"}, // qBittorrent 没有过 14.x
+}
 
 type semver struct {
 	prefix              string
@@ -150,6 +157,7 @@ func (r *Registry) Tags(ctx context.Context, image string) ([]string, error) {
 			}
 		}
 	}
+	all = slices.DeleteFunc(all, func(t string) bool { return slices.Contains(strayTags[key], t) })
 	r.mu.Lock()
 	r.tagLists[key] = tagsEntry{tags: all, at: time.Now()}
 	r.mu.Unlock()
