@@ -87,7 +87,7 @@ export function AgentChats({ crews, loading, checking, info, lost: noInfo, setIn
   const known = !!info || noInfo;
   // 地址：?with=和谁聊（没写话题就是最近的一个，&new=1 是新话题），?chat=某个话题。电脑上什么都不带时打开最近聊的那个人。
   const withKey = params.get("with") ?? "";
-  const people = useMemo(() => (known ? peopleOf(slots, bots, lead, chats ?? [], !!info, groups, withKey) : []), [known, slots, bots, lead, chats, info, groups, withKey]);
+  const people = useMemo(() => (known ? peopleOf(slots, bots, lead, chats ?? [], !!info, groups) : []), [known, slots, bots, lead, chats, info, groups]);
   const setup = !!info && !info.main && slots.length + bots.length > 0;
 
   const chatId = params.get("chat") ?? "", fresh = params.has("new");

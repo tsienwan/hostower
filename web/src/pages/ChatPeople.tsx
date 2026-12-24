@@ -25,6 +25,8 @@ export interface Person {
   lead?: boolean;
   /** 里面有智能体已经删掉了：只能看。 */
   gone?: boolean;
+  /** 建过智能体的 Hermes 自己，没聊过、也不是主 Agent：平时找的是里面的智能体，列表里不单独占一行，搜得到。 */
+  bare?: boolean;
   /** 和它的话题，新的在前。 */
   chats: ChatBrief[];
 }
@@ -36,9 +38,8 @@ export const personURL = (key: string) => "/agents?with=" + encodeURIComponent(k
 /** 一个助手叫什么：智能体和登记过的用名字，别的写它是哪一种。 */
 export const slotName = (s: { kind: string; profile?: string; name?: string; card?: AgentCard }) => s.card?.name ?? (s.profile ? s.name || tr("智能体") : title(s.kind));
 
-/** 把助手、智能体和会话归到每个人名下。helpers 是主机上的助手，bots 是智能体；known 是名单已经取到了，这时才说得准谁已经删掉；groups 是起过的群名。
- * 建过智能体的 Hermes 自己不再单独占一行，除非它是主 Agent、和它聊过，或者正打开着它（open）：平时找的是里面的智能体，团队页上照样有它。 */
-export function peopleOf(helpers: Slot[], bots: Slot[], lead: Slot | undefined, chats: ChatBrief[], known: boolean, groups: Record<string, string>, open = ""): Person[] {
+/** 把助手、智能体和会话归到每个人名下。helpers 是主机上的助手，bots 是智能体；known 是名单已经取到了，这时才说得准谁已经删掉；groups 是起过的群名。 */
+export function peopleOf(helpers: Slot[], bots: Slot[], lead: Slot | undefined, chats: ChatBrief[], known: boolean, groups: Record<string, string>): Person[] {
   const m = new Map<string, Person>();
   const all = new Map([...helpers, ...bots].map((s) => [slotKey(s), s]));
   const add = (s: Slot) => {
@@ -47,7 +48,7 @@ export function peopleOf(helpers: Slot[], bots: Slot[], lead: Slot | undefined, 
   };
   if (lead) add(lead);
   bots.forEach(add);
-  helpers.filter((s) => slotKey(s) === open || !(s.kind === "hermes" && bots.some((b) => b.host === s.host && b.container === s.container))).forEach(add);
+  helpers.forEach(add);
   for (const c of chats) {
     const key = personKey(c.peers);
     let p = m.get(key);
@@ -57,8 +58,12 @@ export function peopleOf(helpers: Slot[], bots: Slot[], lead: Slot | undefined, 
     }
     p.chats.push(c);
   }
-  // 主 Agent 一直在最前面。别的聊过的按最近排；没聊过的保持原来的顺序：智能体、助手。
-  return [...m.values()].sort((a, b) => Number(!!b.lead) - Number(!!a.lead) || (b.chats[0]?.at ?? "").localeCompare(a.chats[0]?.at ?? ""));
+  for (const s of helpers) {
+    const p = m.get(slotKey(s));
+    if (p && s.kind === "hermes" && !p.lead && !p.chats.length) p.bare = bots.some((b) => b.host === s.host && b.container === s.container);
+  }
+  // 主 Agent 一直在最前面。别的聊过的按最近排；没聊过的保持原来的顺序：智能体、助手，最后是空的 Hermes。
+  return [...m.values()].sort((a, b) => Number(!!b.lead) - Number(!!a.lead) || (b.chats[0]?.at ?? "").localeCompare(a.chats[0]?.at ?? "") || Number(!!a.bare) - Number(!!b.bare));
 }
 /** 群叫什么：起过名字的用名字，没起过的写成员。 */
 export function groupName(key: string, names: string[], groups: Record<string, string>): { name: string; members?: string } {
@@ -145,11 +150,11 @@ export function PeopleList({ people, now, requests, unread, canCreate, setup, lo
   }, [word]);
   const names = useMemo(() => new Map(people.map((p) => [p.key, p])), [people]);
   const typed = q.trim().toLowerCase();
-  const found = typed ? people.filter((p) => [p.name, p.members, p.duty].join(" ").toLowerCase().includes(typed)) : people;
+  const found = typed ? people.filter((p) => [p.name, p.members, p.duty].join(" ").toLowerCase().includes(typed)) : people.filter((p) => !p.bare || p.key === now);
   // 没聊过的助手多的时候收起来；智能体和主 Agent 一直在。
-  const quiet = !typed && people.length > FOLD && !all ? found.filter((p) => !p.chats.length && !p.lead && !p.peers[0].profile && p.key !== now) : [];
+  const quiet = !typed && found.length > FOLD && !all ? found.filter((p) => !p.chats.length && !p.lead && !p.peers[0].profile && p.key !== now) : [];
   const shown = quiet.length > 1 ? found.filter((p) => !quiet.includes(p)) : found;
-  const several = new Set(people.map((p) => p.name).filter((n, i, l) => l.indexOf(n) !== i));
+  const several = new Set(found.map((p) => p.name).filter((n, i, l) => l.indexOf(n) !== i));
   return (
     <aside className="chat-side">
       <div className="chat-side-top">
