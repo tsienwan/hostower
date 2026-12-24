@@ -177,9 +177,9 @@ h1, h2, h3, .brand-name, .stat-value, .metric-val { letter-spacing: -0.022em; }
   background: color-mix(in srgb, var(--c) 9%, color-mix(in srgb, var(--surface) 80%, transparent)); border: 1px solid color-mix(in srgb, var(--c) 30%, transparent);
   -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: 0 10px 30px -18px var(--c); transition: transform 0.25s var(--ease), opacity 0.25s, box-shadow 0.25s; }
 .flow-agent:hover, .flow-agent.focus { transform: translateX(3px); box-shadow: 0 10px 34px -12px var(--c); }
-/* 官方图标本身就是白色圆形，不再套一层方框；只加一圈很淡的品牌色光晕 */
+/* 官方标志直接放在胶囊上，干活时外面有一圈品牌色在呼吸 */
 .flow-agent-icon { position: relative; display: grid; place-items: center; flex: none; width: 40px; height: 40px; }
-.flow-agent-icon .agent-face { width: 36px; height: 36px; margin: 0; font-size: 15px; box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 22%, transparent), 0 6px 16px -6px var(--c); }
+.flow-agent-icon .agent-face { width: 32px; height: 32px; margin: 0; }
 .flow-agent-icon::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; border: 2px solid var(--c); opacity: 0; }
 .flow-agent.working .flow-agent-icon::after { animation: crew-breathe 1.6s ease-in-out infinite; }
 @keyframes crew-breathe { 0%, 100% { opacity: 0.15; transform: scale(0.96); } 50% { opacity: 0.9; transform: scale(1.05); } }
@@ -214,7 +214,7 @@ h1, h2, h3, .brand-name, .stat-value, .metric-val { letter-spacing: -0.022em; }
 .fh-name:hover { color: var(--primary); }
 .fh-crew { display: inline-flex; align-items: center; gap: 4px; flex: none; }
 .fh-face { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; }
-.fh-face .agent-face, .fh-face .agent-face.xs { width: 20px; height: 20px; margin: 0; font-size: 9.5px; }
+.fh-face .agent-face, .fh-face .agent-face.xs { width: 20px; height: 20px; margin: 0; }
 .fh-face.working { animation: face-glow 1.6s ease-in-out infinite; }
 /* 容器版助手：右下角一个小箱子，连线画成虚线 */
 .fh-face { position: relative; }
@@ -267,14 +267,17 @@ h1, h2, h3, .brand-name, .stat-value, .metric-val { letter-spacing: -0.022em; }
 .lg-packet.agent { background: #A855F7; } .lg-packet.file { background: var(--ok); } .lg-packet.app { background: var(--warn); } .lg-packet.cmd { background: var(--primary); }
 .lg-gw { width: 13px; height: 13px; color: #A855F7; }
 
-/* 助手的点选项和圆头像 */
-/* 圆标里的字母：按大写字母的实际高度上下裁齐再居中，不受各系统字体上下留白不同的影响（不支持 text-box 的浏览器退回按行高居中）。 */
-.agent-face { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: #fff; font-size: 11.5px; font-weight: 700; flex: none; line-height: 1; text-align: center; font-variant-numeric: normal; letter-spacing: 0; text-box: trim-both cap alphabetic; }
-.agent-face.sm { width: 20px; height: 20px; font-size: 10.5px; }
-.agent-face.xs { width: 14px; height: 14px; font-size: 8.5px; margin-right: 4px; }
-/* 官方图标：和应用目录一样放在白底上，深浅两种主题下都看得清。 */
-.agent-face.logo { background: #fff; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08); }
-.agent-face.logo img, .agent-face.logo svg { display: block; width: 68%; height: 68%; object-fit: contain; }
+/* 助手的头像：官方标志，不带底色和框（和 Aleph 一样） */
+.agent-face { display: inline-block; flex: none; width: 22px; height: 22px; }
+.agent-face.sm { width: 20px; height: 20px; }
+.agent-face.xs { width: 14px; height: 14px; margin-right: 4px; }
+.agent-face img { display: block; width: 100%; height: 100%; object-fit: contain; }
+/* Hermes 有深浅两张，只显示合适的那张；Codex 的原图是白花，浅色主题下换成黑花 */
+[data-theme="light"] .agent-face.hermes img:last-child, :root:not([data-theme="light"]) .agent-face.hermes img:first-child { display: none; }
+[data-theme="light"] .agent-face.codex img { filter: invert(1); }
+.agent-face.busy { animation: face-sway 1.5s ease-in-out infinite; }
+@keyframes face-sway { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
+@media (prefers-reduced-motion: reduce) { .agent-face.busy { animation: none; } }
 .think-dots { display: inline-flex; gap: 2px; }
 .think-dots i { width: 4px; height: 4px; border-radius: 50%; background: currentColor; animation: crew-dots 1.2s ease-in-out infinite; }
 @keyframes crew-dots { 0%, 100% { opacity: 0.25; } 40% { opacity: 1; } }

@@ -51,8 +51,7 @@
 .p-face.two { display: block; }
 .p-face.two > * { position: absolute; left: 0; top: 0; }
 .p-face.two > :last-child { left: auto; top: auto; right: 0; bottom: 0; }
-.p-face.two > .agent-face:last-child { box-shadow: 0 0 0 2px var(--bg); }
-.p-face.two > svg:last-child { filter: drop-shadow(0 0 0.5px var(--bg)) drop-shadow(0 0 1px var(--bg)) drop-shadow(0 0 1px var(--bg)); }
+.p-face.two > :last-child { filter: drop-shadow(0 0 0.5px var(--bg)) drop-shadow(0 0 1px var(--bg)) drop-shadow(0 0 1px var(--bg)); }
 .p-face.gone { opacity: 0.45; filter: grayscale(1); }
 
 .chat-main { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
@@ -450,16 +449,16 @@ button.step-head:hover .step-title { color: var(--text); }
   .chat-round.ghost { visibility: hidden; }
   .chat-hero { display: flex; flex-direction: column; align-items: center; min-width: 0; max-width: calc(100% - 100px); }
   /* 戴着皇冠的往下让一点，别顶到屏幕边 */
-  .chat-main { --hero: 118px; }
-  .kb-open .chat-main { --hero: 92px; }
-  .chat-main:has(> .chat-head .lead-mark) { --hero: 138px; }
-  .kb-open .chat-main:has(> .chat-head .lead-mark) { --hero: 102px; }
-  .chat-hero:has(.lead-mark) { padding-top: 18px; }
-  .kb-open .chat-hero:has(.lead-mark) { padding-top: 10px; }
+  .chat-main { --hero: 130px; }
+  .kb-open .chat-main { --hero: 100px; }
+  .chat-main:has(> .chat-head .lead-mark) { --hero: 152px; }
+  .kb-open .chat-main:has(> .chat-head .lead-mark) { --hero: 112px; }
+  .chat-hero:has(.lead-mark) { padding-top: 20px; }
+  .kb-open .chat-hero:has(.lead-mark) { padding-top: 12px; }
   /* 照 Grok Bot：头像在前，稍微压住名字框的上沿（约 4 像素）。智能体的脸下面自带一点空，多收一些才一样 */
   .chat-hero .p-face { z-index: 2; }
   .chat-name { z-index: 1; display: inline-flex; align-items: center; gap: 5px; max-width: 100%; min-height: 34px; margin-top: -4px; padding: 0 14px; border: 0; border-radius: 17px; color: var(--text); font: inherit; font-size: 13.5px; line-height: 20px; }
-  .p-face:has(> .bot-face:last-child) + .chat-name { margin-top: -9px; }
+  .p-face:has(> .bot-face:last-child) + .chat-name { margin-top: -10px; }
   .kb-open .p-face:has(> .bot-face:last-child) + .chat-name { margin-top: -7px; }
   button.chat-name { cursor: pointer; }
   .chat-name b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 620; }

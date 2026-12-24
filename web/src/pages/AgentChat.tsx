@@ -371,7 +371,7 @@ function Talk({ p, ran, people, chat, id, boxKey, chats, narrow, owner, setInfo,
         <span className="chat-veil" aria-hidden><i /><i /><i /></span>
         <button className="chat-round" onClick={() => go({})} title={t("会话列表")} aria-label={t("会话列表")}><ChevronLeft />{others && <i className="chat-dot" />}</button>
         <div className="chat-hero" ref={hero}>
-          <PersonFace p={p} size={64} mood={mood} />
+          <PersonFace p={p} size={76} mood={mood} />
           {topics.length ? <Drop className="chat-name" label={say(p.name)} side="center" width={300} items={topics}><b>{p.name}</b>{missed}</Drop>
             : <span className="chat-name"><b>{p.name}</b></span>}
         </div>
@@ -396,7 +396,7 @@ function Talk({ p, ran, people, chat, id, boxKey, chats, narrow, owner, setInfo,
         onSummary={(by) => send({ chat: id, text: t("下面是同一个任务在几台主机上分别执行的结果，按主机分段。请对比各台的结论：哪些一致、哪些不一致、需要人注意什么，最后给出简短的建议。"), summary: by })} />
         : <div className="chat-view">{broken && <div className="chat-scroll"><div className="chat-col mid chat-nobody"><Unread onRetry={reload} /></div></div>}</div>
       : <div className="chat-view"><div className="chat-scroll"><div className="chat-col mid chat-start">
-        {!narrow && <PersonFace p={p} size={92} mood={mood} />}
+        {!narrow && <PersonFace p={p} size={92} mood={mood} follow />}
         {!narrow && <h2>{p.name}</h2>}
         {(p.duty || p.members) && <p>{p.duty || p.members}</p>}
         {bot && !bot.persona && <span className="muted">{t("还没写设定：先告诉它你想让它做什么、资料从哪里来、哪些事先问你，它会记住。")}</span>}

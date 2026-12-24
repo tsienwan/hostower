@@ -12,7 +12,6 @@ import { VerifyCancelled, withVerify } from "../verify";
 import { afterSubmit, approveHere, canApproveHere } from "../quick";
 import { ts, useT } from "../i18n";
 import { Modal } from "../ui";
-import { AgentFace } from "./agentmeta";
 import { BotFace, faceColor, faceColors, faceShapes, parseFace, randomFace } from "./BotFace";
 import { TunePicker } from "./ChatTune";
 import type { HostCrew } from "./Agents";
@@ -88,7 +87,7 @@ export function BotEditor({ id, crews, loading, info, setInfo, close }: { id: st
         <BotFace face={face} size={96} live follow />
         <b>{loading ? t("正在看哪台主机上有 Hermes…") : t("先装一个 Hermes")}</b>
         {!loading && <span className="muted">{t("智能体住在容器版的 Hermes 里。现在还没有哪台主机装了它。")}</span>}
-        {!loading && <div className="row" style={{ gap: 8 }}>{back}<Link className="btn primary" to="/apps"><AgentFace id="hermes" size="xs" />{t("去应用里安装")}</Link></div>}
+        {!loading && <div className="row" style={{ gap: 8 }}>{back}<Link className="btn primary" to="/apps">{t("去应用里安装")}</Link></div>}
       </div>
     );
   }

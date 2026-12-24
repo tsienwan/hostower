@@ -4,13 +4,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Bot, Box, Network } from "lucide-react";
-import { api, type AppInstalled, type AppItem, type EnvTool, type HostApps, type HostEnv, type HostTools, type Req, type CrewInfo } from "../api";
+import { api, type AppInstalled, type EnvTool, type HostApps, type HostEnv, type HostTools, type Req, type CrewInfo } from "../api";
 import { useStore } from "../store";
 import { Logo } from "../fx";
 import { Empty } from "../ui";
 import { cached, remember, useCached } from "../cache";
 import { ts, useT } from "../i18n";
-import { AgentFace, Logos, agents, type AgentID } from "./agentmeta";
+import { AgentFace, agents, type AgentID } from "./agentmeta";
 import { CrewTeam } from "./AgentCrew";
 import { AgentChats } from "./AgentChat";
 import { BotEditor, botJobOpen } from "./BotEditor";
@@ -336,15 +336,6 @@ export function AgentsPage() {
     api.appsInstalledAll(names.split(",")).then((r) => { if (on) setInstalled(remember("apps:installed", r)); }).catch(() => {});
     return () => { on = false; };
   }, [names]);
-  // 助手的官方图标跟着应用目录来（和“应用”页共用一份缓存）；取不到就显示字母。
-  const [catalog, setCatalog] = useState<AppItem[] | null>(() => cached<AppItem[]>("apps:catalog") ?? null);
-  useEffect(() => {
-    if (catalog) return;
-    let on = true;
-    api.apps().then((r) => { if (on) setCatalog(remember("apps:catalog", r.apps)); }).catch(() => {});
-    return () => { on = false; };
-  }, [catalog]);
-  const logos = useMemo(() => Object.fromEntries((catalog ?? []).filter((a) => a.logo).map((a) => [a.name, a.logo!])), [catalog]);
   // 不是从应用市场装的助手（自己用 npm 装的 Claude Code 之类）只能在主机上查命令才知道：
   // 打开这一页时查一遍在线的主机（只查命令、不测网络），十分钟内查过的不再查。
   const online = hosts.filter((h) => h.status.online).map((h) => h.name).join(",");
@@ -393,10 +384,10 @@ export function AgentsPage() {
     const timer = making || !got ? setInterval(load, 4000) : 0;
     window.addEventListener("hostower:reconnected", load);
     return () => { on = false; clearInterval(timer); window.removeEventListener("hostower:reconnected", load); };
-  }, [jobs, making, got]);
+  }, [jobs, making, got, setCrewInfo]);
   const loading = installed === null || (probing && Object.keys(crews).every((h) => !crews[h].agents.length));
   return (
-    <Logos.Provider value={logos}>
+    <>
       <div className={"topbar agents-top" + (view === "chat" && !editing ? " chatting" : "")}>
         <h1>{t("助手@@导航")}</h1>
         <div className="tabs" role="tablist">
@@ -415,6 +406,6 @@ export function AgentsPage() {
           </div>
         </div>
       )}
-    </Logos.Provider>
+    </>
   );
 }

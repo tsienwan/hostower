@@ -49,6 +49,7 @@ T/UQ4YvFU4tm8dfuwL63MjGtamOPWrI2bxgnblWRUXk=
 ## 第三方商标
 
 应用市场里出现的其他软件和服务的名称、图标（例如 Redis、PostgreSQL、Claude Code、DeepSeek）属于各自的所有者，
-在这里只用来标明是哪个应用，不表示它们的所有者认可或赞助本项目。图标的来源见 [internal/apps/catalog/icons/README.md](internal/apps/catalog/icons/README.md)。
+在这里只用来标明是哪个应用，不表示它们的所有者认可或赞助本项目。图标的来源见 [internal/apps/catalog/icons/README.md](internal/apps/catalog/icons/README.md)，
+“助手”页里的头像见 [web/src/assets/brands/README.md](web/src/assets/brands/README.md)。
 
 如果对名称或图标的使用有疑问，请先开 issue 询问。

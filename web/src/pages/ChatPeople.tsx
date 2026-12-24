@@ -74,10 +74,10 @@ export function nthOf(k: string, people: Person[]): string {
 export const peerOf = (s: Slot): ChatPeer => ({ host: s.host, kind: s.kind, container: s.container, profile: s.profile, dir: s.container ? undefined : s.card?.dir, name: s.profile ? s.card?.name : undefined, face: s.face });
 
 /** 群里的头像叠在一起，最多两个。 */
-export function PersonFace({ p, size, mood }: { p: { peers: ChatPeer[]; slots?: Slot[]; gone?: boolean; lead?: boolean }; size: number; mood?: Mood }) {
+export function PersonFace({ p, size, mood, follow }: { p: { peers: ChatPeer[]; slots?: Slot[]; gone?: boolean; lead?: boolean }; size: number; mood?: Mood; follow?: boolean }) {
   const list = p.peers.filter((x) => agents.some((a) => a.id === x.kind)).slice(0, 2);
   const faceOf = (x: ChatPeer) => p.slots?.find((s) => slotKey(s) === slotKey(x)) ?? x;
-  if (list.length < 2) return <span className={"p-face" + (p.gone ? " gone" : "")} style={{ width: size, height: size }}>{list[0] && <SlotFace s={faceOf(list[0])} px={size} mood={mood} />}{p.lead && <LeadMark />}</span>;
+  if (list.length < 2) return <span className={"p-face" + (p.gone ? " gone" : "")} style={{ width: size, height: size }}>{list[0] && <SlotFace s={faceOf(list[0])} px={size} mood={mood} follow={follow} />}{p.lead && <LeadMark />}</span>;
   return <span className={"p-face two" + (p.gone ? " gone" : "")} style={{ width: size, height: size }}>{list.map((x) => <SlotFace key={slotKey(x)} s={faceOf(x)} px={Math.round(size * 0.64)} mood={mood} />)}</span>;
 }
 

@@ -1,5 +1,11 @@
 // 各种 AI 编程助手的元数据和头像，助手页和助手团队共用。
-import { createContext, useContext } from "react";
+import agyURL from "../assets/brands/antigravity.svg?url";
+import claudeURL from "../assets/brands/claude.svg?url";
+import codexURL from "../assets/brands/codex.png?url";
+import dshURL from "../assets/brands/deepseek.svg?url";
+import hermesURL from "../assets/brands/hermes.png?url";
+import hermesDarkURL from "../assets/brands/hermes-dark.png?url";
+import openclawURL from "../assets/brands/openclaw.svg?url";
 
 export type AgentID = "claude" | "codex" | "agy" | "dsh" | "openclaw" | "hermes";
 // unconfined：没有只读模式的助手（文件工具读写不分、限制不到工作目录里），派给它的任务固定按高危审批。
@@ -12,17 +18,17 @@ export const agents: { id: AgentID; title: string; app?: string; docker?: string
   { id: "hermes", title: "Hermes Agent", app: "hermes-agent", docker: "hermes-docker", letter: "H", color: "#8E6FD8", summary: false, task: true, unconfined: true },
   { id: "dsh", title: "DeepSeek Harness", app: "deepseek-harness", letter: "D", color: "#5786FE", summary: false, task: false },
 ];
-/** 应用名 → 目录里的官方图标（data: 地址）。目录还没取到时是空的，头像先显示字母。 */
-export const Logos = createContext<Record<string, string>>({});
+// 官方标志，和 Aleph 里用的是同一份：不改形状、不改颜色，不带底色和框，随页面打包，打开就有。
+// Hermes 官方本来就有深浅两张（深色的那张沿着头发有一圈白线）；Codex 的原图是白花，浅色主题下换成黑花。
+// 名称和标志是各自所有者的商标，这里只用来标明是哪个助手，不表示所有者认可或赞助本项目。
+const logos: Record<AgentID, string[]> = { claude: [claudeURL], codex: [codexURL], agy: [agyURL], openclaw: [openclawURL], hermes: [hermesURL, hermesDarkURL], dsh: [dshURL] };
 
-/** 助手的头像：白底上放官方图标；目录里没有图标的退回彩色底加字母。px 直接给边长（像素）。 */
-export function AgentFace({ id, size, px }: { id: AgentID; size?: "sm" | "xs"; px?: number }) {
-  const logos = useContext(Logos);
-  const a = agents.find((g) => g.id === id)!;
-  const cls = "agent-face" + (size ? " " + size : "");
-  const logo = a.app ? logos[a.app] : undefined;
-  const box = px ? { width: px, height: px, margin: 0, fontSize: px * 0.46 } : undefined;
-  if (logo) return <span className={cls + " logo"} style={box} aria-hidden="true"><img src={logo} alt="" /></span>;
-  return <span className={cls} style={{ background: a.color, ...box }} aria-hidden="true">{a.letter}</span>;
+/** 助手的头像。px 直接给边长（像素）；busy 是正在干活，标志轻轻地晃。 */
+export function AgentFace({ id, size, px, busy }: { id: AgentID; size?: "sm" | "xs"; px?: number; busy?: boolean }) {
+  return (
+    <span className={"agent-face " + id + (size ? " " + size : "") + (busy ? " busy" : "")} style={px ? { width: px, height: px, margin: 0 } : undefined} aria-hidden="true">
+      {logos[id].map((x) => <img key={x} src={x} alt="" draggable={false} />)}
+    </span>
+  );
 }
 

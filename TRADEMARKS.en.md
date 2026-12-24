@@ -49,6 +49,7 @@ A build whose fingerprint does not match is not an official build.
 ## Third-party trademarks
 
 Names and logos of other software and services in the app catalog (for example Redis, PostgreSQL, Claude Code, DeepSeek) belong to their respective owners.
-They are used here only to identify the app and do not imply endorsement or sponsorship of this project. Logo sources are listed in [internal/apps/catalog/icons/README.md](internal/apps/catalog/icons/README.md).
+They are used here only to identify the app and do not imply endorsement or sponsorship of this project. Logo sources are listed in [internal/apps/catalog/icons/README.md](internal/apps/catalog/icons/README.md);
+the avatars on the Agents page are listed in [web/src/assets/brands/README.md](web/src/assets/brands/README.md).
 
 If you have questions about using the name or logo, please open an issue first.

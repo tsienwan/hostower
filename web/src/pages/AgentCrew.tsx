@@ -38,9 +38,9 @@ export const slotKey = (s: { host: string; kind: string; profile?: string }) => 
 export const botSlots = (bots: BotCard[] | undefined): Slot[] => (bots ?? []).filter((b) => b.ready).sort((a, b) => a.name.localeCompare(b.name))
   .map((b) => ({ host: b.host, kind: "hermes", profile: b.profile, face: b.face, container: b.container, card: b, seen: true, provider: b.provider, model: b.model }));
 
-/** 头像：智能体用它自己的，其他助手用官方图标。px 直接给边长（像素）；给了 mood 才会动。 */
-export function SlotFace({ s, size = "sm", px, mood }: { s: { kind: string; profile?: string; face?: string }; size?: "sm" | "xs"; px?: number; mood?: Mood }) {
-  return s.profile ? <BotFace face={s.face} size={px ?? (size === "sm" ? 28 : 18)} live={!!mood} mood={mood} className="agent-face-bot" /> : <AgentFace id={s.kind as AgentID} size={size} px={px} />;
+/** 头像：智能体用它自己的，其他助手用官方标志。px 直接给边长（像素）；给了 mood 才会动，给了 follow 会看向指针。 */
+export function SlotFace({ s, size = "sm", px, mood, follow }: { s: { kind: string; profile?: string; face?: string }; size?: "sm" | "xs"; px?: number; mood?: Mood; follow?: boolean }) {
+  return s.profile ? <BotFace face={s.face} size={px ?? (size === "sm" ? 28 : 18)} live={!!mood} follow={follow} mood={mood} className="agent-face-bot" /> : <AgentFace id={s.kind as AgentID} size={size} px={px} busy={mood === "busy"} />;
 }
 export const slotColor = (s: { kind: string; profile?: string; face?: string }) => (s.profile ? faceColor(s.face) : agents.find((a) => a.id === s.kind)?.color ?? "var(--primary)");
 
