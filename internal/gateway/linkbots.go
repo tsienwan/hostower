@@ -91,7 +91,14 @@ var linkHideRe = regexp.MustCompile(`[A-Za-z][A-Za-z0-9+.-]*://[^\s"'，。）]+
 	`|(?i:["'][a-z0-9_.-]*(?:key|token|secret|password)["']\s*:\s*["'][^"']*["']?)|\bsk-[\w-]+`) // JSON 里的 Key，和单独出现的
 
 // linkWhy 是没做成的原因给对方看的样子。
-func linkWhy(why string) string { return linkHideRe.ReplaceAllString(kernel.Redact(why), "…") }
+func linkWhy(why string) string {
+	return linkHideRe.ReplaceAllStringFunc(kernel.Redact(why), func(x string) string {
+		if x == "config.yaml" { // Hermes 的设置文件：写备用模型的脚本让人去修的就是它，不是域名
+			return x
+		}
+		return "…"
+	})
+}
 
 func (s *Server) linkEditOf(ctx context.Context, c *agentCard, a kernel.Actor) *linkEdit {
 	row := s.capsLoad(ctx, c.home())

@@ -474,6 +474,8 @@ func TestChatLinkEditFailed(t *testing.T) {
 		"x：HTTPConnectionPool(host='llm.internal', port=80): timed out":                       "x：HTTPConnectionPool(…, port=80): timed out",
 		`x：{"provider": "custom", "base_url": "http://192.0.2.9:11434/v1", "api_key": "abc"}`: `x：{"provider": "custom", "base_url": "…", …}`,
 		"x：invalid key sk-abcdefghijkl":                                                       "x：invalid key …",
+		"写入备用模型失败：Hermes Agent 的 config.yaml 打不开，什么都没改：先把它修好，再存一次":                            "写入备用模型失败：Hermes Agent 的 config.yaml 打不开，什么都没改：先把它修好，再存一次",
+		"x：config.yaml.example.com、llm.config.yaml:80":                                        "x：…、…",
 		`x：{"provider": "custom", "api_key": "被截断的`:                                           `x：{"provider": "custom", …`,
 	} {
 		c.Job.Error = why
