@@ -388,6 +388,40 @@ func readBots(t *testing.T, s *Server, bots string) {
 	}
 }
 
+// 名字特殊、面板上改不了的只说有几个，它自己的和 Hermes 的分开说；没有就不带。只给看：修改时带上一律不收。
+func TestChatLinkEditOdd(t *testing.T) {
+	s, tok := linkEditSetup(t)
+	readCaps(t, s)
+	if _, _, out := linkEditCall(t, s, tok, "GET", nil); strings.Contains(strings.ToLower(out), "odd") {
+		t.Fatalf("没有就不带：%s", out)
+	}
+	const flash = `{"provider":"deepseek","model":"deepseek-flash"}`
+	readBots(t, s, `{"news-aa11bb":{"list":[`+flash+`],"odd":2},"else-cc22dd":{"list":[],"odd":7}}`)
+	if _, err := s.DB.Exec(`UPDATE agent_models SET body = json_set(body, '$.fallback.odd', 1) WHERE host = 'web-2'`); err != nil {
+		t.Fatal(err)
+	}
+	_, _, out := linkEditCall(t, s, tok, "GET", nil)
+	for _, want := range []string{`"fallback":{"mode":"own","list":[` + flash + `],"odd":2}`, `"fallback":[` + flash + `],"fallbackOdd":1}`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("少了 %s：%s", want, out)
+		}
+	}
+	n := len(s.Kernel.List(100))
+	for body, code := range map[string]int{
+		`{"fallback":{"mode":"own","list":[` + flash + `],"odd":2}}`: 400, `{"fallback":{"mode":"follow","odd":0}}`: 400,
+		`{"fallback":{"mode":"own","list":[` + flash + `]}}`: 200, // 就是现在这几个，不用提交
+	} {
+		if got, _, out := linkEditCall(t, s, tok, "PUT", json.RawMessage(body)); got != code || len(s.Kernel.List(100)) != n {
+			t.Errorf("%s 应该是 %d：%d %s", body, code, got, out)
+		}
+	}
+	// 全是名字特殊的：不是“不用备用”。
+	readBots(t, s, `{"news-aa11bb":{"list":[],"odd":1}}`)
+	if _, _, out := linkEditCall(t, s, tok, "GET", nil); !strings.Contains(out, `"fallback":{"mode":"own","list":[],"odd":1}`) {
+		t.Errorf("只有名字特殊的：%s", out)
+	}
+}
+
 // failIt 把一个等批准的请求换成批准过、做到一半失败的。output 是它的输出，why 是连不上主机这类没有输出的原因。
 func failIt(t *testing.T, s *Server, id, output, why string) {
 	t.Helper()

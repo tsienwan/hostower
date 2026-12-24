@@ -50,6 +50,13 @@ func (c *capChain) refs() (out []modelRef) {
 	return
 }
 
+func (c *capChain) odd() int {
+	if c == nil {
+		return 0
+	}
+	return c.Odd
+}
+
 // equal 看两份名单是不是一样，不管写没写接口地址。
 func (c *capChain) equal(o *capChain) bool {
 	return c != nil && o != nil && c.Odd == o.Odd && slices.EqualFunc(c.List, o.List, func(a, b capRef) bool { return a.same(b.modelRef) })

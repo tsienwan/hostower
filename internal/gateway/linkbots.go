@@ -64,12 +64,16 @@ type linkEdit struct {
 type linkFallback struct {
 	Mode string     `json:"mode"`
 	List []modelRef `json:"list"`
+	// Odd 是它那里另外有几个名字特殊、面板上改不了的（capChain），和编辑页上写的是同一个数；只给看，修改时不收。
+	Odd int `json:"odd,omitempty"`
 }
 
 type linkHermes struct {
 	Provider string     `json:"provider"`
 	Model    string     `json:"model"`
 	Fallback []modelRef `json:"fallback"`
+	// FallbackOdd 是 Hermes 自己那一份里的，意思同上。
+	FallbackOdd int `json:"fallbackOdd,omitempty"`
 }
 
 type linkEditJob struct {
@@ -93,9 +97,10 @@ func (s *Server) linkEditOf(ctx context.Context, c *agentCard, a kernel.Actor) *
 	row := s.capsLoad(ctx, c.home())
 	f, _ := c.fallbackShown(row)
 	e := &linkEdit{Duty: c.Duty, Persona: c.Persona, Provider: c.Provider, Model: c.Model, Effort: c.Effort,
-		Fallback: linkFallback{f.Mode, append([]modelRef{}, f.List...)}, MaxFallback: maxFallback}
+		Fallback: linkFallback{Mode: f.Mode, List: append([]modelRef{}, f.List...)}, MaxFallback: maxFallback}
 	if h := row.caps; h != nil {
-		e.Hermes = &linkHermes{h.Provider, h.Model, append([]modelRef{}, h.Fallback.refs()...)}
+		e.Fallback.Odd = h.Bots[c.Profile].odd()
+		e.Hermes = &linkHermes{h.Provider, h.Model, append([]modelRef{}, h.Fallback.refs()...), h.Fallback.odd()}
 	}
 	if j := c.Job; j != nil && (j.Op == "update" || j.open()) {
 		e.Job = &linkEditJob{State: j.State}
