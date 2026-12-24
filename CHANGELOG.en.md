@@ -4,6 +4,23 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.41.0
+
+### New
+
+- **Backup models**: when the default model hits a rate limit, runs out of quota, fails or can't be reached, Hermes tries your backups in order. A line under the reply says why it switched and which model answered. You can set up to 3: Hermes has its own list, and each bot can use the same as Hermes, choose its own or have no backup. Set a bot's on its edit page, and Hermes's under “Apps → Installed”, in “More actions → Configure API key and model”.
+- **Host aliases**: click “Alias” next to the title on a host's page to give the host a display name. Notifications, the Telegram bot, metrics and Aleph show the alias, or the original name if there is none. Approvals, commands and the audit log in the panel always use the original name, with the alias in small text after it. Notifications about pending approvals say “alias (original name)”.
+- Connected apps, such as Aleph v0.12.0, can edit a bot's name, avatar, description, instructions, default model and backup models. As with creating a bot, each change is risk-rated and audited. Whether it waits for your approval depends on the mode you set for that app, or the host's mode if you set none. Apps can't delete bots or change the main agent.
+
+### Improved
+
+- “Settings → Security → Assistant approval modes” has a new layout: one row per assistant with its default and the mode in effect on each host, and one click to change them. Anything that would end up at “Full access” asks you to confirm first, and changes made in another window show up here.
+- See what you're approving first: a request's page now shows its intent above the approve button, and the approvals list shows it in full.
+- When a change to a bot is waiting for approval, its edit page says why you can't edit it and has a button to go and approve it.
+- On phones: OS and kernel names on a host's page and the Deny button in English, German and French are no longer cut off, “Host approval modes” is readable, and the model list is easier to tap.
+- “Instructions” on a bot's edit page was mislabeled as “Edit” in English, French and German. Fixed.
+- App catalog: Lumibox 0.5.0, Aleph 0.12.0, Claude Code 2.1.358, OpenClaw 2026.12.19 and Antigravity CLI 1.6.4.
+
 ## v0.40.0
 
 ### New
