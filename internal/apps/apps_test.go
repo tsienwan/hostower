@@ -865,16 +865,13 @@ func TestHindsightParams(t *testing.T) {
 	if len(g.Open) != 0 {
 		t.Errorf("不该有访问入口：%+v", g.Open)
 	}
-	if strings.Contains(steps, "公网上的人也能连到这里") {
-		t.Error("监听在内网地址上，不该提示对公网开放了")
-	}
-	// 监听在所有网卡上：指南要先让人改掉。
-	rec.Params = map[string]string{"bind": BindAll}
-	if g, err = a.GuideFor(rec); err != nil || !strings.Contains(g.Steps[0], "公网上的人也能连到这里") {
-		t.Errorf("监听在 0.0.0.0 时，指南第一步要让人换掉监听地址：%v", err)
+	// 里面是私人记忆，也不限制试密钥的次数：不能监听在所有网卡上，页面也不提供对公网开放的办法。
+	if !g.Private {
+		t.Error("指南要标成 private")
 	}
 
 	for k, bad := range map[string][]string{
+		"bind":         {BindAll, "203.0.113.5"},
 		"llm":          {"other"},
 		"llm_model":    {"a b", "x\"y", "$HOME"},
 		"llm_base_url": {"ftp://llm.example.com", "https://u:p@llm.example.com", "https://llm.example.com/?k=1", "llm.example.com"},

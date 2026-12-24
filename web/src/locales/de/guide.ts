@@ -10,6 +10,8 @@ const dict: Record<string, string> = {
   "这个应用只在主机本机（127.0.0.1）监听，上面的地址从外面打不开。": "Diese App lauscht nur auf dem Host selbst (127.0.0.1); die Adresse oben lässt sich von außen nicht öffnen.",
   "给它配一个域名（反向代理）": "Geben Sie ihr eine Domain (Reverse-Proxy)",
   "，或者在“修改设置”里把监听地址改成 0.0.0.0。": " oder stellen Sie unter „Einstellungen bearbeiten“ die Lauschadresse auf 0.0.0.0.",
+  "它不适合对公网开放，打开的办法写在下面的步骤里。": " Sie sollte nicht aus dem Internet erreichbar sein; wie Sie sie öffnen, steht in den Schritten unten.",
+  "这个应用只在隧道地址 {addr} 上监听：在加入了同一个 Tailscale 网络（或连着 WireGuard）的设备上能打开上面的地址。": "Diese App lauscht nur auf der Tunneladresse {addr}: Die Adresse oben öffnet sich auf Geräten im selben Tailscale-Netz (oder per WireGuard verbunden).",
   "打不开时先看主机防火墙和云服务商的安全组有没有放行这个端口（主机页的“网络”里可以放行）。": "Lässt sie sich nicht öffnen, zuerst prüfen, ob die Firewall des Hosts und die Sicherheitsgruppe des Cloud-Anbieters diesen Port freigeben (freigeben lässt er sich unter „Netzwerk“ auf der Host-Seite).",
   "初始账号": "Anfangskonto",
   "读取中…": "Wird gelesen…",

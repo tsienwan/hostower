@@ -141,6 +141,9 @@ func (s *Server) planExpose(ctx context.Context, a kernel.Actor, in appExposeBod
 	if err != nil || guide == nil {
 		return nil, nil, errors.New(app.Title + " 没有网页面板")
 	}
+	if guide.Private {
+		return nil, nil, errors.New(app.Title + " 不适合对公网开放，不能这样公开")
+	}
 	port, path := 0, "/"
 	for _, o := range guide.Open {
 		if o.Panel {

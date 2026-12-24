@@ -23,6 +23,9 @@ type Guide struct {
 	Account string       `yaml:"account"`
 	Steps   []string     `yaml:"steps"`
 	Reveal  *GuideReveal `yaml:"reveal"`
+	// Private 表示这个应用不适合对公网开放（里面是私人内容，又不限制试密码的次数）：面板不提示改成 0.0.0.0、
+	// 配公网域名或放行端口，也不能监听在 0.0.0.0、不能一键公开到另一台主机的域名上；怎么打开写在步骤里。
+	Private bool `yaml:"private"`
 }
 
 // GuideLink 是一个访问入口。
@@ -70,6 +73,8 @@ type GuideView struct {
 	Account string      `json:"account,omitempty"`
 	Steps   []string    `json:"steps"`
 	Reveal  *RevealView `json:"reveal,omitempty"`
+	// Private 表示不适合对公网开放：页面不提示、也不提供对公网开放的办法。
+	Private bool `json:"private,omitempty"`
 }
 
 // OpenView 是一个渲染好的访问入口。主机地址由页面按清单里的主机补上。
@@ -134,7 +139,7 @@ func (a *App) GuideFor(rec Record) (*GuideView, error) {
 	if err != nil {
 		return nil, err
 	}
-	v := &GuideView{Open: []OpenView{}, Steps: []string{}}
+	v := &GuideView{Open: []OpenView{}, Steps: []string{}, Private: g.Private}
 	for _, l := range g.Open {
 		if l.If != "" {
 			on, err := guideText(a.Name, l.If, vals)

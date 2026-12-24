@@ -58,6 +58,36 @@ func TestAppExposeChecks(t *testing.T) {
 	}
 }
 
+// 清单标了 private 的应用（里面是私人内容、又不限制试密码的次数）不能一键转到公网域名上。
+func TestAppExposePrivate(t *testing.T) {
+	s := appSetup(t)
+	a, ok := s.apps.Get("hindsight")
+	if !ok {
+		t.Fatal("目录里没有 hindsight")
+	}
+	vals, err := a.Values(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	secrets := map[string]string{}
+	for _, p := range a.Params {
+		if p.Type == "secret" && !p.Optional {
+			secrets[p.Name] = "test-secret" // 只是应用密钥的名字
+		}
+	}
+	in, err := a.PlanInstall("hindsight", vals, secrets, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	runApproved(t, s, "web-1", in.Command)
+	for _, mode := range []string{"check", "preview", "submit"} {
+		body := appExposeBody{Host: "web-1", Instance: "hindsight", Entry: "web-2", Domain: "memory.example.com", Mode: mode}
+		if _, spec, err := s.planExpose(context.Background(), testOwner, body); err == nil || spec != nil || !strings.Contains(err.Error(), "不适合对公网开放") {
+			t.Errorf("%s：应拒绝把它公开到公网，得到 %v", mode, err)
+		}
+	}
+}
+
 // 在模拟主机上走一遍：web-1 装应用，两台都加入 Tailscale，web-2 装 Caddy；预览、提交、批准，
 // 之后 web-1 上的应用只在隧道地址上监听，web-2 上有转到这个地址的站点。
 func TestAppExposeFlow(t *testing.T) {

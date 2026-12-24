@@ -5,6 +5,7 @@ const dict: Record<string, string> = {
   "{a}：只有目录里的容器应用能这样公开": "{a}: only container apps from the catalog can be published this way",
   "{a} 有新版本 {b}：先更新，再公开": "{a} has a new version {b}: update it first, then publish",
   "{a} 不能改监听地址，不能这样公开": "{a} can't change its listen address, so it can't be published this way",
+  "{a} 不适合对公网开放，不能这样公开": "{a} should not be exposed to the internet, so it can't be published this way",
   "{a} 没有网页面板": "{a} has no web panel",
   "{a} 没有开网页面板（先在“修改设置”里打开它）": "{a}'s web panel is turned off (turn it on in “Edit settings” first)",
   "{a} 和 {b} 之间还没有隧道：先在“网络”页用 WireGuard 或 Tailscale 把两台主机连起来": "There's no tunnel between {a} and {b} yet: connect the two hosts with WireGuard or Tailscale on the Network page first",

@@ -47,6 +47,8 @@ export function AppGuideDialog({ host, instance, app, guide, onClose }: { host: 
   const [revealed, setRevealed] = useState<string | null>(null);
   const [fields, setFields] = useState<{ label: string; value: string }[]>([]);
   const [busy, setBusy] = useState(false);
+  // 清单标了 private 的（里面是私人内容、又不限制试密码）：不提示怎么对公网开放。
+  const isPrivate = !!guide.private;
 
   const reveal = () => {
     setBusy(true);
@@ -83,16 +85,20 @@ export function AppGuideDialog({ host, instance, app, guide, onClose }: { host: 
             {guide.open.some((o) => o.local) && (
               <div className="note warn"><TriangleAlert /><span>
                 {t("这个应用只在主机本机（127.0.0.1）监听，上面的地址从外面打不开。")}
-                <Link to={`/hosts/${encodeURIComponent(host)}?tab=network&port=${guide.open[0].port}`}>{t("给它配一个域名（反向代理）")}</Link>
-                {t("，或者在“修改设置”里把监听地址改成 0.0.0.0。")}
+                {isPrivate ? t("它不适合对公网开放，打开的办法写在下面的步骤里。") : <>
+                  <Link to={`/hosts/${encodeURIComponent(host)}?tab=network&port=${guide.open[0].port}`}>{t("给它配一个域名（反向代理）")}</Link>
+                  {t("，或者在“修改设置”里把监听地址改成 0.0.0.0。")}
+                </>}
               </span></div>
             )}
             {guide.open.some((o) => o.addr) && (
               <div className="note"><Network /><span>
-                {t("这个应用只在隧道地址 {addr} 上监听：在加入了同一个 Tailscale 网络（或连着 WireGuard）的设备上能打开上面的地址；要从公网用域名访问，在另一台主机的“网络”页加一个反向代理站点，转发到这个地址。", { addr: guide.open.find((o) => o.addr)!.addr! })}
+                {isPrivate
+                  ? t("这个应用只在隧道地址 {addr} 上监听：在加入了同一个 Tailscale 网络（或连着 WireGuard）的设备上能打开上面的地址。", { addr: guide.open.find((o) => o.addr)!.addr! })
+                  : t("这个应用只在隧道地址 {addr} 上监听：在加入了同一个 Tailscale 网络（或连着 WireGuard）的设备上能打开上面的地址；要从公网用域名访问，在另一台主机的“网络”页加一个反向代理站点，转发到这个地址。", { addr: guide.open.find((o) => o.addr)!.addr! })}
               </span></div>
             )}
-            {guide.open.some((o) => !o.local && !o.addr) && (
+            {!isPrivate && guide.open.some((o) => !o.local && !o.addr) && (
               <div className="hint">{t("打不开时先看主机防火墙和云服务商的安全组有没有放行这个端口（主机页的“网络”里可以放行）。")}</div>
             )}
           </section>

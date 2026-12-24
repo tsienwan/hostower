@@ -153,7 +153,7 @@ func (p *memoryPlan) tunnel(l *apps.MemoryLink) error {
 		return err
 	}
 	l.URL = "http://" + net.JoinHostPort(to, port)
-	if bind == to || bind == apps.BindAll {
+	if bind == to {
 		return nil
 	}
 	if p.app.Version != p.rec.Version {

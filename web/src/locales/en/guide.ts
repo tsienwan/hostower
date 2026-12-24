@@ -10,6 +10,8 @@ const dict: Record<string, string> = {
   "这个应用只在主机本机（127.0.0.1）监听，上面的地址从外面打不开。": "This app listens only on the host itself (127.0.0.1), so the address above can't be opened from outside.",
   "给它配一个域名（反向代理）": "Give it a domain (reverse proxy)",
   "，或者在“修改设置”里把监听地址改成 0.0.0.0。": ", or change the listen address to 0.0.0.0 under \"Edit settings\".",
+  "它不适合对公网开放，打开的办法写在下面的步骤里。": " It should not be exposed to the internet; the steps below explain how to open it.",
+  "这个应用只在隧道地址 {addr} 上监听：在加入了同一个 Tailscale 网络（或连着 WireGuard）的设备上能打开上面的地址。": "This app listens only on the tunnel address {addr}: the address above opens on devices in the same Tailscale network (or connected over WireGuard).",
   "打不开时先看主机防火墙和云服务商的安全组有没有放行这个端口（主机页的“网络”里可以放行）。": "If it won't open, first check that the host firewall and your cloud provider's security group allow this port (you can allow it under \"Network\" on the host page).",
   "初始账号": "Initial account",
   "读取中…": "Reading…",

@@ -5,6 +5,7 @@ const dict: Record<string, string> = {
   "{a}：只有目录里的容器应用能这样公开": "{a} : seules les applications conteneur du catalogue peuvent être publiées ainsi",
   "{a} 有新版本 {b}：先更新，再公开": "{a} a une nouvelle version {b} : mettez-la à jour avant de publier",
   "{a} 不能改监听地址，不能这样公开": "{a} ne peut pas changer son adresse d'écoute et ne peut donc pas être publié ainsi",
+  "{a} 不适合对公网开放，不能这样公开": "{a} ne doit pas être exposé sur Internet et ne peut donc pas être publié ainsi",
   "{a} 没有网页面板": "{a} n'a pas de panneau web",
   "{a} 没有开网页面板（先在“修改设置”里打开它）": "Le panneau web de {a} est désactivé (activez-le d'abord dans « Modifier les paramètres »)",
   "{a} 和 {b} 之间还没有隧道：先在“网络”页用 WireGuard 或 Tailscale 把两台主机连起来": "Il n'y a pas encore de tunnel entre {a} et {b} : reliez d'abord les deux hôtes avec WireGuard ou Tailscale dans la page Réseau",

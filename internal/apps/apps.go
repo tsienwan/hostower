@@ -662,6 +662,9 @@ func (a *App) Values(in map[string]string) (map[string]string, error) {
 			if !ValidBind(v) {
 				return nil, fmt.Errorf("%s：只能是 127.0.0.1、0.0.0.0，或者这台主机在 Tailscale / WireGuard 里的内网 IPv4 地址", p.Title)
 			}
+			if v == BindAll && a.Guide != nil && a.Guide.Private {
+				return nil, fmt.Errorf("%s：里面是私人的内容，不能监听在 0.0.0.0，只能选 127.0.0.1 或这台主机在 Tailscale / WireGuard 里的内网 IPv4 地址", p.Title)
+			}
 		case "string":
 			if v == "" && p.Optional {
 				break

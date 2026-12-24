@@ -5,7 +5,6 @@ import (
 	"errors"
 	"net"
 	"net/http"
-	"net/url"
 	"slices"
 	"strings"
 	"sync"
@@ -191,10 +190,6 @@ func (ms *memoryState) url(l apps.MemoryLink) (u string, moved bool) {
 		return u, l.URL != u || !slices.Contains(ms.st.Networks, apps.MemoryNetwork(l.Instance))
 	}
 	bind, port := ms.bind()
-	if bind == apps.BindAll {
-		p, err := url.Parse(l.URL)
-		return l.URL, err != nil || p.Port() != port || p.Hostname() == apps.MemoryAPI(ms.rec.Instance)
-	}
 	u = "http://" + net.JoinHostPort(bind, port)
 	return u, bind == apps.BindLocal || l.URL != u
 }
@@ -407,7 +402,7 @@ func (s *Server) memoryCandidates(ctx context.Context, a kernel.Actor, ms *memor
 			c.State = "tunnel"
 			continue
 		}
-		c.Bind = bind != addr && bind != apps.BindAll
+		c.Bind = bind != addr
 	}
 	return list, offline
 }

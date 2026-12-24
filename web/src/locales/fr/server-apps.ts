@@ -167,6 +167,7 @@ const dict: Record<string, string> = {
   "自动更新应用时先备份数据，不删除旧镜像": "Mises à jour automatiques : sauvegarde d’abord, anciennes images conservées",
   "自动更新应用时不备份数据，成功后删除旧镜像": "Mises à jour automatiques : sans sauvegarde, puis suppression des anciennes images",
   "自动更新应用时不备份数据，也不删除旧镜像": "Mises à jour automatiques : sans sauvegarde, anciennes images conservées",
+  "{a}：里面是私人的内容，不能监听在 0.0.0.0，只能选 127.0.0.1 或这台主机在 Tailscale / WireGuard 里的内网 IPv4 地址": "{a} : le contenu est privé, impossible d'écouter sur 0.0.0.0 ; choisissez 127.0.0.1 ou l'adresse IPv4 privée de cet hôte dans Tailscale / WireGuard",
 };
 
 export default dict;

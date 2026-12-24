@@ -116,7 +116,7 @@ export function AppPanelDialog({ row, title, onClose, onSaved }: { row: AppInsta
   const owner = useStore((s) => s.boot?.user?.role === "owner");
   const o = panelEntry(row)!;
   const cur = row.panel;
-  const [mode, setMode] = useState<AppPanel["mode"]>(cur?.mode ?? (o.local ? "url" : "direct"));
+  const [mode, setMode] = useState<AppPanel["mode"]>(cur?.mode ?? (!o.local ? "direct" : row.guide?.private ? "ssh" : "url"));
   const [url, setUrl] = useState(cur?.url ?? "");
   const [port, setPort] = useState(cur?.port ?? "");
   const [path, setPath] = useState(cur?.path ?? "");
@@ -178,7 +178,7 @@ export function AppPanelDialog({ row, title, onClose, onSaved }: { row: AppInsta
                 {sites.map((s) => <button key={s} className="btn sm mono" onClick={() => setUrl(s)}>{s}</button>)}
               </div>
             )}
-            {sites.length === 0 && <span className="hint"><Link to={`/hosts/${encodeURIComponent(row.host)}?tab=network&port=${port || o.port}`}><Globe style={{ width: 12, height: 12, verticalAlign: -1 }} /> {t("给它配一个域名（反向代理）")}</Link></span>}
+            {sites.length === 0 && !row.guide?.private && <span className="hint"><Link to={`/hosts/${encodeURIComponent(row.host)}?tab=network&port=${port || o.port}`}><Globe style={{ width: 12, height: 12, verticalAlign: -1 }} /> {t("给它配一个域名（反向代理）")}</Link></span>}
           </div>
         )}
         {mode !== "url" && (
