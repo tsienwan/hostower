@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/tsienwan/hostower/internal/apps"
 	"github.com/tsienwan/hostower/internal/executor"
 	"github.com/tsienwan/hostower/internal/kernel/audit"
 	"github.com/tsienwan/hostower/internal/secrets"
@@ -17,10 +18,10 @@ func (s *Server) listSecrets(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, "读取失败")
 		return
 	}
-	// 登录用的密钥（动态码）也在凭据存储里，审计外发的令牌、SSH 短期证书的签发密钥、一键接入的 MCP 令牌、面板自动备份的口令也是，但它们不是给主机用的凭据：不列出来。
+	// 登录用的密钥（动态码）也在凭据存储里，审计外发的令牌、SSH 短期证书的签发密钥、一键接入的 MCP 令牌、面板自动备份的口令、每个人的记忆密钥也是，但它们不是给主机用的凭据：不列出来。
 	list := all[:0]
 	for _, m := range all {
-		if !strings.HasPrefix(m.Name, "auth/") && !strings.HasPrefix(m.Name, "audit/") && !strings.HasPrefix(m.Name, "sshca/") && !strings.HasPrefix(m.Name, "mcp/") && !strings.HasPrefix(m.Name, "panelbackup/") {
+		if !strings.HasPrefix(m.Name, "auth/") && !strings.HasPrefix(m.Name, "audit/") && !strings.HasPrefix(m.Name, "sshca/") && !strings.HasPrefix(m.Name, "mcp/") && !strings.HasPrefix(m.Name, "panelbackup/") && !strings.HasPrefix(m.Name, apps.MemorySecretPrefix) {
 			list = append(list, m)
 		}
 	}

@@ -139,6 +139,8 @@ type Server struct {
 	chatMu sync.Mutex
 	// crewMu 让换主 Agent、改智能体一次只有一个（见 crewmain.go）。和 chatMu 不会同时拿着。
 	crewMu sync.Mutex
+	// memoryMu 让改“记忆”和清理旧密钥一次只有一个（见 appmemory.go）。
+	memoryMu sync.Mutex
 	// capsMu 管各个助手能用的模型的记录（见 agentcaps.go）。
 	capsMu sync.Mutex
 }
@@ -423,6 +425,7 @@ func (s *Server) Handler() http.Handler {
 	priv("POST /api/v1/dns", s.dnsLookup)
 	priv("POST /api/v1/apps/sso", s.appSSO)
 	priv("POST /api/v1/apps/mcp", s.appMCP)
+	priv("GET /api/v1/apps/memory", s.appMemory)
 	priv("POST /api/v1/apps/agentapi", s.appAgentAPI)
 	priv("GET /api/v1/apps/autoupdate", s.appAutoStatus)
 	priv("PUT /api/v1/apps/autoupdate", s.appAutoSet)

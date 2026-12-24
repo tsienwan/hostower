@@ -42,17 +42,18 @@ type simHost struct {
 	memKB, diskKB   int64
 	diskUse, memUse float64
 	os, kernel      string
-	curlInstalled   bool                   // 测速时自动装过 curl
-	traceInstalled  bool                   // 测速时自动装过 traceroute
-	ooklaInstalled  bool                   // 测速时下载过 Ookla 的程序
-	apps            map[string]*simApp     // 应用市场装过的实例
-	leftBackups     map[string][]simBackup // 应用卸载以后留在主机上的备份：实例 → 备份
-	netState        *simNet                // 防火墙和 Caddy
-	services        []*simService          // systemd 服务
-	cleaned         map[string]bool        // 磁盘清理过的几项
-	removedVolumes  map[string]bool        // 删掉的数据卷
-	copies          []simCopy              // 从别的主机复制来的应用备份
-	fallback        *simFallback           // Hermes 的备用模型
+	curlInstalled   bool                      // 测速时自动装过 curl
+	traceInstalled  bool                      // 测速时自动装过 traceroute
+	ooklaInstalled  bool                      // 测速时下载过 Ookla 的程序
+	apps            map[string]*simApp        // 应用市场装过的实例
+	leftBackups     map[string][]simBackup    // 应用卸载以后留在主机上的备份：实例 → 备份
+	netState        *simNet                   // 防火墙和 Caddy
+	services        []*simService             // systemd 服务
+	cleaned         map[string]bool           // 磁盘清理过的几项
+	removedVolumes  map[string]bool           // 删掉的数据卷
+	copies          []simCopy                 // 从别的主机复制来的应用备份
+	fallback        *simFallback              // Hermes 的备用模型
+	hermesMemory    map[string]*simMemoryLink // 每个 Hermes 接着谁的记忆
 }
 
 // hasCurl：模拟一部分主机上没有 curl，用来演示“先安装再测速”。

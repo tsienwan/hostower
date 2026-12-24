@@ -24,6 +24,7 @@ type simApp struct {
 	migrating bool
 	backups   []simBackup
 	noData    bool // compose 里没有挂任何数据卷和目录
+	mem       *simHindsight
 }
 
 var (
@@ -73,6 +74,9 @@ func (s *Sim) appCommand(h inventory.Host, sh *simHost, cmd string) (lines []str
 	if lines, code, ok := sh.backupCommand(cmd); ok {
 		return lines, code, true
 	}
+	if lines, code, ok := sh.memoryCommand(cmd); ok {
+		return lines, code, true
+	}
 	switch {
 	case strings.HasPrefix(cmd, "{ ") && strings.Contains(cmd, "\n} && { "):
 		// 同一台主机上的几个实例：依次执行，前一个失败就停。
@@ -109,7 +113,7 @@ func (s *Sim) appCommand(h inventory.Host, sh *simHost, cmd string) (lines []str
 			}
 		}
 		for _, n := range names {
-			if c := sh.apps[n].config; c != "" {
+			if c := sh.apps[n].config; c != "" && !strings.HasSuffix(n, "-unreadable") {
 				lines = append(lines, c)
 			}
 		}
@@ -185,6 +189,8 @@ func (s *Sim) appCommand(h inventory.Host, sh *simHost, cmd string) (lines []str
 		apps[rec.Instance] = &simApp{record: m[1], services: svcs, images: imgs, noData: noData}
 		if existed {
 			apps[rec.Instance].backups = old.backups
+			apps[rec.Instance].config = old.config
+			apps[rec.Instance].memoryRebuilt(old, cmd)
 		} else {
 			apps[rec.Instance].backups = sh.leftBackups[rec.Instance]
 			delete(sh.leftBackups, rec.Instance)

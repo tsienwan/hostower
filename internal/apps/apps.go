@@ -1107,6 +1107,7 @@ func (a *App) planCompose(rec Record, values, secrets map[string]string, pull bo
 		b.WriteString("docker compose" + p + " pull && ")
 	}
 	b.WriteString("docker compose" + p + " up -d")
+	b.WriteString(a.memoryRejoin(rec))
 	if len(removeOld) > 0 {
 		b.WriteString(removeImagesSuffix(OldImages(removeOld, compose)))
 	}

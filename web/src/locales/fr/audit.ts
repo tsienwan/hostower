@@ -125,6 +125,8 @@ const dict: Record<string, string> = {
   "MCP 调用": "Appel MCP",
   "签发 MCP 令牌": "Jeton MCP émis",
   "吊销 MCP 令牌": "Jeton MCP révoqué",
+  "生成记忆密钥": "Clé de mémoire créée",
+  "删除记忆密钥": "Clé de mémoire supprimée",
   "更新失败已退回": "Échec de mise à jour, retour arrière",
   "让设备退出登录": "Appareil déconnecté",
   "备份面板": "Sauvegarde du panneau",
