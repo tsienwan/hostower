@@ -352,6 +352,32 @@ func TestChatLinkEditFallback(t *testing.T) {
 	if c := newsCard(t, s); c.Fallback.text() != "跟着 Hermes" || !c.Wrote.After(wrote) {
 		t.Fatalf("%+v", c)
 	}
+
+	// 要写备用模型却做到一半的：再存一次，不管这次带了什么都接着写；没批准的不用。
+	setTier(t, s, "aleph", "")
+	_, b, _ := linkEditCall(t, s, tok, "PUT", fields{"fallback": fields{"mode": "off"}})
+	denyIt(t, s, b.Edit.Job.Wait.ID)
+	if c := newsCard(t, s); c.Fallback.Mode != "follow" || c.Job.Backup {
+		t.Fatalf("没批准的什么都没动：%+v %+v", c.Fallback, c.Job)
+	}
+	_, b, _ = linkEditCall(t, s, tok, "PUT", fields{"fallback": fields{"mode": "off"}})
+	failIt(t, s, b.Edit.Job.Wait.ID, "", "")
+	if c := newsCard(t, s); c.Fallback.Mode != "off" || !c.Job.Backup {
+		t.Fatalf("可能做到一半，要记着接着写：%+v %+v", c.Fallback, c.Job)
+	}
+	_, b, _ = linkEditCall(t, s, tok, "PUT", fields{"duty": "改介绍"})
+	if q, _ := s.Kernel.Get(b.Edit.Job.Wait.ID); q.Intent != "修改智能体 早报，改了：介绍 · 上次没做成的改动，备用模型：不用备用" || !strings.Contains(q.Targets[0].Command, `\"mode\":\"off\"`) {
+		t.Fatalf("%s %s", q.Intent, q.Targets[0].Command)
+	}
+	denyIt(t, s, b.Edit.Job.Wait.ID) // 这次没批准：上次没写成的还记着
+	if c := newsCard(t, s); !c.Job.Backup || !c.behind() || c.Duty != "再改一次" {
+		t.Fatalf("%+v", c.Job)
+	}
+	_, b, _ = linkEditCall(t, s, tok, "PUT", fields{})
+	approveIt(t, s, b.Edit.Job.Wait.ID)
+	if c := newsCard(t, s); c.Job != nil || c.Fallback.Mode != "off" {
+		t.Fatalf("%+v %+v", c.Fallback, c.Job)
+	}
 }
 
 // readBots 当成刚读过一次清单，它的智能体现在各自的备用模型是 bots。
@@ -527,10 +553,10 @@ func TestChatLinkEditText(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// 假的 docker 把“在容器里运行”换成直接运行，假的 hermes 什么也不做。
+	// 假的 docker 把“在容器里运行”换成直接运行，假的 hermes 和它的 Python（写备用模型的）什么也不做。
 	for name, body := range map[string]string{
 		"docker": `[ "$1" != inspect ] || { echo true; exit; }; shift; while :; do case "$1" in -i) shift;; -u) shift 2;; *) break;; esac; done; shift; exec "$@"`,
-		"hermes": `[ "$3" != get ] || echo '{"default":"m","provider":"p"}'`, "python3": "cat",
+		"hermes": `[ "$3" != get ] || echo '{"default":"m","provider":"p"}'`, "python3": "cat", "hermes-python": "cat >/dev/null",
 	} {
 		if err := os.WriteFile(filepath.Join(bin, name), []byte("#!/bin/sh\n"+body+"\n"), 0o755); err != nil {
 			t.Fatal(err)
@@ -549,7 +575,7 @@ func TestChatLinkEditText(t *testing.T) {
 		if q.Level != risk.L1 {
 			t.Errorf("%v 判成了 %v", x, q.Level)
 		}
-		c := exec.Command(sh, "-c", strings.ReplaceAll(q.Targets[0].Command, "/opt/data", data))
+		c := exec.Command(sh, "-c", strings.NewReplacer("/opt/data", data, "/opt/hermes/.venv/bin/python", filepath.Join(bin, "hermes-python")).Replace(q.Targets[0].Command))
 		c.Dir, c.Env = dir, append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"))
 		if out, err := c.CombinedOutput(); err != nil || string(out) != "hostower: 已保存\n" {
 			t.Fatalf("%v：%v %s", x, err, out)
