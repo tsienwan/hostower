@@ -20,7 +20,7 @@
 | authelia.svg | Authelia | #113155 |
 | qbittorrent.svg | qBittorrent | #2F67BA |
 
-下面六个图标取自各项目自己的仓库，按仓库的许可使用：
+下面七个图标取自各项目自己的仓库，按仓库的许可使用：
 
 | 文件 | 来源 | 许可 | 改动 |
 | --- | --- | --- | --- |
@@ -30,6 +30,7 @@
 | lumibox.svg | tsienwan/lumibox 的 `web/public/favicon.svg` | AGPL-3.0 | 四处渐变换成纯色，去掉发光滤镜（目录的图标不允许 `url(`） |
 | aleph.svg | tsienwan/aleph 的 `web/public/icon.svg` | AGPL-3.0 | 渐变的圆环换成一圈颜色依次变化的纯色弧线，去掉发光滤镜（目录的图标不允许 `url(`），底图改成直角（圆角由页面裁） |
 | prowlarr.svg | Prowlarr/Prowlarr 的 `Logo/Prowlarr.svg` | GPL-3.0 | 原图 27 KB：去掉编辑器留下的信息，坐标取整到 512 的画布，同色相邻的图形并成一组，图形没有动 |
+| hindsight.svg | hindsightai/hindsight 的 `hindsight-integrations/grok-bot/assets/logo.svg` | MIT | 只留图形、去掉下面的“Hindsight”字样，渐变换成其中的主色 #0079CE（目录的图标不允许 `url(`），坐标保留一位小数，画面裁到图形周围 |
 
 `openclaw-docker.svg`、`hermes-docker.svg` 是 `openclaw.svg`、`hermes-agent.svg` 的原样副本，给容器版的清单用（图标按应用名取）。
 

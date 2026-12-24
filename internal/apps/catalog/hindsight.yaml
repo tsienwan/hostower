@@ -1,0 +1,677 @@
+apiVersion: hostower/v1
+kind: App
+name: hindsight
+version: 1.4.1-1
+title: Hindsight
+category: AI 工具
+icon: database
+summary: 给 AI 助手用的长期记忆：记住你说过的事，换了对话也查得到。两个人可以共用一个，各记各的，互相查不到。
+description: 用官方镜像，加一个只在容器网络里能访问的 PostgreSQL。每个人一把密钥，记忆在数据库里分开存放，拿自己的密钥只能查到自己的。检索用的两个小模型在这台主机的 CPU 上运行，懂中文；把对话整理成记忆要用一个大模型，每轮对话之后都会调用，对话内容会发给你选的模型供应商；查记忆时不调用。镜像下载约 2 GB，解开后占约 5 GB 磁盘；平时占内存约 1.5 GB，建议至少 2 核 4 GB 的主机。第一次启动还要从 Hugging Face 下载约 380 MB 的模型，一般要一两分钟。记忆和模型分别保存在名为 db 和 models 的 Docker 卷里（卸载并删除数据时一起删）。
+homepage: https://hindsight.ai/oss/ # hygiene:allow 项目的官方文档地址
+type: compose
+params:
+  - name: bind
+    title: 监听地址
+    type: bind
+    default: 127.0.0.1
+    hint: 要连它的 Hermes 都装在这台主机上时不用改，在下面填 Hermes 的实例名就行。有 Hermes 在另一台主机上时，选这台主机在 WireGuard 或 Tailscale 里的内网地址。不要选 0.0.0.0：里面是两个人的私人记忆，也没有限制试密钥的次数，不能对公网开放。
+  - name: port
+    title: 端口
+    type: port
+    default: "8888"
+  - name: hermes
+    title: 要连接的 Hermes 实例名
+    type: string
+    optional: true
+    pattern: "[a-z0-9][a-z0-9-]{0,30}"
+    hint: 可选。Hermes Agent (Docker) 装在同一台主机上时，填它在“已安装”里的实例名，Hindsight 会加入它的容器网络，Hermes 就能直接用容器名连过来，不用开放端口。这个实例要已经装好，不然启动会失败。
+  - name: hermes2
+    title: 第二个 Hermes 实例名
+    type: string
+    optional: true
+    pattern: "[a-z0-9][a-z0-9-]{0,30}"
+    hint: 可选。另一个人的 Hermes 也在这台主机上时填。两个 Hermes 之间仍然互相连不到。
+  - name: llm
+    title: 整理记忆的模型供应商
+    type: enum
+    options: [openai, deepseek, gemini, anthropic, zai, minimax, openrouter]
+    default: openai
+    hint: 用来把对话整理成一条条记忆，和 Hermes 自己用的模型是分开的，用小模型就够。用中转或别的 OpenAI 兼容接口时选 openai，再填下面的接口地址和模型名。
+  - name: llm_model
+    title: 模型名
+    type: string
+    optional: true
+    pattern: "[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,126}"
+    hint: 可选。不填就用 Hindsight 给这一家选的默认小模型，比如 openai 是 gpt-6-luna，deepseek 是 deepseek-v4-flash。
+  - name: llm_base_url
+    title: 模型接口地址
+    type: string
+    optional: true
+    pattern: "https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?"
+    hint: 可选。只在用中转或别的 OpenAI 兼容接口时填，例如 https://llm.example.com/v1。用官方接口时不填。
+  - name: user
+    title: 第一个人的名字
+    type: string
+    default: me
+    pattern: "[a-z][a-z0-9_]{0,30}"
+    hint: 用小写字母、数字和下划线，字母开头。只用来在数据库里把两个人的记忆分开。装好以后不要改，改了会从空的记忆重新开始（原来的还在，改回来就能用）。
+  - name: user2
+    title: 第二个人的名字
+    type: string
+    default: partner
+    pattern: "[a-z][a-z0-9_]{0,30}"
+    hint: 设了第二个人的密钥才用得上，只有自己用时不用管。要和第一个人的不一样，装好以后同样不要改。
+  - name: webapp
+    title: 管理网页
+    type: enum
+    options: ["off", "on"]
+    default: "off"
+    hint: Hindsight 自带的网页，能翻看、搜索和删除第一个人的记忆，看不到第二个人的。监听地址和接口一样；它不限制试密码的次数，不要对公网开放。
+  - name: webapp_port
+    title: 管理网页端口
+    type: port
+    when: webapp=on
+    default: "9999"
+  - name: llm_key
+    title: 模型的 API Key
+    type: secret
+    env: HINDSIGHT_LLM_KEY
+    hint: 上面选的模型供应商的 API Key。两个人的对话都用它整理，用量算在这一个 Key 上。
+  - name: user_key
+    title: 第一个人的密钥
+    type: secret
+    env: HINDSIGHT_KEY_1
+    hint: 填进第一个人的 Hermes 里，拿到它的人能看到这个人的全部记忆。用一段够长的随机字符；只能用英文字母、数字和符号，不能有逗号、空格和单引号。以后可以换，换了记忆还在，Hermes 里要跟着换。
+  - name: user2_key
+    title: 第二个人的密钥
+    type: secret
+    env: HINDSIGHT_KEY_2
+    optional: true
+    hint: 只有自己用时不设。要和第一个人的不一样，写法的要求相同。不想再让第二个人用时，换成一段新的随机字符就行，他的记忆还留着。
+  - name: db_password
+    title: 数据库密码
+    type: secret
+    env: POSTGRES_PASSWORD
+    hint: 只在 Hindsight 内部用，不用告诉别人。装好以后不要换，换了就连不上数据库。
+  - name: web_password
+    title: 管理网页登录密码
+    type: secret
+    env: HINDSIGHT_WEB_PASSWORD
+    optional: true
+    when: webapp=on
+    hint: 不设就用第一个人的密钥登录。
+compose: |
+  services:
+    api:
+      image: ghcr.io/vectorize-io/hindsight:1.4.1
+      restart: unless-stopped
+      ports:
+        - "{{ .bind }}:{{ .port }}:8888"
+        {{- if eq .webapp "on" }}
+        - "{{ .bind }}:{{ .webapp_port }}:9999"
+        {{- end }}
+      # 附加组件只认“名字:密钥,名字:密钥”这一种写法：先检查，再拼好交给它。
+      # 密钥里有冒号、引号、$ 都没关系；有逗号会被拆成两段，有空格或中文的永远对不上，两个人写成同一个名字会共用一份记忆，
+      # 这几种都不启动，原因写在日志里。
+      command:
+        - sh
+        - -c
+        - |
+          no() { echo "hostower: $$1" >&2; exit 1; }
+          for k in "$$KEY_1" "$$KEY_2"; do
+            case "$$k" in *,*) no '密钥里不能有逗号，请换一把' ;; esac
+            [ -z "$$(printf %s "$$k" | LC_ALL=C tr -d '!-~')" ] || no '密钥只能用英文字母、数字和符号，不能有空格，请换一把'
+          done
+          users="{{ .user }}:$$KEY_1"
+          if [ -n "$$KEY_2" ]; then
+            [ '{{ .user }}' != '{{ .user2 }}' ] || no '两个人的名字不能一样，一样就会共用一份记忆'
+            [ "$$KEY_1" != "$$KEY_2" ] || no '两个人的密钥不能一样'
+            users="$$users,{{ .user2 }}:$$KEY_2"
+          fi
+          export HINDSIGHT_API_TENANT_USERS="$$users"
+          unset KEY_1 KEY_2 users k
+          echo 'hostower: 下面如果有 pg0 数据可能丢失的警告，不用管：那个目录在这里只放下载的模型，记忆在单独的数据库里'
+          exec /app/start-all.sh
+      environment:
+        KEY_1: ${HINDSIGHT_KEY_1}
+        KEY_2: ${HINDSIGHT_KEY_2:-}
+        # 密码不写进连接地址：里面有 @、/、# 这类符号时地址会被拆错。
+        HINDSIGHT_API_DATABASE_URL: postgresql://hindsight@db:5432/hindsight
+        PGPASSWORD: ${POSTGRES_PASSWORD}
+        HINDSIGHT_API_LLM_PROVIDER: {{ .llm }}
+        HINDSIGHT_API_LLM_API_KEY: ${HINDSIGHT_LLM_KEY}
+        {{- if .llm_model }}
+        HINDSIGHT_API_LLM_MODEL: "{{ .llm_model }}"
+        {{- end }}
+        {{- if .llm_base_url }}
+        HINDSIGHT_API_LLM_BASE_URL: "{{ .llm_base_url }}"
+        {{- end }}
+        # 一人一把密钥，每个人的记忆在数据库里是单独的一份。组件的内容在文件末尾的 configs 里。
+        HINDSIGHT_API_TENANT_EXTENSION: hindsight_ext_static_keys_tenant:StaticKeysTenantExtension
+        PYTHONPATH: /opt/hindsight-ext
+        # 默认的向量模型只懂英文。这两个小模型懂中文，在 CPU 上算；第一次启动时下载，存在 models 卷里。
+        # 以后换向量模型要先用 hindsight-admin reembed 重算已有的记忆，不能直接改这里。
+        HINDSIGHT_API_EMBEDDINGS_PROVIDER: onnx
+        HINDSIGHT_API_EMBEDDINGS_ONNX_MODEL_ID: hindsight-ai/hs-embed-1
+        HINDSIGHT_API_EMBEDDINGS_ONNX_QUERY_PREFIX: ""
+        HINDSIGHT_API_EMBEDDINGS_ONNX_PASSAGE_PREFIX: ""
+        HINDSIGHT_API_RERANKER_PROVIDER: onnx
+        HINDSIGHT_API_RERANKER_ONNX_MODEL_ID: hindsight-ai/hs-rerank-1
+        # 只细排前 40 条、每条最多看 128 个 token：准头不降，记忆多、写得长时也查得快。
+        HINDSIGHT_API_RERANKER_MAX_CANDIDATES: "40"
+        HINDSIGHT_API_RERANKER_MAX_TOKENS_PER_CANDIDATE: "128"
+        HF_HOME: /home/hindsight/.pg0/models
+        # 模型下载慢时最多等 30 分钟（默认 5 分钟，到点会停掉重来）。
+        HINDSIGHT_API_MODEL_INIT_TIMEOUT: "1800"
+        # 不设的话，查过长的记忆以后内存会一直涨。
+        MALLOC_ARENA_MAX: "2"
+        # 文档知识库用不上；开着时一用到就会另外加载一个 1.5 GB 的模型。
+        HINDSIGHT_API_ENABLE_KB: "false"
+        # 重建容器以后接着处理没整理完的记忆，要有固定的名字（默认用容器编号，每次都变）。
+        HINDSIGHT_API_WORKER_ID: hindsight
+        {{- if eq .webapp "on" }}
+        # 网页用谁的密钥，就只看得到谁的记忆；登录密码没单独设时用第一个人的密钥。
+        HINDSIGHT_ENABLE_CP: "true"
+        HINDSIGHT_CP_DATAPLANE_API_KEY: ${HINDSIGHT_KEY_1}
+        HINDSIGHT_CP_ACCESS_KEY: ${HINDSIGHT_WEB_PASSWORD:-${HINDSIGHT_KEY_1}} # hygiene:allow
+        {{- else }}
+        HINDSIGHT_ENABLE_CP: "false"
+        {{- end }}
+      volumes:
+        # 这个目录在镜像里就属于普通用户，新建的数据卷会带上同样的属主，不用以 root 启动。
+        # 它原本给内置的数据库用，这里用的是单独的数据库，只借来放下载的模型。
+        - models:/home/hindsight/.pg0
+      configs:
+        - source: ext_init
+          target: /opt/hindsight-ext/hindsight_ext_static_keys_tenant/__init__.py
+        - source: ext_main
+          target: /opt/hindsight-ext/hindsight_ext_static_keys_tenant/extension.py
+      {{- if or .hermes .hermes2 }}
+      networks: [default{{ if .hermes }}, hermes{{ end }}{{ if and .hermes2 (ne .hermes2 .hermes) }}, hermes2{{ end }}]
+      {{- end }}
+      depends_on:
+        db:
+          condition: service_healthy
+      healthcheck:
+        test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8888/health', timeout=4)"]
+        interval: 15s
+        timeout: 5s
+        start_period: 1800s
+        retries: 3
+      # 停的时候等手上的整理做完。
+      stop_grace_period: 75s
+      mem_limit: 2g
+      cap_drop: [ALL]
+      security_opt: ["no-new-privileges:true"]
+    db:
+      image: pgvector/pgvector:1.0.0-pg18
+      restart: unless-stopped
+      user: postgres
+      environment:
+        POSTGRES_USER: hindsight
+        POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+        POSTGRES_DB: hindsight
+      volumes:
+        - db:/var/lib/postgresql
+      shm_size: 256m
+      healthcheck:
+        test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U hindsight -d hindsight"]
+        interval: 5s
+        timeout: 5s
+        retries: 60
+      cap_drop: [ALL]
+      security_opt: ["no-new-privileges:true"]
+  volumes:
+    db: {}
+    models: {}
+  {{- if or .hermes .hermes2 }}
+  networks:
+    {{- if .hermes }}
+    hermes:
+      name: {{ .hermes }}_default
+      external: true
+    {{- end }}
+    {{- if and .hermes2 (ne .hermes2 .hermes) }}
+    hermes2:
+      name: {{ .hermes2 }}_default
+      external: true
+    {{- end }}
+  {{- end }}
+  configs:
+    # 按密钥分开每个人的记忆，靠的是 Hindsight 官方的附加组件 static-keys-tenant。它不在官方镜像里，官方的做法是自己构建镜像；
+    # 这里把它的两个文件原样放进容器。只有两处写法不同：compose 会把 $ 当成变量，所以写成 $$；有四行的末尾加了仓库检查用的注释。
+    # 来源：https://github.com/hindsightai/hindsight 的 v1.4.1，hindsight-extensions/static-keys-tenant，作者 Rafael Kallis，MIT 许可：
+    #
+    # MIT License
+    #
+    # Copyright (c) 2025 Vectorize AI, Inc.
+    #
+    # Permission is hereby granted, free of charge, to any person obtaining a copy
+    # of this software and associated documentation files (the "Software"), to deal
+    # in the Software without restriction, including without limitation the rights
+    # to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    # copies of the Software, and to permit persons to whom the Software is
+    # furnished to do so, subject to the following conditions:
+    #
+    # The above copyright notice and this permission notice shall be included in all
+    # copies or substantial portions of the Software.
+    #
+    # THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    # IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    # FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    # AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    # LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+    # SOFTWARE.
+    ext_init:
+      content: |
+          """Static-keys tenant extension for the Hindsight API server.
+
+          Configure the server to load it with::
+
+              HINDSIGHT_API_TENANT_EXTENSION=hindsight_ext_static_keys_tenant:StaticKeysTenantExtension
+          """
+
+          from hindsight_ext_static_keys_tenant.extension import StaticKeysTenantExtension
+
+          __all__ = ["StaticKeysTenantExtension"]
+    ext_main:
+      content: |
+          """Static-keys tenant extension for Hindsight.
+
+          Ships separately from the Hindsight server: build an image on top of Hindsight
+          that copies this package in (see the Dockerfile beside it).
+
+          Bridges ApiKeyTenantExtension (one shared key) and SupabaseTenantExtension
+          (external IdP): a fully self-hosted, single-node multi-user mode where users
+          and their API keys are declared in environment variables. Each user maps to
+          their own PostgreSQL schema ({prefix}_{user_id}), provisioned lazily on first
+          access — memory isolation at the database level, with the worker processing
+          every tenant via list_tenants().
+
+          Features:
+              - In-memory user store from env vars (no users table, no external IdP)
+              - Multiple API keys may map to the same user (same isolated schema)
+              - Per-user schema isolation with lazy provisioning + caching
+              - Constant-time key comparison (hmac.compare_digest)
+              - Works for HTTP and MCP auth
+              - Usage-metering: sets RequestContext.tenant_id / api_key_id after auth
+              - Fail-fast on misconfiguration
+
+          Configuration via environment variables:
+              HINDSIGHT_API_TENANT_EXTENSION=hindsight_ext_static_keys_tenant:StaticKeysTenantExtension
+              HINDSIGHT_API_TENANT_USERS=user1:key1,user1:key2,user2:key3   # required, comma-separated user:key pairs
+              HINDSIGHT_API_TENANT_SCHEMA_PREFIX=user            # optional, default: "user" (creates user_<user_id> schemas)
+              # Note: HINDSIGHT_API_TENANT_MCP_AUTH_DISABLED is rejected at startup — MCP
+              # clients always authenticate with a user's key (no isolation bypass).
+
+          Usage:
+              Clients pass their API key in the Authorization header:
+
+              curl -H "Authorization: Bearer <api_key>" \\
+                  http://localhost:8888/v1/default/banks
+
+          Author: Rafael Kallis
+          License: MIT
+          """
+
+          from __future__ import annotations
+
+          import asyncio
+          import hashlib
+          import hmac
+          import logging
+          import re
+          from dataclasses import dataclass
+
+          from hindsight_api.extensions.tenant import AuthenticationError, Tenant, TenantContext, TenantExtension
+          from hindsight_api.models import RequestContext
+
+          logger = logging.getLogger(__name__)
+
+          __all__ = ["StaticKeysTenantExtension"]
+
+          # Schema prefix must be a valid Postgres identifier component (letters, digits, underscores)
+          _SCHEMA_PREFIX_RE = re.compile(r"^[a-zA-Z_][a-zA-Z0-9_]*$$")
+
+          # User IDs appear in schema names, so they must be safe as a Postgres identifier
+          # component: start with a letter/underscore, then letters/digits/underscore/dash.
+          # Dashes are normalized to underscores and the whole id is lowercased before
+          # building the schema name (Postgres folds unquoted identifiers to lowercase).
+          _USER_ID_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_-]*$$")
+
+          # PostgreSQL truncates identifiers to NAMEDATALEN (63) bytes. An operator can
+          # configure two distinct user ids that differ only past that boundary; both
+          # would land on the same truncated schema and silently share memories. Reject
+          # at init rather than discovering the collision at runtime.
+          _MAX_SCHEMA_LENGTH = 63
+
+
+          def _derive_key_id(api_key: str) -> str:
+              """Derive a stable, non-secret identifier for an API key.
+
+              ``RequestContext.api_key_id`` is documented as identifying *the key* (and
+              multiple keys per user is a selling point of this extension), but metering
+              must never log or store the key itself. A truncated sha256 digest is
+              deterministic, short, and safe to paste into an issue or a chat — it is
+              also the name used to refer to a key in configuration error messages.
+              """
+              return hashlib.sha256(api_key.encode("utf-8", "surrogateescape")).hexdigest()[:16]
+
+
+          @dataclass(frozen=True)
+          class _KeyEntry:
+              """A configured API key's mapping: the owning user and its isolated schema."""
+
+              user_id: str
+              schema_name: str
+              key_id: str
+              # The key pre-encoded for compare_digest (utf-8/surrogateescape): computed
+              # once at init so authenticate() never re-encodes every configured key on
+              # every request.
+              key_bytes: bytes
+
+
+          def _encode_key(api_key: str) -> bytes:
+              """Encode a configured key the same way bearer-token bytes are recovered.
+
+              Header values arrive latin-1-decoded and are re-encoded with
+              "surrogateescape" (see authenticate), so the same codec here makes the two
+              sides byte-comparable.
+              """
+              return api_key.encode("utf-8", "surrogateescape")
+
+
+          class StaticKeysTenantExtension(TenantExtension):
+              """
+              TenantExtension mapping env-configured static API keys to per-user schemas.
+
+              Each entry in ``HINDSIGHT_API_TENANT_USERS`` is a ``user_id:api_key`` pair.
+              Multiple keys may map to the same user. Authenticated requests are mapped to
+              schema ``{prefix}_{user_id}`` (user ids are lowercased, dashes normalized to
+              underscores), provisioned lazily on first access.
+
+              Example:
+                  HINDSIGHT_API_TENANT_USERS=rafael:key-a,sophie:key-b
+                  HINDSIGHT_API_TENANT_SCHEMA_PREFIX=user
+
+                  User "rafael" with key "key-a" gets schema "user_rafael";
+                  user "sophie" with key "key-b" gets schema "user_sophie".
+              """
+
+              def __init__(self, config: dict[str, str]) -> None:
+                  """
+                  Initialize with configuration from environment variables.
+
+                  Config keys are derived from HINDSIGHT_API_TENANT_* env vars:
+                  - HINDSIGHT_API_TENANT_USERS -> config["users"] (required)
+                  - HINDSIGHT_API_TENANT_SCHEMA_PREFIX -> config["schema_prefix"] (optional, default "user")
+                  - HINDSIGHT_API_TENANT_MCP_AUTH_DISABLED -> config["mcp_auth_disabled"] (optional)
+
+                  Args:
+                      config: Dictionary of configuration values from environment.
+
+                  Raises:
+                      ValueError: If required configuration is missing or invalid.
+                  """
+                  super().__init__(config)
+
+                  users_raw = config.get("users", "")
+                  self.schema_prefix = config.get("schema_prefix", "user")
+
+                  if not users_raw.strip():
+                      raise ValueError(
+                          "HINDSIGHT_API_TENANT_USERS is required when using StaticKeysTenantExtension. "
+                          'Format: "user1:key1,user2:key2"'
+                      )
+
+                  if not _SCHEMA_PREFIX_RE.match(self.schema_prefix):
+                      raise ValueError(
+                          f"Invalid schema_prefix '{self.schema_prefix}'. "
+                          "Must be a valid Postgres identifier (letters, digits, underscores, starting with a letter or underscore)."
+                      )
+
+                  # Parse users into an API-key -> _KeyEntry map. Multiple keys may map
+                  # to the same user. Also keep a per-user map so list_tenants() can
+                  # return every configured tenant, even before any authentication has
+                  # happened.
+                  self._key_to_user: dict[str, _KeyEntry] = {}
+                  self._users: dict[str, str] = {}  # user_id -> schema_name
+
+                  for index, entry in enumerate(users_raw.split(",")):
+                      entry = entry.strip()
+                      if not entry:
+                          continue
+                      # Error messages below must never quote `entry` or `api_key`: an
+                      # operator who misconfigures HINDSIGHT_API_TENANT_USERS pastes the
+                      # startup error into an issue or a chat, and would disclose the
+                      # key. Report the entry's index (and the user id, once it is known
+                      # and validated) instead — the key is named by its sha256-derived
+                      # key_id, see _derive_key_id.
+                      if ":" not in entry:
+                          raise ValueError(
+                              f'Invalid HINDSIGHT_API_TENANT_USERS entry at index {index}. Expected format "user_id:api_key".'
+                          )
+                      user_id, api_key = entry.split(":", 1)  # hygiene:allow
+                      user_id = user_id.strip()
+                      api_key = api_key.strip()  # hygiene:allow
+                      if not user_id or not api_key:
+                          raise ValueError(
+                              f"Invalid HINDSIGHT_API_TENANT_USERS entry at index {index}: "
+                              + ("user_id" if not user_id else "api_key")
+                              + " must be non-empty."
+                          )
+                      if not _USER_ID_RE.match(user_id):
+                          raise ValueError(
+                              f"Invalid user_id '{user_id}' in HINDSIGHT_API_TENANT_USERS. "
+                              "Must start with a letter or underscore, then letters, digits, underscores or dashes."
+                          )
+
+                      # Normalize the user id to lowercase. PostgreSQL folds unquoted
+                      # identifiers to lowercase at query time (the runtime's fq_table()
+                      # does not quote the schema, while the migration path creates it
+                      # quoted), so a mixed-case id like "Rafael" and its lowercase twin
+                      # "rafael" would collapse to the same schema at runtime — either
+                      # breaking every query or, worse, silently sharing one schema
+                      # between two users. Lowercasing makes case variants the same
+                      # canonical user (consistent with Postgres folding), so they merge
+                      # onto one schema rather than drifting apart.
+                      user_id = user_id.lower()
+
+                      # Each schema must be a unique isolation boundary. Two distinct
+                      # users whose ids differ in non-case ways yet normalize to the same
+                      # schema (e.g. "jane-doe" and "jane_doe"), or that collide past the
+                      # 63-byte identifier limit, would silently read and write each
+                      # other's memories — reject loudly instead of breaking the
+                      # extension's isolation guarantee.
+                      safe_user_id = user_id.replace("-", "_")
+                      schema_name = f"{self.schema_prefix}_{safe_user_id}"
+                      if len(schema_name) > _MAX_SCHEMA_LENGTH:
+                          raise ValueError(
+                              f"Schema name '{schema_name}' for user_id '{user_id}' exceeds the PostgreSQL "
+                              f"identifier limit of {_MAX_SCHEMA_LENGTH} characters."
+                          )
+                      existing = self._users.get(user_id)
+                      if existing is not None and existing != schema_name:
+                          raise ValueError(
+                              f"Schema name collision for user_id '{user_id}': "
+                              f"'{existing}' vs '{schema_name}'. User ids must map to distinct schemas."
+                          )
+                      claimed_by = next((uid for uid, s in self._users.items() if uid != user_id and s == schema_name), None)
+                      if claimed_by is not None:
+                          raise ValueError(
+                              f"Schema name '{schema_name}' for user_id '{user_id}' is already claimed by "
+                              f"user_id '{claimed_by}'. Two distinct users cannot share one schema."
+                          )
+                      if api_key in self._key_to_user:
+                          raise ValueError(
+                              f"Duplicate API key (key_id '{_derive_key_id(api_key)}') in HINDSIGHT_API_TENANT_USERS "
+                              f"is configured for both user_id '{self._key_to_user[api_key].user_id}' "
+                              f"and user_id '{user_id}'. Each key must be unique."
+                          )
+
+                      self._key_to_user[api_key] = _KeyEntry(
+                          user_id=user_id, schema_name=schema_name, key_id=_derive_key_id(api_key), key_bytes=_encode_key(api_key)
+                      )
+                      self._users[user_id] = schema_name
+
+                  # Track initialized schemas to avoid redundant migrations. Two
+                  # concurrent first requests for the same user would both see the
+                  # schema missing and both run migrations without the per-schema lock
+                  # below serializing them.
+                  self._initialized_schemas: set[str] = set()
+                  self._schema_locks: dict[str, asyncio.Lock] = {}
+
+                  # HINDSIGHT_API_TENANT_MCP_AUTH_DISABLED is deliberately unsupported.
+                  # On ApiKeyTenantExtension (one shared key) the flag downgrades a shared
+                  # secret to none — a local convenience. Here it would hand any
+                  # unauthenticated MCP client the base schema in a deployment whose
+                  # entire purpose is per-user isolation, so refuse at startup rather
+                  # than ship that footgun (review round 2: refuse-at-init over parity).
+                  if config.get("mcp_auth_disabled", "").lower() in ("true", "1", "yes"):
+                      raise ValueError(
+                          "HINDSIGHT_API_TENANT_MCP_AUTH_DISABLED is not supported by StaticKeysTenantExtension: "
+                          "it would let unauthenticated MCP clients into the base schema of a multi-user "
+                          "deployment. Remove the variable; MCP clients authenticate with a user's API key."
+                      )
+
+              # ------------------------------------------------------------------
+              # Authentication
+              # ------------------------------------------------------------------
+
+              async def authenticate(self, context: RequestContext) -> TenantContext:
+                  """
+                  Validate the API key and return tenant context.
+
+                  Args:
+                      context: Request context containing the API key (the Authorization header).
+
+                  Returns:
+                      TenantContext with schema_name set to ``{prefix}_{user_id}``.
+
+                  Raises:
+                      AuthenticationError: If the key is missing or unknown.
+                  """
+                  key = context.api_key
+                  if not key:
+                      raise AuthenticationError("Missing Authorization header. Expected: Bearer <api_key>")
+
+                  # Compare with hmac.compare_digest over every configured key — never an
+                  # exact-equality fast path, which would let unknown keys skip the
+                  # constant-time loop entirely and leak key size/shape via timing. The
+                  # number of comparisons still depends on the matching key's position
+                  # (we stop at the first match); that reveals nothing to an attacker
+                  # holding only invalid keys, and an attacker holding a valid key
+                  # already knows where it sits in the list. Configured keys are
+                  # pre-encoded to bytes at init (_KeyEntry.key_bytes), so each request
+                  # only encodes the incoming key. Header values arrive latin-1-decoded,
+                  # so encode with "surrogateescape" so any byte sequence round-trips
+                  # losslessly instead of raising TypeError (a 500, not a 401) for
+                  # non-ASCII bearer tokens.
+                  key_bytes = key.encode("utf-8", "surrogateescape")
+                  match: _KeyEntry | None = None
+                  for entry in self._key_to_user.values():
+                      if hmac.compare_digest(key_bytes, entry.key_bytes):
+                          match = entry
+                          break
+
+                  if match is None:
+                      raise AuthenticationError("Invalid API key")
+
+                  user_id, schema_name = match.user_id, match.schema_name
+
+                  # Initialize schema on first access. The per-schema lock serializes
+                  # concurrent first requests (two requests racing here would otherwise
+                  # both call run_migration for the same schema); inside the lock the
+                  # check runs again so the loser of the lock skips a redundant migration.
+                  if schema_name not in self._initialized_schemas:
+                      async with self._schema_lock(schema_name):
+                          if schema_name not in self._initialized_schemas:
+                              await self._initialize_schema(schema_name)
+
+                  # Usage metering: the HTTP/MCP layers read these fields back after auth
+                  # to attribute operations to a tenant / API key. api_key_id identifies
+                  # *the key* (see RequestContext), not the user — with multiple keys per
+                  # user it must distinguish which key authenticated. It is the derived,
+                  # non-secret key_id, never the key itself.
+                  context.tenant_id = user_id
+                  context.api_key_id = match.key_id
+
+                  return TenantContext(schema_name=schema_name)
+
+              async def authenticate_mcp(self, context: RequestContext) -> TenantContext:
+                  """Authenticate MCP requests — same isolation as HTTP, no bypass."""
+                  return await self.authenticate(context)
+
+              # ------------------------------------------------------------------
+              # Schema management
+              # ------------------------------------------------------------------
+
+              def _schema_lock(self, schema_name: str) -> asyncio.Lock:
+                  """Return (creating if needed) the init lock for one tenant schema."""
+                  lock = self._schema_locks.get(schema_name)
+                  if lock is None:
+                      lock = asyncio.Lock()
+                      self._schema_locks[schema_name] = lock
+                  return lock
+
+              async def _initialize_schema(self, schema_name: str) -> None:
+                  """Run migrations for a new tenant schema and cache the result."""
+                  logger.info("Initializing schema: %s", schema_name)  # hygiene:allow
+                  try:
+                      await self.context.run_migration(schema_name)
+                      self._initialized_schemas.add(schema_name)
+                      logger.info("Schema ready: %s", schema_name)  # hygiene:allow
+                  except Exception as e:
+                      logger.error("Schema initialization failed for %s: %s", schema_name, e)
+                      raise AuthenticationError(f"Failed to initialize tenant: {e!s}")
+
+              # ------------------------------------------------------------------
+              # Worker discovery
+              # ------------------------------------------------------------------
+
+              async def list_tenants(self) -> list[Tenant]:
+                  """Return all configured tenants for worker processing."""
+                  return [Tenant(schema=schema, tenant_id=user_id) for user_id, schema in self._users.items()]
+guide:
+  open:
+    - title: 管理网页
+      port: "{{ .webapp_port }}"
+      bind: "{{ .bind }}"
+      panel: true
+      if: '{{ eq .webapp "on" }}'
+  account: 没有账号：每个人的 Hermes 用自己的那把密钥连，密钥是安装时选的应用密钥。
+  steps:
+    - >-
+      第一次启动要下载约 380 MB 的模型，一般一两分钟，网络慢时最多等 30 分钟。运行 `docker ps --filter name={{ .instance }}-api`，状态里写着 healthy 就是好了；一直在重启时，运行 `docker logs --tail 20 {{ .instance }}-api` 看原因。
+    - >-
+      {{ if or .hermes .hermes2 }}在这台主机上、填过实例名的 Hermes，要填的地址是 `http://{{ .instance }}-api:8888`。{{ end }}
+    - >-
+      {{ if and (ne .bind "127.0.0.1") (ne .bind "0.0.0.0") }}在另一台主机上的 Hermes，要填的地址是 `http://{{ .bind }}:{{ .port }}`，那台主机要能经 WireGuard 或 Tailscale 连到这里。{{ end }}
+    - >-
+      {{ if and (eq .bind "127.0.0.1") (not .hermes) (not .hermes2) }}现在还没有 Hermes 能连过来，先在“修改设置”里选一种：Hermes 装在这台主机上，填它的实例名；在另一台主机上，把监听地址换成这台主机在 WireGuard 或 Tailscale 里的内网地址。提交后再打开这份指南，会写明要填的地址。{{ end }}
+    - >-
+      给 Hermes 装上插件：在它那台主机的终端里运行 `docker exec {{ if .hermes }}{{ .hermes }}{{ else }}hermes{{ end }} hermes plugins install hindsight --yes-deps --enable`，要几分钟，会从 GitHub 和 PyPI 下载。`docker exec` 后面的是 Hermes 的实例名，不一样时换成你的，下面的命令也一样。
+    - >-
+      再填地址和密钥：运行 `docker exec -it -u hermes {{ if .hermes }}{{ .hermes }}{{ else }}hermes{{ end }} python3 -c 'import getpass,json,os;u=input("URL: ").strip();k=getpass.getpass("Key: ").strip();os.umask(63);d=os.environ["HERMES_HOME"]+"/hindsight";os.makedirs(d,exist_ok=True);json.dump({"mode":"local_external","api_url":u,"api_key":k,"bank_id":"hermes","bank_id_template":"hermes-{profile}","recall_sync":True,"recall_min_scores":{"semantic":0.42},"recall_max_tokens":1000},open(d+"/config.json","w"),indent=1)'`，URL 填上面的地址，Key 填这个人的密钥。输入密钥时屏幕上不显示，也不会留在命令历史里。
+    - >-
+      确认接上了：运行 `docker exec {{ if .hermes }}{{ .hermes }}{{ else }}hermes{{ end }} hermes memory status`，看到 Provider 是 hindsight、Status 是 available。再告诉它一件事，过一两分钟新开一个对话问它，答得上来就好了。不用重启 Hermes。
+    - >-
+      有第二个人时，他的 Hermes 照样做这三步，只是填第二个人的密钥。两边互相查不到。
+    - >-
+      一个 Hermes 里有几个智能体时，每个都要装插件，再把配置复制过去，各记各的：先运行 `docker exec {{ if .hermes }}{{ .hermes }}{{ else }}hermes{{ end }} hermes -p 智能体名字 plugins install hindsight --yes-deps --enable`，再运行 `docker exec -u hermes {{ if .hermes }}{{ .hermes }}{{ else }}hermes{{ end }} sh -c 'cd /opt/data && mkdir -p profiles/智能体名字/hindsight && cp hindsight/config.json profiles/智能体名字/hindsight/'`。
+    - >-
+      每次说话前，Hermes 会查出有关的记忆放进对话，最多约 1000 个 token。想少放一些，把数字改小，新的对话开始生效：`docker exec -u hermes {{ if .hermes }}{{ .hermes }}{{ else }}hermes{{ end }} sed -i 's/"recall_max_tokens": [0-9]*/"recall_max_tokens": 500/' /opt/data/hindsight/config.json`。
+    - >-
+      不想再用：运行 `docker exec {{ if .hermes }}{{ .hermes }}{{ else }}hermes{{ end }} hermes memory off`，Hermes 就只用自带的记忆，这边存的不会删。想再用时运行 `docker exec {{ if .hermes }}{{ .hermes }}{{ else }}hermes{{ end }} hermes config set memory.provider hindsight`。
+    - >-
+      {{ if eq .webapp "on" }}管理网页的登录密码是安装时选的那个，没单独设时就是第一个人的密钥。里面只有第一个人（{{ .user }}）的记忆。{{ end }}
+    - >-
+      {{ if and (eq .webapp "on") (eq .bind "127.0.0.1") }}管理网页现在只能在这台主机上打开。不要为了打开它把监听地址改成 0.0.0.0：在自己电脑上运行 `ssh -L {{ .webapp_port }}:127.0.0.1:{{ .webapp_port }} 用户@主机地址`，再打开 `http://localhost:{{ .webapp_port }}`。{{ end }}
+    - >-
+      记忆都存在这台主机的数据卷 `{{ .instance }}_db` 里。两个人用各自的密钥互相看不到，但是能管理这台主机的人（有 root 或 Docker 权限）看得到所有人的记忆，给别人用之前要告诉他。
+    - >-
+      {{ if or .hermes .hermes2 }}以后要卸载填过实例名的 Hermes，或者把 Hindsight 迁移到另一台主机，先在“修改设置”里清空 Hermes 实例名：它用着那个 Hermes 的容器网络，网络不在了会启动失败。{{ end }}
+    - >-
+      设定时备份时，`{{ .instance }}_db` 一定要选；`{{ .instance }}_models` 只是下载来的模型，可以不选，丢了会重新下载。
+notes: 装好后按“上手指南”把每个人的 Hermes 接上。第一次启动要下载约 380 MB 的模型，等一两分钟再用。

@@ -1,6 +1,7 @@
 package apps
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -336,8 +337,8 @@ func TestRenderContainerNames(t *testing.T) {
 
 // 上手指南：每个内置应用都要有；“读取初始账号”的命令交给真正的判级引擎，必须是只读的 L0。
 func TestGuides(t *testing.T) {
-	// 没有网页的容器应用：数据库和代理，用连接地址，不用访问入口。
-	noPage := map[string]bool{"postgres": true, "mariadb": true, "redis": true, "socks5-proxy": true}
+	// 没有网页的容器应用：数据库和代理，用连接地址，不用访问入口。Hindsight 的管理网页默认不开，开了才有入口（见 TestHindsightParams）。
+	noPage := map[string]bool{"postgres": true, "mariadb": true, "redis": true, "socks5-proxy": true, "hindsight": true}
 	c := catalog(t)
 	e := risk.New()
 	for _, a := range c.List() {
@@ -737,6 +738,188 @@ func TestLinkGuard(t *testing.T) {
 		}
 		if got := risk.New().Classify(in.Command); got.Level != risk.L1 {
 			t.Errorf("安装应该是 L1，得到 %s：%+v", got.Level, got.Findings)
+		}
+	}
+}
+
+// Hindsight：两个人各用一把密钥；填了 Hermes 的实例名才加入它的容器网络；安装和更新都是 L1。
+func TestHindsightParams(t *testing.T) {
+	a, ok := catalog(t).Get("hindsight")
+	if !ok {
+		t.Fatal("目录里没有 hindsight")
+	}
+	if a.Logo == "" {
+		t.Error("没有图标")
+	}
+	v, err := a.Values(nil)
+	if err != nil || v["bind"] != BindLocal || v["webapp"] != "off" || v["hermes"] != "" {
+		t.Fatalf("默认值不对：%v %v", v, err)
+	}
+	s, err := a.render(v, "hindsight")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range []string{`"127.0.0.1:8888:8888"`, `users="me:$$KEY_1"`, `users="$$users,partner:$$KEY_2"`, "KEY_2: ${HINDSIGHT_KEY_2:-}", `HINDSIGHT_ENABLE_CP: "false"`, "- db:/var/lib/postgresql"} {
+		if !strings.Contains(s, w) {
+			t.Errorf("缺少 %q", w)
+		}
+	}
+	// 可选的几项没填就不该出现：空的网络加不进去，管理网页没开时不该占端口。
+	for _, w := range []string{"cap_add", "privileged", "external: true", "networks:", ":9999", "HINDSIGHT_CP_", "HINDSIGHT_API_LLM_MODEL:", "HINDSIGHT_API_LLM_BASE_URL:"} {
+		if strings.Contains(s, w) {
+			t.Errorf("不该有 %q", w)
+		}
+	}
+	var doc struct {
+		Services map[string]struct {
+			Ports       []string
+			CapDrop     []string `yaml:"cap_drop"`
+			SecurityOpt []string `yaml:"security_opt"`
+			Networks    []string
+		}
+		Networks map[string]struct {
+			Name     string
+			External bool
+		}
+		Configs map[string]struct{ Content string }
+	}
+	if err := yaml.Unmarshal([]byte(s), &doc); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"api", "db"} {
+		c := doc.Services[name]
+		if len(c.CapDrop) != 1 || c.CapDrop[0] != "ALL" || len(c.SecurityOpt) != 1 {
+			t.Errorf("%s 要去掉全部内核能力、不许再提权：%+v", name, c)
+		}
+	}
+	if len(doc.Services["db"].Ports) != 0 {
+		t.Error("数据库不该开放端口")
+	}
+	// 附加组件要和官方 v1.4.1 里的一字不差：除了 compose 要的 $$ 和仓库检查用的行尾注释。
+	for name, want := range map[string]string{
+		"ext_init": "b6e88f829fa3acb70a77e4f469dad52d150c099961252737c7d836834c70a60c",
+		"ext_main": "48a98c3f02ad4356fb1534e1bc1be66c11263b20c7934796a8862ab983f85951",
+	} {
+		text := strings.ReplaceAll(doc.Configs[name].Content, "$$", "$")
+		text = strings.ReplaceAll(text, "  # hygiene:allow\n", "\n")
+		if got := fmt.Sprintf("%x", sha256.Sum256([]byte(text))); got != want {
+			t.Errorf("附加组件 %s 和官方的不一样：%s", name, got)
+		}
+	}
+	// 接口的镜像要写成 x.y.z，才查得到新版本；带 -slim 的是少了模型运行库的另一种镜像，不能当成新版本。
+	found := false
+	for _, img := range a.Images() {
+		if name, tag := splitImage(img); strings.HasSuffix(name, "/hindsight") {
+			found = true
+			if same, _ := NewerTags(tag, []string{"latest", "99", tag + "-slim", "1.99.0-slim", "1.99.0-rc.1", "nightly"}); same != "" {
+				t.Errorf("%s 被当成了新版本", same)
+			}
+			if same, _ := NewerTags(tag, []string{tag, "1.99.0", "1.99.0-slim"}); same != "1.99.0" {
+				t.Errorf("没找到新版本：%q", same)
+			}
+		}
+	}
+	if !found {
+		t.Error("没有 hindsight 的镜像")
+	}
+
+	// 一个、两个、两个填成同一个 Hermes
+	for _, c := range []struct{ h1, h2, networks, names string }{
+		{"hermes", "", "default hermes", "hermes_default"},
+		{"", "hermes-b", "default hermes2", "hermes-b_default"},
+		{"hermes", "hermes-b", "default hermes hermes2", "hermes_default hermes-b_default"},
+		{"hermes", "hermes", "default hermes", "hermes_default"},
+	} {
+		if v, err = a.Values(map[string]string{"hermes": c.h1, "hermes2": c.h2}); err != nil {
+			t.Fatal(err)
+		}
+		if s, err = a.render(v, "hindsight"); err != nil {
+			t.Fatal(err)
+		}
+		doc.Services, doc.Networks = nil, nil
+		if err := yaml.Unmarshal([]byte(s), &doc); err != nil {
+			t.Fatal(err)
+		}
+		var names []string
+		for _, k := range doc.Services["api"].Networks {
+			if n, ok := doc.Networks[k]; ok && n.External {
+				names = append(names, n.Name)
+			}
+		}
+		if got := strings.Join(doc.Services["api"].Networks, " "); got != c.networks || strings.Join(names, " ") != c.names || len(doc.Networks) != len(names) {
+			t.Errorf("Hermes 填 %q 和 %q 时网络不对：%s，%v", c.h1, c.h2, got, doc.Networks)
+		}
+		if len(doc.Services["db"].Networks) != 0 {
+			t.Error("数据库不该加入 Hermes 的网络")
+		}
+	}
+
+	// 选项全开：等级还是 L1，密钥不进命令，指南里的地址跟着参数走。
+	v, err = a.Values(map[string]string{
+		"bind": "10.8.0.2", // hygiene:allow（内网网段的测试地址）
+		"port": "8899", "hermes": "my-hermes", "webapp": "on", "llm": "deepseek", "llm_model": "some/model:x", "llm_base_url": "https://llm.example.com/v1",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	secrets := map[string]string{"llm_key": "hs-llm", "user_key": "hs-one", "user2_key": "hs-two", "db_password": "hs-db", "web_password": "hs-web"}
+	in, err := a.PlanInstall("memory", v, secrets, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := risk.New().Classify(in.Command); got.Level != risk.L1 {
+		t.Errorf("安装应该是 L1，得到 %s：%+v", got.Level, got.Findings)
+	}
+	for _, name := range secrets {
+		if strings.Contains(in.Command, name) {
+			t.Errorf("命令里不该有 %q", name)
+		}
+	}
+	rec := Record{App: a.Name, Type: a.Type, Instance: "memory", Version: a.Version, Params: v, Envs: []string{"HINDSIGHT_LLM_KEY", "HINDSIGHT_KEY_1", "HINDSIGHT_KEY_2", "POSTGRES_PASSWORD"}}
+	if in, err = a.PlanUpdate(rec, ""); err != nil {
+		t.Fatal(err)
+	}
+	if got := risk.New().Classify(in.Command); got.Level != risk.L1 {
+		t.Errorf("更新应该是 L1，得到 %s：%+v", got.Level, got.Findings)
+	}
+	g, err := a.GuideFor(rec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	steps := strings.Join(g.Steps, "\n")
+	for _, w := range []string{"`http://memory-api:8888`", "`http://" + v["bind"] + ":8899`", "`docker exec my-hermes hermes memory status`", "`memory_db`"} {
+		if !strings.Contains(steps, w) {
+			t.Errorf("上手指南里没有 %s：\n%s", w, steps)
+		}
+	}
+	if len(g.Open) != 1 || !g.Open[0].Panel || g.Open[0].Port != "9999" {
+		t.Errorf("开了管理网页，入口应该只有它：%+v", g.Open)
+	}
+	if strings.Contains(steps, "现在还没有 Hermes 能连过来") {
+		t.Error("填了 Hermes，不该再提示没有能连的")
+	}
+	rec.Params = nil
+	if g, err = a.GuideFor(rec); err != nil || !strings.Contains(strings.Join(g.Steps, "\n"), "现在还没有 Hermes 能连过来") {
+		t.Errorf("只在本机监听又没填 Hermes 时，指南要说明先改设置：%v", err)
+	}
+	// 接口不是给浏览器打开的：列成入口的话，页面会提示把监听地址改成 0.0.0.0，和这里的要求相反。
+	if len(g.Open) != 0 {
+		t.Errorf("没开管理网页时不该有入口：%+v", g.Open)
+	}
+
+	for k, bad := range map[string][]string{
+		"user":         {"Me", "a:b", "a,b", "a-b", "1a", "我", "a b"},
+		"user2":        {"a:b", "a,b"},
+		"hermes":       {"My Hermes", "a_default", "../x", "x]\n    privileged: true"},
+		"hermes2":      {"a, b"},
+		"llm":          {"other"},
+		"llm_model":    {"a b", "x\"y", "$HOME"},
+		"llm_base_url": {"ftp://llm.example.com", "https://u:p@llm.example.com", "https://llm.example.com/?k=1", "llm.example.com"},
+	} {
+		for _, x := range bad {
+			if _, err := a.Values(map[string]string{k: x}); err == nil {
+				t.Errorf("%s 填 %q 应该被拒绝", k, x)
+			}
 		}
 	}
 }
