@@ -319,6 +319,7 @@ button.tag:hover, a.tag:hover { color: var(--text); border-color: var(--border-s
 .modal { width: min(520px, 100%); background: var(--raised); border-radius: 12px; border: 1px solid var(--border-strong); box-shadow: var(--shadow); display: flex; flex-direction: column; max-height: 90vh; animation: pop 0.3s var(--ease) both; }
 @keyframes pop { from { opacity: 0; transform: translateY(14px) scale(0.97); } }
 .modal-head { padding: 20px 24px 0; font-size: 16px; font-weight: 640; }
+.ask-say { margin: 0; text-autospace: normal; } /* 句子里会填进主机名、助手名：中文和它们之间留一点空 */
 .modal-body { padding: 14px 24px 4px; overflow: auto; display: flex; flex-direction: column; gap: 16px; }
 .modal-foot { padding: 20px 24px; display: flex; justify-content: flex-end; gap: 10px; }
 .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(600px, 100%); background: var(--raised); box-shadow: var(--shadow); z-index: 51; display: flex; flex-direction: column; -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); animation: slide 0.4s var(--ease) both; }

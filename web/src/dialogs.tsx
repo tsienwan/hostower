@@ -54,7 +54,7 @@ function AskDialog({ ask }: { ask: Ask }) {
         <button className={"btn " + (ask.kind === "confirm" && ask.danger ? "danger-solid" : "primary")} disabled={!canOK} onClick={ok} autoFocus={ask.kind === "confirm"} data-quiet onBlur={(e) => e.currentTarget.removeAttribute("data-quiet")}>{ask.confirmLabel ?? t("确定")}</button>
       </>}>
       {ask.kind === "confirm"
-        ? <div className="row" style={{ gap: 10, alignItems: "flex-start" }}>{ask.danger && <TriangleAlert size={18} style={{ color: "var(--crit)", flex: "none", marginTop: 1 }} />}<p style={{ margin: 0 }}>{ask.message}</p></div>
+        ? <div className="row" style={{ gap: 10, alignItems: "flex-start" }}>{ask.danger && <TriangleAlert size={18} style={{ color: "var(--crit)", flex: "none", marginTop: 1 }} />}<p className="ask-say">{ask.message}</p></div>
         : (
           <form className="field" onSubmit={(e) => { e.preventDefault(); if (canOK) ok(); }}>
             <label htmlFor="ask-text">{ask.message}</label>
