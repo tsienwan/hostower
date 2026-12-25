@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"crypto/rand"
+	_ "embed"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -264,6 +265,9 @@ func botScriptIn(c *agentCard, script string) string {
 	return "docker exec -i -u " + agentContainerUser[c.Kind] + " " + c.Container + " sh -c " + snippet.Quote(script) + " sh " + c.Profile
 }
 
+//go:embed aleph_clone.py
+var alephClone string
+
 // botCommand 渲染新建、修改、删除一个智能体的命令。都可以重复执行：上次做到一半的，再来一次就接着做完。
 // backup 表示修改时也写卡片上的备用模型，不写就留着 Hermes 里现在的；新建总是写。
 func botCommand(op string, c *agentCard, backup bool) (string, error) {
@@ -277,9 +281,12 @@ func botCommand(op string, c *agentCard, backup bool) (string, error) {
 	sh := func(script string, args ...string) string { return botScript(c, script, args...) }
 	fail := func(what string) string { return " || { echo 'hostower: " + what + "'; exit 1; }; " }
 	check := containerUp(c.Container)
+	// 克隆源和配置写入共用一把锁，避免在复制默认助手时并发接入或换钥。
+	check += `exec 9>>"$HOME/.hostower/apps/` + c.Container + `/aleph.lock"; flock -n 9 || { echo 'hostower: 上一个操作还没做完，等它做完再试'; exit 1; }; `
 	p := c.Profile
 	if op == "delete" {
 		return check + "if " + exec + "test ! -d /opt/data/profiles/" + p + "; then echo 'hostower: Hermes 里已经没有这个智能体'; exit 0; fi; " +
+			exec + "test ! -e /opt/data/profiles/" + p + "/.hostower-aleph.json -a ! -e /opt/data/profiles/" + p + "/.hostower-aleph-pending.json" + fail("请先断开这位助手的 Aleph 资源连接") +
 			exec + "hermes profile delete " + p + " --yes </dev/null" + fail("没有删掉") + "echo 'hostower: 已删除'", nil
 	}
 	soul := sh(botSoul, c.soul()) + " || exit 1; "
@@ -293,8 +300,9 @@ func botCommand(op string, c *agentCard, backup bool) (string, error) {
 	if desc == "" {
 		desc = c.Name
 	}
-	cmd := check + "if " + exec + "test ! -d /opt/data/profiles/" + p + "; then out=$(" + exec + "hermes profile create " + p + " --clone-from default --no-alias --description " +
-		snippet.Quote(desc) + ` 2>&1 </dev/null) || { printf '%s\n' "$out" | tail -n 4; echo 'hostower: Hermes 没有建成智能体'; exit 1; }; fi; ` +
+	cmd := check + "if " + exec + "test ! -d /opt/data/profiles/" + p + "; then " +
+		exec + "python3 -I -c " + snippet.Quote(alephClone) + " " + p + " " + snippet.Quote(desc) + " </dev/null" + fail("Hermes 没有建成智能体") +
+		"fi; " +
 		sh(botClean) + fail("改不了智能体的 .env") +
 		exec + "hermes -p " + p + " config unset mcp_servers." + apps.MCPServerName + " >/dev/null 2>&1 </dev/null; " +
 		soul + env

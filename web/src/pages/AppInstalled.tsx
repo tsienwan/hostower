@@ -19,6 +19,7 @@ import { AppPanelDialog, panelEntry, panelLink, panelSite, usePanelSites } from 
 import { SSODialog } from "./SSO";
 import { AppSiteDialog } from "./NetSite";
 import { AppMCPDialog } from "./AppMCP";
+import { AppAlephResources } from "./AppAlephResources";
 import { AppMemoryDialog } from "./AppMemory";
 import { MoreMenu } from "../controls";
 import { askConfirm } from "../dialogs";
@@ -70,6 +71,7 @@ export function Installed({ byName, catalogReady }: { byName: Map<string, AppIte
   const [backing, setBacking] = useState<string | null>(null);
   const [exposing, setExposing] = useState<string | null>(null);
   const [mcping, setMcping] = useState<string | null>(null);
+  const [resourceBot, setResourceBot] = useState<string | null>(null);
   const [sp, setSp] = useSearchParams();
   const names = hosts.map((h) => h.name).join(",");
 
@@ -287,6 +289,7 @@ export function Installed({ byName, catalogReady }: { byName: Map<string, AppIte
                             r.known && app?.sso && { icon: <ShieldCheck />, label: t("统一登录"), title: t("统一登录：登录要求、Passkey、接入的应用"), onClick: () => setSSO({ host: r.host, instance: r.instance }) },
                             r.memory && !r.movedTo && owner && { icon: <Brain />, label: t("记忆"), title: t("记忆：加人，接上各自的 Hermes，看记了多少"), onClick: () => openMemory(r.key) },
                             r.known && app?.mcp && !r.movedTo && owner && { icon: <Plug />, label: t("连接到 Hostower"), title: t("连接到 Hostower：让它通过 MCP 查看主机、提交请求"), onClick: () => setMcping(r.key) },
+                            owner && r.known && r.app === "hermes-docker" && !r.movedTo && { icon: <Search />, label: t("接入 Aleph 资源"), disabled: !fresh, onClick: () => setResourceBot(r.key) },
                             r.known && app?.ai?.login && { icon: <KeyRound />, label: t("订阅登录"), onClick: () => nav(loginLink(r.host, r.app, r.instance)) },
                             r.type === "compose" && r.params?.port && !r.guide?.private && { icon: <Globe />, label: t("用域名访问（反向代理）"), onClick: () => setSiting({ host: r.host, port: Number(r.params!.port) }) },
                             r.known && r.type === "compose" && !r.movedTo && hosts.length > 1 && panelEntry(r) && !r.guide?.private && app?.params?.some((p) => p.type === "bind") && { icon: <Globe />, label: t("用另一台主机的域名公开"), onClick: () => setExposing(r.key) },
@@ -312,6 +315,10 @@ export function Installed({ byName, catalogReady }: { byName: Map<string, AppIte
       {(() => { const m = rows.find((r) => r.key === backing); return m ? <AppBackupDialog host={m.host} instance={m.instance} title={ts(byName.get(m.app)?.title) || m.app} copies={copiesOf(m.host, m.instance)} memory={m.memory} onClose={() => setBacking(null)} /> : null; })()}
       {(() => { const m = rows.find((r) => r.key === migrating); return m ? <AppMigrateDialog host={m.host} instance={m.instance} title={ts(byName.get(m.app)?.title) || m.app} memory={m.memory} bind={m.params?.bind} onClose={() => setMigrating(null)} /> : null; })()}
       {(() => { const m = rows.find((r) => r.key === mcping); return m ? <AppMCPDialog host={m.host} instance={m.instance} app={byName.get(m.app)} onClose={() => setMcping(null)} /> : null; })()}
+      {(() => {
+        const m = rows.find((r) => r.key === resourceBot);
+        return m && owner ? <AppAlephResources host={m.host} instance={m.instance} local={rows.filter((r) => r.host === m.host && r.app === "aleph" && !r.movedTo && r.containers.some((c) => c.state === "running")).map((r) => r.instance)} onClose={() => setResourceBot(null)} /> : null;
+      })()}
       {siting && <AppSiteDialog host={siting.host} port={siting.port} onClose={() => setSiting(null)} />}
       {guided?.guide && <AppGuideDialog host={guided.host} instance={guided.instance} app={byName.get(guided.app)} guide={guided.guide} onMemory={guided.memory && !guided.movedTo && owner ? () => { setGuiding(null); openMemory(guided.key); } : undefined} onClose={() => setGuiding(null)} />}
       {remembering && <AppMemoryDialog key={remembering.key} host={remembering.host} instance={remembering.instance} title={ts(byName.get(remembering.app)?.title) || remembering.app} onClose={closeMemory} />}

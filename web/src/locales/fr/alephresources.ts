@@ -1,0 +1,33 @@
+// Aleph 资源接入。
+const dict: Record<string, string> = {
+  "保存密钥": "Enregistrer la clé",
+  "恢复中断的配置": "Récupérer la configuration interrompue",
+  "会重启整个 Hermes 实例，请等所有助手完成回复。不同用户请分开部署。": "Toute l’instance Hermes redémarrera. Attendez la fin de toutes les réponses. Utilisez une instance par utilisateur.",
+  "检查连接": "Vérifier la connexion",
+  "检查已托管的密钥、授权模式和可用工具，不发起搜索或下载。": "Vérifiez la clé gérée, les droits et les outils sans lancer de recherche ni de téléchargement.",
+  "接入 Aleph 资源": "Connecter les ressources Aleph",
+  "接入或换钥": "Connexion ou changement de clé",
+  "仅搜索": "Recherche seule",
+  "仅在上次接入中断时，恢复之前的托管配置。": "Restaurez les paramètres précédents uniquement si la configuration a été interrompue.",
+  "可直接提交下载": "Téléchargement direct",
+  "默认助手": "Assistant par défaut",
+  "确认后保存": "Sur confirmation",
+  "填写 HTTPS 地址": "Saisir une adresse HTTPS",
+  "同机 · {name}": "Même hôte · {name}",
+  "我已在 Aleph 撤销这位助手的授权。这里仅移除托管配置，应用密钥请另行删除。": "J’ai révoqué cet accès dans Aleph. Seule la configuration gérée sera supprimée. Supprimez la clé d’application séparément.",
+  "与 Aleph 授权一致的权限": "Droits accordés dans Aleph",
+  "预览只判级。批准后会从助手所在容器核对连接。": "L’aperçu évalue le risque. La connexion est vérifiée depuis le conteneur après approbation.",
+  "在 Aleph 的资源搜索设置里，为这位助手单独授权。密钥将存为应用密钥，审批时只显示引用。": "Créez un accès individuel dans les réglages de recherche d’Aleph. La clé est stockée comme clé d’application. Seule sa référence figure dans la demande.",
+  "在 Aleph 确认后下载": "Valider dans Aleph",
+  "粘贴新密钥": "Coller une nouvelle clé",
+  "只列出匹配的资源": "Afficher les résultats",
+  "助手": "Assistant",
+  "自动保存": "Enregistrement automatique",
+  "Aleph 地址": "Adresse d’Aleph",
+  "Aleph 资源授权密钥": "Clé d’accès aux ressources Aleph",
+  "只重载这位助手。它正在回复时，请稍后重试。": "Seul cet assistant sera rechargé. S’il répond à un message, réessayez plus tard.",
+  "请通过 HTTPS 或本机回环地址打开面板": "Ouvrez le panneau via HTTPS ou sur localhost",
+  "试连验证的是助手配置，无法确认常驻会话使用的授权。接入后请新开会话试搜。": "Le test vérifie la configuration de l’assistant. Il ne peut pas identifier l’autorisation utilisée par une session active. Après connexion, essayez une recherche dans une nouvelle conversation.",
+};
+
+export default dict;

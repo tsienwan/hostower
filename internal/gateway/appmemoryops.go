@@ -297,7 +297,7 @@ func hermesTitle(host, inst string) string { return inst + " · " + host }
 func (p *memoryPlan) reachable(l apps.MemoryLink) error {
 	// 另一份名单可能也在等批准接这个 Hermes，读名单时还看不到这次关联。
 	for _, req := range p.s.Kernel.List(0) {
-		if memoryPending(req) && strings.HasPrefix(req.Snippet, memorySource) && touchesApp(req, l.Host, l.Instance) {
+		if memoryPending(req) && (strings.HasPrefix(req.Snippet, memorySource) || strings.HasPrefix(req.Snippet, alephResourcesSource)) && touchesApp(req, l.Host, l.Instance) {
 			return errors.New("上一个操作还没做完，等它做完再试")
 		}
 	}

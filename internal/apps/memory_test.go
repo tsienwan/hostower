@@ -225,8 +225,11 @@ func TestMemorySaveRuns(t *testing.T) {
 		t.Fatal(err)
 	}
 	run := func(cmd string) (int, string) {
-		c := exec.Command(sh, "-c", cmd)
-		c.Env = append(os.Environ(), "HOME="+filepath.ToSlash(home))
+		// Windows 自带的 bash 通过 WSL 启动，不沿用 Windows 的 HOME 或盘符。
+		// 让所用的 shell 自己解析临时目录，测试不能读写用户真正的家目录。
+		c := exec.Command(sh, "-s")
+		c.Dir = home
+		c.Stdin = strings.NewReader("export HOME=\"$PWD\"\n" + cmd + "\n")
 		out, _ := c.CombinedOutput()
 		return c.ProcessState.ExitCode(), string(out)
 	}

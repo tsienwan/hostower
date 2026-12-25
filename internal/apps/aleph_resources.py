@@ -1,0 +1,240 @@
+# 在容器内由 hermes 用户运行。只有输入流、私有环境文件和短期回滚记录接触密钥。
+import io, json, os, re, socket, subprocess, sys, tempfile, time
+import urllib.request
+from pathlib import Path
+from ruamel.yaml import YAML
+
+SERVICE = "hostower_aleph"
+TOKEN = "HOSTOWER_ALEPH_TOKEN"
+KEY = re.compile(r"aleph_res_[a-zA-Z0-9_-]{43}")
+ENTRY = re.compile(r"^\s*(?:export\s+)?HOSTOWER_ALEPH_TOKEN\s*=")
+class Refused(Exception):
+    pass
+
+def require(ok, why="Aleph 资源配置不一致，请检查助手的配置"):
+    if not ok:
+        raise Refused(why)
+
+def write(path, value):
+    require(not path.is_symlink())
+    if value is None:
+        path.unlink(missing_ok=True)
+        return
+    f = tempfile.NamedTemporaryFile(dir=path.parent, delete=False)
+    tmp = Path(f.name)
+    try:
+        with f:
+            f.write(value)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+def read(path):
+    require(not path.is_symlink())
+    return path.read_bytes() if path.exists() else None
+
+def marker(path):
+    raw = read(path)
+    if raw is not None:
+        data = json.loads(raw)
+        require(data["version"] == 1)
+        return data
+
+def spec(url):
+    return {"url": url, "headers": {"Authorization": "Bearer $"+"{"+TOKEN+"}"}, "skip_preflight": True}
+
+class Direct(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *unused):
+        return None
+
+def inspect_grant(url, key, mode):
+    require(KEY.fullmatch(key), "请使用 Aleph 资源授权的密钥")
+    client = urllib.request.build_opener(urllib.request.ProxyHandler({}), Direct())
+    def rpc(i, method, params):
+        body = json.dumps(dict(jsonrpc="2.0", method=method, params=params, id=i)).encode()
+        req = urllib.request.Request(url, body, headers={"Content-Type":"application/json", "Accept":"application/json", "Authorization":"Bearer "+key})
+        try:
+            with client.open(req, timeout=12) as res:
+                require(res.status == 200 and res.url == url)
+                data = json.loads(res.read(65537))
+                require(data["jsonrpc"] == "2.0" and data["id"] == i and "error" not in data)
+                return data["result"]
+        except Exception:
+            raise Refused("连不上 Aleph，请检查地址、证书和授权")
+    info = rpc(1, "initialize", dict(protocolVersion="2025-06-18", capabilities={}, clientInfo=dict(name="hostower", version="1")))
+    require(info["serverInfo"]["name"] == "aleph-resources")
+    data = rpc(2, "tools/list", {})
+    meta = data.get("_meta", {}).get("aleph", {})
+    tools = sorted(t.get("name") for t in data["tools"])
+    expected = ["find_resources"] if mode == "search" else ["find_resources", "list_downloads", "save_resource"]
+    require(mode in ("search", "confirm", "auto") and mode == meta.get("mode") and
+            not data.get("nextCursor") and tools == expected and
+            re.fullmatch(r"legacy|[0-9a-f]{16}", meta.get("id", "")) and
+            type(meta.get("limit")) is int and 1 <= meta["limit"] <= 10,
+            "Aleph 返回的授权或工具与所选权限不符")
+    return dict(version=1, url=url, mode=mode, grant=meta["id"], limit=meta["limit"])
+
+def separate_grant(base, home, grant):
+    # 一份授权的任务、目录和搜索结果共用，不能交给本容器的另一个助手。
+    for other in [base, *(base/"profiles").glob("*")]:
+        if other == home or not other.is_dir() or other.is_symlink():
+            continue
+        item = marker(other/".hostower-aleph.json")
+        require(not item or item["grant"] != grant, "这份授权已给其他助手使用，请单独授权")
+
+def apply_change(home, op, mode, url):
+    config, env = home/"config.yaml", home/".env"
+    mark, pending = home/".hostower-aleph.json", home/".hostower-aleph-pending.json"
+    def persist(path, obj):
+        write(path, None if obj is None else json.dumps(obj).encode())
+    if op == "commit":
+        pending.unlink()
+        return
+    yaml = YAML()
+    yaml.preserve_quotes = True
+    yaml.width = 4096
+    config_raw, env_raw = read(config), read(env)
+    cfg = yaml.load(config_raw or b"{}")
+    if cfg is None:
+        cfg = {}
+    require(isinstance(cfg, dict))
+    servers = cfg.get("mcp_servers")
+    if servers is None:
+        servers = {}
+    require(isinstance(servers, dict))
+    lines = (env_raw or b"").decode().splitlines(keepends=True)
+    matches = [s for s in lines if ENTRY.match(s)]
+    current = marker(mark)
+    journal = marker(pending)
+    if op == "recover-status":
+        if journal is not None:
+            print("pending")
+            return
+        # 专网可能已建好，但尚未写恢复记录。手动接入（含自取的工具名）也不能动。
+        tools = str(servers)
+        require(current is None and SERVICE not in servers and "aleph_resources" not in servers
+                and "/agent-resources" not in tools and TOKEN not in tools and not matches
+                and not KEY.search(tools) and not any(KEY.search(line) for line in lines),
+                "没有需要恢复的配置")
+        print("empty")
+        return
+    def update(dest, token):
+        require(read(env) == env_raw and read(config) == config_raw, "配置正在变化，稍后再试")
+        kept = "".join(s for s in lines if not ENTRY.match(s))
+        if dest:
+            require(KEY.fullmatch(token))
+            if kept and not kept.endswith("\n"):
+                kept += "\n"
+            kept += TOKEN+"='"+token+"'\n"
+            servers[SERVICE] = spec(dest["url"])
+            cfg["mcp_servers"] = servers
+        else:
+            servers.pop(SERVICE, None)
+        out = io.StringIO()
+        yaml.dump(cfg, out)
+        write(env, kept.encode() if kept or env_raw is not None else None)
+        write(config, out.getvalue().encode())
+        persist(mark, dest)
+    if op == "rollback":
+        require(journal, "没有需要恢复的配置")
+        allowed = [spec(x["url"]) for x in (journal["old"], journal["new"]) if x]
+        require(SERVICE not in servers or servers[SERVICE] in allowed)
+        require(current in (journal["old"], journal["new"]))
+        update(journal["old"], journal["token"])
+        # 网关重载也可能失败，成功之前保留恢复记录。
+        print("keep" if journal["old"] and journal["old"]["url"].startswith("http://") else "drop")
+        return
+    if op in ("connect", "disconnect", "check", "status"):
+        require(not journal, "上一次接入中断，请先恢复")
+    before = ""
+    if current:
+        require(servers.get(SERVICE) == spec(current["url"]) and len(matches) == 1)
+        before = matches[0].partition("=")[2].strip().strip("'")
+        require(KEY.fullmatch(before))
+    else:
+        require(SERVICE not in servers and not matches, "同名的工具或变量已存在，未改动")
+    if op == "status":
+        require(not current or not url or current["url"] == url, "更换地址前请先断开原连接")
+        print("bound" if current else "empty")
+        return
+    if op in ("check", "verified"):
+        require(current is not None, "这个助手没有托管的 Aleph 连接")
+        verified = inspect_grant(current["url"], before, current["mode"])
+        require(verified == current, "Aleph 的授权已变化，请重新接入")
+        args = ["hermes"] + (["-p", profile] if profile else [])
+        result = subprocess.run(args + ["mcp", "test", SERVICE], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=90)
+        require(result.returncode == 0, "Hermes 试连 Aleph 失败")
+        print("hostower: Aleph MCP ✓", verified["grant"], verified["mode"], verified["limit"])
+        print("hostower: 试连验证的是助手配置，无法确认常驻会话使用的授权。接入后请新开会话试搜。")
+        return
+    if op == "removed":
+        require(current is None)
+        return
+    require(op in ("connect", "disconnect"))
+    target, key = None, ""
+    if op == "connect":
+        require("aleph_resources" not in servers, "同名的工具或变量已存在，未改动")
+        require(not current or current["url"] == url, "更换地址前请先断开原连接")
+        key = sys.stdin.readline().strip()
+        target = inspect_grant(url, key, mode)
+        separate_grant(Path("/opt/data"), home, target["grant"])
+    else:
+        require(current is not None, "这个助手没有托管的 Aleph 连接")
+    persist(pending, dict(version=1, old=current, new=target, token=before))
+    try:
+        update(target, key)
+    except Exception:
+        apply_change(home, "rollback", mode, url)
+        pending.unlink()
+        raise
+
+def wait_profile(home, timeout):
+    # 只向本机网关询问这个助手是否由它服务。控制接口没有公开已载入的 MCP 授权。
+    from gateway.control_socket import query_gateway_control
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        state = query_gateway_control(Path("/opt/data"), "resolve-profile", params={"home": str(home)}, timeout=3)
+        if state and state.get("state") == "ready" and state.get("attachable") is True:
+            try:
+                socket.create_connection(("127.0.0.1", 8642), 2).close()
+                return
+            except OSError:
+                pass
+        time.sleep(1)
+    raise Refused("Hermes 重载失败")
+
+def main():
+    global profile
+    op, profile, mode, url = sys.argv[1:]
+    base = Path("/opt/data")
+    home = base/"profiles"/profile if profile else base
+    require(home.is_dir() and home.resolve() == home, "这个 Hermes 里没有该助手")
+    sys.path.insert(0, "/opt/hermes")
+    if op in ("idle", "reload-profile"):
+        # 默认助手重启会涉及整个实例。只改智能体时只询问它自己的工作。
+        from hermes_cli.gateway_lifecycle_guards import live_work
+        work = live_work(base, profile=profile or None)
+        require(work is not None and work.get("active_agents") == 0 and work.get("active_work") == [],
+                "Hermes 正忙或无法确认空闲，请稍后再试")
+        if op == "reload-profile":
+            result = subprocess.run(["hermes", "-p", profile, "gateway", "restart"],
+                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=90)
+            require(result.returncode == 0 and b"restarted by the host gateway" in result.stdout, "Hermes 重载失败")
+        return
+    if op in ("verified", "removed", "ready", "check"):
+        wait_profile(home, 8 if op == "check" else 120)
+        if op == "ready":
+            return
+    apply_change(home, op, mode, url)
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Refused as exc:
+        print("hostower:", exc)
+        sys.exit(1)
+    except Exception:
+        print("hostower: Aleph 资源配置不一致，请检查助手的配置")
+        sys.exit(1)

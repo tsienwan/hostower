@@ -616,7 +616,7 @@ func TestChatLinkEditText(t *testing.T) {
 	dir := t.TempDir()
 	bin, data := filepath.Join(dir, "bin"), filepath.Join(dir, "data")
 	soul := filepath.Join(data, "profiles", "news-aa11bb", "SOUL.md")
-	for _, d := range []string{bin, filepath.Dir(soul)} {
+	for _, d := range []string{bin, filepath.Dir(soul), filepath.Join(dir, ".hostower", "apps", "hermes-docker")} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -644,7 +644,7 @@ func TestChatLinkEditText(t *testing.T) {
 			t.Errorf("%v 判成了 %v", x, q.Level)
 		}
 		c := exec.Command(sh, "-c", strings.NewReplacer("/opt/data", data, "/opt/hermes/.venv/bin/python", filepath.Join(bin, "hermes-python")).Replace(q.Targets[0].Command))
-		c.Dir, c.Env = dir, append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"))
+		c.Dir, c.Env = dir, append(os.Environ(), "HOME="+dir, "PATH="+bin+":"+os.Getenv("PATH"))
 		if out, err := c.CombinedOutput(); err != nil || string(out) != "hostower: 已保存\n" {
 			t.Fatalf("%v：%v %s", x, err, out)
 		}

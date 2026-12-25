@@ -1,0 +1,33 @@
+// Aleph 资源接入。
+const dict: Record<string, string> = {
+  "保存密钥": "Save key",
+  "恢复中断的配置": "Recover interrupted setup",
+  "会重启整个 Hermes 实例，请等所有助手完成回复。不同用户请分开部署。": "This restarts the entire Hermes instance. Wait for all assistants to finish replying. Use separate instances for different users.",
+  "检查连接": "Check connection",
+  "检查已托管的密钥、授权模式和可用工具，不发起搜索或下载。": "Verify the managed key, permissions and tools without searching or downloading.",
+  "接入 Aleph 资源": "Connect Aleph resources",
+  "接入或换钥": "Connect or rotate key",
+  "仅搜索": "Search only",
+  "仅在上次接入中断时，恢复之前的托管配置。": "Restore the previous managed settings only if setup was interrupted.",
+  "可直接提交下载": "Can start downloads directly",
+  "默认助手": "Default assistant",
+  "确认后保存": "Confirm first",
+  "填写 HTTPS 地址": "Enter HTTPS URL",
+  "同机 · {name}": "Same host · {name}",
+  "我已在 Aleph 撤销这位助手的授权。这里仅移除托管配置，应用密钥请另行删除。": "I revoked this assistant’s access in Aleph. This removes only the managed configuration. Delete the app key separately.",
+  "与 Aleph 授权一致的权限": "Match the permissions granted in Aleph",
+  "预览只判级。批准后会从助手所在容器核对连接。": "Preview only assesses risk. Connection checks run inside the assistant’s container after approval.",
+  "在 Aleph 的资源搜索设置里，为这位助手单独授权。密钥将存为应用密钥，审批时只显示引用。": "Create a separate grant for this assistant in Aleph’s resource search settings. The key is stored as an app key. Approvals show only its reference.",
+  "在 Aleph 确认后下载": "Approve downloads in Aleph",
+  "粘贴新密钥": "Paste a new key",
+  "只列出匹配的资源": "Lists matching results",
+  "助手": "Assistant",
+  "自动保存": "Save automatically",
+  "Aleph 地址": "Aleph address",
+  "Aleph 资源授权密钥": "Aleph resource key",
+  "只重载这位助手。它正在回复时，请稍后重试。": "Only this assistant will reload. If it is replying, try again later.",
+  "请通过 HTTPS 或本机回环地址打开面板": "Open the panel over HTTPS or on localhost",
+  "试连验证的是助手配置，无法确认常驻会话使用的授权。接入后请新开会话试搜。": "The test checks the assistant’s settings. It cannot identify the grant used by a running session. Try a search in a new chat after connecting.",
+};
+
+export default dict;

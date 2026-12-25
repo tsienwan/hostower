@@ -573,6 +573,7 @@ export const api = {
   appMigrate: (b: AppMigrateBody) => call<{ check?: AppMigrateCheck; request?: Req }>("POST", "/apps/migrate", b),
   /** 一键把 Agent 接到 Hostower 的 MCP 入口（或断开）；预览不签发令牌。 */
   appMCP: (b: { host: string; instance: string; days?: number; disconnect?: boolean; preview?: boolean }) => call<AppPlanResult>("POST", "/apps/mcp", b),
+  appAlephResources: (b: { host: string; instance: string; profile: string; op: "connect" | "check" | "disconnect" | "recover"; mode?: "search" | "confirm" | "auto"; local?: string; endpoint?: string; secret?: string; preview?: boolean }) => call<AppPlanResult>("POST", "/apps/aleph-resources", b),
   /** “记忆”：长期记忆服务里有谁、记了多少、接着哪些 Hermes；hermes 为真时另外列出能接的（要查每台主机）。 */
   appMemory: (host: string, instance: string, hermes?: boolean) => call<MemoryView>("GET", "/apps/memory" + q({ host, instance, hermes: hermes ? 1 : undefined })),
   appMemorySet: (b: MemoryBody) => call<{ check?: MemoryCheck; request?: Req }>("POST", "/apps/memory", b),

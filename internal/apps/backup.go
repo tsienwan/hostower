@@ -476,5 +476,5 @@ func (r *AppRestore) Steps() ([]MigrateStep, error) {
 	return append(steps,
 		MigrateStep{Title: "换回备份里的数据", Command: unpack(r.Backup.Name), Undo: unpack(before), Timeout: BackupTimeout},
 		// 起不来时先停下，再把数据换回去。
-		MigrateStep{Title: "启动应用", Command: "cd " + dir + " && " + compose + " up -d --wait --remove-orphans", Undo: "cd " + dir + " && " + compose + " stop", Timeout: backupStartTimeout}), nil
+		MigrateStep{Title: "启动应用", Command: "cd " + dir + " && " + compose + " up -d --wait --remove-orphans" + alephRejoin(r.Rec), Undo: "cd " + dir + " && " + compose + " stop", Timeout: backupStartTimeout}), nil
 }

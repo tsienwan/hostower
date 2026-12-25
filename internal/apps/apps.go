@@ -1111,6 +1111,7 @@ func (a *App) planCompose(rec Record, values, secrets map[string]string, pull bo
 	}
 	b.WriteString("docker compose" + p + " up -d")
 	b.WriteString(a.memoryRejoin(rec))
+	b.WriteString(alephRejoin(rec))
 	if len(removeOld) > 0 {
 		b.WriteString(removeImagesSuffix(OldImages(removeOld, compose)))
 	}
@@ -1295,10 +1296,12 @@ func PlanAction(rec Record, pkg, action string) (string, error) {
 	switch rec.Type {
 	case TypeCompose:
 		switch action {
-		case ActStart, ActStop, ActRestart:
+		case ActStart, ActRestart:
+			return "cd " + dir + " && docker compose" + p + " " + action + alephRejoin(rec), nil
+		case ActStop:
 			return "cd " + dir + " && docker compose" + p + " " + action, nil
 		case ActUninstall:
-			return "cd " + dir + " && docker compose" + p + " down && mv -f app.json removed.json", nil
+			return "cd " + dir + " && docker compose" + p + " down" + alephNetworks(rec, true) + " && mv -f app.json removed.json", nil
 		case ActPurge:
 			// 容器写出来的数据常常属于 root：当前账号删不掉时先试 sudo；sudo 也用不了时
 			// （没配 sudo，或者塔台的服务设置了 NoNewPrivileges），借一个临时容器把目录里的东西删掉。
@@ -1309,7 +1312,7 @@ func PlanAction(rec Record, pkg, action string) (string, error) {
 			inUse := `for v in $(docker volume ls -q --filter label=` + composeProject + "=" + rec.Instance + `); do ` +
 				`u="$(docker ps -a --filter volume="$v" --format '{{.Label "` + composeProject + `"}} {{.Names}}' | awk '$1 != "` + rec.Instance + `" { printf "%s%s", s, $NF; s = "、" }')"; ` +
 				`[ -z "$u" ] || { echo "hostower: 别的容器还在用它的数据卷 ${v}，删不掉：${u}。没有继续，什么都没改。先卸载它们，或者在它们的“修改设置”里清空要连接的实例名，再来删"; exit 3; }; done; `
-			return inUse + "cd " + dir + " && docker compose" + p + " down -v && cd && { rm -rf " + dir + " 2>/dev/null || sudo -n rm -rf " + dir + " 2>/dev/null || " +
+			return inUse + "cd " + dir + " && docker compose" + p + " down -v" + alephNetworks(rec, true) + " && cd && { rm -rf " + dir + " 2>/dev/null || sudo -n rm -rf " + dir + " 2>/dev/null || " +
 				"{ docker run --rm -v " + abs + " " + purgeHelperImage + " sh -c 'rm -rf /d/* /d/.[!.]* /d/..?*' && rm -rf " + dir + "; }; }", nil
 		}
 	case TypeNpm:

@@ -17,7 +17,8 @@ func simBotCommand(cmd string) (out []string, code int) {
 	if !strings.Contains(cmd, "docker exec -u hermes ") || !strings.Contains(cmd, "/opt/data/profiles/") {
 		return nil, 0
 	}
-	for _, m := range [][2]string{{"hermes profile delete ", "hostower: 已删除"}, {"hermes profile create ", "hostower: 已建好"}, {"/SOUL.md", "hostower: 已保存"}} {
+	// 新建由清理过授权的 Python 克隆流程执行。和网关一样，按成功标记区分新建与修改。
+	for _, m := range [][2]string{{"hermes profile delete ", "hostower: 已删除"}, {"echo 'hostower: 已建好'", "hostower: 已建好"}, {"/SOUL.md", "hostower: 已保存"}} {
 		if strings.Contains(cmd, m[0]) {
 			out = []string{m[1]}
 			break

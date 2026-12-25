@@ -1,0 +1,41 @@
+/* Hermes 中的 Aleph 资源向导 */
+.ares { display: grid; gap: 18px; min-width: 0; }
+.ares .field { margin: 0; min-width: 0; }
+.ares .section-title { margin: 0 0 9px; }
+.ares-top, .ares-review, .ares-foot, .ares-key label, .ares-ack { display: flex; align-items: center; gap: 10px; }
+.ares-top { padding-bottom: 14px; border-bottom: 1px solid var(--border); }
+.ares-top > svg, .ares-review > svg { color: var(--accent); width: 21px; flex: none; }
+.ares-top > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ares-top > :last-child { width: 240px; max-width: 57%; flex: none; }
+.ares small, .ares-foot, .ares-ack { display: block; font-size: 12.5px; line-height: 1.5; color: var(--text-2); }
+.ares b { font-size: 14px; font-weight: 600; }
+.ares-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.ares-row.single { grid-template-columns: 1fr; }
+.ares-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ares-modes button { background: transparent; font: inherit; text-align: start; cursor: pointer; padding: 12px; border-radius: 12px; display: grid; grid-template-columns: 1fr auto; border: 1px solid var(--border-strong); gap: 8px; color: var(--text); }
+.ares-modes button span { grid-column: 1/-1; }
+.ares-modes button small { margin-top: 3px; }
+.ares-modes button svg { width: 18px; height: 18px; flex: none; color: var(--text-2); }
+.ares-modes button svg:last-child { grid-area: 1/2; }
+.ares-modes button:hover { background: var(--hover); }
+.ares-modes button[aria-pressed=true] { background: var(--accent-soft); border-color: var(--accent); }
+.ares-modes button[aria-pressed=true] svg { color: var(--accent); }
+.ares-key { display: grid; gap: 8px; min-width: 0; }
+.ares-key label { font-weight: 600; font-size: 13px; gap: 6px; }
+.ares-input { display: flex; align-items: center; gap: 8px; }
+.ares-input input { flex: 1; min-width: 0; }
+.ares-foot, .ares-ack { display: flex; align-items: flex-start; gap: 8px; }
+.ares-foot > svg, .ares-key label > svg { width: 16px; height: 16px; flex: none; }
+.ares-foot > svg { color: var(--warn); margin-top: 1px; }
+.ares-review { overflow-wrap: anywhere; }
+.ares-review p { margin: 4px 0; }
+.ares > * { min-width: 0; }
+.ares .app-details pre { margin-top: 8px; max-height: 230px; overflow: auto; }
+@media (max-width: 620px) {
+  .ares { gap: 14px; }
+  .ares-row, .ares-modes { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .ares-modes button { display: flex; align-items: center; gap: 10px; padding: 9px 12px; }
+  .ares-modes button small { margin-top: 0; }
+  .ares-modes button span { flex: 1; min-width: 0; }
+  .ares-top { gap: 8px; padding-bottom: 12px; }
+}

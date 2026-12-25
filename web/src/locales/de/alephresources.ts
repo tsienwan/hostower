@@ -1,0 +1,33 @@
+// Aleph 资源接入。
+const dict: Record<string, string> = {
+  "保存密钥": "Schlüssel speichern",
+  "恢复中断的配置": "Unterbrochene Einrichtung wiederherstellen",
+  "会重启整个 Hermes 实例，请等所有助手完成回复。不同用户请分开部署。": "Die gesamte Hermes-Instanz startet neu. Warten Sie, bis alle Assistenten geantwortet haben. Nutzen Sie pro Person eine eigene Instanz.",
+  "检查连接": "Verbindung prüfen",
+  "检查已托管的密钥、授权模式和可用工具，不发起搜索或下载。": "Verwalteten Schlüssel, Rechte und Werkzeuge ohne Suche oder Download prüfen.",
+  "接入 Aleph 资源": "Aleph-Ressourcen verbinden",
+  "接入或换钥": "Verbinden oder Schlüssel wechseln",
+  "仅搜索": "Nur suchen",
+  "仅在上次接入中断时，恢复之前的托管配置。": "Vorherige Einstellungen nur nach einem Abbruch wiederherstellen.",
+  "可直接提交下载": "Downloads direkt starten",
+  "默认助手": "Standardassistent",
+  "确认后保存": "Nach Bestätigung",
+  "填写 HTTPS 地址": "HTTPS-Adresse eingeben",
+  "同机 · {name}": "Gleicher Host · {name}",
+  "我已在 Aleph 撤销这位助手的授权。这里仅移除托管配置，应用密钥请另行删除。": "Ich habe den Zugriff in Aleph widerrufen. Hier wird nur die verwaltete Konfiguration entfernt. Den App-Schlüssel separat löschen.",
+  "与 Aleph 授权一致的权限": "In Aleph erteilte Rechte",
+  "预览只判级。批准后会从助手所在容器核对连接。": "Die Vorschau bewertet das Risiko. Nach Freigabe erfolgt die Verbindungsprüfung im Container des Assistenten.",
+  "在 Aleph 的资源搜索设置里，为这位助手单独授权。密钥将存为应用密钥，审批时只显示引用。": "Erteilen Sie diesem Assistenten in der Aleph-Ressourcensuche eigene Rechte. Der Schlüssel wird als App-Schlüssel gespeichert. Bei Freigabe erscheint nur die Referenz.",
+  "在 Aleph 确认后下载": "In Aleph bestätigen",
+  "粘贴新密钥": "Neuen Schlüssel einfügen",
+  "只列出匹配的资源": "Nur Treffer anzeigen",
+  "助手": "Assistent",
+  "自动保存": "Automatisch speichern",
+  "Aleph 地址": "Aleph-Adresse",
+  "Aleph 资源授权密钥": "Zugriffsschlüssel für Aleph-Ressourcen",
+  "只重载这位助手。它正在回复时，请稍后重试。": "Nur dieser Assistent wird neu geladen. Versuche es später erneut, falls er gerade antwortet.",
+  "请通过 HTTPS 或本机回环地址打开面板": "Öffne das Panel über HTTPS oder localhost",
+  "试连验证的是助手配置，无法确认常驻会话使用的授权。接入后请新开会话试搜。": "Der Test prüft die Einstellungen des Assistenten. Welche Berechtigung eine laufende Sitzung nutzt, lässt sich so nicht feststellen. Teste nach dem Verbinden eine Suche in einem neuen Chat.",
+};
+
+export default dict;
