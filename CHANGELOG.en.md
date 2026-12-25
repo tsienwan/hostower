@@ -15,6 +15,7 @@ Versions follow [Semantic Versioning](https://semver.org/). Each release groups 
 
 - Named profiles reload individually. Changing the default assistant restarts the entire instance. Hostower stops the operation if Hermes is busy or its idle status is unknown. New assistants keep custom tools without inheriting the default assistant’s Aleph grant.
 - If setup fails, Hostower attempts to restore the previous configuration. After an interruption, use **Recover interrupted setup** to clear unfinished connections. Hostower rejoins the private network during same-host upgrades and removes it on disconnect or uninstall.
+- The catalog now includes Aleph 0.14.0 and Lumibox 0.7.0. If the connection drops after a download request, Aleph checks its receipt with Lumibox to avoid submitting the same request twice.
 
 ## v0.42.0
 

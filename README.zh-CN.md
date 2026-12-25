@@ -47,7 +47,7 @@ Hostower 供一个人使用：只有一个账号（所有者），没有多成�
 | 网络 | 防火墙（ufw / firewalld，不把自己锁在外面）；Caddy 或 Nginx 站点（反向代理、静态目录、跳转，自动 HTTPS），安装、卸载和使用指南；证书续期；Fail2ban；Tailscale 和 WireGuard 的安装、组网和卸载，一键连接两台主机，测 IPv4、IPv6 哪条线路更好，连好后把主机改为经隧道连接 |
 | AI 助手 | 像聊天一样把事情交给主机上的 Claude Code、Codex CLI、Antigravity CLI、OpenClaw、Hermes Agent，看到回复接着说；可以选模型和思考强度，回复里的图片和文档直接在会话里看，点开能看它的思考过程和用过的工具；同一件事可以交给好几个，并排看回复，再让其中一个汇总；协作图实时显示下发的操作、正在思考的助手和经由网关的模型调用；还能在一个 Hermes 里建几个智能体，名字、性格和分工由你定，单独聊或由主 Agent 派活 |
 | 长期记忆 | 用 Hindsight 给每个人单独存记忆。一个人可以接多个 Hermes，分别设置每轮带多少记忆，也能在面板里换密钥。 |
-| 离线下载 | 把 qBittorrent 5.3.2 接到同一台主机上的 Lumibox 0.6.0，只共享下载目录，Lumibox 的数据库和密钥仍然隔离。可以在 Aleph 0.13.0 通过 Prowlarr 搜索，把选中的资源交给 Lumibox 下载。 |
+| 离线下载 | 把 qBittorrent 5.3.2 接到同一台主机上的 Lumibox 0.7.0，只共享下载目录，Lumibox 的数据库和密钥仍然隔离。可以在 Aleph 0.14.0 通过 Prowlarr 搜索，把选中的资源交给 Lumibox 下载。 |
 | 助手找资源 | 给容器版 Hermes 的默认助手或指定智能体单独接入兼容的 Aleph。按授权选择仅搜索、确认后保存或自动保存。只需 Prowlarr 搜索时也可接入独立只读适配器。 |
 | MCP 入口 | Claude Code、Codex、OpenClaw、Hermes Agent 这类 AI 助手用所有者签发的令牌通过 MCP 连进来：列主机、看指标、预估等级、提交命令、查结果；请求照常判级，L1、L2 由人在网页上批准，AI 不能批准 |
 | 凭据 | SSH 凭据、镜像仓库、应用密钥集中保存，信封加密；任何地方都只出现 `ref:<名称>` |
