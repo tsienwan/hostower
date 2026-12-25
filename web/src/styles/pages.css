@@ -578,10 +578,11 @@
 .mem-fail { align-items: center; }
 .mem-fail > div { display: grid; gap: 2px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .mem-fail > .btn { flex: none; }
-.mem-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; padding: 2px 0 16px; border-bottom: 1px solid var(--border); }
-.mem-summary > div { min-width: 0; display: grid; justify-items: start; grid-template-rows: 1fr auto; align-items: start; gap: 6px; }
-.mem-summary > div + div { padding-left: clamp(8px, 2vw, 22px); border-left: 1px solid var(--border); }
-.mem-summary dt, .mem-summary dd { margin: 0; display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-2); overflow-wrap: anywhere; }
+/* 三列共用标题行和数值行，译文换行时仍保持对齐。分隔线不占列宽。 */
+.mem-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto auto; row-gap: 6px; margin: 0; padding: 2px 0 16px; border-bottom: 1px solid var(--border); }
+.mem-summary > div { display: grid; grid-row: 1 / 3; grid-template-rows: subgrid; min-width: 0; padding-inline: 4px; }
+.mem-summary > div + div { box-shadow: inset 1px 0 var(--border); }
+.mem-summary dt, .mem-summary dd { margin: 0; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 6px; text-align: center; font-size: 12px; color: var(--text-2); overflow-wrap: anywhere; }
 .mem-summary svg { width: 14px; height: 14px; flex: none; }
 .mem-summary dd { color: var(--text); font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .mem-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
