@@ -5,6 +5,7 @@ version: 0.14.0-1
 title: 独立搜索适配器
 category: 存储
 icon: search
+logoFill: true
 summary: 多个 Hermes 可分别搜索同机 Prowlarr 的站点，无需部署完整 Aleph。
 description: 只提供搜索，不提供下载和文件操作。每位助手单独授权，共用站点、搜索历史和查询限额。需要保存到 Lumibox 时请接入完整 Aleph。
 type: compose

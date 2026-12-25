@@ -26,7 +26,7 @@
 | --- | --- | --- | --- |
 | openclaw.svg | openclaw/openclaw 的 `apps/linux/src-tauri/icons/icon.svg` | MIT | 渐变换成纯色 #E03E3E（目录的图标不允许 `url(`） |
 | hermes-agent.svg | NousResearch/hermes-agent 的 `assets/icon-master.svg` | MIT | 原图 116 KB，按 256 像素重新描成一条简化的路径，去掉白色圆角底 |
-| litellm.svg | BerriAI/litellm 的 `litellm/proxy/logo_monogram.png` | MIT | 原图是 256 像素的位图（目录的图标不允许内嵌位图）：把蓝色的部分描成一条路径，填上原图的蓝色 #0117BE，垫一层白底，边上裁掉一像素 |
+| litellm.svg | BerriAI/litellm 的 `litellm/proxy/logo_monogram.png` | MIT | 将原图描成矢量路径，保留外形和品牌蓝 #0117BE，蓝白对调为白底蓝标，边上裁掉一像素 |
 | lumibox.svg | tsienwan/lumibox 的 `web/public/favicon.svg` | AGPL-3.0 | 四处渐变换成纯色，去掉发光滤镜（目录的图标不允许 `url(`） |
 | aleph.svg | tsienwan/aleph 的 `web/public/icon.svg` | AGPL-3.0 | 渐变的圆环换成一圈颜色依次变化的纯色弧线，去掉发光滤镜（目录的图标不允许 `url(`），底图改成直角（圆角由页面裁） |
 | prowlarr.svg | Prowlarr/Prowlarr 的 `Logo/Prowlarr.svg` | GPL-3.0 | 原图 27 KB：去掉编辑器留下的信息，坐标取整到 512 的画布，同色相邻的图形并成一组，图形没有动 |
@@ -53,9 +53,11 @@
 
 `socks5-proxy.svg` 也是本项目自己设计的：天蓝色（#0EA5E9）的六边形表示中转的节点，里面一上一下两支白色箭头表示来回转发。
 
+`aleph-search.svg` 是为独立搜索适配器设计的原创蜂鸟标志。蓝绿双翼和靛蓝色身体画在白底上，橙色鸟喙呼应 Prowlarr 的品牌色。
+
 目录里的应用现在都有图标；清单里的 `icon` 是图标文件不在时用的通用图标。
 Simple Icons 里名为 Hermes 的是一家快递公司，AList 是 OpenList 分叉之前的原项目，都不能拿来用。
 
-图标默认缩小放在白底的方块里。自带方形底图的（Aleph、LiteLLM）在清单里写 `logoFill: true`，页面上铺满整个方块、不留白边；底图要画满画布，圆角由页面裁。
+图标默认缩小放在白底的方块里。Aleph、独立搜索适配器和 LiteLLM 自带方形底图，在清单里写 `logoFill: true`。底图铺满画布，页面负责裁圆角。
 
 新增图标的要求：单个 SVG 文件、不超过 8 KB、文件名和应用名一致；不能有脚本、外部引用（`href`）或 `foreignObject`。
