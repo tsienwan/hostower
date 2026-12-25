@@ -122,6 +122,12 @@ func main() {
 		err = portalCmd(args)
 	case "version":
 		fmt.Println("hostower", version, "schema", store.SchemaVersion())
+		var sqlite string
+		sqlite, err = store.SQLiteVersion()
+		if err != nil {
+			break
+		}
+		fmt.Printf("SQLite %s (%s)\n", sqlite, store.SQLiteEngine)
 		b := buildInfo()
 		fmt.Println("构建：", buildText[b.Status])
 		if b.Fingerprint != "" {

@@ -84,11 +84,10 @@ jobs:
           for arch in amd64 arm64; do test -s "internal/agentbin/dist/hostower-agent_linux_$arch"; done
           go test -count=1 -v ./internal/kernel -run '^TestAgentAutoRelease$' | tee "$RUNNER_TEMP/agent-test.log"
           grep -q '^--- PASS: TestAgentAutoRelease ' "$RUNNER_TEMP/agent-test.log"
-      - name: 测试并编译发布文件
-        run: |
-          go vet ./...
-          go test -timeout 30m ./...
-          bash tools/release/build.sh
+      - name: 安装 ARM64 交叉工具链
+        run: bash tools/release/cross.sh arm64
+      - name: 官方 SQLite 测试、双向升级回退及双架构静态构建
+        run: bash tools/release/build.sh --test
       - name: 签名并用编入程序的公钥回验
         env:
           HOSTOWER_RELEASE_KEY: ${{ secrets.HOSTOWER_RELEASE_KEY }}

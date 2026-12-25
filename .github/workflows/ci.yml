@@ -17,6 +17,11 @@ jobs:
         run: go run ./tools/hygiene
       - name: 多语言（每种语言的词典、服务端词表和占位符是否齐全）
         run: go run ./tools/i18n
+      - name: 提示 SQLite 上游更新（构建仍校验锁定版本）
+        run: |
+          if ! go run ./tools/sqlite -check; then
+            echo "::warning::请核对 SQLite 上游版本与连接状态。确认升级后运行 go run ./tools/sqlite -update 并提交复测。"
+          fi
       # 直接扫描全部历史，不用 gitleaks-action：它按推送前后的范围扫，新仓库第一次推送时范围算错，会以出错结束。
       - name: 密钥扫描（完整历史）
         run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.24.3 detect --source /repo --redact -v
@@ -42,19 +47,27 @@ jobs:
           for arch in amd64 arm64; do test -s "internal/agentbin/dist/hostower-agent_linux_$arch"; done
           go test -count=1 -v ./internal/kernel -run '^TestAgentAutoRelease$' | tee "$RUNNER_TEMP/agent-test.log"
           grep -q '^--- PASS: TestAgentAutoRelease ' "$RUNNER_TEMP/agent-test.log"
-      - name: 检查与测试
+      - name: 检查纯 Go 构建与原有数据库驱动
+        env: { CGO_ENABLED: '0' }
         run: |
           test -z "$(gofmt -l .)"
           go vet ./...
-          go test -race -timeout 30m ./...
+          go test ./internal/store ./internal/kernel/audit ./internal/backup
+          go build -o "$RUNNER_TEMP/hostower-go" ./cmd/hostower
+      - name: 安装 ARM64 交叉工具链
+        run: bash tools/release/cross.sh arm64
+      - name: 官方 SQLite 竞态检测、双向升级回退及双架构静态构建
+        run: bash tools/release/build.sh --race
       - name: 判级性能（设计目标：一条命令 1 毫秒以内）
         run: go test -run '^$' -bench Classify -benchtime 2000x ./internal/kernel/risk/
-      - name: 交叉编译发布目标
-        run: |
-          bash tools/release/build.sh
-          bash tools/release/verify-image.test.sh
+      - name: 核对程序、SQLite 和目标架构
+        run: bash tools/release/verify-image.test.sh
       - name: 依赖漏洞扫描
-        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+        run: |
+          go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+          for arch in amd64 arm64; do
+            go run golang.org/x/vuln/cmd/govulncheck@latest -mode binary "dist/hostower_linux_$arch"
+          done
       - name: 前端依赖审计
         working-directory: web
         run: npm audit --omit=dev --audit-level=high

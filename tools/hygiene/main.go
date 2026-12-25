@@ -41,7 +41,7 @@ var (
 var allowedDomains = []string{
 	"example.com", "example.org", "example.net",
 	"github.com", "ghcr.io", "githubusercontent.com", "golang.org", "go.dev", "pkg.go.dev",
-	"mvdan.cc", "modernc.org", "gopkg.in", "npmjs.com", "nodejs.org", "docker.com", "docker.io", "gcr.io",
+	"mvdan.cc", "sqlite.org", "modernc.org", "gopkg.in", "npmjs.com", "nodejs.org", "docker.com", "docker.io", "gcr.io",
 	"sigstore.dev", "contributor-covenant.org", "semver.org", "w3.org", "claude.com", "anthropic.com",
 	"vite.dev", "react.dev", "lucide.dev",
 	"speed.cloudflare.com",  // 测速服务（internal/speedtest），只放这一个主机名，不放整个 cloudflare.com

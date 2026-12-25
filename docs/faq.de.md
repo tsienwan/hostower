@@ -975,6 +975,14 @@ Dieser Punkt betrachtet den Weg, über den das Gerät selbst Namen auflöst. Öf
 
 ## Hostower aktualisieren
 
+### Muss ich beim Wechsel von v0.43.0 auf v0.44.0 die Datenbank übertragen?
+
+Normalerweise nicht. Die offiziellen Linux-Pakete und Images enthalten SQLite 3.55.0 in der offiziellen C-Version. Es wird mit dem signierten Programm aktualisiert. Weder ein Datenexport und -import noch eine SQLite-Installation oder ein Update auf dem Host sind nötig. Das Schema bleibt bei 44. Der Wechsel erzeugt daher keinen automatischen Snapshot.
+
+- **Vor dem Update** das Panel stoppen, das gesamte Datenverzeichnis (im Container standardmäßig `/data`) sichern und einen externen Hauptschlüssel separat aufbewahren. `hostower.db-wal` und alle weiteren Dateien behalten. Nur ein Panel darf in diese Datenbank schreiben. Wie gewohnt aktualisieren und die laufende Version unter **Einstellungen** prüfen. `hostower version` zeigt die Version des aufgerufenen Programms und seiner SQLite-Bibliothek.
+- **Bei `#`, `?` oder `%HH` (etwa `%20`) im Pfad** kann die Datenbank an einem anderen Ort liegen. Vor dem Update mit der alten Version über `hostower backup` verschlüsselt sichern und `hostower restore` in einem separaten, leeren Verzeichnis ohne Sonderzeichen testen. Fehlt die Datenbank, zuerst das Original suchen. Keine leere Datei anlegen. Findet die neue Version alte Daten, aber keine `hostower.db` am erwarteten Ort, bricht sie die Erstellung ab.
+- **Vor der manuellen Rückkehr** Verbindungen zu mehreren Instanzen im neuen Panel auf eine unterstützte Konfiguration zurückstellen. Alte Vorlagen können sie überschreiben. Automatische Updates ausschalten, Panel stoppen und erneut sichern. Nach einem Update über das Panel den gesamten Ordner `update/` aus dem Datenverzeichnis verschieben und aufbewahren. Sonst starten sowohl Host als auch Container möglicherweise wieder die neuere Kopie. Das Programm oder Image v0.43.0 mit denselben Daten und demselben Hauptschlüssel starten. Bei unverändertem Schema ist kein `rollback` nötig.
+
 ### Neue Funktionen erscheinen nach einem Update nicht
 
 Hostower ist eine Single-Page-App. Nachdem der Server mit einer neuen Version neu gestartet ist, verbinden sich geöffnete Seiten automatisch neu und **Einstellungen** zeigt die neue Versionsnummer, aber der Code der Seite selbst ist noch der alte. Laden Sie die Seite einmal mit `Ctrl+F5` (`Cmd+Shift+R` auf einem Mac) vollständig neu.
@@ -984,7 +992,7 @@ Hostower ist eine Single-Page-App. Nachdem der Server mit einer neuen Version ne
 Wenn eine neue Version die Datenbankstruktur aktualisieren muss, legt sie zuerst einen Snapshot in `db-snapshots/` im Datenverzeichnis ab (die letzten 3 werden behalten). Lässt sich der Snapshot nicht speichern (etwa weil der Datenträger voll ist), wird nichts aktualisiert und Ihre Daten bleiben unverändert.
 
 - **Sie haben über „Einstellungen → Updates“ aktualisiert und die neue Version startet nicht**: Beim nächsten Start kehrt das Panel automatisch zur vorherigen Version zurück. Hatte die neue Version die Datenbank schon aktualisiert, wird auch der Snapshot zurückgespielt. Der Fehlschlag steht im Audit-Protokoll und wird als Benachrichtigung verschickt. Automatische Updates überspringen diese Version danach; von Hand können Sie es erneut versuchen.
-- **Sie haben Image oder Programm selbst getauscht und möchten zurück**: Eine ältere Version kann eine aktualisierte Datenbank nicht öffnen, daher zuerst den Snapshot zurückspielen. Halten Sie das Panel an, wechseln Sie zurück zum alten Image oder Programm und führen Sie dann aus:
+- **Nur wenn eine Schemaänderung das Öffnen der Datenbank in der alten Version verhindert**, den Snapshot vor dem Update wiederherstellen. Das Panel stoppen, zum alten Image oder Programm wechseln und dann die folgenden Befehle ausführen.
 
 ```bash
 docker compose run --rm hostower rollback              # Snapshots und die jeweilige damalige Version auflisten

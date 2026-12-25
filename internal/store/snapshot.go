@@ -107,7 +107,7 @@ func takeSnapshot(db *sql.DB, dataDir string, schema int) error {
 
 // checkSnapshot 确认一份快照能打开、没有损坏、结构版本对得上。
 func checkSnapshot(path string, schema int) error {
-	db, err := sql.Open("sqlite", "file:"+filepath.ToSlash(path)+"?mode=ro")
+	db, err := sql.Open(sqliteDriver, sqliteURI(path)+"?mode=ro")
 	if err != nil {
 		return err
 	}
@@ -135,7 +135,7 @@ func OpenSnapshot(dataDir string, s Snapshot) (*sql.DB, error) {
 	if err := checkSnapshot(path, s.Schema); err != nil {
 		return nil, err
 	}
-	return sql.Open("sqlite", "file:"+filepath.ToSlash(path)+"?mode=ro")
+	return sql.Open(sqliteDriver, sqliteURI(path)+"?mode=ro")
 }
 
 // OpenAsIs 打开数据目录里现有的数据库，不建库、不升级结构。

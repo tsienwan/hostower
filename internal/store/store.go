@@ -4,12 +4,13 @@ package store
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
-
-	_ "modernc.org/sqlite"
+	"regexp"
+	"strings"
 )
 
 // migrations 只增不改：新版本在末尾追加，下标 + 1 就是结构版本号。
@@ -542,6 +543,9 @@ func SchemaVersion() int { return len(migrations) }
 
 // Open 打开（必要时创建）数据目录里的数据库，并迁移到当前结构。迁移已有的数据之前先留一份快照。
 func Open(dataDir string) (*sql.DB, error) {
+	if err := checkDatabasePath(dataDir); err != nil {
+		return nil, err
+	}
 	if err := os.MkdirAll(dataDir, 0o700); err != nil {
 		return nil, err
 	}
@@ -556,14 +560,61 @@ func Open(dataDir string) (*sql.DB, error) {
 	return db, nil
 }
 
+// 过去直接拼接 file:，特殊字符可能让 SQLite 把数据库放在数据目录外。
+// 新路径下没有库时先检查旧位置。不同目录可能指向同一旧文件，不能擅自搬动或复用。
+func checkDatabasePath(dir string) error {
+	if !strings.ContainsAny(dir, "?#%") {
+		return nil
+	}
+	path := filepath.Join(dir, dbName)
+	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	old, _, _ := strings.Cut(path, "?")
+	old, _, _ = strings.Cut(old, "#")
+	// SQLite 按字节解码，孤立的 % 不影响其他转义，%00 结束路径。
+	old = regexp.MustCompile(`%[0-9A-Fa-f]{2}`).ReplaceAllStringFunc(old, func(s string) string {
+		part, _ := url.PathUnescape(s)
+		return part
+	})
+	old, _, _ = strings.Cut(old, "\x00")
+	if old == path {
+		return nil
+	}
+	for _, p := range []string{old, filepath.Join(dir, "master_key"), filepath.Join(dir, "audit.jsonl")} {
+		if p == "" {
+			continue
+		}
+		if info, err := os.Stat(p); err == nil {
+			if !info.IsDir() {
+				return errors.New("数据目录名含有 SQLite 地址特殊字符，发现旧数据但目录里没有 hostower.db。已停止建库，请停机核对原数据库、日志和主密钥，完整备份后恢复到不含 ?、# 和 % 的普通路径")
+			}
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+	}
+	return nil
+}
+
+// 避免目录名里的 ?、# 或 % 被解释为连接参数。
+func sqliteURI(path string) string {
+	return "file:" + (&url.URL{Path: filepath.ToSlash(path)}).EscapedPath()
+}
+
+// SQLiteVersion 报告实际链接的引擎版本，不访问用户的数据目录。
+func SQLiteVersion() (string, error) {
+	db, err := sql.Open(sqliteDriver, ":memory:")
+	if err != nil {
+		return "", err
+	}
+	defer db.Close()
+	var v string
+	err = db.QueryRow("SELECT sqlite_version()").Scan(&v)
+	return v, err
+}
+
 func open(dataDir string) (*sql.DB, error) {
-	q := url.Values{}
-	q.Add("_pragma", "journal_mode(WAL)")
-	q.Add("_pragma", "busy_timeout(5000)")
-	q.Add("_pragma", "foreign_keys(1)")
-	q.Add("_pragma", "synchronous(NORMAL)")
-	dsn := "file:" + filepath.ToSlash(filepath.Join(dataDir, dbName)) + "?" + q.Encode()
-	db, err := sql.Open("sqlite", dsn)
+	db, err := sql.Open(sqliteDriver, sqliteURI(filepath.Join(dataDir, dbName))+"?"+sqliteOptions)
 	if err != nil {
 		return nil, err
 	}

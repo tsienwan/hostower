@@ -14,6 +14,14 @@ Rules for using the project name and logo are in [TRADEMARKS.en.md](TRADEMARKS.e
 - Go 1.26+, Node 24+.
 - `git config core.hooksPath .githooks` enables the pre-commit checks.
 
+## Building and updating SQLite
+
+Linux releases and container images link the [official SQLite C source](https://sqlite.org/download.html) statically. The build checks the pinned archive length, SHA3-256 digest and source version. It uses `github.com/mattn/go-sqlite3` as the Go binding with the `libsqlite3` tag and our own static library. Loading extensions is disabled. Development builds with `go build` or `CGO_ENABLED=0 go build` retain the pure Go driver. Run `hostower version` to see which engine a binary uses.
+
+- Run `go run ./tools/sqlite -check` from the repository root to check upstream. CI also flags new versions and connection errors. This check leaves the pin unchanged.
+- Review the upstream release notes, then run `go run ./tools/sqlite -update` to download and verify the release and update `tools/sqlite/version.txt`. Compare the version, year and SHA3-256 with the official site before committing. The tool rejects downgrades and changed checksums for the same version. Users receive engine updates with the signed panel binary or container image.
+- On Linux, build the frontend and run `go run ./tools/buildagent dev`. Debian and Ubuntu builds need GCC, binutils and the cross toolchain for the other architecture (for example, `bash tools/release/cross.sh arm64`). Run `bash tools/release/build.sh --race` for race checks, a database round trip with a pending WAL across both drivers, and static builds for both architectures. Use `bash tools/release/build.sh "$(go env GOHOSTARCH)"` for the native build alone. For offline builds set `SQLITE_ARCHIVE` to a local copy of the official zip file. The same checks apply.
+
 ## Before you commit
 
 ```bash

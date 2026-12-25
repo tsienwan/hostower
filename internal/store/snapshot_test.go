@@ -80,7 +80,7 @@ func TestSnapshotAndRestore(t *testing.T) {
 	if got := setting(t, db, "who"); got != "旧版本" {
 		t.Fatalf("应该换回升级之前的数据：%q", got)
 	}
-	old, err := sql.Open("sqlite", "file:"+filepath.ToSlash(filepath.Join(dir, kept, dbName)))
+	old, err := sql.Open(sqliteDriver, sqliteURI(filepath.Join(dir, kept, dbName))+"?mode=ro")
 	if err != nil {
 		t.Fatal(err)
 	}

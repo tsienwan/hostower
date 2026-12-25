@@ -975,6 +975,14 @@ Ce point observe le chemin qu’emprunte l’appareil lui-même pour résoudre l
 
 ## Mettre à jour Hostower
 
+### Dois-je déplacer la base de données pour passer de v0.43.0 à v0.44.0 ?
+
+En général, non. Les versions Linux et les images officielles intègrent SQLite 3.55.0 en C, mis à jour avec le programme signé. Aucune installation ou mise à jour de SQLite sur l’hôte, ni export ou import des données, n’est nécessaire. Le schéma reste en version 44. Le changement de moteur ne crée donc aucun instantané automatique.
+
+- **Avant la mise à jour**, arrêtez le panneau, copiez tout le répertoire de données (`/data` par défaut dans le conteneur) et conservez toute clé principale externe à part. Gardez `hostower.db-wal` et les autres fichiers ensemble. Un seul panneau doit écrire dans la base. Après la mise à jour habituelle, vérifiez la version active dans **Paramètres**. `hostower version` affiche la version du programme invoqué et celle de SQLite.
+- **Si le chemin contient `#`, `?` ou `%HH` (par exemple `%20`)**, l’ancienne version a pu écrire ailleurs. Avant la mise à jour, créez une sauvegarde chiffrée avec l’ancien `hostower backup` et testez `hostower restore` dans un autre répertoire vide sans caractères spéciaux. Si la base manque, retrouvez l’original sans créer de fichier vide. La nouvelle version suspend la création si elle repère des données existantes sans `hostower.db` à l’endroit prévu.
+- **Avant un retour manuel**, ramenez les connexions multiples à une configuration compatible depuis le nouveau panneau. Les anciens modèles risquent de les écraser. Désactivez les mises à jour automatiques, arrêtez le panneau et refaites une sauvegarde. Après une mise à jour depuis le panneau, déplacez tout le dossier `update/` hors du répertoire de données et conservez-le. L’hôte comme le conteneur pourraient sinon relancer la copie plus récente. Démarrez le programme ou l’image v0.43.0 avec les mêmes données et la même clé principale. Le schéma étant inchangé, `rollback` est inutile.
+
 ### Les nouvelles fonctionnalités n'apparaissent pas après une mise à jour
 
 Hostower est une application monopage. Après le redémarrage du serveur sur une nouvelle version, les pages ouvertes se reconnectent automatiquement et **Paramètres** affiche le nouveau numéro de version, mais le code de la page lui-même est toujours l'ancien. Forcez une fois l'actualisation avec `Ctrl+F5` (`Cmd+Shift+R` sur Mac).
@@ -984,7 +992,7 @@ Hostower est une application monopage. Après le redémarrage du serveur sur une
 Quand une nouvelle version doit mettre à niveau la structure de la base de données, elle garde d'abord un instantané dans `db-snapshots/`, dans le répertoire de données (les 3 derniers sont conservés). Si l'instantané ne peut pas être enregistré (disque plein, par exemple), rien n'est mis à niveau et vos données restent telles quelles.
 
 - **Vous avez mis à jour depuis Paramètres → Mises à jour et la nouvelle version ne démarre pas** : au démarrage suivant, le panneau revient automatiquement à la version précédente. Si la nouvelle version avait déjà mis à niveau la base, l'instantané est aussi remis en place. L'échec est inscrit au journal d'audit et envoyé en notification. Les mises à jour automatiques ignorent ensuite cette version ; vous pouvez toujours la réessayer à la main.
-- **Vous avez changé vous-même l'image ou le programme et voulez revenir en arrière** : une ancienne version ne peut pas ouvrir une base mise à niveau, il faut donc d'abord remettre l'instantané. Arrêtez le panneau, revenez à l'ancienne image ou à l'ancien programme, puis :
+- **Ne restaurez l’instantané précédant la mise à jour que si un changement de schéma empêche l’ancienne version d’ouvrir la base.** Arrêtez le panneau, remettez l’ancienne image ou l’ancien programme, puis exécutez les commandes suivantes.
 
 ```bash
 docker compose run --rm hostower rollback                 # liste les instantanés et la version d'origine de chacun

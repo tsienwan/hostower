@@ -10,19 +10,21 @@ RUN npm ci --ignore-scripts
 COPY web/ ./
 RUN npm run build
 
-FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS binary-0
+FROM --platform=$BUILDPLATFORM golang:1.26 AS binary-0
 ARG TARGETOS TARGETARCH VERSION=dev
 # 自我更新的来源和发布公钥：发布流程传进来；不传就是一个不会自我更新的构建。
 ARG UPDATE_REPO="" UPDATE_KEY=""
 WORKDIR /src
+COPY tools/release/cross.sh tools/release/cross.sh
+RUN test "$TARGETOS" = linux && bash tools/release/cross.sh "$TARGETARCH"
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 COPY --from=web /src/web/dist ./web/dist
 # 先编译增强采集程序（两种架构都要：Hostower 可能管着和自己架构不同的主机），它会被编译进 Hostower 里。
 RUN mkdir -p /out/data && go run ./tools/buildagent "$VERSION" && \
-    CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
-    go build -trimpath -ldflags "-s -w -X main.version=$VERSION -X main.updateRepo=$UPDATE_REPO -X main.updateKey=$UPDATE_KEY" -o /out/hostower ./cmd/hostower
+    TAG="$VERSION" GITHUB_REPOSITORY="$UPDATE_REPO" bash tools/release/build.sh "$TARGETARCH" && \
+    cp "dist/hostower_linux_$TARGETARCH" /out/hostower
 
 # 发布镜像只取封签和验签后的程序，不重新构建前端、下载 Go 模块或改写程序。
 FROM --platform=$BUILDPLATFORM alpine:3.22 AS binary-1

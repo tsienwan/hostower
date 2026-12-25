@@ -975,6 +975,14 @@ This item looks at the path the device itself uses to resolve names. When the br
 
 ## Updating Hostower
 
+### Do I need to move my database for v0.43.0 → v0.44.0?
+
+Normally no. Official Linux builds and images bundle the official C version of SQLite 3.55.0 with the signed program. No host SQLite installation, update or data export/import is needed. Schema 44 stays unchanged, so the switch creates no automatic snapshot.
+
+- **Before upgrading**, stop the panel. Copy the whole data directory (default `/data` inside containers), including `hostower.db-wal`, and save any external master key separately. Allow only one panel to write to these files. Update as usual. **Settings** shows the running version. `hostower version` identifies the binary you invoked and its SQLite version.
+- **Paths containing `#`, `?` or `%HH` such as `%20`** may have sent the old database elsewhere. Before upgrading, use the old `hostower backup` for an encrypted backup. Test `hostower restore` in a separate empty directory with a simple path. If the database is missing, locate the original. Never create a blank file. The new version stops if it detects old data without the expected `hostower.db`.
+- **To revert manually**, first use the new panel to return multi-instance connections to a compatible setup. Older templates can overwrite them. Disable automatic updates, stop the panel and back up again. After an in-panel update, move `update/` outside the data directory for safekeeping. Otherwise both host and container deployments may restart the newer copy. Start the v0.43.0 binary or image with the same data and master key. No `rollback` is needed for the unchanged schema.
+
 ### New features don't show up after an update
 
 Hostower is a single-page app. After the server restarts with a new version, open pages reconnect automatically and **Settings** shows the new version number, but the page code itself is still the old one. Hard-refresh once with `Ctrl+F5` (`Cmd+Shift+R` on a Mac).
@@ -984,7 +992,7 @@ Hostower is a single-page app. After the server restarts with a new version, ope
 When a new version needs to upgrade the database structure, it first keeps a snapshot in `db-snapshots/` in the data directory (the latest 3 are kept). If the snapshot cannot be saved (the disk is full, for example), nothing is upgraded and your data stays as it was.
 
 - **You updated from Settings → Updates and the new version won't start**: the next start goes back to the previous version automatically. If the new version had already upgraded the database, the snapshot is put back as well. The failure is written to the audit log and sent as a notification. Automatic updates skip that version from then on; you can still retry it by hand.
-- **You changed the image or binary yourself and want to go back**: an older version cannot open an upgraded database, so put the snapshot back first. Stop the panel, switch the image or binary back to the older version, then run:
+- **Restore a pre-upgrade snapshot only if a schema change prevents the older version from opening the database.** Stop the panel, switch back to the older image or binary and run the following commands.
 
 ```bash
 docker compose run --rm hostower rollback              # list the snapshots and the version each one came from

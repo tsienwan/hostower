@@ -8,6 +8,8 @@ grep -Eq '^[[:space:]]*path[[:space:]]+github\.com/tsienwan/hostower/cmd/hostowe
 grep -Eq '^[[:space:]]*build[[:space:]]+GOOS=linux$' <<< "$info"
 grep -Eq "^[[:space:]]*build[[:space:]]+GOARCH=$arch$" <<< "$info"
 chmod u+x "$file"
-version=$("$file" version)
-read -r _ version _ <<< "$version"
+output=$("$file" version)
+expected=$(go run ./tools/sqlite)
+grep -Fxq "SQLite $expected (C)" <<< "$output" || { echo "::error::SQLite 引擎或版本不一致"; exit 1; }
+read -r _ version _ <<< "$output"
 [[ "$version" == "$TAG" ]] || { echo "::error::程序版本与标签不一致"; exit 1; }

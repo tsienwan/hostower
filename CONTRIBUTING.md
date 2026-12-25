@@ -14,6 +14,14 @@
 - Go 1.26+，Node 24+。
 - `git config core.hooksPath .githooks` 启用提交前检查。
 
+## SQLite 构建和更新
+
+Linux 发布版和容器使用 [SQLite 官方 C 源码](https://sqlite.org/download.html)。构建脚本校验锁定的压缩包长度、SHA3-256 和源码版本，再静态链接到面板。`github.com/mattn/go-sqlite3` 只承担 Go 接口，构建使用 `libsqlite3` 标签和自编译的静态库，禁用加载扩展。开发时直接 `go build` 或 `CGO_ENABLED=0 go build` 保留纯 Go 驱动。运行 `hostower version` 可查实际引擎。
+
+- 在仓库根目录运行 `go run ./tools/sqlite -check` 查询官网。CI 也会提示新版本或连接错误。查询不会改变锁定文件。
+- 阅读上游发行说明后，运行 `go run ./tools/sqlite -update`。工具取得新版本并校验，更新 `tools/sqlite/version.txt`。人工对照官网再检查版本、年份和 SHA3-256。同版本的摘要变化和降级会被拒绝。引擎随签名面板或镜像一同更新。
+- 在 Linux 上构建好前端并运行 `go run ./tools/buildagent dev`。Debian 或 Ubuntu 需要 GCC、binutils 和另一架构的交叉工具链（例如 `bash tools/release/cross.sh arm64`）。执行 `bash tools/release/build.sh --race`，覆盖竞态检查、带 WAL 的数据库在两个驱动之间往返及双架构静态构建。只构建本机目标可用 `bash tools/release/build.sh "$(go env GOHOSTARCH)"`。离线构建可用 `SQLITE_ARCHIVE` 指定已下载的官方 zip 文件，校验相同。
+
 ## 提交之前
 
 ```bash
