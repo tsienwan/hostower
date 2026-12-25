@@ -23,6 +23,7 @@ Versions follow [Semantic Versioning](https://semver.org/). Each release groups 
 - The prebuilt Linux panel and both official images statically link the official SQLite 3.55.0 C implementation. The build pins and verifies the source. SQLite updates with Hostower. Run `hostower version` to check the engine and version. Pure Go builds remain available with `CGO_ENABLED=0`.
 - To upgrade from v0.43.0, back up your data, stop the old instance and reuse the same data volume. No export or import is needed. Never run both versions against the same data at once. Fixed a problem opening databases and snapshots when the data directory name contains `?`, `#` or `%`.
 - When installing an npm command-line tool, Hostower downloads Node.js only if the host lacks a compatible version. The download moves from 24.22.3 to 24.24.0 in the same LTS series. Existing instances keep their settings.
+- Updated the SFTP client dependency to v1.13.13, which includes an upstream security fix.
 
 ## v0.43.0 — 2026-12-25
 
