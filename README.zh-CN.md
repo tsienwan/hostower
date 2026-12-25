@@ -10,7 +10,7 @@
 
 名字是 host + tower：灯塔照得见海面上的每一条船，并为它们指引方向。
 
-当前版本：**v0.42.0**（变更记录见 [CHANGELOG.md](CHANGELOG.md)）。在通过外部安全评审之前，建议只在内网或放在会验证身份的反向代理之后使用。
+当前版本：**v0.43.0**（变更记录见 [CHANGELOG.md](CHANGELOG.md)）。在通过外部安全评审之前，建议只在内网或放在会验证身份的反向代理之后使用。
 
 Hostower 供一个人使用：只有一个账号（所有者），没有多成员和权限划分。不要和别人共用这个账号——登录进来的人能操作所有主机。
 
@@ -48,6 +48,7 @@ Hostower 供一个人使用：只有一个账号（所有者），没有多成�
 | AI 助手 | 像聊天一样把事情交给主机上的 Claude Code、Codex CLI、Antigravity CLI、OpenClaw、Hermes Agent，看到回复接着说；可以选模型和思考强度，回复里的图片和文档直接在会话里看，点开能看它的思考过程和用过的工具；同一件事可以交给好几个，并排看回复，再让其中一个汇总；协作图实时显示下发的操作、正在思考的助手和经由网关的模型调用；还能在一个 Hermes 里建几个智能体，名字、性格和分工由你定，单独聊或由主 Agent 派活 |
 | 长期记忆 | 用 Hindsight 给每个人单独存记忆。一个人可以接多个 Hermes，分别设置每轮带多少记忆，也能在面板里换密钥。 |
 | 离线下载 | 把 qBittorrent 5.3.2 接到同一台主机上的 Lumibox 0.6.0，只共享下载目录，Lumibox 的数据库和密钥仍然隔离。可以在 Aleph 0.13.0 通过 Prowlarr 搜索，把选中的资源交给 Lumibox 下载。 |
+| 助手找资源 | 给容器版 Hermes 的默认助手或指定智能体单独接入兼容的 Aleph。按授权选择仅搜索、确认后保存或自动保存。只需 Prowlarr 搜索时也可接入独立只读适配器。 |
 | MCP 入口 | Claude Code、Codex、OpenClaw、Hermes Agent 这类 AI 助手用所有者签发的令牌通过 MCP 连进来：列主机、看指标、预估等级、提交命令、查结果；请求照常判级，L1、L2 由人在网页上批准，AI 不能批准 |
 | 凭据 | SSH 凭据、镜像仓库、应用密钥集中保存，信封加密；任何地方都只出现 `ref:<名称>` |
 | 审计 | 哈希链、数据库触发器防改、JSONL 文件副本、离线校验；可选的归档后清理 |
@@ -75,6 +76,10 @@ Hostower 供一个人使用：只有一个账号（所有者），没有多成�
 | **环境检测：出口 IP、AI 服务的地区与风控** | **文件同步：分发到多台主机、从多台主机收集** |
 | ![环境检测：出口 IP、AI 服务的地区与风控](docs/images/screenshots/zh-CN/env.png) | ![文件同步：分发到多台主机、从多台主机收集](docs/images/screenshots/zh-CN/sync.png) |
 
+**为指定 Hermes 助手接入 Aleph 资源** · [接入说明](docs/faq.md)
+
+![为指定 Hermes 助手接入 Aleph 资源](docs/images/screenshots/zh-CN/aleph-resources.png)
+
 ## 快速开始
 
 在装好 Docker 和 Docker Compose v2 的 Linux 服务器上，用 root（或能 sudo 的账号）运行：
@@ -83,10 +88,10 @@ Hostower 供一个人使用：只有一个账号（所有者），没有多成�
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh)
 ```
 
-要安装指定版本，在后面加上版本标签（比如 `v0.42.0`）：
+要安装指定版本，在后面加上版本标签（比如 `v0.43.0`）：
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.42.0
+bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.43.0
 ```
 
 要安装宿主机版（还会管理所在的这台机器，以特权容器运行），加上 `--host`：
@@ -117,10 +122,10 @@ bash install.sh
 
 | 镜像 | 用途 |
 | --- | --- |
-| `ghcr.io/tsienwan/hostower:0.42.0` | 默认镜像：非 root、根文件系统只读、没有 shell，通过 SSH 管理主机（要管所在的这台机器，就把它当作普通 SSH 主机加进来）。推荐。 |
-| `ghcr.io/tsienwan/hostower:0.42.0-host` | 宿主机版：还会把所在的机器作为内置的 `local` 主机来管理。以特权容器运行，在这台机器上执行的命令是 root 身份。 |
+| `ghcr.io/tsienwan/hostower:0.43.0` | 默认镜像：非 root、根文件系统只读、没有 shell，通过 SSH 管理主机（要管所在的这台机器，就把它当作普通 SSH 主机加进来）。推荐。 |
+| `ghcr.io/tsienwan/hostower:0.43.0-host` | 宿主机版：还会把所在的机器作为内置的 `local` 主机来管理。以特权容器运行，在这台机器上执行的命令是 root 身份。 |
 
-`0` 和 `latest`（宿主机版是 `0-host` 和 `latest-host`）始终指向最新版本；生产环境请固定具体版本，比如 `0.42.0`。
+`0` 和 `latest`（宿主机版是 `0-host` 和 `latest-host`）始终指向最新版本；生产环境请固定具体版本，比如 `0.43.0`。
 
 ### 1. 启动
 

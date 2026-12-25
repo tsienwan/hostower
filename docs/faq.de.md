@@ -234,6 +234,18 @@ visudo -c
 
 ## Docker und Container-Apps
 
+### Wie kann ein einzelner Hermes-Assistent in Aleph nach Ressourcen suchen?
+
+1. Stelle in den Einstellungen der Ressourcensuche von Aleph für jeden Assistenten einen eigenen Schlüssel aus. Wähle **Nur suchen** für die Suche, **Nach Bestätigung** für Downloads mit Freigabe in Aleph oder **Automatisch speichern** für direkte Downloads. Assistenten im selben Container teilen sich ein Dateisystem. Verwende pro Nutzer eine eigene Hermes-Instanz.
+2. Öffne bei den installierten Apps das Menü des Hermes-Containers und wähle **Aleph-Ressourcen verbinden**. Wähle den Standardassistenten oder ein Profil aus. Wähle Aleph auf demselben Host oder gib eine erreichbare HTTPS-Adresse mit der Endung `/agent-resources` ein. Wähle die erteilten Rechte, füge den Schlüssel ein, speichere ihn und beantrage nach der Vorschau die Freigabe.
+3. Nach der Freigabe überprüft Hostower Rechte und Werkzeuge und testet die Verbindung. Warte, bis alle Antworten fertig sind. Ein einzelnes Profil wird separat neu geladen. Beim Standardassistenten startet die gesamte Instanz neu. Auf demselben Host nutzt Hostower ein eigenes internes Docker-Netzwerk und stellt die Verbindung beim Upgrade wieder her.
+
+Die Verbindungsprüfung fragt beim lokalen Hermes-Gateway ab, ob der gewählte Assistent bereit ist. Anschließend testet sie seine Einstellungen und ruft die Werkzeugliste ab. Die angezeigte Berechtigungs-ID gilt für diesen Test. Das Gateway gibt die ID einer laufenden Sitzung nicht aus. Bestehende Chats können ältere Einstellungen verwenden. Widerrufe beim Schlüsselwechsel die alte Berechtigung und teste eine Suche in einem neuen Chat.
+
+Bevor du die Adresse änderst oder einen Assistenten löschst, widerrufe den Zugriff in Aleph, trenne hier die Verbindung und lösche den App-Schlüssel separat. Wähle bei einer Unterbrechung **Unterbrochene Einrichtung wiederherstellen**.
+
+Für die reine Prowlarr-Suche starte Aleph mit `-search-only` auf dem Indexer-Host. Leite HTTPS-Anfragen über einen Reverse-Proxy an die Loopback-Adresse des Adapters weiter. Gib im Dialog die HTTPS-Adresse ein, wähle **Nur suchen** und füge den Assistentenschlüssel des Adapters ein. Bewahre den API-Schlüssel von Prowlarr auf dem Adapter-Host auf.
+
 ### Die Installation einer App schlägt mit „Dieser Host hat kein Docker Compose v2“ fehl
 
 Der Host hat kein Docker, oder er hat Docker ohne das Plugin `docker compose`. Der Dialog zur App-Installation und die Seite **Container** prüfen das jetzt vorab und zeigen, falls etwas fehlt, einen Hinweis mit einer Schaltfläche **Docker installieren**.

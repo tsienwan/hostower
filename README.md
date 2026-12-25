@@ -10,7 +10,7 @@ AI coding assistants on your hosts work under the same rules: every task is risk
 
 The name is host + tower: a lighthouse sees every ship on the water and guides them.
 
-Current version: **v0.42.0** (see [CHANGELOG.en.md](CHANGELOG.en.md)). Until it has passed an external security review, run it on a private network or behind a reverse proxy that authenticates users.
+Current version: **v0.43.0** (see [CHANGELOG.en.md](CHANGELOG.en.md)). Until it has passed an external security review, run it on a private network or behind a reverse proxy that authenticates users.
 
 Hostower is made for one person: there is a single account (the owner), with no additional members or permission levels. Do not share that account, because anyone who signs in can act on every host.
 
@@ -48,6 +48,7 @@ A rule engine assigns the level: a shell parser splits pipes, `&&`, command subs
 | AI assistants | Chat with Claude Code, Codex CLI, Antigravity CLI, OpenClaw or Hermes Agent on your hosts to hand them work, and carry on from their replies; pick the model and thinking effort, and view the images and documents they produce right in the chat; expand a reply to see the thinking and the tools behind it; give the same task to several, read the replies side by side, then have one of them sum them up; the collaboration map shows live the operations being sent out, which assistants are thinking and the model calls made through a gateway; create several bots in one Hermes, with names, personalities and duties of your choosing, and chat with each one or let the main agent hand them work |
 | Long-term memory | Give each person a separate Hindsight memory. Connect several Hermes instances to the same person, set how much context each one recalls per turn and rotate keys from the panel. |
 | Offline downloads | Connect qBittorrent 5.3.2 to Lumibox 0.6.0 on the same host. They share the download folder while Lumibox keeps its database and keys private. Aleph 0.13.0 can search through Prowlarr and send selected items to Lumibox. |
+| Resource search | Connect the default assistant or a named Hermes profile in Docker to a compatible Aleph instance. Give each a separate grant for search only, downloads after confirmation or automatic saving. For Prowlarr search alone, use the standalone read-only adapter. |
 | MCP access | AI assistants such as Claude Code, Codex, OpenClaw and Hermes Agent connect over MCP with an owner-issued token to list hosts, read metrics, estimate risk levels, submit commands and fetch results; requests are classified as usual, L1 and L2 are approved by a person on the web page, and the AI can never approve |
 | Credentials | SSH credentials, registry logins and app secrets stored centrally with envelope encryption; everywhere else only `ref:<name>` appears |
 | Audit | Hash chain, database triggers against tampering, a JSONL file copy, offline verification; optional archive-then-prune |
@@ -75,6 +76,10 @@ Screenshots are from development mode (simulated hosts).
 | **Environment check: egress IP, AI services' region and risk controls** | **File sync: distribute to and collect from multiple hosts** |
 | ![Environment check: egress IP, AI services' region and risk controls](docs/images/screenshots/en/env.png) | ![File sync: distribute to and collect from multiple hosts](docs/images/screenshots/en/sync.png) |
 
+**Connect one Hermes assistant to Aleph resources** · [Setup guide](docs/faq.en.md)
+
+![Connect one Hermes assistant to Aleph resources](docs/images/screenshots/en/aleph-resources.png)
+
 ## Quick start
 
 On a Linux server with Docker and Docker Compose v2, run as root (or a user with sudo):
@@ -83,10 +88,10 @@ On a Linux server with Docker and Docker Compose v2, run as root (or a user with
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh)
 ```
 
-To install a specific version, append its tag (for example `v0.42.0`):
+To install a specific version, append its tag (for example `v0.43.0`):
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.42.0
+bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.43.0
 ```
 
 To install the host-mode image (it also manages the machine it runs on, and runs privileged), add `--host`:
@@ -117,10 +122,10 @@ Official images are published to GitHub Container Registry for linux/amd64 and l
 
 | Image | Use |
 | --- | --- |
-| `ghcr.io/tsienwan/hostower:0.42.0` | Default image: non-root, read-only, no shell. Manages hosts over SSH (including the machine it runs on, added as an ordinary SSH host). Recommended. |
-| `ghcr.io/tsienwan/hostower:0.42.0-host` | Host-mode image: also manages the machine it runs on as the built-in `local` host. Runs privileged — commands on that machine run as root. |
+| `ghcr.io/tsienwan/hostower:0.43.0` | Default image: non-root, read-only, no shell. Manages hosts over SSH (including the machine it runs on, added as an ordinary SSH host). Recommended. |
+| `ghcr.io/tsienwan/hostower:0.43.0-host` | Host-mode image: also manages the machine it runs on as the built-in `local` host. Runs privileged — commands on that machine run as root. |
 
-`0` and `latest` (or `0-host` and `latest-host`) always point to the newest release; pin an exact version such as `0.42.0` in production.
+`0` and `latest` (or `0-host` and `latest-host`) always point to the newest release; pin an exact version such as `0.43.0` in production.
 
 ### 1. Start
 

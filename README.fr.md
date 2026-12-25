@@ -10,7 +10,7 @@ Les assistants de code IA installés sur vos hôtes suivent les mêmes règles :
 
 Le nom vient de host + tower : un phare voit chaque navire sur l'eau et le guide.
 
-Version actuelle : **v0.42.0** (voir [CHANGELOG.en.md](CHANGELOG.en.md)). Tant que le projet n'a pas passé d'audit de sécurité externe, faites-le tourner sur un réseau privé ou derrière un proxy inverse qui authentifie les utilisateurs.
+Version actuelle : **v0.43.0** (voir [CHANGELOG.en.md](CHANGELOG.en.md)). Tant que le projet n'a pas passé d'audit de sécurité externe, faites-le tourner sur un réseau privé ou derrière un proxy inverse qui authentifie les utilisateurs.
 
 Hostower est conçu pour une seule personne : il n'y a qu'un compte (le propriétaire), sans autres membres ni niveaux de droits. Ne partagez pas ce compte : toute personne connectée peut agir sur tous les hôtes.
 
@@ -48,6 +48,7 @@ Le niveau est attribué par un moteur de règles : un analyseur shell découpe l
 | Assistants IA | Confier du travail à Claude Code, Codex CLI, Antigravity CLI, OpenClaw ou Hermes Agent sur vos hôtes en discutant avec eux, et poursuivre à partir de leurs réponses ; choisir le modèle et l'effort de réflexion, et voir dans la conversation les images et documents produits ; déplier une réponse pour voir la réflexion et les outils utilisés ; donner la même tâche à plusieurs, comparer les réponses côte à côte, puis charger l'un d'eux de la synthèse ; la carte de collaboration montre en direct les opérations envoyées, les assistants en train de réfléchir et les appels de modèles passant par une passerelle ; créer plusieurs bots dans un même Hermes, avec le nom, le caractère et le rôle de votre choix, et parler à chacun ou laisser l'agent principal leur confier du travail |
 | Mémoire à long terme | Hindsight sépare les souvenirs de chaque personne. Associez plusieurs instances de Hermes à une même personne, réglez la quantité de contexte rappelée à chaque échange et renouvelez les clés depuis le panneau. |
 | Téléchargements hors ligne | Sur le même hôte, qBittorrent 5.3.2 et Lumibox 0.6.0 partagent uniquement le dossier de téléchargement. La base de données et les clés de Lumibox restent isolées. Avec Aleph 0.13.0, lancez une recherche via Prowlarr et confiez les résultats sélectionnés à Lumibox. |
+| Recherche de ressources | Reliez l’assistant par défaut ou un profil Hermes sous Docker à une instance Aleph compatible. Accordez à chacun un accès distinct pour rechercher, enregistrer après confirmation ou enregistrer automatiquement. Pour Prowlarr seul, utilisez l’adaptateur autonome en lecture seule. |
 | Accès MCP | Des assistants IA comme Claude Code, Codex, OpenClaw ou Hermes Agent se connectent via MCP avec un jeton émis par le propriétaire pour lister les hôtes, lire les métriques, estimer le niveau de risque, soumettre des commandes et récupérer les résultats ; les demandes sont classées comme d'habitude, L1 et L2 sont approuvées par une personne sur la page web, et l'IA ne peut jamais approuver |
 | Identifiants | Identifiants SSH, connexions aux registres et secrets des applications stockés de façon centralisée avec chiffrement par enveloppe ; partout ailleurs, seul `ref:<name>` apparaît |
 | Audit | Chaîne de hachage, déclencheurs de base de données contre la falsification, copie dans un fichier JSONL, vérification hors ligne ; archivage puis purge en option |
@@ -75,6 +76,10 @@ Captures prises en mode développement (hôtes simulés), interface en anglais.
 | **Vérification de l’environnement : IP de sortie, région et contrôle des risques des services d’IA** | **Synchronisation de fichiers : distribuer vers plusieurs hôtes, collecter depuis plusieurs hôtes** |
 | ![Vérification de l’environnement : IP de sortie, région et contrôle des risques des services d’IA](docs/images/screenshots/en/env.png) | ![Synchronisation de fichiers : distribuer vers plusieurs hôtes, collecter depuis plusieurs hôtes](docs/images/screenshots/en/sync.png) |
 
+**Connecter un assistant Hermes aux ressources Aleph** · [Guide de configuration](docs/faq.fr.md)
+
+![Connecter un assistant Hermes aux ressources Aleph](docs/images/screenshots/en/aleph-resources.png)
+
 ## Démarrage rapide
 
 Sur un serveur Linux avec Docker et Docker Compose v2, lancez en root (ou avec un compte sudo) :
@@ -83,10 +88,10 @@ Sur un serveur Linux avec Docker et Docker Compose v2, lancez en root (ou avec u
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh)
 ```
 
-Pour installer une version précise, ajoutez son étiquette (par exemple `v0.42.0`) :
+Pour installer une version précise, ajoutez son étiquette (par exemple `v0.43.0`) :
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.42.0
+bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.43.0
 ```
 
 Pour installer l’image mode hôte (elle gère aussi la machine qui l’exécute, en mode privilégié), ajoutez `--host` :
@@ -117,10 +122,10 @@ Les images officielles sont publiées sur GitHub Container Registry pour linux/a
 
 | Image | Usage |
 | --- | --- |
-| `ghcr.io/tsienwan/hostower:0.42.0` | Image par défaut : sans root, système de fichiers racine en lecture seule, sans shell. Gère les hôtes par SSH (y compris la machine qui l’exécute, ajoutée comme un hôte SSH ordinaire). Recommandée. |
-| `ghcr.io/tsienwan/hostower:0.42.0-host` | Image mode hôte : gère aussi la machine qui l’exécute comme hôte `local` intégré. S’exécute en mode privilégié — les commandes sur cette machine s’exécutent en root. |
+| `ghcr.io/tsienwan/hostower:0.43.0` | Image par défaut : sans root, système de fichiers racine en lecture seule, sans shell. Gère les hôtes par SSH (y compris la machine qui l’exécute, ajoutée comme un hôte SSH ordinaire). Recommandée. |
+| `ghcr.io/tsienwan/hostower:0.43.0-host` | Image mode hôte : gère aussi la machine qui l’exécute comme hôte `local` intégré. S’exécute en mode privilégié — les commandes sur cette machine s’exécutent en root. |
 
-`0` et `latest` (ou `0-host` et `latest-host`) pointent toujours vers la dernière version ; en production, fixez une version précise comme `0.42.0`.
+`0` et `latest` (ou `0-host` et `latest-host`) pointent toujours vers la dernière version ; en production, fixez une version précise comme `0.43.0`.
 
 ### 1. Démarrer
 

@@ -4,6 +4,18 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.43.0 — 2026-12-25
+
+### New
+
+- **Give one Hermes assistant access to Aleph resources.** Issue a separate grant in a compatible Aleph instance. Under **Apps → Installed**, open the Hermes container’s menu and choose **Connect Aleph resources**. Select the default assistant or a profile and match the grant’s permissions with **Search only**, **Confirm first** or **Save automatically**. For Prowlarr search alone, enter the standalone read-only adapter’s HTTPS URL.
+- **Verify permissions and test the connection.** Select an installed Aleph instance on the same host or use HTTPS across hosts. After approval, Hostower checks the grant, tool list and assistant readiness, then tests the assistant’s configuration. The test cannot identify the grant used by an existing session. Revoke the old grant when rotating keys and try a search in a new chat.
+
+### Improvements
+
+- Named profiles reload individually. Changing the default assistant restarts the entire instance. Hostower stops the operation if Hermes is busy or its idle status is unknown. New assistants keep custom tools without inheriting the default assistant’s Aleph grant.
+- If setup fails, Hostower attempts to restore the previous configuration. After an interruption, use **Recover interrupted setup** to clear unfinished connections. Hostower rejoins the private network during same-host upgrades and removes it on disconnect or uninstall.
+
 ## v0.42.0
 
 ### New

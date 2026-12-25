@@ -234,6 +234,18 @@ visudo -c
 
 ## Docker and container apps
 
+### How do I give one Hermes assistant access to Aleph resources?
+
+1. In Aleph’s resource search settings, issue a separate key for this assistant. Choose **Search only** for lookup, **Confirm first** to approve downloads in Aleph, or **Save automatically** to allow direct downloads. Use separate Hermes instances for different users. Assistants in one container share its filesystem.
+2. Under **Apps → Installed**, open the Hermes container’s menu and select **Connect Aleph resources**. Choose the default assistant or a profile. Select Aleph on the same host or enter a reachable HTTPS URL ending in `/agent-resources`. Match the grant’s permissions, paste and save the key, preview and submit for approval.
+3. Once approved, Hostower verifies permissions, lists tools and tests the connection. Wait for replies to finish. A named profile reloads independently. Changing the default assistant restarts the entire instance. On the same host, Hostower uses a private Docker network and rejoins it during upgrades.
+
+Connection checks ask the local Hermes gateway whether the chosen assistant is ready, then test its configuration and list tools. The displayed grant ID belongs to this test. The gateway does not expose the grant ID used by a running session. Existing chats may retain earlier settings. Revoke the old grant when rotating keys and try a search in a new chat.
+
+Before changing the address or deleting the assistant, revoke the grant in Aleph, disconnect here, then delete the app secret separately. If setup was interrupted, choose **Recover interrupted setup**.
+
+For Prowlarr search alone, run Aleph with `-search-only` on the indexer host. Forward HTTPS requests to its loopback listener using a reverse proxy. In the wizard, enter the HTTPS URL, choose **Search only** and paste the adapter’s assistant key. Keep the Prowlarr API key on the adapter host.
+
 ### Installing an app fails with "this host has no Docker Compose v2"
 
 The host has no Docker, or it has Docker without the `docker compose` plugin. The app install dialog and the Containers page now check first and, if something is missing, show a note with an **Install Docker** button.

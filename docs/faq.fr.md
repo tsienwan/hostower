@@ -234,6 +234,18 @@ visudo -c
 
 ## Docker et applications conteneurisées
 
+### Comment autoriser un assistant Hermes à chercher des ressources dans Aleph ?
+
+1. Dans les paramètres de recherche de ressources d’Aleph, créez une clé dédiée à cet assistant. Choisissez **Recherche seule** pour la consultation, **Sur confirmation** pour valider les téléchargements dans Aleph ou **Enregistrement automatique** pour les lancer directement. Les assistants d’un conteneur partagent son système de fichiers. Prévoyez une instance Hermes par utilisateur.
+2. Parmi les applications installées, ouvrez le menu du conteneur Hermes et choisissez **Connecter les ressources Aleph**. Sélectionnez l’assistant par défaut ou un profil, puis Aleph sur le même hôte ou une URL HTTPS accessible se terminant par `/agent-resources`. Choisissez les droits accordés, collez et enregistrez la clé, vérifiez l’aperçu et demandez l’approbation.
+3. Après approbation, Hostower vérifie les droits et les outils et teste la connexion. Attendez la fin des réponses. Un profil se recharge seul. L’assistant par défaut relance toute l’instance. Sur le même hôte, Hostower utilise un réseau Docker interne dédié et rétablit la connexion lors des mises à niveau.
+
+La vérification demande à la passerelle Hermes locale si l’assistant choisi est prêt, puis teste sa configuration et liste les outils. L’identifiant d’autorisation affiché correspond au test. La passerelle ne fournit pas celui de la session active. Une conversation existante peut conserver les anciens réglages. En cas de changement de clé, révoquez l’ancienne autorisation et testez une recherche dans une nouvelle conversation.
+
+Avant de changer d’adresse ou de supprimer un assistant, révoquez l’accès dans Aleph, déconnectez l’assistant ici et supprimez séparément la clé d’application. En cas d’interruption, choisissez **Récupérer la configuration interrompue**.
+
+Pour la recherche Prowlarr seule, lancez Aleph avec `-search-only` sur l’hôte de l’indexeur. Utilisez un proxy inverse HTTPS vers son adresse de bouclage. Dans le formulaire, saisissez cette URL HTTPS, sélectionnez **Recherche seule** et collez la clé dédiée à l’assistant. Gardez la clé API de Prowlarr sur l’hôte de l’adaptateur.
+
 ### L'installation d'une application échoue avec « cet hôte n'a pas Docker Compose v2 »
 
 L'hôte n'a pas Docker, ou il a Docker sans le plugin `docker compose`. La boîte de dialogue d'installation d'application et la page Conteneurs vérifient désormais au préalable et, s'il manque quelque chose, affichent une note avec un bouton **Installer Docker**.
