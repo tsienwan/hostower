@@ -33,7 +33,7 @@ const dict: Record<string, string> = {
   "已选 {n} 台": "{n} sélectionné(s)",
   "按主机名或标签筛选": "Filtrer par nom d’hôte ou étiquette",
   "全选": "Tout sélectionner",
-  "默认是目录里验证过的版本；填 latest 装 npm 上最新的版本。需要 Node.js {n} 以上，系统里没有时会自动装一份校验过的 Node.js。": "Par défaut, la version vérifiée pour le catalogue ; saisissez latest pour la plus récente sur npm. Nécessite Node.js {n} ou plus ; s’il manque, un Node.js vérifié est installé automatiquement.",
+  "默认安装应用目录里验证过的版本。填 latest 可改用 npm 上标为 latest 的版本。如果系统的 Node.js 或 npm 不符合目录要求，会在用户目录安装经校验的 Node.js（含 npm），不改系统版本。": "Par défaut, Hostower installe la version vérifiée pour le catalogue. Saisissez latest pour installer la version étiquetée latest sur npm. Si Node.js ou npm sur votre système ne satisfait pas aux exigences du catalogue, Hostower vérifie la somme de contrôle de Node.js et l’installe avec npm dans votre dossier personnel sans modifier les versions système.",
   "装到哪里": "Emplacement",
   "登录账号自己的目录，不用 sudo：": "Le répertoire du compte de connexion, sans sudo : ",
   "，命令放在 ": ", commandes dans ",

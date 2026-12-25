@@ -6,7 +6,7 @@ title: Bitwarden CLI
 category: 运维
 icon: shield
 summary: Bitwarden 密码库的命令行（bw）：在主机上读写你自己的密码库，也能连 Vaultwarden。
-description: 装进登录账号自己的目录（~/.hostower/npm），不用 sudo；系统里的 Node.js 不够新时自动装一份校验过的 Node.js。密码库要用主密码解锁，适合你自己在终端里用；要让 AI 助手无人值守地取密钥，装 Bitwarden Secrets Manager CLI。
+description: 安装到 ~/.hostower/npm，无需 sudo。需要 Node.js 22 及以上和 npm 10 及以上。系统版本不符合要求时，会在用户目录安装经校验的 Node.js（含 npm），不改系统版本。你可以在终端用主密码解锁密码库。要让 AI 助手自动取密钥，请安装 Bitwarden Secrets Manager CLI。
 homepage: https://bitwarden.com/help/cli # hygiene:allow 项目的官方文档
 type: npm
 npm:
@@ -14,6 +14,7 @@ npm:
   version: 2026.11.2
   bins: [bw]
   node: 22
+  min_npm: 10
 guide:
   steps:
     - 自己部署的（包括 Vaultwarden）先指定服务器：`bw config server https://你的地址`；用 bitwarden.eu 的账号写 `bw config server https://vault.bitwarden.eu`。

@@ -155,7 +155,7 @@ export function InstallDialog({ app, initialHost, onClose }: { app: AppItem; ini
         <div className="form-grid">
           <div className="field"><label htmlFor="app-ver">{t("版本")}</label>
             <input id="app-ver" className="input mono" value={version} onChange={(e) => setVersion(e.target.value)} spellCheck={false} />
-            <span className="hint">{t("默认是目录里验证过的版本；填 latest 装 npm 上最新的版本。需要 Node.js {n} 以上，系统里没有时会自动装一份校验过的 Node.js。", { n: app.npm?.node ?? 18 })}</span>
+            <span className="hint">{t("默认安装应用目录里验证过的版本。填 latest 可改用 npm 上标为 latest 的版本。如果系统的 Node.js 或 npm 不符合目录要求，会在用户目录安装经校验的 Node.js（含 npm），不改系统版本。")}</span>
           </div>
           <div className="field"><label>{t("装到哪里")}</label>
             <div className="dim" style={{ fontSize: 13 }}>{t("登录账号自己的目录，不用 sudo：")}<span className="mono">~/.hostower/npm</span>{t("，命令放在 ")}<span className="mono">~/.local/bin/{app.npm?.bins.join(", ")}</span></div>

@@ -129,6 +129,9 @@ type Npm struct {
 	Version string   `yaml:"version" json:"version"` // 默认装的版本；安装时可以换
 	Bins    []string `yaml:"bins" json:"bins"`
 	Node    int      `yaml:"node" json:"node"` // 需要的 Node.js 主版本下限
+	// 按主版本列出最低的 [主, 次, 补丁]。中间没列出的系列不兼容，最后一项也允许更高的主版本。
+	NodeFloors [][3]uint16 `yaml:"node_floors,omitempty" json:"-"`
+	MinNpm     uint16      `yaml:"min_npm,omitempty" json:"-"`
 }
 
 // Script 描述一个用上游安装脚本装的命令行工具：不是 npm 包、上游只支持自己的安装脚本时用。
@@ -415,6 +418,11 @@ func Parse(data []byte) (*App, error) {
 		n := a.Npm
 		if n == nil || a.Compose != "" || !npmPkgRe.MatchString(n.Package) || !VersionRe.MatchString(n.Version) || n.Version == "latest" || n.Node < 16 || n.Node > NodeMajor || len(n.Bins) == 0 {
 			return nil, errors.New("命令行工具需要 npm.package、固定的 npm.version、npm.node（16 到内置 Node 的主版本）和 npm.bins")
+		}
+		for i, v := range n.NodeFloors {
+			if (i == 0 && int(v[0]) != n.Node) || (i > 0 && v[0] <= n.NodeFloors[i-1][0]) {
+				return nil, errors.New("npm.node_floors 应从 npm.node 开始，按主版本递增")
+			}
 		}
 		for _, b := range n.Bins {
 			if !binRe.MatchString(b) {
@@ -1203,23 +1211,40 @@ func recordJSON(r Record) string {
 	return string(b)
 }
 
+// 只把清单中的整数拼进比较式。探测不能消耗可能存有应用密钥的标准输入。
+func (n *Npm) runtimeCheck() string {
+	allowed := fmt.Sprintf("$1 >= %d", n.Node)
+	if len(n.NodeFloors) != 0 {
+		var terms []string
+		for _, v := range n.NodeFloors {
+			terms = append(terms, fmt.Sprintf("($1 == %d && ($2 > %d || ($2 == %d && $3 >= %d)))", v[0], v[1], v[1], v[2]))
+		}
+		terms = append(terms, fmt.Sprintf("$1 > %d", n.NodeFloors[len(n.NodeFloors)-1][0]))
+		allowed = strings.Join(terms, " || ")
+	}
+	check := func(cmd, expr string) string {
+		return `v="$(` + cmd + ` </dev/null 2>/dev/null)" && printf '%s\n' "$v" | awk -F. '/^[0-9]+[.][0-9]+[.][0-9]+$/ { ok = (` + expr + `) } END { exit !(NR == 1 && ok) }'`
+	}
+	// 路径上可能只剩失效的 npm 启动脚本。没有最低版本要求时也要确认它能运行。
+	return check(`node -p 'process.versions.node'`, allowed) + " && " + check("npm --version", fmt.Sprintf("$1 >= %d", n.MinNpm))
+}
+
 func npmInstall(a *App, inst, version string, rec Record) string {
 	var b strings.Builder
 	w := func(s string) { b.WriteString(s) }
 	w(`umask 022; d="$HOME/.hostower"; nv=` + NodeVersion + `; nb=; `)
 	// 系统里的 Node.js 够新就用它；不够就用（必要时下载）固定版本的官方发布包。
-	w(`v="$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null)"; `)
-	w(`if [ -z "$v" ] || [ "$v" -lt ` + strconv.Itoa(a.Npm.Node) + ` ] 2>/dev/null; then `)
+	w(`if ! { ` + a.Npm.runtimeCheck() + `; }; then `)
 	w(`case "$(uname -m)" in `)
 	for _, nb := range nodeBuilds {
 		w(nb.uname + `) a=` + nb.arch + `; h=` + nb.sha256 + `;; `)
 	}
 	w(`*) echo 'hostower: 不支持这种 CPU 架构'; exit 3;; esac; `)
 	w(`nb="$d/node-v$nv-linux-$a/bin"; `)
-	w(`if [ ! -x "$nb/node" ]; then `)
+	w(`if [ ! -x "$nb/node" ] || [ ! -x "$nb/npm" ]; then `)
 	w(`command -v curl >/dev/null 2>&1 || { echo 'hostower: 需要 curl 来下载 Node.js'; exit 3; }; `)
 	w(`command -v sha256sum >/dev/null 2>&1 || { echo 'hostower: 需要 sha256sum 来校验 Node.js'; exit 3; }; `)
-	w(`echo "hostower: 系统里没有 Node.js ` + strconv.Itoa(a.Npm.Node) + ` 以上的版本，下载 Node.js $nv"; `)
+	w(`echo "hostower: 系统中的 Node.js 或 npm 不符合应用要求，下载 Node.js $nv"; `)
 	w(`mkdir -p "$d/cache" && f="$d/cache/node-v$nv-linux-$a.tar.gz" && `)
 	w(`curl -fsSL -m 600 -o "$f" "https://nodejs.org/dist/v$nv/node-v$nv-linux-$a.tar.gz" || { echo 'hostower: 下载 Node.js 失败'; exit 3; }; `)
 	w(`[ "$(sha256sum "$f" | cut -d ' ' -f 1)" = "$h" ] || { echo 'hostower: Node.js 安装包校验失败'; exit 3; }; `)

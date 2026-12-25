@@ -38,7 +38,7 @@ const dict: Record<string, string> = {
   "DeepSeek 官方的命令行编程助手框架（dsh）。": "DeepSeek 官方的命令列程式設計助手框架（dsh）。",
   "装进登录账号自己的目录（~/.hostower/npm），不用 sudo；系统里的 Node.js 不够新时自动装一份校验过的 Node.js。": "裝進登入帳號自己的目錄（~/.hostower/npm），不用 sudo；系統裡的 Node.js 不夠新時自動安裝一份校驗過的 Node.js。",
   "装进登录账号自己的目录（~/.hostower/npm），不用 sudo；系统里的 Node.js 不够新时自动装一份校验过的 Node.js。安装时会运行这个 npm 包自带的安装脚本（下载对应平台的程序）。": "裝進登入帳號自己的目錄（~/.hostower/npm），不用 sudo；系統裡的 Node.js 不夠新時自動安裝一份校驗過的 Node.js。安裝時會執行這個 npm 套件自帶的安裝腳本（下載對應平台的程式）。",
-  "上游还是预览版。装进登录账号自己的目录（~/.hostower/npm），不用 sudo；需要 Node.js 24.22.3 以上（24.x）或 26.13.1 以上，系统里没有时自动装一份校验过的 Node.js。": "上游還是預覽版。裝進登入帳號自己的目錄（~/.hostower/npm），不用 sudo；需要 Node.js 24.22.3 以上（24.x）或 26.13.1 以上，系統裡沒有時自動安裝一份校驗過的 Node.js。",
+  "目前是预览版。安装到 ~/.hostower/npm，无需 sudo。需要 Node.js 24.x（最低 24.22.3）或 26.13.1 及以上。系统版本不符合要求时，会在用户目录安装经校验的 Node.js，不改系统版本。": "目前是預覽版。安裝到 ~/.hostower/npm，無需 sudo。需要 Node.js 24.x（最低 24.22.3）或 26.13.1 以上。系統版本不符合需求時，會在使用者目錄安裝通過校驗的 Node.js，不更動系統版本。",
   "在主机的终端里运行 codex，第一次使用时按提示登录或配置 API Key。": "在主機的終端機裡執行 codex，第一次使用時依提示登入或設定 API Key。",
   "在主机的终端里运行 claude，第一次使用时按提示登录或配置 API Key。": "在主機的終端機裡執行 claude，第一次使用時依提示登入或設定 API Key。",
   "在主机的终端里运行 dsh，需要先设置环境变量 DEEPSEEK_API_KEY。": "在主機的終端機裡執行 dsh，需要先設定環境變數 DEEPSEEK_API_KEY。",

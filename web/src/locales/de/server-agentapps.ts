@@ -2,8 +2,8 @@
 const dict: Record<string, string> = {
   "开源的个人 AI Agent：命令行里干活，也能接消息通道常驻运行。":
     "Ein quelloffener persönlicher KI-Agent: arbeitet auf der Kommandozeile und kann auch dauerhaft hinter Nachrichtenkanälen laufen.",
-  "装进登录账号自己的目录（~/.hostower/npm），不用 sudo；需要 Node.js 24.16 以上，系统里没有时自动装一份校验过的 Node.js。它自己的配置和数据在 ~/.openclaw。":
-    "Wird in das eigene Verzeichnis des Anmeldekontos installiert (~/.hostower/npm), ohne sudo; benötigt Node.js 24.16 oder neuer, und wenn das System keines hat, wird automatisch ein geprüftes Node.js installiert. Seine eigene Konfiguration und seine Daten liegen in ~/.openclaw.",
+  "安装到 ~/.hostower/npm，无需 sudo。需要 Node.js 24.x（最低 24.16.0）或 26.1.0 及以上。系统版本不符合要求时，会在用户目录安装经校验的 Node.js，不改系统版本。配置和数据保存在 ~/.openclaw。":
+    "Installation in ~/.hostower/npm ohne sudo. Erfordert Node.js 24.x (ab 24.16.0) oder 26.1.0 und höher. Bei Bedarf prüft Hostower die Prüfsumme von Node.js und installiert es im persönlichen Verzeichnis. Die Systemversion bleibt unverändert. Einstellungen und Daten liegen in ~/.openclaw.",
   "在“已安装”里点“配置”选模型供应商、填模型名和 API Key：设置合并进 ~/.openclaw/openclaw.json，别的设置不动。":
     "Klicken Sie unter „Installiert“ auf „Einrichten“, wählen Sie einen Modellanbieter und geben Sie Modellnamen und API-Schlüssel ein: Die Einstellungen werden in ~/.openclaw/openclaw.json eingefügt, andere Einstellungen bleiben unberührt.",
   "配好后在主机的终端里进入项目目录，运行 `openclaw agent exec \"要做的事\"`；也可以在“助手”里给它派任务。":
