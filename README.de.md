@@ -10,7 +10,7 @@ KI-Coding-Assistenten auf Ihren Hosts folgen denselben Regeln: Jede Aufgabe wird
 
 Der Name setzt sich aus host + tower zusammen: Ein Leuchtturm sieht jedes Schiff auf dem Wasser und weist ihm den Weg.
 
-Aktuelle Version: **v0.46.0** (siehe [CHANGELOG.en.md](CHANGELOG.en.md)). Solange keine externe Sicherheitsprüfung abgeschlossen ist, betreiben Sie Hostower in einem privaten Netzwerk oder hinter einem Reverse-Proxy, der Benutzer authentifiziert.
+Aktuelle Version: **v0.47.0** (siehe [CHANGELOG.en.md](CHANGELOG.en.md)). Solange keine externe Sicherheitsprüfung abgeschlossen ist, betreiben Sie Hostower in einem privaten Netzwerk oder hinter einem Reverse-Proxy, der Benutzer authentifiziert.
 
 Hostower ist für eine einzelne Person gedacht: Es gibt genau ein Konto (den Eigentümer), keine weiteren Mitglieder und keine Berechtigungsstufen. Teilen Sie dieses Konto nicht, denn wer angemeldet ist, kann auf allen Hosts handeln.
 
@@ -47,7 +47,7 @@ Die Stufe vergibt eine Regel-Engine: Ein Shell-Parser zerlegt Pipes, `&&`, Befeh
 | Netzwerk | Firewall (ufw / firewalld, ohne sich auszusperren); Caddy- oder Nginx-Sites (Reverse-Proxy, statisches Verzeichnis, Weiterleitung, automatisches HTTPS) mit Installation, Deinstallation und Anleitung; Zertifikatserneuerung; Fail2ban; Tailscale und WireGuard installieren, vernetzen und deinstallieren, zwei Hosts in einem Schritt verbinden, testen, ob IPv4 oder IPv6 die bessere Leitung ist, und einen Host danach über den Tunnel verbinden |
 | KI-Assistenten | Claude Code, Codex CLI, Antigravity CLI, OpenClaw oder Hermes Agent auf Ihren Hosts wie im Chat Arbeit übergeben und auf ihre Antworten eingehen; Modell und Denkaufwand wählen und erzeugte Bilder und Dokumente direkt im Chat ansehen; bei jeder Antwort Gedankengang und verwendete Werkzeuge aufklappen; dieselbe Aufgabe an mehrere geben, die Antworten nebeneinander vergleichen und dann einen davon zusammenfassen lassen; die Kollaborationskarte zeigt live die ausgehenden Vorgänge, welche Assistenten gerade nachdenken und die Modellaufrufe über ein Gateway; in einem Hermes mehrere Bots mit eigenem Namen, Charakter und Aufgabenbereich anlegen und einzeln mit ihnen chatten oder den Haupt-Agent ihnen Arbeit geben lassen |
 | Langzeitgedächtnis | Legen Sie für jede Person eine Hindsight-Identität an. Ihre Hermes-Instanzen teilen sich Erinnerungen und Schlüssel. Im Panel können Sie die abgerufene Menge pro Instanz einstellen und Schlüssel wechseln. Verbinden Sie Hosts über WireGuard oder Tailscale. |
-| Offline-Downloads | qBittorrent 5.3.2 und Lumibox 0.7.0 auf demselben Host teilen sich nur den Downloadordner. Datenbank und Schlüssel von Lumibox bleiben getrennt. Mit Aleph 0.15.0 können Sie über Prowlarr suchen und ausgewählte Treffer an Lumibox übergeben. |
+| Offline-Downloads | qBittorrent 5.3.2 und Lumibox 0.7.0 auf demselben Host teilen sich nur den Downloadordner. Datenbank und Schlüssel von Lumibox bleiben getrennt. Mit Aleph 0.17.0 können Sie über Prowlarr suchen und ausgewählte Treffer an Lumibox übergeben. |
 | Prowlarr gemeinsam nutzen | Verbinden Sie bis zu 16 Aleph-Instanzen mit einer Prowlarr-Instanz. Suchen Sie nach Hostname, Alias oder Containername. Lokal behält jedes Aleph sein eigenes Netzwerk. Hostübergreifend nutzen Sie einen gemeinsamen Tunnel oder binden Prowlarr hinter einem HTTPS-Reverse-Proxy nur an die Loopback-Adresse. |
 | Ressourcensuche | Verbinden Sie den Standardassistenten oder ein bestimmtes Hermes-Profil im Container mit einer kompatiblen Aleph-Instanz. Vergeben Sie für jeden Assistenten eigene Rechte für die Suche, das Speichern nach Bestätigung oder das automatische Speichern. Für die reine Prowlarr-Suche gibt es einen eigenständigen Adapter mit Lesezugriff. |
 | MCP-Zugang | KI-Assistenten wie Claude Code, Codex, OpenClaw und Hermes Agent verbinden sich per MCP mit einem vom Eigentümer ausgestellten Token, um Hosts aufzulisten, Metriken zu lesen, Risikostufen abzuschätzen, Befehle einzureichen und Ergebnisse abzurufen; Anfragen werden wie gewohnt eingestuft, L1 und L2 genehmigt ein Mensch auf der Webseite, die KI kann nie genehmigen |
@@ -82,6 +82,10 @@ Aufnahmen aus dem Entwicklungsmodus (simulierte Hosts), Oberfläche auf Englisch
 **Aleph und Hermes nach Host auswählen** · [Anleitung zur Einrichtung](docs/faq.de.md)
 
 Speichern und testen Sie URL und API-Schlüssel von Prowlarr in jeder Aleph-Instanz. Alle Nutzer derselben Prowlarr-Instanz teilen sich Indexer, Schlüssel und Suchverlauf. Für eine Trennung richten Sie separate Prowlarr-Instanzen ein.
+
+Legen Sie in Hermes (Docker) die **vertrauenswürdige Aleph-Adresse** fest und genehmigen Sie die Änderung. Verbinden Sie Aleph ab v0.17.0 direkt mit dieser Hermes-API. Wählen Sie unter **Download-Suche → Assistentenzugriff** den Assistenten und seine Rechte, ohne Hostower erneut zu öffnen.
+
+**Kopplung über Hostower**
 
 Hinterlegen Sie in Aleph ab v0.15.0 ein Hostower-Chat-Token. Unter **Download-Suche → Assistentenzugriff → Zugriff gewähren** können Sie einen Hermes-Assistenten auswählen oder anlegen. Lassen Sie Pop-ups zu. Der Hostower-Eigentümer bestätigt die Aleph-Adresse, den Assistenten und die Berechtigungen, bevor Aleph den Schlüssel ausstellt. Anschließend gibt er die Verbindungsanfrage frei.
 
@@ -124,10 +128,10 @@ Auf einem Linux-Server mit Docker und Docker Compose v2 als root (oder mit einem
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh)
 ```
 
-Für eine bestimmte Version hängen Sie deren Tag an (zum Beispiel `v0.46.0`):
+Für eine bestimmte Version hängen Sie deren Tag an (zum Beispiel `v0.47.0`):
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.46.0
+bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.47.0
 ```
 
 Für das Host-Modus-Image (verwaltet auch die eigene Maschine, läuft privilegiert) fügen Sie `--host` hinzu:
@@ -158,10 +162,10 @@ Offizielle Images werden in der GitHub Container Registry für linux/amd64 und l
 
 | Image | Verwendung |
 | --- | --- |
-| `ghcr.io/tsienwan/hostower:0.46.0` | Standard-Image: ohne root, schreibgeschütztes Root-Dateisystem, keine Shell. Verwaltet Hosts per SSH (auch die eigene Maschine, als gewöhnlicher SSH-Host hinzugefügt). Empfohlen. |
-| `ghcr.io/tsienwan/hostower:0.46.0-host` | Host-Modus-Image: verwaltet zusätzlich die eigene Maschine als eingebauten Host `local`. Läuft privilegiert – Befehle auf dieser Maschine laufen als root. |
+| `ghcr.io/tsienwan/hostower:0.47.0` | Standard-Image: ohne root, schreibgeschütztes Root-Dateisystem, keine Shell. Verwaltet Hosts per SSH (auch die eigene Maschine, als gewöhnlicher SSH-Host hinzugefügt). Empfohlen. |
+| `ghcr.io/tsienwan/hostower:0.47.0-host` | Host-Modus-Image: verwaltet zusätzlich die eigene Maschine als eingebauten Host `local`. Läuft privilegiert – Befehle auf dieser Maschine laufen als root. |
 
-`0` und `latest` (bzw. `0-host` und `latest-host`) zeigen immer auf die neueste Version; legen Sie in Produktion eine genaue Version wie `0.46.0` fest.
+`0` und `latest` (bzw. `0-host` und `latest-host`) zeigen immer auf die neueste Version; legen Sie in Produktion eine genaue Version wie `0.47.0` fest.
 
 ### 1. Starten
 

@@ -236,6 +236,16 @@ visudo -c
 
 ### Comment autoriser un assistant Hermes à chercher des ressources dans Aleph ?
 
+**Jumelage direct.** Dans les paramètres du conteneur Hermes, indiquez une adresse Aleph de confiance, par exemple `https://aleph.example.com`. Hermes doit pouvoir joindre cette adresse HTTPS même sur le même hôte. Une fois la modification approuvée, les clients disposant de la clé API principale de cette instance peuvent gérer l’accès de chaque assistant à cette adresse. Les réglages manuels existants sont conservés.
+
+Connectez Aleph v0.17.0 ou ultérieur à l’API Hermes, puis sélectionnez l’assistant et ses droits dans **Recherche de téléchargements → Accès des assistants**. Attendez une à deux minutes avant de tester la recherche dans une nouvelle conversation. Effacer l’adresse désactive uniquement le jumelage direct. Révoquez les droits dans Aleph. Utilisez une instance distincte par personne.
+
+En cas de coupure pendant la configuration ou le changement de clé, réessayez depuis la même instance Aleph. Hermes conserve les réglages précédents jusqu’à la confirmation ou l’annulation par Aleph. La récupération préserve les autres réglages et s’arrête si vous modifiez l’entrée MCP gérée ou la variable de clé. Si un ancien profil partage la variable de l’assistant par défaut, reconnectez-le d’abord dans Hostower. Un enregistrement d’autorisation endommagé peut bloquer les autres assistants de cette instance jusqu’à sa réparation.
+
+**Hermes installé séparément.** Sous Linux avec Hermes v1.1.1, copiez l’intégralité du [répertoire aleph-link](../internal/apps/aleph-link) dans `$HERMES_HOME/plugins/aleph-link`. Définissez `HERMES_ALEPH_URL=https://aleph.example.com` dans l’environnement de la passerelle avec votre adresse Aleph. Activez le serveur API avec authentification par clé, exécutez `hermes plugins enable aleph-link`, puis redémarrez la passerelle. Installez le module dans le profil par défaut uniquement. Attribuez à chaque instance son propre volume, sa propre clé API et une valeur unique et stable pour `HERMES_ALEPH_INSTANCE`, par exemple `hermes-a`. Cloner un volume jumelé copie aussi son identité et ses clés.
+
+**Jumelage via Hostower**
+
 1. Dans les paramètres de recherche d’Aleph, créez une autorisation par assistant. **Recherche seule** limite l’accès aux recherches. **Sur confirmation** exige votre accord dans Aleph avant le téléchargement. **Enregistrement automatique** permet de télécharger directement dans un dossier autorisé. Prévoyez une instance Hermes par utilisateur, car les assistants d’un conteneur partagent son système de fichiers.
 2. Dans Aleph v0.15.0 ou ultérieur, configurez le jeton de conversation Hostower. Choisissez **Ajouter un accès** pour sélectionner un assistant Hermes en ligne par hôte et instance ou **Nouveau bot** pour en créer un. L’instance et le profil distinguent les homonymes. Autorisez les fenêtres contextuelles et choisissez **Autoriser et jumeler**. Aleph émet la clé une fois que le propriétaire de Hostower a confirmé l’origine, l’assistant et les droits. Le propriétaire doit ensuite approuver la demande de connexion. Le jeton de conversation ne permet pas de l’approuver.
 

@@ -236,6 +236,16 @@ visudo -c
 
 ### Wie kann ein einzelner Hermes-Assistent in Aleph nach Ressourcen suchen?
 
+**Direkte Kopplung.** Trage in den Einstellungen des Hermes-Containers eine vertrauenswürdige Aleph-Adresse wie `https://aleph.example.com` ein. Hermes muss diese HTTPS-Adresse auch auf demselben Host erreichen können. Nach der Freigabe können Clients mit dem primären API-Schlüssel der Instanz die Zugriffsrechte ihrer Assistenten für diese Adresse verwalten. Manuelle Einstellungen bleiben erhalten.
+
+Verbinde Aleph ab v0.17.0 mit der Hermes-API und wähle unter **Download-Suche → Assistentenzugriff** den Assistenten und die Rechte aus. Warte ein bis zwei Minuten und teste die Suche in einem neuen Chat. Das Leeren des Feldes deaktiviert nur die direkte Kopplung. Entziehe die Rechte in Aleph. Verwende für jede Person eine eigene Instanz.
+
+Bei einem Verbindungsabbruch während der Einrichtung oder des Schlüsselwechsels versuche es in derselben Aleph-Instanz erneut. Hermes behält die bisherigen Einstellungen, bis Aleph die Änderung bestätigt oder zurücknimmt. Die Wiederherstellung erhält andere Einstellungen und stoppt bei manuellen Änderungen am verwalteten MCP-Eintrag oder an der Schlüsselvariablen. Verbinde ältere Profile mit derselben Variablen wie der Standardassistent zuerst über Hostower neu. Ein beschädigter Berechtigungsdatensatz kann andere Assistenten in derselben Instanz blockieren, bis er repariert ist.
+
+**Eigenständige Hermes-Installation.** Kopiere unter Linux mit Hermes v1.1.1 das gesamte [Verzeichnis aleph-link](../internal/apps/aleph-link) nach `$HERMES_HOME/plugins/aleph-link`. Setze `HERMES_ALEPH_URL=https://aleph.example.com` in der Gateway-Umgebung auf deine Aleph-Adresse. Aktiviere den API-Server mit Schlüsselauthentifizierung, führe `hermes plugins enable aleph-link` aus und starte das Gateway neu. Die Installation im Standardprofil genügt. Verwende pro Instanz ein eigenes Volume, einen eigenen API-Schlüssel und einen festen, eindeutigen Wert für `HERMES_ALEPH_INSTANCE`, etwa `hermes-a`. Beim Klonen eines gekoppelten Volumes werden Identität und Schlüssel mitkopiert.
+
+**Kopplung über Hostower**
+
 1. Erteile jedem Assistenten in der Ressourcensuche von Aleph eine eigene Berechtigung. **Nur suchen** erlaubt ausschließlich Suchanfragen. Bei **Nach Bestätigung** gibst du Downloads in Aleph frei. **Automatisch speichern** erlaubt direkte Downloads in einen freigegebenen Ordner. Verwende pro Nutzer eine eigene Hermes-Instanz, denn Assistenten im selben Container teilen sich ein Dateisystem.
 2. Hinterlege ab Aleph v0.15.0 das Hostower-Chat-Token in Aleph. Wähle unter **Zugriff gewähren** einen erreichbaren Hermes-Assistenten nach Host und Instanz aus oder lege mit **Neuer Bot** einen an. Instanz und Profil unterscheiden gleichnamige Assistenten. Erlaube Pop-ups und wähle **Zulassen und koppeln**. Erst wenn der Hostower-Eigentümer Herkunft, Assistent und Rechte bestätigt, stellt Aleph den Schlüssel aus. Die Verbindungsanfrage muss der Eigentümer anschließend selbst freigeben. Das Chat-Token erlaubt keine Freigabe.
 

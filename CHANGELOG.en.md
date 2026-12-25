@@ -4,6 +4,14 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.47.0 — 2026-12-26
+
+### Connect Hermes assistants from Aleph
+
+- Set a trusted Aleph HTTPS address in Hermes (Docker) and approve the settings once. In Aleph v0.17.0, connect directly to that Hermes API to give an assistant access, rotate its key or disconnect without opening Hostower again. Upgrades leave this option off.
+- Each connection checks the instance, assistant, address and grant. Manual configurations are preserved. Retry interrupted setup or key rotation from the same Aleph instance. Cancelling the change restores the previous grant. Hostower pairing and private networks remain available. Changing the hourly save limit alone no longer requires pairing again.
+- Updated the catalog to Aleph and standalone search adapter 0.17.0 and Hermes Docker template 1.1.1-2. Grant checks now support up to 20 saves per hour.
+
 ## v0.46.0 — 2026-12-25
 
 ### Pair Hermes assistants from Aleph

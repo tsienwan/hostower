@@ -236,6 +236,16 @@ visudo -c
 
 ### 怎么让一位 Hermes 助手搜索 Aleph 资源？
 
+**直连配对**。在目标 Hermes 容器的“修改设置”中填写“信任的 Aleph 地址”，例如 `https://aleph.example.com`。同机与跨主机都要确保 Hermes 能访问这个 HTTPS 地址。批准设置后，持有此实例主接口密钥的客户端可为其中的助手管理该地址的资源授权。原有手动配置不会被覆盖。
+
+用 Aleph v0.17.0 或更高版本直连这个 Hermes，打开“资源搜索 → 助手授权”，选择助手和权限即可接入。等待一两分钟后开新会话试搜。留空并保存可信地址只会关闭直连配对，撤权请在 Aleph 操作。不同用户应使用独立实例。
+
+如果接入或换钥时断网，恢复连接后在原来的 Aleph 上重试。Hermes 会保留上次配置，等 Aleph 确认或撤回。恢复时保留其他设置。手改受管的 MCP 项或密钥变量会中止恢复。旧版智能体若与默认助手共用变量，请先在 Hostower 重新接入。某位助手的授权记录损坏时，请先修复该记录，否则同实例其他助手可能无法接入。
+
+**独立部署的 Hermes**。在 Linux 上使用 Hermes v1.1.1 时，将 [aleph-link 插件目录](../internal/apps/aleph-link) 整体复制到 `$HERMES_HOME/plugins/aleph-link`。设置网关环境变量 `HERMES_ALEPH_URL=https://aleph.example.com`，换成自己的地址。启用带密钥的 API 服务，执行 `hermes plugins enable aleph-link` 后重启网关。只需在默认助手安装插件。请为每个实例使用独立的数据卷、API 密钥和固定的 `HERMES_ALEPH_INSTANCE` 值，例如 `hermes-a`。不要复制已配对的数据卷，副本会继承身份和密钥。
+
+**从 Hostower 配对**
+
 1. 在 Aleph 的资源搜索设置里给每位助手单独授权。“仅搜索”只能查找，“确认后保存”要在 Aleph 确认下载，“自动保存”可直接提交到授权目录。不同用户请分开部署 Hermes，同一容器里的助手共用文件系统。
 2. 使用 Aleph v0.15.0 或更新版本时，先在 Aleph 填入 Hostower 的会话令牌。在“添加授权”里按主机和实例选在线的 Hermes 助手，也可点“新建智能体”。同名助手按实例和助手标识区分。允许弹窗，点“授权并配对”。Hostower 所有者核对来源、助手和权限并确认后，Aleph 才签发密钥。所有者还要批准接入请求，会话令牌无权批准。
 

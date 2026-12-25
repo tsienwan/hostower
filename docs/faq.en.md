@@ -236,6 +236,16 @@ visudo -c
 
 ### How do I give one Hermes assistant access to Aleph resources?
 
+**Direct pairing.** Edit the settings of the target Hermes container and enter a **Trusted Aleph address**, such as `https://aleph.example.com`. Hermes must be able to reach that HTTPS address even if both apps run on the same host. Once you approve the settings, clients with this instance’s primary API key can manage access to that address for its assistants. Manual configurations are preserved.
+
+Connect Aleph v0.17.0 or later to the Hermes API, then select an assistant and permissions under **Download search → Assistant access**. Wait a minute or two and try a search in a new conversation. Clearing the address disables direct pairing but keeps existing connections. Revoke access in Aleph. Use separate instances for different users.
+
+If setup or key rotation is interrupted, retry from the same Aleph instance. Hermes keeps the previous settings until Aleph confirms or cancels the change. Recovery preserves unrelated settings and stops if you edit the managed MCP entry or key variable. Reconnect older profiles that share the default assistant’s variable in Hostower first. A damaged grant record can block other assistants on the same instance until repaired.
+
+**Standalone Hermes.** With Hermes v1.1.1 on Linux, copy the entire [aleph-link directory](../internal/apps/aleph-link) to `$HERMES_HOME/plugins/aleph-link`. Set `HERMES_ALEPH_URL=https://aleph.example.com` in the gateway environment, using your Aleph address. Enable the API server with authentication, run `hermes plugins enable aleph-link` and restart the gateway. Install the plugin in the default profile only. Give each instance its own volume, API key and stable `HERMES_ALEPH_INSTANCE` value, such as `hermes-a`. Cloning a paired volume also copies its identity and keys.
+
+**Pairing through Hostower**
+
 1. In Aleph’s resource search settings, give each assistant its own grant. **Search only** allows lookups. **Confirm first** requires approval in Aleph before downloading. **Save automatically** allows downloads to an authorized folder. Use a separate Hermes instance per user because assistants in one container share a filesystem.
 2. With Aleph v0.15.0 or later, set up the Hostower chat token in Aleph. Choose **Add access** to pick an online Hermes assistant by host and instance, or select **New bot**. The instance and profile distinguish assistants with the same name. Allow pop-ups and choose **Authorize and pair**. Aleph issues the key only after the Hostower owner confirms the source, assistant and permissions. The owner must then approve the connection request. The chat token cannot approve it.
 

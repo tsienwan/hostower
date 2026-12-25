@@ -10,7 +10,7 @@ Les assistants de code IA installés sur vos hôtes suivent les mêmes règles :
 
 Le nom vient de host + tower : un phare voit chaque navire sur l'eau et le guide.
 
-Version actuelle : **v0.46.0** (voir [CHANGELOG.en.md](CHANGELOG.en.md)). Tant que le projet n'a pas passé d'audit de sécurité externe, faites-le tourner sur un réseau privé ou derrière un proxy inverse qui authentifie les utilisateurs.
+Version actuelle : **v0.47.0** (voir [CHANGELOG.en.md](CHANGELOG.en.md)). Tant que le projet n'a pas passé d'audit de sécurité externe, faites-le tourner sur un réseau privé ou derrière un proxy inverse qui authentifie les utilisateurs.
 
 Hostower est conçu pour une seule personne : il n'y a qu'un compte (le propriétaire), sans autres membres ni niveaux de droits. Ne partagez pas ce compte : toute personne connectée peut agir sur tous les hôtes.
 
@@ -47,7 +47,7 @@ Le niveau est attribué par un moteur de règles : un analyseur shell découpe l
 | Réseau | Pare-feu (ufw / firewalld, sans vous enfermer dehors) ; sites Caddy ou Nginx (proxy inverse, répertoire statique, redirection, HTTPS automatique) avec installation, désinstallation et guide ; renouvellement des certificats ; Fail2ban ; installation, mise en réseau et désinstallation de Tailscale et WireGuard, connexion de deux hôtes en une étape, test de la meilleure ligne entre IPv4 et IPv6, puis passage d'un hôte à une connexion par le tunnel |
 | Assistants IA | Confier du travail à Claude Code, Codex CLI, Antigravity CLI, OpenClaw ou Hermes Agent sur vos hôtes en discutant avec eux, et poursuivre à partir de leurs réponses ; choisir le modèle et l'effort de réflexion, et voir dans la conversation les images et documents produits ; déplier une réponse pour voir la réflexion et les outils utilisés ; donner la même tâche à plusieurs, comparer les réponses côte à côte, puis charger l'un d'eux de la synthèse ; la carte de collaboration montre en direct les opérations envoyées, les assistants en train de réfléchir et les appels de modèles passant par une passerelle ; créer plusieurs bots dans un même Hermes, avec le nom, le caractère et le rôle de votre choix, et parler à chacun ou laisser l'agent principal leur confier du travail |
 | Mémoire à long terme | Créez une identité Hindsight par personne. Ses instances Hermes partagent une mémoire et une clé. Réglez le volume de souvenirs rappelés par instance et renouvelez les clés dans le panneau. Entre hôtes, utilisez WireGuard ou Tailscale. |
-| Téléchargements hors ligne | Sur le même hôte, qBittorrent 5.3.2 et Lumibox 0.7.0 partagent uniquement le dossier de téléchargement. La base de données et les clés de Lumibox restent isolées. Avec Aleph 0.15.0, lancez une recherche via Prowlarr et confiez les résultats sélectionnés à Lumibox. |
+| Téléchargements hors ligne | Sur le même hôte, qBittorrent 5.3.2 et Lumibox 0.7.0 partagent uniquement le dossier de téléchargement. La base de données et les clés de Lumibox restent isolées. Avec Aleph 0.17.0, lancez une recherche via Prowlarr et confiez les résultats sélectionnés à Lumibox. |
 | Partage de Prowlarr | Associez jusqu’à 16 instances Aleph à un même Prowlarr. Recherchez par nom d’hôte, alias ou nom de conteneur. Chaque Aleph local garde son propre réseau. Entre hôtes, utilisez un tunnel commun ou limitez l’écoute de Prowlarr à la boucle locale derrière un proxy inverse HTTPS. |
 | Recherche de ressources | Reliez l’assistant par défaut ou un profil Hermes sous Docker à une instance Aleph compatible. Accordez à chacun un accès distinct pour rechercher, enregistrer après confirmation ou enregistrer automatiquement. Pour Prowlarr seul, utilisez l’adaptateur autonome en lecture seule. |
 | Accès MCP | Des assistants IA comme Claude Code, Codex, OpenClaw ou Hermes Agent se connectent via MCP avec un jeton émis par le propriétaire pour lister les hôtes, lire les métriques, estimer le niveau de risque, soumettre des commandes et récupérer les résultats ; les demandes sont classées comme d'habitude, L1 et L2 sont approuvées par une personne sur la page web, et l'IA ne peut jamais approuver |
@@ -82,6 +82,10 @@ Captures prises en mode développement (hôtes simulés), interface en anglais.
 **Choisir Aleph et Hermes par hôte** · [Guide de configuration](docs/faq.fr.md)
 
 Enregistrez et testez l’adresse et la clé API de Prowlarr dans chaque Aleph. Les utilisateurs d’un même Prowlarr partagent ses indexeurs, sa clé et son historique de recherche. Pour les isoler, déployez des instances distinctes de Prowlarr.
+
+Dans Hermes (Docker), renseignez l’**adresse Aleph de confiance** et approuvez la modification. Connectez Aleph v0.17.0 ou ultérieur directement à cette API Hermes. Sélectionnez l’assistant et ses droits dans **Recherche de téléchargements → Accès des assistants** sans rouvrir Hostower.
+
+**Jumelage via Hostower**
 
 Avec un jeton de conversation Hostower dans Aleph v0.15.0 ou ultérieur, ouvrez **Recherche de téléchargements → Accès des assistants → Ajouter un accès** pour choisir ou créer un assistant Hermes. Autorisez les fenêtres contextuelles. Le propriétaire de Hostower confirme l’adresse Aleph, l’assistant et les droits avant l’émission de la clé par Aleph, puis approuve la demande de connexion.
 
@@ -124,10 +128,10 @@ Sur un serveur Linux avec Docker et Docker Compose v2, lancez en root (ou avec u
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh)
 ```
 
-Pour installer une version précise, ajoutez son étiquette (par exemple `v0.46.0`) :
+Pour installer une version précise, ajoutez son étiquette (par exemple `v0.47.0`) :
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.46.0
+bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.47.0
 ```
 
 Pour installer l’image mode hôte (elle gère aussi la machine qui l’exécute, en mode privilégié), ajoutez `--host` :
@@ -158,10 +162,10 @@ Les images officielles sont publiées sur GitHub Container Registry pour linux/a
 
 | Image | Usage |
 | --- | --- |
-| `ghcr.io/tsienwan/hostower:0.46.0` | Image par défaut : sans root, système de fichiers racine en lecture seule, sans shell. Gère les hôtes par SSH (y compris la machine qui l’exécute, ajoutée comme un hôte SSH ordinaire). Recommandée. |
-| `ghcr.io/tsienwan/hostower:0.46.0-host` | Image mode hôte : gère aussi la machine qui l’exécute comme hôte `local` intégré. S’exécute en mode privilégié — les commandes sur cette machine s’exécutent en root. |
+| `ghcr.io/tsienwan/hostower:0.47.0` | Image par défaut : sans root, système de fichiers racine en lecture seule, sans shell. Gère les hôtes par SSH (y compris la machine qui l’exécute, ajoutée comme un hôte SSH ordinaire). Recommandée. |
+| `ghcr.io/tsienwan/hostower:0.47.0-host` | Image mode hôte : gère aussi la machine qui l’exécute comme hôte `local` intégré. S’exécute en mode privilégié — les commandes sur cette machine s’exécutent en root. |
 
-`0` et `latest` (ou `0-host` et `latest-host`) pointent toujours vers la dernière version ; en production, fixez une version précise comme `0.46.0`.
+`0` et `latest` (ou `0-host` et `latest-host`) pointent toujours vers la dernière version ; en production, fixez une version précise comme `0.47.0`.
 
 ### 1. Démarrer
 
