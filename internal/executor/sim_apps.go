@@ -30,6 +30,7 @@ type simApp struct {
 var (
 	simRecordRe   = regexp.MustCompile(`printf '%s\\n' '(\{[^']*\})' > app\.json`)
 	simNpmRecRe   = regexp.MustCompile(`printf '(\{[^']*\})\\n' "\$iv"`)
+	simNodeRe     = regexp.MustCompile(`; nv=([0-9]+\.[0-9]+\.[0-9]+);`)
 	simNpmPkgRe   = regexp.MustCompile(`--no-audit '?(@?[^@'\s]+)@([^'\s]+)'? (?:</dev/null )?\|\|`)
 	simAppDirRe   = regexp.MustCompile(`(?:^|; )cd ~/\.hostower/apps/([a-z0-9-]+)(?: && \{ if docker network inspect [^\n]+?; fi; \})? && docker compose -p [a-z0-9-]+ (start|stop|restart|down)`)
 	simScriptRe   = regexp.MustCompile(`\[ -n "\$iv" \] \|\| iv='?([0-9][^;' ]*)'?; .*echo "hostower: 已安装 (.+) \$iv"`)
@@ -285,8 +286,8 @@ func (s *Sim) appCommand(h inventory.Host, sh *simHost, cmd string) (lines []str
 		var rec struct{ Instance string }
 		record := strings.Replace(strings.ReplaceAll(rm[1], "%%", "%"), "%s", version, 1)
 		json.Unmarshal([]byte(record), &rec)
-		if sh.seed > 0.5 {
-			lines = append(lines, "hostower: 系统里没有足够新的 Node.js，下载 Node.js 24.22.3")
+		if nv := simNodeRe.FindStringSubmatch(cmd); sh.seed > 0.5 && nv != nil {
+			lines = append(lines, "hostower: 系统里没有足够新的 Node.js，下载 Node.js "+nv[1])
 		}
 		lines = append(lines, "", "added 1 package in 6s", "hostower: 已安装 "+pm[1]+" "+version)
 		sh.appMap()[rec.Instance] = &simApp{record: record}

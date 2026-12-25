@@ -880,13 +880,13 @@ const heredocTag = "HOSTOWER_EOF"
 
 // 命令行工具缺 Node.js 时装的固定版本（官方发布包，校验 SHA-256）。
 const (
-	NodeVersion = "24.22.3"
+	NodeVersion = "24.24.0"
 	NodeMajor   = 24
 )
 
 var nodeBuilds = []struct{ uname, arch, sha256 string }{
-	{"x86_64|amd64", "x64", "061ec3e3062115705b56b51fa9cc330ab50d34b6969387d4e4b1a50c6809acc2"},
-	{"aarch64|arm64", "arm64", "261af2af250dfd7e9f25cf151d1b2713a0adf8f10a9ad116c4947f68627affe8"},
+	{"x86_64|amd64", "x64", "dde10a3a9dc4b3a942ecd0aef322dd9ed3ad869eebe7988cfba8101efd6ea937"},
+	{"aarch64|arm64", "arm64", "b6f6681e3560e4d61ffbcd6686e25640624276f4b6b28015647bbeee0fb9a5a8"},
 }
 
 // Install 是渲染好的安装请求。
