@@ -126,6 +126,14 @@ func validAlephURL(raw string) bool {
 	return true
 }
 
+// ManagedHermesCheck 在批准的命令内再次核对容器归属，防止等待期间被同名的其他服务替换。
+func ManagedHermesCheck(instance string) string {
+	if !InstanceRe.MatchString(instance) {
+		return "exit 1; "
+	}
+	return `[ "$(docker inspect --type container -f '{{index .Config.Labels "com.hostower.app"}} {{index .Config.Labels "com.docker.compose.service"}}' ` + instance + ` 2>/dev/null)" = "` + instance + ` hermes" ] || { echo 'hostower: 请选择正在运行的容器版 Hermes'; exit 1; }; `
+}
+
 func (a AlephResources) Command() (string, error) {
 	bad := errors.New("请选择 Hermes 助手、Aleph 地址和匹配的授权")
 	if !InstanceRe.MatchString(a.Instance) || a.Profile != "" && (!alephProfile.MatchString(a.Profile) || a.Profile == "default") {
@@ -176,8 +184,7 @@ func (a AlephResources) Command() (string, error) {
 		id := sha256.Sum256([]byte("hostower/search-relay/grant/" + a.GrantSHA256))
 		grant = fmt.Sprintf(" %x", id[:8])
 	}
-	cmd := memoryHead(a.Instance) + memoryUp(a.Instance) +
-		`[ "$(docker inspect --type container -f '{{index .Config.Labels "com.hostower.app"}} {{index .Config.Labels "com.docker.compose.service"}}' ` + a.Instance + ` 2>/dev/null)" = "` + a.Instance + ` hermes" ] || { echo 'hostower: 请选择正在运行的容器版 Hermes'; exit 1; }; ` +
+	cmd := memoryHead(a.Instance) + memoryUp(a.Instance) + ManagedHermesCheck(a.Instance) +
 		`exec 9>>"$a/aleph.lock"; flock -n 9 || { echo 'hostower: 上一个操作还没做完，等它做完再试'; exit 1; }; ` +
 		"h=" + a.Instance + "; net=" + network + "; script=" + q(strings.TrimSpace(alephResourcesPy)) + "; " +
 		`run() { docker exec -i -u hermes "$h" python3 -I -c "$script" "$1" ` + q(a.Profile) + " " + q(a.Mode) + " " + q(endpoint) + grant + `; }; `

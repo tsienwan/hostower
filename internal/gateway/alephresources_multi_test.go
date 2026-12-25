@@ -87,6 +87,44 @@ func TestAlephMultipleHermes(t *testing.T) {
 	post(remote, 400)
 	remote.Secret = remote.secretPrefix() + "c"
 	put(remote.Secret, token(), 200)
+	// 两台主机可以有同名实例和同名助手。先确保每个备选目标本身都有效，再逐一交叉试用密钥。
+	writer := remote
+	writer.Profile = "writer"
+	for _, v := range []struct {
+		host, instance, profile string
+		ready                   bool
+	}{
+		{"web-2", "hermes-a", "writer", true}, {"web-1", "hermes-a", "writer", true},
+		{"web-2", "hermes-a", "editor", true}, {"web-2", "hermes-c", "other", true}, {"web-2", "hermes-a", "pending", false},
+	} {
+		if err := s.cardSave(agentCard{V: 1, Host: v.host, Container: v.instance, Kind: "hermes", Profile: v.profile, Name: v.profile, botCard: botCard{Ready: v.ready}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	post(writer, 400) // 默认助手的授权
+	writer.Secret = writer.secretPrefix() + "writer"
+	put(writer.Secret, token(), 200)
+	for _, change := range []func(*alephResourcesBody){
+		func(x *alephResourcesBody) { x.Host = "web-1" },
+		func(x *alephResourcesBody) { x.Profile = "editor" },
+		func(x *alephResourcesBody) { x.Profile = "" },
+	} {
+		x := writer
+		change(&x)
+		post(x, 400)
+	}
+	for _, profile := range []string{"pending", "other", "default"} {
+		x := writer
+		x.Profile = profile
+		x.Secret = x.secretPrefix() + "invalid"
+		put(x.Secret, token(), 200)
+		post(x, 400)
+	}
+	pending := post(writer, 200)
+	if pending.Targets[0].Host != writer.Host || !strings.Contains(pending.Intent, "hermes-a/writer") || pending.Targets[0].TimeoutSec != 720 {
+		t.Fatal("具名助手的审批目标或回滚超时不正确")
+	}
+	denyIt(t, s, pending.ID)
 	wrong := remote
 	wrong.Host = a.Host
 	post(wrong, 400)
@@ -97,7 +135,7 @@ func TestAlephMultipleHermes(t *testing.T) {
 	wrong.Local = "catalog"
 	post(wrong, 400)
 	target := post(remote, 200).Targets[0]
-	if target.Host != remote.Host || !strings.Contains(target.Command, remote.Endpoint) || strings.Contains(target.Command, "docker network create") {
+	if target.Host != remote.Host || target.TimeoutSec != 600 || !strings.Contains(target.Command, remote.Endpoint) || strings.Contains(target.Command, "docker network create") {
 		t.Fatal("跨主机接入必须在 Hermes 所在主机使用指定的 HTTPS 地址，不能创建同机网络")
 	}
 	left := post(a, 200)

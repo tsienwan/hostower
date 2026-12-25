@@ -151,13 +151,13 @@ func (s *Server) appAlephResources(w http.ResponseWriter, r *http.Request) {
 	}
 	ha := s.installedRecords(r.Context(), actor(sessionOf(r)), []string{in.Host})[0]
 	x := findInstalled(ha, in.Instance)
-	if ha.Error != "" || x == nil || x.Type != apps.TypeCompose || !isHermes(x) || !running(x) {
+	if ha.Error != "" || !usableHermes(x) {
 		writeErr(w, 400, "请选择正在运行的容器版 Hermes")
 		return
 	}
 	if in.Profile != "" {
 		c, err := s.crewCard(in.Host, "hermes", in.Profile)
-		if err != nil || c == nil || c.Container != in.Instance {
+		if err != nil || c == nil || c.Host != in.Host || c.Kind != "hermes" || c.Profile != in.Profile || c.Container != in.Instance || in.Op == "connect" && !c.Ready {
 			writeErr(w, 400, "这个 Hermes 里没有该助手")
 			return
 		}
@@ -189,6 +189,10 @@ func (s *Server) appAlephResources(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	pt := plannedTarget{host: in.Host, command: cmd, timeout: 10 * time.Minute}
+	if in.Op == "connect" && in.Profile != "" {
+		// 新助手接管、两次授权检查、重载、试连和失败回滚的等待合计可达 603 秒，留出容器调度余量。
+		pt.timeout = 12 * time.Minute
+	}
 	if in.Op == "connect" {
 		if !appSecretRe.MatchString(in.Secret) || !alephResourceRef.MatchString(in.Secret) || !strings.HasPrefix(in.Secret, in.secretPrefix()) || s.Secrets == nil || !s.Secrets.Available() {
 			writeErr(w, 400, "请选择 Aleph 资源授权密钥")

@@ -16,6 +16,7 @@ import { fail, useStore } from "../store";
 import { Select } from "../controls";
 import { afterSubmit } from "../quick";
 import { useT } from "../i18n";
+import { ResourceLink } from "./ResourceLink";
 import { ParamInput } from "./AppShared";
 
 const V = 1;
@@ -58,6 +59,13 @@ export function linkSecretName(host: string, instance: string): string {
 type Slot = { host: string; rec: AppInstalled } & AppWay;
 
 export default function AgentLinkPage() {
+  const query = new URLSearchParams(location.search);
+  return query.get("kind") === "aleph-resources"
+    ? <ResourceLink from={linkOrigin(query.get("from"))} />
+    : <AgentApiLink />;
+}
+
+function AgentApiLink() {
   const t = useT();
   const nav = useNavigate();
   const owner = useStore((s) => s.boot?.user?.role === "owner");

@@ -208,6 +208,41 @@ class YAML:
 	}
 }
 
+func TestAlephWaitForNewProfileBeforeConnect(t *testing.T) {
+	runAlephConfig(t, `
+from types import SimpleNamespace
+home = Path.cwd()/"profiles"/"writer"
+home.mkdir(parents=True)
+events = []
+def live(base, profile):
+    events.append(("live", profile))
+    return dict(active_agents=0, active_work=[])
+sys.modules["hermes_cli.gateway_lifecycle_guards"] = SimpleNamespace(live_work=live)
+def wait(where, seconds):
+    events.append(("wait", where, seconds))
+wait_profile = wait
+sys.argv = ["script", "idle", "writer", "search", "https://catalog.example.com/agent-resources"]
+main()
+assert events == [("wait", home, 45), ("live", "writer")]
+events.clear()
+def missing(where, seconds):
+    raise Refused()
+wait_profile = missing
+try:
+    main()
+except Refused:
+    pass
+else:
+    raise AssertionError("助手尚未就绪时不能继续接入")
+assert not events and not list(home.iterdir())
+sys.argv[3] = ""  # 断开、恢复
+main()
+sys.argv[2:4] = ["", "search"]  # 默认助手
+main()
+assert events == [("live", "writer"), ("live", None)]
+`)
+}
+
 // 隔离传输层，实际执行握手、工具和授权核对，不访问网络。
 func TestAlephRemoteGrant(t *testing.T) {
 	runAlephConfig(t, `

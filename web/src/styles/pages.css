@@ -796,3 +796,12 @@
   .bot-bar i { animation: none; }
   .bot-colors i { transition: none; }
 }
+
+/* 从 Aleph 发起配对时，来源、助手和权限一起确认。 */
+.resource-link { margin-inline: auto; }
+.resource-link .card-body { display: grid; gap: 18px; overflow-wrap: anywhere; }
+.resource-link dl { margin: 0; }
+.resource-link dl > div { display: grid; grid-template-columns: minmax(5em, 29%) minmax(0, 1fr); gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--border); font-size: 14px; line-height: 1.55; }
+.resource-link dt { color: var(--text-2); }
+.resource-link dd { font-weight: 550; margin: 0; }
+.resource-link .link-actions .btn { min-height: 40px; white-space: normal; }

@@ -1,5 +1,12 @@
 // Aleph 资源接入。
 const dict: Record<string, string> = {
+  "请查看 Aleph 是否提示验证身份。完成后回到此窗口审批。": "Vérifiez si Aleph vous demande de confirmer votre identité, puis revenez ici pour approuver la demande.",
+  "配对成功。请在新的会话里试搜。": "Jumelage réussi. Essayez une recherche dans une nouvelle conversation.",
+  "无法核对助手或 Aleph 地址，请回到 Aleph 重新选择。": "Impossible de vérifier l’assistant ou l’adresse Aleph. Refaites votre choix dans Aleph.",
+  "正在核对配对信息…": "Vérification du jumelage…",
+  "确认并配对": "Confirmer et jumeler",
+  "请核对来源和助手。配对将替换这位助手现有的资源连接。": "Vérifiez la source et l’assistant. Ce jumelage remplace sa connexion aux ressources.",
+  "配对未完成。请检查请求状态后再重新配对。": "Jumelage incomplet. Vérifiez l’état de la demande avant de réessayer.",
   "只能选择同机 Aleph 或远程地址中的一个。": "Sélectionnez une instance Aleph locale ou une adresse distante, mais pas les deux.",
   "请填写这台 Hermes 能访问的 Aleph HTTPS 地址，以 /agent-resources 结尾。": "Saisissez l’adresse HTTPS d’Aleph accessible depuis ce Hermes et se terminant par /agent-resources.",
   "保存密钥": "Enregistrer la clé",

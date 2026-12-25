@@ -366,7 +366,7 @@ func simAppContainer(instance, service string) string {
 	if service == "relay" || service == "search" {
 		return instance + "-" + service
 	}
-	if service == "aleph" || service == "prowlarr" {
+	if service == "aleph" || service == "prowlarr" || service == "hermes" {
 		return instance
 	}
 	return instance + "-" + service + "-1"

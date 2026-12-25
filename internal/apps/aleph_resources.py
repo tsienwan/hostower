@@ -246,6 +246,10 @@ def main():
     if op in ("idle", "reload-profile"):
         # 默认助手重启会涉及整个实例。只改智能体时只询问它自己的工作。
         from hermes_cli.gateway_lifecycle_guards import live_work
+        # 克隆已完成时网关可能尚未发现新助手（每 30 秒重扫）。接入先等它就绪再查忙闲，
+        # 不能先写入授权再试重载。只有接入带 mode，不拦截没有就绪的助手的恢复和断开。
+        if op == "idle" and profile and mode:
+            wait_profile(home, 45)
         work = live_work(base, profile=profile or None)
         require(work is not None and work.get("active_agents") == 0 and work.get("active_work") == [],
                 "Hermes 正忙或无法确认空闲，请稍后再试")

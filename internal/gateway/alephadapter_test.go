@@ -75,7 +75,7 @@ func TestAlephAdapterApproval(t *testing.T) {
 		t.Fatal(err)
 	}
 	runApproved(t, s, "web-1", plan.Command)
-	if err := s.cardSave(agentCard{V: 1, Host: "web-1", Kind: "hermes", Container: "hermes-a", Profile: "writer"}); err != nil {
+	if err := s.cardSave(agentCard{V: 1, Host: "web-1", Kind: "hermes", Container: "hermes-a", Profile: "writer", botCard: botCard{Ready: true}}); err != nil {
 		t.Fatal(err)
 	}
 

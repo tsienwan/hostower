@@ -3,6 +3,7 @@ package gateway
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"net/http"
 	"regexp"
 	"slices"
@@ -10,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/tsienwan/hostower/internal/apps"
 	"github.com/tsienwan/hostower/internal/kernel"
 	"github.com/tsienwan/hostower/internal/kernel/audit"
 	"github.com/tsienwan/hostower/internal/kernel/risk"
@@ -17,7 +19,7 @@ import (
 
 // 会话入口新建、修改智能体：所有者在自己的应用里就能做，不用再到网页上来。
 //   - 新建时应用只填名字、头像、介绍、设定、模型和放在哪台主机的 Hermes 里；修改时只能改名字、头像、介绍、设定和模型
-//     （包括备用模型），没带的一律不动。编号、容器名和整条命令都由这边定（botRender），和网页上的是同一条。
+//     （包括备用模型），没带的一律不动。可指定受管实例，实际容器、编号和命令由这边核对并生成。
 //   - 照常走 Submit* 和判级，不是 L1（例如主机敏感度把它抬高了）就不提交。要不要等人批准看这个令牌名称在那台主机上生效的档位，
 //     和它发消息时一样（单独设过的先算，没设过就看主机的，AGENTS.md 第 6 条）：“自动”就直接做，“审批”就等人在网页上批准，
 //     这里没有别的放行途径。只换头像也一样，不走网页上直接存的那条近路。
@@ -32,13 +34,14 @@ const (
 
 // linkBot 是新建的进度。State：pending 等批准、running 正在做、ready 建好了、denied 没有批准、failed 没做成。
 type linkBot struct {
-	Host    string `json:"host"`
-	Kind    string `json:"kind"`
-	Profile string `json:"profile"`
-	Name    string `json:"name"`
-	Face    string `json:"face"`
-	State   string `json:"state"`
-	Error   string `json:"error,omitempty"`
+	Host     string `json:"host"`
+	Instance string `json:"instance,omitempty"` // 仅在明确指定实例的新建响应里回显
+	Kind     string `json:"kind"`
+	Profile  string `json:"profile"`
+	Name     string `json:"name"`
+	Face     string `json:"face"`
+	State    string `json:"state"`
+	Error    string `json:"error,omitempty"`
 	// Wait 是在等批准的请求。
 	Wait *linkWait `json:"wait,omitempty"`
 	// Edit 是能改的内容，建好了的才有。
@@ -175,44 +178,59 @@ func (s *Server) linkBotAudit(r *http.Request, line string, detail map[string]an
 }
 
 // linkBotNow 回应刚提交的那一个。按档位放行的，这时已经在做了，所以重新取一次。
-func (s *Server) linkBotNow(w http.ResponseWriter, r *http.Request, c *agentCard) {
+func (s *Server) linkBotNow(w http.ResponseWriter, r *http.Request, c *agentCard, instance string) {
 	if now, err := s.crewCard(c.Host, c.Kind, c.Profile); err == nil && now != nil {
 		c = now
 	}
-	writeJSON(w, 200, map[string]any{"bot": s.linkBotOf(r.Context(), c, chatActor(r))})
+	b := s.linkBotOf(r.Context(), c, chatActor(r))
+	b.Instance = instance
+	writeJSON(w, 200, map[string]any{"bot": b})
 }
 
 // linkBotCreate 新建一个智能体。Retry 是上次没建成的那个的编号：接着用它，不另外再建一个。
 func (s *Server) linkBotCreate(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Host    string `json:"host"`
-		Name    string `json:"name"`
-		Duty    string `json:"duty"`
-		Persona string `json:"persona"`
-		Face    string `json:"face"`
-		Retry   string `json:"retry"`
+		Host     string          `json:"host"`
+		Instance json.RawMessage `json:"instance"` // 不传才用原来的聊天对象，空串或 null 不得误选默认实例
+		Name     string          `json:"name"`
+		Duty     string          `json:"duty"`
+		Persona  string          `json:"persona"`
+		Face     string          `json:"face"`
+		Retry    string          `json:"retry"`
 		agentTune
 	}
 	if !readJSON(w, r, &in) {
 		return
 	}
 	a, t := chatActor(r), linkTokenOf(r)
-	list, err := s.linkCrewList(r.Context(), a)
-	if err != nil {
-		writeErr(w, 500, "读取助手失败")
-		return
-	}
-	i := slices.IndexFunc(list, func(g linkAgent) bool { return g.Host == in.Host && g.Kind == "hermes" && g.Profile == "" && g.Boxed })
-	if i < 0 {
-		writeErr(w, 400, "这台主机上没有容器版的 Hermes")
-		return
+	var instance, container string
+	if in.Instance != nil {
+		if json.Unmarshal(in.Instance, &instance) != nil || !s.linkHermesOnline(r.Context(), a, in.Host, instance) {
+			writeErr(w, 400, "请选择正在运行的容器版 Hermes")
+			return
+		}
+		container = instance
+	} else {
+		list, err := s.linkCrewList(r.Context(), a)
+		if err != nil {
+			writeErr(w, 500, "读取助手失败")
+			return
+		}
+		i := slices.IndexFunc(list, func(g linkAgent) bool { return g.Host == in.Host && g.Kind == "hermes" && g.Profile == "" && g.Boxed })
+		if i < 0 {
+			writeErr(w, 400, "这台主机上没有容器版的 Hermes")
+			return
+		}
+		container = list[i].peer.Container
 	}
 	// 上面可能要到主机上查，查完才拿锁。同时来的几次重建、网页上正在接着建的，只能有一个算数。
 	s.crewMu.Lock()
 	defer s.crewMu.Unlock()
-	c := &agentCard{Host: in.Host, Kind: "hermes", Role: "general", Container: list[i].peer.Container}
+	c := &agentCard{Host: in.Host, Kind: "hermes", Role: "general", Container: container}
 	if in.Retry != "" {
-		if c = s.linkOwnBot(in.Host, in.Retry, a); c == nil {
+		c = s.linkOwnBot(in.Host, in.Retry, a)
+		if c == nil || c.Host != in.Host || c.Kind != "hermes" || c.Profile != in.Retry ||
+			c.Container != container || c.Job.Targeted && instance == "" {
 			writeErr(w, 404, "没有这个智能体")
 			return
 		}
@@ -226,7 +244,7 @@ func (s *Server) linkBotCreate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, err.Error())
 		return
 	}
-	if err := s.checkTune(r.Context(), list[i].peer, c.agentTune); err != nil {
+	if err := s.checkTune(r.Context(), c.home(), c.agentTune); err != nil {
 		writeErr(w, 400, err.Error())
 		return
 	}
@@ -241,6 +259,10 @@ func (s *Server) linkBotCreate(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeErr(w, 400, err.Error())
 		return
+	}
+	if instance != "" {
+		// 等审批期间可能换了同名容器。复核受管标签和服务名，这段也参与判级和摘要。
+		cmd = apps.ManagedHermesCheck(instance) + cmd
 	}
 	h, ok := s.Kernel.Inventory().Host(c.Host)
 	if !ok {
@@ -260,11 +282,11 @@ func (s *Server) linkBotCreate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, "写审计失败，没有新建")
 		return
 	}
-	if _, err := s.botSend(r.Context(), a, t.UserName, cmd, "", nil, c, botJob{Op: "create", Backup: true}); err != nil {
+	if _, err := s.botSend(r.Context(), a, t.UserName, cmd, "", nil, c, botJob{Op: "create", Backup: true, Targeted: instance != ""}); err != nil {
 		fail(w, err)
 		return
 	}
-	s.linkBotNow(w, r, c)
+	s.linkBotNow(w, r, c, instance)
 }
 
 // linkChange 是一次修改：只带要改的，没带的不动。Tune 是供应商、模型和思考强度，三项一起换。
@@ -417,5 +439,5 @@ func (s *Server) linkBotUpdate(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	s.linkBotNow(w, r, c)
+	s.linkBotNow(w, r, c, "")
 }

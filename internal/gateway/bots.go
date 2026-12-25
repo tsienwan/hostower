@@ -64,6 +64,8 @@ type botCard struct {
 type botJob struct {
 	Op      string `json:"op"` // create、update、delete
 	Request string `json:"request"`
+	// 新建时明确选过受管实例，重试不能省略实例退回旧的聊天对象。
+	Targeted bool `json:"targeted,omitempty"`
 	// State：pending 等批准、running 正在做、denied 没有批准、failed 没做成。
 	State string `json:"state,omitempty"`
 	Error string `json:"error,omitempty"`

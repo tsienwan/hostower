@@ -1,5 +1,12 @@
 // Aleph 资源接入。
 const dict: Record<string, string> = {
+  "请查看 Aleph 是否提示验证身份。完成后回到此窗口审批。": "Bitte in Aleph prüfen, ob eine Bestätigung der Identität nötig ist. Danach hier die Anfrage genehmigen.",
+  "配对成功。请在新的会话里试搜。": "Gekoppelt. In einem neuen Chat eine Suche ausprobieren.",
+  "无法核对助手或 Aleph 地址，请回到 Aleph 重新选择。": "Assistent oder Aleph-Adresse nicht bestätigt. In Aleph erneut auswählen.",
+  "正在核对配对信息…": "Kopplungsdaten werden geprüft…",
+  "确认并配对": "Bestätigen und koppeln",
+  "请核对来源和助手。配对将替换这位助手现有的资源连接。": "Quelle und Assistent prüfen. Die Kopplung ersetzt die bisherige Ressourcenverbindung dieses Assistenten.",
+  "配对未完成。请检查请求状态后再重新配对。": "Kopplung unvollständig. Vor einem neuen Versuch den Anfragestatus prüfen.",
   "只能选择同机 Aleph 或远程地址中的一个。": "Wähle entweder eine lokale Aleph-Instanz oder eine entfernte Adresse.",
   "请填写这台 Hermes 能访问的 Aleph HTTPS 地址，以 /agent-resources 结尾。": "Gib die HTTPS-Adresse von Aleph an, die dieses Hermes erreichen kann. Sie muss auf /agent-resources enden.",
   "保存密钥": "Schlüssel speichern",

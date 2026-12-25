@@ -77,38 +77,59 @@ type linkCrew struct {
 	mu    sync.Mutex
 	until time.Time
 	boxes map[string]string
+	// 资源目标要保留同一主机上的全部实例。只缓存实例标识和运行状态，不留安装参数或凭据。
+	resources     map[appTarget]bool
+	resourceUntil time.Time
 }
 
 // boxedOn 查各台在线主机上装了哪些容器版助手（只读，和“已安装”页同一条查询）。查不到的主机就当没有。
-func (s *Server) boxedOn(ctx context.Context, a kernel.Actor) map[string]string {
+func (s *Server) boxedOn(ctx context.Context, a kernel.Actor, resources bool) (map[string]string, map[appTarget]bool) {
 	s.link.mu.Lock()
 	defer s.link.mu.Unlock()
-	if time.Now().Before(s.link.until) {
-		return s.link.boxes
+	chatCached := time.Now().Before(s.link.until)
+	if chatCached && (!resources || time.Now().Before(s.link.resourceUntil)) {
+		return s.link.boxes, s.link.resources
 	}
 	// 对方等不及断开了也查完，下次就有了。
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 12*time.Second)
 	defer cancel()
 	status := s.mcpStatus()
 	var hosts []string
+	offline := map[string]bool{}
 	for _, h := range s.Kernel.Inventory().Hosts() {
 		if st, ok := status[h.Name]; !ok || st.Online || !st.Known {
 			hosts = append(hosts, h.Name)
+		} else {
+			offline[h.Name] = true
 		}
 	}
 	boxes, keep := map[string]string{}, linkCrewTTL
+	targets := map[appTarget]bool{}
 	for _, h := range s.installedRecords(ctx, a, hosts) {
 		if h.Error != "" {
 			keep = linkCrewSoon
+			offline[h.Host] = true
 		}
 		for _, x := range h.Installed {
 			if kind := boxedAgents[x.App]; kind != "" && boxes[h.Host+"/"+kind] == "" {
 				boxes[h.Host+"/"+kind] = x.Instance
 			}
+			if h.Error == "" && managedHermes(&x) {
+				targets[appTarget{Host: h.Host, Instance: x.Instance}] = usableHermes(&x)
+			}
 		}
 	}
-	s.link.boxes, s.link.until = boxes, time.Now().Add(keep)
-	return boxes
+	// 暂时失联的主机保留上次见过的实例，标为离线。已删除的主机、迁走或卸载的实例不沿用。
+	for t := range s.link.resources {
+		if offline[t.Host] {
+			targets[t] = false
+		}
+	}
+	if !chatCached {
+		s.link.boxes, s.link.until = boxes, time.Now().Add(keep)
+	}
+	s.link.resources, s.link.resourceUntil = targets, time.Now().Add(linkCrewSoon)
+	return s.link.boxes, targets
 }
 
 // linkCrewList 列出能选来聊天的助手：登记过卡片的，加上应用市场装的容器版。
@@ -118,7 +139,7 @@ func (s *Server) linkCrewList(ctx context.Context, a kernel.Actor) ([]linkAgent,
 	if err != nil {
 		return nil, err
 	}
-	boxes := s.boxedOn(ctx, a)
+	boxes, _ := s.boxedOn(ctx, a, false)
 	status := s.mcpStatus()
 	inv := s.Kernel.Inventory()
 	m := s.crewMainNow()
@@ -177,7 +198,8 @@ func (s *Server) linkAgents(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// 智能体要对方说一声（bots=1）才列：不认识编号的应用会把它当成 Hermes 自己，话就说错了对象。
-	if r.URL.Query().Get("bots") != "1" {
+	q := r.URL.Query()
+	if q.Get("bots") != "1" {
 		list = slices.DeleteFunc(list, func(g linkAgent) bool { return g.Profile != "" })
 	}
 	// newBots、editBots、names 告诉对方这个版本能不能新建、修改智能体，能不能改会话和群的名字。
@@ -186,8 +208,13 @@ func (s *Server) linkAgents(w http.ResponseWriter, r *http.Request) {
 	for i, g := range list {
 		hosts[i] = g.Host
 	}
-	writeJSON(w, 200, map[string]any{"agents": list, "newBots": true, "editBots": true, "names": true, "leadSet": s.crewMainNow() != nil,
-		"aliases": s.linkAliases(r.Context(), chatActor(r).ID, hosts...)})
+	out := map[string]any{"agents": list, "newBots": true, "editBots": true, "names": true, "leadSet": s.crewMainNow() != nil,
+		"aliases": s.linkAliases(r.Context(), chatActor(r).ID, hosts...)}
+	if len(q["bots"]) == 1 && q.Get("bots") == "1" && len(q["resources"]) == 1 && q.Get("resources") == "1" {
+		_, targets := s.boxedOn(r.Context(), chatActor(r), true)
+		out["resourceTargets"] = s.linkResourceTargets(list, targets)
+	}
+	writeJSON(w, 200, out)
 }
 
 // linkAliases 是对方要用到的主机别名（真名 → 别名）：这个人的会话里涉及到的主机，加上 hosts。
