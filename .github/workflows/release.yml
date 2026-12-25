@@ -1,129 +1,231 @@
-# 发布：打一个 v1.2.3 这样的标签就会触发。
-#
-# 产物：
-#   - 发布页上的可执行文件 hostower_linux_<架构> 和它们的签名（.sig）——自动更新下载的就是这些；
-#     可执行文件末尾带构建封签（relsign seal），程序启动时用发布公钥校验自己，界面上显示“官方构建”；
-#   - 两个镜像：ghcr.io/<仓库>:<版本>（默认）和 :<版本>-host（宿主机版）。镜像里放的就是上面加了封签的那两个文件，不另外编译。
-#
-# 需要在仓库设置里准备两样东西（用 go run ./tools/relsign gen 生成）：
-#   - 变量 HOSTOWER_UPDATE_KEY：发布公钥，会编译进可执行文件；
-#   - 机密 HOSTOWER_RELEASE_KEY：发布私钥，只在这里用来签名。
-# 没有它们时照常发布，只是这一版不会自我更新。
+# 先验收和签名，再推版本镜像。发布页只在所有版本镜像成功后创建。
+# 只重跑失败的任务即可恢复，手工入口仅修复最新已发布版本的镜像。
 name: release
 on:
   push:
     tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 只补推最新发布版本的镜像，如 v1.2.3
+        type: string
+        required: true
 permissions:
-  contents: write
-  packages: write
+  contents: read
+concurrency:
+  group: release
+  cancel-in-progress: false
 env:
-  IMAGE: ghcr.io/${{ github.repository }}
+  TAG: ${{ inputs.tag || github.ref_name }}
+  UPDATE_KEY: ${{ vars.HOSTOWER_UPDATE_KEY }}
+
 jobs:
-  release:
+  precheck:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    outputs:
+      verified: ${{ steps.record.outputs.verified }}
+    steps:
+      - name: 核对默认分支上同一提交的检查结果
+        id: record
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MAIN: ${{ github.event.repository.default_branch }}
+        run: |
+          # 只看最近一次推送。不能按成功状态预筛，否则会漏掉后来的失败。
+          verified=false
+          if record=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" \
+            -f event=push -f branch="$MAIN" -f head_sha="$GITHUB_SHA" -f per_page=1 \
+            --jq '.workflow_runs[0] | select(.event == "push" and .path == ".github/workflows/ci.yml"
+              and .status == "completed" and .conclusion == "success")
+              | [.repository.full_name, .head_repository.full_name, .head_branch, .head_sha] | join(" ")') &&
+            [[ "$record" == "$GITHUB_REPOSITORY $GITHUB_REPOSITORY $MAIN $GITHUB_SHA" ]]; then
+            verified=true
+            echo "默认分支已通过完整检查，复用 $GITHUB_SHA 的结果"
+          else
+            echo "未核实同一提交的成功记录，重新执行完整检查"
+          fi
+          echo "verified=$verified" >> "$GITHUB_OUTPUT"
+
+  ci:
+    needs: precheck
+    if: github.event_name == 'push' && needs.precheck.outputs.verified != 'true'
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    needs: [precheck, ci]
+    if: >-
+      ${{ !cancelled() && github.event_name == 'push' && needs.precheck.result == 'success' &&
+      (needs.ci.result == 'success' ||
+       (needs.ci.result == 'skipped' && needs.precheck.outputs.verified == 'true')) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: 核对版本号都同步改了
-        # 安装脚本下载的是这个标签下的 compose 文件：镜像版本没跟着改，装上的就是旧版本。
-        run: |
-          V="${GITHUB_REF_NAME#v}"
-          bad=0
-          check() { grep -q -- "$2" "$1" || { echo "::error file=$1::没有改成 $V（应包含 $2）"; bad=1; }; }
-          check deploy/compose.yaml "hostower:$V\$"
-          check deploy/compose.host.yaml "hostower:$V-host\$"
-          check web/package.json "\"version\": \"$V\""
-          check CHANGELOG.md "^## v$V\$"
-          check CHANGELOG.en.md "^## v$V\$"
-          exit $bad
       - uses: actions/setup-go@v5
         with: { go-version-file: go.mod }
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm, cache-dependency-path: web/package-lock.json }
+      - name: 核对版本并提取发布说明
+        run: |
+          node tools/release/check.mjs "$TAG" notes.md
+          prev=$(awk '/^## v/ && ++n == 2 {print $2; exit}' CHANGELOG.en.md)
+          if [[ -n "$prev" ]]; then
+            printf '\n**Full Changelog**: https://github.com/%s/compare/%s...%s\n' "$GITHUB_REPOSITORY" "$prev" "$TAG" >> notes.md
+          fi
+          : "${UPDATE_KEY:?未配置发布公钥}"
       - name: 构建前端
         working-directory: web
-        run: npm ci && npm run build
-      - name: 测试
-        run: go test ./...
-      - name: 编译增强采集程序（会被编译进 Hostower）
-        run: go run ./tools/buildagent "$GITHUB_REF_NAME"
-      - name: 构建可执行文件
-        env:
-          UPDATE_KEY: ${{ vars.HOSTOWER_UPDATE_KEY }}
+        run: npm ci --ignore-scripts && npm run build
+      - name: 编译并检查随主程序分发的采集程序
         run: |
-          mkdir -p dist
-          for arch in amd64 arm64; do
-            CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath \
-              -ldflags "-s -w -X main.version=${GITHUB_REF_NAME} -X main.updateRepo=${GITHUB_REPOSITORY} -X main.updateKey=${UPDATE_KEY}" \
-              -o dist/hostower_linux_$arch ./cmd/hostower
-          done
-      - name: 签名
+          go run ./tools/buildagent "${TAG:-dev}"
+          for arch in amd64 arm64; do test -s "internal/agentbin/dist/hostower-agent_linux_$arch"; done
+          go test -count=1 -v ./internal/kernel -run '^TestAgentAutoRelease$' | tee "$RUNNER_TEMP/agent-test.log"
+          grep -q '^--- PASS: TestAgentAutoRelease ' "$RUNNER_TEMP/agent-test.log"
+      - name: 测试并编译发布文件
+        run: |
+          go vet ./...
+          go test -timeout 30m ./...
+          bash tools/release/build.sh
+      - name: 签名并用编入程序的公钥回验
         env:
           HOSTOWER_RELEASE_KEY: ${{ secrets.HOSTOWER_RELEASE_KEY }}
-        run: |
-          if [ -z "$HOSTOWER_RELEASE_KEY" ]; then
-            echo "::warning::没有配置发布私钥：这一版没有签名，已安装的实例不会自动更新到它"
-          else
-            # 先封签（改的是文件本身），再签名（.sig 覆盖封好之后的文件），最后算摘要。
-            go run ./tools/relsign seal dist/hostower_linux_amd64 dist/hostower_linux_arm64
-            go run ./tools/relsign sign dist/hostower_linux_amd64 dist/hostower_linux_arm64
-          fi
-          (cd dist && sha256sum hostower_linux_amd64 hostower_linux_arm64 > SHA256SUMS)
-      - name: 发布说明
-        # 取自英文更新记录里这一版的那一节。不用 GitHub 自动生成的：它只列合并请求，直接提交到 main 时只剩一条对比链接。
-        run: |
-          awk -v v="$GITHUB_REF_NAME" '/^## /{on=($2==v); next} on && (NF || seen) {seen=1; print}' CHANGELOG.en.md > notes.md
-          test -s notes.md
-          prev="$(awk -v v="$GITHUB_REF_NAME" '/^## v/{if (on) {print $2; exit} on=($2==v)}' CHANGELOG.en.md)"
-          if [ -n "$prev" ]; then
-            printf '**Full Changelog**: https://github.com/%s/compare/%s...%s\n' "$GITHUB_REPOSITORY" "$prev" "$GITHUB_REF_NAME" >> notes.md
-          fi
-          cat notes.md
-      - name: 创建发布
+        run: bash tools/release/sign.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-release
+          path: |
+            dist/
+            notes.md
+          if-no-files-found: error
+          overwrite: true
+
+  image:
+    needs: build
+    if: ${{ !cancelled() && (needs.build.result == 'success' || github.event_name == 'workflow_dispatch') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.version.outputs.image }}
+      digest: ${{ steps.standard.outputs.digest }}
+      host_digest: ${{ steps.host.outputs.digest }}
+    steps:
+      - name: 核对标签，禁止覆盖已发布版本或回退最新镜像
+        id: version
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --notes-file notes.md --verify-tag
+          MAIN: ${{ github.event.repository.default_branch }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+          echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            [[ "$GITHUB_REF" == "refs/heads/$MAIN" ]] || { echo "::error::请从默认分支发起补推"; exit 1; }
+            latest=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName -q .tagName)
+            [[ "$latest" == "$TAG" ]] || { echo "::error::只能补推最新发布的镜像"; exit 1; }
+          fi
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'push' && github.sha || format('refs/tags/{0}', env.TAG) }}
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - name: 核对新版本
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/release/guard.sh
+      - name: 确认该版本支持装载已签名的程序
+        run: |
+          grep -Fxq "FROM binary-\${PREBUILT} AS binary" Dockerfile || { echo "::error::旧标签不支持此补推流程"; exit 1; }
+      - if: github.event_name == 'push'
+        uses: actions/download-artifact@v4
+        with: { name: verified-release }
+      - name: 补推时只下载已发布的 Linux 程序和签名
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "$TAG" --dir dist --pattern 'hostower_linux_*'
       - uses: docker/setup-qemu-action@v3
+      - name: 核对两个架构的签名、程序和版本
+        run: |
+          for arch in amd64 arm64; do
+            go run ./tools/relsign verify "$UPDATE_KEY" "dist/hostower_linux_$arch"
+            bash tools/release/verify-image.sh "dist/hostower_linux_$arch" "$arch"
+          done
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
-      - name: 版本标签
-        id: v
-        run: |
-          v="${GITHUB_REF_NAME#v}"
-          echo "full=$v" >> "$GITHUB_OUTPUT"
-          echo "major=${v%%.*}" >> "$GITHUB_OUTPUT"
-          echo "image=$(echo "$IMAGE" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
-      - name: 默认镜像
+      - name: 版本镜像
+        id: standard
         uses: docker/build-push-action@v6
         with:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
-          build-args: |
-            VERSION=${{ github.ref_name }}
-            UPDATE_REPO=${{ github.repository }}
-            UPDATE_KEY=${{ vars.HOSTOWER_UPDATE_KEY }}
-            PREBUILT=1
-          tags: |
-            ${{ steps.v.outputs.image }}:${{ steps.v.outputs.full }}
-            ${{ steps.v.outputs.image }}:${{ steps.v.outputs.major }}
-            ${{ steps.v.outputs.image }}:latest
+          build-args: PREBUILT=1
+          tags: ${{ steps.version.outputs.image }}:${{ steps.version.outputs.version }}
       - name: 宿主机版镜像
+        id: host
         uses: docker/build-push-action@v6
         with:
           context: .
           target: host
           platforms: linux/amd64,linux/arm64
           push: true
-          build-args: |
-            VERSION=${{ github.ref_name }}
-            UPDATE_REPO=${{ github.repository }}
-            UPDATE_KEY=${{ vars.HOSTOWER_UPDATE_KEY }}
-            PREBUILT=1
-          tags: |
-            ${{ steps.v.outputs.image }}:${{ steps.v.outputs.full }}-host
-            ${{ steps.v.outputs.image }}:${{ steps.v.outputs.major }}-host
-            ${{ steps.v.outputs.image }}:latest-host
+          build-args: PREBUILT=1
+          tags: ${{ steps.version.outputs.image }}:${{ steps.version.outputs.version }}-host
+
+  publish:
+    needs: image
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.image.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        with: { name: verified-release }
+      - name: 确认产物完整后创建发布
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd dist && sha256sum --check SHA256SUMS)
+          test -s notes.md
+          bash tools/release/guard.sh
+          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "$TAG" --notes-file notes.md --verify-tag
+
+  promote:
+    needs: [image, publish]
+    if: ${{ !cancelled() && needs.image.result == 'success' && (needs.publish.result == 'success' || github.event_name == 'workflow_dispatch') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: 仅把最新发布的镜像摘要标记为主版本和 latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE: ${{ needs.image.outputs.image }}
+          DIGEST: ${{ needs.image.outputs.digest }}
+          HOST_DIGEST: ${{ needs.image.outputs.host_digest }}
+        run: |
+          latest=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName -q .tagName)
+          [[ "$latest" == "$TAG" ]] || exit 1
+          v="${TAG#v}"
+          docker buildx imagetools create -t "$IMAGE:${v%%.*}" -t "$IMAGE:latest" "$IMAGE@$DIGEST"
+          docker buildx imagetools create -t "$IMAGE:${v%%.*}-host" -t "$IMAGE:latest-host" "$IMAGE@$HOST_DIGEST"

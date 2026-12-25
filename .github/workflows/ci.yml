@@ -2,6 +2,7 @@ name: ci
 on:
   push: { branches: [main] }
   pull_request:
+  workflow_call:
 permissions:
   contents: read
 jobs:
@@ -29,14 +30,29 @@ jobs:
         with: { node-version: 24, cache: npm, cache-dependency-path: web/package-lock.json }
       - name: 构建前端
         working-directory: web
-        run: npm ci && npm run build
+        run: npm ci --ignore-scripts && npm run build
+      - name: 核对版本、说明和发布检查用例
+        run: |
+          node --test tools/release/check.test.mjs
+          bash tools/release/guard.test.sh
+          node tools/release/check.mjs
+      - name: 编译并检查随主程序分发的采集程序
+        run: |
+          go run ./tools/buildagent "${TAG:-dev}"
+          for arch in amd64 arm64; do test -s "internal/agentbin/dist/hostower-agent_linux_$arch"; done
+          go test -count=1 -v ./internal/kernel -run '^TestAgentAutoRelease$' | tee "$RUNNER_TEMP/agent-test.log"
+          grep -q '^--- PASS: TestAgentAutoRelease ' "$RUNNER_TEMP/agent-test.log"
       - name: 检查与测试
         run: |
           test -z "$(gofmt -l .)"
           go vet ./...
-          go test -race ./...
+          go test -race -timeout 30m ./...
       - name: 判级性能（设计目标：一条命令 1 毫秒以内）
         run: go test -run '^$' -bench Classify -benchtime 2000x ./internal/kernel/risk/
+      - name: 交叉编译发布目标
+        run: |
+          bash tools/release/build.sh
+          bash tools/release/verify-image.test.sh
       - name: 依赖漏洞扫描
         run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
       - name: 前端依赖审计

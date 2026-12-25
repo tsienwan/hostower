@@ -10,3 +10,6 @@ master_key
 .env*
 
 internal/agentbin/dist/hostower-agent_*
+dist/*
+!dist/hostower_linux_amd64
+!dist/hostower_linux_arm64

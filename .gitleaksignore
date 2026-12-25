@@ -3,3 +3,5 @@
 7196c509074f78c8090a25acb879fd728bd3433a:internal/speedtest/direct_test.go:generic-api-key:18
 # 会话测试里写死过的一个不存在的编号样例（0123…cdef），不是凭据；之后改成了运行时拼出来。
 72d8abbb7b3e3b939abf45aa88f29c799f865c2b:internal/auth/sessions_test.go:generic-api-key:119
+# Hindsight 更新测试只列环境变量名称，没有变量值。
+b4a255347ebb0f2db96078992682f5315acf6645:internal/apps/apps_test.go:generic-api-key:878
