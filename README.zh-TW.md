@@ -10,7 +10,7 @@
 
 名字是 host + tower：燈塔照得見海面上的每一艘船，並為它們指引方向。
 
-目前版本：**v0.41.1**（變更紀錄見 [CHANGELOG.md](CHANGELOG.md)）。在通過外部安全審查之前，建議只在內網或放在會驗證身分的反向代理之後使用。
+目前版本：**v0.42.0**（變更紀錄見 [CHANGELOG.md](CHANGELOG.md)）。在通過外部安全審查之前，建議只在內網或放在會驗證身分的反向代理之後使用。
 
 Hostower 供一個人使用：只有一個帳號（擁有者），沒有多成員和權限劃分。不要和別人共用這個帳號——登入進來的人能操作所有主機。
 
@@ -46,6 +46,8 @@ Hostower 供一個人使用：只有一個帳號（擁有者），沒有多成�
 | 容器與應用 | 容器和映像檔管理、按映像檔部署或更新、映像檔倉庫登入；應用目錄（Docker Compose 應用和 npm 命令列工具，含 OpenList、LiteLLM、Open WebUI、Ollama 等），安裝好後給出存取位址、初始帳號和上手步驟；應用資料可以定時備份和還原；偵測每台主機的出口 IP（IPv4 和 IPv6 分開）類型和風險分數、AI 服務把它當成哪個區和風險控管訊號、能不能用 OpenAI、Claude、Gemini 等模型介面、Google、YouTube、Netflix 等網站能不能開啟和在哪個區、安裝了哪些 AI 命令列工具；沒有 Docker 時可以從頁面上發起安裝 |
 | 網路 | 防火牆（ufw / firewalld，不把自己鎖在外面）；Caddy 或 Nginx 站台（反向代理、靜態目錄、跳轉，自動 HTTPS），安裝、解除安裝和使用指南；憑證續期；Fail2ban；Tailscale 和 WireGuard 的安裝、組網和解除安裝，一鍵連接兩台主機，測 IPv4、IPv6 哪條線路更好，連好後把主機改為經隧道連線 |
 | AI 助手 | 像聊天一樣把事情交給主機上的 Claude Code、Codex CLI、Antigravity CLI、OpenClaw、Hermes Agent，看到回覆接著說；可以選模型和思考強度，回覆裡的圖片和文件直接在對話裡看，點開能看它的思考過程和用過的工具；同一件事可以交給好幾個，並排看回覆，再讓其中一個彙整；協作圖即時顯示下發的操作、正在思考的助手和經由閘道的模型呼叫；還能在一個 Hermes 裡建幾個智慧體，名字、性格和分工由你定，單獨聊或由主 Agent 派工 |
+| 長期記憶 | 用 Hindsight 分開儲存每個人的記憶。每個人可連接多個 Hermes，分別設定每輪帶入多少記憶，也能在面板更換金鑰。 |
+| 離線下載 | 將 qBittorrent 5.3.2 連到同一台主機上的 Lumibox 0.6.0，兩者只共用下載目錄，Lumibox 的資料庫和金鑰仍保持隔離。可在 Aleph 0.13.0 透過 Prowlarr 搜尋，將選取的資源交給 Lumibox 下載。 |
 | MCP 入口 | Claude Code、Codex、OpenClaw、Hermes Agent 這類 AI 助手用所有者簽發的權杖透過 MCP 連進來：列主機、看指標、預估等級、提交指令、查結果；請求照常判級，L1、L2 由人在網頁上核准，AI 不能核准 |
 | 憑據 | SSH 憑據、映像檔倉庫、應用密鑰集中保存，以信封加密；任何地方都只出現 `ref:<名稱>` |
 | 稽核 | 雜湊鏈、資料庫觸發器防竄改、JSONL 檔案副本、離線驗證；可選的封存後清理 |
@@ -81,10 +83,10 @@ Hostower 供一個人使用：只有一個帳號（擁有者），沒有多成�
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh)
 ```
 
-要安裝指定版本，在後面加上版本標籤（例如 `v0.41.1`）：
+要安裝指定版本，在後面加上版本標籤（例如 `v0.42.0`）：
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.41.1
+bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.42.0
 ```
 
 要安裝宿主機版（還會管理所在的這台機器，以特權容器執行），加上 `--host`：
@@ -115,10 +117,10 @@ bash install.sh
 
 | 映像檔 | 用途 |
 | --- | --- |
-| `ghcr.io/tsienwan/hostower:0.41.1` | 預設映像檔：非 root、根檔案系統唯讀、沒有 shell，透過 SSH 管理主機（要管理所在的這台機器，就把它當作一般 SSH 主機加進來）。建議使用。 |
-| `ghcr.io/tsienwan/hostower:0.41.1-host` | 宿主機版：還會把所在的機器當作內建的 `local` 主機來管理。以特權容器執行，在這台機器上執行的指令是 root 身分。 |
+| `ghcr.io/tsienwan/hostower:0.42.0` | 預設映像檔：非 root、根檔案系統唯讀、沒有 shell，透過 SSH 管理主機（要管理所在的這台機器，就把它當作一般 SSH 主機加進來）。建議使用。 |
+| `ghcr.io/tsienwan/hostower:0.42.0-host` | 宿主機版：還會把所在的機器當作內建的 `local` 主機來管理。以特權容器執行，在這台機器上執行的指令是 root 身分。 |
 
-`0` 和 `latest`（宿主機版是 `0-host` 和 `latest-host`）一律指向最新版本；正式環境請固定具體版本，例如 `0.41.1`。
+`0` 和 `latest`（宿主機版是 `0-host` 和 `latest-host`）一律指向最新版本；正式環境請固定具體版本，例如 `0.42.0`。
 
 ### 1. 啟動
 

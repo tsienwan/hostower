@@ -4,6 +4,21 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.42.0
+
+### New
+
+- **Give Hermes long-term memory.** Install Hindsight from the catalog, open Memory under Installed, add a person and connect a Docker instance of Hermes. Each person has separate memories and can connect several Hermes instances with different recall limits. The panel shows counts, the last memory time and connection status without displaying the contents. Rotate keys, disconnect Hermes, retry processing or clear just one person's memories. Removing a person and adding them back preserves their memories.
+- **Download with qBittorrent in Lumibox.** Choose a Lumibox instance on the same host during installation. The two apps share only the offline download folder. Follow the setup guide to enable qBittorrent in Lumibox. Torrents and magnet links download to the host first, then transfer to the selected cloud drive. This integration requires Docker 26 or later and Docker Compose 2.26 or later.
+
+### Improvements and fixes
+
+- Stopping a containerized assistant also stops its running commands. Cleanup also runs when the request times out, all execution is paused or the panel restarts. Completed actions stay in effect. With OpenSSH older than 7.9, stopping may take until the next output arrives.
+- Hindsight migrations carry over people and connections. After a restore or migration, the panel points out any keys to repair or Hermes instances to reconnect. Protect backups because they contain keys. Use WireGuard or Tailscale for connections between hosts.
+- Backups and migrations skip volumes owned by other apps. Before uninstalling an app with its data, Hostower checks for other containers still using its volumes. It also checks the target instance, directory and Docker versions before linking apps and explains any problems.
+- Hostower rejects secrets that Compose cannot safely store before writing the environment file and keeps passwords out of error output. Image update checks filter out mistagged versions. Esc closes only the topmost dialog.
+- The catalog now includes Aleph 0.13.0, Lumibox 0.6.0, Hermes 1.1.1, OpenClaw 2026.12.20, LiteLLM 1.115.1, n8n 3.7.6, Ollama 0.40.26 and qBittorrent 5.3.2. Both host and Docker editions of Hermes and OpenClaw have been updated.
+
 ## v0.41.1
 
 v0.41.0 was never released: its changes are all in this version.

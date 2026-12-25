@@ -10,7 +10,7 @@ AI coding assistants on your hosts work under the same rules: every task is risk
 
 The name is host + tower: a lighthouse sees every ship on the water and guides them.
 
-Current version: **v0.41.1** (see [CHANGELOG.en.md](CHANGELOG.en.md)). Until it has passed an external security review, run it on a private network or behind a reverse proxy that authenticates users.
+Current version: **v0.42.0** (see [CHANGELOG.en.md](CHANGELOG.en.md)). Until it has passed an external security review, run it on a private network or behind a reverse proxy that authenticates users.
 
 Hostower is made for one person: there is a single account (the owner), with no additional members or permission levels. Do not share that account, because anyone who signs in can act on every host.
 
@@ -46,6 +46,8 @@ A rule engine assigns the level: a shell parser splits pipes, `&&`, command subs
 | Containers and apps | Manage containers and images, deploy or update by image, log in to registries; an app catalog (Docker Compose apps and npm CLI tools, including OpenList, LiteLLM, Open WebUI and Ollama) that gives you the address, initial account and first steps once an app is installed; scheduled backup and restore of app data; checks each host's egress IP type and risk score (IPv4 and IPv6 separately), which region AI services place it in and their risk-control signals, whether it can use model APIs such as OpenAI, Claude and Gemini, whether sites such as Google, YouTube and Netflix open and in which region, and which AI CLI tools it has installed; install Docker from the UI on hosts that lack it |
 | Network | Firewall (ufw / firewalld, without locking yourself out); Caddy or Nginx sites (reverse proxy, static directory, redirect, automatic HTTPS) with install, uninstall and a usage guide; certificate renewal; Fail2ban; install, set up and uninstall Tailscale and WireGuard, connect two hosts in one step, test whether IPv4 or IPv6 is the better line, then switch a host to connect through the tunnel |
 | AI assistants | Chat with Claude Code, Codex CLI, Antigravity CLI, OpenClaw or Hermes Agent on your hosts to hand them work, and carry on from their replies; pick the model and thinking effort, and view the images and documents they produce right in the chat; expand a reply to see the thinking and the tools behind it; give the same task to several, read the replies side by side, then have one of them sum them up; the collaboration map shows live the operations being sent out, which assistants are thinking and the model calls made through a gateway; create several bots in one Hermes, with names, personalities and duties of your choosing, and chat with each one or let the main agent hand them work |
+| Long-term memory | Give each person a separate Hindsight memory. Connect several Hermes instances to the same person, set how much context each one recalls per turn and rotate keys from the panel. |
+| Offline downloads | Connect qBittorrent 5.3.2 to Lumibox 0.6.0 on the same host. They share the download folder while Lumibox keeps its database and keys private. Aleph 0.13.0 can search through Prowlarr and send selected items to Lumibox. |
 | MCP access | AI assistants such as Claude Code, Codex, OpenClaw and Hermes Agent connect over MCP with an owner-issued token to list hosts, read metrics, estimate risk levels, submit commands and fetch results; requests are classified as usual, L1 and L2 are approved by a person on the web page, and the AI can never approve |
 | Credentials | SSH credentials, registry logins and app secrets stored centrally with envelope encryption; everywhere else only `ref:<name>` appears |
 | Audit | Hash chain, database triggers against tampering, a JSONL file copy, offline verification; optional archive-then-prune |
@@ -81,10 +83,10 @@ On a Linux server with Docker and Docker Compose v2, run as root (or a user with
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh)
 ```
 
-To install a specific version, append its tag (for example `v0.41.1`):
+To install a specific version, append its tag (for example `v0.42.0`):
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.41.1
+bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.42.0
 ```
 
 To install the host-mode image (it also manages the machine it runs on, and runs privileged), add `--host`:
@@ -115,10 +117,10 @@ Official images are published to GitHub Container Registry for linux/amd64 and l
 
 | Image | Use |
 | --- | --- |
-| `ghcr.io/tsienwan/hostower:0.41.1` | Default image: non-root, read-only, no shell. Manages hosts over SSH (including the machine it runs on, added as an ordinary SSH host). Recommended. |
-| `ghcr.io/tsienwan/hostower:0.41.1-host` | Host-mode image: also manages the machine it runs on as the built-in `local` host. Runs privileged — commands on that machine run as root. |
+| `ghcr.io/tsienwan/hostower:0.42.0` | Default image: non-root, read-only, no shell. Manages hosts over SSH (including the machine it runs on, added as an ordinary SSH host). Recommended. |
+| `ghcr.io/tsienwan/hostower:0.42.0-host` | Host-mode image: also manages the machine it runs on as the built-in `local` host. Runs privileged — commands on that machine run as root. |
 
-`0` and `latest` (or `0-host` and `latest-host`) always point to the newest release; pin an exact version such as `0.41.1` in production.
+`0` and `latest` (or `0-host` and `latest-host`) always point to the newest release; pin an exact version such as `0.42.0` in production.
 
 ### 1. Start
 

@@ -10,7 +10,7 @@ KI-Coding-Assistenten auf Ihren Hosts folgen denselben Regeln: Jede Aufgabe wird
 
 Der Name setzt sich aus host + tower zusammen: Ein Leuchtturm sieht jedes Schiff auf dem Wasser und weist ihm den Weg.
 
-Aktuelle Version: **v0.41.1** (siehe [CHANGELOG.en.md](CHANGELOG.en.md)). Solange keine externe Sicherheitsprüfung abgeschlossen ist, betreiben Sie Hostower in einem privaten Netzwerk oder hinter einem Reverse-Proxy, der Benutzer authentifiziert.
+Aktuelle Version: **v0.42.0** (siehe [CHANGELOG.en.md](CHANGELOG.en.md)). Solange keine externe Sicherheitsprüfung abgeschlossen ist, betreiben Sie Hostower in einem privaten Netzwerk oder hinter einem Reverse-Proxy, der Benutzer authentifiziert.
 
 Hostower ist für eine einzelne Person gedacht: Es gibt genau ein Konto (den Eigentümer), keine weiteren Mitglieder und keine Berechtigungsstufen. Teilen Sie dieses Konto nicht, denn wer angemeldet ist, kann auf allen Hosts handeln.
 
@@ -46,6 +46,8 @@ Die Stufe vergibt eine Regel-Engine: Ein Shell-Parser zerlegt Pipes, `&&`, Befeh
 | Container und Apps | Container und Images verwalten, per Image bereitstellen oder aktualisieren, bei Registries anmelden; ein App-Katalog (Docker-Compose-Apps und npm-CLI-Tools, darunter OpenList, LiteLLM, Open WebUI und Ollama), der nach der Installation Zugriffsadresse, anfängliches Konto und erste Schritte nennt; geplante Sicherung und Wiederherstellung der App-Daten; für jeden Host prüfen, welchen Typ und Risikowert die Ausgangs-IP hat (IPv4 und IPv6 getrennt), welcher Region ihn die KI-Dienste zuordnen und welche Signale ihrer Risikoprüfung es gibt, ob er Modell-APIs wie OpenAI, Claude und Gemini nutzen kann, ob sich Websites wie Google, YouTube und Netflix öffnen lassen und in welcher Region, und welche KI-CLI-Tools installiert sind; Docker über die Oberfläche auf Hosts installieren, denen es fehlt |
 | Netzwerk | Firewall (ufw / firewalld, ohne sich auszusperren); Caddy- oder Nginx-Sites (Reverse-Proxy, statisches Verzeichnis, Weiterleitung, automatisches HTTPS) mit Installation, Deinstallation und Anleitung; Zertifikatserneuerung; Fail2ban; Tailscale und WireGuard installieren, vernetzen und deinstallieren, zwei Hosts in einem Schritt verbinden, testen, ob IPv4 oder IPv6 die bessere Leitung ist, und einen Host danach über den Tunnel verbinden |
 | KI-Assistenten | Claude Code, Codex CLI, Antigravity CLI, OpenClaw oder Hermes Agent auf Ihren Hosts wie im Chat Arbeit übergeben und auf ihre Antworten eingehen; Modell und Denkaufwand wählen und erzeugte Bilder und Dokumente direkt im Chat ansehen; bei jeder Antwort Gedankengang und verwendete Werkzeuge aufklappen; dieselbe Aufgabe an mehrere geben, die Antworten nebeneinander vergleichen und dann einen davon zusammenfassen lassen; die Kollaborationskarte zeigt live die ausgehenden Vorgänge, welche Assistenten gerade nachdenken und die Modellaufrufe über ein Gateway; in einem Hermes mehrere Bots mit eigenem Namen, Charakter und Aufgabenbereich anlegen und einzeln mit ihnen chatten oder den Haupt-Agent ihnen Arbeit geben lassen |
+| Langzeitgedächtnis | Hindsight speichert Erinnerungen für jede Person getrennt. Verknüpfen Sie mehrere Hermes-Instanzen mit derselben Person, legen Sie den Umfang des Kontexts pro Nachricht fest und wechseln Sie die Schlüssel im Panel. |
+| Offline-Downloads | qBittorrent 5.3.2 und Lumibox 0.6.0 auf demselben Host teilen sich nur den Downloadordner. Datenbank und Schlüssel von Lumibox bleiben getrennt. Mit Aleph 0.13.0 können Sie über Prowlarr suchen und ausgewählte Treffer an Lumibox übergeben. |
 | MCP-Zugang | KI-Assistenten wie Claude Code, Codex, OpenClaw und Hermes Agent verbinden sich per MCP mit einem vom Eigentümer ausgestellten Token, um Hosts aufzulisten, Metriken zu lesen, Risikostufen abzuschätzen, Befehle einzureichen und Ergebnisse abzurufen; Anfragen werden wie gewohnt eingestuft, L1 und L2 genehmigt ein Mensch auf der Webseite, die KI kann nie genehmigen |
 | Zugangsdaten | SSH-Zugangsdaten, Registry-Anmeldungen und App-Geheimnisse zentral mit Envelope-Verschlüsselung gespeichert; überall sonst erscheint nur `ref:<name>` |
 | Audit | Hash-Kette, Datenbank-Trigger gegen Manipulation, eine JSONL-Dateikopie, Offline-Prüfung; optional Archivieren und anschließendes Bereinigen |
@@ -81,10 +83,10 @@ Auf einem Linux-Server mit Docker und Docker Compose v2 als root (oder mit einem
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh)
 ```
 
-Für eine bestimmte Version hängen Sie deren Tag an (zum Beispiel `v0.41.1`):
+Für eine bestimmte Version hängen Sie deren Tag an (zum Beispiel `v0.42.0`):
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.41.1
+bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.42.0
 ```
 
 Für das Host-Modus-Image (verwaltet auch die eigene Maschine, läuft privilegiert) fügen Sie `--host` hinzu:
@@ -115,10 +117,10 @@ Offizielle Images werden in der GitHub Container Registry für linux/amd64 und l
 
 | Image | Verwendung |
 | --- | --- |
-| `ghcr.io/tsienwan/hostower:0.41.1` | Standard-Image: ohne root, schreibgeschütztes Root-Dateisystem, keine Shell. Verwaltet Hosts per SSH (auch die eigene Maschine, als gewöhnlicher SSH-Host hinzugefügt). Empfohlen. |
-| `ghcr.io/tsienwan/hostower:0.41.1-host` | Host-Modus-Image: verwaltet zusätzlich die eigene Maschine als eingebauten Host `local`. Läuft privilegiert – Befehle auf dieser Maschine laufen als root. |
+| `ghcr.io/tsienwan/hostower:0.42.0` | Standard-Image: ohne root, schreibgeschütztes Root-Dateisystem, keine Shell. Verwaltet Hosts per SSH (auch die eigene Maschine, als gewöhnlicher SSH-Host hinzugefügt). Empfohlen. |
+| `ghcr.io/tsienwan/hostower:0.42.0-host` | Host-Modus-Image: verwaltet zusätzlich die eigene Maschine als eingebauten Host `local`. Läuft privilegiert – Befehle auf dieser Maschine laufen als root. |
 
-`0` und `latest` (bzw. `0-host` und `latest-host`) zeigen immer auf die neueste Version; legen Sie in Produktion eine genaue Version wie `0.41.1` fest.
+`0` und `latest` (bzw. `0-host` und `latest-host`) zeigen immer auf die neueste Version; legen Sie in Produktion eine genaue Version wie `0.42.0` fest.
 
 ### 1. Starten
 
