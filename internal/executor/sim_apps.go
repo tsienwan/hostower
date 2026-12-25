@@ -32,7 +32,7 @@ var (
 	simNpmRecRe   = regexp.MustCompile(`printf '(\{[^']*\})\\n' "\$iv"`)
 	simNodeRe     = regexp.MustCompile(`; nv=([0-9]+\.[0-9]+\.[0-9]+);`)
 	simNpmPkgRe   = regexp.MustCompile(`--no-audit '?(@?[^@'\s]+)@([^'\s]+)'? (?:</dev/null )?\|\|`)
-	simAppDirRe   = regexp.MustCompile(`(?:^|; )cd ~/\.hostower/apps/([a-z0-9-]+)(?: && \{ if docker network inspect [^\n]+?; fi; \})? && docker compose -p [a-z0-9-]+ (start|stop|restart|down)`)
+	simAppDirRe   = regexp.MustCompile(`(?:^|; )cd ~/\.hostower/apps/([a-z0-9-]+)(?: && \{ if docker network inspect [^\n]+?; fi; \})? && docker compose -p [a-z0-9-]+ (start|stop|restart|down|up -d --force-recreate)`)
 	simScriptRe   = regexp.MustCompile(`\[ -n "\$iv" \] \|\| iv='?([0-9][^;' ]*)'?; .*echo "hostower: 已安装 (.+) \$iv"`)
 	simNpmUninsRe = regexp.MustCompile(`/apps/([a-z0-9-]+)/app\.json" "`)
 	simAppHomeRe  = regexp.MustCompile(`^umask 077; a="\$HOME/\.hostower/apps/([a-z0-9-]+)"`)
@@ -164,6 +164,13 @@ func (s *Sim) appCommand(h inventory.Host, sh *simHost, cmd string) (lines []str
 		}
 		var rec struct{ Instance, Version string }
 		json.Unmarshal([]byte(m[1]), &rec)
+		if strings.Contains(cmd, "mv -f grants.next access/grants") && !strings.Contains(cmd, "HOSTOWER_EOF") {
+			if old := sh.appMap()[rec.Instance]; old != nil {
+				old.record = m[1]
+				return nil, 0, true
+			}
+			return nil, 1, true
+		}
 		_, body, _ := strings.Cut(cmd, "\n")
 		body, _, _ = strings.Cut(body, "HOSTOWER_EOF")
 		var doc struct {
@@ -184,7 +191,7 @@ func (s *Sim) appCommand(h inventory.Host, sh *simHost, cmd string) (lines []str
 		}
 		apps := sh.appMap()
 		old, existed := apps[rec.Instance]
-		noData := !strings.Contains(body, "volumes:")
+		noData := !strings.Contains(body, "volumes:") || strings.Contains(body, "SEARCH_GRANTS_FILE:")
 		if m := simMigPrepareRe.FindStringSubmatch(cmd); m != nil {
 			// 迁移的第一步：拉镜像、写配置、建好容器但不启动。目录已经在就失败。
 			if existed {
@@ -333,7 +340,7 @@ func (s *Sim) appCommand(h inventory.Host, sh *simHost, cmd string) (lines []str
 			return []string{"bash: cd: " + "~/.hostower/apps/" + m[1] + ": No such file or directory"}, 1, true
 		}
 		switch m[2] {
-		case "start", "restart":
+		case "start", "restart", "up -d --force-recreate":
 			a.stopped = false
 		case "stop":
 			a.stopped = true
@@ -356,6 +363,9 @@ func (s *Sim) appCommand(h inventory.Host, sh *simHost, cmd string) (lines []str
 
 // 单容器资源搜索应用的名字与真实 Compose 清单一致，关联选择器会核对实例名。
 func simAppContainer(instance, service string) string {
+	if service == "relay" || service == "search" {
+		return instance + "-" + service
+	}
 	if service == "aleph" || service == "prowlarr" {
 		return instance
 	}

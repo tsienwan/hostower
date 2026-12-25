@@ -1,7 +1,7 @@
 // 应用页各部分共用的小组件：图标、参数输入、应用标识、AI 工具的配置表单。
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Activity, Bot, Box, Check, Database, Dices, Network, Package, Plus, KeyRound, Shield, Sparkles, SquareTerminal } from "lucide-react";
+import { Activity, Bot, Box, Check, Database, Dices, Network, Package, Plus, KeyRound, Search, Shield, Sparkles, SquareTerminal } from "lucide-react";
 import { api, type AIConfig, type AppItem, type AppParam, type NetworkView } from "../api";
 import { cached, remember } from "../cache";
 import { fail, toast, useStore } from "../store";
@@ -10,7 +10,7 @@ import { stamp } from "../ui";
 import { AlephPicker } from "./AppProwlarr";
 import { ts, useT } from "../i18n";
 
-const icons: Record<string, typeof Bot> = { bot: Bot, sparkles: Sparkles, activity: Activity, database: Database, network: Network, box: Box, shield: Shield, terminal: SquareTerminal };
+const icons: Record<string, typeof Bot> = { bot: Bot, sparkles: Sparkles, search: Search, activity: Activity, database: Database, network: Network, box: Box, shield: Shield, terminal: SquareTerminal };
 
 /** 官方图标放在白底的方块里（深色模式下也能看清深色的品牌色）；自带方形底图的铺满整个方块；没有就用通用图标。 */
 export function AppIcon({ app, size = 40 }: { app?: AppItem; size?: number }) {
@@ -103,8 +103,9 @@ function randomSecret(n = 24) {
 
 /** 一个密钥参数：从应用密钥里选一个；所有者可以当场新建，新建的框就开在这一项下面。
  *  empty 是“不选”的那一项（保持不变、不设）；不给就是必须选。 */
-export function SecretField({ p, id, instance, value, onChange, known, onKnown, empty }: {
+export function SecretField({ p, id, instance, value, onChange, known, onKnown, empty, manual, onSaving }: {
   p: AppParam; id: string; instance: string; value: string; onChange: (v: string) => void; known: string[]; onKnown: (k: string[]) => void; empty?: string;
+  manual?: boolean; onSaving?: (busy: boolean) => void;
 }) {
   const t = useT();
   const owner = useStore((s) => s.boot?.user?.role === "owner");
@@ -115,18 +116,19 @@ export function SecretField({ p, id, instance, value, onChange, known, onKnown, 
     const base = `${instance}-${p.name}`.toLowerCase().replace(/[^a-z0-9._-]/g, "-");
     let name = base;
     for (let i = 2; known.includes(name); i++) name = base + "-" + i;
-    setDraft({ name, value: randomSecret() });
+    setDraft({ name, value: manual ? "" : randomSecret() });
   };
   const save = async () => {
     if (!draft) return;
     setBusy(true);
+    onSaving?.(true);
     try {
       await api.putAppSecret(draft.name, draft.value);
       onKnown((await api.appSecrets()).secrets.map((x) => x.name));
       onChange(draft.name);
       setDraft(null);
       toast(t("已保存应用密钥"));
-    } catch (e) { fail(e); } finally { setBusy(false); }
+    } catch (e) { fail(e); } finally { setBusy(false); onSaving?.(false); }
   };
   const opts = known.map((k) => ({ value: k, label: k }));
   return (
@@ -144,14 +146,14 @@ export function SecretField({ p, id, instance, value, onChange, known, onKnown, 
             <input id={id + "-name"} className="input mono" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} spellCheck={false} /></div>
           <div className="field"><label htmlFor={id + "-val"}>{t("值")}</label>
             <div className="row" style={{ gap: 6 }}>
-              <input id={id + "-val"} className="input mono grow" value={draft.value} onChange={(e) => setDraft({ ...draft, value: e.target.value })} spellCheck={false} autoComplete="off" />
-              <button className="btn ghost icon sm" title={t("随机生成")} aria-label={t("随机生成")} onClick={() => setDraft({ ...draft, value: randomSecret() })}><Dices /></button>
+              <input id={id + "-val"} type={manual ? "password" : "text"} className="input mono grow" value={draft.value} onChange={(e) => setDraft({ ...draft, value: e.target.value })} spellCheck={false} autoComplete={manual ? "new-password" : "off"} />
+              {!manual && <button className="btn ghost icon sm" title={t("随机生成")} aria-label={t("随机生成")} onClick={() => setDraft({ ...draft, value: randomSecret() })}><Dices /></button>}
             </div>
             <span className="hint">{t("保存后就再也读不出来了（只写不读）：需要的话现在把它记到密码管理器里。")}</span>
           </div>
           <div className="row" style={{ justifyContent: "flex-end", gap: 6 }}>
             <button className="btn sm" onClick={() => setDraft(null)}>{t("取消")}</button>
-            <button className="btn primary sm" onClick={save} disabled={busy || !draft.name || !draft.value || draft.value.includes("'")}><Check />{t("保存")}</button>
+            <button className="btn primary sm" onClick={save} disabled={busy || !draft.name || !draft.value || draft.value.includes("'") || (manual && (known.includes(draft.name) || draft.name.startsWith("aleph-res-")))}><Check />{t("保存")}</button>
           </div>
         </div>
       )}

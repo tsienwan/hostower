@@ -159,6 +159,10 @@ func (s *Server) autoBackupFirst(ctx context.Context, a kernel.Actor, p *actionP
 // 没有数据时两样都是空的。
 // 设过定时备份的沿用它选的数据（特意不备份的大目录不会因为更新而备份），之后新出现的数据卷也算上；没设过的全部备份。
 func (s *Server) backupBeforeUpdate(ctx context.Context, a kernel.Actor, it actionItem, keep int) (backup, prune string, err error) {
+	if it.rec.App == apps.SearchAdapter {
+		// 适配器唯一的绑定目录是只读授权表，不能作为可恢复的业务数据备份。
+		return "", "", nil
+	}
 	st, err := s.backupState(ctx, a, it.host, it.instance, it.containers)
 	if err != nil {
 		return "", "", err

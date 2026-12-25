@@ -1,0 +1,32 @@
+// 独立搜索适配器的安装、操作和校验。
+const dict: Record<string, string> = {
+  "独立搜索适配器": "Adaptateur de recherche autonome",
+  "多个 Hermes 可分别搜索同机 Prowlarr 的站点，无需部署完整 Aleph。": "Plusieurs instances Hermes peuvent interroger les indexeurs Prowlarr de cet hôte sans installer la version complète d’Aleph.",
+  "只提供搜索，不提供下载和文件操作。每位助手单独授权，共用站点、搜索历史和查询限额。需要保存到 Lumibox 时请接入完整 Aleph。": "Recherche seule, sans téléchargement ni gestion des fichiers. Les assistants ont des autorisations séparées et partagent indexeurs, historique et quota. Pour enregistrer dans Lumibox, connectez Aleph en version complète.",
+  "Prowlarr 实例": "Instance Prowlarr",
+  "请在 Prowlarr 所在的主机安装，先设置登录密码和站点。": "Configurez les identifiants et les indexeurs de Prowlarr puis installez sur le même hôte.",
+  "Prowlarr API 密钥": "Clé API Prowlarr",
+  "在 Prowlarr 的 Settings → General 中复制。密钥只交给只读搜索进程。": "Copiez-la dans Settings → General de Prowlarr. Seul le processus de recherche en lecture seule la reçoit.",
+  "本机端口": "Port local",
+  "仅监听 127.0.0.1。同机 Hermes 使用独立的容器网络。": "Écoute sur 127.0.0.1 seulement. Les instances Hermes locales utilisent des réseaux de conteneurs dédiés.",
+  "适配器 HTTPS 反代地址": "URL HTTPS du proxy inverse de l’adaptateur",
+  "仅跨主机时需要。反代指向上面的本机端口，填写 HTTPS 地址，不含路径。": "Pour les autres hôtes uniquement. Redirigez vers le port local ci-dessus et saisissez l’URL HTTPS sans chemin.",
+  "助手授权": "Autorisations des assistants",
+  "每位助手一份授权，最多 32 份。移除授权并应用后，该密钥立即失效。": "Une autorisation par assistant, 32 au maximum. La clé est invalidée dès que la suppression est appliquée.",
+  "在修改设置中为每位助手添加授权并应用，再选择接入 Hermes，预览后提交审批。": "Dans les paramètres, ajoutez et appliquez une autorisation par assistant. Connectez Hermes, vérifiez l’aperçu et demandez l’approbation.",
+  "跨主机时请先为适配器配置 HTTPS 反向代理，保留 /agent-resources 路径和 Authorization 请求头。": "Entre hôtes, configurez un proxy inverse HTTPS pour l’adaptateur. Conservez /agent-resources et l’en-tête Authorization.",
+  "接入后检查连接，在新会话里搜索已知资源。下载需要完整 Aleph 的逐次确认或自动保存授权。": "Vérifiez la connexion et recherchez un élément connu dans une nouvelle discussion. Pour télécharger, autorisez la confirmation ou l’enregistrement automatique dans Aleph complet.",
+  "一个适配器最多授权 32 位助手": "Un adaptateur accepte jusqu’à 32 autorisations.",
+  "助手授权无效或重复，请重新添加": "Autorisation incorrecte ou en double. Ajoutez-la à nouveau.",
+  "请选择同一主机上正在运行的 Prowlarr 实例": "Sélectionnez une instance Prowlarr active sur cet hôte.",
+  "请检查 Prowlarr 的运行状态和网络归属": "Vérifiez l’état de Prowlarr et le propriétaire du réseau.",
+  "请先移除并应用原有授权，再更换搜索来源或反代地址": "Supprimez les autorisations et appliquez avant de changer la source ou l’URL du proxy.",
+  "更换 Prowlarr 时请重新选择 API 密钥": "Sélectionnez à nouveau la clé API après un changement d’instance Prowlarr.",
+  "实例已存在，请刷新后重试": "Instance déjà présente. Actualisez et réessayez.",
+  "请填写适配器的 HTTPS 地址，不带路径、账号或参数": "Saisissez l’URL HTTPS de l’adaptateur sans chemin, identifiants ni paramètres.",
+  "每次只能在一台主机上部署独立搜索适配器": "Déployez l’adaptateur sur un seul hôte à la fois.",
+  "请先卸载关联的独立搜索适配器或更换搜索来源": "Désinstallez d’abord l’adaptateur associé ou changez sa source.",
+  "独立搜索适配器不保存业务数据，请重新安装并授权": "L’adaptateur ne conserve pas de données applicatives. Réinstallez-le et renouvelez les autorisations.",
+  "请在目标主机重新安装独立搜索适配器并按助手重新授权": "Réinstallez l’adaptateur sur l’hôte cible et renouvelez les autorisations de chaque assistant."
+};
+export default dict;

@@ -1,0 +1,32 @@
+// 独立搜索适配器的安装、操作和校验。
+const dict: Record<string, string> = {
+  "独立搜索适配器": "Eigenständiger Suchadapter",
+  "多个 Hermes 可分别搜索同机 Prowlarr 的站点，无需部署完整 Aleph。": "Mehrere Hermes-Instanzen können die lokalen Prowlarr-Indexer ohne vollständige Aleph-Installation durchsuchen.",
+  "只提供搜索，不提供下载和文件操作。每位助手单独授权，共用站点、搜索历史和查询限额。需要保存到 Lumibox 时请接入完整 Aleph。": "Nur Suche, keine Downloads oder Dateiverwaltung. Jeder Assistent hat eigene Rechte. Indexer, Verlauf und Abfragelimit werden geteilt. Zum Speichern in Lumibox die Vollversion von Aleph verbinden.",
+  "Prowlarr 实例": "Prowlarr-Instanz",
+  "请在 Prowlarr 所在的主机安装，先设置登录密码和站点。": "Richte zuerst Anmeldung und Indexer in Prowlarr ein und installiere den Adapter auf demselben Host.",
+  "Prowlarr API 密钥": "Prowlarr-API-Schlüssel",
+  "在 Prowlarr 的 Settings → General 中复制。密钥只交给只读搜索进程。": "Kopiere ihn in Prowlarr unter Settings → General. Nur der schreibgeschützte Suchprozess erhält ihn.",
+  "本机端口": "Lokaler Port",
+  "仅监听 127.0.0.1。同机 Hermes 使用独立的容器网络。": "Lauscht nur auf 127.0.0.1. Lokale Hermes-Instanzen verwenden eigene Containernetze.",
+  "适配器 HTTPS 反代地址": "HTTPS-Adresse des Reverse-Proxys für den Adapter",
+  "仅跨主机时需要。反代指向上面的本机端口，填写 HTTPS 地址，不含路径。": "Nur für andere Hosts erforderlich. Leite an den lokalen Port oben weiter und gib die HTTPS-Adresse ohne Pfad ein.",
+  "助手授权": "Assistentenrechte",
+  "每位助手一份授权，最多 32 份。移除授权并应用后，该密钥立即失效。": "Eine Freigabe pro Assistent, höchstens 32. Nach Entfernen und Anwenden ist der Schlüssel sofort ungültig.",
+  "在修改设置中为每位助手添加授权并应用，再选择接入 Hermes，预览后提交审批。": "Erteile unter Einstellungen bearbeiten jedem Assistenten eine Freigabe und wende sie an. Wähle Hermes verbinden, prüfe die Vorschau und beantrage die Genehmigung.",
+  "跨主机时请先为适配器配置 HTTPS 反向代理，保留 /agent-resources 路径和 Authorization 请求头。": "Für andere Hosts einen HTTPS-Reverse-Proxy für den Adapter einrichten. /agent-resources und den Authorization-Header beibehalten.",
+  "接入后检查连接，在新会话里搜索已知资源。下载需要完整 Aleph 的逐次确认或自动保存授权。": "Teste die Verbindung und suche in einem neuen Chat nach einem bekannten Eintrag. Downloads benötigen die Aleph-Vollversion mit Bestätigung oder automatischem Speichern.",
+  "一个适配器最多授权 32 位助手": "Höchstens 32 Freigaben pro Adapter.",
+  "助手授权无效或重复，请重新添加": "Ungültige oder doppelte Freigabe. Füge sie erneut hinzu.",
+  "请选择同一主机上正在运行的 Prowlarr 实例": "Wähle eine laufende Prowlarr-Instanz auf diesem Host.",
+  "请检查 Prowlarr 的运行状态和网络归属": "Prüfe den Status von Prowlarr und die Netzwerkzuordnung.",
+  "请先移除并应用原有授权，再更换搜索来源或反代地址": "Entferne zuerst die Freigaben und wende die Änderung an, bevor du Quelle oder Proxy-Adresse änderst.",
+  "更换 Prowlarr 时请重新选择 API 密钥": "Wähle beim Wechsel von Prowlarr den API-Schlüssel erneut aus.",
+  "实例已存在，请刷新后重试": "Instanz bereits vorhanden. Aktualisiere und versuche es erneut.",
+  "请填写适配器的 HTTPS 地址，不带路径、账号或参数": "Gib die HTTPS-Adresse des Adapters ohne Pfad, Anmeldedaten oder Parameter ein.",
+  "每次只能在一台主机上部署独立搜索适配器": "Installiere den Suchadapter jeweils auf einem einzigen Host.",
+  "请先卸载关联的独立搜索适配器或更换搜索来源": "Entferne zuerst den verbundenen Suchadapter oder ändere seine Quelle.",
+  "独立搜索适配器不保存业务数据，请重新安装并授权": "Der Suchadapter speichert keine Anwendungsdaten. Installiere ihn neu und erteile neue Freigaben.",
+  "请在目标主机重新安装独立搜索适配器并按助手重新授权": "Installiere den Adapter auf dem Zielhost neu und erteile jedem Assistenten eine neue Freigabe."
+};
+export default dict;

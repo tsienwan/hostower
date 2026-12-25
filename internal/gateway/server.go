@@ -141,6 +141,8 @@ type Server struct {
 	crewMu sync.Mutex
 	// memoryMu 让改“记忆”和清理旧密钥一次只有一个（见 appmemory.go）。
 	memoryMu sync.Mutex
+	// 仅占用正在提交资源接入或改配操作的主机和实例。提交后由内核请求状态接管。
+	resourceChanges sync.Map // appTarget → struct{}
 	// capsMu 管各个助手能用的模型的记录（见 agentcaps.go）。
 	capsMu sync.Mutex
 }

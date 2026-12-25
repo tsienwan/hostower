@@ -409,6 +409,9 @@ type AppRestore struct {
 
 // Steps 把恢复渲染成按顺序执行的步骤（都在同一台主机上）。
 func (r *AppRestore) Steps() ([]MigrateStep, error) {
+	if r.Rec.App == SearchAdapter {
+		return nil, errors.New("独立搜索适配器不保存业务数据，请重新安装并授权")
+	}
 	inst := r.Rec.Instance
 	if err := checkProwlarrRestore(r.Rec, r.Backup.Record, r.OldCompose); err != nil {
 		return nil, err

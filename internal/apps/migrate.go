@@ -588,6 +588,9 @@ type MigrateStep struct {
 }
 
 func (m *Migration) check() error {
+	if m.Rec.App == SearchAdapter {
+		return errors.New("请在目标主机重新安装独立搜索适配器并按助手重新授权")
+	}
 	if m.Rec.App == "prowlarr" && (m.Rec.Params["aleph"] != "" || m.Rec.Params["remote_aleph"] != "" || m.Rec.Params["search_url"] != "" || len(parseExternals(m.Compose).networks) != 0) {
 		return errors.New("迁移 Prowlarr 前请先解除 Aleph 关联，到目标主机后重新选择")
 	}

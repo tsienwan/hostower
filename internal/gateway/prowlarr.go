@@ -58,9 +58,25 @@ func (s *Server) checkSearchPeers(w http.ResponseWriter, r *http.Request, ha *ho
 	return true
 }
 
-// 移走或卸载 Aleph 前先解除引用，避免新的同名实例继承访问路径。
+func validateAdapterSource(ha hostApps, name string, revokeOnly bool) error {
+	// 仅从适配器移除授权不需要访问索引，索引容器已经删除时也能执行。
+	if revokeOnly {
+		return nil
+	}
+	x := findInstalled(ha, name)
+	if ha.Error != "" || x == nil || !x.Known || x.Type != apps.TypeCompose || x.App != "prowlarr" ||
+		x.MovedTo != "" || len(x.Containers) != 1 || x.Containers[0].Name != name || !running(x) || searchUnready.MatchString(x.Containers[0].Status) {
+		return errors.New("请选择同一主机上正在运行的 Prowlarr 实例")
+	}
+	return nil
+}
+
+// 移走或卸载搜索来源前先解除引用，避免新的同名实例继承访问路径。
 func linkedSearch(ha hostApps, name string) error {
 	for _, x := range ha.Installed {
+		if x.App == apps.SearchAdapter && x.MovedTo == "" && x.Params["prowlarr"] == name {
+			return errors.New("请先卸载关联的独立搜索适配器或更换搜索来源")
+		}
 		if x.App != "prowlarr" || x.MovedTo != "" {
 			continue
 		}

@@ -12,6 +12,9 @@ import { ts, useT } from "../i18n";
 import { afterSubmit } from "../quick";
 import { AIConfigForm, AppIcon, ParamInput, SecretField, fill, paramShown, usedValues } from "./AppShared";
 import { AliasText, hostNamed } from "../HostAlias";
+import { AdapterSettings } from "./AppSearchAdapter";
+import { validAdapterURL } from "./AppResourceKeys";
+import { withVerify } from "../verify";
 
 // ---------- 安装 ----------
 
@@ -23,6 +26,7 @@ export function InstallDialog({ app, initialHost, onClose }: { app: AppItem; ini
   const hosts = useStore((s) => s.hosts);
   const owner = useStore((s) => s.boot?.user?.role === "owner");
   const params = app.params ?? [];
+  const adapter = app.name === "aleph-search";
   const defaults = Object.fromEntries(params.filter((p) => p.type !== "secret").map((p) => [p.name, p.default ?? ""]));
   const [picked, setPicked] = useState<string[]>(() => (initialHost && hosts.some((h) => h.name === initialHost) ? [initialHost] : []));
   const [hostQuery, setHostQuery] = useState("");
@@ -55,6 +59,12 @@ export function InstallDialog({ app, initialHost, onClose }: { app: AppItem; ini
   useEffect(() => { setPreview(null); setError(""); }, [key]);
 
   const changeHosts = (next: string[]) => {
+    if (adapter) {
+      if (busy) return;
+      setCommon({ host: "", instance: app.name, params: defaults, secrets: {} });
+      setPicked(next.slice(-1));
+      return;
+    }
     // 同名实例在不同主机上代表不同的使用人，不能随主机选择复制授权目标。
     if (app.name === "prowlarr") setCommon((v) => ({ ...v, params: { ...v.params, aleph: "", remote_aleph: "", search_url: "" } }));
     setPicked(next);
@@ -73,7 +83,7 @@ export function InstallDialog({ app, initialHost, onClose }: { app: AppItem; ini
   const submit = async () => {
     setBusy(true); setSending(true);
     try {
-      const r = await api.appInstall(body);
+      const r = await (adapter ? withVerify(() => api.appInstall(body)) : api.appInstall(body));
       const reqs = Array.isArray(r.requests) ? r.requests : [];
       if (r.error) toast(ts(r.error), "err");
       // 请求已经建好：关掉安装窗口，免得看起来像没开始、又点一次提交；批准后直接到请求页看安装进度。
@@ -104,11 +114,11 @@ export function InstallDialog({ app, initialHost, onClose }: { app: AppItem; ini
       options={[...(p.optional ? [{ value: "", label: t("不设") }] : []), ...known.map((k) => ({ value: k, label: k }))]} />;
 
   return (
-    <Modal wide="xl" title={t("安装 {app}", { app: ts(app.title) })} onClose={onClose}
+    <Modal wide="xl" title={t("安装 {app}", { app: ts(app.title) })} onClose={() => { if (!adapter || !busy) onClose(); }}
       footer={<>
-        <button className="btn" onClick={onClose}>{t("取消")}</button>
-        <button className="btn" onClick={doPreview} disabled={busy || picked.length === 0}><Eye />{t("预览")}</button>
-        <button className="btn primary" onClick={submit} disabled={busy || !preview?.targets || noDocker} title={noDocker ? t("有主机还没装 Docker") : undefined}>
+        <button className="btn" disabled={adapter && busy} onClick={onClose}>{t("取消")}</button>
+        <button className="btn" onClick={doPreview} disabled={busy || picked.length === 0 || (adapter && (!owner || !common.secrets.key || (!!common.params.public_url && !validAdapterURL(common.params.public_url))))}><Eye />{t("预览")}</button>
+        <button className="btn primary" onClick={submit} disabled={busy || !preview?.targets || noDocker || (adapter && !owner)} title={noDocker ? t("有主机还没装 Docker") : undefined}>
           {sending ? <><RefreshCw className="spin" />{t("正在提交…")}</> : t("提交")}</button>
       </>}>
       <div className="row" style={{ gap: 12, alignItems: "flex-start" }}>
@@ -123,16 +133,16 @@ export function InstallDialog({ app, initialHost, onClose }: { app: AppItem; ini
       )}
 
       <div className="field">
-        <label>{t("安装到哪些主机")}<span className="muted num" style={{ marginLeft: 6 }}>{picked.length > 0 ? t("已选 {n} 台", { n: picked.length }) : ""}</span></label>
+        <label>{adapter ? t("选择主机") : t("安装到哪些主机")}<span className="muted num" style={{ marginLeft: 6 }}>{picked.length > 0 ? t("已选 {n} 台", { n: picked.length }) : ""}</span></label>
         <div className="row" style={{ gap: 6 }}>
           <div className="search grow"><Search /><input className="input" placeholder={t("按主机名或标签筛选")} aria-label={t("按主机名或标签筛选")} value={hostQuery} onChange={(e) => setHostQuery(e.target.value)} /></div>
-          <button className="btn sm" onClick={() => changeHosts([...new Set([...picked, ...shownHosts.map((h) => h.name)])])}>{t("全选")}</button>
-          <button className="btn sm" onClick={() => changeHosts([])} disabled={picked.length === 0}>{t("清空")}</button>
+          {!adapter && <button className="btn sm" onClick={() => changeHosts([...new Set([...picked, ...shownHosts.map((h) => h.name)])])}>{t("全选")}</button>}
+          <button className="btn sm" onClick={() => changeHosts([])} disabled={picked.length === 0 || (adapter && busy)}>{t("清空")}</button>
         </div>
         <div className="app-hosts">
           {shownHosts.map((h) => (
             <label key={h.name} className={"app-host" + (picked.includes(h.name) ? " on" : "")}>
-              <input type="checkbox" checked={picked.includes(h.name)} onChange={() => toggle(h.name)} />
+              <input type={adapter ? "radio" : "checkbox"} name={adapter ? "adapter-host" : undefined} disabled={adapter && busy} checked={picked.includes(h.name)} onChange={() => toggle(h.name)} />
               <span className="grow host-names"><span className="mono ellipsis">{h.name}</span><AliasText alias={h.alias} /></span>
               {!h.status.online && h.status.known && <span className="badge neutral">{t("离线")}</span>}
               {app.type === "compose" && h.tags.includes("docker") && <span className="badge neutral">docker</span>}
@@ -162,7 +172,12 @@ export function InstallDialog({ app, initialHost, onClose }: { app: AppItem; ini
           <div className="dim" style={{ fontSize: 13 }}>{t("用上游自己的安装脚本（固定在这个版本上，核对内容后才运行）装进登录账号的目录：")}<span className="mono">~/{app.script?.home}</span>{t("，命令放在 ")}<span className="mono">~/.local/bin/{app.script?.bins.join(", ")}</span></div>
         </div>
       )}
-      {isCliApp(app.type) ? (app.ai && (
+      {adapter ? <AdapterSettings key={picked[0] ?? ""} host={picked[0] ?? ""} params={params} instance={common.instance} values={common.params}
+        secret={common.secrets.key ?? ""} known={known} onKnown={setKnown} busy={busy} onBusy={setBusy}
+        onInstance={(instance) => setCommon((r) => ({ ...r, instance }))}
+        onValue={(k, v) => setCommon((r) => ({ ...r, params: { ...r.params, [k]: v } }))}
+        onSecret={(v) => setCommon((r) => ({ ...r, secrets: { key: v } }))} />
+        : isCliApp(app.type) ? (app.ai && (
         <>
           <label className="check"><input type="checkbox" checked={withAI} onChange={(e) => setWithAI(e.target.checked)} />{app.ai.vault ? t("装好后直接配置访问令牌，开箱即用") : t("装好后直接配置（API Key、模型供应商），开箱即用")}</label>
           {withAI && <AIConfigForm ai={app.ai} value={ai} onChange={setAI} known={known} onKnown={setKnown} />}

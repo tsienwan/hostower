@@ -101,6 +101,9 @@ func (s *Server) doAppBackup(ctx context.Context, a kernel.Actor, in appBackupBo
 	if err != nil {
 		return nil, err
 	}
+	if inst.App == apps.SearchAdapter && in.Mode != "delete" {
+		return nil, errors.New("独立搜索适配器不保存业务数据，请重新安装并授权")
+	}
 	title := inst.App
 	if app, ok := s.apps.Get(inst.App); ok {
 		title = app.Title

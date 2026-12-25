@@ -53,7 +53,7 @@ const (
 var Categories = []string{"AI 工具", "监控", "数据库", "网络", "存储", "运维"}
 
 // Icons 是清单里能用的图标名（前端有对应的图标）。
-var Icons = []string{"bot", "sparkles", "activity", "database", "network", "box", "shield", "terminal"}
+var Icons = []string{"bot", "sparkles", "activity", "database", "network", "box", "shield", "terminal", "search"}
 
 // App 是一份应用清单。
 type App struct {
@@ -685,6 +685,12 @@ func (a *App) Values(in map[string]string) (map[string]string, error) {
 				v = strings.Join(peers, ",")
 				break
 			}
+			if a.Name == SearchAdapter && p.Name == "grants" {
+				if _, err := SearchGrants(v); err != nil {
+					return nil, err
+				}
+				break
+			}
 			if !p.re.MatchString(v) || !plainValue(v) {
 				return nil, fmt.Errorf("%s：格式不对", p.Title)
 			}
@@ -695,6 +701,9 @@ func (a *App) Values(in map[string]string) (map[string]string, error) {
 		if err := checkSearchTargets(out); err != nil {
 			return nil, err
 		}
+	}
+	if a.Name == SearchAdapter && out["public_url"] != "" && !AlephPublicEndpoint(out["public_url"]) {
+		return nil, errors.New("请填写适配器的 HTTPS 地址，不带路径、账号或参数")
 	}
 	return out, nil
 }
@@ -957,6 +966,9 @@ func (a *App) PlanInstall(instance string, values, secrets map[string]string, ve
 		}
 		in.Compose, in.Version = compose, a.Version
 		rec.Version, rec.Params = a.Version, values
+		if a.Name == SearchAdapter {
+			return planSearchAdapter(in, Record{}, rec, false, nil)
+		}
 		guard, err := prowlarrGuard(rec)
 		if err != nil {
 			return nil, err
@@ -1118,6 +1130,9 @@ func (a *App) planCompose(rec Record, values, secrets map[string]string, pull bo
 		return nil, err
 	}
 	in.Compose = compose
+	if a.Name == SearchAdapter {
+		return planSearchAdapter(in, rec, nrec, pull, removeOld)
+	}
 	guard, err := prowlarrGuard(nrec)
 	if err != nil {
 		return nil, err
@@ -1345,6 +1360,11 @@ func PlanAction(rec Record, pkg, action string) (string, error) {
 		switch action {
 		case ActStart, ActRestart:
 			guard, err := prowlarrGuard(rec)
+			if rec.App == SearchAdapter {
+				guard, err = adapterGuard(rec)
+				// 上次部署可能没有通过探活。只从最后成功的清单重建，避免重新启用失败的授权。
+				action = "up -d --force-recreate --wait --wait-timeout 90"
+			}
 			if err != nil {
 				return "", err
 			}
@@ -1454,7 +1474,7 @@ func ParseListDigests(out string) ([]Installed, map[string]string) {
 			continue
 		}
 		r.Config = nil
-		if r.App == "prowlarr" {
+		if r.App == "prowlarr" || r.App == SearchAdapter {
 			r.searchRevision = searchRevision(line)
 		}
 		list = append(list, Installed{Record: r, Containers: []Container{}})
@@ -1474,7 +1494,7 @@ func ParseListDigests(out string) ([]Installed, map[string]string) {
 		if len(f) > 4 {
 			c.Ports = f[4]
 		}
-		if len(f) > 5 && f[0] == f[1] {
+		if len(f) > 5 && (f[0] == f[1] || list[i-1].App == SearchAdapter && f[1] == f[0]+"-relay") {
 			nets[f[0]] = strings.Split(f[5], ",")
 		}
 		list[i-1].Containers = append(list[i-1].Containers, c)

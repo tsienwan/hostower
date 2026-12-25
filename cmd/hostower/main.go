@@ -33,6 +33,7 @@ import (
 	"github.com/tsienwan/hostower/internal/netcfg"
 	"github.com/tsienwan/hostower/internal/oidc"
 	"github.com/tsienwan/hostower/internal/portal"
+	"github.com/tsienwan/hostower/internal/searchrelay"
 	"github.com/tsienwan/hostower/internal/secrets"
 	"github.com/tsienwan/hostower/internal/selfmon"
 	"github.com/tsienwan/hostower/internal/speedtest"
@@ -66,6 +67,7 @@ const usage = `Hostower —— 自托管的多主机运维灯塔
   hostower restore [--force] <备份文件> 从备份恢复（先停掉面板）；数据目录里已有数据时要加 --force，原来的数据挪到一边、不删
   hostower rollback [快照文件名]        升级数据库之前会自动留快照：不带参数列出它们；带上文件名就把数据库换回那一份（先停掉面板），现在的库挪到一边、不删
   hostower healthcheck                  容器健康检查
+  hostower search-relay [-check]        独立只读搜索中继，或检查中继和同机适配器
   hostower portal [--listen :9091] [--upstream http://authelia:9091] [--config /portal/portal.json]
                                         统一登录（Authelia）的 Hostower 登录界面：界面由它提供，其余请求转给 Authelia
   hostower version                      版本、构建封签和发布公钥指纹
@@ -118,6 +120,8 @@ func main() {
 		err = rollbackCmd(args)
 	case "healthcheck":
 		err = healthcheck()
+	case "search-relay":
+		err = searchrelay.Run(args)
 	case "portal":
 		err = portalCmd(args)
 	case "version":

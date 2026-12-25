@@ -1,0 +1,99 @@
+apiVersion: hostower/v1
+kind: App
+name: aleph-search
+version: 0.14.0-1
+title: 独立搜索适配器
+category: 存储
+icon: search
+summary: 多个 Hermes 可分别搜索同机 Prowlarr 的站点，无需部署完整 Aleph。
+description: 只提供搜索，不提供下载和文件操作。每位助手单独授权，共用站点、搜索历史和查询限额。需要保存到 Lumibox 时请接入完整 Aleph。
+type: compose
+params:
+  - name: prowlarr
+    title: Prowlarr 实例
+    type: string
+    default: prowlarr
+    pattern: "[a-z0-9][a-z0-9-]{0,30}"
+    hint: 请在 Prowlarr 所在的主机安装，先设置登录密码和站点。
+  - name: key
+    title: Prowlarr API 密钥
+    type: secret
+    env: ALEPH_SEARCH_KEY
+    hint: 在 Prowlarr 的 Settings → General 中复制。密钥只交给只读搜索进程。
+  - name: port
+    title: 本机端口
+    type: port
+    default: "8661"
+    hint: 仅监听 127.0.0.1。同机 Hermes 使用独立的容器网络。
+  - name: public_url
+    title: 适配器 HTTPS 反代地址
+    type: string
+    optional: true
+    pattern: "https://[a-z0-9.:-]+"
+    hint: 仅跨主机时需要。反代指向上面的本机端口，填写 HTTPS 地址，不含路径。
+  - name: grants
+    title: 助手授权
+    type: string
+    optional: true
+    pattern: "[a-z0-9,:-]+"
+    hint: 每位助手一份授权，最多 32 份。移除授权并应用后，该密钥立即失效。
+compose: |
+  services:
+    relay:
+      image: {{ .hostower_image }}
+      command: ["search-relay"]
+      user: "65532:65532"
+      restart: unless-stopped
+      read_only: true
+      cap_drop: [ALL]
+      security_opt: ["no-new-privileges:true"]
+      tmpfs: ["/data:size=1m,noexec,nosuid,nodev"]
+      ports: ["127.0.0.1:{{ .port }}:8660"]
+      networks: [source]
+      # 只需解析 Docker 网络内的服务名。索引停机时不向外部 DNS 继续查找同名主机。
+      dns: ["127.0.0.1"]
+      dns_search: ["."]
+      # 只挂载授权摘要目录。更新时在宿主机原子替换文件，不重置上游限额或打断其他连接。
+      volumes: ["./access:/run/search-access:ro"]
+      environment:
+        ALEPH_SEARCH_TOKEN: ${ALEPH_SEARCH_TOKEN:?}
+        SEARCH_GRANTS_FILE: /run/search-access/grants
+      healthcheck:
+        test: ["CMD", "/hostower", "search-relay", "-check"]
+        interval: 10s
+        timeout: 5s
+        start_period: 10s
+        retries: 4
+    search:
+      image: ghcr.io/tsienwan/aleph:0.14.0
+      entrypoint: ["/aleph"]
+      command: ["-search-only", "-addr", "127.0.0.1:8661"]
+      network_mode: "service:relay"
+      depends_on:
+        relay:
+          condition: service_started
+          restart: true
+      restart: unless-stopped
+      read_only: true
+      user: "65534:65534"
+      cap_drop: [ALL]
+      security_opt: ["no-new-privileges:true"]
+      tmpfs: ["/data:size=1m,noexec,nosuid,nodev"]
+      environment:
+        ALEPH_SEARCH_URL: "http://{{ if eq .prowlarr "relay" }}prowlarr{{ else }}{{ .prowlarr }}{{ end }}:9696"
+        ALEPH_SEARCH_KEY: ${ALEPH_SEARCH_KEY:?}
+        ALEPH_SEARCH_TOKEN: ${ALEPH_SEARCH_TOKEN:?}
+      healthcheck:
+        test: ["CMD", "/aleph", "-search-only", "-addr", "127.0.0.1:8661", "-check"]
+        interval: 15s
+        timeout: 5s
+        retries: 4
+  networks:
+    source:
+      external: true
+      name: {{ .prowlarr }}_default
+guide:
+  steps:
+    - 在修改设置中为每位助手添加授权并应用，再选择接入 Hermes，预览后提交审批。
+    - 跨主机时请先为适配器配置 HTTPS 反向代理，保留 /agent-resources 路径和 Authorization 请求头。
+    - 接入后检查连接，在新会话里搜索已知资源。下载需要完整 Aleph 的逐次确认或自动保存授权。

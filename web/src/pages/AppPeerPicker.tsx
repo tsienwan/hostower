@@ -58,6 +58,10 @@ export function PeerPicker({ items, id, label, local, offline = [], loading, act
 export function useAlephPeers(host: string, remote: boolean, enabled: boolean) {
   const hosts = useStore((s) => s.hosts);
   const names = remote ? hosts.map((h) => h.name).filter((h) => h !== host).join(",") : host;
+  return usePeerRows(names, enabled, api.appAlephPeers);
+}
+
+export function usePeerRows(names: string, enabled: boolean, read = api.appsInstalled) {
   const [state, setState] = useState<{ key: string; rows: HostApps[]; loading: boolean }>();
   useEffect(() => {
     if (!enabled || !names) return;
@@ -69,7 +73,7 @@ export function useAlephPeers(host: string, remote: boolean, enabled: boolean) {
       for (let i = 0; active && i < list.length; i += 16) {
         const batch = list.slice(i, i + 16);
         try {
-          results.push(...(await api.appAlephPeers(batch)).hosts);
+          results.push(...(await read(batch)).hosts);
         } catch {
           results.push(...batch.map((h) => ({ host: h, installed: [], error: "offline" })));
         }
@@ -77,7 +81,7 @@ export function useAlephPeers(host: string, remote: boolean, enabled: boolean) {
       }
     })();
     return () => { active = false; };
-  }, [names, enabled]);
+  }, [names, enabled, read]);
   const rows = state?.key === names && enabled ? state.rows : [];
   return { rows, offline: rows.filter((h) => h.error).map((h) => h.host),
     loading: enabled && !!names && (state?.key !== names || state.loading) };

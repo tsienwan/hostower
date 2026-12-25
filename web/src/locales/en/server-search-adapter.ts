@@ -1,0 +1,32 @@
+// 独立搜索适配器的安装、操作和校验。
+const dict: Record<string, string> = {
+  "独立搜索适配器": "Standalone search adapter",
+  "多个 Hermes 可分别搜索同机 Prowlarr 的站点，无需部署完整 Aleph。": "Let several Hermes instances search the local Prowlarr indexers without a full Aleph deployment.",
+  "只提供搜索，不提供下载和文件操作。每位助手单独授权，共用站点、搜索历史和查询限额。需要保存到 Lumibox 时请接入完整 Aleph。": "Search only. Downloads and file operations are disabled. Each assistant has a separate grant. They share indexers, history and query limits. Connect to full Aleph to save to Lumibox.",
+  "Prowlarr 实例": "Prowlarr instance",
+  "请在 Prowlarr 所在的主机安装，先设置登录密码和站点。": "Set up the Prowlarr login and indexers first, then install on the same host.",
+  "Prowlarr API 密钥": "Prowlarr API key",
+  "在 Prowlarr 的 Settings → General 中复制。密钥只交给只读搜索进程。": "Copy it from Settings → General in Prowlarr. Only the read-only search process receives it.",
+  "本机端口": "Local port",
+  "仅监听 127.0.0.1。同机 Hermes 使用独立的容器网络。": "Listens only on 127.0.0.1. Local Hermes instances use dedicated container networks.",
+  "适配器 HTTPS 反代地址": "Adapter HTTPS reverse proxy URL",
+  "仅跨主机时需要。反代指向上面的本机端口，填写 HTTPS 地址，不含路径。": "Only needed across hosts. Forward to the local port above and enter the HTTPS URL without a path.",
+  "助手授权": "Assistant grants",
+  "每位助手一份授权，最多 32 份。移除授权并应用后，该密钥立即失效。": "One grant per assistant, up to 32. Removing a grant and applying changes immediately invalidates its key.",
+  "在修改设置中为每位助手添加授权并应用，再选择接入 Hermes，预览后提交审批。": "In Edit settings, add and apply a grant per assistant. Choose Connect Hermes, preview and submit for approval.",
+  "跨主机时请先为适配器配置 HTTPS 反向代理，保留 /agent-resources 路径和 Authorization 请求头。": "Across hosts, configure an HTTPS reverse proxy for the adapter. Preserve /agent-resources and the Authorization header.",
+  "接入后检查连接，在新会话里搜索已知资源。下载需要完整 Aleph 的逐次确认或自动保存授权。": "Check the connection and search for a known item in a new chat. Downloads require full Aleph with confirmation or automatic saving.",
+  "一个适配器最多授权 32 位助手": "An adapter supports up to 32 grants.",
+  "助手授权无效或重复，请重新添加": "Invalid or duplicate assistant grant. Add it again.",
+  "请选择同一主机上正在运行的 Prowlarr 实例": "Select a running Prowlarr instance on this host.",
+  "请检查 Prowlarr 的运行状态和网络归属": "Check Prowlarr status and network ownership.",
+  "请先移除并应用原有授权，再更换搜索来源或反代地址": "Remove existing grants and apply changes before changing the search source or proxy URL.",
+  "更换 Prowlarr 时请重新选择 API 密钥": "Select the API key again when switching Prowlarr instances.",
+  "实例已存在，请刷新后重试": "Instance already exists. Refresh and try again.",
+  "请填写适配器的 HTTPS 地址，不带路径、账号或参数": "Enter an HTTPS URL for the adapter without a path, credentials or parameters.",
+  "每次只能在一台主机上部署独立搜索适配器": "Deploy the standalone search adapter to one host at a time.",
+  "请先卸载关联的独立搜索适配器或更换搜索来源": "Remove the linked search adapter or change its source first.",
+  "独立搜索适配器不保存业务数据，请重新安装并授权": "The standalone adapter stores no application data. Reinstall it and issue new grants.",
+  "请在目标主机重新安装独立搜索适配器并按助手重新授权": "Install the adapter on the target host and issue a new grant per assistant."
+};
+export default dict;

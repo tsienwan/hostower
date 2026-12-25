@@ -21,6 +21,8 @@ import { AppSiteDialog } from "./NetSite";
 import { AppMCPDialog } from "./AppMCP";
 import { ProwlarrLinks } from "./AppProwlarr";
 import { AppAlephResources } from "./AppAlephResources";
+import { AdapterLinks, AdapterSettings } from "./AppSearchAdapter";
+import { resourcePeers, validAdapterURL } from "./AppResourceKeys";
 import { AppMemoryDialog } from "./AppMemory";
 import { MoreMenu } from "../controls";
 import { askConfirm } from "../dialogs";
@@ -224,7 +226,7 @@ export function Installed({ byName, catalogReady }: { byName: Map<string, AppIte
                             <div style={{ minWidth: 0 }}>
                               <div style={{ fontWeight: 560 }}>{ts(app?.title) || r.app}</div>
                               <div className="muted mono" style={{ fontSize: 12 }}>{r.instance}</div>
-                              {r.backup && <BackupBrief b={r.backup} onOpen={() => setBacking(r.key)} />}
+                              {r.backup && r.app !== "aleph-search" && <BackupBrief b={r.backup} onOpen={() => setBacking(r.key)} />}
                             </div>
                           </div>
                         </td>
@@ -286,18 +288,19 @@ export function Installed({ byName, catalogReady }: { byName: Map<string, AppIte
                               : { icon: <Play />, label: t("启动"), narrow: true, disabled: !fresh, onClick: () => run("start", [r.key]) }),
                             r.type === "compose" && !r.movedTo && { icon: <RotateCw />, label: t("重启"), narrow: true, disabled: !fresh, onClick: () => run("restart", [r.key]) },
                             panelEntry(r) && { icon: <Link2 />, label: t("面板地址"), title: t("面板地址：反向代理、SSH 隧道、改过的端口和路径"), disabled: !fresh, onClick: () => setPaneling(r.key) },
-                            r.known && (r.type === "compose" || app?.ai) && { icon: <Settings2 />, label: keys ?? t("修改设置"), onClick: () => setConfiguring({ host: r.host, instance: r.instance, title: keys }) },
+                            r.known && (r.app !== "aleph-search" || owner) && (r.type === "compose" || app?.ai) && { icon: <Settings2 />, label: keys ?? t("修改设置"), onClick: () => setConfiguring({ host: r.host, instance: r.instance, title: keys }) },
                             r.known && r.type === "compose" && app?.ai && { icon: <Bot />, label: t("配置 API Key 和模型"), onClick: () => setConfiguring({ host: r.host, instance: r.instance, ai: true, title: t("配置 API Key 和模型") }) },
                             r.known && app?.sso && { icon: <ShieldCheck />, label: t("统一登录"), title: t("统一登录：登录要求、Passkey、接入的应用"), onClick: () => setSSO({ host: r.host, instance: r.instance }) },
                             r.memory && !r.movedTo && owner && { icon: <Brain />, label: t("记忆"), title: t("记忆：加人，接上各自的 Hermes，看记了多少"), onClick: () => openMemory(r.key) },
                             r.known && app?.mcp && !r.movedTo && owner && { icon: <Plug />, label: t("连接到 Hostower"), title: t("连接到 Hostower：让它通过 MCP 查看主机、提交请求"), onClick: () => setMcping(r.key) },
                             owner && r.known && r.app === "prowlarr" && !r.movedTo && { icon: <Link2 />, label: t("资源关联"), disabled: !fresh, onClick: () => setSearchSource(r.key) },
+                            owner && r.known && r.app === "aleph-search" && !r.movedTo && { icon: <Search />, label: t("接入 Hermes"), disabled: !fresh, onClick: () => setSearchSource(r.key) },
                             owner && r.known && r.app === "hermes-docker" && !r.movedTo && { icon: <Search />, label: t("接入 Aleph 资源"), disabled: !fresh, onClick: () => setResourceBot(r.key) },
                             r.known && app?.ai?.login && { icon: <KeyRound />, label: t("订阅登录"), onClick: () => nav(loginLink(r.host, r.app, r.instance)) },
                             r.type === "compose" && r.params?.port && !r.guide?.private && { icon: <Globe />, label: t("用域名访问（反向代理）"), onClick: () => setSiting({ host: r.host, port: Number(r.params!.port) }) },
                             r.known && r.type === "compose" && !r.movedTo && hosts.length > 1 && panelEntry(r) && !r.guide?.private && app?.params?.some((p) => p.type === "bind") && { icon: <Globe />, label: t("用另一台主机的域名公开"), onClick: () => setExposing(r.key) },
-                            r.type === "compose" && !r.movedTo && { icon: <DatabaseBackup />, label: t("备份和恢复"), onClick: () => setBacking(r.key) },
-                            r.type === "compose" && !r.movedTo && hosts.length > 1 && { icon: <ArrowRightLeft />, label: t("迁移到另一台主机"), onClick: () => setMigrating(r.key) },
+                            r.type === "compose" && r.app !== "aleph-search" && !r.movedTo && { icon: <DatabaseBackup />, label: t("备份和恢复"), onClick: () => setBacking(r.key) },
+                            r.type === "compose" && r.app !== "aleph-search" && !r.movedTo && hosts.length > 1 && { icon: <ArrowRightLeft />, label: t("迁移到另一台主机"), onClick: () => setMigrating(r.key) },
                             r.type === "compose" && { icon: <Box />, label: t("在容器页查看"), onClick: () => nav(`/containers?host=${encodeURIComponent(r.host)}`) },
                             { icon: <Trash2 />, label: t("卸载"), danger: true, disabled: !fresh, onClick: () => ask("uninstall", [r.key]) },
                           ]} />
@@ -319,13 +322,17 @@ export function Installed({ byName, catalogReady }: { byName: Map<string, AppIte
       {(() => { const m = rows.find((r) => r.key === migrating); return m ? <AppMigrateDialog host={m.host} instance={m.instance} title={ts(byName.get(m.app)?.title) || m.app} memory={m.memory} bind={m.params?.bind} onClose={() => setMigrating(null)} /> : null; })()}
       {(() => { const m = rows.find((r) => r.key === mcping); return m ? <AppMCPDialog host={m.host} instance={m.instance} app={byName.get(m.app)} onClose={() => setMcping(null)} /> : null; })()}
       {(() => {
+        const adapter = rows.find((r) => r.key === searchSource && r.app === "aleph-search" && r.known && !r.movedTo);
+        if (owner && adapter) return <AdapterLinks key={adapter.key} source={adapter} hosts={data ?? []} onClose={() => setSearchSource(null)}
+          onEdit={() => { setSearchSource(null); setConfiguring({ host: adapter.host, instance: adapter.instance }); }} />;
         const m = rows.find((r) => r.key === searchSource && r.app === "prowlarr" && r.known && !r.movedTo);
         return m && owner ? <ProwlarrLinks key={m.key} host={m.host} source={m} hosts={data ?? []}
           onClose={() => setSearchSource(null)} onEdit={() => { setSearchSource(null); setConfiguring({ host: m.host, instance: m.instance }); }} /> : null;
       })()}
       {(() => {
         const m = rows.find((r) => r.key === resourceBot);
-        return m && owner ? <AppAlephResources host={m.host} instance={m.instance} local={rows.filter((r) => r.host === m.host && r.app === "aleph" && !r.movedTo && r.containers.some((c) => c.state === "running")).map((r) => r.instance)} onClose={() => setResourceBot(null)} /> : null;
+        return m && owner ? <AppAlephResources host={m.host} instance={m.instance} adapters={resourcePeers(data ?? [], "aleph-search")}
+          local={rows.filter((r) => r.host === m.host && r.app === "aleph" && !r.movedTo && r.containers.some((c) => c.state === "running")).map((r) => r.instance)} onClose={() => setResourceBot(null)} /> : null;
       })()}
       {siting && <AppSiteDialog host={siting.host} port={siting.port} onClose={() => setSiting(null)} />}
       {guided?.guide && <AppGuideDialog host={guided.host} instance={guided.instance} app={byName.get(guided.app)} guide={guided.guide} onMemory={guided.memory && !guided.movedTo && owner ? () => { setGuiding(null); openMemory(guided.key); } : undefined} onClose={() => setGuiding(null)} />}
@@ -521,6 +528,7 @@ export function AppConfigureDialog({ host, instance, ai: aiMode, title, onClose 
   }, [host, instance, t]);
 
   const isAI = !!app && !!app.ai && (isCliApp(app.type) || !!aiMode);
+  const adapter = app?.name === "aleph-search";
   // 备用模型：只有 Hermes 有，只有所有者能改。只动了它的话，不重写模型设置（订阅登录的 Hermes 没在这里填过供应商）。
   const hermes = isAI && owner && app?.ai?.kind === "hermes", boxed = app?.type === "compose";
   const caps = useCaps(useMemo<ChatPeer[]>(() => (hermes ? [{ host, kind: "hermes", container: boxed ? instance : "" }] : []), [hermes, boxed, host, instance]), true);
@@ -551,11 +559,11 @@ export function AppConfigureDialog({ host, instance, ai: aiMode, title, onClose 
   const pv: Preview | null = preview?.targets ? { level: preview.level!, targets: preview.targets } : null;
 
   return (
-    <Modal wide title={title ?? t("修改 {name} 的设置", { name: instance })} onClose={onClose}
+    <Modal wide title={title ?? t("修改 {name} 的设置", { name: instance })} onClose={() => { if (!adapter || !busy) onClose(); }}
       footer={<>
-        <button className="btn" onClick={onClose}>{t("取消")}</button>
-        <button className="btn" onClick={doPreview} disabled={busy || !app}><Eye />{t("预览")}</button>
-        <button className="btn primary" onClick={submit} disabled={busy || !preview?.targets}>{t("提交")}</button>
+        <button className="btn" disabled={adapter && busy} onClick={onClose}>{t("取消")}</button>
+        <button className="btn" onClick={doPreview} disabled={busy || !app || (adapter && (!owner || (values.prowlarr !== rec?.params?.prowlarr && !secrets.key) || (!!values.public_url && !validAdapterURL(values.public_url))))}><Eye />{t("预览")}</button>
+        <button className="btn primary" onClick={submit} disabled={busy || !preview?.targets || (adapter && !owner)}>{t("提交")}</button>
       </>}>
       {error && <div className="note crit"><TriangleAlert /><span>{ts(error)}</span></div>}
       {loading && <div className="muted">{t("加载中…")}</div>}
@@ -588,7 +596,10 @@ export function AppConfigureDialog({ host, instance, ai: aiMode, title, onClose 
           )}
           {!isAI && rec.version !== app.version && <div className="note"><ArrowUpCircle /><span>{t("目录里的版本较新：保存设置会同时更新到 {v}（先拉取新镜像）。", { v: app.version })}</span></div>}
           {!isAI && plain.length === 0 && <div className="muted">{t("这个应用没有可以修改的参数。")}</div>}
-          <div className="form-grid">
+          {adapter ? <AdapterSettings key={host + "/" + instance} host={host} instance={instance} params={params} values={values} installed={rec}
+            secret={secrets.key ?? ""} known={known} onKnown={setKnown} busy={busy} onBusy={setBusy}
+            onValue={(k, v) => setValues((old) => ({ ...old, [k]: v }))} onSecret={(v) => setSecrets({ key: v })} />
+            : <div className="form-grid">
             {plain.map((p) => (
               <div key={p.name} className="field"><label htmlFor={"cfg-" + p.name}>{ts(p.title)}</label>
                 <ParamInput p={p} id={"cfg-" + p.name} host={host} instance={instance} inner={app.private} value={values[p.name] ?? ""} onChange={(v) => setValues({ ...values, [p.name]: v })} />
@@ -599,7 +610,7 @@ export function AppConfigureDialog({ host, instance, ai: aiMode, title, onClose 
               <SecretField key={p.name} p={p} id={"cfg-s-" + p.name} instance={instance} value={secrets[p.name] ?? ""} onChange={(v) => setSecrets({ ...secrets, [p.name]: v })}
                 known={known} onKnown={setKnown} empty={rec.envs?.includes(p.env ?? "") ? t("保持不变") : p.optional ? t("不设") : undefined} />
             ))}
-          </div>
+          </div>}
           <div className="section-title">{t("判级预览")}</div>
           {!preview && !perr ? <div className="muted" style={{ fontSize: 12.5 }}>{t("点“预览”，看每台主机上实际要执行的命令和风险等级。预览没有任何副作用。")}</div> : <PreviewPanel preview={pv} error={perr} />}
           {!!preview?.notes?.length && <div className="note warn"><TriangleAlert /><span>{preview.notes.map((n, i) => <span key={i}>{i > 0 && <br />}{ts(n)}</span>)}</span></div>}

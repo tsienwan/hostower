@@ -59,7 +59,7 @@ func TestBuiltinLevels(t *testing.T) {
 		if (len(a.Permissions()) > 0) != (lvl == risk.L2) {
 			t.Errorf("%s：目录页展示的权限和判级不一致：%+v", a.Name, a.Permissions())
 		}
-		rec := Record{App: a.Name, Type: a.Type, Instance: a.Name, Bins: a.Bins()}
+		rec := Record{App: a.Name, Type: a.Type, Instance: a.Name, Bins: a.Bins(), Params: values}
 		pkg := ""
 		if a.Npm != nil {
 			pkg = a.Npm.Package
@@ -339,7 +339,7 @@ func TestRenderContainerNames(t *testing.T) {
 // 上手指南：每个内置应用都要有；“读取初始账号”的命令交给真正的判级引擎，必须是只读的 L0。
 func TestGuides(t *testing.T) {
 	// 没有网页的容器应用：数据库和代理，用连接地址，不用访问入口。Hindsight 在“已安装”的“记忆”里管。
-	noPage := map[string]bool{"postgres": true, "mariadb": true, "redis": true, "socks5-proxy": true, "hindsight": true}
+	noPage := map[string]bool{"postgres": true, "mariadb": true, "redis": true, "socks5-proxy": true, "hindsight": true, SearchAdapter: true}
 	c := catalog(t)
 	e := risk.New()
 	for _, a := range c.List() {

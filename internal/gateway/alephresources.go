@@ -17,6 +17,7 @@ const alephResourcesSource = "app-aleph-resources:"
 // 仅保护资源向导生成的专用名称，不影响用户自行命名的其他应用密钥。
 var alephResourceRef = regexp.MustCompile(`^aleph-res-[0-9a-f]{24}-[a-z0-9._-]+$`)
 var alephResourceKey = regexp.MustCompile(`^aleph_res_[a-zA-Z0-9_-]{43}$`)
+var searchUnready = regexp.MustCompile(`(?i)\b(?:unhealthy|health:\s*starting)\b`)
 
 type alephResourcesBody struct {
 	apps.AlephResources
@@ -27,8 +28,109 @@ type alephResourcesBody struct {
 
 // 同一份密钥引用只可发往首次选择的主机、容器、助手和地址。
 func (in alephResourcesBody) secretPrefix() string {
-	sum := sha256.Sum256([]byte(strings.Join([]string{in.Host, in.Instance, in.Profile, in.Local, in.Endpoint}, "\n")))
+	fields := []string{in.Host, in.Instance, in.Profile, in.Local, in.Endpoint}
+	if in.Adapter != "" || in.AdapterHost != "" {
+		// 即使两个适配器共用同一个 HTTPS 入口，也不能互用授权或改为手填地址绕过校验。
+		fields = append([]string{apps.SearchAdapter, in.AdapterHost, in.Adapter}, fields...)
+	}
+	sum := sha256.Sum256([]byte(strings.Join(fields, "\n")))
 	return fmt.Sprintf("aleph-res-%x-", sum[:12])
+}
+
+// 适配器有两个固定容器，两个都属于该应用、都在运行才能接入。列表中的网络只供展示。
+func (in alephResourcesBody) adapterGrant(source hostApps) string {
+	if source.Error != "" || source.Host != in.AdapterHost || in.Op != "connect" || in.Mode != "search" {
+		return ""
+	}
+	a := findInstalled(source, in.Adapter)
+	if a == nil || a.Type != apps.TypeCompose || a.App != apps.SearchAdapter || a.MovedTo != "" || len(a.Containers) != 2 || !running(a) {
+		return ""
+	}
+	relay, search := false, false
+	for _, c := range a.Containers {
+		if searchUnready.MatchString(c.Status) {
+			return ""
+		}
+		relay = relay || c.Name == in.Adapter+"-relay"
+		search = search || c.Name == in.Adapter+"-search"
+	}
+	if !relay || !search {
+		return ""
+	}
+	if in.AdapterHost == in.Host {
+		if in.Local != in.Adapter || in.Endpoint != "" {
+			return ""
+		}
+	} else if in.Local != "" || in.Endpoint != a.Params["public_url"]+"/agent-resources" || !apps.AlephPublicEndpoint(a.Params["public_url"]) {
+		return ""
+	}
+	suffix, ok := strings.CutPrefix(in.Secret, in.secretPrefix())
+	if !ok || len(suffix) != 16 {
+		return ""
+	}
+	grants, err := apps.SearchGrants(a.Params["grants"])
+	if err != nil {
+		return ""
+	}
+	match := ""
+	for _, digest := range grants {
+		if strings.HasPrefix(digest, suffix) {
+			if match != "" {
+				return ""
+			}
+			match = digest
+		}
+	}
+	return match
+}
+
+// 跨主机接入命令只在 Hermes 所在的主机执行，因此还需在请求来源中标出适配器。
+func adapterMark(t appTarget) string { return "|aleph-search:" + t.Host + "/" + t.Instance + "|" }
+
+// 只占用本次操作涉及的实例，避免检查完待审批列表到实际提交之间另一侧也提交。
+// 接入时第一个目标为 Hermes。不同 Hermes 共用同一来源时，允许各自独立等待审批。
+func (s *Server) reserveResources(w http.ResponseWriter, targets []appTarget, pairing bool) func() {
+	if len(targets) == 0 {
+		return func() {}
+	}
+	held := map[appTarget]bool{}
+	release := func() {
+		for t := range held {
+			s.resourceChanges.Delete(t)
+		}
+	}
+	busy := func() func() {
+		release()
+		writeErr(w, 409, "上一个操作还没做完，等它做完再试")
+		return nil
+	}
+	for _, t := range targets {
+		if held[t] {
+			continue
+		}
+		if _, taken := s.resourceChanges.LoadOrStore(t, struct{}{}); taken {
+			return busy()
+		}
+		held[t] = true
+	}
+	for _, q := range s.Kernel.List(0) {
+		if !memoryPending(q) {
+			continue
+		}
+		link := strings.HasPrefix(q.Snippet, alephResourcesSource)
+		if !pairing && !link {
+			continue
+		}
+		for t := range held {
+			if pairing && link && t != targets[0] {
+				continue
+			}
+			if touchesApp(q, t.Host, t.Instance) || link && strings.Contains(q.Snippet, adapterMark(t)) {
+				return busy()
+			}
+		}
+	}
+	return release
 }
 
 // 只配置 Hermes 使用者交来的受限授权。绝不代替 Aleph 开权限、生成或撤销密钥。
@@ -40,11 +142,6 @@ func (s *Server) appAlephResources(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) {
 		return
 	}
-	cmd, err := in.Command()
-	if err != nil {
-		writeErr(w, 400, err.Error())
-		return
-	}
 	if !in.Preview && !s.requireVerified(w, r) {
 		return
 	}
@@ -52,11 +149,9 @@ func (s *Server) appAlephResources(w http.ResponseWriter, r *http.Request) {
 		fail(w, kernel.ErrNotFound)
 		return
 	}
-	s.memoryMu.Lock()
-	defer s.memoryMu.Unlock()
 	ha := s.installedRecords(r.Context(), actor(sessionOf(r)), []string{in.Host})[0]
 	x := findInstalled(ha, in.Instance)
-	if ha.Error != "" || x == nil || !isHermes(x) || !running(x) {
+	if ha.Error != "" || x == nil || x.Type != apps.TypeCompose || !isHermes(x) || !running(x) {
 		writeErr(w, 400, "请选择正在运行的容器版 Hermes")
 		return
 	}
@@ -67,22 +162,31 @@ func (s *Server) appAlephResources(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if in.Local != "" {
+	if in.Adapter != "" && in.AdapterHost != "" {
+		source := ha
+		if in.AdapterHost != in.Host {
+			if _, ok := s.Kernel.Inventory().Host(in.AdapterHost); !ok {
+				fail(w, kernel.ErrNotFound)
+				return
+			}
+			source = s.installedRecords(r.Context(), actor(sessionOf(r)), []string{in.AdapterHost})[0]
+		}
+		in.GrantSHA256 = in.adapterGrant(source)
+		if in.GrantSHA256 == "" {
+			writeErr(w, 400, "请选择运行中的搜索适配器，并核对地址和只读授权")
+			return
+		}
+	} else if in.Local != "" {
 		a := findInstalled(ha, in.Local)
 		if a == nil || a.App != "aleph" || a.MovedTo != "" || !running(a) {
 			writeErr(w, 400, "请选择同一主机上正在运行的 Aleph")
 			return
 		}
 	}
-	for _, q := range s.Kernel.List(0) {
-		// 不同 Hermes 配对只共用 Aleph 服务，不共用配置、网络或重载操作。
-		// 同一 Hermes 仍串行，涉及同机 Aleph 的其他运行中操作仍互斥。
-		pairing := strings.HasPrefix(q.Snippet, alephResourcesSource)
-		if memoryPending(q) && (pairing || strings.HasPrefix(q.Snippet, memorySource) || q.State == kernel.StateRunning) &&
-			(touchesApp(q, in.Host, in.Instance) || !pairing && in.Local != "" && touchesApp(q, in.Host, in.Local)) {
-			writeErr(w, 409, "上一个操作还没做完，等它做完再试")
-			return
-		}
+	cmd, err := in.Command()
+	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
 	}
 	pt := plannedTarget{host: in.Host, command: cmd, timeout: 10 * time.Minute}
 	if in.Op == "connect" {
@@ -124,5 +228,31 @@ func (s *Server) appAlephResources(w http.ResponseWriter, r *http.Request) {
 			return "接入 Aleph 资源 " + name + " (" + in.Mode + ")"
 		}
 	}
-	s.submitPlan(w, r, []plannedTarget{pt}, in.Preview, kernel.Strategy{}, intent, alephResourcesSource+in.Instance+"@"+x.Version)
+	source := alephResourcesSource + in.Instance + "@" + x.Version
+	targets := []appTarget{{Host: in.Host, Instance: in.Instance}}
+	if in.Adapter != "" {
+		t := appTarget{Host: in.AdapterHost, Instance: in.Adapter}
+		targets = append(targets, t)
+		source += adapterMark(t)
+	} else if in.Local != "" {
+		targets = append(targets, appTarget{Host: in.Host, Instance: in.Local})
+	} else if in.Op != "connect" {
+		// 断开与恢复沿用旧协议，不传来源。仅用观测到的同机专网避免重建时碰撞。
+		for _, peer := range x.SearchPeers {
+			if a := findInstalled(ha, peer); a != nil && a.App == apps.SearchAdapter {
+				t := appTarget{Host: in.Host, Instance: peer}
+				targets = append(targets, t)
+				source += adapterMark(t)
+			}
+		}
+	}
+	// 保留与记忆操作间的提交互斥，不在锁内查询远程主机。
+	s.memoryMu.Lock()
+	defer s.memoryMu.Unlock()
+	release := s.reserveResources(w, targets, true)
+	if release == nil {
+		return
+	}
+	defer release()
+	s.submitPlan(w, r, []plannedTarget{pt}, in.Preview, kernel.Strategy{}, intent, source)
 }

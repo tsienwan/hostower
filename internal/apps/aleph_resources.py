@@ -1,5 +1,5 @@
 # 在容器内由 hermes 用户运行。只有输入流、私有环境文件和短期回滚记录接触密钥。
-import io, json, os, re, socket, subprocess, sys, tempfile, time
+import hashlib, io, json, os, re, socket, subprocess, sys, tempfile, time
 import urllib.parse, urllib.request
 from pathlib import Path
 from ruamel.yaml import YAML
@@ -97,7 +97,7 @@ def separate_grant(base, home, target):
                 (target["grant"] == "legacy" and authority(item["url"]) != authority(target["url"])),
                 "这份授权已给其他助手使用，请单独授权")
 
-def apply_change(home, op, mode, url):
+def apply_change(home, op, mode, url, expected=""):
     config, env = home/"config.yaml", home/".env"
     mark, pending = home/".hostower-aleph.json", home/".hostower-aleph-pending.json"
     def persist(path, obj):
@@ -201,7 +201,14 @@ def apply_change(home, op, mode, url):
                 "同名的工具或变量已存在，未改动")
         require(not current or current["url"] == url, "更换地址前请先断开原连接")
         key = sys.stdin.readline().strip()
+        if expected:
+            # 密钥可能在审批期间被替换。先核对授权编号，再向适配器发起第一次请求。
+            digest = hashlib.sha256(key.encode()).hexdigest()
+            grant = hashlib.sha256(("hostower/search-relay/grant/" + digest).encode()).hexdigest()[:16]
+            require(mode == "search" and grant == expected, "请选择与搜索适配器匹配的只读授权")
         target = inspect_grant(url, key, mode)
+        if expected:
+            require(target["grant"] == expected, "请选择与搜索适配器匹配的只读授权")
         separate_grant(Path("/opt/data"), home, target)
     else:
         require(current is not None, "这个助手没有托管的 Aleph 连接")
@@ -230,7 +237,8 @@ def wait_profile(home, timeout):
 
 def main():
     global profile
-    op, profile, mode, url = sys.argv[1:]
+    op, profile, mode, url = sys.argv[1:5]
+    expected = sys.argv[5] if len(sys.argv) > 5 else ""
     base = Path("/opt/data")
     home = base/"profiles"/profile if profile else base
     require(home.is_dir() and home.resolve() == home, "这个 Hermes 里没有该助手")
@@ -250,7 +258,7 @@ def main():
         wait_profile(home, 8 if op == "check" else 120)
         if op == "ready":
             return
-    apply_change(home, op, mode, url)
+    apply_change(home, op, mode, url, expected)
 
 if __name__ == "__main__":
     try:

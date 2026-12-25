@@ -94,6 +94,7 @@ export function AppsPage() {
 
 function Catalog({ apps, err, categories, onInstall }: { apps: AppItem[] | null; err: string; categories: string[]; onInstall: (a: AppItem) => void }) {
   const t = useT();
+  const owner = useStore((s) => s.boot?.user?.role === "owner");
   const [cat, setCat] = useState("");
   const [query, setQuery] = useState("");
   const shown = (apps ?? []).filter((a) => (!cat || a.category === cat) &&
@@ -136,7 +137,7 @@ function Catalog({ apps, err, categories, onInstall }: { apps: AppItem[] | null;
                   <span className="muted mono" style={{ fontSize: 12 }}>{a.npm ? a.npm.package : ""} {a.npm?.version ?? a.version}</span>
                   <span className="grow" />
                   {a.homepage && <a className="btn ghost icon sm" href={a.homepage} target="_blank" rel="noopener noreferrer" title={t("官方文档")} aria-label={t("官方文档")}><ExternalLink /></a>}
-                  <button className="btn primary sm" onClick={() => onInstall(a)}><Download />{t("安装")}</button>
+                  <button className="btn primary sm" disabled={a.name === "aleph-search" && !owner} title={a.name === "aleph-search" && !owner ? t("只有所有者可以执行这个操作") : undefined} onClick={() => onInstall(a)}><Download />{t("安装")}</button>
                 </div>
               </div>
             ))}

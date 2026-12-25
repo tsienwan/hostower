@@ -199,7 +199,7 @@ func (s *Server) planMigrate(ctx context.Context, a kernel.Actor, in appMigrateB
 	if err != nil {
 		return nil, nil, err
 	}
-	if inst.App == "aleph" {
+	if inst.App == "aleph" || inst.App == "prowlarr" {
 		ha := s.installedRecords(ctx, a, []string{in.From})[0]
 		if ha.Error != "" {
 			return nil, nil, errors.New(ha.Error)

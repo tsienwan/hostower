@@ -307,6 +307,15 @@ func (s *Server) appInstall(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "请选择 1 到 "+strconv.Itoa(maxAppTargets)+" 台主机")
 		return
 	}
+	if a.Name == apps.SearchAdapter {
+		if !ownerOnly(w, r) || !in.Preview && !s.requireVerified(w, r) {
+			return
+		}
+		if len(in.Targets) != 1 {
+			writeErr(w, 400, "每次只能在一台主机上部署独立搜索适配器")
+			return
+		}
+	}
 	var plan []plannedTarget
 	seen := map[string]bool{}
 	version := ""
@@ -327,6 +336,13 @@ func (s *Server) appInstall(w http.ResponseWriter, r *http.Request) {
 		}
 		if a.Name == "prowlarr" && !s.checkSearchPeers(w, r, nil, t.Host, inst, nil, values) {
 			return
+		}
+		if a.Name == apps.SearchAdapter {
+			ha := s.installedRecords(r.Context(), actor(sessionOf(r)), []string{t.Host})[0]
+			if err := validateAdapterSource(ha, values["prowlarr"], false); err != nil {
+				writeErr(w, 400, err.Error())
+				return
+			}
 		}
 		p, err := a.PlanInstall(inst, values, t.Secrets, t.Version)
 		if err != nil {
@@ -555,7 +571,7 @@ func (s *Server) planAppAction(ctx context.Context, a kernel.Actor, in appAction
 			if rec == nil {
 				return nil, fmt.Errorf("%s 上没有实例 %s", ha.Host, inst)
 			}
-			if _, removing := dropBackupNames[action]; removing && rec.App == "aleph" {
+			if _, removing := dropBackupNames[action]; removing && (rec.App == "aleph" || rec.App == "prowlarr") {
 				if err := linkedSearch(ha, inst); err != nil {
 					return nil, err
 				}
@@ -701,6 +717,17 @@ func (s *Server) appAction(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, err.Error())
 		return
 	}
+	var targets []appTarget
+	for _, it := range p.items {
+		if it.rec.App == apps.SearchAdapter || it.rec.App == "hermes-docker" {
+			targets = append(targets, appTarget{Host: it.host, Instance: it.instance})
+		}
+	}
+	release := s.reserveResources(w, targets, false)
+	if release == nil {
+		return
+	}
+	defer release()
 	if in.Backup && in.Action == actUpdate {
 		s.updateWithBackup(w, r, p, in.BackupKeep, in.Preview, in.Strategy)
 		return
@@ -834,7 +861,10 @@ func (s *Server) appConfigure(w http.ResponseWriter, r *http.Request) {
 	}
 	var notes []string
 	if !model && in.Fallback == nil {
-		if a.Name == "prowlarr" {
+		if a.Name == apps.SearchAdapter && (!ownerOnly(w, r) || !in.Preview && !s.requireVerified(w, r)) {
+			return
+		}
+		if a.Name == "prowlarr" || a.Name == apps.SearchAdapter {
 			merged := map[string]string{}
 			for k, v := range rec.Params {
 				merged[k] = v
@@ -847,7 +877,13 @@ func (s *Server) appConfigure(w http.ResponseWriter, r *http.Request) {
 				writeErr(w, 400, err.Error())
 				return
 			}
-			if !s.checkSearchPeers(w, r, &ha, in.Host, rec.Instance, rec.Params, values) {
+			if a.Name == apps.SearchAdapter {
+				onlyRevoke := apps.OnlyRevokesSearch(rec.Params, values, in.Secrets["key"] != "")
+				if err := validateAdapterSource(ha, values["prowlarr"], onlyRevoke); err != nil {
+					writeErr(w, 400, err.Error())
+					return
+				}
+			} else if !s.checkSearchPeers(w, r, &ha, in.Host, rec.Instance, rec.Params, values) {
 				return
 			}
 		}
@@ -890,6 +926,13 @@ func (s *Server) appConfigure(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	intent := func(int) string { return "修改应用实例 " + in.Instance + " 的设置" + more }
+	if a.Name == apps.SearchAdapter || a.Name == "hermes-docker" {
+		release := s.reserveResources(w, []appTarget{{Host: in.Host, Instance: in.Instance}}, false)
+		if release == nil {
+			return
+		}
+		defer release()
+	}
 	s.submitPlanNotes(w, r, []plannedTarget{pt}, in.Preview, kernel.Strategy{}, intent, "app-config:"+a.Name+"@"+a.Version, notes)
 }
 

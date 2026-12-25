@@ -1,0 +1,45 @@
+/* 适配器的授权与助手配对 */
+.search-adapter, .adapter-grants, .adapter-add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.search-adapter .field { margin: 0; min-width: 0; }
+.search-adapter .form-grid > .field:has(#adapter-key),
+.search-adapter .form-grid:not(:has(#app-inst)) > .field:has(#adapter-public_url) { grid-column: 1 / -1; }
+.adapter-grants {
+  gap: 10px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.adapter-grants p, .adapter-grants small, .search-adapter .prow-entry small, .ares .prow-entry small {
+  display: block;
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--text-2);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.adapter-grants strong { font-size: 14px; font-weight: 600; }
+.adapter-heading, .adapter-row, .adapter-actions, .adapter-tags { display: flex; align-items: center; gap: 8px; }
+.adapter-heading, .adapter-tags, .adapter-actions { flex-wrap: wrap; }
+.adapter-heading > svg { color: var(--accent); width: 17px; height: 17px; flex: none; }
+.adapter-heading .num { font-size: 12px; }
+.adapter-heading .btn { margin-inline-start: auto; }
+.adapter-list { max-height: min(32dvh, 270px); overflow-y: auto; }
+.adapter-row { padding: 9px 0; }
+.adapter-row + .adapter-row { border-top: 1px solid var(--border); }
+.adapter-row > div { min-width: 0; flex: 1; }
+.adapter-row b { font-size: 13px; font-weight: 550; }
+.adapter-row small { margin-top: 3px; }
+.adapter-add { padding: 14px; border-radius: 12px; background: var(--hover); gap: 10px; }
+.adapter-actions { justify-content: flex-end; }
+.adapter-tags .badge { white-space: normal; max-width: 100%; overflow-wrap: anywhere; }
+@media (max-width: 620px) {
+  .adapter-add { padding: 10px; }
+  .adapter-heading { gap: 6px; }
+  .search-adapter .form-grid { grid-template-columns: minmax(0, 1fr); }
+}

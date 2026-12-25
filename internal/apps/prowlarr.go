@@ -134,11 +134,11 @@ func checkProwlarrRestore(rec Record, saved *Record, compose string) error {
 func indexSearchPeers(list []Installed, nets map[string][]string) {
 	peers := map[string]string{}
 	for _, x := range list {
-		if x.App != "aleph" || x.Type != TypeCompose || x.MovedTo != "" {
+		if (x.App != "aleph" && x.App != SearchAdapter) || x.Type != TypeCompose || x.MovedTo != "" {
 			continue
 		}
 		for _, net := range nets[x.Instance] {
-			if net == x.Instance+"_default" || (strings.HasPrefix(net, "hw-ar-") && len(net) == 26) {
+			if (x.App == "aleph" && net == x.Instance+"_default") || (strings.HasPrefix(net, "hw-ar-") && len(net) == 26) {
 				if _, ok := peers[net]; ok {
 					peers[net] = ""
 				} else {
