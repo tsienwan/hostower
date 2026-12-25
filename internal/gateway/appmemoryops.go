@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/tsienwan/hostower/internal/apps"
@@ -61,7 +62,8 @@ type memoryPlan struct {
 	next    *apps.Memory
 	rev     string
 	steps   []kernel.PlanStep
-	fresh   []memoryFresh // 这次要生成的密钥
+	known   map[string]bool // 已有的密钥引用，网关不读取密钥本体
+	fresh   []memoryFresh   // 这次要生成的密钥
 	bindTo  string
 	relink  int
 	intent  string
@@ -167,6 +169,14 @@ func (s *Server) planMemory(ctx context.Context, a kernel.Actor, in appMemoryBod
 		return nil, errors.New("上一个操作还没做完，等它做完再试")
 	}
 	p := &memoryPlan{memoryState: ms, s: s, ctx: ctx, a: a, preview: in.Preview, next: ms.list.Clone(), rev: ms.list.Rev}
+	metas, err := s.Secrets.List()
+	if err != nil {
+		return nil, errors.New("凭据存储不可用")
+	}
+	p.known = make(map[string]bool, len(metas))
+	for _, m := range metas {
+		p.known[m.Name] = true
+	}
 	if p.next.Rev == "" {
 		p.next.Rev, p.next.Keys = randomHex(4), randomHex(4)
 	}
@@ -238,8 +248,7 @@ func (p *memoryPlan) has(ref string) bool {
 	if ref == memoryNewRef || slices.ContainsFunc(p.fresh, func(f memoryFresh) bool { return f.ref == ref }) {
 		return true
 	}
-	_, err := p.s.Secrets.Get(ref)
-	return err == nil
+	return p.known[ref]
 }
 
 func (p *memoryPlan) step(title, host, cmd, undo string, timeout time.Duration, in *kernel.Input) {
@@ -286,6 +295,12 @@ func hermesTitle(host, inst string) string { return inst + " · " + host }
 
 // reachable 确认一个 Hermes 现在能动：主机连得上、它在运行。
 func (p *memoryPlan) reachable(l apps.MemoryLink) error {
+	// 另一份名单可能也在等批准接这个 Hermes，读名单时还看不到这次关联。
+	for _, req := range p.s.Kernel.List(0) {
+		if memoryPending(req) && strings.HasPrefix(req.Snippet, memorySource) && touchesApp(req, l.Host, l.Instance) {
+			return errors.New("上一个操作还没做完，等它做完再试")
+		}
+	}
 	name := hermesTitle(l.Host, l.Instance)
 	switch p.linkState(l) {
 	case linkOffline:

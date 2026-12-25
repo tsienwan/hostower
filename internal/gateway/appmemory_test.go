@@ -245,3 +245,42 @@ func TestMemoryPeople(t *testing.T) {
 		t.Fatalf("移除了的人清空以后应从名单里去掉：%+v", v.People)
 	}
 }
+
+// 审计暂时不可写时，清理流程不能先删掉密钥。
+func TestMemoryCleanupNeedsAudit(t *testing.T) {
+	s := memorySetup(t, "mem")
+	memoryDo(t, s, mbody("add", "name", "甲"), kernel.StateDone)
+	ref := memoryKeys(t, s)[0]
+	if _, err := s.DB.Exec("CREATE TRIGGER no_audit BEFORE INSERT ON audit BEGIN SELECT RAISE(ABORT, 'test'); END"); err != nil {
+		t.Fatal(err)
+	}
+	r := httptest.NewRequest("POST", "/api/v1/apps/memory", nil)
+	s.dropMemoryKey(r, ref, "web-1", "mem", "unused")
+	if !slices.Contains(memoryKeys(t, s), ref) {
+		t.Fatal("写审计失败时不应删除密钥")
+	}
+}
+
+// 两个 Hindsight 同时接同一台 Hermes 时，后来的要等第一份审批结束再查名单。
+func TestMemoryPendingLink(t *testing.T) {
+	s := memorySetup(t, "mem")
+	installAs(t, s, "web-1", "hindsight", "mem-alt")
+	memoryDo(t, s, mbody("add", "name", "甲"), kernel.StateDone)
+	memoryDo(t, s, mbody("add", "instance", "mem-alt", "name", "乙"), kernel.StateDone)
+	first := memoryGet(t, s, "mem", "").People[0].ID
+	second := memoryGet(t, s, "mem-alt", "").People[0].ID
+	link := hermesAt("web-1", "hermes-a")
+	w := memoryPost(s, memorySession("owner", true), mbody("connect", "person", first, "link", link, "size", 600))
+	var out struct{ Request *kernel.Request }
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &out) != nil || out.Request == nil || out.Request.State != kernel.StatePending {
+		t.Fatal("第一次接入应等批准")
+	}
+	b := mbody("connect", "instance", "mem-alt", "person", second, "link", link, "size", 600)
+	if w := memoryPost(s, memorySession("owner", true), b); w.Code != 400 || !strings.Contains(w.Body.String(), "还没做完") {
+		t.Fatalf("等待审批时不能重复接入同一个 Hermes，状态码 %d", w.Code)
+	}
+	if _, err := s.Kernel.Deny(context.Background(), out.Request.ID, testOwner, "测试"); err != nil {
+		t.Fatal(err)
+	}
+	memoryDo(t, s, b, kernel.StateDone)
+}

@@ -28,6 +28,8 @@ const maxAppTargets = 50
 type appView struct {
 	*apps.App
 	Permissions []risk.Finding `json:"permissions"`
+	// Private 表示不适合对公网开放（清单的 guide.private）：表单里的监听地址不给 0.0.0.0。
+	Private bool `json:"private,omitempty"`
 }
 
 func (s *Server) appCatalog(w http.ResponseWriter, r *http.Request) {
@@ -37,7 +39,7 @@ func (s *Server) appCatalog(w http.ResponseWriter, r *http.Request) {
 		if p == nil {
 			p = []risk.Finding{}
 		}
-		list = append(list, appView{App: a, Permissions: p})
+		list = append(list, appView{App: a, Permissions: p, Private: a.Guide != nil && a.Guide.Private})
 	}
 	writeJSON(w, 200, map[string]any{"apps": list, "categories": apps.Categories})
 }
@@ -56,6 +58,8 @@ type installedView struct {
 	Update string `json:"update,omitempty"`
 	// Known 表示目录里有这个应用（没有的不能更新，只能启停和卸载）。
 	Known bool `json:"known"`
+	// Memory 表示它是长期记忆服务：菜单里有“记忆”，停止、卸载、恢复备份前多说明一句。
+	Memory bool `json:"memory,omitempty"`
 	// Blocked 是有新版本、但不能原地升级过去（数据格式不兼容）时的那个版本；这时 Update 为空。
 	Blocked string `json:"blocked,omitempty"`
 	// Rebuilt 表示版本没变、但镜像标签在仓库里指向了新的构建（比如 :2 从 2.5.10 换成了 2.5.11）：更新就是重新拉取。
@@ -143,7 +147,7 @@ func (s *Server) installedOnOpts(ctx context.Context, a kernel.Actor, hosts []st
 					}
 				}
 				if app, ok := s.apps.Get(x.App); ok && app.Type == x.Type {
-					v.Known = true
+					v.Known, v.Memory = true, app.Memory
 					// 主机上记的参数不合法时渲染不出来：不显示指南，别的照常。
 					v.Guide, _ = app.GuideFor(x.Record)
 					if v.Guide != nil && hasPanel(v.Guide) {

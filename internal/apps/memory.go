@@ -103,7 +103,9 @@ func ParseMemory(rec Record) (*Memory, error) {
 		return nil, errMemoryList
 	}
 	m.Keys, m.Rev = rec.Config["keys"], rec.Config["rev"]
-	if m.check() != nil {
+	if m.check() != nil || slices.ContainsFunc(m.People, func(p MemoryPerson) bool {
+		return p.Key == MemorySecretPrefix+"new" || p.Next == MemorySecretPrefix+"new"
+	}) {
 		return nil, errMemoryList
 	}
 	return m, nil
@@ -115,12 +117,26 @@ func (m *Memory) check() error {
 		return bad
 	}
 	ids := map[string]bool{}
+	names := map[string]bool{}
 	for _, p := range m.People {
-		keyed := memoryRefRe.MatchString(p.Key) && (p.Next == "" || memoryRefRe.MatchString(p.Next))
-		if !memoryIDRe.MatchString(p.ID) || ids[p.ID] || p.Name == "" || p.Gone && (p.Key != "" || p.Next != "") || !p.Gone && !keyed {
+		// 被移除的人仍保有记忆，不能把他的编号分给别人。密钥引用必须属于本人。
+		_, exists := ids[p.ID]
+		name, err := MemoryName(p.Name)
+		if !memoryIDRe.MatchString(p.ID) || exists || err != nil || name != p.Name || names[p.Name] {
 			return bad
 		}
-		ids[p.ID] = !p.Gone
+		valid := func(ref string) bool {
+			// 预览时还没有真正的引用，读回主机名单时另行拒绝占位符。
+			return ref == MemorySecretPrefix+"new" || memoryRefRe.MatchString(ref) && strings.HasPrefix(ref, MemorySecretPrefix+p.ID+"-")
+		}
+		if p.Gone {
+			if p.Key != "" || p.Next != "" {
+				return bad
+			}
+		} else if !valid(p.Key) || p.Next != "" && (!valid(p.Next) || p.Next == p.Key) {
+			return bad
+		}
+		ids[p.ID], names[p.Name] = !p.Gone, true
 	}
 	seen := map[string]bool{}
 	for _, l := range m.Links {
@@ -341,7 +357,7 @@ func MemoryConnect(hermes, person, url string, size int) (string, error) {
 		return "", errors.New("要接的 Hermes 不合法")
 	}
 	return memoryHead(hermes) + memoryUp(hermes) + memoryPy(hermes, "on "+person+" "+url+" "+strconv.Itoa(size), true) + " || exit 1; " + memoryRestart(hermes) +
-		memoryPy(hermes, "test "+person, false) + " || exit 1; echo 'hostower: 接上了，能连到 Hindsight'", nil
+		memoryPy(hermes, "test "+person+" "+url, false) + " || exit 1; echo 'hostower: 接上了，能连到 Hindsight'", nil
 }
 
 // MemoryDisconnect 断开一个 Hermes；person 写成 MemoryAnyone 表示不管接着谁。没接着时不重启，也不算失败。

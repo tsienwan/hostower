@@ -529,8 +529,11 @@ func memoryRefs(r *kernel.Request) []string {
 }
 
 func (s *Server) dropMemoryKey(r *http.Request, ref, host, inst, why string) {
-	if s.Secrets.Delete(ref) != nil {
+	// 先记审计，再清理。写不进去时保留旧密钥，下次检查再试。
+	if err := s.auditErr(r, audit.Entry{Type: "memory.key.dropped", Message: "准备删除不再用的记忆密钥 " + ref, Detail: map[string]any{"ref": ref, "host": host, "instance": inst, "reason": why}}); err != nil {
 		return
 	}
-	s.audit(r, audit.Entry{Type: "memory.key.dropped", Message: "删除不再用的记忆密钥 " + ref, Detail: map[string]any{"ref": ref, "host": host, "instance": inst, "reason": why}})
+	if err := s.Secrets.Delete(ref); err != nil {
+		s.Log.Error("清理记忆密钥失败", "ref", ref)
+	}
 }

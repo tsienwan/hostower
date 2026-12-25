@@ -28,11 +28,19 @@ def ready():
         except OSError:
             time.sleep(1)
     die("Hermes 没有起来：到“已安装”里看它的状态")
+# 试连只允许直达选中的服务，不能把密钥发给环境代理或重定向地址。
+class DirectOnly(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
 def ask(url, key):
-    urllib.request.urlopen(urllib.request.Request(url + "/v1/default/banks", headers={"Authorization": "Bearer " + key}), timeout=10).read()
-def hermes(name, *args, wait=180, both=False):
+    client = urllib.request.build_opener(urllib.request.ProxyHandler({}), DirectOnly())
+    req = urllib.request.Request(url + "/v1/default/banks", headers={"Authorization": "Bearer " + key})
+    with client.open(req, timeout=10) as response:
+        if response.status != 200:
+            raise OSError("Hindsight 未就绪")
+def hermes(name, *args, wait=180):
     try:
-        r = subprocess.run(["hermes"] + (["-p", name] if name else []) + list(args), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT if both else subprocess.DEVNULL, encoding="utf-8", errors="replace", timeout=wait)
+        r = subprocess.run(["hermes"] + (["-p", name] if name else []) + list(args), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, encoding="utf-8", errors="replace", timeout=wait)
         return r.returncode, r.stdout.strip()
     except subprocess.TimeoutExpired:
         return 1, ""
@@ -87,9 +95,8 @@ if op == "on":
         save(cfg(h), dict(mode="local_external", api_url=url, api_key=key, bank_id=who, recall_sync=True, recall_min_scores={"semantic": 0.42}, recall_max_tokens=size))
         if not t.get("ready"):
             force = ["--force"] if os.path.isdir(h + "/plugins/hindsight") else []
-            code, out = hermes(n, "plugins", "install", "hindsight", "--enable", "--yes-deps", *force, wait=1800, both=True)
+            code, _ = hermes(n, "plugins", "install", "hindsight", "--enable", "--yes-deps", *force, wait=1800)
             if code or provider(n) != "hindsight":
-                print("\n".join(out.splitlines()[-6:]))
                 die("记忆插件没装上：这台主机要能打开 github.com 和 pypi.org，确认后再试一次")
         elif hermes(n, "config", "set", "memory.provider", "hindsight")[0]:
             die("改不了 Hermes 的记忆设置")
@@ -104,8 +111,11 @@ elif op == "test":
         save(tag(h), t)
         if not t["ready"]:
             die("记忆插件装上了，但没跑起来：再接一次会重装，还不行就先更新 Hermes")
+        current = load(cfg(h))
+        if current.get("api_url") != sys.argv[3]:
+            die("没接上：再试一次")
         try:  # 地址或密钥填错时 hermes memory status 照样显示 available：带着写进去的密钥真的连一次
-            ask(load(cfg(h)).get("api_url") or "", load(cfg(h)).get("api_key") or "")
+            ask(sys.argv[3], current.get("api_key") or "")
         except (OSError, ValueError, http.client.HTTPException):
             die("没接上：再试一次")
 elif op == "size":

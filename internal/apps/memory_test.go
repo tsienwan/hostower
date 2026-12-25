@@ -50,8 +50,19 @@ func TestMemoryList(t *testing.T) {
 	if empty, err := ParseMemory(Record{}); err != nil || empty.Rev != "" || len(empty.People) != 0 {
 		t.Fatalf("还没有名单时应是空的：%+v %v", empty, err)
 	}
+	preview := testMemory()
+	preview.People[0].Next = MemorySecretPrefix + "new"
+	if _, err := ParseMemory(recordOf(t, preview)); err == nil {
+		t.Fatal("预览占位符不能用作实际密钥")
+	}
 	// 坏的名单要报错，不能当成空名单。
 	for name, f := range map[string]func(*Memory){
+		"重复已移除的编号":   func(m *Memory) { m.People = append(m.People, m.People[1]) },
+		"其他人的密钥":     func(m *Memory) { m.People[0].Key = "memory/" + memB + "-00000001" },
+		"其他人的备用密钥":   func(m *Memory) { m.People[0].Next = "memory/" + memB + "-00000002" },
+		"新旧密钥相同":     func(m *Memory) { m.People[0].Next = m.People[0].Key },
+		"重名":         func(m *Memory) { m.People[1].Name = m.People[0].Name },
+		"名字带换行":      func(m *Memory) { m.People[0].Name = "甲\n乙" },
 		"编号重复":       func(m *Memory) { m.People[1].ID = memA },
 		"编号不合法":      func(m *Memory) { m.People[1].ID = "p1; rm" },
 		"引用别的凭据":     func(m *Memory) { m.People[0].Key = "auth/totp/u1" },
@@ -151,7 +162,11 @@ func TestMemorySyntax(t *testing.T) {
 		t.Skip("没有 sh")
 	}
 	for name, c := range memoryCommands(t) {
-		if out, err := exec.Command(sh, "-n", "-c", c.cmd).CombinedOutput(); err != nil {
+		// 带 Hermes 脚本的命令较长，Windows 的部分 sh 会截断 -c 参数。
+		// 用标准输入让语法检查读到完整内容，不执行其中任何命令。
+		check := exec.Command(sh, "-n")
+		check.Stdin = strings.NewReader(c.cmd)
+		if out, err := check.CombinedOutput(); err != nil {
 			t.Errorf("%s：%v %s", name, err, out)
 		}
 	}
