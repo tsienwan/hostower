@@ -102,6 +102,8 @@ type memoryState struct {
 	state string
 	// hosts 是查过的主机上装了什么：这台主机，和名单里 Hermes 所在的主机。
 	hosts map[string]hostApps
+	// 每次从已登记的两端重查隧道，避免把新密钥发给已经改作别用的旧地址。
+	tunnels map[string]string
 }
 
 // loadMemory 查一个 Hindsight 的名单、容器状态和接着的 Hermes。主机连不上不算错误，写在 state 里。
@@ -158,6 +160,16 @@ func (s *Server) loadMemory(ctx context.Context, a kernel.Actor, host, inst stri
 	for _, h := range s.installedRecords(ctx, a, more) {
 		ms.hosts[h.Host] = h
 	}
+	if len(more) > 0 {
+		nets := s.detectAll(ctx, a, append([]string{host}, more...))
+		ms.tunnels = map[string]string{}
+		bind, _ := ms.bind()
+		for _, peer := range more {
+			if mine, theirs := nets[host], nets[peer]; mine != nil && theirs != nil {
+				ms.tunnels[peer] = appTunnel(*mine, *theirs, bind)
+			}
+		}
+	}
 	return ms, nil
 }
 
@@ -191,7 +203,7 @@ func (ms *memoryState) url(l apps.MemoryLink) (u string, moved bool) {
 	}
 	bind, port := ms.bind()
 	u = "http://" + net.JoinHostPort(bind, port)
-	return u, bind == apps.BindLocal || l.URL != u
+	return u, bind == apps.BindLocal || bind == apps.BindAll || ms.tunnels[l.Host] != bind || l.URL != u
 }
 
 // bind 是 Hindsight 现在的监听地址和端口。
@@ -322,7 +334,10 @@ func (s *Server) appMemory(w http.ResponseWriter, r *http.Request) {
 }
 
 // memoryOwner 是一个 Hermes 接着谁。
-type memoryOwner struct{ host, inst, person string }
+type memoryOwner struct {
+	host, inst, person string
+	conflict           bool
+}
 
 // memoryOwners 从各台主机上所有 Hindsight 的名单里找出每个 Hermes 接着谁，键是“主机/实例”。
 func (s *Server) memoryOwners(all []hostApps) map[string]memoryOwner {
@@ -338,7 +353,9 @@ func (s *Server) memoryOwners(all []hostApps) map[string]memoryOwner {
 				continue
 			}
 			for _, l := range m.Links {
-				out[l.Host+"/"+l.Instance] = memoryOwner{ha.Host, x.Instance, m.Person(l.Person).Name}
+				key := l.Host + "/" + l.Instance
+				_, conflict := out[key]
+				out[key] = memoryOwner{ha.Host, x.Instance, m.Person(l.Person).Name, conflict}
 			}
 		}
 	}
@@ -397,8 +414,8 @@ func (s *Server) memoryCandidates(ctx context.Context, a kernel.Actor, ms *memor
 			c.State = linkOffline
 			continue
 		}
-		addr, _ := tunnelBetween(*mine, *theirs)
-		if addr == "" || !apps.ValidBind(addr) {
+		addr := appTunnel(*mine, *theirs, bind)
+		if addr == "" {
 			c.State = "tunnel"
 			continue
 		}

@@ -588,6 +588,9 @@ type MigrateStep struct {
 }
 
 func (m *Migration) check() error {
+	if m.Rec.App == "prowlarr" && (m.Rec.Params["aleph"] != "" || m.Rec.Params["remote_aleph"] != "" || m.Rec.Params["search_url"] != "" || len(parseExternals(m.Compose).networks) != 0) {
+		return errors.New("迁移 Prowlarr 前请先解除 Aleph 关联，到目标主机后重新选择")
+	}
 	if m.Rec.Type != TypeCompose || !InstanceRe.MatchString(m.Rec.Instance) {
 		return errors.New("只有容器应用能迁移")
 	}

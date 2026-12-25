@@ -7,6 +7,7 @@ import { cached, remember } from "../cache";
 import { fail, toast, useStore } from "../store";
 import { Combo, Select } from "../controls";
 import { stamp } from "../ui";
+import { AlephPicker } from "./AppProwlarr";
 import { ts, useT } from "../i18n";
 
 const icons: Record<string, typeof Bot> = { bot: Bot, sparkles: Sparkles, activity: Activity, database: Database, network: Network, box: Box, shield: Shield, terminal: SquareTerminal };
@@ -68,7 +69,8 @@ function BindInput({ id, host, inner, value, onChange }: { id: string; host?: st
 }
 
 /** inner：这个应用不适合对公网开放（目录里的 private）。 */
-export function ParamInput({ p, id, value, onChange, host, inner }: { p: AppParam; id: string; value: string; onChange: (v: string) => void; host?: string; inner?: boolean }) {
+export function ParamInput({ p, id, value, onChange, host, instance, inner }: { instance?: string; p: AppParam; id: string; value: string; onChange: (v: string) => void; host?: string; inner?: boolean }) {
+  if (p.name === "aleph" || p.name === "remote_aleph") return <AlephPicker key={host ?? ""} remote={p.name === "remote_aleph"} {...{ id, value, onChange, host, instance }} />;
   if (p.type === "bind") return <BindInput id={id} host={host} inner={inner} value={value} onChange={onChange} />;
   return p.type === "enum"
     ? <Select id={id} mono value={value} onChange={onChange} options={(p.options ?? []).map((o) => ({ value: o, label: o }))} />

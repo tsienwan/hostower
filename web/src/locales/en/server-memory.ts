@@ -1,6 +1,7 @@
 // 服务端文案的英文词典：长期记忆的管理（internal/apps/memory.go、memory_*.py，gateway/appmemory.go、appmemoryops.go）。
 // 主机上命令打印的说明去掉开头的“hostower: ”再来找。
 const dict: Record<string, string> = {
+  "多个 Hindsight 关联了此 Hermes，请先在记忆中解除冲突": "Multiple Hindsight instances reference this Hermes. Resolve the conflict in Memory first.",
   "让 Hindsight 加入 {a} 的容器网络": "Add Hindsight to {a}'s container network",
   "接上 {a}": "Connect {a}",
   "断开 {a}": "Disconnect {a}",
@@ -60,7 +61,8 @@ const dict: Record<string, string> = {
   "{a} 的密钥在凭据库里找不到了：先点“修好”": "{a}'s key is missing from the credential store: click Repair first",
   "{a} 现在连不上：先让它的主机开机，或者去掉它的记录": "{a} can't be reached: turn its host on first, or remove its record",
   "找不到 {a} 了：先去掉它的记录": "{a} can't be found any more: remove its record first",
-  "{a} 没在运行：先在“已安装”里启动它，或者去掉它的记录": "{a} isn't running: start it under Installed first, or remove its record",
+  "{a} 没在运行：先在“已安装”里启动它": "{a} is stopped. Start it under Installed first.",
+  "{a} 仍在运行，请先断开": "{a} is still running. Disconnect it first.",
   "Hindsight 的地址变了，{a} 连不过来：先给它点“重新接上”": "Hindsight's address has changed and {a} can't reach it: click Reconnect for it first",
   "换一个名字，这个已经有了": "Pick another name; this one is taken",
   "最多 {a} 个人（移除了的也算）：先清空一个已移除的人的记忆": "At most {a} people, including removed ones: erase a removed person's memories first",

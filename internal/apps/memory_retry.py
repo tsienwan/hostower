@@ -1,5 +1,9 @@
 import json, sys, urllib.error, urllib.parse, urllib.request
 who, key = sys.argv[1], ""
+class DirectOnly(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
+client = urllib.request.build_opener(urllib.request.ProxyHandler({}), DirectOnly())
 with open("/home/hindsight/.pg0/hostower/keys") as f:
     for line in f:
         a, _, b = line.strip().partition("=")
@@ -7,7 +11,8 @@ with open("/home/hindsight/.pg0/hostower/keys") as f:
             key = b
 def ask(path, method="GET"):
     r = urllib.request.Request("http://127.0.0.1:8888/v1/default/banks" + path, method=method, headers={"Authorization": "Bearer " + key})
-    return json.load(urllib.request.urlopen(r, timeout=60))
+    with client.open(r, timeout=60) as response:
+        return json.load(response)
 try:
     for b in ask("")["banks"]:
         p = "/" + urllib.parse.quote(b["bank_id"], safe="")

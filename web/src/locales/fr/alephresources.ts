@@ -1,5 +1,7 @@
 // Aleph 资源接入。
 const dict: Record<string, string> = {
+  "只能选择同机 Aleph 或远程地址中的一个。": "Sélectionnez une instance Aleph locale ou une adresse distante, mais pas les deux.",
+  "请填写这台 Hermes 能访问的 Aleph HTTPS 地址，以 /agent-resources 结尾。": "Saisissez l’adresse HTTPS d’Aleph accessible depuis ce Hermes et se terminant par /agent-resources.",
   "保存密钥": "Enregistrer la clé",
   "恢复中断的配置": "Récupérer la configuration interrompue",
   "会重启整个 Hermes 实例，请等所有助手完成回复。不同用户请分开部署。": "Toute l’instance Hermes redémarrera. Attendez la fin de toutes les réponses. Utilisez une instance par utilisateur.",
@@ -12,12 +14,13 @@ const dict: Record<string, string> = {
   "可直接提交下载": "Téléchargement direct",
   "默认助手": "Assistant par défaut",
   "确认后保存": "Sur confirmation",
-  "填写 HTTPS 地址": "Saisir une adresse HTTPS",
+  "远程 Aleph 或手填地址": "Aleph distant ou URL manuelle",
   "同机 · {name}": "Même hôte · {name}",
   "我已在 Aleph 撤销这位助手的授权。这里仅移除托管配置，应用密钥请另行删除。": "J’ai révoqué cet accès dans Aleph. Seule la configuration gérée sera supprimée. Supprimez la clé d’application séparément.",
   "与 Aleph 授权一致的权限": "Droits accordés dans Aleph",
   "预览只判级。批准后会从助手所在容器核对连接。": "L’aperçu évalue le risque. La connexion est vérifiée depuis le conteneur après approbation.",
-  "在 Aleph 的资源搜索设置里，为这位助手单独授权。密钥将存为应用密钥，审批时只显示引用。": "Créez un accès individuel dans les réglages de recherche d’Aleph. La clé est stockée comme clé d’application. Seule sa référence figure dans la demande.",
+  "在 Aleph 为每位助手单独授权。共用密钥会共用权限和任务记录。不要填写 Prowlarr 的 API 密钥。审批时只显示应用密钥引用。": "Accordez un accès distinct à chaque assistant dans Aleph. Partager une clé revient à partager les droits et l’historique des tâches. Ne saisissez pas la clé API de Prowlarr. Seule la référence à la clé de l’application apparaît lors de l’approbation.",
+  "同机的 Aleph 不可用，请检查安装与运行状态。": "Aleph est indisponible sur cet hôte. Vérifiez qu’il est installé et en cours d’exécution.",
   "在 Aleph 确认后下载": "Valider dans Aleph",
   "粘贴新密钥": "Coller une nouvelle clé",
   "只列出匹配的资源": "Afficher les résultats",

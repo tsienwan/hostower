@@ -167,6 +167,8 @@ func (s *Server) planMemory(ctx context.Context, a kernel.Actor, in appMemoryBod
 		return nil, errors.New("名单读不出来，先不要改：看看 " + in.Host + " 上这个应用目录里的 config.json")
 	case s.memoryBusy(in.Host, in.Instance) != "":
 		return nil, errors.New("上一个操作还没做完，等它做完再试")
+	case ms.keysOff() && (in.Op == "connect" || in.Op == "rotate"):
+		return nil, errors.New("Hindsight 不认这把密钥：在“记忆”里点“修好”，再接一次")
 	}
 	p := &memoryPlan{memoryState: ms, s: s, ctx: ctx, a: a, preview: in.Preview, next: ms.list.Clone(), rev: ms.list.Rev}
 	metas, err := s.Secrets.List()
@@ -256,7 +258,7 @@ func (p *memoryPlan) step(title, host, cmd, undo string, timeout time.Duration, 
 }
 
 // setKeys 加一步：把现在的名单和整份密钥写到主机上，重启 Hindsight。
-func (p *memoryPlan) setKeys(title string) error {
+func (p *memoryPlan) setKeys(title string, leave ...string) error {
 	lines := p.next.KeyLines()
 	input := &kernel.Input{Kind: "envfile", Label: "每个人的记忆密钥"}
 	for _, k := range lines {
@@ -270,7 +272,7 @@ func (p *memoryPlan) setKeys(title string) error {
 		input = nil
 	}
 	p.next.Keys, p.next.Rev = randomHex(4), randomHex(4)
-	cmd, err := p.next.SetKeys(p.rec.Instance, p.rev)
+	cmd, err := p.next.SetKeys(p.rec.Instance, p.rev, leave...)
 	if err != nil {
 		return err
 	}
@@ -297,7 +299,7 @@ func hermesTitle(host, inst string) string { return inst + " · " + host }
 func (p *memoryPlan) reachable(l apps.MemoryLink) error {
 	// 另一份名单可能也在等批准接这个 Hermes，读名单时还看不到这次关联。
 	for _, req := range p.s.Kernel.List(0) {
-		if memoryPending(req) && (strings.HasPrefix(req.Snippet, memorySource) || strings.HasPrefix(req.Snippet, alephResourcesSource)) && touchesApp(req, l.Host, l.Instance) {
+		if memoryPending(req) && (req.State == kernel.StateRunning || strings.HasPrefix(req.Snippet, memorySource) || strings.HasPrefix(req.Snippet, alephResourcesSource)) && touchesApp(req, l.Host, l.Instance) {
 			return errors.New("上一个操作还没做完，等它做完再试")
 		}
 	}
@@ -308,7 +310,7 @@ func (p *memoryPlan) reachable(l apps.MemoryLink) error {
 	case linkMissing:
 		return errors.New("找不到 " + name + " 了：先去掉它的记录")
 	case linkStopped:
-		return errors.New(name + " 没在运行：先在“已安装”里启动它，或者去掉它的记录")
+		return errors.New(name + " 没在运行：先在“已安装”里启动它")
 	}
 	return nil
 }
@@ -326,14 +328,20 @@ func (p *memoryPlan) join(l apps.MemoryLink) error {
 	return nil
 }
 
-// attach 加一步：把一个 Hermes 接到这个人的记忆，密钥用 ref 那一把。undo 是失败时要不要断开。
-func (p *memoryPlan) attach(l apps.MemoryLink, ref string, undo bool) error {
-	cmd, err := apps.MemoryConnect(l.Instance, l.Person, l.URL, l.Size)
+// attach 加一步：新连接失败时断开；改动已有连接时必须先核对原授权。
+func (p *memoryPlan) attach(l apps.MemoryLink, ref string, fresh, repairPlugin bool) error {
+	var cmd string
+	var err error
+	if fresh {
+		cmd, err = apps.MemoryConnect(l.Instance, l.Person, l.URL, l.Size)
+	} else {
+		cmd, err = apps.MemoryReconnect(l.Instance, l.Person, l.URL, l.Size, repairPlugin)
+	}
 	if err != nil {
 		return err
 	}
 	back := ""
-	if undo {
+	if fresh {
 		if back, err = apps.MemoryDisconnect(l.Instance, l.Person); err != nil {
 			return err
 		}
@@ -374,7 +382,7 @@ func (p *memoryPlan) relinkAll(id, ref string) error {
 		if err := p.join(*l); err != nil {
 			return err
 		}
-		if err := p.attach(*l, ref, false); err != nil {
+		if err := p.attach(*l, ref, false, false); err != nil {
 			return err
 		}
 		p.relink++
@@ -439,6 +447,7 @@ func (p *memoryPlan) remove(who *apps.MemoryPerson) error {
 	if err := p.up(); err != nil {
 		return err
 	}
+	var leave []string
 	for _, l := range p.next.LinksOf(who.ID) {
 		if err := p.reachable(l); err != nil {
 			return err
@@ -446,12 +455,15 @@ func (p *memoryPlan) remove(who *apps.MemoryPerson) error {
 		if err := p.detach(l, who.ID); err != nil {
 			return err
 		}
+		if l.Host == p.host {
+			leave = append(leave, l.Instance)
+		}
 	}
 	id := who.ID
 	p.next.Links = slices.DeleteFunc(p.next.Links, func(l apps.MemoryLink) bool { return l.Person == id })
 	who.Gone, who.Key, who.Next = true, "", ""
 	p.intent = "从 Hindsight 移除 " + who.Name + "（记忆还留着）"
-	return p.setKeys("作废 " + who.Name + " 的密钥，重启 Hindsight")
+	return p.setKeys("作废 "+who.Name+" 的密钥，重启 Hindsight", leave...)
 }
 
 func (p *memoryPlan) clear(who *apps.MemoryPerson, typed string) error {
@@ -515,7 +527,7 @@ func (p *memoryPlan) repair() error {
 		if err := p.join(*l); err != nil {
 			return err
 		}
-		if err := p.attach(*l, p.next.Person(l.Person).Key, false); err != nil {
+		if err := p.attach(*l, p.next.Person(l.Person).Key, false, false); err != nil {
 			return err
 		}
 		p.relink++

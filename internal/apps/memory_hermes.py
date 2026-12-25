@@ -13,10 +13,12 @@ def load(p):
         return {}
 def save(p, v):
     os.makedirs(os.path.dirname(p), mode=0o700, exist_ok=True)
-    with open(os.open(p + ".new", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
+    with open(os.open(p + ".new", os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600), "w", encoding="utf-8") as f:
         json.dump(v, f, ensure_ascii=False)
     os.replace(p + ".new", p)
 def move(src, dst):
+    if os.path.islink(src) or os.path.islink(dst):
+        die("读不出这个 Hermes 的记忆设置：先看看它是不是正常")
     if os.path.isdir(src):
         os.makedirs(dst, mode=0o700, exist_ok=True)
         for f in os.listdir(src):
@@ -50,6 +52,9 @@ def provider(name):
         die("读不出这个 Hermes 的记忆设置：先看看它是不是正常")
     v = out.splitlines()[-1].strip().strip("\"'") if out else ""
     return "" if v in ("null", "None") else v
+def available(name):
+    code, out = hermes(name, "memory", "status")
+    return code == 0 and re.search(r"Status:\s+available\b", out) is not None
 def pinned(h):
     try:
         with open(h + "/.env", encoding="utf-8", errors="replace") as f:
@@ -59,7 +64,14 @@ def pinned(h):
 homes = [("", D)] + [(os.path.basename(p), p) for p in sorted(glob.glob(D + "/profiles/*")) if os.path.isdir(p)]
 cfg = lambda h: h + "/hindsight/config.json"
 tag = lambda h: h + "/hindsight/hostower.json"
-owner = lambda h: load(tag(h)).get("who") or ""
+def owner(h):
+    # 只管理真实的助手目录。不能把从卷里读出来的任意内容当成待发队列的目录名。
+    if os.path.realpath(h) != h or os.path.islink(h + "/hindsight") or os.path.islink(tag(h)) or os.path.islink(cfg(h)):
+        die("读不出这个 Hermes 的记忆设置：先看看它是不是正常")
+    current = load(tag(h)).get("who") or ""
+    if current and (not isinstance(current, str) or not re.fullmatch(r"p[0-9a-f]{8}", current)):
+        die("读不出这个 Hermes 的记忆设置：先看看它是不是正常")
+    return current
 mine = [(n, h) for n, h in homes if owner(h) and who in (owner(h), "any")]
 if op == "on":
     url, size, key = sys.argv[3], int(sys.argv[4]), sys.stdin.readline().strip()
@@ -70,8 +82,9 @@ if op == "on":
             die("这个 Hermes 接着别人的记忆：先断开，再接")
         if pinned(h):
             die("这个 Hermes 的 .env 里写着 HINDSIGHT_BANK_ID，会记到别处去：先删掉那一行，再接")
-        if not owner(h) and provider(n):
-            die("这个 Hermes 已经在用别的长期记忆（" + provider(n) + "）：先在它那边关掉，再接")
+        configured = provider(n)
+        if configured and (not owner(h) or configured != "hindsight"):
+            die("这个 Hermes 已经在用别的长期记忆（" + configured + "）：先在它那边关掉，再接")
     end = time.time() + 150
     while True:
         try:
@@ -93,7 +106,9 @@ if op == "on":
         t["who"] = who
         save(tag(h), t)
         save(cfg(h), dict(mode="local_external", api_url=url, api_key=key, bank_id=who, recall_sync=True, recall_min_scores={"semantic": 0.42}, recall_max_tokens=size))
-        if not t.get("ready"):
+        # 只有明确选择重新接入时才检测并修复重建后失效的依赖。更新、重建本身不安装插件。
+        repair = sys.argv[5:] == ["repair-plugin"]
+        if sys.argv[5:] != ["reuse"] and (not t.get("ready") or (repair and not available(n))):
             force = ["--force"] if os.path.isdir(h + "/plugins/hindsight") else []
             code, _ = hermes(n, "plugins", "install", "hindsight", "--enable", "--yes-deps", *force, wait=1800)
             if code or provider(n) != "hindsight":
@@ -105,9 +120,8 @@ elif op == "test":
         die("没接上：再试一次")
     ready()
     for n, h in mine:
-        code, out = hermes(n, "memory", "status")
         t = load(tag(h))
-        t["ready"] = code == 0 and re.search(r"Status:\s+available", out) is not None
+        t["ready"] = available(n)
         save(tag(h), t)
         if not t["ready"]:
             die("记忆插件装上了，但没跑起来：再接一次会重装，还不行就先更新 Hermes")

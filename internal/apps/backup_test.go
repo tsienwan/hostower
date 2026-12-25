@@ -20,7 +20,10 @@ func shellOK(t *testing.T, cmd string) {
 	if err != nil {
 		t.Skip("没有 sh")
 	}
-	if out, err := exec.Command(sh, "-n", "-c", cmd).CombinedOutput(); err != nil {
+	// 多实例命令可能超过 Windows 的命令行长度限制。
+	p := exec.Command(sh, "-n")
+	p.Stdin = strings.NewReader(cmd)
+	if out, err := p.CombinedOutput(); err != nil {
 		t.Fatalf("shell 语法不对：%v\n%s\n%s", err, out, cmd)
 	}
 }

@@ -26,6 +26,10 @@ func (p *memoryPlan) link(who *apps.MemoryPerson, in appMemoryBody) error {
 		return errors.New("名单里没有这个 Hermes 了，关掉重新打开再试")
 	}
 	l := *old
+	leave := ""
+	if l.Host == p.host {
+		leave = l.Instance
+	}
 	drop := func() {
 		p.next.Links = slices.DeleteFunc(p.next.Links, func(x apps.MemoryLink) bool { return x.Host == l.Host && x.Instance == l.Instance })
 	}
@@ -39,10 +43,6 @@ func (p *memoryPlan) link(who *apps.MemoryPerson, in appMemoryBody) error {
 		}
 		drop()
 		p.intent = "断开 " + name + " 和 Hindsight"
-		leave := ""
-		if l.Host == p.host {
-			leave = l.Instance
-		}
 		return p.save("记下已经断开", leave)
 	case "size":
 		if err := p.reachable(l); err != nil {
@@ -56,10 +56,17 @@ func (p *memoryPlan) link(who *apps.MemoryPerson, in appMemoryBody) error {
 		p.step("改 "+name+" 每轮带多少", l.Host, cmd, "", apps.MemoryStepTimeout, nil)
 		old.Size = in.Size
 		return p.save("记下新的设置", "")
-	default: // forget：只去掉记录，不碰那个 Hermes
+	default: // 仅在实例已经找不到或主机离线时才允许放弃本地记录。
+		switch p.linkState(l) {
+		case linkMissing, linkOffline:
+		case linkStopped:
+			return p.reachable(l)
+		default:
+			return errors.New(name + " 仍在运行，请先断开")
+		}
 		drop()
 		p.intent = "从 Hindsight 的名单里去掉 " + name
-		return p.save("从名单里去掉 "+name, "")
+		return p.save("从名单里去掉 "+name, leave)
 	}
 }
 
@@ -84,11 +91,14 @@ func (p *memoryPlan) connect(who *apps.MemoryPerson, old *apps.MemoryLink, in ap
 	}
 	if o, linked := p.s.memoryOwners(all)[l.Host+"/"+l.Instance]; linked {
 		switch {
-		case o.host != p.host || o.inst != p.rec.Instance:
+		case o.conflict || o.host != p.host || o.inst != p.rec.Instance:
 			return errors.New(name + " 接着另一个 Hindsight（" + hermesTitle(o.host, o.inst) + "）：先在那边断开")
 		case old == nil || old.Person != who.ID:
 			return errors.New(name + " 接着 " + o.person + " 的记忆：先断开，再接")
 		}
+	}
+	if old != nil && old.Person != who.ID {
+		return errors.New("名单里没有这个 Hermes 了，关掉重新打开再试")
 	}
 	if err := p.reachable(l); err != nil {
 		return err
@@ -115,7 +125,7 @@ func (p *memoryPlan) connect(who *apps.MemoryPerson, old *apps.MemoryLink, in ap
 		p.intent = "重新接上 " + name
 		*old = l
 	}
-	if err := p.attach(l, who.Key, old == nil); err != nil {
+	if err := p.attach(l, who.Key, old == nil, old != nil); err != nil {
 		return err
 	}
 	return p.save("记下接着的 Hermes", "")
@@ -137,18 +147,18 @@ func (p *memoryPlan) tunnel(l *apps.MemoryLink) error {
 	}
 	bind, port := p.bind()
 	nets := p.s.detectAll(p.ctx, p.a, hosts)
-	addr := func(host string) (string, error) {
+	addr := func(host, prefer string) (string, error) {
 		mine, theirs := nets[p.host], nets[host]
 		if mine == nil || theirs == nil {
 			return "", errors.New("现在读不出 " + p.host + " 和 " + host + " 的网络情况，等一下再试")
 		}
-		t, _ := tunnelBetween(*mine, *theirs)
-		if t == "" || !apps.ValidBind(t) {
+		t := appTunnel(*mine, *theirs, prefer)
+		if t == "" {
 			return "", errors.New(p.host + " 和 " + host + " 之间还没有隧道：先在“网络”页用 WireGuard 或 Tailscale 把两台主机连起来")
 		}
 		return t, nil
 	}
-	to, err := addr(l.Host)
+	to, err := addr(l.Host, bind)
 	if err != nil {
 		return err
 	}
@@ -163,7 +173,7 @@ func (p *memoryPlan) tunnel(l *apps.MemoryLink) error {
 		if err := p.reachable(*x); err != nil {
 			return err
 		}
-		t, err := addr(x.Host)
+		t, err := addr(x.Host, to)
 		if err != nil {
 			return err
 		}
@@ -193,7 +203,7 @@ func (p *memoryPlan) tunnel(l *apps.MemoryLink) error {
 		if !p.has(who.Key) {
 			return errors.New(who.Name + " 的密钥在凭据库里找不到了：先点“修好”")
 		}
-		if err := p.attach(*x, who.Key, false); err != nil {
+		if err := p.attach(*x, who.Key, false, false); err != nil {
 			return err
 		}
 		p.relink++

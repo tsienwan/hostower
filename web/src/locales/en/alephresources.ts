@@ -1,5 +1,7 @@
 // Aleph 资源接入。
 const dict: Record<string, string> = {
+  "只能选择同机 Aleph 或远程地址中的一个。": "Choose either a local Aleph instance or a remote address.",
+  "请填写这台 Hermes 能访问的 Aleph HTTPS 地址，以 /agent-resources 结尾。": "Enter the Aleph HTTPS address reachable from this Hermes, ending in /agent-resources.",
   "保存密钥": "Save key",
   "恢复中断的配置": "Recover interrupted setup",
   "会重启整个 Hermes 实例，请等所有助手完成回复。不同用户请分开部署。": "This restarts the entire Hermes instance. Wait for all assistants to finish replying. Use separate instances for different users.",
@@ -12,12 +14,13 @@ const dict: Record<string, string> = {
   "可直接提交下载": "Can start downloads directly",
   "默认助手": "Default assistant",
   "确认后保存": "Confirm first",
-  "填写 HTTPS 地址": "Enter HTTPS URL",
+  "远程 Aleph 或手填地址": "Remote Aleph or custom URL",
   "同机 · {name}": "Same host · {name}",
   "我已在 Aleph 撤销这位助手的授权。这里仅移除托管配置，应用密钥请另行删除。": "I revoked this assistant’s access in Aleph. This removes only the managed configuration. Delete the app key separately.",
   "与 Aleph 授权一致的权限": "Match the permissions granted in Aleph",
   "预览只判级。批准后会从助手所在容器核对连接。": "Preview only assesses risk. Connection checks run inside the assistant’s container after approval.",
-  "在 Aleph 的资源搜索设置里，为这位助手单独授权。密钥将存为应用密钥，审批时只显示引用。": "Create a separate grant for this assistant in Aleph’s resource search settings. The key is stored as an app key. Approvals show only its reference.",
+  "在 Aleph 为每位助手单独授权。共用密钥会共用权限和任务记录。不要填写 Prowlarr 的 API 密钥。审批时只显示应用密钥引用。": "Create a separate grant in Aleph for each assistant. Sharing a key shares permissions and task history. Do not enter a Prowlarr API key. Approval shows only the app key reference.",
+  "同机的 Aleph 不可用，请检查安装与运行状态。": "Aleph is unavailable on this host. Check that it is installed and running.",
   "在 Aleph 确认后下载": "Approve downloads in Aleph",
   "粘贴新密钥": "Paste a new key",
   "只列出匹配的资源": "Lists matching results",

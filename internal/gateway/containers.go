@@ -303,6 +303,10 @@ func (s *Server) putAppSecret(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "值不能为空、不能含换行，最长 16 KB")
 		return
 	}
+	if alephResourceRef.MatchString(in.Name) && !alephResourceKey.MatchString(in.Value) {
+		writeErr(w, 400, "请使用 Aleph 资源授权的密钥")
+		return
+	}
 	if err := s.Secrets.Put("app/"+in.Name, []byte(in.Value)); err != nil {
 		writeErr(w, 400, err.Error())
 		return

@@ -19,6 +19,7 @@ import { AppPanelDialog, panelEntry, panelLink, panelSite, usePanelSites } from 
 import { SSODialog } from "./SSO";
 import { AppSiteDialog } from "./NetSite";
 import { AppMCPDialog } from "./AppMCP";
+import { ProwlarrLinks } from "./AppProwlarr";
 import { AppAlephResources } from "./AppAlephResources";
 import { AppMemoryDialog } from "./AppMemory";
 import { MoreMenu } from "../controls";
@@ -71,6 +72,7 @@ export function Installed({ byName, catalogReady }: { byName: Map<string, AppIte
   const [backing, setBacking] = useState<string | null>(null);
   const [exposing, setExposing] = useState<string | null>(null);
   const [mcping, setMcping] = useState<string | null>(null);
+  const [searchSource, setSearchSource] = useState<string | null>(null);
   const [resourceBot, setResourceBot] = useState<string | null>(null);
   const [sp, setSp] = useSearchParams();
   const names = hosts.map((h) => h.name).join(",");
@@ -289,6 +291,7 @@ export function Installed({ byName, catalogReady }: { byName: Map<string, AppIte
                             r.known && app?.sso && { icon: <ShieldCheck />, label: t("统一登录"), title: t("统一登录：登录要求、Passkey、接入的应用"), onClick: () => setSSO({ host: r.host, instance: r.instance }) },
                             r.memory && !r.movedTo && owner && { icon: <Brain />, label: t("记忆"), title: t("记忆：加人，接上各自的 Hermes，看记了多少"), onClick: () => openMemory(r.key) },
                             r.known && app?.mcp && !r.movedTo && owner && { icon: <Plug />, label: t("连接到 Hostower"), title: t("连接到 Hostower：让它通过 MCP 查看主机、提交请求"), onClick: () => setMcping(r.key) },
+                            owner && r.known && r.app === "prowlarr" && !r.movedTo && { icon: <Link2 />, label: t("资源关联"), disabled: !fresh, onClick: () => setSearchSource(r.key) },
                             owner && r.known && r.app === "hermes-docker" && !r.movedTo && { icon: <Search />, label: t("接入 Aleph 资源"), disabled: !fresh, onClick: () => setResourceBot(r.key) },
                             r.known && app?.ai?.login && { icon: <KeyRound />, label: t("订阅登录"), onClick: () => nav(loginLink(r.host, r.app, r.instance)) },
                             r.type === "compose" && r.params?.port && !r.guide?.private && { icon: <Globe />, label: t("用域名访问（反向代理）"), onClick: () => setSiting({ host: r.host, port: Number(r.params!.port) }) },
@@ -315,6 +318,11 @@ export function Installed({ byName, catalogReady }: { byName: Map<string, AppIte
       {(() => { const m = rows.find((r) => r.key === backing); return m ? <AppBackupDialog host={m.host} instance={m.instance} title={ts(byName.get(m.app)?.title) || m.app} copies={copiesOf(m.host, m.instance)} memory={m.memory} onClose={() => setBacking(null)} /> : null; })()}
       {(() => { const m = rows.find((r) => r.key === migrating); return m ? <AppMigrateDialog host={m.host} instance={m.instance} title={ts(byName.get(m.app)?.title) || m.app} memory={m.memory} bind={m.params?.bind} onClose={() => setMigrating(null)} /> : null; })()}
       {(() => { const m = rows.find((r) => r.key === mcping); return m ? <AppMCPDialog host={m.host} instance={m.instance} app={byName.get(m.app)} onClose={() => setMcping(null)} /> : null; })()}
+      {(() => {
+        const m = rows.find((r) => r.key === searchSource && r.app === "prowlarr" && r.known && !r.movedTo);
+        return m && owner ? <ProwlarrLinks key={m.key} host={m.host} source={m} hosts={data ?? []}
+          onClose={() => setSearchSource(null)} onEdit={() => { setSearchSource(null); setConfiguring({ host: m.host, instance: m.instance }); }} /> : null;
+      })()}
       {(() => {
         const m = rows.find((r) => r.key === resourceBot);
         return m && owner ? <AppAlephResources host={m.host} instance={m.instance} local={rows.filter((r) => r.host === m.host && r.app === "aleph" && !r.movedTo && r.containers.some((c) => c.state === "running")).map((r) => r.instance)} onClose={() => setResourceBot(null)} /> : null;
@@ -583,7 +591,7 @@ export function AppConfigureDialog({ host, instance, ai: aiMode, title, onClose 
           <div className="form-grid">
             {plain.map((p) => (
               <div key={p.name} className="field"><label htmlFor={"cfg-" + p.name}>{ts(p.title)}</label>
-                <ParamInput p={p} id={"cfg-" + p.name} host={host} inner={app.private} value={values[p.name] ?? ""} onChange={(v) => setValues({ ...values, [p.name]: v })} />
+                <ParamInput p={p} id={"cfg-" + p.name} host={host} instance={instance} inner={app.private} value={values[p.name] ?? ""} onChange={(v) => setValues({ ...values, [p.name]: v })} />
                 {p.hint && <span className="hint">{ts(p.hint)}</span>}
               </div>
             ))}

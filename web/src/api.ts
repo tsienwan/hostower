@@ -535,6 +535,7 @@ export const api = {
   volumeSizes: (host: string) => call<{ sizes: Record<string, number> }>("GET", "/containers/volumes" + q({ host, sizes: "1" })),
   containerAction: (b: ContainerAction) => call<Req>("POST", "/containers/action", b),
   apps: () => call<{ apps: AppItem[]; categories: string[] }>("GET", "/apps"),
+  appAlephPeers: (hosts: string[]) => call<{ hosts: HostApps[] }>("GET", "/apps/installed" + q({ hosts: hosts.join(","), peers: "1" })),
   appsInstalled: (hosts: string[]) => call<{ hosts: HostApps[] }>("GET", "/apps/installed" + q({ hosts: hosts.join(",") })),
   /** 查很多台主机的“已安装”：服务端一次最多 50 台，这里分批查完再合起来。 */
   appsInstalledAll: async (hosts: string[]) => {
@@ -861,7 +862,7 @@ export const isCliApp = (t: AppType) => t !== "compose";
 export interface AppRecord { app: string; version: string; type: AppType; instance: string; params?: Record<string, string>; tags?: Record<string, string>; bins?: string[]; envs?: string[]; config?: Record<string, string>;
   /** 这个实例已经迁到了哪台主机（迁走以后这里的不再启动、不再更新）。 */
   movedTo?: string }
-export interface AppInstalled extends AppRecord { containers: { name: string; state: string; status: string; ports: string }[]; update?: string; blocked?: string; rebuilt?: boolean; upstream?: string; newer?: string; known: boolean; /** 长期记忆服务：有“记忆”。 */ memory?: boolean; guide?: AppGuide; panel?: AppPanel; backup?: AppBackupBrief;
+export interface AppInstalled extends AppRecord { searchOwner?: string; searchPeers?: string[]; containers: { name: string; state: string; status: string; ports: string }[]; update?: string; blocked?: string; rebuilt?: boolean; upstream?: string; newer?: string; known: boolean; /** 长期记忆服务：有“记忆”。 */ memory?: boolean; guide?: AppGuide; panel?: AppPanel; backup?: AppBackupBrief;
   /** 主机上有几份备份（连恢复前自动另存的）、有没有开着的定时备份：卸载时要用。 */
   backups?: number; backupSchedule?: boolean }
 /** 列表上的备份概况；没有数据的应用没有这一项。problem：定时备份没有按时做成。 */

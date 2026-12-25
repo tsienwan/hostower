@@ -18,6 +18,10 @@ func TestAlephResourceEndpoints(t *testing.T) {
 		}
 	}
 	for _, url := range []string{"http://example.com/agent-resources", "https://x@example.com/agent-resources",
+		"https://127.1/agent-resources", "https://0x7f.0.0.1/agent-resources", "https://0177.0.0.1/agent-resources",
+		"https://[example.com]/agent-resources", "https://[192.0.2.1]/agent-resources", "https://demo.-host.example.com/agent-resources",
+		"https://[::ffff:127.0.0.1]/agent-resources",
+		"https://169.254.1.1/agent-resources", // hygiene:allow 验证禁止链路本地地址，不发起请求
 		"https://example.com/agent-resources?", "https://example.com/agent-resources#", "https://example.com/agent-resources/",
 		"https://example.com/%61gent-resources", "https://example.com/a/../agent-resources", "https://example.com:65536/agent-resources",
 		"https://example.com:0/agent-resources", "https://example.com/agent-memory", "https://127.0.0.1/agent-resources", "https://[::1]/agent-resources",
@@ -175,7 +179,8 @@ docker() {
 }
 
 // 用 JSON 表示 YAML 的同一组对象，不要求测试机器安装容器里的 Python 依赖。
-func TestAlephConfigRecovery(t *testing.T) {
+func runAlephConfig(t *testing.T, script string) {
+	t.Helper()
 	py, err := exec.LookPath("python3")
 	if runtime.GOOS == "windows" {
 		// WindowsApps 的 python3 可能只是商店占位程序，优先使用 Python 启动器。
@@ -194,12 +199,73 @@ class YAML:
         json.dump(value, out)
 `, 1)
 	src, _, _ = strings.Cut(src, "if __name__ ==")
-	src += `
+	src = strings.ReplaceAll(src, `Path("/opt/data")`, "Path.cwd()")
+	p := exec.Command(py, "-I", "-B", "-")
+	p.Dir = t.TempDir()
+	p.Stdin = strings.NewReader(src + script)
+	if b, err := p.CombinedOutput(); err != nil {
+		t.Fatalf("授权配置验证失败 %v %s", err, b)
+	}
+}
+
+// 隔离传输层，实际执行握手、工具和授权核对，不访问网络。
+func TestAlephRemoteGrant(t *testing.T) {
+	runAlephConfig(t, `
+import secrets
+home = Path.cwd()/"profiles"/"writer"
+home.mkdir(parents=True)
+endpoint = "https://catalog.example.com:8443/agent-resources"
+credential = "aleph_res_"+secrets.token_urlsafe(32)
+grant = secrets.token_hex(8)
+calls = []
+addresses = []
+class Client:
+    def open(self, req, timeout):
+        addresses.append(req.full_url)
+        assert req.full_url==endpoint and req.get_header("Authorization")=="Bearer "+credential
+        assert credential.encode() not in req.data and timeout==12
+        body=json.loads(req.data)
+        calls.append(body["method"])
+        if body["method"]=="initialize":
+            assert body["params"]["protocolVersion"]=="2025-06-18"
+            result={"serverInfo":{"name":"aleph-resources"}}
+        else:
+            assert body["method"]=="tools/list"
+            result={"tools":[{"name":n} for n in ("find_resources","list_downloads","save_resource")],
+                    "_meta":{"aleph":{"mode":"confirm","id":grant,"limit":4}}}
+        reply=io.BytesIO(json.dumps({"jsonrpc":"2.0","id":body["id"],"result":result}).encode())
+        reply.status,reply.url=200,endpoint
+        return reply
+urllib.request.build_opener=lambda *args:Client()
+sys.stdin=io.StringIO(credential)
+apply_change(home,"connect","confirm",endpoint)
+apply_change(home,"commit","","")
+assert calls==["initialize","tools/list"]
+files=[home/name for name in (".env","config.yaml",".hostower-aleph.json")]
+saved=[p.read_bytes() for p in files]
+assert credential.encode() in saved[0] and not any(credential.encode() in f for f in saved[1:])
+assert json.loads(saved[1])["mcp_servers"][SERVICE]==spec(endpoint,TOKEN+"_PROFILE_WRITER")
+assert json.loads(saved[2])["limit"]==4
+for mode,address in (("auto",endpoint),("confirm","https://other.example.com/agent-resources")):
+    sys.stdin=io.StringIO(credential)
+    try:
+        apply_change(home,"connect",mode,address)
+    except Refused:
+        pass
+    else:
+        raise AssertionError("错误授权或地址竟能覆盖原配置")
+    assert [p.read_bytes() for p in files]==saved and not (home/".hostower-aleph-pending.json").exists()
+assert calls==["initialize","tools/list"]*2
+assert addresses==[endpoint]*4
+`)
+}
+
+func TestAlephConfigRecovery(t *testing.T) {
+	runAlephConfig(t, `
 import secrets, contextlib
 url = "http://example.com:8660/agent-resources"
 key = "aleph_res_"+secrets.token_urlsafe(32)
 inspect_grant = lambda url, key, mode: dict(version=1, url=url, mode=mode, grant=secrets.token_hex(8), limit=3)
-separate_grant = lambda *args: None
 home = Path.cwd()
 def recovery_status():
     out = io.StringIO()
@@ -216,6 +282,12 @@ for tool, entry in (({"aleph_resources":{}}, ""), ({"custom":{"url":url}}, ""), 
         pass
     else:
         raise AssertionError("手工配置不能被当成孤立网络")
+    try:
+        apply_change(home, "status", "search", url)
+    except Refused:
+        pass
+    else:
+        raise AssertionError("接入前不能清理手工配置占用的网络")
     assert (home/".env").read_text()==entry
 (home/".env").unlink()
 for initial in (b"", b"null", b'{"mcp_servers":null}', b'{"mcp_servers":{"custom":{"command":"example"}}}'):
@@ -254,6 +326,64 @@ except Refused:
 else:
     raise AssertionError("正常托管配置不能被当成孤立网络")
 
+# 同一个容器内，不同 Aleph 可各有一份 legacy 授权；同机别名不同不代表是不同 Aleph。
+inspect_grant = lambda url, key, mode: dict(version=1, url=url, mode=mode, grant="legacy", limit=3)
+def local(peer):
+    return "http://"+peer+"-hw-ar-"+secrets.token_hex(10)+":8660/agent-resources"
+one, two = local("catalog"), local("other")
+a, b = [home/"profiles"/s for s in ("cinema", "field-notes")]
+ka, kb = ["aleph_res_"+secrets.token_urlsafe(32) for _ in range(2)]
+for target in (a,b):
+    target.mkdir(parents=True)
+def connect(target, endpoint, credential):
+    sys.stdin=io.StringIO(credential)
+    apply_change(target, "connect", "confirm", endpoint)
+    apply_change(target, "commit", "", "")
+original = marker(home/".hostower-aleph.json")
+try:
+    separate_grant(home,a,dict(original,url="https://catalog.example.com/agent-resources"))
+except Refused:
+    pass
+else:
+    raise AssertionError("使用另一地址复用了同一份授权")
+connect(a,one,ka)
+try:
+    connect(b,local("catalog"),ka)
+except Refused:
+    pass
+else:
+    raise AssertionError("允许同一份授权绑定第二位助手")
+assert not (b/".env").exists() and not (b/"config.yaml").exists()
+connect(b,two,kb)
+assert ka in (a/".env").read_text() and kb not in (a/".env").read_text()
+assert kb in (b/".env").read_text() and ka not in (b/".env").read_text()
+assert "HOSTOWER_ALEPH_TOKEN_PROFILE_CINEMA" in (a/"config.yaml").read_text()
+assert "HOSTOWER_ALEPH_TOKEN_PROFILE_FIELD_NOTES" in (b/"config.yaml").read_text()
+assert authority("https://catalog.example.com:443/agent-resources")==authority("https://catalog.example.com/agent-resources")
+other_files = [(b/x).read_bytes() for x in (".env", "config.yaml", ".hostower-aleph.json")]
+# 模拟既有单一变量配置，在重接后切到专用变量，中断后可以单独恢复原配置。
+(a/"config.yaml").write_text(json.dumps({"mcp_servers":{SERVICE:spec(one)}}))
+(a/".env").write_text(TOKEN+"='"+ka+"'\n")
+sys.stdin=io.StringIO("aleph_res_"+secrets.token_urlsafe(32))
+apply_change(a, "connect", "confirm", one)
+try:
+    connect(b,two,kb)
+except Refused as exc:
+    assert "恢复" in str(exc)
+else:
+    raise AssertionError("其他助手仍有待恢复记录时不应接入")
+apply_change(a, "rollback", "", "")
+apply_change(a, "commit", "", "")
+assert (a/".env").read_text()==TOKEN+"='"+ka+"'\n"
+assert json.loads((a/"config.yaml").read_text())["mcp_servers"][SERVICE]==spec(one)
+apply_change(a, "disconnect", "", "")
+apply_change(a, "commit", "", "")
+assert ka not in (a/".env").read_text()
+connect(a,local("third"),"aleph_res_"+secrets.token_urlsafe(32))
+assert "HOSTOWER_ALEPH_TOKEN_PROFILE_CINEMA" in (a/".env").read_text()
+assert other_files == [(b/x).read_bytes() for x in (".env", "config.yaml", ".hostower-aleph.json")]
+assert key in (home/".env").read_text() and ka not in (home/".env").read_text()
+
 # 网关端口已打开也不代表目标助手已就绪。只查询目标助手的解析状态。
 from types import SimpleNamespace
 responses = [{"state":"starting", "attachable":False}, {"state":"ready", "attachable":True}]
@@ -271,11 +401,5 @@ except Refused:
     pass
 else:
     raise AssertionError("网关未接管目标助手时不应通过")
-`
-	p := exec.Command(py, "-I", "-B", "-")
-	p.Dir = t.TempDir()
-	p.Stdin = strings.NewReader(src)
-	if b, err := p.CombinedOutput(); err != nil {
-		t.Fatalf("恢复配置失败 %v %s", err, b)
-	}
+`)
 }

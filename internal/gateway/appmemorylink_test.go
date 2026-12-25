@@ -229,7 +229,23 @@ func TestMemoryBlocked(t *testing.T) {
 	if w := memoryPost(s, memorySession("owner", true), mbody("remove", "person", a)); w.Code != 400 || !strings.Contains(w.Body.String(), "hermes-a · web-1 没在运行") {
 		t.Fatalf("应说明是哪一个停了：%d %s", w.Code, w.Body)
 	}
-	memoryDo(t, s, mbody("forget", "person", a, "link", hermesAt("web-1", "hermes-a")), kernel.StateDone)
+	// 停机时无法清除卷中的授权。即使是离线时打开的旧面板，也不能把找得到的实例忘掉。
+	forget := mbody("forget", "person", a, "link", hermesAt("web-1", "hermes-a"))
+	if w := memoryPost(s, memorySession("owner", true), forget); w.Code != 400 || !strings.Contains(w.Body.String(), "启动它") {
+		t.Fatalf("停机不能直接去掉记录：%d %s", w.Code, w.Body)
+	}
+	runApproved(t, s, "web-1", "cd ~/.hostower/apps/hermes-a && docker compose -p hermes-a start")
+	if w := memoryPost(s, memorySession("owner", true), forget); w.Code != 400 || !strings.Contains(w.Body.String(), "先断开") {
+		t.Fatalf("已恢复运行，不能绕开断开操作：%d %s", w.Code, w.Body)
+	}
+	memoryDo(t, s, mbody("disconnect", "person", a, "link", hermesAt("web-1", "hermes-a")), kernel.StateDone)
+	memoryDo(t, s, mbody("connect", "person", a, "link", hermesAt("web-1", "hermes-a"), "size", 1000), kernel.StateDone)
+	uninstall, err := apps.PlanAction(installedOf(t, s, "web-1", "hermes-a").Record, "", apps.ActUninstall)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runApproved(t, s, "web-1", uninstall)
+	memoryDo(t, s, forget, kernel.StateDone)
 	memoryDo(t, s, mbody("remove", "person", a), kernel.StateDone)
 }
 
@@ -285,6 +301,27 @@ func TestMemoryAcrossHosts(t *testing.T) {
 	// 监听地址已经是隧道地址：再接一个不用改。
 	memoryDo(t, s, mbody("connect", "person", a, "link", hermesAt("web-2", "hermes-d"), "size", 1000), kernel.StateDone)
 
+	// 跨机更新只检查本机已有插件，不应按同机方式接入名为 mem-api 的容器。
+	x := installedOf(t, s, "web-2", "hermes-c")
+	app, _ := s.apps.Get("hermes-docker")
+	update, err := app.PlanUpdate(x.Record, app.Version)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(update.Command, `\"memory\", \"status\"`) || strings.Contains(update.Command, "_default mem-api") {
+		t.Fatal("跨机升级不应改成本机网络，也应检查已有的记忆插件")
+	}
+	runApproved(t, s, "web-2", update.Command)
+	links := memoryGet(t, s, "mem", "").People[0].Links
+	if len(links) != 3 {
+		t.Fatal("跨机升级丢失了连接")
+	}
+	for _, l := range links {
+		if l.State != "ok" || l.Size != 1000 {
+			t.Fatalf("跨机升级后记忆连接不对：%+v", l)
+		}
+	}
+
 	// 有人把监听地址改回只给本机用：另一台上的要重新接上，同一台上的不受影响。
 	set := func(bind string) {
 		x := installedOf(t, s, "web-1", "mem")
@@ -327,6 +364,30 @@ func TestMemoryAcrossHosts(t *testing.T) {
 	ms.hosts["web-2"] = hostApps{Host: "web-2", Error: "连不上"}
 	if st := ms.linkState(ms.list.Links[1]); st != linkOffline {
 		t.Fatalf("应是连不上：%s", st)
+	}
+	// 容器和名单都还在，隧道却断了：不能把新密钥发往原地址。修好只能针对仍可验证的实例。
+	_, st, err := s.detect(ctx, testOwner, "web-2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	down, err := netcfg.TSCommand(st, netcfg.TSRequest{Action: "down"}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runApproved(t, s, "web-2", down)
+	for _, l := range memoryGet(t, s, "mem", "").People[0].Links {
+		if (l.Host == "web-1" && l.State != linkOK) || (l.Host == "web-2" && l.State != linkMoved) {
+			t.Fatalf("隧道断开后的状态不对：%+v", l)
+		}
+	}
+	if w := memoryPost(s, memorySession("owner", true), mbody("rotate", "person", a)); w.Code != 400 {
+		t.Fatal("不能通过失效的隧道换密钥")
+	}
+	repair := memoryDo(t, s, mbody("repair"), kernel.StateDone)
+	for _, target := range repair.Targets {
+		if target.Host == "web-2" {
+			t.Fatal("修复不能把密钥传给失效地址")
+		}
 	}
 }
 

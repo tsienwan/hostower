@@ -11,6 +11,8 @@
 .ares b { font-size: 14px; font-weight: 600; }
 .ares-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .ares-row.single { grid-template-columns: 1fr; }
+.ares-url { display: block; padding-block: 5px; line-height: 1.5; font-size: 13px; overflow-wrap: anywhere; user-select: text; }
+.ares-remote { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .ares-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .ares-modes button { background: transparent; font: inherit; text-align: start; cursor: pointer; padding: 12px; border-radius: 12px; display: grid; grid-template-columns: 1fr auto; border: 1px solid var(--border-strong); gap: 8px; color: var(--text); }
 .ares-modes button span { grid-column: 1/-1; }
@@ -20,7 +22,7 @@
 .ares-modes button:hover { background: var(--hover); }
 .ares-modes button[aria-pressed=true] { background: var(--accent-soft); border-color: var(--accent); }
 .ares-modes button[aria-pressed=true] svg { color: var(--accent); }
-.ares-key { display: grid; gap: 8px; min-width: 0; }
+.ares-key { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
 .ares-key label { font-weight: 600; font-size: 13px; gap: 6px; }
 .ares-input { display: flex; align-items: center; gap: 8px; }
 .ares-input input { flex: 1; min-width: 0; }

@@ -4,6 +4,9 @@ import os, re, subprocess, sys, tempfile
 from pathlib import Path
 from ruamel.yaml import YAML
 
+KEY = re.compile(r"aleph_res_[A-Za-z0-9_-]{43}")
+TOKEN = re.compile(r"HOSTOWER_ALEPH_TOKEN(?:_PROFILE_[A-Z0-9_]+)?")
+
 def clone():
     root = Path("/opt/data")
     os.umask(0o077)
@@ -19,20 +22,24 @@ def clone():
             cfg = {}
         servers = cfg.get("mcp_servers")
         if servers is not None:
-            servers.pop("hostower_aleph", None)
-            servers.pop("aleph_resources", None)
+            # 手动配置的 MCP 可能换过名称，也可能直接写了请求头。
+            for name, server in list(servers.items()):
+                text = str(server)
+                if name in ("hostower_aleph", "aleph_resources") or "/agent-resources" in text or TOKEN.search(text) or KEY.search(text):
+                    del servers[name]
         yaml.dump(cfg, home/"config.yaml")
         env = dotenv.read_text().splitlines(keepends=True) if dotenv.exists() else []
         (home/".env").write_text("".join(line for line in env
-            if not re.match(r"^\s*(export\s+)?HOSTOWER_ALEPH_TOKEN\s*=", line)
-            and not re.search(r"aleph_res_[A-Za-z0-9_-]{43}", line)))
+            if not re.match(r"^\s*(export\s+)?"+TOKEN.pattern+r"\s*=", line)
+            and not KEY.search(line)))
         (root/"profiles").mkdir(exist_ok=True)
         for item in ("profiles", "SOUL.md", "skills", "plugins", "memories", "cache", "hindsight"):
             if (root/item).exists():
                 (home/item).symlink_to(root/item)
         # 用 Hermes 自身的克隆流程保留模型、技能和记忆。只换它读取默认设置的位置。
+        inherited = {k:v for k,v in os.environ.items() if not TOKEN.fullmatch(k) and not KEY.search(v)}
         p = subprocess.run(["hermes", "profile", "create", sys.argv[1], "--clone-from", "default",
-            "--no-alias", "--description", sys.argv[2]], env=dict(os.environ, HERMES_HOME=tmp),
+            "--no-alias", "--description", sys.argv[2]], env=dict(inherited, HERMES_HOME=tmp),
             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         if p.returncode or not (root/"profiles"/sys.argv[1]/"config.yaml").is_file():
             raise ValueError()

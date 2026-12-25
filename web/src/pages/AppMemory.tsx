@@ -4,7 +4,8 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Activity, Bot, Brain, ChevronLeft, Clock3, Database, Eraser, KeyRound, ListRestart, Loader, Play, Plug, RefreshCw, TriangleAlert, Undo2, Unplug, UserMinus, UserPlus, Wrench } from "lucide-react";
-import { api, type MemoryBody, type MemoryCheck, type MemoryLink, type MemoryOp, type MemoryPerson, type MemoryView, type Req } from "../api";
+import { api, type MemoryBody, type MemoryCheck, type MemoryHermes, type MemoryLink, type MemoryOp, type MemoryPerson, type MemoryView, type Req } from "../api";
+import { AliasText, hostNamed } from "../HostAlias";
 import { cached, remember } from "../cache";
 import { MoreMenu, Select } from "../controls";
 import { afterSubmit, autoL1 } from "../quick";
@@ -145,7 +146,7 @@ function State({ v, at, busy, off, onRepair, onStart }: { v: MemoryView; at: At;
     case "missing": return <div className="mem-state"><span className="dot crit" /><span>{t("没找到容器：在“已安装”里打开“修改设置”，提交一次就会重新建好")}</span></div>;
     default: return v.at ? (
       <dl className="mem-summary">
-        <div><dt><Activity />{t("服务状态@@记忆")}</dt><dd><span className="dot ok" />{t("正常")}</dd></div>
+        <div><dt><Activity />Hindsight</dt><dd><span className="dot ok" />{t("正常")}</dd></div>
         <div><dt><Database />{t("占用空间@@记忆")}</dt><dd>{bytes(v.bytes ?? 0)}</dd></div>
         <div><dt><Clock3 />{t("统计更新@@记忆")}</dt><dd>{ago(v.at)}</dd></div>
       </dl>
@@ -181,15 +182,18 @@ function Person({ p, sizes, off, hold, wait, live, onAsk, onConnect, onRetry, on
   return (
     <section className={"mem-card" + (p.gone ? " gone" : "")}>
       <div className="mem-head">
-        <div className="mem-title"><b>{p.name}</b></div>
+        <div className="mem-title">
+          <b>{p.name}</b>
+          {connected && !p.gone && <button className="btn ghost sm mem-connect" disabled={off || !!wait} title={wait || undefined} onClick={onConnect}><Plug />{t("再接一个 Hermes")}</button>}
+        </div>
         <div className="mem-meta">
           <span>{count}</span>
+          {connected && <span>{t("关联 {n} 个 Hermes", { n: p.links.length })}</span>}
           {!!c?.n && <span>{bytes(c.bytes)}</span>}
           {!!c?.last && <span>{t("最近记忆 {when}", { when: ago(c.last * 1000) })}</span>}
           {p.gone && <span>{t("已移除，记忆还在")}</span>}
         </div>
         <MoreMenu label={t("{name}：更多操作", { name: p.name })} disabled={off} items={[
-          connected && !p.gone && { icon: <Plug />, label: t("接上 Hermes"), disabled: !!wait, title: wait || undefined, onClick: onConnect },
           !p.gone && { icon: <KeyRound />, label: p.rotating ? t("接着换密钥") : t("换密钥"), disabled: !live, onClick: () => onAsk("rotate") },
           { icon: <Eraser />, label: t("清空记忆"), danger: true, onClick: () => onAsk("clear") },
           !p.gone && { icon: <UserMinus />, label: t("移除"), danger: true, onClick: () => onAsk("remove") },
@@ -210,13 +214,17 @@ function Person({ p, sizes, off, hold, wait, live, onAsk, onConnect, onRetry, on
         <div key={l.host + "/" + l.instance} className="mem-link">
           <div className="mem-name"><Bot /><div><span>{l.instance}</span><small>{l.host}</small></div></div>
           {l.state === "ok" ? <span className="mem-acts">
+              <button className="btn icon ghost" disabled={off || !!wait} title={wait || t("重新接上")} aria-label={t("重新接上 {name}", { name: where(l) })} onClick={() => onAsk("relink", l)}><RefreshCw /></button>
               <span className="mem-size"><label htmlFor={`mem-${l.host}-${l.instance}`}>{t("每轮带")}</label>
                 <Select id={`mem-${l.host}-${l.instance}`} value={String(l.size)} disabled={off} options={sizeOptions(t, sizes)} onChange={(s) => { if (Number(s) !== l.size) onSize(l, Number(s)); }} /></span>
               <button className="btn ghost sm mem-disconnect" disabled={off} title={hold || undefined} onClick={() => onAsk("disconnect", l)}><Unplug />{t("断开")}</button>
             </span>
-            : <span className="mem-acts"><span className="mem-warn"><TriangleAlert />{l.state === "moved" ? t("Hindsight 的地址变了") : l.state === "stopped" ? t("这个 Hermes 没在运行") : l.state === "offline" ? t("现在连不上这台主机") : t("找不到这个 Hermes 了")}</span>
-              {l.state === "moved" ? <button className="btn sm" disabled={off || !!wait} title={wait || undefined} onClick={() => onAsk("relink", l)}><Plug />{t("重新接上")}</button>
-                : <button className="btn sm" disabled={off} title={hold || undefined} onClick={() => onAsk("forget", l)}>{t("去掉记录")}</button>}
+            : <span className="mem-acts"><span className="mem-warn"><TriangleAlert />{l.state === "moved" ? t("Hindsight 的地址变了") : l.state === "stopped" ? t("请先在“已安装”里启动这个 Hermes，再断开。") : l.state === "offline" ? t("现在连不上这台主机") : t("找不到这个 Hermes 了")}</span>
+              {l.state === "moved" ? <>
+                <button className="btn sm" disabled={off || !!wait} title={wait || undefined} onClick={() => onAsk("relink", l)}><Plug />{t("重新接上")}</button>
+                <button className="btn ghost sm mem-disconnect" disabled={off} title={hold || undefined} onClick={() => onAsk("disconnect", l)}><Unplug />{t("断开")}</button>
+              </>
+                : l.state !== "stopped" && <button className="btn sm" disabled={off} title={hold || undefined} onClick={() => onAsk("forget", l)}>{t("去掉记录")}</button>}
             </span>}
         </div>
       ))}</div>}
@@ -272,6 +280,7 @@ function Ask({ at, op, person: p, link: l, busy, onBack, onClose, onSubmit }: {
 }) {
   const t = useT();
   const [typed, setTyped] = useState("");
+  const [ack, setAck] = useState(false);
   const name = p?.name ?? "", n = p?.links.length ?? 0, many = p?.count?.n ?? 0;
   const real: MemoryOp = op === "relink" ? "connect" : op;
   const body = { op: real, person: p?.id, link: l && { host: l.host, instance: l.instance } };
@@ -290,10 +299,10 @@ function Ask({ at, op, person: p, link: l, busy, onBack, onClose, onSubmit }: {
       p?.gone && t("清空以后，{name} 也会从名单里去掉。", { name })].filter(Boolean).join(" "), label: t("清空"), icon: <Eraser />, danger: true },
     repair: { title: t("修好密钥"), say: t("会把每个人的密钥重新写一遍，再把接着的 Hermes 重新接好。Hindsight 和这些 Hermes 会各重启一次。"), label: t("修好"), icon: <Wrench /> },
     disconnect: { title: t("断开 {name}", { name: l ? where(l) : "" }), say: t("断开后这个 Hermes 不再记，也想不起以前的事。已经记住的不会丢。Hermes 会重启一次。"), label: t("断开"), icon: <Unplug />, danger: true },
-    forget: { title: t("去掉 {name} 的记录", { name: l ? where(l) : "" }), say: t("只从这里去掉，不会去改那个 Hermes。它要是还在运行，会继续用原来的密钥记；想让它彻底停下，去掉以后再给 {name} 换一次密钥。", { name }), label: t("去掉记录"), icon: <Unplug />, danger: true },
+    forget: { title: t("去掉 {name} 的记录", { name: l ? where(l) : "" }), say: t("同机时会退出这个 Hermes 的容器网络。不会清除 Hermes 里的设置，跨主机仍可能访问记忆。请随后给 {name} 换密钥，其他关联实例会一起更新。", { name }), label: t("去掉记录"), icon: <Unplug />, danger: true },
     relink: { title: t("重新接上 {name}", { name: l ? where(l) : "" }), say: t("会把新地址写进这个 Hermes，再重启它一次。已经记住的不受影响。"), label: t("重新接上"), icon: <Plug /> },
   };
-  const s = says[op], ok = !!check && !busy && (op !== "clear" || typed.trim() === name);
+  const s = says[op], ok = !!check && !busy && (op !== "clear" || typed.trim() === name) && (op !== "forget" || ack);
   return (
     <Modal title={s.title} onClose={onClose}
       footer={<>
@@ -301,6 +310,9 @@ function Ask({ at, op, person: p, link: l, busy, onBack, onClose, onSubmit }: {
         <button className={"btn " + (s.danger ? "danger" : "primary")} disabled={!ok} onClick={() => onSubmit({ ...body, name: op === "clear" ? typed.trim() : undefined })}>{s.icon}{s.label}</button>
       </>}>
       <p className="ask-say">{s.say}</p>
+      {op === "relink" && <div className="hint">{t("如果记忆插件不可用，批准后会从官方来源重新安装。")}</div>}
+      {op === "forget" && <label className="check"><input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} />
+        <span>{t("我知道，去掉记录不会撤销密钥。")}</span></label>}
       {op === "clear" && (
         <div className="field"><label htmlFor="mem-typed">{t("输入 {name} 确认", { name })}</label>
           <input id="mem-typed" className="input" value={typed} autoFocus autoComplete="off" spellCheck={false} onChange={(e) => setTyped(e.target.value)} /></div>
@@ -326,6 +338,8 @@ function Connect({ at, person, sizes, busy, onBack, onClose, onSubmit }: {
   const [v, setV] = useState<MemoryView | null>(null);
   const [error, setError] = useState("");
   const [pick, setPick] = useState("");
+  const [search, setSearch] = useState("");
+  const hosts = useStore((s) => s.hosts);
   const [size, setSize] = useState(String(sizes[1] ?? sizes[0]));
   const load = useCallback(() => {
     api.appMemory(at.host, at.instance, true).then((r) => {
@@ -335,11 +349,27 @@ function Connect({ at, person, sizes, busy, onBack, onClose, onSubmit }: {
     }).catch((e) => setError(e instanceof Error ? e.message : String(e)));
   }, [at]);
   useEffect(load, [load]);
-  const list = v?.hermes ?? [];
-  const chosen = list.find((h) => h.host + "/" + h.instance === pick);
+  const names = useMemo(() => new Map(hosts.map((h) => [h.name, h])), [hosts]);
+  const groups = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const match = (name: string) => {
+      const host = names.get(name);
+      return !q || (host ? hostNamed(host, q) : name.toLowerCase().includes(q));
+    };
+    const byHost = new Map<string, MemoryHermes[]>();
+    for (const h of v?.hermes ?? []) {
+      if (!match(h.host) && !h.instance.toLowerCase().includes(q)) continue;
+      if (!byHost.has(h.host)) byHost.set(h.host, []);
+      byHost.get(h.host)!.push(h);
+    }
+    for (const host of v?.offline ?? []) if (match(host)) byHost.set(host, []);
+    return [...byHost].sort(([a, x], [b, y]) =>
+      Number(b === at.host) - Number(a === at.host) || Number(!x.length) - Number(!y.length) || a.localeCompare(b));
+  }, [at.host, names, search, v]);
+  const chosen = groups.flatMap(([, rows]) => rows).find((h) => h.state === "ok" && h.host + "/" + h.instance === pick);
   const link = chosen && { host: chosen.host, instance: chosen.instance };
   const { check, error: cerr } = useCheck(link ? { ...at, op: "connect", person: person.id, link, size: Number(size) } : null);
-  const none = !!v && list.length === 0;
+  const none = !!v && !v.hermes?.length && !v.offline?.length;
   return (
     <Modal title={t("给 {name} 接上 Hermes", { name: person.name })} onClose={onClose}
       footer={<>
@@ -351,22 +381,30 @@ function Connect({ at, person, sizes, busy, onBack, onClose, onSubmit }: {
           {!!v.offline?.length && <p>{t("现在连不上 {hosts}，上面的 Hermes 没有列出来。", { hosts: v.offline.join(t("、")) })}</p>}
           <Link className="btn primary" to="/apps?tab=catalog">{t("去应用目录")}</Link></Empty> : <>
         <div className="field">
-          <span className="mem-label" id="mem-which">Hermes</span>
-          <div className="mig-list mem-pick" role="radiogroup" aria-labelledby="mem-which">
-            {!v ? !error && <div className="muted"><RefreshCw size={13} className="spin" />{t("正在看各台主机上有哪些 Hermes…")}</div> : list.map((h) => {
+          <label className="mem-label" htmlFor="mem-search" id="mem-which">Hermes</label>
+          <input id="mem-search" className="input" type="search" placeholder={t("搜索主机名、别名或容器名")} value={search} onChange={(e) => setSearch(e.target.value)} />
+          <div className="mem-pick" role="radiogroup" aria-labelledby="mem-which">
+            {!v ? !error && <div className="muted"><RefreshCw size={13} className="spin" />{t("正在看各台主机上有哪些 Hermes…")}</div> : !groups.length ? <div className="muted">{t("没有匹配的容器")}</div>
+              : groups.map(([host, rows]) => <div key={host} className="mem-group" role="group" aria-label={host}>
+              <div className="mem-group-head">
+                <b>{host}</b><AliasText alias={names.get(host)?.alias} />
+                <span>{!rows.length ? t("离线") : host === at.host ? t("同机@@记忆") : t("跨主机@@记忆")}</span>
+              </div>
+              {rows.map((h) => {
               const k = h.host + "/" + h.instance;
               return (
                 <label key={k} className={"check" + (h.state === "ok" ? "" : " no")}>
                   <input type="radio" name="mem-hermes" checked={pick === k} disabled={h.state !== "ok" || busy} onChange={() => setPick(k)} />
-                  <span className="mono path">{where(h)}</span>
+                  <span className="mono path">{h.instance}</span>
                   {h.state !== "ok" && <span className="mem-why">{h.state === "linked" ? (h.other ? t("接着另一个 Hindsight（{where}）", { where: h.other }) : t("接着 {name}", { name: h.person ?? "" }))
                     : h.state === "stopped" ? t("没在运行") : h.state === "offline" ? t("读不到它的网络")
                     : <>{t("这两台主机之间还没有隧道")} <Link to={`/hosts/${encodeURIComponent(at.host)}?tab=network`}>{t("去网络页")}</Link></>}</span>}
                 </label>
               );
-            })}
+              })}
+            </div>)}
           </div>
-          {!!v?.offline?.length && <span className="hint">{t("现在连不上 {hosts}，上面的 Hermes 没有列出来。", { hosts: v.offline.join(t("、")) })}</span>}
+          {v?.hermes?.some((h) => h.host !== at.host) && <span className="hint">{t("跨主机请先配对 WireGuard，或让两台主机加入同一个 Tailscale 网络。请只在隧道内放行 Hindsight 端口。")}</span>}
         </div>
         <div className="field">
           <span className="mem-label" id="mem-how">{t("每轮带多少")}</span>
@@ -375,7 +413,9 @@ function Connect({ at, person, sizes, busy, onBack, onClose, onSubmit }: {
           </div></div>
           <span className="hint">{t("带得越多，记得越全，每次对话也越长。")}</span>
         </div>
-        <div className="hint">{t("这个 Hermes 和里面的智能体会共用 {name} 的记忆。不同的人请各用一个 Hermes 实例。", { name: person.name })}</div>
+        <div className="hint">{person.links.length
+          ? t("新接入的 Hermes 和它的智能体将与已关联的实例共用 {name} 的记忆和密钥。不同的人请各用一个 Hermes 实例。", { name: person.name })
+          : t("这个 Hermes 和里面的智能体会共用 {name} 的记忆。不同的人请各用一个 Hermes 实例。", { name: person.name })}</div>
         <div className="hint">{t("会装上记忆插件并重启这个 Hermes。第一次要下载约 100 MB，装好占约 1.7 GB，得等一两分钟。")}</div>
         <Changes check={check} />
         {link ? <Steps check={check} error={cerr} /> : <div className="muted mem-prep">{v ? t("选一个 Hermes 再接") : ""}</div>}

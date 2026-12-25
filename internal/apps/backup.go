@@ -410,6 +410,13 @@ type AppRestore struct {
 // Steps 把恢复渲染成按顺序执行的步骤（都在同一台主机上）。
 func (r *AppRestore) Steps() ([]MigrateStep, error) {
 	inst := r.Rec.Instance
+	if err := checkProwlarrRestore(r.Rec, r.Backup.Record, r.OldCompose); err != nil {
+		return nil, err
+	}
+	peersGuard, err := prowlarrGuard(r.Rec)
+	if err != nil {
+		return nil, err
+	}
 	if r.Rec.Type != TypeCompose || !InstanceRe.MatchString(inst) {
 		return nil, errors.New("只有容器应用能恢复")
 	}
@@ -446,7 +453,7 @@ func (r *AppRestore) Steps() ([]MigrateStep, error) {
 	}
 
 	steps := []MigrateStep{
-		{Title: "停止应用", Command: "gzip -t " + bdir + "/" + r.Backup.Name + ".tar.gz && cd " + dir + " && " + compose + " stop", Undo: "cd " + dir + " && " + compose + " up -d", Timeout: backupStartTimeout},
+		{Title: "停止应用", Command: "gzip -t " + bdir + "/" + r.Backup.Name + ".tar.gz && cd " + dir + " && " + compose + " stop", Undo: "cd " + dir + " && " + compose + " up -d" + memoryRejoin(r.Rec), Timeout: backupStartTimeout},
 		{Title: "把现在的数据另存一份", Timeout: BackupTimeout, Command: "umask 077\ncd " + dir + " || exit 1\nf=" + bdir + "/" + before + "\n" + pack(inst, volumes, paths, false) +
 			prune(inst, "before-[0-9]{8}T[0-9]{6}Z", keepBefore) + `echo "hostower: 现在的数据另存为 ` + before + `，$(du -h "$f".tar.gz | cut -f 1)"`},
 	}
@@ -461,6 +468,10 @@ func (r *AppRestore) Steps() ([]MigrateStep, error) {
 					return "", errors.New("compose 文件里有一行和面板用的分隔标记相同")
 				}
 			}
+			if rec.App == "prowlarr" {
+				// 避免磁盘满等写入失败把 app.json 截空，让回滚仍有完整的版本可比对。
+				return "umask 077 && printf '%s\\n' " + snippet.Quote(recordJSON(rec)) + " > app.json.pending && cat > compose.yaml.pending <<'" + heredocTag + "' && mv -f app.json.pending app.json && mv -f compose.yaml.pending compose.yaml\n" + text + heredocTag, nil
+			}
 			return "umask 077 && cd " + dir + " && printf '%s\\n' " + snippet.Quote(recordJSON(rec)) + " > app.json && cat > compose.yaml <<'" + heredocTag + "'\n" + text + heredocTag, nil
 		}
 		to, err := write(*r.Backup.Record, r.OldCompose)
@@ -473,8 +484,34 @@ func (r *AppRestore) Steps() ([]MigrateStep, error) {
 		}
 		steps = append(steps, MigrateStep{Title: "换回当时的版本和设置", Command: to, Undo: back})
 	}
-	return append(steps,
+	steps = append(steps,
 		MigrateStep{Title: "换回备份里的数据", Command: unpack(r.Backup.Name), Undo: unpack(before), Timeout: BackupTimeout},
 		// 起不来时先停下，再把数据换回去。
-		MigrateStep{Title: "启动应用", Command: "cd " + dir + " && " + compose + " up -d --wait --remove-orphans" + alephRejoin(r.Rec), Undo: "cd " + dir + " && " + compose + " stop", Timeout: backupStartTimeout}), nil
+		MigrateStep{Title: "启动应用", Command: "cd " + dir + " && " + compose + " up -d --wait --remove-orphans" + memoryRejoin(r.Rec) + alephRejoin(r.Rec), Undo: "cd " + dir + " && " + compose + " stop", Timeout: backupStartTimeout})
+	if r.Rec.App == "prowlarr" {
+		// 执行失败的当前步骤也会回滚。每次都核对预期版本，不能用旧审批覆盖之后的解绑。
+		current := r.Rec
+		guard := func(rec Record, cmd string, alternatives ...Record) string {
+			if cmd == "" {
+				return ""
+			}
+			return "cd " + dir + " && " + searchLock + searchUnchanged(rec, alternatives...) + "{ " + peersGuard + "true; } && " + cmd
+		}
+		canonical := r.Rec
+		canonical.searchRevision = ""
+		for i := range steps {
+			steps[i].Command = guard(current, steps[i].Command)
+			// 回滚前可能未写入，回滚后可能是相同配置的规范 JSON，不能因旧字段顺序拒绝重启。
+			if i == 2 && r.OldCompose != "" {
+				current = *r.Backup.Record
+				current.searchRevision = ""
+				steps[i].Undo = guard(current, steps[i].Undo, r.Rec, canonical)
+			} else if i == 0 && r.OldCompose != "" {
+				steps[i].Undo = guard(r.Rec, steps[i].Undo, canonical)
+			} else {
+				steps[i].Undo = guard(current, steps[i].Undo)
+			}
+		}
+	}
+	return steps, nil
 }

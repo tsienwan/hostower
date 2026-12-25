@@ -1,0 +1,75 @@
+.prow-picker, .prow-links, .prow-links section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  min-width: 0;
+}
+.prow-picker { max-height: 256px; overflow-y: auto; }
+.prow-picker button, .prow-entry {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: start;
+  min-height: 44px;
+  padding: 10px 12px;
+  cursor: pointer;
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  font: inherit;
+}
+.prow-picker button > span, .prow-entry span, .prow-source div {
+  min-width: 0;
+  flex: 1;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.prow-picker button:hover, .prow-entry:hover { background: var(--hover); }
+.prow-picker button[aria-pressed="true"], .prow-entry[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.prow-picker button i {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+}
+.prow-picker button[aria-pressed="true"] i { border-color: var(--accent); color: var(--accent); }
+.prow-picker button i svg { width: 14px; height: 14px; stroke-width: 3px; }
+.prow-entry:disabled, .prow-picker button:disabled { opacity: .6; cursor: default; }
+.prow-source, .prow-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.prow-links { gap: 20px; }
+.prow-links section { padding-top: 16px; border-top: 1px solid var(--border); }
+.prow-links p, .prow-links small, .prow-picker small { font-weight: 400; color: var(--text-2); line-height: 1.55; }
+.prow-links p { margin: 0 0 4px; font-size: 13px; }
+.prow-links small, .prow-picker small { display: block; margin-top: 3px; font-size: 12px; }
+.prow-source > svg, .prow-entry > svg { width: 18px; height: 18px; flex: none; color: var(--text-2); }
+.prow-entry[aria-pressed="true"] svg, .prow-source > svg { color: var(--accent); }
+
+.peer-directory, .peer-field, .peer-host, .peer-list {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.peer-list { overflow-y: auto; max-height: min(36dvh, 320px); }
+.peer-list, .prow-picker { align-content: start; }
+.peer-title, .peer-filter { display: flex; align-items: center; gap: 7px; }
+.peer-filter { position: relative; }
+.peer-filter > svg { position: absolute; left: 12px; width: 16px; height: 16px; color: var(--text-2); }
+.peer-filter input.input { padding-left: 36px; width: 100%; min-width: 0; }
+.peer-title { margin: 7px 0 0; color: var(--text-2); font-size: 12px; overflow-wrap: anywhere; }
+.peer-title strong { min-width: 0; font-weight: 550; }
+.peer-title > svg { flex: none; width: 14px; height: 14px; }
+.peer-title > span { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+.peer-offline { overflow-wrap: anywhere; }
+.peer-offline summary { cursor: pointer; }
+.prow-heading b { flex: none; }
+.prow-heading > small { min-width: 0; overflow-wrap: anywhere; text-align: end; margin: 0; }
+.peer-host .peer-title { padding: 6px 9px; border-radius: 8px; background: var(--hover); }
+.peer-host .peer-title strong { color: var(--text); }

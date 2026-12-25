@@ -32,7 +32,7 @@ var (
 	simMemStatusRe = regexp.MustCompile(`^docker inspect --type container -f '\{\{\.Name\}\} \{\{json \.State\}\} .*' ([a-z0-9-]+)-api [a-z0-9-]+-db 2>/dev/null; ls `)
 	simMemListRe   = regexp.MustCompile(`printf '%s\\n' '((?:[^']|'\\'')*)' > "\$a/config\.json\.new"`)
 	simMemRevRe    = regexp.MustCompile(`grep -q '"rev":"([0-9a-f]{8})"'`)
-	simMemOnRe     = regexp.MustCompile(`' on (p[0-9a-f]{8}) \S+ [0-9]+ \|\| exit 1; `)
+	simMemOnRe     = regexp.MustCompile(`' on (p[0-9a-f]{8}) \S+ [0-9]+( repair-plugin| reuse)? \|\| exit 1; `)
 	simMemOffRe    = regexp.MustCompile(`' off (any|p[0-9a-f]{8}) </dev/null; `)
 	simMemSizeRe   = regexp.MustCompile(`' size (p[0-9a-f]{8}) [0-9]+ </dev/null `)
 	simMemRetryRe  = regexp.MustCompile(`-api python3 -I -c .*' (p[0-9a-f]{8}) </dev/null$`)
@@ -68,7 +68,7 @@ func (sh *simHost) memoryCommand(cmd string) (lines []string, code int, ok bool)
 	if m := simMemStatusRe.FindStringSubmatch(cmd); m != nil {
 		return sh.memoryStatus(m[1]), 0, true
 	}
-	if m := simMemLeaveRe.FindStringSubmatch(cmd); m != nil && strings.HasPrefix(cmd, m[0]) {
+	if m := simMemLeaveRe.FindStringSubmatch(cmd); m != nil && (strings.HasPrefix(cmd, m[0]) || strings.HasPrefix(cmd, "if docker network inspect ")) {
 		if a := sh.apps[m[2]]; a != nil {
 			delete(a.memory().nets, m[1])
 		}
@@ -143,12 +143,12 @@ func (sh *simHost) memoryCommand(cmd string) (lines []string, code int, ok bool)
 	for _, x := range l.Links {
 		mem.used[x.Person] = true
 	}
+	for _, m := range simMemLeaveRe.FindAllStringSubmatch(cmd, -1) {
+		delete(mem.nets, m[1])
+	}
 	if strings.Contains(cmd, "docker exec -i "+inst+"-api sh -c ") {
 		mem.sets++
 		return []string{"hostower: 好了"}, 0, true
-	}
-	if m := simMemLeaveRe.FindStringSubmatch(cmd); m != nil {
-		delete(mem.nets, m[1])
 	}
 	return []string{"hostower: 记下了"}, 0, true
 }

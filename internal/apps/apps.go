@@ -677,11 +677,24 @@ func (a *App) Values(in map[string]string) (map[string]string, error) {
 				v = alt
 				break
 			}
+			if a.Name == "prowlarr" && (p.Name == "aleph" || p.Name == "remote_aleph") {
+				peers, err := searchPeers(v, p.Name == "remote_aleph")
+				if err != nil {
+					return nil, err
+				}
+				v = strings.Join(peers, ",")
+				break
+			}
 			if !p.re.MatchString(v) || !plainValue(v) {
 				return nil, fmt.Errorf("%s：格式不对", p.Title)
 			}
 		}
 		out[p.Name] = v
+	}
+	if a.Name == "prowlarr" {
+		if err := checkSearchTargets(out); err != nil {
+			return nil, err
+		}
 	}
 	return out, nil
 }
@@ -742,7 +755,7 @@ func (a *App) render(values map[string]string, instance string) (string, error) 
 
 // renderTags 和 render 一样，另外把 tags 里记的镜像换成对应的标签（见 Record.Tags）。
 func (a *App) renderTags(values map[string]string, instance string, tags map[string]string) (string, error) {
-	tpl, err := template.New(a.Name).Option("missingkey=error").Funcs(template.FuncMap{"parent": ParentDomain}).Parse(a.Compose)
+	tpl, err := template.New(a.Name).Option("missingkey=error").Funcs(template.FuncMap{"parent": ParentDomain, "alephPeers": alephNetworksForSearch}).Parse(a.Compose)
 	if err != nil {
 		return "", fmt.Errorf("compose 模板：%w", err)
 	}
@@ -903,6 +916,10 @@ type Record struct {
 	Tags map[string]string `json:"tags,omitempty"`
 	// MovedTo 非空表示这个实例已经迁到了另一台主机（面板里那台主机的名字）：这里的容器停着、数据原样留着，等人确认后清理。
 	MovedTo string `json:"movedTo,omitempty"`
+	// memoryPeers 仅由同一轮主机查询生成。不能从 app.json 传入，也不写进备份。
+	memoryPeers    []memoryPeer
+	searchRevision string
+	memoryConflict bool
 }
 
 func instanceDir(inst string) string { return "~/.hostower/apps/" + inst }
@@ -940,6 +957,10 @@ func (a *App) PlanInstall(instance string, values, secrets map[string]string, ve
 		}
 		in.Compose, in.Version = compose, a.Version
 		rec.Version, rec.Params = a.Version, values
+		guard, err := prowlarrGuard(rec)
+		if err != nil {
+			return nil, err
+		}
 		dir := instanceDir(instance)
 		var b strings.Builder
 		b.WriteString("docker compose version >/dev/null 2>&1 || { echo 'hostower: 这台主机没有 Docker Compose v2（docker compose 命令）'; exit 3; }; ")
@@ -947,6 +968,9 @@ func (a *App) PlanInstall(instance string, values, secrets map[string]string, ve
 		b.WriteString(linkGuard(compose))
 		b.WriteString(a.nonlocalBind(values))
 		b.WriteString("umask 077 && mkdir -p " + dir + " && cd " + dir + " && ")
+		if a.Name == "prowlarr" {
+			b.WriteString(searchLock + "{ " + guard + "true; } && " + `{ [ ! -e app.json ] || { echo 'hostower: Prowlarr 实例已存在，请刷新后重试'; exit 3; }; } && `)
+		}
 		if len(in.Secrets) > 0 {
 			b.WriteString("cat > .env && ")
 		}
@@ -1094,6 +1118,10 @@ func (a *App) planCompose(rec Record, values, secrets map[string]string, pull bo
 		return nil, err
 	}
 	in.Compose = compose
+	guard, err := prowlarrGuard(nrec)
+	if err != nil {
+		return nil, err
+	}
 	dir, p := instanceDir(rec.Instance), " -p "+rec.Instance
 	var b strings.Builder
 	b.WriteString("docker compose version >/dev/null 2>&1 || { echo 'hostower: 这台主机没有 Docker Compose v2（docker compose 命令）'; exit 3; }; ")
@@ -1104,13 +1132,29 @@ func (a *App) planCompose(rec Record, values, secrets map[string]string, pull bo
 	if len(in.Secrets) > 0 {
 		b.WriteString(writeEnv(keep))
 	}
-	b.WriteString("printf '%s\\n' " + snippet.Quote(recordJSON(nrec)) + " > app.json && ")
-	b.WriteString("cat > compose.yaml <<'" + heredocTag + "' && ")
+	record := "printf '%s\\n' " + snippet.Quote(recordJSON(nrec)) + " > app.json"
+	file := "compose.yaml"
+	if rec.App == "prowlarr" {
+		// 等 Compose 成功应用新网络再替换配置，拉取或启动失败时保留原关联记录。
+		b.WriteString(searchLock + searchUnchanged(rec) + "{ " + guard + "true; } && ")
+		file += ".pending"
+		p += " -f " + file
+	} else {
+		b.WriteString(record + " && ")
+	}
+	b.WriteString("cat > " + file + " <<'" + heredocTag + "' && ")
 	if pull {
 		b.WriteString("docker compose" + p + " pull && ")
 	}
 	b.WriteString("docker compose" + p + " up -d")
-	b.WriteString(a.memoryRejoin(rec))
+	// 单选从 A 改到 B 时外部网络引用的键仍为 aleph，强制重建以移除 A。
+	if rec.App == "prowlarr" && rec.Params["aleph"] != values["aleph"] {
+		b.WriteString(" --force-recreate")
+	}
+	if rec.App == "prowlarr" {
+		b.WriteString(" && mv -f " + file + " compose.yaml && " + record + ".pending && mv -f app.json.pending app.json")
+	}
+	b.WriteString(memoryRejoin(rec))
 	b.WriteString(alephRejoin(rec))
 	if len(removeOld) > 0 {
 		b.WriteString(removeImagesSuffix(OldImages(removeOld, compose)))
@@ -1291,17 +1335,24 @@ func PlanAction(rec Record, pkg, action string) (string, error) {
 	if !InstanceRe.MatchString(rec.Instance) {
 		return "", errors.New("实例名不合法")
 	}
+	if rec.memoryConflict && (action == ActUninstall || action == ActPurge) {
+		return "", errors.New("多个 Hindsight 关联了此 Hermes，请先在记忆中解除冲突")
+	}
 	dir := instanceDir(rec.Instance)
 	p := " -p " + rec.Instance
 	switch rec.Type {
 	case TypeCompose:
 		switch action {
 		case ActStart, ActRestart:
-			return "cd " + dir + " && docker compose" + p + " " + action + alephRejoin(rec), nil
+			guard, err := prowlarrGuard(rec)
+			if err != nil {
+				return "", err
+			}
+			return guard + "cd " + dir + " && docker compose" + p + " " + action + memoryRejoin(rec) + alephRejoin(rec), nil
 		case ActStop:
 			return "cd " + dir + " && docker compose" + p + " " + action, nil
 		case ActUninstall:
-			return "cd " + dir + " && docker compose" + p + " down" + alephNetworks(rec, true) + " && mv -f app.json removed.json", nil
+			return "cd " + dir + memoryBeforeDown(rec) + " && docker compose" + p + " down" + alephNetworks(rec, true) + " && mv -f app.json removed.json", nil
 		case ActPurge:
 			// 容器写出来的数据常常属于 root：当前账号删不掉时先试 sudo；sudo 也用不了时
 			// （没配 sudo，或者塔台的服务设置了 NoNewPrivileges），借一个临时容器把目录里的东西删掉。
@@ -1312,7 +1363,7 @@ func PlanAction(rec Record, pkg, action string) (string, error) {
 			inUse := `for v in $(docker volume ls -q --filter label=` + composeProject + "=" + rec.Instance + `); do ` +
 				`u="$(docker ps -a --filter volume="$v" --format '{{.Label "` + composeProject + `"}} {{.Names}}' | awk '$1 != "` + rec.Instance + `" { printf "%s%s", s, $NF; s = "、" }')"; ` +
 				`[ -z "$u" ] || { echo "hostower: 别的容器还在用它的数据卷 ${v}，删不掉：${u}。没有继续，什么都没改。先卸载它们，或者在它们的“修改设置”里清空要连接的实例名，再来删"; exit 3; }; done; `
-			return inUse + "cd " + dir + " && docker compose" + p + " down -v" + alephNetworks(rec, true) + " && cd && { rm -rf " + dir + " 2>/dev/null || sudo -n rm -rf " + dir + " 2>/dev/null || " +
+			return inUse + "cd " + dir + memoryBeforeDown(rec) + " && docker compose" + p + " down -v" + alephNetworks(rec, true) + " && cd && { rm -rf " + dir + " 2>/dev/null || sudo -n rm -rf " + dir + " 2>/dev/null || " +
 				"{ docker run --rm -v " + abs + " " + purgeHelperImage + " sh -c 'rm -rf /d/* /d/.[!.]* /d/..?*' && rm -rf " + dir + "; }; }", nil
 		}
 	case TypeNpm:
@@ -1340,7 +1391,7 @@ func PlanAction(rec Record, pkg, action string) (string, error) {
 // ListCommand 是“已安装”列表的只读查询：读每个实例的 app.json，再列出带应用标签的容器。
 // 第三段是本机镜像的摘要（仓库:标签 → 摘要），用来和镜像仓库比对，看同一个标签有没有新构建。
 const ListCommand = `cat ~/.hostower/apps/*/app.json 2>/dev/null; cat ~/.hostower/apps/*/config.json 2>/dev/null; echo '---'; docker ps -a --filter label=` + LabelKey +
-	` --format '{{.Label "` + LabelKey + `"}}	{{.Names}}	{{.State}}	{{.Status}}	{{.Ports}}' 2>/dev/null; echo '---'; docker images --digests --format '{{.Repository}}:{{.Tag}}	{{.Digest}}' 2>/dev/null`
+	` --format '{{.Label "` + LabelKey + `"}}	{{.Names}}	{{.State}}	{{.Status}}	{{.Ports}}	{{.Networks}}' 2>/dev/null; echo '---'; docker images --digests --format '{{.Repository}}:{{.Tag}}	{{.Digest}}' 2>/dev/null`
 
 // Container 是实例里的一个容器。
 type Container struct {
@@ -1354,6 +1405,8 @@ type Container struct {
 type Installed struct {
 	Record
 	Containers []Container `json:"containers"`
+	// SearchPeers 只表示观测到的同机容器网络，不能据此判定密钥或授予权限。
+	SearchPeers []string `json:"searchPeers,omitempty"`
 }
 
 // ParseList 解析 ListCommand 的输出。
@@ -1401,9 +1454,13 @@ func ParseListDigests(out string) ([]Installed, map[string]string) {
 			continue
 		}
 		r.Config = nil
+		if r.App == "prowlarr" {
+			r.searchRevision = searchRevision(line)
+		}
 		list = append(list, Installed{Record: r, Containers: []Container{}})
 		idx[r.Instance] = len(list)
 	}
+	nets := map[string][]string{}
 	for _, line := range strings.Split(tail, "\n") {
 		f := strings.Split(strings.TrimRight(line, "\r"), "\t")
 		if len(f) < 4 {
@@ -1417,7 +1474,11 @@ func ParseListDigests(out string) ([]Installed, map[string]string) {
 		if len(f) > 4 {
 			c.Ports = f[4]
 		}
+		if len(f) > 5 && f[0] == f[1] {
+			nets[f[0]] = strings.Split(f[5], ",")
+		}
 		list[i-1].Containers = append(list[i-1].Containers, c)
 	}
+	indexSearchPeers(list, nets)
 	return list, digests
 }

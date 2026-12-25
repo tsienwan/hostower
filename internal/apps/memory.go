@@ -260,7 +260,7 @@ const (
 )
 
 // SetKeys 是写整份密钥和名单、再重启 Hindsight 的命令；标准输入是 KeyLines 的各行，每行“编号=密钥”。rev 是现在的名单的编号。
-func (m *Memory) SetKeys(inst, rev string) (string, error) {
+func (m *Memory) SetKeys(inst, rev string, leave ...string) (string, error) {
 	if err := m.ready(inst, rev); err != nil {
 		return "", err
 	}
@@ -275,7 +275,14 @@ func (m *Memory) SetKeys(inst, rev string) (string, error) {
 		// 面板没有名单、容器里却有密钥：多半是名单丢了，盖上去会让原来的人都连不上。
 		first = "docker exec " + api + ` sh -c '! grep -q "^p" ` + memoryKeyDir + `/keys 2>/dev/null' </dev/null || { echo 'hostower: 这里已经有密钥了，但面板没有名单：换一个实例名重装，或者先把原来的 config.json 放回去'; exit 3; }; `
 	}
-	return memoryHead(inst) + memoryRev(rev) + memoryUp(api) + first + memoryWait(inst) +
+	out := ""
+	for _, h := range leave {
+		if !InstanceRe.MatchString(h) || h == inst {
+			return "", errors.New("实例名不合法")
+		}
+		out += memoryLeave(inst, h)
+	}
+	return memoryHead(inst) + memoryRev(rev) + memoryUp(api) + memoryService(inst, "api") + first + out + memoryWait(inst) +
 		"docker exec -i " + api + " sh -c " + snippet.Quote(memoryWriteKeys) + " sh " + m.Keys + " " + strconv.Itoa(n) + stdin + " || { echo 'hostower: 写不了密钥，什么都没改'; exit 1; }; " +
 		m.put(inst) + "docker restart -t 75 " + api + " >/dev/null && up || { echo 'hostower: 已经写好，但 Hindsight 十分钟内没有起来：到“已安装”里看它的状态'; exit 1; }; echo 'hostower: 好了'", nil
 }
@@ -294,48 +301,12 @@ func (m *Memory) Save(inst, rev, leave string) (string, error) {
 	}
 	out := ""
 	if leave != "" {
-		if !InstanceRe.MatchString(leave) {
+		if !InstanceRe.MatchString(leave) || leave == inst {
 			return "", errors.New("实例名不合法")
 		}
-		out = "docker network disconnect " + MemoryNetwork(leave) + " " + MemoryAPI(inst) + " 2>/dev/null; "
+		out = memoryLeave(inst, leave)
 	}
-	return memoryHead(inst) + memoryRev(rev) + m.put(inst) + out + "echo 'hostower: 记下了'", nil
-}
-
-// MemoryJoin 让 Hindsight 加入同一台主机上一个 Hermes 的容器网络，undo 退出来。已经在里面不算失败。
-func MemoryJoin(inst, hermes string) (cmd, undo string, err error) {
-	if !InstanceRe.MatchString(inst) || !InstanceRe.MatchString(hermes) {
-		return "", "", errors.New("实例名不合法")
-	}
-	net, api := MemoryNetwork(hermes), MemoryAPI(inst)
-	return memoryHead(inst) + memoryUp(api) + memoryAttach(net, api) + " || { echo 'hostower: 连不进 Hermes 的容器网络：在“已安装”里重新启动 Hermes，再试一次'; exit 1; }; echo 'hostower: 好了'",
-		"docker network disconnect " + net + " " + api + " 2>/dev/null; true", nil
-}
-
-func memoryAttach(net, api string) string {
-	return "{ docker network connect " + net + " " + api + " 2>/dev/null || docker network inspect -f '{{range .Containers}}{{.Name}} {{end}}' " + net + " 2>/dev/null | grep -qw " + api + "; }"
-}
-
-// memoryRejoin 接在重建容器的命令后面：新容器只在自己的网络里，同一台主机上接着的 Hermes 会连不上，重新加进去。
-// 加不进去的（那个 Hermes 已经卸载）不算失败，“记忆”里看得到。
-func (a *App) memoryRejoin(rec Record) string {
-	if !a.Memory {
-		return ""
-	}
-	m, err := ParseMemory(rec)
-	if err != nil {
-		return ""
-	}
-	out := ""
-	for _, l := range m.Links {
-		if l.URL == MemoryLocalURL(rec.Instance) {
-			out += "docker network connect " + MemoryNetwork(l.Instance) + " " + MemoryAPI(rec.Instance) + " 2>/dev/null; "
-		}
-	}
-	if out == "" {
-		return ""
-	}
-	return " && { " + out + "true; }"
+	return memoryHead(inst) + memoryRev(rev) + out + m.put(inst) + "echo 'hostower: 记下了'", nil
 }
 
 // memoryPy 是在 Hermes 容器里跑一次 memory_hermes.py 的命令。
@@ -351,12 +322,38 @@ func memoryRestart(hermes string) string {
 	return "docker restart -t 60 " + hermes + " >/dev/null || exit 1; "
 }
 
-// MemoryConnect 把一个 Hermes 接到这个人的记忆：也用于换密钥和重新接上。标准输入是密钥（一行）。
+// MemoryConnect 把一个新的 Hermes 接到这个人的记忆。标准输入是密钥（一行）。
 func MemoryConnect(hermes, person, url string, size int) (string, error) {
+	return memoryConnect(hermes, person, url, size, false, false)
+}
+
+// MemoryReconnect 给已有连接换地址、修复或换密钥。旧名单不能让同名新实例拿到密钥。
+func MemoryReconnect(hermes, person, url string, size int, repairPlugin bool) (string, error) {
+	return memoryConnect(hermes, person, url, size, true, repairPlugin)
+}
+
+func memoryConnect(hermes, person, url string, size int, existing, repairPlugin bool) (string, error) {
 	if !InstanceRe.MatchString(hermes) || !memoryIDRe.MatchString(person) || !memoryURLRe.MatchString(url) || !slices.Contains(MemorySizes, size) {
 		return "", errors.New("要接的 Hermes 不合法")
 	}
-	return memoryHead(hermes) + memoryUp(hermes) + memoryPy(hermes, "on "+person+" "+url+" "+strconv.Itoa(size), true) + " || exit 1; " + memoryRestart(hermes) +
+	guard := memoryService(hermes, "hermes")
+	if existing {
+		guard += memoryOwned(hermes, person) + " || { echo 'hostower: 这个 Hermes 没接着他的记忆：先断开，再重新接'; exit 1; }; "
+	}
+	if prefix, local := strings.CutSuffix(url, "-api:8888"); local {
+		inst := strings.TrimPrefix(prefix, "http://")
+		if !InstanceRe.MatchString(inst) || inst == hermes {
+			return "", errors.New("要接的 Hermes 不合法")
+		}
+		guard += memoryService(inst, "api") + memoryNetworkOK(inst, hermes) + " && " + memoryPresent(inst, hermes) + " || " + memoryNetworkError
+	}
+	args := "on " + person + " " + url + " " + strconv.Itoa(size)
+	if repairPlugin {
+		args += " repair-plugin"
+	} else if existing {
+		args += " reuse"
+	}
+	return memoryHead(hermes) + memoryUp(hermes) + guard + memoryPy(hermes, args, true) + " || exit 1; " + memoryRestart(hermes) +
 		memoryPy(hermes, "test "+person+" "+url, false) + " || exit 1; echo 'hostower: 接上了，能连到 Hindsight'", nil
 }
 
@@ -365,7 +362,7 @@ func MemoryDisconnect(hermes, person string) (string, error) {
 	if !InstanceRe.MatchString(hermes) || person != MemoryAnyone && !memoryIDRe.MatchString(person) {
 		return "", errors.New("要断开的 Hermes 不合法")
 	}
-	return memoryHead(hermes) + memoryUp(hermes) + memoryPy(hermes, "off "+person, false) + `; c=$?; [ "$c" != 9 ] || { echo 'hostower: 它本来就没接着'; exit 0; }; [ "$c" = 0 ] || exit 1; ` +
+	return memoryHead(hermes) + memoryUp(hermes) + memoryService(hermes, "hermes") + memoryPy(hermes, "off "+person, false) + `; c=$?; [ "$c" != 9 ] || { echo 'hostower: 它本来就没接着'; exit 0; }; [ "$c" = 0 ] || exit 1; ` +
 		memoryRestart(hermes) + memoryPy(hermes, "clean "+person, false) + " || exit 1; echo 'hostower: 断开了'", nil
 }
 
@@ -374,7 +371,7 @@ func MemoryResize(hermes, person string, size int) (string, error) {
 	if !InstanceRe.MatchString(hermes) || !memoryIDRe.MatchString(person) || !slices.Contains(MemorySizes, size) {
 		return "", errors.New("每轮带多少只能选少、适中、多")
 	}
-	return memoryHead(hermes) + memoryUp(hermes) + memoryPy(hermes, "size "+person+" "+strconv.Itoa(size), false) + " || exit 1; echo 'hostower: 改好了，新开的对话生效'", nil
+	return memoryHead(hermes) + memoryUp(hermes) + memoryService(hermes, "hermes") + memoryPy(hermes, "size "+person+" "+strconv.Itoa(size), false) + " || exit 1; echo 'hostower: 改好了，新开的对话生效'", nil
 }
 
 // MemoryClear 清空一个人的记忆（L2）：停下 Hindsight，删掉数据库里他的那一份，再启动。还在名单里的人启动时会重建空的一份。
@@ -386,7 +383,7 @@ func MemoryClear(inst, rev, person string) (string, error) {
 	// 扩展要是装在这一份里，删掉会连累所有人：先确认没有。
 	sql := "SET client_min_messages TO warning; DO $h$ BEGIN IF EXISTS (SELECT 1 FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace WHERE n.nspname = 'user_" + person +
 		"') THEN RAISE EXCEPTION 'extension'; END IF; END $h$; DROP SCHEMA IF EXISTS user_" + person + " CASCADE"
-	return memoryHead(inst) + memoryRev(rev) + memoryUp(db) + memoryWait(inst) + "docker stop -t 75 " + api + " >/dev/null || exit 1; docker exec " + db +
+	return memoryHead(inst) + memoryRev(rev) + memoryUp(db) + memoryService(inst, "db") + memoryService(inst, "api") + memoryWait(inst) + "docker stop -t 75 " + api + " >/dev/null || exit 1; docker exec " + db +
 		" psql -q -U hindsight -d hindsight -v ON_ERROR_STOP=1 -c " + snippet.Quote(sql) + " </dev/null; c=$?; docker start " + api +
 		" >/dev/null && up || { echo 'hostower: Hindsight 没有重新起来：到“已安装”里重启它'; exit 1; }; [ \"$c\" = 0 ] || { echo 'hostower: 没清掉，记忆还在'; exit 1; }; echo 'hostower: 已清空'", nil
 }
@@ -397,7 +394,7 @@ func MemoryRetry(inst, person string) (string, error) {
 		return "", errors.New("要重新整理的人不合法")
 	}
 	api := MemoryAPI(inst)
-	return memoryHead(inst) + memoryUp(api) + "docker exec " + api + " python3 -I -c " + snippet.Quote(strings.TrimSpace(memoryRetryPy)) + " " + person + " </dev/null", nil
+	return memoryHead(inst) + memoryUp(api) + memoryService(inst, "api") + "docker exec " + api + " python3 -I -c " + snippet.Quote(strings.TrimSpace(memoryRetryPy)) + " " + person + " </dev/null", nil
 }
 
 // ---------- 状态 ----------

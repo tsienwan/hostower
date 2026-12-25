@@ -1,5 +1,7 @@
 // Aleph 资源接入。
 const dict: Record<string, string> = {
+  "只能选择同机 Aleph 或远程地址中的一个。": "Wähle entweder eine lokale Aleph-Instanz oder eine entfernte Adresse.",
+  "请填写这台 Hermes 能访问的 Aleph HTTPS 地址，以 /agent-resources 结尾。": "Gib die HTTPS-Adresse von Aleph an, die dieses Hermes erreichen kann. Sie muss auf /agent-resources enden.",
   "保存密钥": "Schlüssel speichern",
   "恢复中断的配置": "Unterbrochene Einrichtung wiederherstellen",
   "会重启整个 Hermes 实例，请等所有助手完成回复。不同用户请分开部署。": "Die gesamte Hermes-Instanz startet neu. Warten Sie, bis alle Assistenten geantwortet haben. Nutzen Sie pro Person eine eigene Instanz.",
@@ -12,12 +14,13 @@ const dict: Record<string, string> = {
   "可直接提交下载": "Downloads direkt starten",
   "默认助手": "Standardassistent",
   "确认后保存": "Nach Bestätigung",
-  "填写 HTTPS 地址": "HTTPS-Adresse eingeben",
+  "远程 Aleph 或手填地址": "Entferntes Aleph oder eigene URL",
   "同机 · {name}": "Gleicher Host · {name}",
   "我已在 Aleph 撤销这位助手的授权。这里仅移除托管配置，应用密钥请另行删除。": "Ich habe den Zugriff in Aleph widerrufen. Hier wird nur die verwaltete Konfiguration entfernt. Den App-Schlüssel separat löschen.",
   "与 Aleph 授权一致的权限": "In Aleph erteilte Rechte",
   "预览只判级。批准后会从助手所在容器核对连接。": "Die Vorschau bewertet das Risiko. Nach Freigabe erfolgt die Verbindungsprüfung im Container des Assistenten.",
-  "在 Aleph 的资源搜索设置里，为这位助手单独授权。密钥将存为应用密钥，审批时只显示引用。": "Erteilen Sie diesem Assistenten in der Aleph-Ressourcensuche eigene Rechte. Der Schlüssel wird als App-Schlüssel gespeichert. Bei Freigabe erscheint nur die Referenz.",
+  "在 Aleph 为每位助手单独授权。共用密钥会共用权限和任务记录。不要填写 Prowlarr 的 API 密钥。审批时只显示应用密钥引用。": "Erteile jedem Assistenten in Aleph eine eigene Berechtigung. Ein gemeinsamer Schlüssel teilt Rechte und Aufgabenverlauf. Gib keinen API-Schlüssel von Prowlarr ein. Bei der Freigabe erscheint nur der Verweis auf den App-Schlüssel.",
+  "同机的 Aleph 不可用，请检查安装与运行状态。": "Aleph ist auf diesem Host nicht verfügbar. Prüfe, ob es installiert ist und läuft.",
   "在 Aleph 确认后下载": "In Aleph bestätigen",
   "粘贴新密钥": "Neuen Schlüssel einfügen",
   "只列出匹配的资源": "Nur Treffer anzeigen",

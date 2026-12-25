@@ -128,6 +128,12 @@ func memoryCommands(t *testing.T) map[string]struct {
 	add("退出网络", risk.L1, undo, nil)
 	c, err = MemoryConnect("hermes", memA, "http://192.0.2.10:8888", 1000)
 	add("接上", risk.L1, c, err)
+	c, err = MemoryReconnect("hermes", memA, MemoryLocalURL("mem"), 1000, true)
+	add("同机修复", risk.L1, c, err)
+	c, err = MemoryReconnect("hermes", memA, "http://192.0.2.10:8888", 1000, false)
+	add("跨机修复", risk.L1, c, err)
+	c, err = m.SetKeys("mem", memRev, "hermes-a", "hermes-b")
+	add("移除多台", risk.L1, c, err)
 	c, err = MemoryDisconnect("hermes", memA)
 	add("断开", risk.L1, c, err)
 	c, err = MemoryDisconnect("hermes", MemoryAnyone)
@@ -174,7 +180,7 @@ func TestMemorySyntax(t *testing.T) {
 	if err != nil {
 		t.Skip("没有 python3")
 	}
-	for _, src := range []string{memoryHermesPy, memoryRetryPy} {
+	for _, src := range []string{memoryHermesPy, memoryRetryPy, memoryProbePy} {
 		if out, err := exec.Command(py, "-I", "-c", "import sys; compile(sys.argv[1], 'x', 'exec')", src).CombinedOutput(); err != nil {
 			t.Errorf("%v %s", err, out)
 		}
@@ -318,6 +324,9 @@ func TestMemoryRejoin(t *testing.T) {
 	m.Links = append(m.Links, MemoryLink{Host: "web-2", Instance: "far", Person: memA, URL: "http://192.0.2.10:8888", Size: 600})
 	rec := recordOf(t, m)
 	rec.Version, rec.Params, rec.Envs = a.Version, vals, []string{"HINDSIGHT_LLM_KEY", "POSTGRES_PASSWORD"}
+	list := []Installed{{Record: rec}, {Record: Record{Instance: "hermes", App: "hermes-docker", Type: TypeCompose}}}
+	IndexMemoryPeers(list, "web-1")
+	rec = list[0].Record
 	in, err := a.PlanConfigure(rec, map[string]string{"port": "8889"}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -329,6 +338,9 @@ func TestMemoryRejoin(t *testing.T) {
 		t.Fatalf("应是 L1：%s", got)
 	}
 	rec.Config = nil
+	list[0].Record = rec
+	IndexMemoryPeers(list, "web-1")
+	rec = list[0].Record
 	if in, err = a.PlanConfigure(rec, map[string]string{"port": "8889"}, nil); err != nil || strings.Contains(in.Command, "network connect") {
 		t.Fatal("没有名单时不该补接", err)
 	}

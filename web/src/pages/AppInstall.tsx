@@ -54,7 +54,12 @@ export function InstallDialog({ app, initialHost, onClose }: { app: AppItem; ini
   // 内容变了，之前的预览就作废。
   useEffect(() => { setPreview(null); setError(""); }, [key]);
 
-  const toggle = (h: string) => setPicked((p) => (p.includes(h) ? p.filter((x) => x !== h) : [...p, h]));
+  const changeHosts = (next: string[]) => {
+    // 同名实例在不同主机上代表不同的使用人，不能随主机选择复制授权目标。
+    if (app.name === "prowlarr") setCommon((v) => ({ ...v, params: { ...v.params, aleph: "", remote_aleph: "", search_url: "" } }));
+    setPicked(next);
+  };
+  const toggle = (h: string) => changeHosts(picked.includes(h) ? picked.filter((x) => x !== h) : [...picked, h]);
   const setEachOn = (on: boolean) => {
     if (on) setRows(Object.fromEntries(picked.map((h) => [h, rows[h] ?? { ...common, host: h, params: { ...common.params }, secrets: { ...common.secrets } }])));
     setEach(on);
@@ -121,8 +126,8 @@ export function InstallDialog({ app, initialHost, onClose }: { app: AppItem; ini
         <label>{t("安装到哪些主机")}<span className="muted num" style={{ marginLeft: 6 }}>{picked.length > 0 ? t("已选 {n} 台", { n: picked.length }) : ""}</span></label>
         <div className="row" style={{ gap: 6 }}>
           <div className="search grow"><Search /><input className="input" placeholder={t("按主机名或标签筛选")} aria-label={t("按主机名或标签筛选")} value={hostQuery} onChange={(e) => setHostQuery(e.target.value)} /></div>
-          <button className="btn sm" onClick={() => setPicked([...new Set([...picked, ...shownHosts.map((h) => h.name)])])}>{t("全选")}</button>
-          <button className="btn sm" onClick={() => setPicked([])} disabled={picked.length === 0}>{t("清空")}</button>
+          <button className="btn sm" onClick={() => changeHosts([...new Set([...picked, ...shownHosts.map((h) => h.name)])])}>{t("全选")}</button>
+          <button className="btn sm" onClick={() => changeHosts([])} disabled={picked.length === 0}>{t("清空")}</button>
         </div>
         <div className="app-hosts">
           {shownHosts.map((h) => (

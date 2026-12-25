@@ -54,6 +54,8 @@ type hostApps struct {
 
 type installedView struct {
 	apps.Installed
+	// 只在供所有者选择的候选列表中标明同机 Prowlarr 占用情况。
+	SearchOwner string `json:"searchOwner,omitempty"`
 	// Update 是可以更新到的版本；没有更新时为空。
 	Update string `json:"update,omitempty"`
 	// Known 表示目录里有这个应用（没有的不能更新，只能启停和卸载）。
@@ -127,6 +129,7 @@ func (s *Server) installedOnOpts(ctx context.Context, a kernel.Actor, hosts []st
 				return
 			}
 			list, digests := apps.ParseListDigests(res)
+			apps.IndexMemoryPeers(list, h)
 			briefs, copies, _ := apps.ParseBackups(res)
 			out[i].Copies = copies
 			for _, x := range list {
@@ -193,6 +196,14 @@ func (s *Server) appInstalled(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(hosts) > maxAppTargets {
 		writeErr(w, 400, "一次最多查询 "+strconv.Itoa(maxAppTargets)+" 台主机")
+		return
+	}
+	if r.URL.Query().Get("peers") == "1" {
+		if !ownerOnly(w, r) {
+			return
+		}
+		rows := s.installedRecords(r.Context(), actor(sessionOf(r)), hosts)
+		writeJSON(w, 200, map[string]any{"hosts": searchCandidates(rows)})
 		return
 	}
 	list := s.installedOn(r.Context(), actor(sessionOf(r)), hosts)
@@ -312,6 +323,9 @@ func (s *Server) appInstall(w http.ResponseWriter, r *http.Request) {
 		values, err := a.Values(t.Params)
 		if err != nil {
 			writeErr(w, 400, t.Host+"："+err.Error())
+			return
+		}
+		if a.Name == "prowlarr" && !s.checkSearchPeers(w, r, nil, t.Host, inst, nil, values) {
 			return
 		}
 		p, err := a.PlanInstall(inst, values, t.Secrets, t.Version)
@@ -540,6 +554,11 @@ func (s *Server) planAppAction(ctx context.Context, a kernel.Actor, in appAction
 			}
 			if rec == nil {
 				return nil, fmt.Errorf("%s 上没有实例 %s", ha.Host, inst)
+			}
+			if _, removing := dropBackupNames[action]; removing && rec.App == "aleph" {
+				if err := linkedSearch(ha, inst); err != nil {
+					return nil, err
+				}
 			}
 			if _, removing := dropBackupNames[action]; removing && s.mainInstance(ha, inst, rec.App) {
 				return nil, errors.New(inst + "：主 Agent 在这里，先在“助手”里替换成别的才能卸载")
@@ -815,6 +834,23 @@ func (s *Server) appConfigure(w http.ResponseWriter, r *http.Request) {
 	}
 	var notes []string
 	if !model && in.Fallback == nil {
+		if a.Name == "prowlarr" {
+			merged := map[string]string{}
+			for k, v := range rec.Params {
+				merged[k] = v
+			}
+			for k, v := range in.Params {
+				merged[k] = v
+			}
+			values, err := a.Values(merged)
+			if err != nil {
+				writeErr(w, 400, err.Error())
+				return
+			}
+			if !s.checkSearchPeers(w, r, &ha, in.Host, rec.Instance, rec.Params, values) {
+				return
+			}
+		}
 		p, err := a.PlanConfigure(*rec, in.Params, in.Secrets)
 		if err != nil {
 			writeErr(w, 400, err.Error())

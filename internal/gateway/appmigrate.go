@@ -199,6 +199,15 @@ func (s *Server) planMigrate(ctx context.Context, a kernel.Actor, in appMigrateB
 	if err != nil {
 		return nil, nil, err
 	}
+	if inst.App == "aleph" {
+		ha := s.installedRecords(ctx, a, []string{in.From})[0]
+		if ha.Error != "" {
+			return nil, nil, errors.New(ha.Error)
+		}
+		if err := linkedSearch(ha, in.Instance); err != nil {
+			return nil, nil, err
+		}
+	}
 	cmd, err := apps.MigrateSourceCommand(in.Instance, names)
 	if err != nil {
 		return nil, nil, err

@@ -31,7 +31,7 @@ var (
 	simRecordRe   = regexp.MustCompile(`printf '%s\\n' '(\{[^']*\})' > app\.json`)
 	simNpmRecRe   = regexp.MustCompile(`printf '(\{[^']*\})\\n' "\$iv"`)
 	simNpmPkgRe   = regexp.MustCompile(`--no-audit '?(@?[^@'\s]+)@([^'\s]+)'? (?:</dev/null )?\|\|`)
-	simAppDirRe   = regexp.MustCompile(`^cd ~/\.hostower/apps/([a-z0-9-]+) && docker compose -p [a-z0-9-]+ (start|stop|restart|down)`)
+	simAppDirRe   = regexp.MustCompile(`(?:^|; )cd ~/\.hostower/apps/([a-z0-9-]+)(?: && \{ if docker network inspect [^\n]+?; fi; \})? && docker compose -p [a-z0-9-]+ (start|stop|restart|down)`)
 	simScriptRe   = regexp.MustCompile(`\[ -n "\$iv" \] \|\| iv='?([0-9][^;' ]*)'?; .*echo "hostower: 已安装 (.+) \$iv"`)
 	simNpmUninsRe = regexp.MustCompile(`/apps/([a-z0-9-]+)/app\.json" "`)
 	simAppHomeRe  = regexp.MustCompile(`^umask 077; a="\$HOME/\.hostower/apps/([a-z0-9-]+)"`)
@@ -109,7 +109,19 @@ func (s *Sim) appCommand(h inventory.Host, sh *simHost, cmd string) (lines []str
 				if i == 0 && !a.stopped {
 					ports = "127.0.0.1:" + simPort(a.record) + "->" + simPort(a.record) + "/tcp"
 				}
-				tail = append(tail, n+"\t"+n+"-"+svc+"-1\t"+state+"\t"+status+"\t"+ports)
+				name := simAppContainer(n, svc)
+				nets := []string{n + "_default"}
+				if svc == "prowlarr" {
+					var rec struct{ Params map[string]string }
+					if json.Unmarshal([]byte(a.record), &rec) == nil {
+						for _, x := range strings.Split(rec.Params["aleph"], ",") {
+							if x != "" {
+								nets = append(nets, x+"_default")
+							}
+						}
+					}
+				}
+				tail = append(tail, n+"\t"+name+"\t"+state+"\t"+status+"\t"+ports+"\t"+strings.Join(nets, ","))
 			}
 		}
 		for _, n := range names {
@@ -134,7 +146,7 @@ func (s *Sim) appCommand(h inventory.Host, sh *simHost, cmd string) (lines []str
 		// 更新前读各容器用的镜像（好在更新后删掉换下来的）。容器名是“实例-服务-1”。
 		for _, name := range strings.Fields(cmd[strings.Index(cmd, "}}' ")+4:]) {
 			for n, a := range sh.apps {
-				if i := slices.IndexFunc(a.services, func(svc string) bool { return name == n+"-"+svc+"-1" }); i >= 0 && i < len(a.images) {
+				if i := slices.IndexFunc(a.services, func(svc string) bool { return name == simAppContainer(n, svc) }); i >= 0 && i < len(a.images) {
 					lines = append(lines, a.images[i]+" sha256:"+strings.Repeat("0", 64))
 				}
 			}
@@ -339,6 +351,14 @@ func (s *Sim) appCommand(h inventory.Host, sh *simHost, cmd string) (lines []str
 		return lines, 0, true
 	}
 	return nil, 0, false
+}
+
+// 单容器资源搜索应用的名字与真实 Compose 清单一致，关联选择器会核对实例名。
+func simAppContainer(instance, service string) string {
+	if service == "aleph" || service == "prowlarr" {
+		return instance
+	}
+	return instance + "-" + service + "-1"
 }
 
 func simPort(record string) string {

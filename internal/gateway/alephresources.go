@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 
@@ -12,6 +13,10 @@ import (
 )
 
 const alephResourcesSource = "app-aleph-resources:"
+
+// 仅保护资源向导生成的专用名称，不影响用户自行命名的其他应用密钥。
+var alephResourceRef = regexp.MustCompile(`^aleph-res-[0-9a-f]{24}-[a-z0-9._-]+$`)
+var alephResourceKey = regexp.MustCompile(`^aleph_res_[a-zA-Z0-9_-]{43}$`)
 
 type alephResourcesBody struct {
 	apps.AlephResources
@@ -70,15 +75,18 @@ func (s *Server) appAlephResources(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	for _, q := range s.Kernel.List(0) {
-		if memoryPending(q) && (strings.HasPrefix(q.Snippet, alephResourcesSource) || strings.HasPrefix(q.Snippet, memorySource) || q.State == kernel.StateRunning) &&
-			(touchesApp(q, in.Host, in.Instance) || in.Local != "" && touchesApp(q, in.Host, in.Local)) {
+		// 不同 Hermes 配对只共用 Aleph 服务，不共用配置、网络或重载操作。
+		// 同一 Hermes 仍串行，涉及同机 Aleph 的其他运行中操作仍互斥。
+		pairing := strings.HasPrefix(q.Snippet, alephResourcesSource)
+		if memoryPending(q) && (pairing || strings.HasPrefix(q.Snippet, memorySource) || q.State == kernel.StateRunning) &&
+			(touchesApp(q, in.Host, in.Instance) || !pairing && in.Local != "" && touchesApp(q, in.Host, in.Local)) {
 			writeErr(w, 409, "上一个操作还没做完，等它做完再试")
 			return
 		}
 	}
 	pt := plannedTarget{host: in.Host, command: cmd, timeout: 10 * time.Minute}
 	if in.Op == "connect" {
-		if !appSecretRe.MatchString(in.Secret) || !strings.HasPrefix(in.Secret, in.secretPrefix()) || s.Secrets == nil || !s.Secrets.Available() {
+		if !appSecretRe.MatchString(in.Secret) || !alephResourceRef.MatchString(in.Secret) || !strings.HasPrefix(in.Secret, in.secretPrefix()) || s.Secrets == nil || !s.Secrets.Available() {
 			writeErr(w, 400, "请选择 Aleph 资源授权密钥")
 			return
 		}
