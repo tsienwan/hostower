@@ -10,7 +10,7 @@
 
 名前は host + tower です。灯台は海上のすべての船を照らし、進む方向を示します。
 
-現在のバージョン：**v0.44.0**（変更履歴は [CHANGELOG.en.md](CHANGELOG.en.md) を参照）。外部のセキュリティレビューを通過するまでは、社内ネットワーク内か、本人確認を行うリバースプロキシの背後でのみ使用することをおすすめします。
+現在のバージョン：**v0.45.0**（変更履歴は [CHANGELOG.en.md](CHANGELOG.en.md) を参照）。外部のセキュリティレビューを通過するまでは、社内ネットワーク内か、本人確認を行うリバースプロキシの背後でのみ使用することをおすすめします。
 
 Hostower は一人で使うためのものです。アカウントは一つ（所有者）だけで、メンバーの追加や権限の区分はありません。このアカウントを他の人と共有しないでください。サインインした人は、すべてのホストを操作できます。
 
@@ -87,6 +87,31 @@ Web 画面、コマンドライン、チャットボット、MCP クライアン
 
 ![ホストごとに Aleph と Hermes を選択](docs/images/screenshots/en/prowlarr.png)
 
+## Hermes での検索と保存
+
+アシスタントごとに経路を選択します。同じホストなら専用コンテナネットワーク、別ホストなら HTTPS で接続します。検索のみなら Prowlarr のホストにアダプターを導入し、ダウンロードには通常版 Aleph で保存を許可します。
+
+```mermaid
+flowchart TB
+    M("Hostower · 導入と権限付与") -.-> R("独立検索アダプター")
+    M -.-> H("複数ホストの Hermes")
+    U("ユーザー") --> H
+    U --> A("通常版 Aleph")
+    H -->|"検索のみ · MCP"| R
+    H -->|"権限付き MCP"| A
+    R -->|"検索"| P("Prowlarr")
+    A -->|"検索"| P
+    A -->|"許可したフォルダーへ保存"| L("Lumibox")
+    classDef lookup fill:#e6f6f1,stroke:#399985,color:#134e48
+    classDef save fill:#eaf1ff,stroke:#5077bf,color:#1b417d
+    class R,P lookup
+    class A,L save
+```
+
+アダプターごとに最大 32 件のアクセス権を設定できます。個別に取り消しても、他のアシスタントの検索は中断されません。Prowlarr のインデクサー、検索履歴、検索回数の上限は共通です。 [セットアップガイド](docs/faq.ja.md#独立検索アダプター)
+
+![独立検索アダプターで別々のホストの Hermes アシスタントに検索権限を付与](docs/images/screenshots/en/search-adapter.png)
+
 ## クイックスタート
 
 Docker と Docker Compose v2 が入った Linux サーバーで、root（または sudo できるユーザー）として実行します。
@@ -95,10 +120,10 @@ Docker と Docker Compose v2 が入った Linux サーバーで、root（また�
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh)
 ```
 
-特定のバージョンを入れるには、タグ（例：`v0.44.0`）を付けます。
+特定のバージョンを入れるには、タグ（例：`v0.45.0`）を付けます。
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.44.0
+bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.45.0
 ```
 
 ホストモード版（動作中のマシンも管理し、特権コンテナーとして動作）を入れるには `--host` を付けます。
@@ -129,10 +154,10 @@ bash install.sh
 
 | イメージ | 用途 |
 | --- | --- |
-| `ghcr.io/tsienwan/hostower:0.44.0` | 既定イメージ：非 root、ルートファイルシステムは読み取り専用、シェルなし。SSH でホストを管理します（動作中のマシン自体も、通常の SSH ホストとして追加します）。推奨。 |
-| `ghcr.io/tsienwan/hostower:0.44.0-host` | ホストモード版：動作中のマシンも組み込みの `local` ホストとして管理します。特権コンテナーとして動作し、そのマシンでのコマンドは root で実行されます。 |
+| `ghcr.io/tsienwan/hostower:0.45.0` | 既定イメージ：非 root、ルートファイルシステムは読み取り専用、シェルなし。SSH でホストを管理します（動作中のマシン自体も、通常の SSH ホストとして追加します）。推奨。 |
+| `ghcr.io/tsienwan/hostower:0.45.0-host` | ホストモード版：動作中のマシンも組み込みの `local` ホストとして管理します。特権コンテナーとして動作し、そのマシンでのコマンドは root で実行されます。 |
 
-`0` と `latest`（ホストモード版は `0-host` と `latest-host`）は常に最新リリースを指します。本番環境では `0.44.0` のように具体的なバージョンを固定してください。
+`0` と `latest`（ホストモード版は `0-host` と `latest-host`）は常に最新リリースを指します。本番環境では `0.45.0` のように具体的なバージョンを固定してください。
 
 ### 1. 起動
 
@@ -263,7 +288,7 @@ go build -o bin/hostower ./cmd/hostower
 
 ### 更新
 
-**v0.43.0 からの更新**では、データをバックアップして旧インスタンスを停止し、従来のデータボリュームをそのまま使えます。エクスポートやインポートは不要です。新旧バージョンから同じデータに同時にアクセスしないでください。
+**v0.44.0 からの更新**では、データをバックアップして旧インスタンスを停止し、従来のデータボリュームをそのまま使えます。エクスポートやインポートは不要です。新旧バージョンから同じデータに同時にアクセスしないでください。
 
 ビルド済みの Linux 版パネルと 2 種類の公式イメージには SQLite 公式の C 実装を静的リンクしています。ビルド時にソースのバージョンを固定して検証し、Hostower とともに SQLite も更新します。ソースからビルドする際は `CGO_ENABLED=0` で純粋な Go 実装を選べます。
 

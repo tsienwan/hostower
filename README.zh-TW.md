@@ -10,7 +10,7 @@
 
 名字是 host + tower：燈塔照得見海面上的每一艘船，並為它們指引方向。
 
-目前版本：**v0.44.0**（變更紀錄見 [CHANGELOG.md](CHANGELOG.md)）。在通過外部安全審查之前，建議只在內網或放在會驗證身分的反向代理之後使用。
+目前版本：**v0.45.0**（變更紀錄見 [CHANGELOG.md](CHANGELOG.md)）。在通過外部安全審查之前，建議只在內網或放在會驗證身分的反向代理之後使用。
 
 Hostower 供一個人使用：只有一個帳號（擁有者），沒有多成員和權限劃分。不要和別人共用這個帳號——登入進來的人能操作所有主機。
 
@@ -87,6 +87,31 @@ Hostower 供一個人使用：只有一個帳號（擁有者），沒有多成�
 
 ![依主機選擇要連結的 Aleph 和 Hermes](docs/images/screenshots/en/prowlarr.png)
 
+## Hermes 如何搜尋和儲存資源
+
+每位助手選擇一條路徑。同機透過獨立容器網路連接，跨主機使用 HTTPS。只想搜尋時，在 Prowlarr 所在主機安裝轉接器。需要下載時請連接完整的 Aleph 並授權儲存。
+
+```mermaid
+flowchart TB
+    M("Hostower · 部署及授權") -.-> R("獨立搜尋轉接器")
+    M -.-> H("多台主機上的多個 Hermes")
+    U("使用者") --> H
+    U --> A("完整 Aleph")
+    H -->|"僅搜尋 · MCP"| R
+    H -->|"受限 MCP"| A
+    R -->|"搜尋"| P("Prowlarr")
+    A -->|"搜尋"| P
+    A -->|"下載到指定目錄"| L("Lumibox")
+    classDef lookup fill:#e6f6f1,stroke:#399985,color:#134e48
+    classDef save fill:#eaf1ff,stroke:#5077bf,color:#1b417d
+    class R,P lookup
+    class A,L save
+```
+
+每個轉接器最多支援 32 份授權。撤銷單一助理的權限不會中斷其他助理的搜尋。所有助理共用 Prowlarr 的站台、搜尋記錄和查詢額度。 [安裝與連線指南](docs/faq.zh-TW.md#獨立搜尋轉接器)
+
+![在獨立搜尋轉接器中為不同主機上的 Hermes 助理分配搜尋權限](docs/images/screenshots/en/search-adapter.png)
+
 ## 快速開始
 
 在裝好 Docker 與 Docker Compose v2 的 Linux 伺服器上，以 root（或能 sudo 的帳號）執行：
@@ -95,10 +120,10 @@ Hostower 供一個人使用：只有一個帳號（擁有者），沒有多成�
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh)
 ```
 
-要安裝指定版本，在後面加上版本標籤（例如 `v0.44.0`）：
+要安裝指定版本，在後面加上版本標籤（例如 `v0.45.0`）：
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.44.0
+bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.45.0
 ```
 
 要安裝宿主機版（還會管理所在的這台機器，以特權容器執行），加上 `--host`：
@@ -129,10 +154,10 @@ bash install.sh
 
 | 映像檔 | 用途 |
 | --- | --- |
-| `ghcr.io/tsienwan/hostower:0.44.0` | 預設映像檔：非 root、根檔案系統唯讀、沒有 shell，透過 SSH 管理主機（要管理所在的這台機器，就把它當作一般 SSH 主機加進來）。建議使用。 |
-| `ghcr.io/tsienwan/hostower:0.44.0-host` | 宿主機版：還會把所在的機器當作內建的 `local` 主機來管理。以特權容器執行，在這台機器上執行的指令是 root 身分。 |
+| `ghcr.io/tsienwan/hostower:0.45.0` | 預設映像檔：非 root、根檔案系統唯讀、沒有 shell，透過 SSH 管理主機（要管理所在的這台機器，就把它當作一般 SSH 主機加進來）。建議使用。 |
+| `ghcr.io/tsienwan/hostower:0.45.0-host` | 宿主機版：還會把所在的機器當作內建的 `local` 主機來管理。以特權容器執行，在這台機器上執行的指令是 root 身分。 |
 
-`0` 和 `latest`（宿主機版是 `0-host` 和 `latest-host`）一律指向最新版本；正式環境請固定具體版本，例如 `0.44.0`。
+`0` 和 `latest`（宿主機版是 `0-host` 和 `latest-host`）一律指向最新版本；正式環境請固定具體版本，例如 `0.45.0`。
 
 ### 1. 啟動
 
@@ -263,7 +288,7 @@ go build -o bin/hostower ./cmd/hostower
 
 ### 更新
 
-**從 v0.43.0 升級**前先備份資料，再停止舊執行個體。新版本可沿用原本的資料卷，無需匯入或匯出。請勿讓新舊執行個體同時使用同一份資料。
+**從 v0.44.0 升級**前先備份資料，再停止舊執行個體。新版本可沿用原本的資料卷，無需匯入或匯出。請勿讓新舊執行個體同時使用同一份資料。
 
 預先編譯的 Linux 面板和兩種官方映像檔都靜態連結 SQLite 官方 C 實作。建置時固定並驗證原始碼版本，SQLite 隨 Hostower 更新。自行建置時仍可用 `CGO_ENABLED=0` 選擇純 Go 實作。
 

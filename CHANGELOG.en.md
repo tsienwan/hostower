@@ -4,6 +4,20 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.45.0 — 2026-12-25
+
+### Standalone search for Hermes
+
+- **Search Prowlarr without a full Aleph installation.** Install the standalone search adapter on the Prowlarr host, then choose a host, Hermes container and assistant. Local connections need no domain. For remote hosts, configure an HTTPS reverse proxy that preserves `/agent-resources`.
+- **Manage up to 32 grants per adapter.** Add or revoke individual grants without interrupting other assistants’ searches. You can revoke access even when Prowlarr is offline. Assistants share the indexers, search history and query quota.
+- **Choose who can save files.** The standalone adapter only supports search. It keeps indexer credentials and download links out of replies. To save to Lumibox, disconnect the assistant from the adapter and search again through full Aleph. Its grant controls the destination folder and whether each download requires confirmation.
+
+### App catalog and upgrades
+
+- Checked all 31 catalog entries. The existing 30 are current on their respective release channels. The new adapter runs Aleph 0.14.0 in search-only mode alongside a relay using the same Hostower image version as the panel.
+- Installations and updates now check the supported Node.js versions for OpenClaw and DeepSeek Harness and the minimum npm version for Bitwarden CLI. If needed, Hostower installs a checksum-verified copy of Node.js 24.24.0 in the user’s home directory and leaves the system installation unchanged.
+- Upgrades from v0.44.0 reuse the data volume and existing Aleph connections. The adapter is optional. Existing assistants keep their current connections.
+
 ## v0.44.0 — 2026-12-25
 
 ### Multiple instances and hosts

@@ -1,6 +1,6 @@
 # Hostower 设计方案
 
-> 本文描述 Hostower v0.44.0 **当前的设计和实现**。每一节开头先说结论；功能一览见 [README](../README.zh-CN.md#功能)，威胁与对策见[威胁模型](threat-model.md)。
+> 本文描述 Hostower v0.45.0 **当前的设计和实现**。每一节开头先说结论；功能一览见 [README](../README.zh-CN.md#功能)，威胁与对策见[威胁模型](threat-model.md)。
 
 ## 一、定位与设计原则
 
@@ -158,7 +158,16 @@ Snippet 是参数化的操作模板：
 
 ### 4.5 应用市场
 
-应用是带生命周期的声明式清单（`internal/apps/catalog/*.yaml`，编进可执行文件，随发布签名一起被信任）。分三类：用 docker compose 跑的容器应用；装进登录账号目录（`~/.hostower/npm`、`~/.local/bin`，不用 sudo）的 npm 命令行工具，系统里的 Node.js 不够新时，下载固定版本的官方发布包并校验 SHA-256；以及上游只支持用自己的安装脚本安装的命令行工具（`type: script`，目前是 Hermes Agent）：清单里的脚本地址必须固定到一个提交，下载后核对 SHA-256 才运行，运行时不读标准输入，所以只能装目录里的那个版本，卸载调用上游自己的卸载命令；还有上游只发布单个程序的命令行工具（`type: binary`，目前是 Antigravity CLI、1Password CLI 和 Bitwarden Secrets Manager CLI）：清单里按平台（x86_64、arm64，以及 musl 版）写明固定版本的下载地址（tar.gz 或 zip）和 SHA-512，核对通过才解出程序放进 `~/.local/bin`，只能装目录里的那个版本，卸载把程序清空后挪进实例目录。主机上已经有一份、而 Hostower 从没在这台主机上装过时不动它。
+应用清单保存在 `internal/apps/catalog/*.yaml`，编进可执行文件，随发布签名一起被信任。市场支持四种安装方式。
+
+| 类型 | 安装与更新 |
+| --- | --- |
+| `compose` | 使用 Docker Compose 部署容器。实例名对应 Compose 项目名。 |
+| `npm` | 安装到登录账号的 `~/.hostower/npm`，在 `~/.local/bin` 生成启动脚本，无需 sudo。安装和更新时检查系统 Node.js 与 npm。清单可用 `node_floors` 列出各兼容系列的最低版本，最后一项也接受更高的主版本。没有合适的运行时时使用用户目录中固定版本的 Node.js，下载官方发布包后校验 SHA-256。 |
+| `script` | Hermes Agent 使用固定到指定提交的上游安装脚本。校验 SHA-256 后运行，脚本不读标准输入。只支持目录中的版本。卸载时调用上游命令。 |
+| `binary` | Antigravity CLI、1Password CLI 和 Bitwarden Secrets Manager CLI 按平台选择固定版本的 tar.gz 或 zip。校验 SHA-512 后解出程序，只支持目录中的版本。卸载时清空程序并移入实例目录。主机上已有且未经 Hostower 安装的程序保持不变。 |
+
+独立搜索适配器是一个 Compose 应用。Hostower 的 `search-relay` 和 Aleph 的 `-search-only` 进程共用网络命名空间。只有后者持有 Prowlarr API 密钥，只在容器内的回环地址接受中继请求。同机 Hermes 通过独立网络访问中继，跨主机使用指向宿主机回环端口的 HTTPS 反向代理。中继逐次校验助手授权，允许的工具只有 `find_resources`。下载仍由完整 Aleph 根据授权交给 Lumibox。
 
 - 没有自己的执行通道：安装、更新、启停、卸载都渲染成每台主机上的一条命令，走 `SubmitCommand`。批量操作是一个请求，每台主机的命令（参数）可以不同，摘要覆盖每一条；只有标准输入（密钥）不同的主机才拆成几个请求。
 - compose 文件的内容写在命令的 heredoc 里，所以被摘要覆盖；判级引擎检查写进 compose 文件的内容（`risk.ComposeFindings`）：特权、宿主机命名空间、内核能力、设备、敏感目录和 Docker 套接字的挂载、看不全或看不懂的内容，一律 L2。清单不能自报权限。

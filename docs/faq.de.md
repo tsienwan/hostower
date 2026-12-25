@@ -244,7 +244,12 @@ Die Verbindungsprüfung fragt beim lokalen Hermes-Gateway ab, ob der gewählte A
 
 Bevor du die Adresse änderst oder einen Assistenten löschst, widerrufe den Zugriff in Aleph, trenne hier die Verbindung und lösche den App-Schlüssel separat. Wähle bei einer Unterbrechung **Unterbrochene Einrichtung wiederherstellen**.
 
-Für die reine Prowlarr-Suche starte Aleph mit `-search-only` auf dem Indexer-Host. Leite HTTPS-Anfragen über einen Reverse-Proxy an die Loopback-Adresse des Adapters weiter. Gib im Dialog die HTTPS-Adresse ein, wähle **Nur suchen** und füge den Assistentenschlüssel des Adapters ein. Bewahre den API-Schlüssel von Prowlarr auf dem Adapter-Host auf.
+### Eigenständiger Suchadapter
+
+1. Wähle im Katalog **Eigenständiger Suchadapter**, dann Host und Prowlarr-Instanz. Gib den API-Schlüssel ein. Lokal brauchst du keine Domain. Für andere Hosts leitest du HTTPS an den lokalen Port weiter (Standard `127.0.0.1:8661`). Behalte `/agent-resources` und den Header `Authorization` bei. Trage die HTTPS-Adresse ohne Pfad ein.
+2. Wähle beim Hinzufügen einer Freigabe den Host, den Hermes-Container und den Assistenten. Bis zu 32 Freigaben sind einzeln widerrufbar. Indexer, Verlauf und Abfragelimit sind gemeinsam. Prüfe die Vorschau und lasse die Installation genehmigen. Verbinde und prüfe jeden Assistenten über **Hermes verbinden** am Adapter. Spätere Änderungen in den Einstellungen anwenden.
+3. Jeder Assistent erhält nur seinen eigenen Schlüssel. Widerrufe die Freigabe und wende sie an, bevor du Verbindung und App-Schlüssel löschst. Der Adapter verwendet Aleph mit `-search-only`. Für Lumibox musst du mit Speicherrecht in der Aleph-Vollversion erneut suchen und den Treffer auswählen.
+4. Freigaben lassen sich ohne Neustart ändern. Adapter und Aleph-Vollversion nutzen dieselbe Verbindung. Trenne sie vor dem Wechsel. Verwende je Benutzer eine eigene Hermes-Instanz. Beide Dienste teilen ein Netzwerk. Schlägt die Prüfung nach dem Neustart eines einzelnen Containers fehl, starte in Hostower den gesamten Adapter neu.
 
 ### Die Installation einer App schlägt mit „Dieser Host hat kein Docker Compose v2“ fehl
 

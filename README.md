@@ -10,7 +10,7 @@ AI coding assistants on your hosts work under the same rules: every task is risk
 
 The name is host + tower: a lighthouse sees every ship on the water and guides them.
 
-Current version: **v0.44.0** (see [CHANGELOG.en.md](CHANGELOG.en.md)). Until it has passed an external security review, run it on a private network or behind a reverse proxy that authenticates users.
+Current version: **v0.45.0** (see [CHANGELOG.en.md](CHANGELOG.en.md)). Until it has passed an external security review, run it on a private network or behind a reverse proxy that authenticates users.
 
 Hostower is made for one person: there is a single account (the owner), with no additional members or permission levels. Do not share that account, because anyone who signs in can act on every host.
 
@@ -87,6 +87,31 @@ In **Apps → Installed**, open **Resource connections** for Prowlarr. Choose Al
 
 ![Choose Aleph and Hermes instances by host](docs/images/screenshots/en/prowlarr.png)
 
+## How Hermes searches and saves resources
+
+Choose one route per assistant. Use a dedicated container network on the same host or HTTPS across hosts. For search alone, install the adapter on the Prowlarr host. For downloads, connect to full Aleph and grant permission to save.
+
+```mermaid
+flowchart TB
+    M("Hostower · Deploy and authorize") -.-> R("Standalone search adapter")
+    M -.-> H("Multiple Hermes instances across hosts")
+    U("User") --> H
+    U --> A("Full Aleph")
+    H -->|"Search only · MCP"| R
+    H -->|"Scoped MCP"| A
+    R -->|"Search"| P("Prowlarr")
+    A -->|"Search"| P
+    A -->|"Download to an allowed folder"| L("Lumibox")
+    classDef lookup fill:#e6f6f1,stroke:#399985,color:#134e48
+    classDef save fill:#eaf1ff,stroke:#5077bf,color:#1b417d
+    class R,P lookup
+    class A,L save
+```
+
+Each adapter supports up to 32 grants. Revoking one leaves other assistants’ searches running. All assistants share Prowlarr indexers, search history and the query quota. [Setup guide](docs/faq.en.md#standalone-search-adapter)
+
+![Grant search access to Hermes assistants on different hosts with the standalone adapter](docs/images/screenshots/en/search-adapter.png)
+
 ## Quick start
 
 On a Linux server with Docker and Docker Compose v2, run as root (or a user with sudo):
@@ -95,10 +120,10 @@ On a Linux server with Docker and Docker Compose v2, run as root (or a user with
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh)
 ```
 
-To install a specific version, append its tag (for example `v0.44.0`):
+To install a specific version, append its tag (for example `v0.45.0`):
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.44.0
+bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.45.0
 ```
 
 To install the host-mode image (it also manages the machine it runs on, and runs privileged), add `--host`:
@@ -129,10 +154,10 @@ Official images are published to GitHub Container Registry for linux/amd64 and l
 
 | Image | Use |
 | --- | --- |
-| `ghcr.io/tsienwan/hostower:0.44.0` | Default image: non-root, read-only, no shell. Manages hosts over SSH (including the machine it runs on, added as an ordinary SSH host). Recommended. |
-| `ghcr.io/tsienwan/hostower:0.44.0-host` | Host-mode image: also manages the machine it runs on as the built-in `local` host. Runs privileged — commands on that machine run as root. |
+| `ghcr.io/tsienwan/hostower:0.45.0` | Default image: non-root, read-only, no shell. Manages hosts over SSH (including the machine it runs on, added as an ordinary SSH host). Recommended. |
+| `ghcr.io/tsienwan/hostower:0.45.0-host` | Host-mode image: also manages the machine it runs on as the built-in `local` host. Runs privileged — commands on that machine run as root. |
 
-`0` and `latest` (or `0-host` and `latest-host`) always point to the newest release; pin an exact version such as `0.44.0` in production.
+`0` and `latest` (or `0-host` and `latest-host`) always point to the newest release; pin an exact version such as `0.45.0` in production.
 
 ### 1. Start
 
@@ -263,7 +288,7 @@ The trade-offs are explained in the [threat model](docs/threat-model.md) (Chines
 
 ### Updates
 
-**Upgrading from v0.43.0?** Back up your data, stop the old instance and reuse its data volume. No export or import is needed. Never run both versions against the same data at once.
+**Upgrading from v0.44.0?** Back up your data, stop the old instance and reuse its data volume. No export or import is needed. Never run both versions against the same data at once.
 
 The prebuilt Linux panel and both official images statically link the official SQLite C implementation. The build pins and verifies the source, and SQLite updates with Hostower. For a pure Go build from source, set `CGO_ENABLED=0`.
 

@@ -10,7 +10,7 @@ Les assistants de code IA installés sur vos hôtes suivent les mêmes règles :
 
 Le nom vient de host + tower : un phare voit chaque navire sur l'eau et le guide.
 
-Version actuelle : **v0.44.0** (voir [CHANGELOG.en.md](CHANGELOG.en.md)). Tant que le projet n'a pas passé d'audit de sécurité externe, faites-le tourner sur un réseau privé ou derrière un proxy inverse qui authentifie les utilisateurs.
+Version actuelle : **v0.45.0** (voir [CHANGELOG.en.md](CHANGELOG.en.md)). Tant que le projet n'a pas passé d'audit de sécurité externe, faites-le tourner sur un réseau privé ou derrière un proxy inverse qui authentifie les utilisateurs.
 
 Hostower est conçu pour une seule personne : il n'y a qu'un compte (le propriétaire), sans autres membres ni niveaux de droits. Ne partagez pas ce compte : toute personne connectée peut agir sur tous les hôtes.
 
@@ -87,6 +87,31 @@ Dans **Applications → Installées**, ouvrez **Connexions aux ressources** pour
 
 ![Choisir Aleph et Hermes par hôte](docs/images/screenshots/en/prowlarr.png)
 
+## Recherche et enregistrement avec Hermes
+
+Choisissez un parcours par assistant. Utilisez un réseau de conteneurs dédié en local et HTTPS entre hôtes. Pour la recherche seule, installez l’adaptateur sur l’hôte Prowlarr. Pour télécharger, autorisez l’enregistrement dans la version complète d’Aleph.
+
+```mermaid
+flowchart TB
+    M("Hostower · Déploiement et autorisations") -.-> R("Adaptateur de recherche autonome")
+    M -.-> H("Plusieurs Hermes sur plusieurs hôtes")
+    U("Utilisateur") --> H
+    U --> A("Aleph complet")
+    H -->|"Recherche seule · MCP"| R
+    H -->|"MCP restreint"| A
+    R -->|"Recherche"| P("Prowlarr")
+    A -->|"Recherche"| P
+    A -->|"Téléchargement vers un dossier autorisé"| L("Lumibox")
+    classDef lookup fill:#e6f6f1,stroke:#399985,color:#134e48
+    classDef save fill:#eaf1ff,stroke:#5077bf,color:#1b417d
+    class R,P lookup
+    class A,L save
+```
+
+Chaque adaptateur accepte jusqu’à 32 autorisations. Révoquer l’une d’elles n’interrompt pas les recherches des autres assistants. Tous partagent les indexeurs Prowlarr, l’historique des recherches et le quota de requêtes. [Guide de configuration](docs/faq.fr.md#adaptateur-de-recherche-autonome)
+
+![Accorder un accès à la recherche aux assistants Hermes de plusieurs hôtes avec l’adaptateur autonome](docs/images/screenshots/en/search-adapter.png)
+
 ## Démarrage rapide
 
 Sur un serveur Linux avec Docker et Docker Compose v2, lancez en root (ou avec un compte sudo) :
@@ -95,10 +120,10 @@ Sur un serveur Linux avec Docker et Docker Compose v2, lancez en root (ou avec u
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh)
 ```
 
-Pour installer une version précise, ajoutez son étiquette (par exemple `v0.44.0`) :
+Pour installer une version précise, ajoutez son étiquette (par exemple `v0.45.0`) :
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.44.0
+bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.45.0
 ```
 
 Pour installer l’image mode hôte (elle gère aussi la machine qui l’exécute, en mode privilégié), ajoutez `--host` :
@@ -129,10 +154,10 @@ Les images officielles sont publiées sur GitHub Container Registry pour linux/a
 
 | Image | Usage |
 | --- | --- |
-| `ghcr.io/tsienwan/hostower:0.44.0` | Image par défaut : sans root, système de fichiers racine en lecture seule, sans shell. Gère les hôtes par SSH (y compris la machine qui l’exécute, ajoutée comme un hôte SSH ordinaire). Recommandée. |
-| `ghcr.io/tsienwan/hostower:0.44.0-host` | Image mode hôte : gère aussi la machine qui l’exécute comme hôte `local` intégré. S’exécute en mode privilégié — les commandes sur cette machine s’exécutent en root. |
+| `ghcr.io/tsienwan/hostower:0.45.0` | Image par défaut : sans root, système de fichiers racine en lecture seule, sans shell. Gère les hôtes par SSH (y compris la machine qui l’exécute, ajoutée comme un hôte SSH ordinaire). Recommandée. |
+| `ghcr.io/tsienwan/hostower:0.45.0-host` | Image mode hôte : gère aussi la machine qui l’exécute comme hôte `local` intégré. S’exécute en mode privilégié — les commandes sur cette machine s’exécutent en root. |
 
-`0` et `latest` (ou `0-host` et `latest-host`) pointent toujours vers la dernière version ; en production, fixez une version précise comme `0.44.0`.
+`0` et `latest` (ou `0-host` et `latest-host`) pointent toujours vers la dernière version ; en production, fixez une version précise comme `0.45.0`.
 
 ### 1. Démarrer
 
@@ -263,7 +288,7 @@ Les compromis sont expliqués dans le [modèle de menaces](docs/threat-model.md)
 
 ### Mises à jour
 
-**Mise à jour depuis la v0.43.0**. Sauvegardez les données, arrêtez l’ancienne instance et réutilisez son volume de données. Aucun export ni import n’est nécessaire. Les deux versions ne doivent jamais accéder simultanément aux mêmes données.
+**Mise à jour depuis la v0.44.0**. Sauvegardez les données, arrêtez l’ancienne instance et réutilisez son volume de données. Aucun export ni import n’est nécessaire. Les deux versions ne doivent jamais accéder simultanément aux mêmes données.
 
 Le panneau Linux précompilé et les deux images officielles intègrent par liaison statique l’implémentation officielle de SQLite en C. La compilation fixe et vérifie la version des sources. SQLite est mis à jour avec Hostower. Pour compiler la version en Go pur, définissez `CGO_ENABLED=0`.
 

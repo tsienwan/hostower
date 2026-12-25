@@ -10,7 +10,7 @@
 
 이름은 host + tower입니다. 등대는 바다 위의 모든 배를 비추고 그 배들에 방향을 알려 줍니다.
 
-현재 버전: **v0.44.0**(변경 기록은 [CHANGELOG.en.md](CHANGELOG.en.md) 참고). 외부 보안 검토를 통과하기 전까지는 내부망에서만 사용하거나, 사용자 인증을 수행하는 리버스 프록시 뒤에 두고 사용하는 것을 권장합니다.
+현재 버전: **v0.45.0**(변경 기록은 [CHANGELOG.en.md](CHANGELOG.en.md) 참고). 외부 보안 검토를 통과하기 전까지는 내부망에서만 사용하거나, 사용자 인증을 수행하는 리버스 프록시 뒤에 두고 사용하는 것을 권장합니다.
 
 Hostower는 한 사람이 쓰도록 만들어졌습니다. 계정은 소유자 하나뿐이며 구성원 추가나 권한 구분은 없습니다. 이 계정을 다른 사람과 함께 쓰지 마세요. 로그인한 사람은 모든 호스트를 조작할 수 있습니다.
 
@@ -87,6 +87,31 @@ Hostower는 한 사람이 쓰도록 만들어졌습니다. 계정은 소유자 �
 
 ![호스트별로 Aleph와 Hermes 선택](docs/images/screenshots/en/prowlarr.png)
 
+## Hermes 검색 및 저장 방식
+
+도우미별로 한 경로를 선택하세요. 같은 호스트에서는 전용 컨테이너 네트워크를, 다른 호스트에서는 HTTPS를 사용합니다. 검색만 필요하면 Prowlarr 호스트에 어댑터를 설치하고 다운로드하려면 전체 Aleph에 저장 권한을 부여하세요.
+
+```mermaid
+flowchart TB
+    M("Hostower · 배포 및 권한 관리") -.-> R("독립 검색 어댑터")
+    M -.-> H("여러 호스트의 Hermes")
+    U("사용자") --> H
+    U --> A("전체 Aleph")
+    H -->|"검색만 · MCP"| R
+    H -->|"제한된 MCP"| A
+    R -->|"검색"| P("Prowlarr")
+    A -->|"검색"| P
+    A -->|"허용된 폴더에 다운로드"| L("Lumibox")
+    classDef lookup fill:#e6f6f1,stroke:#399985,color:#134e48
+    classDef save fill:#eaf1ff,stroke:#5077bf,color:#1b417d
+    class R,P lookup
+    class A,L save
+```
+
+어댑터마다 최대 32개의 권한을 부여할 수 있습니다. 한 비서의 권한을 취소해도 다른 비서의 검색은 중단되지 않습니다. Prowlarr 인덱서와 검색 기록, 쿼리 한도는 모두 공유합니다. [설치 및 연결 안내](docs/faq.ko.md#독립-검색-어댑터)
+
+![독립 검색 어댑터에서 여러 호스트의 Hermes 비서에 검색 권한 부여](docs/images/screenshots/en/search-adapter.png)
+
 ## 빠른 시작
 
 Docker와 Docker Compose v2가 설치된 Linux 서버에서 root(또는 sudo 가능한 계정)로 실행합니다.
@@ -95,10 +120,10 @@ Docker와 Docker Compose v2가 설치된 Linux 서버에서 root(또는 sudo 가
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh)
 ```
 
-특정 버전을 설치하려면 태그(예: `v0.44.0`)를 붙입니다.
+특정 버전을 설치하려면 태그(예: `v0.45.0`)를 붙입니다.
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.44.0
+bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.45.0
 ```
 
 호스트 모드 이미지(실행 중인 머신도 관리하며 특권 컨테이너로 실행)를 설치하려면 `--host`를 붙입니다.
@@ -129,10 +154,10 @@ bash install.sh
 
 | 이미지 | 용도 |
 | --- | --- |
-| `ghcr.io/tsienwan/hostower:0.44.0` | 기본 이미지: root가 아니고 루트 파일 시스템은 읽기 전용이며 셸이 없습니다. SSH로 호스트를 관리합니다(실행 중인 머신 자체도 일반 SSH 호스트로 추가). 권장합니다. |
-| `ghcr.io/tsienwan/hostower:0.44.0-host` | 호스트 모드 이미지: 실행 중인 머신도 내장 `local` 호스트로 관리합니다. 특권 컨테이너로 실행되며 그 머신에서의 명령은 root로 실행됩니다. |
+| `ghcr.io/tsienwan/hostower:0.45.0` | 기본 이미지: root가 아니고 루트 파일 시스템은 읽기 전용이며 셸이 없습니다. SSH로 호스트를 관리합니다(실행 중인 머신 자체도 일반 SSH 호스트로 추가). 권장합니다. |
+| `ghcr.io/tsienwan/hostower:0.45.0-host` | 호스트 모드 이미지: 실행 중인 머신도 내장 `local` 호스트로 관리합니다. 특권 컨테이너로 실행되며 그 머신에서의 명령은 root로 실행됩니다. |
 
-`0`과 `latest`(호스트 모드는 `0-host`와 `latest-host`)는 항상 최신 릴리스를 가리킵니다. 운영 환경에서는 `0.44.0`처럼 정확한 버전을 고정하세요.
+`0`과 `latest`(호스트 모드는 `0-host`와 `latest-host`)는 항상 최신 릴리스를 가리킵니다. 운영 환경에서는 `0.45.0`처럼 정확한 버전을 고정하세요.
 
 ### 1. 시작
 
@@ -263,7 +288,7 @@ go build -o bin/hostower ./cmd/hostower
 
 ### 업데이트
 
-**v0.43.0에서 업그레이드**할 때는 데이터를 백업하고 이전 인스턴스를 중지한 뒤 기존 데이터 볼륨을 그대로 사용하세요. 내보내거나 가져올 필요가 없습니다. 이전 버전과 새 버전이 같은 데이터에 동시에 접근하지 않도록 하세요.
+**v0.44.0에서 업그레이드**할 때는 데이터를 백업하고 이전 인스턴스를 중지한 뒤 기존 데이터 볼륨을 그대로 사용하세요. 내보내거나 가져올 필요가 없습니다. 이전 버전과 새 버전이 같은 데이터에 동시에 접근하지 않도록 하세요.
 
 미리 빌드한 Linux 패널과 두 가지 공식 이미지에는 SQLite의 공식 C 구현이 정적으로 링크됩니다. 빌드 시 소스 버전을 고정하고 검증하며 SQLite는 Hostower와 함께 업데이트됩니다. 직접 빌드할 때는 `CGO_ENABLED=0`으로 순수 Go 구현을 선택할 수 있습니다.
 

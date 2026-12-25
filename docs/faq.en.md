@@ -244,7 +244,12 @@ Connection checks ask the local Hermes gateway whether the chosen assistant is r
 
 Before changing the address or deleting the assistant, revoke the grant in Aleph, disconnect here, then delete the app secret separately. If setup was interrupted, choose **Recover interrupted setup**.
 
-For Prowlarr search alone, run Aleph with `-search-only` on the indexer host. Forward HTTPS requests to its loopback listener using a reverse proxy. In the wizard, enter the HTTPS URL, choose **Search only** and paste the adapter’s assistant key. Keep the Prowlarr API key on the adapter host.
+### Standalone search adapter
+
+1. Select **Standalone search adapter** in the catalog, choose the Prowlarr host and instance and enter its API key. Local connections need no domain. For other hosts, proxy HTTPS to the local adapter port (default `127.0.0.1:8661`). Forward `/agent-resources` and the `Authorization` header. Enter only the HTTPS base URL in the form.
+2. Choose **Add grant**, select the Hermes container by host and pick an assistant. Generate one grant per assistant, up to 32. Each can be revoked separately. Indexers, history and query limits are shared. Preview, submit and approve installation. Use **Connect Hermes** on the adapter to connect and check each assistant. Apply changes in **Edit settings** to add or revoke grants later.
+3. Each assistant receives only its own key. Revoke the grant and apply before disconnecting the assistant and deleting its app key. The adapter uses Aleph’s `-search-only` process. To save a result to Lumibox, search again and select it through full Aleph with a save grant.
+4. Grant changes require no restart. The adapter and full Aleph use the same assistant connection. Disconnect before switching. Use separate Hermes instances for different users. The two adapter services share a network. If checks fail after restarting one container, restart the whole adapter instance from Hostower.
 
 ### Installing an app fails with "this host has no Docker Compose v2"
 

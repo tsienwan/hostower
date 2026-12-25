@@ -244,7 +244,12 @@ La vérification demande à la passerelle Hermes locale si l’assistant choisi 
 
 Avant de changer d’adresse ou de supprimer un assistant, révoquez l’accès dans Aleph, déconnectez l’assistant ici et supprimez séparément la clé d’application. En cas d’interruption, choisissez **Récupérer la configuration interrompue**.
 
-Pour la recherche Prowlarr seule, lancez Aleph avec `-search-only` sur l’hôte de l’indexeur. Utilisez un proxy inverse HTTPS vers son adresse de bouclage. Dans le formulaire, saisissez cette URL HTTPS, sélectionnez **Recherche seule** et collez la clé dédiée à l’assistant. Gardez la clé API de Prowlarr sur l’hôte de l’adaptateur.
+### Adaptateur de recherche autonome
+
+1. Dans le catalogue, sélectionnez **Adaptateur de recherche autonome**, puis l’hôte et l’instance Prowlarr. Indiquez la clé API. Aucun domaine n’est requis en local. Entre hôtes, configurez un proxy inverse HTTPS vers le port local (`127.0.0.1:8661` par défaut). Conservez `/agent-resources` et l’en-tête `Authorization`. Saisissez l’URL HTTPS sans chemin.
+2. Ajoutez une autorisation en choisissant l’hôte, le conteneur Hermes et l’assistant. Les 32 autorisations possibles sont révocables séparément. Indexeurs, historique et quota sont partagés. Vérifiez l’aperçu et faites approuver l’installation. Depuis l’adaptateur, connectez Hermes et testez chaque assistant. Modifiez les autorisations dans les paramètres puis appliquez.
+3. Chaque assistant reçoit sa propre clé. Révoquez les droits et appliquez avant de supprimer la connexion et la clé d’application. L’adaptateur utilise `-search-only` d’Aleph. Pour enregistrer dans Lumibox, relancez la recherche et faites votre choix dans Aleph complet avec le droit d’enregistrer.
+4. Modifier les autorisations ne nécessite pas de redémarrage. L’adaptateur et Aleph complet utilisent la même connexion. Déconnectez-la avant de changer. Prévoyez une instance Hermes par utilisateur. Les deux services partagent un réseau. Si le contrôle échoue après le redémarrage d’un conteneur, redémarrez tout l’adaptateur depuis Hostower.
 
 ### L'installation d'une application échoue avec « cet hôte n'a pas Docker Compose v2 »
 
