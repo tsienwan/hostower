@@ -1,7 +1,7 @@
 apiVersion: hostower/v1
 kind: App
 name: hermes-docker
-version: 1.1.1-1
+version: 1.1.1-2
 title: Hermes Agent (Docker)
 category: AI 工具
 icon: bot
@@ -42,6 +42,12 @@ params:
     optional: true
     when: webapp=on
     hint: 不设就用接口密钥登录，那样换接口密钥（比如让别的应用连接它）时，登录密码也会跟着变。
+  - name: aleph_url
+    title: 信任的 Aleph 地址
+    type: string
+    optional: true
+    pattern: "https://[a-z0-9.:-]+"
+    hint: 填写 Hermes 能访问的 Aleph HTTPS 地址，不含路径。允许持有 Hermes 接口密钥的应用为各助手接入该地址的资源搜索。留空关闭直连配对，保留已有连接。
 compose: |
   services:
     hermes:
@@ -51,7 +57,10 @@ compose: |
       command:
         - sh
         - -c
-        - >-
+        - |-
+          {{- if .aleph_url }}
+          {{ alephLink }}
+          {{- end }}
           hermes config set webapp.enabled {{ if eq .webapp "on" }}true{{ else }}false{{ end }} >/dev/null &&
           hermes config set webapp.host 0.0.0.0 >/dev/null &&
           hermes config set webapp.port 9120 >/dev/null &&
@@ -67,6 +76,10 @@ compose: |
         API_SERVER_ENABLED: "true"
         API_SERVER_HOST: 0.0.0.0
         API_SERVER_KEY: ${HERMES_API_KEY}
+        {{- if .aleph_url }}
+        HERMES_ALEPH_URL: "{{ .aleph_url }}"
+        HERMES_ALEPH_INSTANCE: "{{ .instance }}"
+        {{- end }}
         {{- if eq .webapp "on" }}
         # 网页端监听在容器里的 0.0.0.0，Hermes 要求必须设登录：用户名固定 admin，密码没单独设时用接口密钥。
         HERMES_DASHBOARD_BASIC_AUTH_USERNAME: admin
@@ -100,4 +113,5 @@ guide:
     - 要接 Telegram 这类消息通道，在主机的终端里运行 `docker exec -it {{ .instance }} hermes setup`。
     - 想让它长期记住你说过的事、换了对话也记得，在应用目录里再装一个 Hindsight，在它的“记忆”里接上。
     - 它在容器里干活，看不到主机上的文件；数据都在数据卷里（容器内的 `/opt/data`）。要给另一个人用，就换一个实例名和端口再装一个，不要让两个实例共用数据。
+    - '{{ if .aleph_url }}在 Aleph 连接此 Hermes 的接口后，打开“资源搜索 → 助手授权”，选择助手和权限即可接入。等待一两分钟后开新会话试搜。{{ end }}'
 notes: 装好后先在“已安装”里配模型（填 API Key，或者用订阅登录），步骤在“上手指南”里；接口地址 {{ .bind }}:{{ .port }}，调用时带安装时选的接口密钥。

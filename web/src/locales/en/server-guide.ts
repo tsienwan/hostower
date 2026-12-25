@@ -251,6 +251,10 @@ const dict: Record<string, string> = {
   "聊天接口": "Chat API",
   "打开后网关多一个 OpenAI 兼容的聊天接口（/v1/chat/completions 和 /v1/models），调用时带网关令牌。拿到令牌的人能让它执行命令。": "When on, the gateway also serves an OpenAI-compatible chat API (/v1/chat/completions and /v1/models), called with the gateway token. Anyone with the token can make it run commands.",
   "聊天接口已打开：别的程序把它当 OpenAI 兼容接口用，地址是入口地址后面加 `/v1`，API Key 填网关令牌。": "The chat API is on: other programs can use it as an OpenAI-compatible API; the address is the entry address followed by `/v1`, and the API key is the gateway token.",
+  "信任的 Aleph 地址": "Trusted Aleph address",
+  "填写 Hermes 能访问的 Aleph HTTPS 地址，不含路径。允许持有 Hermes 接口密钥的应用为各助手接入该地址的资源搜索。留空关闭直连配对，保留已有连接。": "Enter the Aleph HTTPS address that Hermes can reach, without a path. Apps with the Hermes API key can connect assistants to search at that address. Leave blank to disable direct pairing and keep existing connections.",
+  "在 Aleph 连接此 Hermes 的接口后，打开“资源搜索 → 助手授权”，选择助手和权限即可接入。等待一两分钟后开新会话试搜。": "After connecting this Hermes API in Aleph, open Download search → Assistant access and select the assistant and permissions. Wait a minute or two, then test the search in a new conversation.",
+  "请填写 Aleph 的 HTTPS 地址，不带路径、账号或参数": "Enter the Aleph HTTPS address without a path, credentials or query parameters.",
 };
 
 export default dict;

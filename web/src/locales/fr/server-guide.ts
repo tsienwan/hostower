@@ -251,6 +251,10 @@ const dict: Record<string, string> = {
   "聊天接口": "API de chat",
   "打开后网关多一个 OpenAI 兼容的聊天接口（/v1/chat/completions 和 /v1/models），调用时带网关令牌。拿到令牌的人能让它执行命令。": "Activée, la passerelle sert aussi une API de chat compatible OpenAI (/v1/chat/completions et /v1/models), appelée avec le jeton de la passerelle. Quiconque possède le jeton peut lui faire exécuter des commandes.",
   "聊天接口已打开：别的程序把它当 OpenAI 兼容接口用，地址是入口地址后面加 `/v1`，API Key 填网关令牌。": "L'API de chat est activée : d'autres programmes peuvent l'utiliser comme API compatible OpenAI ; l'adresse est l'adresse d'entrée suivie de `/v1`, et la clé d'API est le jeton de la passerelle.",
+  "信任的 Aleph 地址": "Adresse Aleph de confiance",
+  "填写 Hermes 能访问的 Aleph HTTPS 地址，不含路径。允许持有 Hermes 接口密钥的应用为各助手接入该地址的资源搜索。留空关闭直连配对，保留已有连接。": "Indiquez l’adresse HTTPS d’Aleph accessible depuis Hermes, sans chemin. Les applications détenant la clé API Hermes pourront y connecter les assistants. Laissez ce champ vide pour désactiver le jumelage direct en conservant les connexions existantes.",
+  "在 Aleph 连接此 Hermes 的接口后，打开“资源搜索 → 助手授权”，选择助手和权限即可接入。等待一两分钟后开新会话试搜。": "Une fois cette API Hermes connectée dans Aleph, ouvrez Recherche de téléchargements → Accès des assistants et choisissez l’assistant et ses droits. Attendez une à deux minutes avant de tester dans une nouvelle conversation.",
+  "请填写 Aleph 的 HTTPS 地址，不带路径、账号或参数": "Saisissez l’adresse HTTPS d’Aleph sans chemin, identifiants ni paramètres.",
 };
 
 export default dict;

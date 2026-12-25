@@ -1,0 +1,5 @@
+name: aleph-link
+version: 1.0.0
+description: 允许已绑定的 Aleph 为指定助手接入资源搜索，或断开原有授权。
+requires_env:
+  - HERMES_ALEPH_URL

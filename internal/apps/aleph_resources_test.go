@@ -252,6 +252,7 @@ home.mkdir(parents=True)
 endpoint = "https://catalog.example.com:8443/agent-resources"
 credential = "aleph_res_"+secrets.token_urlsafe(32)
 grant = secrets.token_hex(8)
+limit = 4
 calls = []
 addresses = []
 class Client:
@@ -267,7 +268,7 @@ class Client:
         else:
             assert body["method"]=="tools/list"
             result={"tools":[{"name":n} for n in ("find_resources","list_downloads","save_resource")],
-                    "_meta":{"aleph":{"mode":"confirm","id":grant,"limit":4}}}
+                    "_meta":{"aleph":{"mode":"confirm","id":grant,"limit":limit}}}
         reply=io.BytesIO(json.dumps({"jsonrpc":"2.0","id":body["id"],"result":result}).encode())
         reply.status,reply.url=200,endpoint
         return reply
@@ -292,6 +293,27 @@ for mode,address in (("auto",endpoint),("confirm","https://other.example.com/age
     assert [p.read_bytes() for p in files]==saved and not (home/".hostower-aleph-pending.json").exists()
 assert calls==["initialize","tools/list"]*2
 assert addresses==[endpoint]*4
+profile="writer"
+import contextlib
+subprocess.run=lambda *a, **kw: type("Response", (), {"returncode":0})()
+with contextlib.redirect_stdout(io.StringIO()):
+    for limit in (1,10,11,20):
+        apply_change(home,"check","","")
+for limit in (0,21,True,"20",2.5):
+    try:
+        apply_change(home,"check","","")
+    except Refused:
+        pass
+    else:
+        raise AssertionError("无效的限额竟被接受")
+grant,limit=secrets.token_hex(8),20
+try:
+    apply_change(home,"check","","")
+except Refused:
+    pass
+else:
+    raise AssertionError("另一个授权竟被接受")
+assert [p.read_bytes() for p in files]==saved
 `)
 }
 

@@ -16,7 +16,7 @@ import (
 
 // 只在目标 Hermes 容器内由普通用户运行。命令里只有目标、权限和由面板生成的连接参数。
 //
-//go:embed aleph_resources.py
+//go:embed aleph-link/aleph_resources.py
 var alephResourcesPy string
 
 type AlephResources struct {

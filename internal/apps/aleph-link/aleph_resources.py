@@ -1,5 +1,5 @@
 # 在容器内由 hermes 用户运行。只有输入流、私有环境文件和短期回滚记录接触密钥。
-import hashlib, io, json, os, re, socket, subprocess, sys, tempfile, time
+import contextlib, hashlib, io, json, os, re, socket, subprocess, sys, tempfile, time
 import urllib.parse, urllib.request
 from pathlib import Path
 from ruamel.yaml import YAML
@@ -10,6 +10,20 @@ KEY = re.compile(r"aleph_res_[a-zA-Z0-9_-]{43}")
 
 class Refused(Exception):
     pass
+
+class Unreachable(Refused):
+    pass
+
+@contextlib.contextmanager
+def lock(base):
+    # 容器内的共享锁同时覆盖插件与 Hostower 旧入口，不能同时改两个助手。
+    import fcntl
+    fd = os.open(base/".aleph-link.lock", os.O_NOFOLLOW | os.O_CREAT | os.O_RDWR, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
+    finally:
+        os.close(fd)
 
 def require(ok, why="Aleph 资源配置不一致，请检查助手的配置"):
     if not ok:
@@ -42,6 +56,30 @@ def marker(path):
         require(data["version"] == 1)
         return data
 
+def binding(home):
+    # 同一个 Hermes 网关可加载多份配置。子助手不能继承默认助手的同名变量。
+    variable = TOKEN if home.parent.name != "profiles" else TOKEN+"_PROFILE_"+home.name.upper().replace("-", "_")
+    return variable, re.compile(r"^\s*(?:export\s+)?("+TOKEN+"|"+re.escape(variable)+r")\s*=")
+
+def signature(home, env, config, mark):
+    # 网关或用户可随时修改别的 MCP、模型和环境变量。只比较本工具及相关变量，绝不回写旧文件。
+    _, entry = binding(home)
+    managed = [s for s in (env or b"").decode().splitlines() if entry.match(s)]
+    cfg = YAML().load(config or b"{}")
+    if cfg is None:
+        cfg = {}
+    require(isinstance(cfg, dict))
+    servers = cfg.get("mcp_servers")
+    if servers is None:
+        servers = {}
+    require(isinstance(servers, dict))
+    section = {SERVICE: servers[SERVICE]} if SERVICE in servers else {}
+    return [hashlib.sha256(raw).hexdigest() if raw is not None else None
+            for raw in (json.dumps(managed).encode(), json.dumps(section, sort_keys=True).encode(), mark)]
+
+def snapshot(home):
+    return signature(home, read(home/".env"), read(home/"config.yaml"), read(home/".hostower-aleph.json"))
+
 def spec(url, variable=TOKEN):
     return {"url": url, "headers": {"Authorization": "Bearer $"+"{"+variable+"}"}, "skip_preflight": True}
 
@@ -70,7 +108,7 @@ def inspect_grant(url, key, mode):
                 require(data["jsonrpc"] == "2.0" and data["id"] == i and "error" not in data)
                 return data["result"]
         except Exception:
-            raise Refused("连不上 Aleph，请检查地址、证书和授权")
+            raise Unreachable("连不上 Aleph，请检查地址、证书和授权")
     info = rpc(1, "initialize", dict(protocolVersion="2025-06-18", capabilities={}, clientInfo=dict(name="hostower", version="1")))
     require(info["serverInfo"]["name"] == "aleph-resources")
     data = rpc(2, "tools/list", {})
@@ -80,7 +118,7 @@ def inspect_grant(url, key, mode):
     require(mode in ("search", "confirm", "auto") and mode == meta.get("mode") and
             not data.get("nextCursor") and tools == expected and
             re.fullmatch(r"legacy|[0-9a-f]{16}", meta.get("id", "")) and
-            type(meta.get("limit")) is int and 1 <= meta["limit"] <= 10,
+            type(meta.get("limit")) is int and 1 <= meta["limit"] <= 20,
             "Aleph 返回的授权或工具与所选权限不符")
     return dict(version=1, url=url, mode=mode, grant=meta["id"], limit=meta["limit"])
 
@@ -89,19 +127,28 @@ def separate_grant(base, home, target):
     for other in [base, *(base/"profiles").glob("*")]:
         if other == home or not other.is_dir() or other.is_symlink():
             continue
-        # 另一位助手断开或换钥中断时，旧授权还可能被恢复。只看恢复记录是否存在，不读它的凭据。
-        require(not (other/".hostower-aleph-pending.json").exists(), "上一次接入中断，请先恢复")
+        # 直连只能在同一授权下换钥或断开，未确认前保留该授权；不阻塞其他助手的独立授权。
+        pending = marker(other/".hostower-aleph-pending.json")
+        if pending:
+            request = pending.get("request")
+            require(request and (pending["old"] or pending["new"]) and request["grant"] != target["grant"] and
+                    all(not x or x["grant"] == request["grant"] for x in (pending["old"], pending["new"])),
+                    "上一次接入中断，请先恢复")
         item = marker(other/".hostower-aleph.json")
         # 新授权编号随机生成，改用同一实例的其他地址也不能复用。只有旧版固定编号需区分来源。
         require(not item or item["grant"] != target["grant"] or
                 (target["grant"] == "legacy" and authority(item["url"]) != authority(target["url"])),
                 "这份授权已给其他助手使用，请单独授权")
 
-def apply_change(home, op, mode, url, expected=""):
+def apply_change(home, op, mode, url, expected="", *, link=None):
     config, env = home/"config.yaml", home/".env"
     mark, pending = home/".hostower-aleph.json", home/".hostower-aleph-pending.json"
     def persist(path, obj):
         write(path, None if obj is None else json.dumps(obj).encode())
+    journal = marker(pending)
+    # 面板的旧版恢复、提交命令不能越过直连事务的身份核对。
+    if journal and "request" in journal:
+        require(link and link.get("request") == journal["request"], "上一次接入中断，请先恢复")
     if op == "commit":
         pending.unlink()
         return
@@ -118,12 +165,9 @@ def apply_change(home, op, mode, url, expected=""):
         servers = {}
     require(isinstance(servers, dict))
     lines = (env_raw or b"").decode().splitlines(keepends=True)
-    # 配置可由同一个 Hermes 网关加载。智能体不用默认助手的变量，避免进程环境里同名值串用。
-    variable = TOKEN if home.parent.name != "profiles" else TOKEN+"_PROFILE_"+home.name.upper().replace("-", "_")
-    entry = re.compile(r"^\s*(?:export\s+)?("+TOKEN+"|"+re.escape(variable)+r")\s*=")
+    variable, entry = binding(home)
     matches = [s for s in lines if entry.match(s)]
     current = marker(mark)
-    journal = marker(pending)
     def unmanaged():
         # 真正接入前的孤网清理与手动恢复须遵循同样的判断，不能先断开手动配置的网络再报冲突。
         tools = str(servers)
@@ -139,6 +183,11 @@ def apply_change(home, op, mode, url, expected=""):
     def update(dest, token, name):
         require(read(env) == env_raw and read(config) == config_raw, "配置正在变化，稍后再试")
         require(name in (TOKEN, variable))
+        if link and op != "rollback":
+            journal.update(request=link["request"], before=snapshot(home),
+                           key_hash=hashlib.sha256(token.encode()).hexdigest(),
+                           had_env=env_raw is not None, had_config=config_raw is not None,
+                           had_servers="mcp_servers" in cfg, null_servers=cfg.get("mcp_servers") is None)
         kept = "".join(s for s in lines if not entry.match(s))
         if dest:
             require(KEY.fullmatch(token))
@@ -149,11 +198,28 @@ def apply_change(home, op, mode, url, expected=""):
             cfg["mcp_servers"] = servers
         else:
             servers.pop(SERVICE, None)
+            if link and op == "rollback" and not servers:
+                if not journal["had_servers"]:
+                    cfg.pop("mcp_servers", None)
+                elif journal["null_servers"]:
+                    cfg["mcp_servers"] = None
         out = io.StringIO()
         yaml.dump(cfg, out)
-        write(env, kept.encode() if kept or env_raw is not None else None)
-        write(config, out.getvalue().encode())
-        persist(mark, dest)
+        next_env = kept.encode() if kept or env_raw is not None else None
+        next_config = out.getvalue().encode()
+        next_mark = json.dumps(dest).encode() if dest else None
+        if link:
+            # 先写日志，断电后只允许恢复我们自己准备或部分写入的文件。
+            if op == "rollback":
+                if not kept and not journal["had_env"]:
+                    next_env = None
+                if not cfg and not journal["had_config"] and next_config.strip() == b"{}":
+                    next_config = None
+            journal["restored" if op == "rollback" else "prepared"] = signature(home, next_env, next_config, next_mark)
+            persist(pending, journal)
+        write(env, next_env)
+        write(config, next_config)
+        write(mark, next_mark)
     if op == "rollback":
         require(journal, "没有需要恢复的配置")
         allowed = [spec(x["url"], name) for x in (journal["old"], journal["new"]) if x for name in (TOKEN, variable)]
@@ -161,7 +227,8 @@ def apply_change(home, op, mode, url, expected=""):
         require(current in (journal["old"], journal["new"]))
         update(journal["old"], journal["token"], journal.get("variable", TOKEN))
         # 网关重载也可能失败，成功之前保留恢复记录。
-        print("keep" if journal["old"] and journal["old"]["url"].startswith("http://") else "drop")
+        if link is None:
+            print("keep" if journal["old"] and journal["old"]["url"].startswith("http://") else "drop")
         return
     if op in ("connect", "disconnect", "check", "status"):
         require(not journal, "上一次接入中断，请先恢复")
@@ -169,6 +236,7 @@ def apply_change(home, op, mode, url, expected=""):
     if current:
         require(len(matches) == 1)
         previous = entry.match(matches[0]).group(1)
+        require(link is None or previous == variable, "请先在面板中重新接入这位助手")
         require(servers.get(SERVICE) == spec(current["url"], previous))
         before = matches[0].partition("=")[2].strip().strip("'")
         require(KEY.fullmatch(before))
@@ -177,12 +245,15 @@ def apply_change(home, op, mode, url, expected=""):
     if op == "status":
         require(current or not unmanaged(), "同名的工具或变量已存在，未改动")
         require(not current or not url or current["url"] == url, "更换地址前请先断开原连接")
+        if link is not None:
+            return current
         print("bound" if current else "empty")
         return
     if op in ("check", "verified"):
         require(current is not None, "这个助手没有托管的 Aleph 连接")
         verified = inspect_grant(current["url"], before, current["mode"])
-        require(verified == current, "Aleph 的授权已变化，请重新接入")
+        # 限额由 Aleph 在每次保存时执行，单独调整不换密钥，也不需要重新接入。
+        require(verified == dict(current, limit=verified["limit"]), "Aleph 的授权已变化，请重新接入")
         args = ["hermes"] + (["-p", profile] if profile else [])
         result = subprocess.run(args + ["mcp", "test", SERVICE], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=90)
         require(result.returncode == 0, "Hermes 试连 Aleph 失败")
@@ -193,6 +264,14 @@ def apply_change(home, op, mode, url, expected=""):
         require(current is None)
         return
     require(op in ("connect", "disconnect"))
+    # 直连接口只能管理当前助手、当前地址上的同一份授权，不接管别人或用户手填的配置。
+    if link is not None:
+        require(current or not unmanaged(), "同名的工具或变量已存在，未改动")
+        require(not current or (current["url"] == url and current["grant"] == link["grant"]))
+        if op == "disconnect":
+            if not current:
+                return False
+            require(current["mode"] == mode)
     target, key = None, ""
     if op == "connect":
         # 手填的工具可以自取名字，不能悄悄叠加第二份权限或替换用户配置。
@@ -200,19 +279,37 @@ def apply_change(home, op, mode, url, expected=""):
                         or KEY.search(str(v)) for k, v in servers.items() if k != SERVICE),
                 "同名的工具或变量已存在，未改动")
         require(not current or current["url"] == url, "更换地址前请先断开原连接")
-        key = sys.stdin.readline().strip()
+        key = link["key"] if link is not None else sys.stdin.readline().strip()
         if expected:
             # 密钥可能在审批期间被替换。先核对授权编号，再向适配器发起第一次请求。
             digest = hashlib.sha256(key.encode()).hexdigest()
             grant = hashlib.sha256(("hostower/search-relay/grant/" + digest).encode()).hexdigest()[:16]
             require(mode == "search" and grant == expected, "请选择与搜索适配器匹配的只读授权")
-        target = inspect_grant(url, key, mode)
+        if link is not None:
+            # 直连第一遍只做本地核对。网关释放所有锁再探测网络，第二遍重新核对后才落盘。
+            separate_grant(link["base"], home, link)
+            files = snapshot(home)
+            if link["probe"] is None:
+                return files
+            require(files == link["probe"]["files"])
+            target = link["probe"]["target"]
+            require(target["grant"] == link["grant"] and target["mode"] == mode and target["url"] == url)
+        else:
+            target = inspect_grant(url, key, mode)
+            separate_grant(Path("/opt/data"), home, target)
         if expected:
             require(target["grant"] == expected, "请选择与搜索适配器匹配的只读授权")
-        separate_grant(Path("/opt/data"), home, target)
     else:
         require(current is not None, "这个助手没有托管的 Aleph 连接")
-    persist(pending, dict(version=1, old=current, new=target, token=before, variable=previous))
+    # 核对 Aleph 时助手可能已被删除、同名重建。落盘前再核对一次身份与配置。
+    if link is not None:
+        require(link["unchanged"]() and current == marker(mark) and not marker(pending))
+        require(read(env) == env_raw and read(config) == config_raw)
+    journal = dict(version=1, old=current, new=target, token=before, variable=previous)
+    if link:
+        update(target, key, variable)
+        return
+    persist(pending, journal)
     try:
         update(target, key, variable)
     except Exception:
@@ -262,7 +359,8 @@ def main():
         wait_profile(home, 8 if op == "check" else 120)
         if op == "ready":
             return
-    apply_change(home, op, mode, url, expected)
+    with lock(base):
+        apply_change(home, op, mode, url, expected)
 
 if __name__ == "__main__":
     try:

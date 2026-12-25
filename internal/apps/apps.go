@@ -713,6 +713,9 @@ func (a *App) Values(in map[string]string) (map[string]string, error) {
 	if a.Name == SearchAdapter && out["public_url"] != "" && !AlephPublicEndpoint(out["public_url"]) {
 		return nil, errors.New("请填写适配器的 HTTPS 地址，不带路径、账号或参数")
 	}
+	if a.Name == "hermes-docker" && out["aleph_url"] != "" && !AlephPublicEndpoint(out["aleph_url"]) {
+		return nil, errors.New("请填写 Aleph 的 HTTPS 地址，不带路径、账号或参数")
+	}
 	return out, nil
 }
 
@@ -772,7 +775,9 @@ func (a *App) render(values map[string]string, instance string) (string, error) 
 
 // renderTags 和 render 一样，另外把 tags 里记的镜像换成对应的标签（见 Record.Tags）。
 func (a *App) renderTags(values map[string]string, instance string, tags map[string]string) (string, error) {
-	tpl, err := template.New(a.Name).Option("missingkey=error").Funcs(template.FuncMap{"parent": ParentDomain, "alephPeers": alephNetworksForSearch}).Parse(a.Compose)
+	tpl, err := template.New(a.Name).Option("missingkey=error").Funcs(template.FuncMap{
+		"parent": ParentDomain, "alephPeers": alephNetworksForSearch, "alephLink": alephLinkSetup,
+	}).Parse(a.Compose)
 	if err != nil {
 		return "", fmt.Errorf("compose 模板：%w", err)
 	}
