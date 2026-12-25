@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"os/exec"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -246,12 +247,15 @@ func TestDirectScript(t *testing.T) {
 	if code := post(tok+"done", []byte(done)); code != 200 {
 		t.Fatalf("交结果：%d", code)
 	}
-	// 五行：延迟、下载、上传、加载时延迟、TCP 连接上读的（Linux 上才有，测试只在有 python3 的 Linux 环境里跑）。
-	out := "speedtest direct port=1 size=25\nspeedtest client ip=127.0.0.1\n" + next() + "\n" + next() + "\n" + next() + "\n" + next() + "\n" + next()
+	// 各平台都应报告延迟、下载、上传和加载时延迟。只有 Linux 能读出额外的 TCP 统计。
+	out := "speedtest direct port=1 size=25\nspeedtest client ip=127.0.0.1\n" + next() + "\n" + next() + "\n" + next() + "\n" + next()
+	if runtime.GOOS == "linux" {
+		out += "\n" + next()
+	}
 	rep := Parse(out)
 	c := rep.Detail.Client
 	if rep.Error != "" || c == nil || len(c.Pings) != 2 || c.Conn != "" || c.Proto != "http/1.1" || rep.DownBps != 100e6 || c.Up == nil || c.Up.Bytes != 4194304 ||
-		c.LoadedDown != 20.5 || c.LoadedUp != 18 || c.Segs < 100 || c.Retrans > c.Segs {
+		c.LoadedDown != 20.5 || c.LoadedUp != 18 || (runtime.GOOS == "linux" && c.Segs < 100) || c.Retrans > c.Segs {
 		t.Fatalf("脚本的输出解析不对：%+v\n%s", rep, out)
 	}
 	wait := make(chan error, 1)
