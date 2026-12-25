@@ -573,6 +573,9 @@ export const api = {
   appMigrate: (b: AppMigrateBody) => call<{ check?: AppMigrateCheck; request?: Req }>("POST", "/apps/migrate", b),
   /** 一键把 Agent 接到 Hostower 的 MCP 入口（或断开）；预览不签发令牌。 */
   appMCP: (b: { host: string; instance: string; days?: number; disconnect?: boolean; preview?: boolean }) => call<AppPlanResult>("POST", "/apps/mcp", b),
+  /** “记忆”：长期记忆服务里有谁、记了多少、接着哪些 Hermes；hermes 为真时另外列出能接的（要查每台主机）。 */
+  appMemory: (host: string, instance: string, hermes?: boolean) => call<MemoryView>("GET", "/apps/memory" + q({ host, instance, hermes: hermes ? 1 : undefined })),
+  appMemorySet: (b: MemoryBody) => call<{ check?: MemoryCheck; request?: Req }>("POST", "/apps/memory", b),
   appAgentAPI: (b: { host: string; instance: string; bind: string; port: string; secret: string; preview?: boolean }) => call<AppPlanResult>("POST", "/apps/agentapi", b),
   appSSO: (b: { host: string; instance: string; config: SSOConfig; preview?: boolean }) => call<AppPlanResult>("POST", "/apps/sso", b),
   appAuto: () => call<AppAutoStatus>("GET", "/apps/autoupdate"),
@@ -819,6 +822,8 @@ export interface AppItem {
   sso?: boolean;
   /** 能在“已安装”里一键接入 Hostower 的 MCP 入口。 */
   mcp?: boolean;
+  /** 不适合对公网开放：监听地址不给 0.0.0.0。 */
+  private?: boolean;
   /** AI 命令行工具的配置方式：供应商预置、订阅登录命令。 */
   ai?: { kind: string; login?: string; loginHint?: string; providers: AIProvider[]; vault?: boolean };
   /** 升级说明；blockFrom 里的旧版本不能原地升级。 */
@@ -855,11 +860,32 @@ export const isCliApp = (t: AppType) => t !== "compose";
 export interface AppRecord { app: string; version: string; type: AppType; instance: string; params?: Record<string, string>; tags?: Record<string, string>; bins?: string[]; envs?: string[]; config?: Record<string, string>;
   /** 这个实例已经迁到了哪台主机（迁走以后这里的不再启动、不再更新）。 */
   movedTo?: string }
-export interface AppInstalled extends AppRecord { containers: { name: string; state: string; status: string; ports: string }[]; update?: string; blocked?: string; rebuilt?: boolean; upstream?: string; newer?: string; known: boolean; guide?: AppGuide; panel?: AppPanel; backup?: AppBackupBrief;
+export interface AppInstalled extends AppRecord { containers: { name: string; state: string; status: string; ports: string }[]; update?: string; blocked?: string; rebuilt?: boolean; upstream?: string; newer?: string; known: boolean; /** 长期记忆服务：有“记忆”。 */ memory?: boolean; guide?: AppGuide; panel?: AppPanel; backup?: AppBackupBrief;
   /** 主机上有几份备份（连恢复前自动另存的）、有没有开着的定时备份：卸载时要用。 */
   backups?: number; backupSchedule?: boolean }
 /** 列表上的备份概况；没有数据的应用没有这一项。problem：定时备份没有按时做成。 */
 export interface AppBackupBrief { at?: string; scheduled?: boolean; problem?: "failed" | "skipped" | "late" }
+/** “记忆”页的数据（和服务端 gateway/appmemory.go 的 memoryView 对应）：只有名字、数量、时间和大小，没有记忆内容。 */
+export interface MemoryLink { host: string; instance: string; size: number; state: "ok" | "moved" | "stopped" | "offline" | "missing" }
+export interface MemoryPerson {
+  id: string; name: string; gone?: boolean;
+  /** 密钥换到一半，新旧两把都能用。 */
+  rotating?: boolean;
+  /** 这次没读到数字时没有；last 是 Unix 秒，没有时是 0。 */
+  count?: { n: number; last: number; todo: number; queue: number; bad: number; bytes: number };
+  links: MemoryLink[];
+}
+export interface MemoryHermes { host: string; instance: string; state: "ok" | "linked" | "stopped" | "tunnel" | "offline"; person?: string; other?: string; bind?: boolean }
+export interface MemoryView {
+  state: "ok" | "starting" | "unhealthy" | "stopped" | "missing" | "offline" | "unreadable"; keysOff?: boolean; at?: string; bytes?: number;
+  /** 还没做完的请求。 */
+  busy?: string;
+  max: number; sizes: number[]; people: MemoryPerson[]; hermes?: MemoryHermes[]; offline?: string[];
+}
+export type MemoryOp = "add" | "readd" | "rotate" | "remove" | "clear" | "repair" | "retry" | "connect" | "disconnect" | "size" | "forget";
+export interface MemoryBody { host: string; instance: string; op: MemoryOp; person?: string; name?: string; link?: { host: string; instance: string }; size?: number; preview?: boolean }
+/** 预览：bind 不为空表示会把监听地址改成它，relink 是会一起重新接上的 Hermes 个数。 */
+export interface MemoryCheck { level: Level; steps: PlanStepView[]; bind?: string; relink?: number }
 /** 所有者给实例设的面板地址（和服务端的 apps.PanelSetting 对应）：直接访问时覆盖端口、路径；完整地址；经由 SSH 隧道。 */
 export interface AppPanel { mode: "direct" | "url" | "ssh"; url?: string; port?: string; path?: string; localPort?: string }
 /** 应用迁移：检查结果里旧主机上一个容器实际挂载的一项，以及它的去向。 */

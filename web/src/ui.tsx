@@ -172,13 +172,15 @@ export function TrendChart({ samples, series, format, max, height = 120, loading
 }
 
 export function Modal({ title, children, footer, onClose, wide }: { title: string; children: ReactNode; footer: ReactNode; onClose: () => void; wide?: boolean | "xl" }) {
+  const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const h = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    // 弹窗上面还叠着别的弹窗（验证身份、批准框）时，Esc 只关最上面那个。
+    const h = (e: KeyboardEvent) => e.key === "Escape" && [...document.querySelectorAll(".overlay")].pop() === box.current && onClose();
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
   }, [onClose]);
   return createPortal(
-    <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div ref={box} className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={"modal" + (wide ? " wide" : "") + (wide === "xl" ? " xl" : "")} role="dialog" aria-modal="true" aria-label={title}>
         <div className="modal-head">{title}</div>
         <div className="modal-body">{children}</div>

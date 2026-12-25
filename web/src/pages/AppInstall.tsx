@@ -93,7 +93,7 @@ export function InstallDialog({ app, initialHost, onClose }: { app: AppItem; ini
 
   // 监听地址可以选主机的隧道地址：每台主机不一样，所以只在装到一台、或者每台分别设置时列出来。
   const paramInput = (p: AppParam, value: string, onChange: (v: string) => void, id: string, host?: string) =>
-    <ParamInput p={p} id={id} host={host} value={value} onChange={onChange} />;
+    <ParamInput p={p} id={id} host={host} inner={app.private} value={value} onChange={onChange} />;
   const secretInput = (p: AppParam, value: string, onChange: (v: string) => void, id: string) =>
     <Select id={id} mono value={value} placeholder={t("选择密钥")} onChange={onChange}
       options={[...(p.optional ? [{ value: "", label: t("不设") }] : []), ...known.map((k) => ({ value: k, label: k }))]} />;

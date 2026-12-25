@@ -51,6 +51,8 @@ export function AppsPage() {
   useEffect(() => {
     const prev = seenReqs.current;
     seenReqs.current = new Map(reqs.map((r) => [r.id, r.state]));
+    // 从请求详情返回“记忆”时，刚装好的其他应用不应把当前弹窗换成上手指南。
+    if (sp.has("memory")) return;
     const recent = (r: Req) => !!r.finishedAt && Date.now() - Date.parse(r.finishedAt) < 90_000;
     const fresh = (r: Req) => {
       const was = prev?.get(r.id);

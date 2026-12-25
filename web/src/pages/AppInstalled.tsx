@@ -1,7 +1,7 @@
 // “已安装”这一栏：各主机上的实例、启停更新卸载、自动更新，以及容器页也用的卸载和配置对话框。
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowRightLeft, ArrowUpCircle, Bot, Box, DatabaseBackup, Ellipsis, Eye, Package, Play, RefreshCw, RotateCw, Search, ExternalLink, Globe, KeyRound, Link2, Loader, Plug, Rocket, Settings2, ShieldCheck, Square, Trash2, TriangleAlert } from "lucide-react";
+import { ArrowRightLeft, ArrowUpCircle, Bot, Box, Brain, DatabaseBackup, Eye, Package, Play, RefreshCw, RotateCw, Search, ExternalLink, Globe, KeyRound, Link2, Loader, Plug, Rocket, Settings2, ShieldCheck, Square, Trash2, TriangleAlert } from "lucide-react";
 import { api, isCliApp, type Req, type AIConfig, type AppAutoOptions, type AppAutoStatus, type AppActionName, type AppBackupBrief, type AppInstalled, type AppItem, type AppPlanResult, type BackupRef, type ChatPeer, type HostApps, type Preview } from "../api";
 import { fail, toast, useRequestFinished, useStore } from "../store";
 import { Empty, Modal, ago, stamp } from "../ui";
@@ -19,6 +19,9 @@ import { AppPanelDialog, panelEntry, panelLink, panelSite, usePanelSites } from 
 import { SSODialog } from "./SSO";
 import { AppSiteDialog } from "./NetSite";
 import { AppMCPDialog } from "./AppMCP";
+import { AppMemoryDialog } from "./AppMemory";
+import { MoreMenu } from "../controls";
+import { askConfirm } from "../dialogs";
 import { afterSubmit } from "../quick";
 import { useCaps } from "./ModelPick";
 import { FallbackBody, FallbackList, NoChain, refs } from "./Fallback";
@@ -124,6 +127,10 @@ export function Installed({ byName, catalogReady }: { byName: Map<string, AppIte
     const timer = setTimeout(() => setFlash(""), 2000);
     return () => clearTimeout(timer);
   }, [at, data, ready]); // eslint-disable-line react-hooks/exhaustive-deps
+  // “记忆”开着哪一个写在地址里：去请求页看完进度，返回时还停在这里。
+  const remembering = owner ? rows.find((r) => r.key === sp.get("memory") && r.memory && !r.movedTo) : undefined;
+  const openMemory = (key: string) => setSp({ tab: "installed", memory: key });
+  const closeMemory = useCallback(() => setSp({ tab: "installed" }, { replace: true }), [setSp]);
   const guided = rows.find((r) => r.key === guiding);
   const paneled = rows.find((r) => r.key === paneling && panelEntry(r));
   const toggle = (k: string) => setSel((s) => (s.includes(k) ? s.filter((x) => x !== k) : [...s, k]));
@@ -148,7 +155,10 @@ export function Installed({ byName, catalogReady }: { byName: Map<string, AppIte
       if (rows.some((r) => keys.includes(r.key) && r.type === "compose")) setUpdateKeys(keys);
       else run(action, keys);
     } else if (action === "uninstall" || action === "purge") setConfirm({ action, keys });
-    else run(action, keys);
+    else if (action === "stop" && rows.some((r) => keys.includes(r.key) && r.memory)) {
+      // 停掉长期记忆不像停别的应用那样只影响它自己：先说清楚。
+      askConfirm(t("停掉以后，接着它的 Hermes 每句话会多等几秒，也想不起以前的事。要停很久的话，先到“记忆”里断开。"), { danger: false, confirmLabel: t("停止") }).then((ok) => { if (ok) run(action, keys); });
+    } else run(action, keys);
   };
   const selRows = rows.filter((r) => sel.includes(r.key));
   const selCompose = selRows.every((r) => r.type === "compose");
@@ -181,7 +191,7 @@ export function Installed({ byName, catalogReady }: { byName: Map<string, AppIte
               <span className="muted">{t("已选 {n} 个", { n: sel.length })}</span>
               <button className="btn sm" onClick={() => ask("update", sel)} disabled={submitting || !fresh || !selRows.every((r) => r.known)}><ArrowUpCircle />{t("更新")}</button>
               {selCompose && <button className="btn sm" disabled={!fresh} onClick={() => run("start", sel)}><Play />{t("启动")}</button>}
-              {selCompose && <button className="btn sm" disabled={!fresh} onClick={() => run("stop", sel)}><Square />{t("停止")}</button>}
+              {selCompose && <button className="btn sm" disabled={!fresh} onClick={() => ask("stop", sel)}><Square />{t("停止")}</button>}
               <button className="btn sm" disabled={!fresh} onClick={() => ask("uninstall", sel)}><Trash2 />{t("卸载")}</button>
             </div>
           )}
@@ -258,7 +268,7 @@ export function Installed({ byName, catalogReady }: { byName: Map<string, AppIte
                         </td>
                         <td className="act-slot act-opt">
                           {r.type === "compose" && !r.movedTo && (running > 0
-                            ? <button className="btn ghost icon sm" disabled={!fresh} title={t("停止")} aria-label={t("停止")} onClick={() => run("stop", [r.key])}><Square /></button>
+                            ? <button className="btn ghost icon sm" disabled={!fresh} title={t("停止")} aria-label={t("停止")} onClick={() => ask("stop", [r.key])}><Square /></button>
                             : <button className="btn ghost icon sm" disabled={!fresh} title={t("启动")} aria-label={t("启动")} onClick={() => run("start", [r.key])}><Play /></button>)}
                         </td>
                         <td className="act-slot act-opt">
@@ -268,13 +278,14 @@ export function Installed({ byName, catalogReady }: { byName: Map<string, AppIte
                           <MoreMenu label={t("更多操作")} items={[
                             (r.update || r.rebuilt || r.newer) && !r.movedTo && !updating.has(r.key) && { icon: <ArrowUpCircle />, label: t("更新"), narrow: true, disabled: !fresh, onClick: () => ask("update", [r.key]) },
                             r.type === "compose" && !r.movedTo && (running > 0
-                              ? { icon: <Square />, label: t("停止"), narrow: true, disabled: !fresh, onClick: () => run("stop", [r.key]) }
+                              ? { icon: <Square />, label: t("停止"), narrow: true, disabled: !fresh, onClick: () => ask("stop", [r.key]) }
                               : { icon: <Play />, label: t("启动"), narrow: true, disabled: !fresh, onClick: () => run("start", [r.key]) }),
                             r.type === "compose" && !r.movedTo && { icon: <RotateCw />, label: t("重启"), narrow: true, disabled: !fresh, onClick: () => run("restart", [r.key]) },
                             panelEntry(r) && { icon: <Link2 />, label: t("面板地址"), title: t("面板地址：反向代理、SSH 隧道、改过的端口和路径"), disabled: !fresh, onClick: () => setPaneling(r.key) },
                             r.known && (r.type === "compose" || app?.ai) && { icon: <Settings2 />, label: keys ?? t("修改设置"), onClick: () => setConfiguring({ host: r.host, instance: r.instance, title: keys }) },
                             r.known && r.type === "compose" && app?.ai && { icon: <Bot />, label: t("配置 API Key 和模型"), onClick: () => setConfiguring({ host: r.host, instance: r.instance, ai: true, title: t("配置 API Key 和模型") }) },
                             r.known && app?.sso && { icon: <ShieldCheck />, label: t("统一登录"), title: t("统一登录：登录要求、Passkey、接入的应用"), onClick: () => setSSO({ host: r.host, instance: r.instance }) },
+                            r.memory && !r.movedTo && owner && { icon: <Brain />, label: t("记忆"), title: t("记忆：加人，接上各自的 Hermes，看记了多少"), onClick: () => openMemory(r.key) },
                             r.known && app?.mcp && !r.movedTo && owner && { icon: <Plug />, label: t("连接到 Hostower"), title: t("连接到 Hostower：让它通过 MCP 查看主机、提交请求"), onClick: () => setMcping(r.key) },
                             r.known && app?.ai?.login && { icon: <KeyRound />, label: t("订阅登录"), onClick: () => nav(loginLink(r.host, r.app, r.instance)) },
                             r.type === "compose" && r.params?.port && !r.guide?.private && { icon: <Globe />, label: t("用域名访问（反向代理）"), onClick: () => setSiting({ host: r.host, port: Number(r.params!.port) }) },
@@ -298,11 +309,12 @@ export function Installed({ byName, catalogReady }: { byName: Map<string, AppIte
       {sso && <SSODialog host={sso.host} instance={sso.instance} onClose={() => setSSO(null)} />}
       {paneled && <AppPanelDialog row={paneled} title={ts(byName.get(paneled.app)?.title) || paneled.app} onClose={() => setPaneling(null)} onSaved={load} />}
       {(() => { const m = rows.find((r) => r.key === exposing); return m ? <AppExposeDialog host={m.host} instance={m.instance} title={ts(byName.get(m.app)?.title) || m.app} onClose={() => setExposing(null)} /> : null; })()}
-      {(() => { const m = rows.find((r) => r.key === backing); return m ? <AppBackupDialog host={m.host} instance={m.instance} title={ts(byName.get(m.app)?.title) || m.app} copies={copiesOf(m.host, m.instance)} onClose={() => setBacking(null)} /> : null; })()}
-      {(() => { const m = rows.find((r) => r.key === migrating); return m ? <AppMigrateDialog host={m.host} instance={m.instance} title={ts(byName.get(m.app)?.title) || m.app} onClose={() => setMigrating(null)} /> : null; })()}
+      {(() => { const m = rows.find((r) => r.key === backing); return m ? <AppBackupDialog host={m.host} instance={m.instance} title={ts(byName.get(m.app)?.title) || m.app} copies={copiesOf(m.host, m.instance)} memory={m.memory} onClose={() => setBacking(null)} /> : null; })()}
+      {(() => { const m = rows.find((r) => r.key === migrating); return m ? <AppMigrateDialog host={m.host} instance={m.instance} title={ts(byName.get(m.app)?.title) || m.app} memory={m.memory} bind={m.params?.bind} onClose={() => setMigrating(null)} /> : null; })()}
       {(() => { const m = rows.find((r) => r.key === mcping); return m ? <AppMCPDialog host={m.host} instance={m.instance} app={byName.get(m.app)} onClose={() => setMcping(null)} /> : null; })()}
       {siting && <AppSiteDialog host={siting.host} port={siting.port} onClose={() => setSiting(null)} />}
-      {guided?.guide && <AppGuideDialog host={guided.host} instance={guided.instance} app={byName.get(guided.app)} guide={guided.guide} onClose={() => setGuiding(null)} />}
+      {guided?.guide && <AppGuideDialog host={guided.host} instance={guided.instance} app={byName.get(guided.app)} guide={guided.guide} onMemory={guided.memory && !guided.movedTo && owner ? () => { setGuiding(null); openMemory(guided.key); } : undefined} onClose={() => setGuiding(null)} />}
+      {remembering && <AppMemoryDialog key={remembering.key} host={remembering.host} instance={remembering.instance} title={ts(byName.get(remembering.app)?.title) || remembering.app} onClose={closeMemory} />}
       {updateKeys && <AppUpdateDialog rows={rows.filter((r) => updateKeys.includes(r.key)).map((r) => ({ ...r, title: ts(byName.get(r.app)?.title) || r.app }))} onClose={() => setUpdateKeys(null)} onSubmitted={() => setSel([])} />}
       {confirm && (
         <UninstallDialog count={confirm.keys.length} rows={rows.filter((r) => confirm.keys.includes(r.key))}
@@ -345,6 +357,7 @@ function UninstallDialog({ count, rows, onClose, onSubmit }: { count: number; ro
           <span className="hint">{t("不勾就留在主机上，以后用同样的实例名重新安装还能用它恢复。复制到别的主机的不受影响。")}</span>
         </div>
       )}
+      {rows.some((r) => r.memory) && <div className="note warn"><TriangleAlert /><span>{t("接着它的 Hermes 会记不了东西，每句话还会多等几秒：先到“记忆”里断开。")}{purge && <b>{" "}{t("所有人的记忆会一起删掉。")}</b>}</span></div>}
       {rows.some((r) => r.backupSchedule) && <div className="note warn"><TriangleAlert /><span>{t("设过定时备份。卸载不会停掉它，到点还会运行，不要的话先到“定时”页停掉。")}</span></div>}
     </Modal>
   );
@@ -563,7 +576,7 @@ export function AppConfigureDialog({ host, instance, ai: aiMode, title, onClose 
           <div className="form-grid">
             {plain.map((p) => (
               <div key={p.name} className="field"><label htmlFor={"cfg-" + p.name}>{ts(p.title)}</label>
-                <ParamInput p={p} id={"cfg-" + p.name} host={host} value={values[p.name] ?? ""} onChange={(v) => setValues({ ...values, [p.name]: v })} />
+                <ParamInput p={p} id={"cfg-" + p.name} host={host} inner={app.private} value={values[p.name] ?? ""} onChange={(v) => setValues({ ...values, [p.name]: v })} />
                 {p.hint && <span className="hint">{ts(p.hint)}</span>}
               </div>
             ))}
@@ -581,51 +594,5 @@ export function AppConfigureDialog({ host, instance, ai: aiMode, title, onClose 
         </>
       )}
     </Modal>
-  );
-}
-
-// narrow：外面已经有按钮的操作，只在表格窄到把那几格藏起来时才出现在菜单里。
-type MenuItem = { icon: ReactNode; label: string; title?: string; danger?: boolean; narrow?: boolean; disabled?: boolean; onClick: () => void };
-
-/**
- * 一行的“更多”菜单：不常用的操作收在这里，每项都有文字。
- * 菜单用固定定位按按钮的位置摆放，不会被表格的滚动容器裁掉；放不下时朝上开。
- */
-function MoreMenu({ label, items }: { label: string; items: (MenuItem | false | null | undefined | "" | 0)[] }) {
-  const [pos, setPos] = useState<{ top?: number; bottom?: number; right: number } | null>(null);
-  const btn = useRef<HTMLButtonElement>(null);
-  const box = useRef<HTMLDivElement>(null);
-  const list = items.filter(Boolean) as MenuItem[];
-  useEffect(() => {
-    if (!pos) return;
-    const close = (e: Event) => { if (!box.current?.contains(e.target as Node) && !btn.current?.contains(e.target as Node)) setPos(null); };
-    const key = (e: KeyboardEvent) => e.key === "Escape" && setPos(null);
-    const away = () => setPos(null);
-    window.addEventListener("pointerdown", close);
-    window.addEventListener("keydown", key);
-    window.addEventListener("scroll", away, true);
-    window.addEventListener("resize", away);
-    return () => { window.removeEventListener("pointerdown", close); window.removeEventListener("keydown", key); window.removeEventListener("scroll", away, true); window.removeEventListener("resize", away); };
-  }, [pos]);
-  const toggle = () => {
-    if (pos) return setPos(null);
-    const r = btn.current!.getBoundingClientRect();
-    const right = window.innerWidth - r.right;
-    setPos(window.innerHeight - r.bottom < 40 + list.length * 34 ? { bottom: window.innerHeight - r.top + 6, right } : { top: r.bottom + 6, right });
-  };
-  return (
-    <>
-      <button ref={btn} className="btn ghost icon sm" title={label} aria-label={label} aria-haspopup="menu" aria-expanded={!!pos} onClick={toggle}><Ellipsis /></button>
-      {pos && (
-        <div ref={box} className="menu row-menu" role="menu" aria-label={label} style={{ position: "fixed", top: pos.top, bottom: pos.bottom, right: pos.right, left: "auto" }}>
-          {list.map((it) => (
-            <button key={it.label} role="menuitem" className={"menu-item" + (it.danger ? " danger" : "") + (it.narrow ? " narrow-only" : "")} disabled={it.disabled} title={it.title}
-              onClick={() => { setPos(null); it.onClick(); }}>
-              {it.icon}<span>{it.label}</span>
-            </button>
-          ))}
-        </div>
-      )}
-    </>
   );
 }

@@ -2,7 +2,7 @@
 // 内容来自应用清单（服务端按这个实例的参数渲染好），远端读回来的东西一律按纯文本显示。
 import { Fragment, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { BookOpen, Copy, ExternalLink, Eye, Globe, Info, KeyRound, Network, TriangleAlert } from "lucide-react";
+import { BookOpen, Brain, Copy, ExternalLink, Eye, Globe, Info, KeyRound, Network, TriangleAlert } from "lucide-react";
 import { api, type AppGuide, type AppItem, type Host } from "../api";
 import { fail, toast, useStore } from "../store";
 import { Modal } from "../ui";
@@ -41,7 +41,7 @@ function GuideText({ text }: { text: string }) {
   return <>{parts.map((p, i) => i % 2 ? <CopyCode key={i} code={p} /> : <Fragment key={i}>{p}</Fragment>)}</>;
 }
 
-export function AppGuideDialog({ host, instance, app, guide, onClose }: { host: string; instance: string; app?: AppItem; guide: AppGuide; onClose: () => void }) {
+export function AppGuideDialog({ host, instance, app, guide, onMemory, onClose }: { host: string; instance: string; app?: AppItem; guide: AppGuide; /** 长期记忆服务：去“记忆”里加人、接 Hermes。 */ onMemory?: () => void; onClose: () => void }) {
   const t = useT();
   const h = useStore((s) => s.hosts.find((x) => x.name === host));
   const [revealed, setRevealed] = useState<string | null>(null);
@@ -64,6 +64,7 @@ export function AppGuideDialog({ host, instance, app, guide, onClose }: { host: 
       footer={<>
         {app?.homepage && <a className="btn" href={app.homepage} target="_blank" rel="noopener noreferrer"><BookOpen />{t("官方文档")}</a>}
         <span className="grow" />
+        {onMemory && <button className="btn" onClick={onMemory}><Brain />{t("打开“记忆”")}</button>}
         <button className="btn primary" onClick={onClose}>{t("知道了")}</button>
       </>}>
       <div className="col" style={{ gap: 16 }}>

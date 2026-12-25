@@ -569,6 +569,78 @@
 .bak-sched { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 @media (max-width: 560px) { .bak-sched { grid-template-columns: repeat(2, minmax(0, 1fr)); } .bak-sched > :first-child { grid-column: 1 / -1; } }
 
+/* 长期记忆：服务概览、每个人的记忆及其连接。名字、主机名不截断。 */
+.mem { display: flex; flex-direction: column; gap: 12px; min-height: 300px; }
+.mem-state { display: flex; align-items: center; gap: 8px; min-height: 30px; font-size: 13px; color: var(--text-2); }
+.mem-state > span:not(.dot) { min-width: 0; overflow-wrap: anywhere; }
+.mem-state > svg { flex: none; }
+.mem-state > .btn { flex: none; margin-left: auto; }
+.mem-fail { align-items: center; }
+.mem-fail > div { display: grid; gap: 2px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.mem-fail > .btn { flex: none; }
+.mem-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; padding: 2px 0 16px; border-bottom: 1px solid var(--border); }
+.mem-summary > div { min-width: 0; display: grid; justify-items: start; grid-template-rows: 1fr auto; align-items: start; gap: 6px; }
+.mem-summary > div + div { padding-left: clamp(8px, 2vw, 22px); border-left: 1px solid var(--border); }
+.mem-summary dt, .mem-summary dd { margin: 0; display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-2); overflow-wrap: anywhere; }
+.mem-summary svg { width: 14px; height: 14px; flex: none; }
+.mem-summary dd { color: var(--text); font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.mem-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
+.mem-card { display: flex; flex-direction: column; gap: 12px; padding: 4px 0 20px; }
+.mem-card + .mem-card { padding-top: 18px; border-top: 1px solid var(--border); }
+.mem-card:last-child { padding-bottom: 2px; }
+.mem-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; }
+.mem-head > :last-child { grid-area: 1 / 2; }
+.mem-head > .btn.icon { width: 36px; height: 36px; margin-block: -6px; }
+.mem-title { overflow-wrap: anywhere; font-size: 17px; line-height: 24px; }
+.mem-title b { font-weight: 650; }
+.mem-meta { grid-column: 1 / -1; grid-row: 2; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 0; font-variant-numeric: tabular-nums; }
+.mem-meta, .mem-num { color: var(--text-2); font-size: 13px; line-height: 20px; }
+.mem-meta span + span::before { content: "·"; margin-inline: 8px; color: var(--text-3); }
+.mem-card.gone .mem-title { color: var(--text-2); }
+.mem-card .mem-connect { align-self: flex-start; min-height: 34px; }
+.mem-no-link { display: flex; align-items: center; gap: 8px 12px; justify-content: space-between; flex-wrap: wrap; color: var(--text-2); font-size: 13px; }
+.mem-no-link .mem-connect { color: var(--text); }
+.mem-bad, .mem-warn { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--warn); min-width: 0; }
+.mem-bad > svg, .mem-warn > svg { width: 14px; height: 14px; flex: none; }
+.mem-bad > .btn { flex: none; margin-left: auto; }
+.mem-connections { background: color-mix(in srgb, var(--text) 4.5%, transparent); padding: 0 14px; border-radius: 14px; }
+.mem-link { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 12px 0; font-size: 13px; }
+.mem-link + .mem-link { border-top: 1px solid var(--border); }
+.mem-name { display: flex; align-items: center; min-width: 0; gap: 8px; }
+.mem-name > svg { width: 17px; height: 17px; flex: none; color: var(--text-2); }
+.mem-name > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-width: 0; font-size: 14px; line-height: 20px; font-weight: 600; }
+.mem-name span, .mem-name small { overflow-wrap: anywhere; }
+.mem-name small { color: var(--text-2); font-weight: 400; font-size: 13px; }
+.mem-acts, .mem-size { display: inline-flex; align-items: center; gap: 8px; }
+.mem-acts { gap: 14px; flex: none; max-width: 100%; }
+.mem-size { color: var(--text-2); font-size: 13px; }
+.mem-size .select-btn { background: var(--glass); border: 0; border-radius: 20px; box-shadow: var(--glass-rim); width: auto; min-width: 78px; height: 32px; font-size: 13px; }
+.mem-link .mem-disconnect { font-weight: 460; }
+.mem-link .mem-disconnect:hover:not(:disabled) { color: var(--crit); }
+.modal-foot > .mem-add { margin-right: auto; }
+.mem-label { font-size: 12.5px; font-weight: 540; color: var(--text-2); }
+.field .hint.crit-text { color: var(--crit); }
+.mem-pick > label { flex-wrap: wrap; min-height: 42px; cursor: pointer; }
+.mem-pick > label.no { cursor: default; color: var(--text-3); }
+.mem-pick .path { flex: 1 1 auto; }
+.mem-why { font-size: 12px; color: var(--text-2); }
+.mem-why a, .mem-pick a { color: var(--accent); }
+.mem-prep { display: flex; align-items: center; gap: 6px; min-height: 22px; font-size: 13px; }
+.mem-steps[open] > summary { margin-bottom: 10px; }
+.mem .empty { padding: 36px 16px; }
+.mem .empty p { margin: 0 0 14px; }
+@media (max-width: 680px) {
+  .mem-link { flex-direction: column; align-items: stretch; }
+  .mem-link .mem-acts { justify-content: space-between; flex-wrap: wrap; gap: 6px 10px; }
+  .mem-link .mem-warn { flex: 1; }
+  .mem-size .select-btn, .mem-link .mem-disconnect { min-height: 36px; }
+  .mem-summary dd { font-size: 15px; }
+  .mem-summary dt { font-size: 12px; line-height: 18px; }
+  .mem-summary svg { width: 13px; height: 13px; }
+  .mem-link { gap: 12px; }
+}
+@media (max-width: 360px) { .mem-summary svg { display: none; } }
+
 /* 站点表里地址下面的一行：网站检查的结果 */
 .site-table td:nth-child(-n + 2) { white-space: nowrap; }
 .site-check { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-family: var(--sans); font-size: 12px; white-space: nowrap; }

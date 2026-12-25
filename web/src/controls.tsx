@@ -2,7 +2,7 @@
 // 浮层都渲染到 body 上并用视口坐标定位，这样不会被弹窗或面板裁掉。
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronDown, Minus, Plus, X } from "lucide-react";
+import { Check, ChevronDown, Ellipsis, Minus, Plus, X } from "lucide-react";
 import { useT } from "./i18n";
 
 export interface Option { value: string; label: string; hint?: string }
@@ -239,5 +239,53 @@ export function Stepper({ value, onChange, min, max, id, label, small }: {
         }} />
       <button type="button" title={t("增加")} aria-label={t("增加")} disabled={value >= max} onClick={() => step(1)}><Plus /></button>
     </span>
+  );
+}
+
+// narrow：外面已经有按钮的操作，只在表格窄到把那几格藏起来时才出现在菜单里。
+export type MenuItem = { icon: ReactNode; label: string; title?: string; danger?: boolean; narrow?: boolean; disabled?: boolean; onClick: () => void };
+
+/**
+ * 一行的“更多”菜单：不常用的操作收在这里，每项都有文字。
+ * 菜单用固定定位按按钮的位置摆放，不会被表格的滚动容器裁掉；放不下时朝上开。
+ */
+export function MoreMenu({ label, items, disabled }: { label: string; disabled?: boolean; items: (MenuItem | false | null | undefined | "" | 0)[] }) {
+  const [pos, setPos] = useState<{ top?: number; bottom?: number; right: number } | null>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const list = items.filter(Boolean) as MenuItem[];
+  useEffect(() => {
+    if (!pos) return;
+    const close = (e: Event) => { if (!box.current?.contains(e.target as Node) && !btn.current?.contains(e.target as Node)) setPos(null); };
+    // 在弹窗里打开时，Esc 只关菜单：先于弹窗收到，收下就不往后传。
+    const key = (e: globalThis.KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); setPos(null); } };
+    const away = () => setPos(null);
+    window.addEventListener("pointerdown", close);
+    window.addEventListener("keydown", key, true);
+    window.addEventListener("scroll", away, true);
+    window.addEventListener("resize", away);
+    return () => { window.removeEventListener("pointerdown", close); window.removeEventListener("keydown", key, true); window.removeEventListener("scroll", away, true); window.removeEventListener("resize", away); };
+  }, [pos]);
+  const toggle = () => {
+    if (pos) return setPos(null);
+    const r = btn.current!.getBoundingClientRect();
+    const right = window.innerWidth - r.right;
+    setPos(window.innerHeight - r.bottom < 40 + list.length * 34 ? { bottom: window.innerHeight - r.top + 6, right } : { top: r.bottom + 6, right });
+  };
+  return (
+    <>
+      <button ref={btn} className="btn ghost icon sm" title={label} aria-label={label} aria-haspopup="menu" aria-expanded={!!pos} disabled={disabled} onClick={toggle}><Ellipsis /></button>
+      {/* 弹窗的动画会改变内部固定定位的坐标系，菜单和下拉框一样挂到 body。 */}
+      {pos && createPortal(
+        <div ref={box} className="menu row-menu" role="menu" aria-label={label} style={{ position: "fixed", top: pos.top, bottom: pos.bottom, right: pos.right, left: "auto" }}>
+          {list.map((it) => (
+            <button key={it.label} role="menuitem" className={"menu-item" + (it.danger ? " danger" : "") + (it.narrow ? " narrow-only" : "")} disabled={it.disabled} title={it.title}
+              onClick={() => { setPos(null); it.onClick(); }}>
+              {it.icon}<span>{it.label}</span>
+            </button>
+          ))}
+        </div>, document.body
+      )}
+    </>
   );
 }

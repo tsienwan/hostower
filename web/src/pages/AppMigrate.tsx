@@ -123,7 +123,7 @@ export function MigrateProgress({ r }: { r: Req }) {
   );
 }
 
-export function AppMigrateDialog({ host, instance, title, onClose }: { host: string; instance: string; title: string; onClose: () => void }) {
+export function AppMigrateDialog({ host, instance, title, memory, bind, onClose }: { host: string; instance: string; title: string; /** 长期记忆服务：接着它的 Hermes 要重新接。 */ memory?: boolean; bind?: string; onClose: () => void }) {
   const t = useT();
   const nav = useNavigate();
   const hosts = useStore((s) => s.hosts);
@@ -202,6 +202,8 @@ export function AppMigrateDialog({ host, instance, title, onClose }: { host: str
         <button className="btn primary" onClick={submit} disabled={busy || !ready || !preview || (warnings.length > 0 && !ack)}>{t("提交")}</button>
       </>}>
       <div className="hint">{t("在新主机上拉取同一份镜像，把选中的数据从旧主机直接传到新主机（不经过塔台），核对无误后在新主机上启动。旧主机上的应用会停下来、标记为已迁出，数据原样留着，确认新主机没问题以后再自己卸载。中途任何一步失败，都会退回到迁移之前的样子。")}</div>
+      {memory && <div className="note warn"><TriangleAlert /><span>{t("迁完以后，接着它的 Hermes 还连着旧主机：到新主机上打开它的“记忆”，逐个点“重新接上”。")}
+        {!!bind && bind !== "127.0.0.1" && " " + t("它现在监听着这台主机的隧道地址，新主机上没有这个地址，会起不来：先在“修改设置”里把监听地址改回 127.0.0.1 再迁。")}</span></div>}
       <MigrateRoute mode={!to ? "idle" : checking ? "probe" : error || blockers.length > 0 ? "failed" : check ? "ready" : "idle"}
         srcOn={to ? undefined : "busy"} dstOn={!to ? undefined : checking ? "busy" : ready ? "ok" : undefined}
         src={<><span className="muted">{t("旧主机")}</span><b className="mono ellipsis">{host}</b><span className="mig-state mono">{instance}</span></>}

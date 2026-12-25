@@ -32,7 +32,7 @@ const MAX_DOWNLOAD = 100 << 20;
 const MAX_KEEP = 60;
 
 /** copies：这个应用的哪些备份已经复制到了哪些主机（备份名 → 主机）。 */
-export function AppBackupDialog({ host, instance, title, copies, onClose }: { host: string; instance: string; title: string; copies: Map<string, string[]>; onClose: () => void }) {
+export function AppBackupDialog({ host, instance, title, copies, memory, onClose }: { host: string; instance: string; title: string; copies: Map<string, string[]>; /** 长期记忆服务：恢复时多说明一句。 */ memory?: boolean; onClose: () => void }) {
   const t = useT();
   const nav = useNavigate();
   const owner = useStore((s) => s.boot?.user?.role === "owner");
@@ -101,7 +101,7 @@ export function AppBackupDialog({ host, instance, title, copies, onClose }: { ho
     await submit({ mode: "delete", backup: b.name });
   };
 
-  if (restoring && check) return <Restore refs={ref} b={restoring} check={check} title={title} busy={busy} onBack={() => setRestoring(null)} onClose={onClose} onSubmit={(withVersion) => submit({ mode: "restore", backup: restoring.name, withVersion })} />;
+  if (restoring && check) return <Restore refs={ref} b={restoring} check={check} title={title} memory={memory} busy={busy} onBack={() => setRestoring(null)} onClose={onClose} onSubmit={(withVersion) => submit({ mode: "restore", backup: restoring.name, withVersion })} />;
 
   if (pruning && check) return <Prune title={title} backups={check.backups} keep={sched?.enabled ? sched.spec.keep : 3} busy={busy} onBack={() => setPruning(false)} onClose={onClose} onSubmit={(n) => submit({ mode: "prune", keep: n })} />;
 
@@ -235,8 +235,8 @@ function Prune({ title, backups, keep: initial, busy, onBack, onClose, onSubmit 
 }
 
 /** 恢复一份备份：选要不要连版本一起换回，看完步骤再提交。 */
-function Restore({ refs, b, check, title, busy, onBack, onClose, onSubmit }: {
-  refs: { host: string; instance: string }; b: AppBackupItem; check: AppBackupCheck; title: string; busy: boolean;
+function Restore({ refs, b, check, title, memory, busy, onBack, onClose, onSubmit }: {
+  refs: { host: string; instance: string }; b: AppBackupItem; check: AppBackupCheck; title: string; memory?: boolean; busy: boolean;
   onBack: () => void; onClose: () => void; onSubmit: (withVersion: boolean) => void;
 }) {
   const t = useT();
@@ -259,6 +259,7 @@ function Restore({ refs, b, check, title, busy, onBack, onClose, onSubmit }: {
         <button className="btn primary" disabled={busy || !plan} onClick={() => onSubmit(withVersion)}><ArchiveRestore />{t("提交恢复")}</button>
       </>}>
       <div className="hint">{t("应用会停下来，数据换成 {at} 的备份，然后重新启动。换之前先把现在的数据另存一份；哪一步没成功，就换回现在的样子。", { at: stamp(b.at) })}</div>
+      {memory && <div className="note warn"><TriangleAlert /><span>{t("所有人的记忆会一起回到那时候，之后新记下的就没有了。换完到“记忆”里看一眼：提示密钥对不上时，点“修好”。")}</span></div>}
       <div className="section-title">{t("会被换掉的数据")}</div>
       <div className="mig-list">
         {b.items.map((k) => {

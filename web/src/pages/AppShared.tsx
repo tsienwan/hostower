@@ -53,13 +53,13 @@ export function useTunnelAddrs(host?: string): { addr: string; label: string }[]
   return out;
 }
 
-/** 监听地址：只在本机、所有网卡，或者这台主机的一个隧道地址。 */
-function BindInput({ id, host, value, onChange }: { id: string; host?: string; value: string; onChange: (v: string) => void }) {
+/** 监听地址：只在本机、所有网卡（inner 时不给），或者这台主机的一个隧道地址。 */
+function BindInput({ id, host, inner, value, onChange }: { id: string; host?: string; inner?: boolean; value: string; onChange: (v: string) => void }) {
   const t = useT();
   const tunnels = useTunnelAddrs(host);
   const opts = [
     { value: "127.0.0.1", label: "127.0.0.1", hint: t("只在本机") },
-    { value: "0.0.0.0", label: "0.0.0.0", hint: t("所有网卡，包括公网") },
+    ...(inner ? [] : [{ value: "0.0.0.0", label: "0.0.0.0", hint: t("所有网卡，包括公网") }]),
     ...tunnels.map((x) => ({ value: x.addr, label: x.addr, hint: t("只在隧道里（{via}）", { via: x.label }) })),
   ];
   // 装好以后隧道断了、地址暂时读不到：照样显示现在设的值，不偷偷换掉。
@@ -67,8 +67,9 @@ function BindInput({ id, host, value, onChange }: { id: string; host?: string; v
   return <Select id={id} mono value={value} onChange={onChange} options={opts} />;
 }
 
-export function ParamInput({ p, id, value, onChange, host }: { p: AppParam; id: string; value: string; onChange: (v: string) => void; host?: string }) {
-  if (p.type === "bind") return <BindInput id={id} host={host} value={value} onChange={onChange} />;
+/** inner：这个应用不适合对公网开放（目录里的 private）。 */
+export function ParamInput({ p, id, value, onChange, host, inner }: { p: AppParam; id: string; value: string; onChange: (v: string) => void; host?: string; inner?: boolean }) {
+  if (p.type === "bind") return <BindInput id={id} host={host} inner={inner} value={value} onChange={onChange} />;
   return p.type === "enum"
     ? <Select id={id} mono value={value} onChange={onChange} options={(p.options ?? []).map((o) => ({ value: o, label: o }))} />
     : <input id={id} className="input mono" value={value} onChange={(e) => onChange(e.target.value)} spellCheck={false} inputMode={p.type === "port" ? "numeric" : undefined} />;
