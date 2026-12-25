@@ -10,7 +10,7 @@
 
 이름은 host + tower입니다. 등대는 바다 위의 모든 배를 비추고 그 배들에 방향을 알려 줍니다.
 
-현재 버전: **v0.43.0**(변경 기록은 [CHANGELOG.en.md](CHANGELOG.en.md) 참고). 외부 보안 검토를 통과하기 전까지는 내부망에서만 사용하거나, 사용자 인증을 수행하는 리버스 프록시 뒤에 두고 사용하는 것을 권장합니다.
+현재 버전: **v0.44.0**(변경 기록은 [CHANGELOG.en.md](CHANGELOG.en.md) 참고). 외부 보안 검토를 통과하기 전까지는 내부망에서만 사용하거나, 사용자 인증을 수행하는 리버스 프록시 뒤에 두고 사용하는 것을 권장합니다.
 
 Hostower는 한 사람이 쓰도록 만들어졌습니다. 계정은 소유자 하나뿐이며 구성원 추가나 권한 구분은 없습니다. 이 계정을 다른 사람과 함께 쓰지 마세요. 로그인한 사람은 모든 호스트를 조작할 수 있습니다.
 
@@ -46,8 +46,9 @@ Hostower는 한 사람이 쓰도록 만들어졌습니다. 계정은 소유자 �
 | 컨테이너와 앱 | 컨테이너와 이미지 관리, 이미지로 배포하거나 업데이트, 이미지 레지스트리 로그인. 앱 카탈로그(Docker Compose 앱과 npm 명령줄 도구, OpenList, LiteLLM, Open WebUI, Ollama 등 포함), 설치 후 접속 주소, 초기 계정, 시작 단계를 안내. 앱 데이터 예약 백업과 복원. 호스트마다 출구 IP(IPv4와 IPv6 따로)의 유형과 위험 점수, AI 서비스가 어느 지역으로 판정하는지와 위험 관리 신호, OpenAI, Claude, Gemini 등 모델 API를 쓸 수 있는지, Google, YouTube, Netflix 등 사이트가 열리는지와 어느 지역으로 잡히는지, 어떤 AI 명령줄 도구가 설치되어 있는지 확인. Docker가 없으면 화면에서 설치를 시작할 수 있음 |
 | 네트워크 | 방화벽(ufw / firewalld, 스스로를 잠그지 않음); Caddy 또는 Nginx 사이트(리버스 프록시, 정적 디렉터리, 리디렉션, 자동 HTTPS), 설치·제거와 사용 안내; 인증서 갱신; Fail2ban; Tailscale과 WireGuard 설치, 네트워크 구성, 제거, 두 호스트를 한 번에 연결, IPv4와 IPv6 중 어느 회선이 나은지 측정, 연결 후 호스트를 터널 경유 연결로 전환 |
 | AI 어시스턴트 | 호스트의 Claude Code, Codex CLI, Antigravity CLI, OpenClaw, Hermes Agent에게 채팅하듯 일을 맡기고 답변을 보며 이어서 대화. 모델과 생각 강도를 고를 수 있고, 답변에 나온 이미지와 문서는 대화에서 바로 볼 수 있음. 답변을 펼치면 생각 과정과 사용한 도구도 볼 수 있음. 같은 일을 여럿에게 맡겨 답변을 나란히 비교한 뒤 그중 하나에게 요약을 맡길 수 있음. 협업 지도에 내려보내는 작업, 생각 중인 어시스턴트, 게이트웨이를 거친 모델 호출을 실시간으로 표시. 하나의 Hermes 안에 봇을 여러 개 만들어 이름, 성격, 맡을 일을 직접 정하고 따로 대화하거나 메인 Agent가 일을 맡기게 할 수 있음 |
-| 장기 기억 | Hindsight에 각 사용자의 기억을 따로 저장합니다. 한 사람에게 여러 Hermes 인스턴스를 연결하고 대화마다 불러올 기억의 양을 각각 설정할 수 있습니다. 키도 패널에서 교체할 수 있습니다. |
+| 장기 기억 | Hindsight에서 사용자마다 별도의 메모리를 만듭니다. 한 사용자의 여러 Hermes 인스턴스는 메모리와 키를 공유하며, 매 대화 차례에 불러오는 양은 개별 설정할 수 있습니다. 패널에서 키를 교체하고 다른 호스트와는 WireGuard 또는 Tailscale로 연결하세요. |
 | 오프라인 다운로드 | 같은 호스트의 qBittorrent 5.3.2와 Lumibox 0.7.0은 다운로드 폴더만 공유합니다. Lumibox 데이터베이스와 키는 분리된 상태로 유지됩니다. Aleph 0.14.0에서 Prowlarr로 검색하고 선택한 항목을 Lumibox에 보내 다운로드할 수 있습니다. |
+| Prowlarr 공유 | Prowlarr 하나에 Aleph 인스턴스를 최대 16개까지 연결합니다. 호스트 이름, 별칭 또는 컨테이너 이름으로 검색할 수 있습니다. 같은 호스트에서는 Aleph마다 기존 네트워크를 유지합니다. 다른 호스트에서는 공통 터널을 이용하거나 Prowlarr를 루프백에만 바인딩하고 HTTPS 리버스 프록시를 사용하세요. |
 | 도우미 리소스 검색 | 컨테이너 버전 Hermes의 기본 도우미 또는 특정 프로필을 호환되는 Aleph에 연결하세요. 도우미별로 발급한 권한에 맞게 검색만, 확인 후 저장 또는 자동 저장을 선택하세요. Prowlarr 검색만 필요하다면 독립형 읽기 전용 어댑터를 사용할 수 있습니다. |
 | MCP 연결 | Claude Code, Codex, OpenClaw, Hermes Agent 같은 AI 어시스턴트가 소유자가 발급한 토큰으로 MCP를 통해 접속해 호스트 목록, 지표 조회, 위험 등급 예측, 명령 제출, 결과 조회를 함. 요청은 평소처럼 등급이 매겨지고 L1, L2는 사람이 웹 페이지에서 승인하며, AI는 승인할 수 없음 |
 | 자격 증명 | SSH 자격 증명, 이미지 레지스트리, 앱 비밀 값을 한곳에 봉투 암호화로 저장. 어디에서든 `ref:<이름>`만 나타남 |
@@ -75,10 +76,16 @@ Hostower는 한 사람이 쓰도록 만들어졌습니다. 계정은 소유자 �
 | ![감사: 검증 가능한 해시 체인](docs/images/screenshots/en/audit.png) | ![채팅하듯 어시스턴트에게 일 맡기기](docs/images/screenshots/en/agents.png) |
 | **환경 확인: 출구 IP, AI 서비스의 지역 판정과 위험 관리** | **파일 동기화: 여러 호스트로 배포, 여러 호스트에서 수집** |
 | ![환경 확인: 출구 IP, AI 서비스의 지역 판정과 위험 관리](docs/images/screenshots/en/env.png) | ![파일 동기화: 여러 호스트로 배포, 여러 호스트에서 수집](docs/images/screenshots/en/sync.png) |
+| **한 사용자에게 여러 Hermes 인스턴스 연결** | **특정 Hermes 도우미에 Aleph 리소스 연결** |
+| ![한 사용자에게 여러 Hermes 인스턴스 연결](docs/images/screenshots/en/hindsight.png) | ![특정 Hermes 도우미에 Aleph 리소스 연결](docs/images/screenshots/en/aleph-resources.png) |
 
-**특정 Hermes 도우미에 Aleph 리소스 연결** · [연결 방법](docs/faq.ko.md)
+**호스트별로 Aleph와 Hermes 선택** · [연결 방법](docs/faq.ko.md)
 
-![특정 Hermes 도우미에 Aleph 리소스 연결](docs/images/screenshots/en/aleph-resources.png)
+각 Aleph에서 Prowlarr 주소와 API 키를 저장하고 연결을 테스트하세요. 같은 Prowlarr를 쓰는 사용자는 인덱서, 키, 검색 기록을 공유합니다. 서로 분리하려면 Prowlarr를 따로 배포하세요.
+
+**앱 → 설치됨**에서 Prowlarr의 **리소스 연결**을 열고 Aleph를 선택한 다음 Hermes를 선택하세요. Hermes에는 Aleph가 해당 도우미용으로 발급한 키만 전달하세요. 호스트가 다르면 Hermes에서 접근할 수 있는 Aleph HTTPS 주소가 필요합니다. 직접 입력할 때는 끝에 `/agent-resources`를 붙이세요.
+
+![호스트별로 Aleph와 Hermes 선택](docs/images/screenshots/en/prowlarr.png)
 
 ## 빠른 시작
 
@@ -88,10 +95,10 @@ Docker와 Docker Compose v2가 설치된 Linux 서버에서 root(또는 sudo 가
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh)
 ```
 
-특정 버전을 설치하려면 태그(예: `v0.43.0`)를 붙입니다.
+특정 버전을 설치하려면 태그(예: `v0.44.0`)를 붙입니다.
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.43.0
+bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.44.0
 ```
 
 호스트 모드 이미지(실행 중인 머신도 관리하며 특권 컨테이너로 실행)를 설치하려면 `--host`를 붙입니다.
@@ -122,10 +129,10 @@ bash install.sh
 
 | 이미지 | 용도 |
 | --- | --- |
-| `ghcr.io/tsienwan/hostower:0.43.0` | 기본 이미지: root가 아니고 루트 파일 시스템은 읽기 전용이며 셸이 없습니다. SSH로 호스트를 관리합니다(실행 중인 머신 자체도 일반 SSH 호스트로 추가). 권장합니다. |
-| `ghcr.io/tsienwan/hostower:0.43.0-host` | 호스트 모드 이미지: 실행 중인 머신도 내장 `local` 호스트로 관리합니다. 특권 컨테이너로 실행되며 그 머신에서의 명령은 root로 실행됩니다. |
+| `ghcr.io/tsienwan/hostower:0.44.0` | 기본 이미지: root가 아니고 루트 파일 시스템은 읽기 전용이며 셸이 없습니다. SSH로 호스트를 관리합니다(실행 중인 머신 자체도 일반 SSH 호스트로 추가). 권장합니다. |
+| `ghcr.io/tsienwan/hostower:0.44.0-host` | 호스트 모드 이미지: 실행 중인 머신도 내장 `local` 호스트로 관리합니다. 특권 컨테이너로 실행되며 그 머신에서의 명령은 root로 실행됩니다. |
 
-`0`과 `latest`(호스트 모드는 `0-host`와 `latest-host`)는 항상 최신 릴리스를 가리킵니다. 운영 환경에서는 `0.43.0`처럼 정확한 버전을 고정하세요.
+`0`과 `latest`(호스트 모드는 `0-host`와 `latest-host`)는 항상 최신 릴리스를 가리킵니다. 운영 환경에서는 `0.44.0`처럼 정확한 버전을 고정하세요.
 
 ### 1. 시작
 
@@ -255,6 +262,10 @@ go build -o bin/hostower ./cmd/hostower
 각 방식의 장단점은 [위협 모델](docs/threat-model.md)(중국어)을 참고하세요.
 
 ### 업데이트
+
+**v0.43.0에서 업그레이드**할 때는 데이터를 백업하고 이전 인스턴스를 중지한 뒤 기존 데이터 볼륨을 그대로 사용하세요. 내보내거나 가져올 필요가 없습니다. 이전 버전과 새 버전이 같은 데이터에 동시에 접근하지 않도록 하세요.
+
+미리 빌드한 Linux 패널과 두 가지 공식 이미지에는 SQLite의 공식 C 구현이 정적으로 링크됩니다. 빌드 시 소스 버전을 고정하고 검증하며 SQLite는 Hostower와 함께 업데이트됩니다. 직접 빌드할 때는 `CGO_ENABLED=0`으로 순수 Go 구현을 선택할 수 있습니다.
 
 설정 페이지에 **자동 업데이트** 스위치가 있습니다(기본값은 꺼짐). 켜면 몇 시간마다 릴리스 페이지를 확인하고, 새 버전이 있으면 다운로드해 릴리스 서명을 검증한 뒤 그 자리에서 전환합니다.
 꺼 둔 채로 **업데이트 확인**을 직접 클릭할 수도 있습니다. 세 가지 배포 방식 모두 같으며, 컨테이너와 이미지는 손댈 필요가 없습니다.

@@ -10,7 +10,7 @@ KI-Coding-Assistenten auf Ihren Hosts folgen denselben Regeln: Jede Aufgabe wird
 
 Der Name setzt sich aus host + tower zusammen: Ein Leuchtturm sieht jedes Schiff auf dem Wasser und weist ihm den Weg.
 
-Aktuelle Version: **v0.43.0** (siehe [CHANGELOG.en.md](CHANGELOG.en.md)). Solange keine externe Sicherheitsprüfung abgeschlossen ist, betreiben Sie Hostower in einem privaten Netzwerk oder hinter einem Reverse-Proxy, der Benutzer authentifiziert.
+Aktuelle Version: **v0.44.0** (siehe [CHANGELOG.en.md](CHANGELOG.en.md)). Solange keine externe Sicherheitsprüfung abgeschlossen ist, betreiben Sie Hostower in einem privaten Netzwerk oder hinter einem Reverse-Proxy, der Benutzer authentifiziert.
 
 Hostower ist für eine einzelne Person gedacht: Es gibt genau ein Konto (den Eigentümer), keine weiteren Mitglieder und keine Berechtigungsstufen. Teilen Sie dieses Konto nicht, denn wer angemeldet ist, kann auf allen Hosts handeln.
 
@@ -46,8 +46,9 @@ Die Stufe vergibt eine Regel-Engine: Ein Shell-Parser zerlegt Pipes, `&&`, Befeh
 | Container und Apps | Container und Images verwalten, per Image bereitstellen oder aktualisieren, bei Registries anmelden; ein App-Katalog (Docker-Compose-Apps und npm-CLI-Tools, darunter OpenList, LiteLLM, Open WebUI und Ollama), der nach der Installation Zugriffsadresse, anfängliches Konto und erste Schritte nennt; geplante Sicherung und Wiederherstellung der App-Daten; für jeden Host prüfen, welchen Typ und Risikowert die Ausgangs-IP hat (IPv4 und IPv6 getrennt), welcher Region ihn die KI-Dienste zuordnen und welche Signale ihrer Risikoprüfung es gibt, ob er Modell-APIs wie OpenAI, Claude und Gemini nutzen kann, ob sich Websites wie Google, YouTube und Netflix öffnen lassen und in welcher Region, und welche KI-CLI-Tools installiert sind; Docker über die Oberfläche auf Hosts installieren, denen es fehlt |
 | Netzwerk | Firewall (ufw / firewalld, ohne sich auszusperren); Caddy- oder Nginx-Sites (Reverse-Proxy, statisches Verzeichnis, Weiterleitung, automatisches HTTPS) mit Installation, Deinstallation und Anleitung; Zertifikatserneuerung; Fail2ban; Tailscale und WireGuard installieren, vernetzen und deinstallieren, zwei Hosts in einem Schritt verbinden, testen, ob IPv4 oder IPv6 die bessere Leitung ist, und einen Host danach über den Tunnel verbinden |
 | KI-Assistenten | Claude Code, Codex CLI, Antigravity CLI, OpenClaw oder Hermes Agent auf Ihren Hosts wie im Chat Arbeit übergeben und auf ihre Antworten eingehen; Modell und Denkaufwand wählen und erzeugte Bilder und Dokumente direkt im Chat ansehen; bei jeder Antwort Gedankengang und verwendete Werkzeuge aufklappen; dieselbe Aufgabe an mehrere geben, die Antworten nebeneinander vergleichen und dann einen davon zusammenfassen lassen; die Kollaborationskarte zeigt live die ausgehenden Vorgänge, welche Assistenten gerade nachdenken und die Modellaufrufe über ein Gateway; in einem Hermes mehrere Bots mit eigenem Namen, Charakter und Aufgabenbereich anlegen und einzeln mit ihnen chatten oder den Haupt-Agent ihnen Arbeit geben lassen |
-| Langzeitgedächtnis | Hindsight speichert Erinnerungen für jede Person getrennt. Verknüpfen Sie mehrere Hermes-Instanzen mit derselben Person, legen Sie den Umfang des Kontexts pro Nachricht fest und wechseln Sie die Schlüssel im Panel. |
+| Langzeitgedächtnis | Legen Sie für jede Person eine Hindsight-Identität an. Ihre Hermes-Instanzen teilen sich Erinnerungen und Schlüssel. Im Panel können Sie die abgerufene Menge pro Instanz einstellen und Schlüssel wechseln. Verbinden Sie Hosts über WireGuard oder Tailscale. |
 | Offline-Downloads | qBittorrent 5.3.2 und Lumibox 0.7.0 auf demselben Host teilen sich nur den Downloadordner. Datenbank und Schlüssel von Lumibox bleiben getrennt. Mit Aleph 0.14.0 können Sie über Prowlarr suchen und ausgewählte Treffer an Lumibox übergeben. |
+| Prowlarr gemeinsam nutzen | Verbinden Sie bis zu 16 Aleph-Instanzen mit einer Prowlarr-Instanz. Suchen Sie nach Hostname, Alias oder Containername. Lokal behält jedes Aleph sein eigenes Netzwerk. Hostübergreifend nutzen Sie einen gemeinsamen Tunnel oder binden Prowlarr hinter einem HTTPS-Reverse-Proxy nur an die Loopback-Adresse. |
 | Ressourcensuche | Verbinden Sie den Standardassistenten oder ein bestimmtes Hermes-Profil im Container mit einer kompatiblen Aleph-Instanz. Vergeben Sie für jeden Assistenten eigene Rechte für die Suche, das Speichern nach Bestätigung oder das automatische Speichern. Für die reine Prowlarr-Suche gibt es einen eigenständigen Adapter mit Lesezugriff. |
 | MCP-Zugang | KI-Assistenten wie Claude Code, Codex, OpenClaw und Hermes Agent verbinden sich per MCP mit einem vom Eigentümer ausgestellten Token, um Hosts aufzulisten, Metriken zu lesen, Risikostufen abzuschätzen, Befehle einzureichen und Ergebnisse abzurufen; Anfragen werden wie gewohnt eingestuft, L1 und L2 genehmigt ein Mensch auf der Webseite, die KI kann nie genehmigen |
 | Zugangsdaten | SSH-Zugangsdaten, Registry-Anmeldungen und App-Geheimnisse zentral mit Envelope-Verschlüsselung gespeichert; überall sonst erscheint nur `ref:<name>` |
@@ -75,10 +76,16 @@ Aufnahmen aus dem Entwicklungsmodus (simulierte Hosts), Oberfläche auf Englisch
 | ![Audit: eine überprüfbare Hash-Kette](docs/images/screenshots/en/audit.png) | ![Assistenten Arbeit wie im Chat übergeben](docs/images/screenshots/en/agents.png) |
 | **Umgebungsprüfung: Ausgangs-IP, Region und Risikoprüfung der KI-Dienste** | **Dateisynchronisierung: auf mehrere Hosts verteilen, von mehreren Hosts einsammeln** |
 | ![Umgebungsprüfung: Ausgangs-IP, Region und Risikoprüfung der KI-Dienste](docs/images/screenshots/en/env.png) | ![Dateisynchronisierung: auf mehrere Hosts verteilen, von mehreren Hosts einsammeln](docs/images/screenshots/en/sync.png) |
+| **Mehrere Hermes-Instanzen mit einer Person verbinden** | **Einen Hermes-Assistenten mit Aleph-Ressourcen verbinden** |
+| ![Mehrere Hermes-Instanzen mit einer Person verbinden](docs/images/screenshots/en/hindsight.png) | ![Einen Hermes-Assistenten mit Aleph-Ressourcen verbinden](docs/images/screenshots/en/aleph-resources.png) |
 
-**Einen Hermes-Assistenten mit Aleph-Ressourcen verbinden** · [Anleitung zur Einrichtung](docs/faq.de.md)
+**Aleph und Hermes nach Host auswählen** · [Anleitung zur Einrichtung](docs/faq.de.md)
 
-![Einen Hermes-Assistenten mit Aleph-Ressourcen verbinden](docs/images/screenshots/en/aleph-resources.png)
+Speichern und testen Sie URL und API-Schlüssel von Prowlarr in jeder Aleph-Instanz. Alle Nutzer derselben Prowlarr-Instanz teilen sich Indexer, Schlüssel und Suchverlauf. Für eine Trennung richten Sie separate Prowlarr-Instanzen ein.
+
+Öffnen Sie unter **Apps → Installiert** die **Ressourcenverbindungen** von Prowlarr. Wählen Sie zuerst Aleph und dann Hermes aus. Geben Sie Hermes nur den Schlüssel, den Aleph für diesen Assistenten ausgestellt hat. Auf einem anderen Host muss Hermes Aleph über HTTPS erreichen können. Fügen Sie bei manueller Eingabe `/agent-resources` an die URL an.
+
+![Aleph und Hermes nach Host auswählen](docs/images/screenshots/en/prowlarr.png)
 
 ## Schnellstart
 
@@ -88,10 +95,10 @@ Auf einem Linux-Server mit Docker und Docker Compose v2 als root (oder mit einem
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh)
 ```
 
-Für eine bestimmte Version hängen Sie deren Tag an (zum Beispiel `v0.43.0`):
+Für eine bestimmte Version hängen Sie deren Tag an (zum Beispiel `v0.44.0`):
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.43.0
+bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.44.0
 ```
 
 Für das Host-Modus-Image (verwaltet auch die eigene Maschine, läuft privilegiert) fügen Sie `--host` hinzu:
@@ -122,10 +129,10 @@ Offizielle Images werden in der GitHub Container Registry für linux/amd64 und l
 
 | Image | Verwendung |
 | --- | --- |
-| `ghcr.io/tsienwan/hostower:0.43.0` | Standard-Image: ohne root, schreibgeschütztes Root-Dateisystem, keine Shell. Verwaltet Hosts per SSH (auch die eigene Maschine, als gewöhnlicher SSH-Host hinzugefügt). Empfohlen. |
-| `ghcr.io/tsienwan/hostower:0.43.0-host` | Host-Modus-Image: verwaltet zusätzlich die eigene Maschine als eingebauten Host `local`. Läuft privilegiert – Befehle auf dieser Maschine laufen als root. |
+| `ghcr.io/tsienwan/hostower:0.44.0` | Standard-Image: ohne root, schreibgeschütztes Root-Dateisystem, keine Shell. Verwaltet Hosts per SSH (auch die eigene Maschine, als gewöhnlicher SSH-Host hinzugefügt). Empfohlen. |
+| `ghcr.io/tsienwan/hostower:0.44.0-host` | Host-Modus-Image: verwaltet zusätzlich die eigene Maschine als eingebauten Host `local`. Läuft privilegiert – Befehle auf dieser Maschine laufen als root. |
 
-`0` und `latest` (bzw. `0-host` und `latest-host`) zeigen immer auf die neueste Version; legen Sie in Produktion eine genaue Version wie `0.43.0` fest.
+`0` und `latest` (bzw. `0-host` und `latest-host`) zeigen immer auf die neueste Version; legen Sie in Produktion eine genaue Version wie `0.44.0` fest.
 
 ### 1. Starten
 
@@ -255,6 +262,10 @@ Selbstprüfung beim Start: Lauscht der Tower auf einer Nicht-Loopback-Adresse oh
 Die Abwägungen sind im [Bedrohungsmodell](docs/threat-model.md) (Chinesisch) erläutert.
 
 ### Updates
+
+**Beim Upgrade von v0.43.0** sichern Sie die Daten, stoppen die alte Instanz und verwenden das bisherige Datenvolume weiter. Ein Export oder Import ist nicht erforderlich. Greifen Sie niemals mit beiden Versionen gleichzeitig auf dieselben Daten zu.
+
+Das vorgefertigte Linux-Panel und beide offiziellen Images binden die offizielle C-Implementierung von SQLite statisch ein. Der Build verwendet eine festgelegte, geprüfte Quellversion. SQLite wird mit Hostower aktualisiert. Beim Selbstbau wählen Sie die reine Go-Implementierung mit `CGO_ENABLED=0`.
 
 Unter **Einstellungen** gibt es einen Schalter **Automatische Updates** (standardmäßig aus). Ist er eingeschaltet, prüft Hostower alle paar Stunden die Release-Seite, lädt eine neue Version herunter, prüft deren Release-Signatur und wechselt an Ort und Stelle darauf um.
 Sie können ihn auch ausgeschaltet lassen und stattdessen auf **Nach Updates suchen** klicken. Alle drei Bereitstellungsarten funktionieren gleich; Container und Images bleiben unverändert.

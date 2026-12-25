@@ -1,6 +1,6 @@
 # Hostower 设计方案
 
-> 本文描述 Hostower v0.43.0 **当前的设计和实现**。每一节开头先说结论；功能一览见 [README](../README.zh-CN.md#功能)，威胁与对策见[威胁模型](threat-model.md)。
+> 本文描述 Hostower v0.44.0 **当前的设计和实现**。每一节开头先说结论；功能一览见 [README](../README.zh-CN.md#功能)，威胁与对策见[威胁模型](threat-model.md)。
 
 ## 一、定位与设计原则
 
@@ -699,13 +699,13 @@ Claude Code、Codex、OpenClaw、Hermes Agent 这类支持 MCP 的 AI 助手可�
 | 冷启动到可用 | 2 秒以内（不含数据迁移） |
 | 被采集端开销 | 每 5 秒一轮，不启动进程（除 `sleep`） |
 
-实现手段：单个静态二进制（`CGO_ENABLED=0`）；每台主机一条复用的 SSH 连接，采样会话占用期间连接不会被当作空闲关闭；命令输出全程流式、有上限；批量执行有界并发；SQLite（WAL，单写连接）；前端按路由拆包：登录页和总览随主包加载，其余页面点到才下载（第一屏的脚本约 425 KB，不拆时是 759 KB），终端、PDF 和 Office 预览的解析库也是用到才下载。
+实现手段：单个静态二进制（Linux 发布版静态链接官方 SQLite，纯 Go 构建仍可设 `CGO_ENABLED=0`）；每台主机一条复用的 SSH 连接，采样会话占用期间连接不会被当作空闲关闭；命令输出全程流式、有上限；批量执行有界并发；SQLite（WAL，单写连接）；前端按路由拆包：登录页和总览随主包加载，其余页面点到才下载（第一屏的脚本约 425 KB，不拆时是 759 KB），终端、PDF 和 Office 预览的解析库也是用到才下载。
 
 ## 十二、技术栈
 
 | 层 | 选型 |
 | --- | --- |
-| 后端 | Go（标准库为主）；`golang.org/x/crypto/ssh`、`pkg/sftp`、`mvdan.cc/sh`（判级的语法树）、`modernc.org/sqlite`（纯 Go）、`go-webauthn/webauthn`、`coder/websocket`、`gopkg.in/yaml.v3` |
+| 后端 | Go（标准库为主）；`golang.org/x/crypto/ssh`、`pkg/sftp`、`mvdan.cc/sh`（判级的语法树）、`mattn/go-sqlite3`（连接官方 SQLite C 静态库）或 `modernc.org/sqlite`（纯 Go 构建）、`go-webauthn/webauthn`、`coder/websocket`、`gopkg.in/yaml.v3` |
 | 接口 | `/api/v1` 下的 HTTP/JSON；实时事件和终端走 WebSocket |
 | 前端 | React、TypeScript、Vite；`react-router-dom`、`lucide-react` 图标、xterm.js 终端、pdf.js（PDF 预览）、react-markdown（Markdown 预览）、fflate（解压 Office 文档）；simple-icons（主机系统的发行版图标，CC0，只打包用到的几十个，单色显示；它没有的 Windows、Amazon Linux、openEuler、龙蜥、麒麟、统信、OpenCloudOS 等，用各自官网上的官方标志描成单色图形放在 `web/src/osicon-traced.ts`，官网上找不到自己标志的 Oracle Linux、TencentOS、Alibaba Cloud Linux 用 Linux 的企鹅）；Inter、Geist Mono、思源黑体随包 |
 | 存储 | SQLite（WAL）；审计另有 JSONL 文件副本 |

@@ -4,6 +4,26 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.44.0 — 2026-12-25
+
+### Multiple instances and hosts
+
+- **Share Prowlarr across up to 16 Aleph instances.** Search by host name, alias or container name during installation or in **Edit settings**. Each local Aleph keeps its own network. Across hosts, use a common WireGuard or Tailscale tunnel, or bind Prowlarr to loopback behind an HTTPS reverse proxy.
+- **Assign access per assistant.** Under **Apps → Installed**, open Prowlarr’s **Resource connections**. Select Aleph first, then Hermes. From Hermes, you can also search other hosts for Aleph or enter an HTTPS URL ending in `/agent-resources`. Issue a separate grant for each assistant. Switching targets clears the selected key and preview.
+- **Manage memory by person.** In Hindsight’s **Memory** view, find Hermes instances by host and connect them one at a time. Hostower checks for a shared tunnel across hosts. One person’s instances share memories and a key, with individual recall limits. Give different people separate identities, Hermes instances and data volumes.
+
+### Connections and recovery
+
+- Save and test the Prowlarr URL and API key in each Aleph instance. Everyone using the same Prowlarr shares its indexers, key and search history. After removing a remote entry, disconnect it in Aleph too. Give Hermes only the assistant key issued by Aleph. Revoke that grant in Aleph.
+- Prowlarr installation, configuration and restore operations check for concurrent changes and network ownership. Stopped instances retain their links. If a backup’s links differ from the current settings, restore data only. Before migrating Prowlarr, remove links and clear the proxy URL, then select the instances again on the destination host. The catalog template moves to 3.2.1-2 with Prowlarr itself still at 3.2.1. The host needs `flock`.
+- When you keep the original data volumes and rebuild containers through the panel, Hostower checks identity before restoring local connections. Disconnecting one Hermes leaves the others connected. Cloned assistants no longer inherit manually configured Aleph tools or grants. If an offline rebuild leaves the memory plugin without its dependencies, reconnect after network access returns.
+
+### Deployment and upgrades
+
+- The prebuilt Linux panel and both official images statically link the official SQLite 3.55.0 C implementation. The build pins and verifies the source. SQLite updates with Hostower. Run `hostower version` to check the engine and version. Pure Go builds remain available with `CGO_ENABLED=0`.
+- To upgrade from v0.43.0, back up your data, stop the old instance and reuse the same data volume. No export or import is needed. Never run both versions against the same data at once. Fixed a problem opening databases and snapshots when the data directory name contains `?`, `#` or `%`.
+- When installing an npm command-line tool, Hostower downloads Node.js only if the host lacks a compatible version. The download moves from 24.22.3 to 24.24.0 in the same LTS series. Existing instances keep their settings.
+
 ## v0.43.0 — 2026-12-25
 
 ### New

@@ -10,7 +10,7 @@
 
 名字是 host + tower：灯塔照得见海面上的每一条船，并为它们指引方向。
 
-当前版本：**v0.43.0**（变更记录见 [CHANGELOG.md](CHANGELOG.md)）。在通过外部安全评审之前，建议只在内网或放在会验证身份的反向代理之后使用。
+当前版本：**v0.44.0**（变更记录见 [CHANGELOG.md](CHANGELOG.md)）。在通过外部安全评审之前，建议只在内网或放在会验证身份的反向代理之后使用。
 
 Hostower 供一个人使用：只有一个账号（所有者），没有多成员和权限划分。不要和别人共用这个账号——登录进来的人能操作所有主机。
 
@@ -46,8 +46,9 @@ Hostower 供一个人使用：只有一个账号（所有者），没有多成�
 | 容器与应用 | 容器和镜像管理、按镜像部署或更新、镜像仓库登录；应用目录（Docker Compose 应用和 npm 命令行工具，含 OpenList、LiteLLM、Open WebUI、Ollama 等），装好后给出访问地址、初始账号和上手步骤；应用数据可以定时备份和恢复；检测每台主机的出口 IP（IPv4 和 IPv6 分开）类型和风险分、AI 服务把它当成哪个区和风控信号、能不能用 OpenAI、Claude、Gemini 等模型接口、Google、YouTube、Netflix 等网站能不能打开和在哪个区、装了哪些 AI 命令行工具；没有 Docker 时可以从页面上发起安装 |
 | 网络 | 防火墙（ufw / firewalld，不把自己锁在外面）；Caddy 或 Nginx 站点（反向代理、静态目录、跳转，自动 HTTPS），安装、卸载和使用指南；证书续期；Fail2ban；Tailscale 和 WireGuard 的安装、组网和卸载，一键连接两台主机，测 IPv4、IPv6 哪条线路更好，连好后把主机改为经隧道连接 |
 | AI 助手 | 像聊天一样把事情交给主机上的 Claude Code、Codex CLI、Antigravity CLI、OpenClaw、Hermes Agent，看到回复接着说；可以选模型和思考强度，回复里的图片和文档直接在会话里看，点开能看它的思考过程和用过的工具；同一件事可以交给好几个，并排看回复，再让其中一个汇总；协作图实时显示下发的操作、正在思考的助手和经由网关的模型调用；还能在一个 Hermes 里建几个智能体，名字、性格和分工由你定，单独聊或由主 Agent 派活 |
-| 长期记忆 | 用 Hindsight 给每个人单独存记忆。一个人可以接多个 Hermes，分别设置每轮带多少记忆，也能在面板里换密钥。 |
+| 长期记忆 | 在 Hindsight 中为每个人建立独立身份。同一个人的多个 Hermes 共享记忆和密钥，每个实例可单独设置每轮带入的记忆量。可在面板换钥。跨主机连接使用 WireGuard 或 Tailscale。 |
 | 离线下载 | 把 qBittorrent 5.3.2 接到同一台主机上的 Lumibox 0.7.0，只共享下载目录，Lumibox 的数据库和密钥仍然隔离。可以在 Aleph 0.14.0 通过 Prowlarr 搜索，把选中的资源交给 Lumibox 下载。 |
+| 共享 Prowlarr | 一份 Prowlarr 最多关联 16 个 Aleph 实例，可按主机名、别名或容器名查找。同机时各 Aleph 保留自己的网络。跨主机使用共同隧道，或让 Prowlarr 只监听回环地址并通过 HTTPS 反向代理提供服务。 |
 | 助手找资源 | 给容器版 Hermes 的默认助手或指定智能体单独接入兼容的 Aleph。按授权选择仅搜索、确认后保存或自动保存。只需 Prowlarr 搜索时也可接入独立只读适配器。 |
 | MCP 入口 | Claude Code、Codex、OpenClaw、Hermes Agent 这类 AI 助手用所有者签发的令牌通过 MCP 连进来：列主机、看指标、预估等级、提交命令、查结果；请求照常判级，L1、L2 由人在网页上批准，AI 不能批准 |
 | 凭据 | SSH 凭据、镜像仓库、应用密钥集中保存，信封加密；任何地方都只出现 `ref:<名称>` |
@@ -75,10 +76,16 @@ Hostower 供一个人使用：只有一个账号（所有者），没有多成�
 | ![审计：哈希链可校验](docs/images/screenshots/zh-CN/audit.png) | ![像聊天一样把事情交给助手](docs/images/screenshots/zh-CN/agents.png) |
 | **环境检测：出口 IP、AI 服务的地区与风控** | **文件同步：分发到多台主机、从多台主机收集** |
 | ![环境检测：出口 IP、AI 服务的地区与风控](docs/images/screenshots/zh-CN/env.png) | ![文件同步：分发到多台主机、从多台主机收集](docs/images/screenshots/zh-CN/sync.png) |
+| **为同一人连接多个 Hermes** | **为指定 Hermes 助手接入 Aleph 资源** |
+| ![为同一人连接多个 Hermes](docs/images/screenshots/zh-CN/hindsight.png) | ![为指定 Hermes 助手接入 Aleph 资源](docs/images/screenshots/zh-CN/aleph-resources.png) |
 
-**为指定 Hermes 助手接入 Aleph 资源** · [接入说明](docs/faq.md)
+**按主机选择关联的 Aleph 和 Hermes** · [接入说明](docs/faq.md)
 
-![为指定 Hermes 助手接入 Aleph 资源](docs/images/screenshots/zh-CN/aleph-resources.png)
+在每个 Aleph 中分别保存并测试 Prowlarr 的地址和 API 密钥。共用一份 Prowlarr 的实例也共用站点、密钥和搜索历史。需要隔离时请分别部署。
+
+在**应用 → 已安装**打开 Prowlarr 的**资源关联**，先选 Aleph，再选 Hermes。只把 Aleph 为该助手签发的授权密钥交给 Hermes。跨主机时，Hermes 需要能访问 Aleph 的 HTTPS 地址。手填地址时请带上 `/agent-resources`。
+
+![按主机选择关联的 Aleph 和 Hermes](docs/images/screenshots/zh-CN/prowlarr.png)
 
 ## 快速开始
 
@@ -88,10 +95,10 @@ Hostower 供一个人使用：只有一个账号（所有者），没有多成�
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh)
 ```
 
-要安装指定版本，在后面加上版本标签（比如 `v0.43.0`）：
+要安装指定版本，在后面加上版本标签（比如 `v0.44.0`）：
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.43.0
+bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.44.0
 ```
 
 要安装宿主机版（还会管理所在的这台机器，以特权容器运行），加上 `--host`：
@@ -122,10 +129,10 @@ bash install.sh
 
 | 镜像 | 用途 |
 | --- | --- |
-| `ghcr.io/tsienwan/hostower:0.43.0` | 默认镜像：非 root、根文件系统只读、没有 shell，通过 SSH 管理主机（要管所在的这台机器，就把它当作普通 SSH 主机加进来）。推荐。 |
-| `ghcr.io/tsienwan/hostower:0.43.0-host` | 宿主机版：还会把所在的机器作为内置的 `local` 主机来管理。以特权容器运行，在这台机器上执行的命令是 root 身份。 |
+| `ghcr.io/tsienwan/hostower:0.44.0` | 默认镜像：非 root、根文件系统只读、没有 shell，通过 SSH 管理主机（要管所在的这台机器，就把它当作普通 SSH 主机加进来）。推荐。 |
+| `ghcr.io/tsienwan/hostower:0.44.0-host` | 宿主机版：还会把所在的机器作为内置的 `local` 主机来管理。以特权容器运行，在这台机器上执行的命令是 root 身份。 |
 
-`0` 和 `latest`（宿主机版是 `0-host` 和 `latest-host`）始终指向最新版本；生产环境请固定具体版本，比如 `0.43.0`。
+`0` 和 `latest`（宿主机版是 `0-host` 和 `latest-host`）始终指向最新版本；生产环境请固定具体版本，比如 `0.44.0`。
 
 ### 1. 启动
 
@@ -255,6 +262,10 @@ go build -o bin/hostower ./cmd/hostower
 各方式的取舍见[威胁模型](docs/threat-model.md)。
 
 ### 更新
+
+**从 v0.43.0 升级**前先备份数据，再停止旧实例。新版本可沿用原数据卷，无需导入导出。不要让新旧实例同时使用同一份数据。
+
+预编译的 Linux 面板和两种官方镜像都静态链接 SQLite 官方 C 实现。构建时固定并校验源码版本，SQLite 随 Hostower 一起更新。从源码构建时仍可用 `CGO_ENABLED=0` 选择纯 Go 实现。
 
 设置页里有“自动更新”开关（默认关闭）。打开后每隔几小时看一次发布页，有新版本就下载、验证发布签名、原地切换过去；
 也可以关着它，手动点“检查更新”。三种部署方式都一样，容器和镜像不用动。
