@@ -4,6 +4,19 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.46.0 — 2026-12-25
+
+### Pair Hermes assistants from Aleph
+
+- In Aleph v0.15.0 or later, open Download search to select a default Hermes assistant or a named profile by host and Docker instance. You can also create a bot on the selected instance. Assistants with the same name have separate grants. Manual setup remains available for older Aleph versions.
+- Check the Aleph address, assistant and permissions in the Hostower pop-up. Once the owner confirms, Aleph sends a dedicated key without a copy-and-paste step. The owner must still approve the connection request. The chat token cannot approve it.
+- On the same host, Hostower uses a private network when it finds a matching Aleph instance. Across hosts, Hermes needs HTTPS access to the Aleph site that initiated pairing. If pairing stops partway through, check the request before trying again.
+
+### App catalog
+
+- Updated Aleph and the Aleph component of the standalone search adapter to 0.15.0. The adapter still supports search only.
+- The standalone search adapter and LiteLLM icons now have white backgrounds for better visibility in dark mode.
+
 ## v0.45.0 — 2026-12-25
 
 ### Standalone search for Hermes

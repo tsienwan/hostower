@@ -10,7 +10,7 @@ AI coding assistants on your hosts work under the same rules: every task is risk
 
 The name is host + tower: a lighthouse sees every ship on the water and guides them.
 
-Current version: **v0.45.0** (see [CHANGELOG.en.md](CHANGELOG.en.md)). Until it has passed an external security review, run it on a private network or behind a reverse proxy that authenticates users.
+Current version: **v0.46.0** (see [CHANGELOG.en.md](CHANGELOG.en.md)). Until it has passed an external security review, run it on a private network or behind a reverse proxy that authenticates users.
 
 Hostower is made for one person: there is a single account (the owner), with no additional members or permission levels. Do not share that account, because anyone who signs in can act on every host.
 
@@ -47,7 +47,7 @@ A rule engine assigns the level: a shell parser splits pipes, `&&`, command subs
 | Network | Firewall (ufw / firewalld, without locking yourself out); Caddy or Nginx sites (reverse proxy, static directory, redirect, automatic HTTPS) with install, uninstall and a usage guide; certificate renewal; Fail2ban; install, set up and uninstall Tailscale and WireGuard, connect two hosts in one step, test whether IPv4 or IPv6 is the better line, then switch a host to connect through the tunnel |
 | AI assistants | Chat with Claude Code, Codex CLI, Antigravity CLI, OpenClaw or Hermes Agent on your hosts to hand them work, and carry on from their replies; pick the model and thinking effort, and view the images and documents they produce right in the chat; expand a reply to see the thinking and the tools behind it; give the same task to several, read the replies side by side, then have one of them sum them up; the collaboration map shows live the operations being sent out, which assistants are thinking and the model calls made through a gateway; create several bots in one Hermes, with names, personalities and duties of your choosing, and chat with each one or let the main agent hand them work |
 | Long-term memory | Give each person a separate Hindsight identity. Their Hermes instances share memories and a key, with a separate recall limit per instance. Rotate keys in the panel. Connect across hosts over WireGuard or Tailscale. |
-| Offline downloads | Connect qBittorrent 5.3.2 to Lumibox 0.7.0 on the same host. They share the download folder while Lumibox keeps its database and keys private. Aleph 0.14.0 can search through Prowlarr and send selected items to Lumibox. |
+| Offline downloads | Connect qBittorrent 5.3.2 to Lumibox 0.7.0 on the same host. They share the download folder while Lumibox keeps its database and keys private. Aleph 0.15.0 can search through Prowlarr and send selected items to Lumibox. |
 | Shared Prowlarr | Link up to 16 Aleph instances to one Prowlarr. Search by host name, alias or container name. Each local Aleph keeps its own network. Across hosts, use a shared tunnel or bind Prowlarr to loopback behind an HTTPS reverse proxy. |
 | Resource search | Connect the default assistant or a named Hermes profile in Docker to a compatible Aleph instance. Give each a separate grant for search only, downloads after confirmation or automatic saving. For Prowlarr search alone, use the standalone read-only adapter. |
 | MCP access | AI assistants such as Claude Code, Codex, OpenClaw and Hermes Agent connect over MCP with an owner-issued token to list hosts, read metrics, estimate risk levels, submit commands and fetch results; requests are classified as usual, L1 and L2 are approved by a person on the web page, and the AI can never approve |
@@ -83,7 +83,11 @@ Screenshots are from development mode (simulated hosts).
 
 Save and test the Prowlarr URL and API key in each Aleph instance. Everyone using that Prowlarr shares its indexers, key and search history. Use separate deployments for isolation.
 
-In **Apps → Installed**, open **Resource connections** for Prowlarr. Choose Aleph first, then Hermes. Give Hermes only the key Aleph issued for that assistant. Across hosts, Hermes needs a reachable Aleph HTTPS URL. Include `/agent-resources` when entering it manually.
+With a Hostower chat token in Aleph v0.15.0 or later, go to **Download search → Assistant access → Add access** to choose or create a Hermes assistant. Allow pop-ups. The Hostower owner checks the Aleph address, assistant and permissions before Aleph issues the key, then approves the connection request.
+
+<p align="center"><img src="docs/images/screenshots/en/pairing.png" alt="Confirm the source, instance and permissions" width="390" /></p>
+
+For manual setup, go to **Apps → Installed** and open **Resource connections** for Prowlarr. Choose Aleph first, then Hermes. Give Hermes only the key Aleph issued for that assistant. Across hosts, Hermes needs a reachable Aleph HTTPS URL. Include `/agent-resources` when entering it manually.
 
 ![Choose Aleph and Hermes instances by host](docs/images/screenshots/en/prowlarr.png)
 
@@ -120,10 +124,10 @@ On a Linux server with Docker and Docker Compose v2, run as root (or a user with
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh)
 ```
 
-To install a specific version, append its tag (for example `v0.45.0`):
+To install a specific version, append its tag (for example `v0.46.0`):
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.45.0
+bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.46.0
 ```
 
 To install the host-mode image (it also manages the machine it runs on, and runs privileged), add `--host`:
@@ -154,10 +158,10 @@ Official images are published to GitHub Container Registry for linux/amd64 and l
 
 | Image | Use |
 | --- | --- |
-| `ghcr.io/tsienwan/hostower:0.45.0` | Default image: non-root, read-only, no shell. Manages hosts over SSH (including the machine it runs on, added as an ordinary SSH host). Recommended. |
-| `ghcr.io/tsienwan/hostower:0.45.0-host` | Host-mode image: also manages the machine it runs on as the built-in `local` host. Runs privileged — commands on that machine run as root. |
+| `ghcr.io/tsienwan/hostower:0.46.0` | Default image: non-root, read-only, no shell. Manages hosts over SSH (including the machine it runs on, added as an ordinary SSH host). Recommended. |
+| `ghcr.io/tsienwan/hostower:0.46.0-host` | Host-mode image: also manages the machine it runs on as the built-in `local` host. Runs privileged — commands on that machine run as root. |
 
-`0` and `latest` (or `0-host` and `latest-host`) always point to the newest release; pin an exact version such as `0.45.0` in production.
+`0` and `latest` (or `0-host` and `latest-host`) always point to the newest release; pin an exact version such as `0.46.0` in production.
 
 ### 1. Start
 
