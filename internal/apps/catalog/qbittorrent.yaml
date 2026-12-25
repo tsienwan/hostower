@@ -1,7 +1,7 @@
 apiVersion: hostower/v1
 kind: App
 name: qbittorrent
-version: 5.3.1-1
+version: 5.3.2-1
 title: qBittorrent
 category: 存储
 icon: box
@@ -47,7 +47,7 @@ compose: |
   services:
     qbittorrent:
       # 用 Docker Hub 上的地址：LinuxServer 自己的仓库地址标签太多，列不到最新的，查不出新版本。
-      image: linuxserver/qbittorrent:5.3.1
+      image: linuxserver/qbittorrent:5.3.2
       restart: unless-stopped
       ports:
         - "{{ .bind }}:{{ .port }}:8080"

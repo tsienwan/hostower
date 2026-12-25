@@ -1,7 +1,7 @@
 apiVersion: hostower/v1
 kind: App
 name: hermes-docker
-version: 1.1.0-1
+version: 1.1.1-1
 title: Hermes Agent (Docker)
 category: AI 工具
 icon: bot
@@ -45,7 +45,7 @@ params:
 compose: |
   services:
     hermes:
-      image: nousresearch/hermes-agent:v1.1.0
+      image: nousresearch/hermes-agent:v1.1.1
       restart: unless-stopped
       # 网页端的开关写在数据卷里的 config.yaml：每次启动按安装参数设好，再启动网关。
       command:

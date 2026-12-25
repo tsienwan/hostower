@@ -1,7 +1,7 @@
 apiVersion: hostower/v1
 kind: App
 name: hermes-agent
-version: 1.1.0
+version: 1.1.1
 title: Hermes Agent
 category: AI 工具
 icon: bot
@@ -10,9 +10,9 @@ description: 上游只支持用它自己的安装脚本安装：这里下载固�
 homepage: https://hermes-agent.nousresearch.com/docs # hygiene:allow 项目的官方文档地址
 type: script
 script:
-  url: https://raw.githubusercontent.com/NousResearch/hermes-agent/064c0c9df2d1df27a813b5978bcd11fd757dcb2d/scripts/install.sh # hygiene:allow 上游固定提交的安装脚本
+  url: https://raw.githubusercontent.com/NousResearch/hermes-agent/4f19896848cf7d09d934ec99c12f1c2e6c7de6ec/scripts/install.sh # hygiene:allow 上游固定提交的安装脚本
   sha256: 4ce214a9ab9b862c1c950f2fa7fc5cb7d8da4e62fae82e3f775e82ce8ed0265c
-  args: [--non-interactive, --skip-browser, --skip-computer-use, --commit, 064c0c9df2d1df27a813b5978bcd11fd757dcb2d]
+  args: [--non-interactive, --skip-browser, --skip-computer-use, --commit, 4f19896848cf7d09d934ec99c12f1c2e6c7de6ec]
   bins: [hermes]
   home: .hermes/hermes-agent
   libs: [libatomic.so.1]

@@ -1,7 +1,7 @@
 apiVersion: hostower/v1
 kind: App
 name: litellm
-version: 1.115.0-1
+version: 1.115.1-1
 title: LiteLLM
 category: AI 工具
 icon: bot
@@ -33,7 +33,7 @@ params:
 compose: |
   services:
     litellm:
-      image: ghcr.io/berriai/litellm:v1.115.0
+      image: ghcr.io/berriai/litellm:v1.115.1
       restart: unless-stopped
       ports: ["{{ .bind }}:{{ .port }}:4000"]
       environment:
