@@ -236,7 +236,7 @@ visudo -c
 
 ### How do I give one Hermes assistant access to Aleph resources?
 
-**Link both instances in Hostower.** Use Aleph v0.20.0 and Hermes container template `1.1.1-4`. Once both containers are running, sign in as the Hostower owner. Use separate instances for different users.
+**Link both instances in Hostower.** Use Aleph v0.20.1 and Hermes container template `1.1.1-4`. Once both containers are running, sign in as the Hostower owner. Use separate instances for different users.
 
 1. Open **Apps → Installed**. Choose **Link Hermes** under Aleph or **Link Aleph** under Hermes. Search by host name, alias or container name. Containers on the same host appear first. Check the host and instance names on both sides.
 2. Check the connection method and Hermes API key. If no key is selected or the key has changed, select the app secret for this instance. Expand the steps to review the plan. Wait for any replies to finish, then choose **Submit for approval**. Approval recreates both containers.

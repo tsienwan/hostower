@@ -10,7 +10,7 @@
 
 名字是 host + tower：灯塔照得见海面上的每一条船，并为它们指引方向。
 
-当前版本：**v0.50.0**（变更记录见 [CHANGELOG.md](CHANGELOG.md)）。在通过外部安全评审之前，建议只在内网或放在会验证身份的反向代理之后使用。
+当前版本：**v0.50.1**（变更记录见 [CHANGELOG.md](CHANGELOG.md)）。在通过外部安全评审之前，建议只在内网或放在会验证身份的反向代理之后使用。
 
 Hostower 供一个人使用：只有一个账号（所有者），没有多成员和权限划分。不要和别人共用这个账号——登录进来的人能操作所有主机。
 
@@ -43,7 +43,7 @@ Hostower 供一个人使用：只有一个账号（所有者），没有多成�
 | 监控 | 每台主机一条 SSH 长连接、5 秒一轮的流式采样：CPU、内存、负载、磁盘读写、网络、分区占用、温度、每个容器的占用；历史落盘，保留时长可调；可选的增强采集程序提供进程排行 |
 | 操作 | 执行命令与流式输出；批量、滚动、预演、遇错停止；参数化 Snippet；交互终端（按高危审批，整段录制、可回放）；文件浏览、搜索、预览、编辑、上传、下载；把文件分发到多台主机，按文件名规则从多台主机收集文件 |
 | 日常维护 | 系统服务的状态和启停、按目录看磁盘占用并清理、安全体检、Docker 数据卷；服务商、到期日和每月费用；应用备份可以复制到另一台主机，面板每天自动备份自己；定时任务和它的执行记录 |
-| 容器与应用 | 容器和镜像管理、按镜像部署或更新、镜像仓库登录；应用目录（Docker Compose 应用和 npm 命令行工具，含 OpenList、LiteLLM、Open WebUI、Ollama 等），装好后给出访问地址、初始账号和上手步骤；应用数据可以定时备份和恢复；检测每台主机的出口 IP（IPv4 和 IPv6 分开）类型和风险分、AI 服务把它当成哪个区和风控信号、能不能用 OpenAI、Claude、Gemini 等模型接口、Google、YouTube、Netflix 等网站能不能打开和在哪个区、装了哪些 AI 命令行工具；没有 Docker 时可以从页面上发起安装 |
+| 容器与应用 | 容器和镜像管理、按镜像部署或更新、镜像仓库登录；应用目录（Docker Compose 应用和 npm 命令行工具，含 OpenList、LiteLLM、Open WebUI、Ollama 等），装好后给出访问地址、初始账号和上手步骤；应用数据可以定时备份和恢复；检测每台主机的出口 IP（IPv4 和 IPv6 分开）类型和风险分、AI 服务把它当成哪个区和风控信号、能不能用 OpenAI、Claude、Gemini 等模型接口、Google、YouTube、Netflix 等网站能不能打开和在哪个区、装了哪些 AI 命令行工具；没有 Docker 时可以从页面上发起安装。在**应用 → 已安装**里，长菜单可以上下滑动。宽屏上，菜单会省去行内已有的操作。 |
 | 网络 | 防火墙（ufw / firewalld，不把自己锁在外面）；Caddy 或 Nginx 站点（反向代理、静态目录、跳转，自动 HTTPS），安装、卸载和使用指南；证书续期；Fail2ban；Tailscale 和 WireGuard 的安装、组网和卸载，一键连接两台主机，测 IPv4、IPv6 哪条线路更好，连好后把主机改为经隧道连接 |
 | AI 助手 | 像聊天一样把事情交给主机上的 Claude Code、Codex CLI、Antigravity CLI、OpenClaw、Hermes Agent，看到回复接着说；可以选模型和思考强度，回复里的图片和文档直接在会话里看，点开能看它的思考过程和用过的工具；同一件事可以交给好几个，并排看回复，再让其中一个汇总；协作图实时显示下发的操作、正在思考的助手和经由网关的模型调用；还能在一个 Hermes 里建几个智能体，名字、性格和分工由你定，单独聊或由主 Agent 派活 |
 | 长期记忆 | 在 Hindsight 中为每个人建立独立身份。同一个人的多个 Hermes 共享记忆和密钥，每个实例可单独设置每轮带入的记忆量。可在面板换钥。跨主机连接使用 WireGuard 或 Tailscale。 |
@@ -83,11 +83,13 @@ Hostower 供一个人使用：只有一个账号（所有者），没有多成�
 
 在每个 Aleph 中分别保存并测试 Prowlarr 的地址和 API 密钥。共用一份 Prowlarr 的实例也共用站点、密钥和搜索历史。需要隔离时请分别部署。
 
-先更新到 Aleph v0.20.0 和 Hermes 容器模板 `1.1.1-4`。在 **应用 → 已安装** 中，从 Aleph 点 **绑定 Hermes**，也可以从 Hermes 点 **绑定 Aleph**。按主机选择对方实例，核对接口密钥引用后提交。所有者在 L3 请求详情页输入确认内容，并用 Passkey 或动态码验证一次。Hostower 会重建两个容器，并检查双方能否互相访问。同机安装时，**信任的 Aleph 地址** 可以留空。
+先更新到 Aleph v0.20.1 和 Hermes 容器模板 `1.1.1-4`。在 **应用 → 已安装** 中，从 Aleph 点 **绑定 Hermes**，也可以从 Hermes 点 **绑定 Aleph**。按主机选择对方实例，核对接口密钥引用后提交。所有者在 L3 请求详情页输入确认内容，并用 Passkey 或动态码验证一次。Hostower 会重建两个容器，并检查双方能否互相访问。同机安装时，**信任的 Aleph 地址** 可以留空。
 
 绑定后，在 Aleph 的 **资源搜索 → 助手授权** 里为每位助手单独选择权限。解绑前请先撤销这些授权。已有的手动 HTTPS 配置会保留。在 Aleph 配置 Hostower 会话令牌后，“直连 Hermes”列表会为匹配到的智能体显示 Hostower 中设置的头像。
 
 在 Aleph 的 **设置 → 技能库 → 资源搜索与保存** 中，可按 Hermes 实例和助手安装、更新或卸载技能。技能只提供操作说明，权限仍需单独授予。逐次确认时，能核对来源的保存请求会显示在发起会话中，包括委派给其他助手的请求。也可在 **下载任务** 中处理。
+
+助手汇总多条 Aleph 搜索结果时，Hostower 默认请它用表格对比，包括其他助手代查的结果。聊天里的表格较宽时，左右滑动即可查看其余列。
 
 ![选择同机或其他主机上的 Hermes 实例](docs/images/screenshots/zh-CN/assistant-binding.png)
 
@@ -136,10 +138,10 @@ flowchart TB
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh)
 ```
 
-要安装指定版本，在后面加上版本标签（比如 `v0.50.0`）：
+要安装指定版本，在后面加上版本标签（比如 `v0.50.1`）：
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.50.0
+bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.50.1
 ```
 
 要安装宿主机版（还会管理所在的这台机器，以特权容器运行），加上 `--host`：
@@ -170,10 +172,10 @@ bash install.sh
 
 | 镜像 | 用途 |
 | --- | --- |
-| `ghcr.io/tsienwan/hostower:0.50.0` | 默认镜像：非 root、根文件系统只读、没有 shell，通过 SSH 管理主机（要管所在的这台机器，就把它当作普通 SSH 主机加进来）。推荐。 |
-| `ghcr.io/tsienwan/hostower:0.50.0-host` | 宿主机版：还会把所在的机器作为内置的 `local` 主机来管理。以特权容器运行，在这台机器上执行的命令是 root 身份。 |
+| `ghcr.io/tsienwan/hostower:0.50.1` | 默认镜像：非 root、根文件系统只读、没有 shell，通过 SSH 管理主机（要管所在的这台机器，就把它当作普通 SSH 主机加进来）。推荐。 |
+| `ghcr.io/tsienwan/hostower:0.50.1-host` | 宿主机版：还会把所在的机器作为内置的 `local` 主机来管理。以特权容器运行，在这台机器上执行的命令是 root 身份。 |
 
-`0` 和 `latest`（宿主机版是 `0-host` 和 `latest-host`）始终指向最新版本；生产环境请固定具体版本，比如 `0.50.0`。
+`0` 和 `latest`（宿主机版是 `0-host` 和 `latest-host`）始终指向最新版本；生产环境请固定具体版本，比如 `0.50.1`。
 
 ### 1. 启动
 

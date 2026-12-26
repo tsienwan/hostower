@@ -10,7 +10,7 @@ AI coding assistants on your hosts work under the same rules: every task is risk
 
 The name is host + tower: a lighthouse sees every ship on the water and guides them.
 
-Current version: **v0.50.0** (see [CHANGELOG.en.md](CHANGELOG.en.md)). Until it has passed an external security review, run it on a private network or behind a reverse proxy that authenticates users.
+Current version: **v0.50.1** (see [CHANGELOG.en.md](CHANGELOG.en.md)). Until it has passed an external security review, run it on a private network or behind a reverse proxy that authenticates users.
 
 Hostower is made for one person: there is a single account (the owner), with no additional members or permission levels. Do not share that account, because anyone who signs in can act on every host.
 
@@ -43,7 +43,7 @@ A rule engine assigns the level: a shell parser splits pipes, `&&`, command subs
 | Monitoring | One long-lived SSH connection per host streaming a sample every 5 seconds: CPU, memory, load, disk I/O, network, filesystem usage, temperature, per-container usage; history kept on disk with adjustable retention; an optional enhanced collector adds a process ranking |
 | Operations | Run commands with streaming output; batches, rolling runs, dry runs, stop on error; parameterized Snippets; an interactive terminal (approved as L2, fully recorded, with replay); browse, search, preview, edit, upload and download files; distribute files to multiple hosts, and collect files from multiple hosts by file-name pattern |
 | Upkeep | systemd service status and control; disk usage by directory with safe clean-up; a security check; Docker volumes; provider, expiry date and monthly cost of each host; app backups that can be copied to another host, and a daily automatic backup of the panel itself; scheduled tasks with their run history |
-| Containers and apps | Manage containers and images, deploy or update by image, log in to registries; an app catalog (Docker Compose apps and npm CLI tools, including OpenList, LiteLLM, Open WebUI and Ollama) that gives you the address, initial account and first steps once an app is installed; scheduled backup and restore of app data; checks each host's egress IP type and risk score (IPv4 and IPv6 separately), which region AI services place it in and their risk-control signals, whether it can use model APIs such as OpenAI, Claude and Gemini, whether sites such as Google, YouTube and Netflix open and in which region, and which AI CLI tools it has installed; install Docker from the UI on hosts that lack it |
+| Containers and apps | Manage containers and images, deploy or update by image, log in to registries; an app catalog (Docker Compose apps and npm CLI tools, including OpenList, LiteLLM, Open WebUI and Ollama) that gives you the address, initial account and first steps once an app is installed; scheduled backup and restore of app data; checks each host's egress IP type and risk score (IPv4 and IPv6 separately), which region AI services place it in and their risk-control signals, whether it can use model APIs such as OpenAI, Claude and Gemini, whether sites such as Google, YouTube and Netflix open and in which region, and which AI CLI tools it has installed; install Docker from the UI on hosts that lack it. In **Apps → Installed**, scroll inside long menus. On wide screens the menu omits actions already shown in the row. |
 | Network | Firewall (ufw / firewalld, without locking yourself out); Caddy or Nginx sites (reverse proxy, static directory, redirect, automatic HTTPS) with install, uninstall and a usage guide; certificate renewal; Fail2ban; install, set up and uninstall Tailscale and WireGuard, connect two hosts in one step, test whether IPv4 or IPv6 is the better line, then switch a host to connect through the tunnel |
 | AI assistants | Chat with Claude Code, Codex CLI, Antigravity CLI, OpenClaw or Hermes Agent on your hosts to hand them work, and carry on from their replies; pick the model and thinking effort, and view the images and documents they produce right in the chat; expand a reply to see the thinking and the tools behind it; give the same task to several, read the replies side by side, then have one of them sum them up; the collaboration map shows live the operations being sent out, which assistants are thinking and the model calls made through a gateway; create several bots in one Hermes, with names, personalities and duties of your choosing, and chat with each one or let the main agent hand them work |
 | Long-term memory | Give each person a separate Hindsight identity. Their Hermes instances share memories and a key, with a separate recall limit per instance. Rotate keys in the panel. Connect across hosts over WireGuard or Tailscale. |
@@ -83,11 +83,13 @@ Screenshots are from development mode (simulated hosts).
 
 Save and test the Prowlarr URL and API key in each Aleph instance. Everyone using that Prowlarr shares its indexers, key and search history. Use separate deployments for isolation.
 
-Update to Aleph v0.20.0 and Hermes Docker template `1.1.1-4`. In **Apps → Installed**, choose **Link Hermes** on the Aleph card or **Link Aleph** on the Hermes card. Select the other instance by host, check the API key reference and submit the plan. On the L3 request page, the owner types the confirmation and verifies once with a passkey or an authenticator code. Hostower recreates both containers and checks the connection in both directions. On the same host, you can leave **Trusted Aleph address** blank.
+Update to Aleph v0.20.1 and Hermes Docker template `1.1.1-4`. In **Apps → Installed**, choose **Link Hermes** on the Aleph card or **Link Aleph** on the Hermes card. Select the other instance by host, check the API key reference and submit the plan. On the L3 request page, the owner types the confirmation and verifies once with a passkey or an authenticator code. Hostower recreates both containers and checks the connection in both directions. On the same host, you can leave **Trusted Aleph address** blank.
 
 In Aleph, open **Download search → Assistant access** to grant each assistant only the permissions it needs. To unlink the instances, revoke those grants first. Existing manual HTTPS settings are preserved. With a Hostower chat token configured, **Hermes Direct** in Aleph shows avatars for assistants matched to the linked instance.
 
 In Aleph, open **Settings → Skill library → Find and save resources** to install, update or remove the skill for a specific Hermes instance and assistant. The skill provides instructions only. Grant access separately. In confirmation mode, save requests that Aleph can trace back to the chat appear there, even when another assistant handles the task. You can also review them in **Downloads**.
+
+When an assistant summarizes several Aleph search results, including a teammate’s findings, Hostower asks it to use a table. Swipe across a wide table in chat to see the remaining columns.
 
 ![Choose a Hermes instance on the same host or another host](docs/images/screenshots/en/assistant-binding.png)
 
@@ -136,10 +138,10 @@ On a Linux server with Docker and Docker Compose v2, run as root (or a user with
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh)
 ```
 
-To install a specific version, append its tag (for example `v0.50.0`):
+To install a specific version, append its tag (for example `v0.50.1`):
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.50.0
+bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.50.1
 ```
 
 To install the host-mode image (it also manages the machine it runs on, and runs privileged), add `--host`:
@@ -170,10 +172,10 @@ Official images are published to GitHub Container Registry for linux/amd64 and l
 
 | Image | Use |
 | --- | --- |
-| `ghcr.io/tsienwan/hostower:0.50.0` | Default image: non-root, read-only, no shell. Manages hosts over SSH (including the machine it runs on, added as an ordinary SSH host). Recommended. |
-| `ghcr.io/tsienwan/hostower:0.50.0-host` | Host-mode image: also manages the machine it runs on as the built-in `local` host. Runs privileged — commands on that machine run as root. |
+| `ghcr.io/tsienwan/hostower:0.50.1` | Default image: non-root, read-only, no shell. Manages hosts over SSH (including the machine it runs on, added as an ordinary SSH host). Recommended. |
+| `ghcr.io/tsienwan/hostower:0.50.1-host` | Host-mode image: also manages the machine it runs on as the built-in `local` host. Runs privileged — commands on that machine run as root. |
 
-`0` and `latest` (or `0-host` and `latest-host`) always point to the newest release; pin an exact version such as `0.50.0` in production.
+`0` and `latest` (or `0-host` and `latest-host`) always point to the newest release; pin an exact version such as `0.50.1` in production.
 
 ### 1. Start
 

@@ -10,7 +10,7 @@ KI-Coding-Assistenten auf Ihren Hosts folgen denselben Regeln: Jede Aufgabe wird
 
 Der Name setzt sich aus host + tower zusammen: Ein Leuchtturm sieht jedes Schiff auf dem Wasser und weist ihm den Weg.
 
-Aktuelle Version: **v0.50.0** (siehe [CHANGELOG.en.md](CHANGELOG.en.md)). Solange keine externe Sicherheitsprüfung abgeschlossen ist, betreiben Sie Hostower in einem privaten Netzwerk oder hinter einem Reverse-Proxy, der Benutzer authentifiziert.
+Aktuelle Version: **v0.50.1** (siehe [CHANGELOG.en.md](CHANGELOG.en.md)). Solange keine externe Sicherheitsprüfung abgeschlossen ist, betreiben Sie Hostower in einem privaten Netzwerk oder hinter einem Reverse-Proxy, der Benutzer authentifiziert.
 
 Hostower ist für eine einzelne Person gedacht: Es gibt genau ein Konto (den Eigentümer), keine weiteren Mitglieder und keine Berechtigungsstufen. Teilen Sie dieses Konto nicht, denn wer angemeldet ist, kann auf allen Hosts handeln.
 
@@ -43,7 +43,7 @@ Die Stufe vergibt eine Regel-Engine: Ein Shell-Parser zerlegt Pipes, `&&`, Befeh
 | Überwachung | Eine dauerhafte SSH-Verbindung pro Host, die alle 5 Sekunden eine Messung streamt: CPU, Speicher, Last, Datenträger-I/O, Netzwerk, Dateisystembelegung, Temperatur, Auslastung pro Container; Verlauf auf der Festplatte mit einstellbarer Aufbewahrungsdauer; ein optionaler erweiterter Collector ergänzt eine Prozessrangliste |
 | Betrieb | Befehle mit gestreamter Ausgabe ausführen; Stapel, schrittweise Ausführung (rolling), Probeläufe, Abbruch bei Fehler; parametrisierte Snippets; ein interaktives Terminal (als L2 genehmigt, vollständig aufgezeichnet, mit Wiedergabe); Dateien durchsuchen, suchen, ansehen, bearbeiten, hochladen und herunterladen; Dateien auf mehrere Hosts verteilen und Dateien nach Namensmuster von mehreren Hosts einsammeln |
 | Pflege | Status und Steuerung von systemd-Diensten; Speicherbelegung nach Verzeichnis mit sicherem Aufräumen; Sicherheitscheck; Docker-Volumes; Anbieter, Ablaufdatum und monatliche Kosten jedes Hosts; App-Sicherungen, die sich auf einen anderen Host kopieren lassen, und eine tägliche automatische Sicherung des Panels selbst; geplante Aufgaben mit Ausführungsverlauf |
-| Container und Apps | Container und Images verwalten, per Image bereitstellen oder aktualisieren, bei Registries anmelden; ein App-Katalog (Docker-Compose-Apps und npm-CLI-Tools, darunter OpenList, LiteLLM, Open WebUI und Ollama), der nach der Installation Zugriffsadresse, anfängliches Konto und erste Schritte nennt; geplante Sicherung und Wiederherstellung der App-Daten; für jeden Host prüfen, welchen Typ und Risikowert die Ausgangs-IP hat (IPv4 und IPv6 getrennt), welcher Region ihn die KI-Dienste zuordnen und welche Signale ihrer Risikoprüfung es gibt, ob er Modell-APIs wie OpenAI, Claude und Gemini nutzen kann, ob sich Websites wie Google, YouTube und Netflix öffnen lassen und in welcher Region, und welche KI-CLI-Tools installiert sind; Docker über die Oberfläche auf Hosts installieren, denen es fehlt |
+| Container und Apps | Container und Images verwalten, per Image bereitstellen oder aktualisieren, bei Registries anmelden; ein App-Katalog (Docker-Compose-Apps und npm-CLI-Tools, darunter OpenList, LiteLLM, Open WebUI und Ollama), der nach der Installation Zugriffsadresse, anfängliches Konto und erste Schritte nennt; geplante Sicherung und Wiederherstellung der App-Daten; für jeden Host prüfen, welchen Typ und Risikowert die Ausgangs-IP hat (IPv4 und IPv6 getrennt), welcher Region ihn die KI-Dienste zuordnen und welche Signale ihrer Risikoprüfung es gibt, ob er Modell-APIs wie OpenAI, Claude und Gemini nutzen kann, ob sich Websites wie Google, YouTube und Netflix öffnen lassen und in welcher Region, und welche KI-CLI-Tools installiert sind; Docker über die Oberfläche auf Hosts installieren, denen es fehlt. Unter **Apps → Installiert** kannst du in langen Menüs nach oben und unten scrollen. Auf breiten Bildschirmen entfallen im Menü die Aktionen, die bereits in der Zeile stehen. |
 | Netzwerk | Firewall (ufw / firewalld, ohne sich auszusperren); Caddy- oder Nginx-Sites (Reverse-Proxy, statisches Verzeichnis, Weiterleitung, automatisches HTTPS) mit Installation, Deinstallation und Anleitung; Zertifikatserneuerung; Fail2ban; Tailscale und WireGuard installieren, vernetzen und deinstallieren, zwei Hosts in einem Schritt verbinden, testen, ob IPv4 oder IPv6 die bessere Leitung ist, und einen Host danach über den Tunnel verbinden |
 | KI-Assistenten | Claude Code, Codex CLI, Antigravity CLI, OpenClaw oder Hermes Agent auf Ihren Hosts wie im Chat Arbeit übergeben und auf ihre Antworten eingehen; Modell und Denkaufwand wählen und erzeugte Bilder und Dokumente direkt im Chat ansehen; bei jeder Antwort Gedankengang und verwendete Werkzeuge aufklappen; dieselbe Aufgabe an mehrere geben, die Antworten nebeneinander vergleichen und dann einen davon zusammenfassen lassen; die Kollaborationskarte zeigt live die ausgehenden Vorgänge, welche Assistenten gerade nachdenken und die Modellaufrufe über ein Gateway; in einem Hermes mehrere Bots mit eigenem Namen, Charakter und Aufgabenbereich anlegen und einzeln mit ihnen chatten oder den Haupt-Agent ihnen Arbeit geben lassen |
 | Langzeitgedächtnis | Legen Sie für jede Person eine Hindsight-Identität an. Ihre Hermes-Instanzen teilen sich Erinnerungen und Schlüssel. Im Panel können Sie die abgerufene Menge pro Instanz einstellen und Schlüssel wechseln. Verbinden Sie Hosts über WireGuard oder Tailscale. |
@@ -83,11 +83,13 @@ Aufnahmen aus dem Entwicklungsmodus (simulierte Hosts), Oberfläche auf Englisch
 
 Speichern und testen Sie URL und API-Schlüssel von Prowlarr in jeder Aleph-Instanz. Alle Nutzer derselben Prowlarr-Instanz teilen sich Indexer, Schlüssel und Suchverlauf. Für eine Trennung richten Sie separate Prowlarr-Instanzen ein.
 
-Verwende Aleph v0.20.0 und die Hermes-Containervorlage `1.1.1-4`. Wähle unter **Apps → Installiert** bei Aleph **Hermes verbinden** oder bei Hermes **Aleph verbinden**. Wähle die Gegenstelle nach Host aus, prüfe den Namen des API-Schlüssels und reiche den Plan ein. Auf der Detailseite der L3-Anfrage gibt der Eigentümer den Bestätigungstext ein und bestätigt seine Identität einmal per Passkey oder Einmalcode. Hostower erstellt beide Container neu und prüft die Verbindung in beide Richtungen. Auf demselben Host kannst du die **vertrauenswürdige Aleph-Adresse** leer lassen.
+Verwende Aleph v0.20.1 und die Hermes-Containervorlage `1.1.1-4`. Wähle unter **Apps → Installiert** bei Aleph **Hermes verbinden** oder bei Hermes **Aleph verbinden**. Wähle die Gegenstelle nach Host aus, prüfe den Namen des API-Schlüssels und reiche den Plan ein. Auf der Detailseite der L3-Anfrage gibt der Eigentümer den Bestätigungstext ein und bestätigt seine Identität einmal per Passkey oder Einmalcode. Hostower erstellt beide Container neu und prüft die Verbindung in beide Richtungen. Auf demselben Host kannst du die **vertrauenswürdige Aleph-Adresse** leer lassen.
 
 Lege anschließend in Aleph unter **Download-Suche → Assistentenzugriff** die Rechte für jeden Assistenten fest. Entziehe diese Rechte, bevor du die Verbindung trennst. Manuelle HTTPS-Einstellungen bleiben erhalten. Mit einem Hostower-Chat-Token zeigt Aleph unter **Direkt mit Hermes verbunden** die Avatare der Assistenten an, die der verknüpften Instanz zugeordnet sind.
 
 Unter **Einstellungen → Fähigkeiten → Ressourcen finden und speichern** in Aleph kannst du die Fähigkeit für eine bestimmte Hermes-Instanz und einen Assistenten installieren, aktualisieren oder entfernen. Sie liefert nur Anweisungen. Zugriff erteilst du separat. Wenn eine Bestätigung nötig ist, erscheinen zuordenbare Speicheranfragen im ursprünglichen Chat, auch nach einer Delegation. Du kannst sie auch unter **Downloads** prüfen.
+
+Wenn ein Assistent mehrere Aleph-Suchergebnisse zusammenfasst, bittet Hostower ihn, sie in einer Tabelle zu vergleichen. Das gilt auch für Treffer anderer Assistenten. Wische im Chat seitlich über breite Tabellen, um die übrigen Spalten zu sehen.
 
 ![Hermes-Instanz auf demselben oder einem anderen Host auswählen](docs/images/screenshots/en/assistant-binding.png)
 
@@ -136,10 +138,10 @@ Auf einem Linux-Server mit Docker und Docker Compose v2 als root (oder mit einem
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh)
 ```
 
-Für eine bestimmte Version hängen Sie deren Tag an (zum Beispiel `v0.50.0`):
+Für eine bestimmte Version hängen Sie deren Tag an (zum Beispiel `v0.50.1`):
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.50.0
+bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.50.1
 ```
 
 Für das Host-Modus-Image (verwaltet auch die eigene Maschine, läuft privilegiert) fügen Sie `--host` hinzu:
@@ -170,10 +172,10 @@ Offizielle Images werden in der GitHub Container Registry für linux/amd64 und l
 
 | Image | Verwendung |
 | --- | --- |
-| `ghcr.io/tsienwan/hostower:0.50.0` | Standard-Image: ohne root, schreibgeschütztes Root-Dateisystem, keine Shell. Verwaltet Hosts per SSH (auch die eigene Maschine, als gewöhnlicher SSH-Host hinzugefügt). Empfohlen. |
-| `ghcr.io/tsienwan/hostower:0.50.0-host` | Host-Modus-Image: verwaltet zusätzlich die eigene Maschine als eingebauten Host `local`. Läuft privilegiert – Befehle auf dieser Maschine laufen als root. |
+| `ghcr.io/tsienwan/hostower:0.50.1` | Standard-Image: ohne root, schreibgeschütztes Root-Dateisystem, keine Shell. Verwaltet Hosts per SSH (auch die eigene Maschine, als gewöhnlicher SSH-Host hinzugefügt). Empfohlen. |
+| `ghcr.io/tsienwan/hostower:0.50.1-host` | Host-Modus-Image: verwaltet zusätzlich die eigene Maschine als eingebauten Host `local`. Läuft privilegiert – Befehle auf dieser Maschine laufen als root. |
 
-`0` und `latest` (bzw. `0-host` und `latest-host`) zeigen immer auf die neueste Version; legen Sie in Produktion eine genaue Version wie `0.50.0` fest.
+`0` und `latest` (bzw. `0-host` und `latest-host`) zeigen immer auf die neueste Version; legen Sie in Produktion eine genaue Version wie `0.50.1` fest.
 
 ### 1. Starten
 
