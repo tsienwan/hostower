@@ -247,43 +247,67 @@ export type MenuItem = { icon: ReactNode; label: string; title?: string; danger?
 
 /**
  * 一行的“更多”菜单：不常用的操作收在这里，每项都有文字。
- * 菜单用固定定位按按钮的位置摆放，不会被表格的滚动容器裁掉；放不下时朝上开。
+ * 用实际内容高度选方向，菜单内单独滚动。弹窗的动画会改变固定定位的坐标系，所以挂到 body。
  */
 export function MoreMenu({ label, items, disabled }: { label: string; disabled?: boolean; items: (MenuItem | false | null | undefined | "" | 0)[] }) {
-  const [pos, setPos] = useState<{ top?: number; bottom?: number; right: number } | null>(null);
+  const [mode, setMode] = useState<"wide" | "narrow" | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const box = useRef<HTMLDivElement>(null);
-  const list = items.filter(Boolean) as MenuItem[];
+  const list = items.filter((it): it is MenuItem => !!it && (!it.narrow || mode === "narrow"));
+
+  useLayoutEffect(() => {
+    if (!mode) return;
+    const menu = box.current!, button = btn.current!, vv = window.visualViewport;
+    const place = () => {
+      const r = button.getBoundingClientRect(), area = menu.parentElement!.getBoundingClientRect();
+      // 安全区由外框留出；放大页面或弹出键盘时，只用真正看得见的部分。
+      const left = Math.max(area.left, vv?.offsetLeft ?? 0);
+      const right = Math.min(area.right, vv ? vv.offsetLeft + vv.width : window.innerWidth);
+      const top = Math.max(area.top, vv?.offsetTop ?? 0);
+      const bottom = Math.min(area.bottom, vv ? vv.offsetTop + vv.height : window.innerHeight);
+      const above = r.top - 6 - top, below = bottom - r.bottom - 6;
+      menu.style.maxWidth = Math.max(0, right - left) + "px";
+      const up = menu.scrollHeight > below && above > below;
+      menu.style.maxHeight = Math.max(0, up ? above : below) + "px";
+      menu.style.left = Math.max(left, Math.min(r.right, right) - menu.offsetWidth) - area.left + "px";
+      menu.style.top = (up ? r.top - 6 - menu.offsetHeight : r.bottom + 6) - area.top + "px";
+    };
+    place();
+    vv?.addEventListener("resize", place);
+    vv?.addEventListener("scroll", place);
+    return () => { vv?.removeEventListener("resize", place); vv?.removeEventListener("scroll", place); };
+  }, [mode, list.length]);
+
   useEffect(() => {
-    if (!pos) return;
-    const close = (e: Event) => { if (!box.current?.contains(e.target as Node) && !btn.current?.contains(e.target as Node)) setPos(null); };
+    if (!mode) return;
+    const close = () => setMode(null);
+    const outside = (e: Event) => { if (!box.current?.contains(e.target as Node) && !btn.current?.contains(e.target as Node)) close(); };
     // 在弹窗里打开时，Esc 只关菜单：先于弹窗收到，收下就不往后传。
-    const key = (e: globalThis.KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); setPos(null); } };
-    const away = () => setPos(null);
-    window.addEventListener("pointerdown", close);
+    const key = (e: globalThis.KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); close(); btn.current?.focus({ preventScroll: true }); } };
+    window.addEventListener("pointerdown", outside);
     window.addEventListener("keydown", key, true);
-    window.addEventListener("scroll", away, true);
-    window.addEventListener("resize", away);
-    return () => { window.removeEventListener("pointerdown", close); window.removeEventListener("keydown", key, true); window.removeEventListener("scroll", away, true); window.removeEventListener("resize", away); };
-  }, [pos]);
+    window.addEventListener("scroll", outside, true);
+    window.addEventListener("resize", close);
+    return () => { window.removeEventListener("pointerdown", outside); window.removeEventListener("keydown", key, true); window.removeEventListener("scroll", outside, true); window.removeEventListener("resize", close); };
+  }, [mode]);
   const toggle = () => {
-    if (pos) return setPos(null);
-    const r = btn.current!.getBoundingClientRect();
-    const right = window.innerWidth - r.right;
-    setPos(window.innerHeight - r.bottom < 40 + list.length * 34 ? { bottom: window.innerHeight - r.top + 6, right } : { top: r.bottom + 6, right });
+    if (mode) return setMode(null);
+    // 菜单不在表格里面，从按钮读取容器查询的结果，避免宽表格重复列出行内操作。
+    setMode(getComputedStyle(btn.current!).getPropertyValue("--row-actions").trim() === "collapsed" ? "narrow" : "wide");
   };
   return (
     <>
-      <button ref={btn} className="btn ghost icon sm" title={label} aria-label={label} aria-haspopup="menu" aria-expanded={!!pos} disabled={disabled} onClick={toggle}><Ellipsis /></button>
-      {/* 弹窗的动画会改变内部固定定位的坐标系，菜单和下拉框一样挂到 body。 */}
-      {pos && createPortal(
-        <div ref={box} className="menu row-menu" role="menu" aria-label={label} style={{ position: "fixed", top: pos.top, bottom: pos.bottom, right: pos.right, left: "auto" }}>
-          {list.map((it) => (
-            <button key={it.label} role="menuitem" className={"menu-item" + (it.danger ? " danger" : "") + (it.narrow ? " narrow-only" : "")} disabled={it.disabled} title={it.title}
-              onClick={() => { setPos(null); it.onClick(); }}>
-              {it.icon}<span>{it.label}</span>
-            </button>
-          ))}
+      <button ref={btn} type="button" className="btn ghost icon sm" title={label} aria-label={label} aria-haspopup="menu" aria-expanded={!!mode} disabled={disabled} onClick={toggle}><Ellipsis /></button>
+      {mode && createPortal(
+        <div className="row-menu-area">
+          <div ref={box} className="menu row-menu" role="menu" aria-label={label}>
+            {list.map((it) => (
+              <button key={it.label} type="button" role="menuitem" className={"menu-item" + (it.danger ? " danger" : "")} disabled={it.disabled} title={it.title}
+                onClick={() => { setMode(null); it.onClick(); }}>
+                {it.icon}<span>{it.label}</span>
+              </button>
+            ))}
+          </div>
         </div>, document.body
       )}
     </>

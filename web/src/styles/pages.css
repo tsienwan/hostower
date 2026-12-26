@@ -205,14 +205,18 @@
   .app-table td.act-slot .btn.sm:has(.act-label) { width: 30px; }
   .app-table td.act-slot:empty::after { width: 30px; }
 }
-.app-table .menu-item.narrow-only { display: none; }
 /* 再窄：更新、启停、重启三格也收进“更多”菜单。 */
 @container (max-width: 860px) {
   .app-table td.act-opt { display: none; }
-  .app-table .menu-item.narrow-only { display: flex; }
+  .app-table .act-last { --row-actions: collapsed; }
 }
 .app-table .app-ports { overflow-wrap: anywhere; }
-.row-menu { z-index: 60; }
+.row-menu-area { position: fixed; z-index: 60; pointer-events: none;
+  inset: calc(10px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(10px + var(--dock, env(safe-area-inset-bottom))) calc(10px + env(safe-area-inset-left)); }
+.row-menu { pointer-events: auto; right: auto; width: max-content; min-width: min(148px, 100%); overflow: hidden auto; overscroll-behavior-y: contain; }
+.row-menu .menu-item { height: auto; min-height: 32px; padding-block: 6px; line-height: 1.4; }
+.row-menu .menu-item span { min-width: 0; overflow-wrap: anywhere; }
+@media (pointer: coarse) { .row-menu .menu-item { min-height: 40px; } }
 .menu-item.danger { color: var(--crit); }
 .menu-item:disabled { opacity: 0.4; cursor: not-allowed; }
 .menu-item.danger:hover { color: var(--crit); }
