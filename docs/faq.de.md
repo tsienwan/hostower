@@ -236,7 +236,7 @@ visudo -c
 
 ### Wie kann ein einzelner Hermes-Assistent in Aleph nach Ressourcen suchen?
 
-**Beide Instanzen in Hostower verbinden.** Du brauchst Aleph v0.20.1 und die Hermes-Containervorlage `1.1.1-4`. Melde dich als Hostower-Eigentümer an, sobald beide Container laufen. Verwende für jede Person separate Instanzen.
+**Beide Instanzen in Hostower verbinden.** Du brauchst Aleph v0.20.2 und die Hermes-Containervorlage `1.1.1-4`. Melde dich als Hostower-Eigentümer an, sobald beide Container laufen. Verwende für jede Person separate Instanzen.
 
 1. Öffne **Apps → Installiert**. Wähle bei Aleph **Hermes verbinden** oder bei Hermes **Aleph verbinden**. Suche nach Hostnamen, Alias oder Containernamen. Container auf demselben Host stehen ganz oben. Prüfe auf beiden Seiten den Host- und Instanznamen.
 2. Prüfe die Verbindungsart und den Hermes-API-Schlüssel. Ist kein Schlüssel vorausgewählt oder hat er sich geändert, wähle das App-Secret dieser Instanz. Klappe die Schritte zur Prüfung auf. Warte, bis alle laufenden Antworten abgeschlossen sind, und klicke auf **Zur Genehmigung einreichen**. Nach der Freigabe werden beide Container neu erstellt.

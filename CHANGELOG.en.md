@@ -8,7 +8,7 @@ Versions follow [Semantic Versioning](https://semver.org/). Each release groups 
 
 - **Scroll through long menus.** In **Apps → Installed**, the menu opens on the side with enough room when possible. Scroll inside it to reach the remaining actions. Wide tables omit menu entries for update, start, stop and restart when the row already has those buttons.
 - **Compare results in chat.** When an assistant summarizes multiple Aleph search results, including results from a teammate, Hostower asks it to use a table by default. Chat tables use a neutral gray header and alternating row shades on phones and desktops. Wide tables scroll horizontally within the reply, leaving more room for file names.
-- **App catalog.** Aleph and its standalone search adapter use version 0.20.1. Existing Hermes links and assistant grants carry over.
+- **App catalog.** Aleph and its standalone search adapter use version 0.20.2. Existing Hermes links and assistant grants carry over.
 
 ## v0.50.0 — 2026-12-26
 

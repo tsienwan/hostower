@@ -1,7 +1,7 @@
 apiVersion: hostower/v1
 kind: App
 name: aleph-search
-version: 0.20.1-1
+version: 0.20.2-1
 title: 独立搜索适配器
 category: 存储
 icon: search
@@ -66,7 +66,7 @@ compose: |
         start_period: 10s
         retries: 4
     search:
-      image: ghcr.io/tsienwan/aleph:0.20.1
+      image: ghcr.io/tsienwan/aleph:0.20.2
       entrypoint: ["/aleph"]
       command: ["-search-only", "-addr", "127.0.0.1:8661"]
       network_mode: "service:relay"

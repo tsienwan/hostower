@@ -83,7 +83,7 @@ Screenshots are from development mode (simulated hosts).
 
 Save and test the Prowlarr URL and API key in each Aleph instance. Everyone using that Prowlarr shares its indexers, key and search history. Use separate deployments for isolation.
 
-Update to Aleph v0.20.1 and Hermes Docker template `1.1.1-4`. In **Apps → Installed**, choose **Link Hermes** on the Aleph card or **Link Aleph** on the Hermes card. Select the other instance by host, check the API key reference and submit the plan. On the L3 request page, the owner types the confirmation and verifies once with a passkey or an authenticator code. Hostower recreates both containers and checks the connection in both directions. On the same host, you can leave **Trusted Aleph address** blank.
+Update to Aleph v0.20.2 and Hermes Docker template `1.1.1-4`. In **Apps → Installed**, choose **Link Hermes** on the Aleph card or **Link Aleph** on the Hermes card. Select the other instance by host, check the API key reference and submit the plan. On the L3 request page, the owner types the confirmation and verifies once with a passkey or an authenticator code. Hostower recreates both containers and checks the connection in both directions. On the same host, you can leave **Trusted Aleph address** blank.
 
 In Aleph, open **Download search → Assistant access** to grant each assistant only the permissions it needs. To unlink the instances, revoke those grants first. Existing manual HTTPS settings are preserved. With a Hostower chat token configured, **Hermes Direct** in Aleph shows avatars for assistants matched to the linked instance.
 
