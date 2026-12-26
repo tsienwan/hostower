@@ -2,7 +2,9 @@ package gateway
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -14,6 +16,90 @@ import (
 )
 
 const resourceAgentsPath = "/chatlink/v1/agents?bots=1&resources=1"
+
+func TestChatLinkResourceBinding(t *testing.T) {
+	s, tok := linkSetup(t)
+	installAs(t, s, "web-1", "aleph", "catalog")
+	for _, host := range []string{"web-1", "web-2"} {
+		installAs(t, s, host, "hermes-docker", "books")
+		c := agentCard{V: 1, Kind: "hermes", Host: host, Container: "books", Profile: "writer", Name: "作者",
+			botCard: botCard{Ready: true, Face: "burst.amber"}}
+		if err := s.cardSave(c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a := bindingEnd{"web-1", installedOf(t, s, "web-1", "catalog")}
+	h := bindingEnd{"web-1", installedOf(t, s, "web-1", "books")}
+	b, _, _ := bindingRoute(a, h, nil, randomHex(16))
+	apply := func(side bindingEnd, binding *apps.HermesBinding) {
+		t.Helper()
+		x := installedOf(t, s, side.host, side.Instance)
+		app, _ := s.apps.Get(x.App)
+		step, err := app.PlanBinding(x.Record, binding)
+		if err != nil {
+			t.Fatal(err)
+		}
+		runApproved(t, s, side.host, step.Command)
+		s.link.resourceUntil = time.Time{}
+	}
+	check := func(want string) {
+		t.Helper()
+		w := link(s, tok, "GET", resourceAgentsPath, nil)
+		var body struct{ ResourceTargets []linkResourceTarget }
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &body) != nil || len(body.ResourceTargets) != 4 {
+			t.Fatal("未返回两台主机的默认助手和智能体", w.Code)
+		}
+		for _, v := range body.ResourceTargets {
+			if (v.Host == "web-1" && v.Binding != want) || (v.Host == "web-2" && v.Binding != "") ||
+				(v.Profile == "writer" && v.Face != "burst.amber") || (v.Profile == "" && v.Face != "") {
+				t.Fatalf("绑定头像与主机或实例不符：%+v", v)
+			}
+		}
+		for _, forbidden := range []string{b.ID, b.HermesURL, b.AlephURL, b.Aleph, "HERMES_API_KEY"} {
+			if strings.Contains(w.Body.String(), forbidden) {
+				t.Fatal("不应公开安装记录、回连地址或绑定编号")
+			}
+		}
+	}
+	apply(h, &b)
+	check("") // 单边记录不能用于匹配
+	apply(a, &b)
+	check(fmt.Sprintf("%x", sha256.Sum256([]byte(b.ID))))
+	if w := link(s, tok, "GET", "/chatlink/v1/agents?bots=1", nil); strings.Contains(w.Body.String(), `"binding"`) {
+		t.Fatal("普通聊天目录不能带出绑定摘要")
+	}
+	apply(h, nil)
+	check("")
+}
+
+func TestChatLinkRemoteBinding(t *testing.T) {
+	b := apps.HermesBinding{Version: 1, ID: randomHex(16), AlephHost: "web-2", Aleph: "catalog",
+		HermesHost: "web-1", Hermes: "books", AlephURL: "https://library.example.com", HermesURL: "https://bot.example.com"}
+	view := func(name, instance string, binding apps.HermesBinding) installedView {
+		return installedView{Known: true, Installed: apps.Installed{
+			Record:     apps.Record{App: name, Type: apps.TypeCompose, Instance: instance, Binding: &binding, Params: map[string]string{"public_url": b.AlephURL}},
+			Containers: []apps.Container{{Name: instance, State: "running", Status: "Up 1 minute"}},
+		}}
+	}
+	check := func(name string, change func([]hostApps), want string) {
+		t.Helper()
+		rows := []hostApps{
+			{Host: b.HermesHost, Installed: []installedView{view("hermes-docker", b.Hermes, b)}},
+			{Host: b.AlephHost, Installed: []installedView{view("aleph", b.Aleph, b)}},
+		}
+		change(rows)
+		if got := linkResourceBoxes(rows)[appTarget{rows[0].Host, b.Hermes}].binding; got != want {
+			t.Errorf("%s 的绑定摘要不符", name)
+		}
+	}
+	check("两端一致", func([]hostApps) {}, fmt.Sprintf("%x", sha256.Sum256([]byte(b.ID))))
+	check("同名容器", func(rows []hostApps) { rows[0].Host = "web-3" }, "")
+	check("另一台 Aleph", func(rows []hostApps) { rows[1].Host = "web-3" }, "")
+	check("已迁走", func(rows []hostApps) { rows[0].Installed[0].MovedTo = "web-3" }, "")
+	check("编号相同但地址已变", func(rows []hostApps) { rows[0].Installed[0].Binding.HermesURL = "https://other.example.com" }, "")
+	check("对端失联", func(rows []hostApps) { rows[1].Error = "离线" }, "")
+	check("旧版未绑定", func(rows []hostApps) { rows[0].Installed[0].Binding = nil }, "")
+}
 
 func TestChatLinkResourceTargets(t *testing.T) {
 	s, tok := linkSetup(t)

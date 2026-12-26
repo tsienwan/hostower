@@ -77,13 +77,13 @@ type linkCrew struct {
 	mu    sync.Mutex
 	until time.Time
 	boxes map[string]string
-	// 资源目标要保留同一主机上的全部实例。只缓存实例标识和运行状态，不留安装参数或凭据。
-	resources     map[appTarget]bool
+	// 资源目标要保留同一主机上的全部实例。只缓存实例标识、运行状态和绑定摘要，不留安装参数或凭据。
+	resources     map[appTarget]linkResourceBox
 	resourceUntil time.Time
 }
 
 // boxedOn 查各台在线主机上装了哪些容器版助手（只读，和“已安装”页同一条查询）。查不到的主机就当没有。
-func (s *Server) boxedOn(ctx context.Context, a kernel.Actor, resources bool) (map[string]string, map[appTarget]bool) {
+func (s *Server) boxedOn(ctx context.Context, a kernel.Actor, resources bool) (map[string]string, map[appTarget]linkResourceBox) {
 	s.link.mu.Lock()
 	defer s.link.mu.Unlock()
 	chatCached := time.Now().Before(s.link.until)
@@ -104,8 +104,9 @@ func (s *Server) boxedOn(ctx context.Context, a kernel.Actor, resources bool) (m
 		}
 	}
 	boxes, keep := map[string]string{}, linkCrewTTL
-	targets := map[appTarget]bool{}
-	for _, h := range s.installedRecords(ctx, a, hosts) {
+	records := s.installedRecords(ctx, a, hosts)
+	targets := linkResourceBoxes(records)
+	for _, h := range records {
 		if h.Error != "" {
 			keep = linkCrewSoon
 			offline[h.Host] = true
@@ -114,15 +115,12 @@ func (s *Server) boxedOn(ctx context.Context, a kernel.Actor, resources bool) (m
 			if kind := boxedAgents[x.App]; kind != "" && boxes[h.Host+"/"+kind] == "" {
 				boxes[h.Host+"/"+kind] = x.Instance
 			}
-			if h.Error == "" && managedHermes(&x) {
-				targets[appTarget{Host: h.Host, Instance: x.Instance}] = usableHermes(&x)
-			}
 		}
 	}
 	// 暂时失联的主机保留上次见过的实例，标为离线。已删除的主机、迁走或卸载的实例不沿用。
 	for t := range s.link.resources {
 		if offline[t.Host] {
-			targets[t] = false
+			targets[t] = linkResourceBox{}
 		}
 	}
 	if !chatCached {

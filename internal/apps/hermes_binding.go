@@ -1,6 +1,8 @@
 package apps
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"net/url"
 	"regexp"
@@ -36,6 +38,20 @@ func bindingApp(app string) bool {
 }
 
 func (b *HermesBinding) sameHost() bool { return b.AlephHost == b.HermesHost }
+
+// BindingFingerprint 只用于让已绑定的 Aleph 识别所属的助手卡片。
+// 绑定编号是随机生成的，摘要不含主机和地址，不能作为凭据。
+func (r Record) BindingFingerprint(host string) string {
+	b := r.Binding
+	if b == nil || r.MovedTo != "" || r.Type != TypeCompose || b.validate(r.App, r.Instance, r.Params) != nil {
+		return ""
+	}
+	if r.App == "aleph" && b.AlephHost != host || r.App == "hermes-docker" && b.HermesHost != host {
+		return ""
+	}
+	sum := sha256.Sum256([]byte(b.ID))
+	return hex.EncodeToString(sum[:])
+}
 
 func (b *HermesBinding) network() string { return "hw-ab-" + b.ID[:20] }
 
