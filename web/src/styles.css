@@ -8,6 +8,7 @@
 @import "./styles/pages.css"; /* 测速、应用市场、月流量等页面 */
 @import "./styles/aleph-resources.css";
 @import "./styles/prowlarr.css";
+@import "./styles/assistant-binding.css";
 @import "./styles/search-adapter.css";
 @import "./styles/botface.css"; /* 智能体形象的动作 */
 @import "./styles/hostops.css"; /* 主机运维：服务、磁盘占用、数据卷、安全体检、费用 */

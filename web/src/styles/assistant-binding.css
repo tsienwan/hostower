@@ -1,0 +1,106 @@
+/* 双向绑定共用安装页的容器选择器和分步预览。 */
+.binding-entry {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 550;
+  font-size: 12px;
+  min-height: 26px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.binding-entry > svg { width: 14px; height: 14px; }
+.binding-entry:hover { text-decoration: underline; }
+.binding-entry:disabled { opacity: .6; cursor: default; }
+.binding-address, .binding-status, .binding-key, .binding-end {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.binding-address { flex-wrap: wrap; }
+.binding-address > .input { flex: 1 1 152px; min-width: 0; }
+.binding-address > .btn { flex: none; }
+.binding {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  overflow-wrap: anywhere;
+}
+.binding p, .binding .prow-entry small, .binding-end > div > span, .binding-status, .binding-key {
+  color: var(--text-2);
+  line-height: 1.55;
+  font-size: 13px;
+  font-weight: 400;
+  margin: 0;
+}
+.binding .prow-entry small, .binding-end > div > span { display: block; margin-top: 2px; font-size: 12px; }
+.binding-end .host-alias { margin-inline-start: 3px; }
+.binding .peer-list { max-height: min(45dvh, 410px); gap: 16px; }
+.binding .peer-title { margin: 0; }
+.binding .peer-host { gap: 6px; }
+.binding-pair {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  border-radius: 14px;
+  padding: 14px;
+  background: var(--hover);
+}
+.binding-end { flex: 1 1 0; gap: 10px; }
+.binding-end > div { min-width: 0; }
+.binding-end strong { font-weight: 580; }
+.binding-end > svg { flex: none; width: 19px; height: 19px; color: var(--text-2); }
+.binding-pair > svg { flex: none; width: 17px; height: 17px; color: var(--accent); }
+.binding-status, .binding-key { flex-wrap: wrap; }
+.binding-key svg { width: 15px; height: 15px; flex: none; }
+.binding-key .mono { color: var(--text); }
+.binding-key > button { margin-inline-start: auto; }
+.binding-routes {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 5px 12px;
+  margin: 0;
+  line-height: 1.55;
+  font-size: 12.5px;
+}
+.binding-routes dt { color: var(--text-2); }
+.binding-routes dd { margin: 0; }
+.binding-status > .badge { max-width: 100%; white-space: normal; line-height: 1.4; height: auto; padding-block: 4px; }
+.binding-preview > summary { line-height: 2; }
+.binding-preview > summary > .badge { margin-inline: 4px; }
+.binding-preview[open] > summary > .badge { display: none; }
+.binding-preview .plan-steps { margin-top: 8px; }
+.binding-preview .plan-steps summary:has(.tag) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  row-gap: 2px;
+}
+.binding-preview .plan-steps .tag {
+  grid-column: 2;
+  grid-row: 2;
+  padding: 0;
+  min-width: 0;
+  height: auto;
+  white-space: normal;
+  line-height: 1.4;
+  background: none;
+  border: 0;
+}
+.binding-preview .plan-steps summary:has(.tag) > :is(.plan-no, .badge) { grid-row: 1 / 3; }
+.binding-preview .plan-steps .grow { min-width: 0; }
+.binding-preview .plan-steps .code { max-height: min(26dvh, 220px); }
+@media (max-width: 520px) {
+  .binding-entry { min-height: 32px; }
+  .binding-pair { align-items: stretch; flex-direction: column; gap: 4px; }
+  .binding-pair > svg { transform: rotate(90deg); margin-left: 1px; }
+  .binding-preview .plan-steps summary { column-gap: 8px; }
+  .modal-body:has(> .binding) + .modal-foot { gap: 6px; }
+  .modal-body:has(> .binding) + .modal-foot .btn:not(.icon) { padding-inline: 10px; font-size: 13px; }
+}

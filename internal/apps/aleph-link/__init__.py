@@ -19,6 +19,27 @@ def _endpoint(origin):
     parsed = urllib.parse.urlsplit(origin)
     host = parsed.hostname or ""
     port = parsed.port
+    # 只有面板在受管绑定中同时注入的精确来源才允许走专网或隧道。
+    if parsed.scheme == "http":
+        binding = os.getenv("HERMES_ALEPH_BINDING", "")
+        peer = os.getenv("HERMES_ALEPH_PEER", "")
+        if (not _TX.fullmatch(binding) or not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,30}", peer)
+                or not port or origin != f"http://{host}:{port}"):
+            raise ValueError()
+        if host != f"{peer}-hw-ab-{binding[:20]}" or port != 8660:
+            # 与面板 ValidBind 的私网和共享地址空间一致，不能放行环回、链路本地或公网。
+            ip = ipaddress.IPv4Address(host)
+            private = ("100.64.0.0/10", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")  # hygiene:allow 标准网段
+            if str(ip) != host or not any(ip in ipaddress.IPv4Network(net) for net in private):
+                raise ValueError()
+        return origin + "/agent-resources"
+    if ":" in host:
+        address = ipaddress.IPv6Address(host)
+        parsed_ip = address.ipv4_mapped or address
+        if ("%" in host or origin != "https://[" + host + "]" + (":" + str(port) if port else "")
+                or parsed_ip.is_loopback or parsed_ip.is_unspecified or parsed_ip.is_multicast or parsed_ip.is_link_local):
+            raise ValueError()
+        return origin + "/agent-resources"
     if (not host or not re.fullmatch(r"https://[a-z0-9.:-]{1,290}", origin)
             or origin != "https://" + host + (":" + str(port) if port else "")
             or "." not in host or host.endswith(".localhost")
@@ -111,7 +132,11 @@ def _targets(instance, url, profiles):
             # 一份损坏的 YAML 或过期的标记只影响它所属的助手。
             pass
         rows.append(row)
-    return 200, dict(version=1, instance=instance, url=url, targets=rows)
+    result = dict(version=1, instance=instance, url=url, targets=rows)
+    binding = os.getenv("HERMES_ALEPH_BINDING", "")
+    if _TX.fullmatch(binding):
+        result["binding"] = binding
+    return 200, result
 
 
 def _verify_pending(home, journal):

@@ -428,6 +428,8 @@ func (s *Server) Handler() http.Handler {
 	priv("POST /api/v1/apps/sso", s.appSSO)
 	priv("POST /api/v1/apps/mcp", s.appMCP)
 	priv("POST /api/v1/apps/aleph-resources", s.appAlephResources)
+	priv("GET /api/v1/apps/assistant-binding", s.assistantBinding)
+	priv("POST /api/v1/apps/assistant-binding", s.assistantBindingSet)
 	priv("GET /api/v1/apps/memory", s.appMemory)
 	priv("POST /api/v1/apps/memory", s.appMemorySet)
 	priv("POST /api/v1/apps/agentapi", s.appAgentAPI)

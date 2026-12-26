@@ -170,6 +170,10 @@ func searchRevision(line string) string {
 }
 
 func searchUnchanged(rec Record, alternatives ...Record) string {
+	return revisionUnchanged("Prowlarr", rec, alternatives...)
+}
+
+func revisionUnchanged(app string, rec Record, alternatives ...Record) string {
 	var revisions []string
 	for _, r := range append([]Record{rec}, alternatives...) {
 		rev := r.searchRevision
@@ -180,7 +184,7 @@ func searchUnchanged(rec Record, alternatives ...Record) string {
 			revisions = append(revisions, rev)
 		}
 	}
-	return `case "$(printf '%s' "$(cat app.json)" | sha256sum | cut -d ' ' -f 1)" in ` + strings.Join(revisions, "|") + `) true;; *) echo 'hostower: Prowlarr 设置已变化，请刷新后重试'; exit 3;; esac && `
+	return `case "$(printf '%s' "$(cat app.json)" | sha256sum | cut -d ' ' -f 1)" in ` + strings.Join(revisions, "|") + `) true;; *) echo 'hostower: ` + app + ` 设置已变化，请刷新后重试'; exit 3;; esac && `
 }
 
 // 同机的搜索实例在应用目录共享一把锁，避免同时审批时抢占同一个 Aleph 网络。

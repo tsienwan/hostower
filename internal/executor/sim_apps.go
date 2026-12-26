@@ -28,11 +28,12 @@ type simApp struct {
 }
 
 var (
-	simRecordRe   = regexp.MustCompile(`printf '%s\\n' '(\{[^']*\})' > app\.json`)
-	simNpmRecRe   = regexp.MustCompile(`printf '(\{[^']*\})\\n' "\$iv"`)
-	simNodeRe     = regexp.MustCompile(`; nv=([0-9]+\.[0-9]+\.[0-9]+);`)
-	simNpmPkgRe   = regexp.MustCompile(`--no-audit '?(@?[^@'\s]+)@([^'\s]+)'? (?:</dev/null )?\|\|`)
-	simAppDirRe   = regexp.MustCompile(`(?:^|; )cd ~/\.hostower/apps/([a-z0-9-]+)(?: && \{ if docker network inspect [^\n]+?; fi; \})? && docker compose -p [a-z0-9-]+ (start|stop|restart|down|up -d --force-recreate)`)
+	simRecordRe = regexp.MustCompile(`printf '%s\\n' '(\{[^']*\})' > app\.json`)
+	simNpmRecRe = regexp.MustCompile(`printf '(\{[^']*\})\\n' "\$iv"`)
+	simNodeRe   = regexp.MustCompile(`; nv=([0-9]+\.[0-9]+\.[0-9]+);`)
+	simNpmPkgRe = regexp.MustCompile(`--no-audit '?(@?[^@'\s]+)@([^'\s]+)'? (?:</dev/null )?\|\|`)
+	// 双向绑定在启动和卸载前先加锁并核对安装记录，再恢复原有网络。
+	simAppDirRe   = regexp.MustCompile(`(?:^|; )cd ~/\.hostower/apps/([a-z0-9-]+)(?: && \{ exec 8>\.\./\.hermes-binding\.lock [^\n]+?)?(?: && \{ if docker network inspect [^\n]+?; fi; \})? && docker compose -p [a-z0-9-]+ (start|stop|restart|down|up -d --force-recreate|up -d --wait)`)
 	simScriptRe   = regexp.MustCompile(`\[ -n "\$iv" \] \|\| iv='?([0-9][^;' ]*)'?; .*echo "hostower: 已安装 (.+) \$iv"`)
 	simNpmUninsRe = regexp.MustCompile(`/apps/([a-z0-9-]+)/app\.json" "`)
 	simAppHomeRe  = regexp.MustCompile(`^umask 077; a="\$HOME/\.hostower/apps/([a-z0-9-]+)"`)
@@ -340,7 +341,7 @@ func (s *Sim) appCommand(h inventory.Host, sh *simHost, cmd string) (lines []str
 			return []string{"bash: cd: " + "~/.hostower/apps/" + m[1] + ": No such file or directory"}, 1, true
 		}
 		switch m[2] {
-		case "start", "restart", "up -d --force-recreate":
+		case "start", "restart", "up -d --force-recreate", "up -d --wait":
 			a.stopped = false
 		case "stop":
 			a.stopped = true

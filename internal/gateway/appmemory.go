@@ -300,7 +300,7 @@ func touchesApp(r *kernel.Request, host, inst string) bool {
 func memoryHosts(reqs []*kernel.Request) map[string]bool {
 	out := map[string]bool{}
 	for _, r := range reqs {
-		if memoryPending(r) && (strings.HasPrefix(r.Snippet, memorySource) || strings.HasPrefix(r.Snippet, alephResourcesSource)) {
+		if memoryPending(r) && (strings.HasPrefix(r.Snippet, memorySource) || strings.HasPrefix(r.Snippet, alephResourcesSource) || strings.HasPrefix(r.Snippet, bindingSource)) {
 			for _, t := range r.Targets {
 				out[t.Host] = true
 			}

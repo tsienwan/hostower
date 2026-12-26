@@ -209,6 +209,9 @@ func (s *Server) appInstalled(w http.ResponseWriter, r *http.Request) {
 	list := s.installedOn(r.Context(), actor(sessionOf(r)), hosts)
 	for _, ha := range list {
 		for i := range ha.Installed {
+			if sess := sessionOf(r); sess == nil || sess.User.Role != "owner" {
+				ha.Installed[i].Binding = nil
+			}
 			// “记忆”的名单里有人名和密钥的引用：只经 appMemory 给所有者看。
 			if app, ok := s.apps.Get(ha.Installed[i].App); ok && app.Memory {
 				ha.Installed[i].Config = nil
@@ -719,7 +722,7 @@ func (s *Server) appAction(w http.ResponseWriter, r *http.Request) {
 	}
 	var targets []appTarget
 	for _, it := range p.items {
-		if it.rec.App == apps.SearchAdapter || it.rec.App == "hermes-docker" {
+		if it.rec.App == apps.SearchAdapter || it.rec.App == "hermes-docker" || it.rec.App == "aleph" {
 			targets = append(targets, appTarget{Host: it.host, Instance: it.instance})
 		}
 	}
@@ -926,7 +929,7 @@ func (s *Server) appConfigure(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	intent := func(int) string { return "修改应用实例 " + in.Instance + " 的设置" + more }
-	if a.Name == apps.SearchAdapter || a.Name == "hermes-docker" {
+	if a.Name == apps.SearchAdapter || a.Name == "hermes-docker" || a.Name == "aleph" {
 		release := s.reserveResources(w, []appTarget{{Host: in.Host, Instance: in.Instance}}, false)
 		if release == nil {
 			return

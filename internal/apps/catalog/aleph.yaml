@@ -1,7 +1,7 @@
 apiVersion: hostower/v1
 kind: App
 name: aleph
-version: 0.17.0-1
+version: 0.18.0-1
 title: Aleph
 category: 存储
 icon: sparkles
@@ -24,7 +24,7 @@ params:
     title: 对外地址
     type: string
     optional: true
-    pattern: "https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?"
+    pattern: 'https?://([A-Za-z0-9.-]+|\[[0-9a-f:.]+\])(:[0-9]{1,5})?'
     hint: 例如 https://aleph.example.com，不带路径。不填时只能用 127.0.0.1 或 localhost 打开（比如经 SSH 隧道），从别的地址打开会被拒绝。建议用 https，否则密码会明文传输，Passkey 也用不了。
   - name: alt_urls
     title: 备用地址
@@ -46,7 +46,7 @@ params:
 compose: |
   services:
     aleph:
-      image: ghcr.io/tsienwan/aleph:0.17.0
+      image: ghcr.io/tsienwan/aleph:0.18.0
       restart: unless-stopped
       user: "65534:65534"
       ports: ["{{ .bind }}:{{ .port }}:8660"]

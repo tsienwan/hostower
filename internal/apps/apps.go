@@ -619,8 +619,11 @@ func subpathGuard(compose string) string {
 // 不在时 Docker 只用英文说一句找不到，那时设置和记录已经写进去了：“已安装”里多出一个没有容器的实例，点“启动”也没用。
 // 只挂对方一个子目录的，还要看那个目录建好没有（对方的版本太旧时没有）。
 func linkGuard(compose string) string {
+	return externalGuard(parseExternals(compose))
+}
+
+func externalGuard(ext externals) string {
 	var b strings.Builder
-	ext := parseExternals(compose)
 	refuse := func(why string) string {
 		return " || { echo " + snippet.Quote("hostower: "+why) + "; exit 3; }; "
 	}
@@ -699,7 +702,10 @@ func (a *App) Values(in map[string]string) (map[string]string, error) {
 				}
 				break
 			}
-			if !p.re.MatchString(v) || !plainValue(v) {
+			// 仅 HTTPS 接入地址可包含 IPv6 方括号，不放宽其他清单参数的字符集。
+			ipv6 := ((a.Name == "aleph" && p.Name == "public_url") || (a.Name == "hermes-docker" && p.Name == "aleph_url")) &&
+				strings.HasPrefix(v, "https://[") && AlephPublicEndpoint(v)
+			if !p.re.MatchString(v) || (!plainValue(v) && !ipv6) {
 				return nil, fmt.Errorf("%s：格式不对", p.Title)
 			}
 		}
@@ -775,6 +781,10 @@ func (a *App) render(values map[string]string, instance string) (string, error) 
 
 // renderTags 和 render 一样，另外把 tags 里记的镜像换成对应的标签（见 Record.Tags）。
 func (a *App) renderTags(values map[string]string, instance string, tags map[string]string) (string, error) {
+	return a.renderManaged(values, instance, tags, nil)
+}
+
+func (a *App) renderManaged(values map[string]string, instance string, tags map[string]string, binding *HermesBinding) (string, error) {
 	tpl, err := template.New(a.Name).Option("missingkey=error").Funcs(template.FuncMap{
 		"parent": ParentDomain, "alephPeers": alephNetworksForSearch, "alephLink": alephLinkSetup,
 	}).Parse(a.Compose)
@@ -784,6 +794,14 @@ func (a *App) renderTags(values map[string]string, instance string, tags map[str
 	vals := map[string]string{"instance": instance, "hostower_image": PanelImage}
 	for k, v := range values {
 		vals[k] = v
+	}
+	if binding != nil {
+		if err := binding.validate(a.Name, instance, values); err != nil {
+			return "", err
+		}
+		if a.Name == "hermes-docker" {
+			vals["aleph_url"] = binding.AlephURL
+		}
 	}
 	for _, p := range a.Params {
 		if p.Type == "secret" {
@@ -835,6 +853,11 @@ func (a *App) renderTags(values map[string]string, instance string, tags map[str
 				{Kind: yaml.ScalarNode, Value: LabelKey},
 				{Kind: yaml.ScalarNode, Value: instance, Style: yaml.DoubleQuotedStyle},
 			}})
+	}
+	if binding != nil {
+		if err := binding.configure(root, a.Name, instance, values); err != nil {
+			return "", err
+		}
 	}
 	var out bytes.Buffer
 	enc := yaml.NewEncoder(&out)
@@ -913,12 +936,13 @@ var nodeBuilds = []struct{ uname, arch, sha256 string }{
 
 // Install 是渲染好的安装请求。
 type Install struct {
-	Instance string
-	Command  string
-	Compose  string            // 容器应用最终写进主机的 compose 文件
-	Secrets  map[string]string // 变量名 → 应用密钥名
-	Version  string            // 实际装的版本
-	Tags     map[string]string // 容器应用换过的上游新标签（见 Record.Tags）
+	Instance      string
+	Command       string
+	Compose       string            // 容器应用最终写进主机的 compose 文件
+	Secrets       map[string]string // 变量名 → 应用密钥名
+	Version       string            // 实际装的版本
+	Tags          map[string]string // 容器应用换过的上游新标签（见 Record.Tags）
+	BindingRecord *Record           `json:"-"` // 双向绑定生效后的记录，供网关按精确版本生成撤销步骤
 }
 
 // Record 是写在主机上的 app.json。
@@ -937,7 +961,8 @@ type Record struct {
 	// 目录还没收录的、同一大版本里的新版本。目录收录了同样新或更新的版本以后就不再需要，下次更新或改设置时去掉。
 	Tags map[string]string `json:"tags,omitempty"`
 	// MovedTo 非空表示这个实例已经迁到了另一台主机（面板里那台主机的名字）：这里的容器停着、数据原样留着，等人确认后清理。
-	MovedTo string `json:"movedTo,omitempty"`
+	MovedTo string         `json:"movedTo,omitempty"`
+	Binding *HermesBinding `json:"binding,omitempty"`
 	// memoryPeers 仅由同一轮主机查询生成。不能从 app.json 传入，也不写进备份。
 	memoryPeers    []memoryPeer
 	searchRevision string
@@ -993,6 +1018,7 @@ func (a *App) PlanInstall(instance string, values, secrets map[string]string, ve
 		b.WriteString(linkGuard(compose))
 		b.WriteString(a.nonlocalBind(values))
 		b.WriteString("umask 077 && mkdir -p " + dir + " && cd " + dir + " && ")
+		b.WriteString("{ " + bindingInstallGuard(instance) + "} && ")
 		if a.Name == "prowlarr" {
 			b.WriteString(searchLock + "{ " + guard + "true; } && " + `{ [ ! -e app.json ] || { echo 'hostower: Prowlarr 实例已存在，请刷新后重试'; exit 3; }; } && `)
 		}
@@ -1110,11 +1136,15 @@ func (a *App) PlanConfigure(rec Record, params, secrets map[string]string) (*Ins
 // removeOld 不为空时，新容器起来之后按新的 compose 删掉不再用的旧镜像（见 OldImages）。
 // tags 是这个实例要用的上游新标签（已经按目录筛过，见 keepTags），记进 app.json。
 func (a *App) planCompose(rec Record, values, secrets map[string]string, pull bool, tags map[string]string, removeOld []ImageInUse) (*Install, error) {
+	return a.planManaged(rec, values, secrets, pull, tags, removeOld, rec.Binding)
+}
+
+func (a *App) planManaged(rec Record, values, secrets map[string]string, pull bool, tags map[string]string, removeOld []ImageInUse, binding *HermesBinding) (*Install, error) {
 	if !InstanceRe.MatchString(rec.Instance) {
 		return nil, errors.New("实例名不合法")
 	}
 	in := &Install{Instance: rec.Instance, Version: a.Version, Secrets: map[string]string{}}
-	nrec := Record{App: a.Name, Type: a.Type, Instance: rec.Instance, Version: a.Version, Params: values, Tags: tags}
+	nrec := Record{App: a.Name, Type: a.Type, Instance: rec.Instance, Version: a.Version, Params: values, Tags: tags, Binding: binding}
 	in.Tags = tags
 	var keep []string // 不换的密钥：沿用 .env 里原来的那一行
 	for _, p := range a.Params {
@@ -1138,11 +1168,14 @@ func (a *App) planCompose(rec Record, values, secrets map[string]string, pull bo
 		}
 		nrec.Envs = append(nrec.Envs, p.Env)
 	}
-	compose, err := a.renderTags(values, rec.Instance, tags)
+	compose, err := a.renderManaged(values, rec.Instance, tags, binding)
 	if err != nil {
 		return nil, err
 	}
 	in.Compose = compose
+	if rec.Binding != nil || binding != nil {
+		return a.planBoundCompose(in, rec, nrec, keep, pull, removeOld)
+	}
 	if a.Name == SearchAdapter {
 		return planSearchAdapter(in, rec, nrec, pull, removeOld)
 	}
@@ -1157,6 +1190,9 @@ func (a *App) planCompose(rec Record, values, secrets map[string]string, pull bo
 	b.WriteString(linkGuard(compose))
 	b.WriteString(a.nonlocalBind(values))
 	b.WriteString("umask 077 && cd " + dir + " && ")
+	if bindingApp(rec.App) {
+		b.WriteString(bindingLock + bindingUnchanged(rec))
+	}
 	if len(in.Secrets) > 0 {
 		b.WriteString(writeEnv(keep))
 	}
@@ -1238,6 +1274,7 @@ func npmInstall(a *App, inst, version string, rec Record) string {
 	var b strings.Builder
 	w := func(s string) { b.WriteString(s) }
 	w(`umask 022; d="$HOME/.hostower"; nv=` + NodeVersion + `; nb=; `)
+	w(bindingInstallGuard(inst))
 	// 系统里的 Node.js 够新就用它；不够就用（必要时下载）固定版本的官方发布包。
 	w(`if ! { ` + a.Npm.runtimeCheck() + `; }; then `)
 	w(`case "$(uname -m)" in `)
@@ -1277,6 +1314,7 @@ func scriptInstall(a *App, inst string, rec Record) string {
 	var b strings.Builder
 	w := func(s string) { b.WriteString(s) }
 	w(`umask 022; d="$HOME/.hostower"; a="$d/apps/` + inst + `"; `)
+	w(bindingInstallGuard(inst))
 	w(`for c in bash curl git tar sha256sum; do command -v "$c" >/dev/null 2>&1 || { echo "hostower: 需要 $c 才能安装"; exit 3; }; done; `)
 	// 程序目录已经在、而 Hostower 从没在这台主机上装过它（实例目录不存在）：那是别人装的，不动。
 	// 装到一半失败时实例目录已经建好，所以重试不会被挡住。
@@ -1310,6 +1348,7 @@ func binaryInstall(a *App, inst string, rec Record) string {
 	var b strings.Builder
 	w := func(s string) { b.WriteString(s) }
 	w(`umask 022; d="$HOME/.hostower"; a="$d/apps/` + inst + `"; b="$HOME/.local/bin/` + bn.Bins[0] + `"; `)
+	w(bindingInstallGuard(inst))
 	w(`for c in curl sha512sum; do command -v "$c" >/dev/null 2>&1 || { echo "hostower: 需要 $c 才能安装"; exit 3; }; done; `)
 	w(`if [ -e "$b" ] && [ ! -d "$a" ]; then echo 'hostower: 这台主机上已经有一份不是 Hostower 装的 ` + a.Title + `（~/.local/bin/` + bn.Bins[0] + `），没有动它'; exit 3; fi; `)
 	w(`case "$(uname -m)" in x86_64|amd64) m=linux-amd64;; aarch64|arm64) m=linux-arm64;; *) echo 'hostower: 不支持这种 CPU 架构'; exit 3;; esac; `)
@@ -1383,10 +1422,20 @@ func PlanAction(rec Record, pkg, action string) (string, error) {
 	if rec.memoryConflict && (action == ActUninstall || action == ActPurge) {
 		return "", errors.New("多个 Hindsight 关联了此 Hermes，请先在记忆中解除冲突")
 	}
+	if rec.Binding != nil && (action == ActUninstall || action == ActPurge) {
+		return "", errBindingInUse
+	}
 	dir := instanceDir(rec.Instance)
 	p := " -p " + rec.Instance
 	switch rec.Type {
 	case TypeCompose:
+		if rec.Binding != nil && (action == ActStart || action == ActRestart) {
+			return startBinding(rec, action)
+		}
+		enter := "cd " + dir
+		if bindingApp(rec.App) && (action == ActUninstall || action == ActPurge) {
+			enter += " && " + bindingLock + bindingUnchanged(rec) + "true"
+		}
 		switch action {
 		case ActStart, ActRestart:
 			guard, err := prowlarrGuard(rec)
@@ -1402,7 +1451,7 @@ func PlanAction(rec Record, pkg, action string) (string, error) {
 		case ActStop:
 			return "cd " + dir + " && docker compose" + p + " " + action, nil
 		case ActUninstall:
-			return "cd " + dir + memoryBeforeDown(rec) + " && docker compose" + p + " down" + alephNetworks(rec, true) + " && mv -f app.json removed.json", nil
+			return enter + memoryBeforeDown(rec) + " && docker compose" + p + " down" + alephNetworks(rec, true) + " && mv -f app.json removed.json", nil
 		case ActPurge:
 			// 容器写出来的数据常常属于 root：当前账号删不掉时先试 sudo；sudo 也用不了时
 			// （没配 sudo，或者塔台的服务设置了 NoNewPrivileges），借一个临时容器把目录里的东西删掉。
@@ -1413,7 +1462,7 @@ func PlanAction(rec Record, pkg, action string) (string, error) {
 			inUse := `for v in $(docker volume ls -q --filter label=` + composeProject + "=" + rec.Instance + `); do ` +
 				`u="$(docker ps -a --filter volume="$v" --format '{{.Label "` + composeProject + `"}} {{.Names}}' | awk '$1 != "` + rec.Instance + `" { printf "%s%s", s, $NF; s = "、" }')"; ` +
 				`[ -z "$u" ] || { echo "hostower: 别的容器还在用它的数据卷 ${v}，删不掉：${u}。没有继续，什么都没改。先卸载它们，或者在它们的“修改设置”里清空要连接的实例名，再来删"; exit 3; }; done; `
-			return inUse + "cd " + dir + memoryBeforeDown(rec) + " && docker compose" + p + " down -v" + alephNetworks(rec, true) + " && cd && { rm -rf " + dir + " 2>/dev/null || sudo -n rm -rf " + dir + " 2>/dev/null || " +
+			return inUse + enter + memoryBeforeDown(rec) + " && docker compose" + p + " down -v" + alephNetworks(rec, true) + " && cd && { rm -rf " + dir + " 2>/dev/null || sudo -n rm -rf " + dir + " 2>/dev/null || " +
 				"{ docker run --rm -v " + abs + " " + purgeHelperImage + " sh -c 'rm -rf /d/* /d/.[!.]* /d/..?*' && rm -rf " + dir + "; }; }", nil
 		}
 	case TypeNpm:
@@ -1504,7 +1553,7 @@ func ParseListDigests(out string) ([]Installed, map[string]string) {
 			continue
 		}
 		r.Config = nil
-		if r.App == "prowlarr" || r.App == SearchAdapter {
+		if r.App == "prowlarr" || r.App == SearchAdapter || bindingApp(r.App) {
 			r.searchRevision = searchRevision(line)
 		}
 		list = append(list, Installed{Record: r, Containers: []Container{}})

@@ -578,6 +578,8 @@ export const api = {
   /** “记忆”：长期记忆服务里有谁、记了多少、接着哪些 Hermes；hermes 为真时另外列出能接的（要查每台主机）。 */
   appMemory: (host: string, instance: string, hermes?: boolean) => call<MemoryView>("GET", "/apps/memory" + q({ host, instance, hermes: hermes ? 1 : undefined })),
   appMemorySet: (b: MemoryBody) => call<{ check?: MemoryCheck; request?: Req }>("POST", "/apps/memory", b),
+  assistantBindings: (host: string, instance: string, hosts: string[]) => call<BindingView>("GET", "/apps/assistant-binding" + q({ host, instance, hosts: hosts.join(",") })),
+  setAssistantBinding: (b: BindingBody) => call<{ check?: MemoryCheck; request?: Req }>("POST", "/apps/assistant-binding", b),
   appAgentAPI: (b: { host: string; instance: string; bind: string; port: string; secret: string; preview?: boolean }) => call<AppPlanResult>("POST", "/apps/agentapi", b),
   appSSO: (b: { host: string; instance: string; config: SSOConfig; preview?: boolean }) => call<AppPlanResult>("POST", "/apps/sso", b),
   appAuto: () => call<AppAutoStatus>("GET", "/apps/autoupdate"),
@@ -860,6 +862,7 @@ export interface AIConfig { provider: string; baseUrl?: string; model?: string; 
 export type AppType = "compose" | "npm" | "script" | "binary";
 export const isCliApp = (t: AppType) => t !== "compose";
 export interface AppRecord { app: string; version: string; type: AppType; instance: string; params?: Record<string, string>; tags?: Record<string, string>; bins?: string[]; envs?: string[]; config?: Record<string, string>;
+  binding?: { alephHost: string; aleph: string; hermesHost: string; hermes: string };
   /** 这个实例已经迁到了哪台主机（迁走以后这里的不再启动、不再更新）。 */
   movedTo?: string }
 export interface AppInstalled extends AppRecord { searchOwner?: string; searchPeers?: string[]; containers: { name: string; state: string; status: string; ports: string }[]; update?: string; blocked?: string; rebuilt?: boolean; upstream?: string; newer?: string; known: boolean; /** 长期记忆服务：有“记忆”。 */ memory?: boolean; guide?: AppGuide; panel?: AppPanel; backup?: AppBackupBrief;
@@ -888,6 +891,18 @@ export type MemoryOp = "add" | "readd" | "rotate" | "remove" | "clear" | "repair
 export interface MemoryBody { host: string; instance: string; op: MemoryOp; person?: string; name?: string; link?: { host: string; instance: string }; size?: number; preview?: boolean }
 /** 预览：bind 不为空表示会把监听地址改成它，relink 是会一起重新接上的 Hermes 个数。 */
 export interface MemoryCheck { level: Level; steps: PlanStepView[]; bind?: string; relink?: number }
+export interface BindingPeer {
+  host: string; instance: string; route: "docker" | "tunnel" | "https" | "manual";
+  key?: string; alephURL?: string; hermesURL?: string; reason?: string; bound?: boolean;
+}
+export interface BindingView {
+  peers: BindingPeer[]; offline: string[]; problem?: string;
+  binding?: { id: string; host: string; instance: string };
+}
+export interface BindingBody {
+  host: string; instance: string; peerHost: string; peer: string; op: "bind" | "unbind"; preview: boolean;
+  key?: string; route?: BindingPeer["route"]; alephURL?: string; hermesURL?: string; id?: string;
+}
 /** 所有者给实例设的面板地址（和服务端的 apps.PanelSetting 对应）：直接访问时覆盖端口、路径；完整地址；经由 SSH 隧道。 */
 export interface AppPanel { mode: "direct" | "url" | "ssh"; url?: string; port?: string; path?: string; localPort?: string }
 /** 应用迁移：检查结果里旧主机上一个容器实际挂载的一项，以及它的去向。 */

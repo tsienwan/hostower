@@ -1,7 +1,7 @@
 apiVersion: hostower/v1
 kind: App
 name: hermes-docker
-version: 1.1.1-2
+version: 1.1.1-3
 title: Hermes Agent (Docker)
 category: AI 工具
 icon: bot
@@ -46,8 +46,8 @@ params:
     title: 信任的 Aleph 地址
     type: string
     optional: true
-    pattern: "https://[a-z0-9.:-]+"
-    hint: 填写 Hermes 能访问的 Aleph HTTPS 地址，不含路径。允许持有 Hermes 接口密钥的应用为各助手接入该地址的资源搜索。留空关闭直连配对，保留已有连接。
+    pattern: 'https://([a-z0-9.:-]+|\[[0-9a-f:.]+\](:[0-9]{1,5})?)'
+    hint: 双向绑定时留空，安装后在“已安装”里点“绑定 Aleph”。手动接入时填写 Hermes 能访问的 Aleph HTTPS 地址，不含路径。持有接口密钥的应用可为助手接入该地址的资源搜索。
 compose: |
   services:
     hermes:
@@ -113,5 +113,5 @@ guide:
     - 要接 Telegram 这类消息通道，在主机的终端里运行 `docker exec -it {{ .instance }} hermes setup`。
     - 想让它长期记住你说过的事、换了对话也记得，在应用目录里再装一个 Hindsight，在它的“记忆”里接上。
     - 它在容器里干活，看不到主机上的文件；数据都在数据卷里（容器内的 `/opt/data`）。要给另一个人用，就换一个实例名和端口再装一个，不要让两个实例共用数据。
-    - '{{ if .aleph_url }}在 Aleph 连接此 Hermes 的接口后，打开“资源搜索 → 助手授权”，选择助手和权限即可接入。等待一两分钟后开新会话试搜。{{ end }}'
+    - '{{ if .aleph_url }}在 Aleph 连接此 Hermes 的接口后，打开“资源搜索 → 助手授权”，选择助手和权限即可接入。等待一两分钟后开新会话试搜。{{ else }}要连接 Aleph，在“已安装”中点“绑定 Aleph”，选择主机和实例。批准后，在 Aleph 的“资源搜索 → 助手授权”里单独设置每位助手的权限。{{ end }}'
 notes: 装好后先在“已安装”里配模型（填 API Key，或者用订阅登录），步骤在“上手指南”里；接口地址 {{ .bind }}:{{ .port }}，调用时带安装时选的接口密钥。

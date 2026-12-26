@@ -588,6 +588,9 @@ type MigrateStep struct {
 }
 
 func (m *Migration) check() error {
+	if m.Rec.Binding != nil {
+		return errBindingInUse
+	}
 	if m.Rec.App == SearchAdapter {
 		return errors.New("请在目标主机重新安装独立搜索适配器并按助手重新授权")
 	}

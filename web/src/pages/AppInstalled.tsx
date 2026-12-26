@@ -21,6 +21,7 @@ import { AppSiteDialog } from "./NetSite";
 import { AppMCPDialog } from "./AppMCP";
 import { ProwlarrLinks } from "./AppProwlarr";
 import { AppAlephResources } from "./AppAlephResources";
+import { AssistantBinding } from "./AppAssistantBinding";
 import { AdapterLinks, AdapterSettings } from "./AppSearchAdapter";
 import { resourcePeers, validAdapterURL } from "./AppResourceKeys";
 import { AppMemoryDialog } from "./AppMemory";
@@ -76,6 +77,7 @@ export function Installed({ byName, catalogReady }: { byName: Map<string, AppIte
   const [mcping, setMcping] = useState<string | null>(null);
   const [searchSource, setSearchSource] = useState<string | null>(null);
   const [resourceBot, setResourceBot] = useState<string | null>(null);
+  const [pairing, setPairing] = useState<string | null>(null);
   const [sp, setSp] = useSearchParams();
   const names = hosts.map((h) => h.name).join(",");
 
@@ -226,6 +228,11 @@ export function Installed({ byName, catalogReady }: { byName: Map<string, AppIte
                             <div style={{ minWidth: 0 }}>
                               <div style={{ fontWeight: 560 }}>{ts(app?.title) || r.app}</div>
                               <div className="muted mono" style={{ fontSize: 12 }}>{r.instance}</div>
+                              {owner && r.known && !r.movedTo && (r.app === "aleph" || r.app === "hermes-docker") &&
+                                <button type="button" className="binding-entry" disabled={!fresh} onClick={() => setPairing(r.key)}>
+                                  <Link2 />{r.binding ? t("已绑定") + " · " + (r.app === "aleph" ? "Hermes" : "Aleph")
+                                    : r.app === "aleph" ? t("绑定 Hermes") : t("绑定 Aleph")}
+                                </button>}
                               {r.backup && r.app !== "aleph-search" && <BackupBrief b={r.backup} onOpen={() => setBacking(r.key)} />}
                             </div>
                           </div>
@@ -314,6 +321,11 @@ export function Installed({ byName, catalogReady }: { byName: Map<string, AppIte
           )}
       </div>
       {data && <BackupCopies data={data} byName={byName} />}
+      {(() => {
+        const r = rows.find((x) => x.key === pairing && x.known && !x.movedTo);
+        return owner && r && (r.app === "aleph" || r.app === "hermes-docker")
+          ? <AssistantBinding key={r.app + "/" + r.key} host={r.host} instance={r.instance} aleph={r.app === "aleph"} onClose={() => setPairing(null)} /> : null;
+      })()}
       {configuring && <AppConfigureDialog host={configuring.host} instance={configuring.instance} ai={configuring.ai} title={configuring.title} onClose={() => setConfiguring(null)} />}
       {sso && <SSODialog host={sso.host} instance={sso.instance} onClose={() => setSSO(null)} />}
       {paneled && <AppPanelDialog row={paneled} title={ts(byName.get(paneled.app)?.title) || paneled.app} onClose={() => setPaneling(null)} onSaved={load} />}
@@ -602,14 +614,26 @@ export function AppConfigureDialog({ host, instance, ai: aiMode, title, onClose 
             : <div className="form-grid">
             {plain.map((p) => (
               <div key={p.name} className="field"><label htmlFor={"cfg-" + p.name}>{ts(p.title)}</label>
-                <ParamInput p={p} id={"cfg-" + p.name} host={host} instance={instance} inner={app.private} value={values[p.name] ?? ""} onChange={(v) => setValues({ ...values, [p.name]: v })} />
-                {p.hint && <span className="hint">{ts(p.hint)}</span>}
+                {p.name === "aleph_url" && rec.binding ? <>
+                  <input className="input mono" id={"cfg-" + p.name} readOnly value={rec.binding.alephHost + " / " + rec.binding.aleph} />
+                  <span className="hint">{t("地址由双向绑定管理。要改用手填地址，请先解除绑定。")}</span>
+                </> : <>
+                  <ParamInput p={p} id={"cfg-" + p.name} host={host} instance={instance} inner={app.private} value={values[p.name] ?? ""} onChange={(v) => setValues({ ...values, [p.name]: v })} />
+                  {p.hint && <span className="hint">{ts(p.hint)}</span>}
+                </>}
               </div>
             ))}
-            {secretParams.map((p) => (
-              <SecretField key={p.name} p={p} id={"cfg-s-" + p.name} instance={instance} value={secrets[p.name] ?? ""} onChange={(v) => setSecrets({ ...secrets, [p.name]: v })}
-                known={known} onKnown={setKnown} empty={rec.envs?.includes(p.env ?? "") ? t("保持不变") : p.optional ? t("不设") : undefined} />
-            ))}
+            {secretParams.map((p) => {
+              const id = "cfg-s-" + p.name;
+              if (rec.binding && ((rec.app === "hermes-docker" && p.name === "api_key") || (rec.app === "aleph" && p.name === "key"))) {
+                return <div key={p.name} className="field"><label htmlFor={id}>{ts(p.title)}</label>
+                  <input id={id} className="input" readOnly value={t("保持不变")} />
+                  <span className="hint">{t("双向绑定期间不能更换此密钥。")}</span>
+                </div>;
+              }
+              return <SecretField key={p.name} p={p} id={id} instance={instance} value={secrets[p.name] ?? ""} onChange={(v) => setSecrets({ ...secrets, [p.name]: v })}
+                known={known} onKnown={setKnown} empty={rec.envs?.includes(p.env ?? "") ? t("保持不变") : p.optional ? t("不设") : undefined} />;
+            })}
           </div>}
           <div className="section-title">{t("判级预览")}</div>
           {!preview && !perr ? <div className="muted" style={{ fontSize: 12.5 }}>{t("点“预览”，看每台主机上实际要执行的命令和风险等级。预览没有任何副作用。")}</div> : <PreviewPanel preview={pv} error={perr} />}

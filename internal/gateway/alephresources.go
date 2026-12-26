@@ -90,6 +90,11 @@ func adapterMark(t appTarget) string { return "|aleph-search:" + t.Host + "/" + 
 // 只占用本次操作涉及的实例，避免检查完待审批列表到实际提交之间另一侧也提交。
 // 接入时第一个目标为 Hermes。不同 Hermes 共用同一来源时，允许各自独立等待审批。
 func (s *Server) reserveResources(w http.ResponseWriter, targets []appTarget, pairing bool) func() {
+	return s.reserveConnections(w, targets, pairing, pairing)
+}
+
+// 绑定将重建两端，不可跳过第二个目标正在执行的资源授权。
+func (s *Server) reserveConnections(w http.ResponseWriter, targets []appTarget, pairing, shareSource bool) func() {
 	if len(targets) == 0 {
 		return func() {}
 	}
@@ -118,11 +123,11 @@ func (s *Server) reserveResources(w http.ResponseWriter, targets []appTarget, pa
 			continue
 		}
 		link := strings.HasPrefix(q.Snippet, alephResourcesSource)
-		if !pairing && !link {
+		if !pairing && !link && !strings.HasPrefix(q.Snippet, bindingSource) {
 			continue
 		}
 		for t := range held {
-			if pairing && link && t != targets[0] {
+			if shareSource && link && t != targets[0] {
 				continue
 			}
 			if touchesApp(q, t.Host, t.Instance) || link && strings.Contains(q.Snippet, adapterMark(t)) {

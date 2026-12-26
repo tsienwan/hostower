@@ -409,6 +409,17 @@ type AppRestore struct {
 
 // Steps 把恢复渲染成按顺序执行的步骤（都在同一台主机上）。
 func (r *AppRestore) Steps() ([]MigrateStep, error) {
+	// 不把备份中已撤销或属于另一组实例的授权带回来。
+	var prior *HermesBinding
+	if r.Backup.Record != nil {
+		prior = r.Backup.Record.Binding
+	}
+	if current := r.Rec.Binding; current != nil || prior != nil {
+		if r.OldCompose != "" || current == nil || prior == nil || *current != *prior ||
+			r.Rec.App != r.Backup.Record.App || r.Rec.Instance != r.Backup.Record.Instance {
+			return nil, errBindingRestore
+		}
+	}
 	if r.Rec.App == SearchAdapter {
 		return nil, errors.New("独立搜索适配器不保存业务数据，请重新安装并授权")
 	}
@@ -471,7 +482,7 @@ func (r *AppRestore) Steps() ([]MigrateStep, error) {
 					return "", errors.New("compose 文件里有一行和面板用的分隔标记相同")
 				}
 			}
-			if rec.App == "prowlarr" {
+			if rec.App == "prowlarr" || bindingApp(rec.App) {
 				// 避免磁盘满等写入失败把 app.json 截空，让回滚仍有完整的版本可比对。
 				return "umask 077 && printf '%s\\n' " + snippet.Quote(recordJSON(rec)) + " > app.json.pending && cat > compose.yaml.pending <<'" + heredocTag + "' && mv -f app.json.pending app.json && mv -f compose.yaml.pending compose.yaml\n" + text + heredocTag, nil
 			}
@@ -491,12 +502,15 @@ func (r *AppRestore) Steps() ([]MigrateStep, error) {
 		MigrateStep{Title: "换回备份里的数据", Command: unpack(r.Backup.Name), Undo: unpack(before), Timeout: BackupTimeout},
 		// 起不来时先停下，再把数据换回去。
 		MigrateStep{Title: "启动应用", Command: "cd " + dir + " && " + compose + " up -d --wait --remove-orphans" + memoryRejoin(r.Rec) + alephRejoin(r.Rec), Undo: "cd " + dir + " && " + compose + " stop", Timeout: backupStartTimeout})
-	if r.Rec.App == "prowlarr" {
+	if r.Rec.App == "prowlarr" || bindingApp(r.Rec.App) {
 		// 执行失败的当前步骤也会回滚。每次都核对预期版本，不能用旧审批覆盖之后的解绑。
 		current := r.Rec
 		guard := func(rec Record, cmd string, alternatives ...Record) string {
 			if cmd == "" {
 				return ""
+			}
+			if bindingApp(rec.App) {
+				return "cd " + dir + " && " + bindingLock + revisionUnchanged("Aleph / Hermes", rec, alternatives...) + cmd
 			}
 			return "cd " + dir + " && " + searchLock + searchUnchanged(rec, alternatives...) + "{ " + peersGuard + "true; } && " + cmd
 		}
