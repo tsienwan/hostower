@@ -236,9 +236,19 @@ visudo -c
 
 ### How do I give one Hermes assistant access to Aleph resources?
 
-**Direct pairing.** Edit the settings of the target Hermes container and enter a **Trusted Aleph address**, such as `https://aleph.example.com`. Hermes must be able to reach that HTTPS address even if both apps run on the same host. Once you approve the settings, clients with this instance’s primary API key can manage access to that address for its assistants. Manual configurations are preserved.
+**Link both instances in Hostower.** Use Aleph v0.18.0 and Hermes container template `1.1.1-3`. Once both containers are running, sign in as the Hostower owner. Use separate instances for different users.
 
-Connect Aleph v0.17.0 or later to the Hermes API, then select an assistant and permissions under **Download search → Assistant access**. Wait a minute or two and try a search in a new conversation. Clearing the address disables direct pairing but keeps existing connections. Revoke access in Aleph. Use separate instances for different users.
+1. Open **Apps → Installed**. Choose **Link Hermes** under Aleph or **Link Aleph** under Hermes. Search by host name, alias or container name. Containers on the same host appear first. Check the host and instance names on both sides.
+2. Check the connection method and Hermes API key. If no key is selected or the key has changed, select the app secret for this instance. Expand the steps to review the plan. Wait for any replies to finish, then choose **Submit for approval**. Approval recreates both containers.
+3. In Aleph, open **Download search → Assistant access** and grant each assistant its own permissions. Wait a minute or two and try a search in a new chat. To unlink the instances, first revoke the relevant assistant grants in Aleph. Open the link from either side, choose **Unbind** and submit for approval.
+
+**Which address should I use?**
+
+- **Same host.** The containers use a private Docker network for this pair. On a new installation, leave **Trusted Aleph address** blank. No domain is required.
+- **Different hosts.** Hostower first looks for a usable tunnel between the hosts. If none is available, set Aleph’s public HTTPS URL. Hostower looks for a single HTTPS reverse proxy on the Hermes host that points to this instance’s API port.
+- **Manual entry.** Enter only the Hermes API’s HTTPS base URL, with no path, query or trailing slash. Aleph must already have a connection to this Hermes instance. Both the URL and API key must match that saved connection exactly.
+
+**Keep using direct pairing on older versions.** Existing manual settings are preserved. If Hermes already trusts another address, check Aleph’s public URL first. To keep using direct pairing, edit the Hermes container settings and select or enter a **Trusted Aleph address** that Hermes can reach, such as `https://aleph.example.com`. Once approved, clients holding the instance’s primary API key can manage assistant grants for that address. Connect Aleph to the Hermes API and grant access per assistant. Clearing the address only disables direct pairing. Revoke access in Aleph.
 
 If setup or key rotation is interrupted, retry from the same Aleph instance. Hermes keeps the previous settings until Aleph confirms or cancels the change. Recovery preserves unrelated settings and stops if you edit the managed MCP entry or key variable. Reconnect older profiles that share the default assistant’s variable in Hostower first. A damaged grant record can block other assistants on the same instance until repaired.
 

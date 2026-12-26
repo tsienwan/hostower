@@ -10,7 +10,7 @@
 
 名字是 host + tower：灯塔照得见海面上的每一条船，并为它们指引方向。
 
-当前版本：**v0.47.0**（变更记录见 [CHANGELOG.md](CHANGELOG.md)）。在通过外部安全评审之前，建议只在内网或放在会验证身份的反向代理之后使用。
+当前版本：**v0.48.0**（变更记录见 [CHANGELOG.md](CHANGELOG.md)）。在通过外部安全评审之前，建议只在内网或放在会验证身份的反向代理之后使用。
 
 Hostower 供一个人使用：只有一个账号（所有者），没有多成员和权限划分。不要和别人共用这个账号——登录进来的人能操作所有主机。
 
@@ -47,7 +47,7 @@ Hostower 供一个人使用：只有一个账号（所有者），没有多成�
 | 网络 | 防火墙（ufw / firewalld，不把自己锁在外面）；Caddy 或 Nginx 站点（反向代理、静态目录、跳转，自动 HTTPS），安装、卸载和使用指南；证书续期；Fail2ban；Tailscale 和 WireGuard 的安装、组网和卸载，一键连接两台主机，测 IPv4、IPv6 哪条线路更好，连好后把主机改为经隧道连接 |
 | AI 助手 | 像聊天一样把事情交给主机上的 Claude Code、Codex CLI、Antigravity CLI、OpenClaw、Hermes Agent，看到回复接着说；可以选模型和思考强度，回复里的图片和文档直接在会话里看，点开能看它的思考过程和用过的工具；同一件事可以交给好几个，并排看回复，再让其中一个汇总；协作图实时显示下发的操作、正在思考的助手和经由网关的模型调用；还能在一个 Hermes 里建几个智能体，名字、性格和分工由你定，单独聊或由主 Agent 派活 |
 | 长期记忆 | 在 Hindsight 中为每个人建立独立身份。同一个人的多个 Hermes 共享记忆和密钥，每个实例可单独设置每轮带入的记忆量。可在面板换钥。跨主机连接使用 WireGuard 或 Tailscale。 |
-| 离线下载 | 把 qBittorrent 5.3.2 接到同一台主机上的 Lumibox 0.7.0，只共享下载目录，Lumibox 的数据库和密钥仍然隔离。可以在 Aleph 0.17.0 通过 Prowlarr 搜索，把选中的资源交给 Lumibox 下载。 |
+| 离线下载 | 把 qBittorrent 5.3.2 接到同一台主机上的 Lumibox 0.7.0，只共享下载目录，Lumibox 的数据库和密钥仍然隔离。可以在 Aleph 0.18.0 通过 Prowlarr 搜索，把选中的资源交给 Lumibox 下载。 |
 | 共享 Prowlarr | 一份 Prowlarr 最多关联 16 个 Aleph 实例，可按主机名、别名或容器名查找。同机时各 Aleph 保留自己的网络。跨主机使用共同隧道，或让 Prowlarr 只监听回环地址并通过 HTTPS 反向代理提供服务。 |
 | 助手找资源 | 给容器版 Hermes 的默认助手或指定智能体单独接入兼容的 Aleph。按授权选择仅搜索、确认后保存或自动保存。只需 Prowlarr 搜索时也可接入独立只读适配器。 |
 | MCP 入口 | Claude Code、Codex、OpenClaw、Hermes Agent 这类 AI 助手用所有者签发的令牌通过 MCP 连进来：列主机、看指标、预估等级、提交命令、查结果；请求照常判级，L1、L2 由人在网页上批准，AI 不能批准 |
@@ -83,7 +83,11 @@ Hostower 供一个人使用：只有一个账号（所有者），没有多成�
 
 在每个 Aleph 中分别保存并测试 Prowlarr 的地址和 API 密钥。共用一份 Prowlarr 的实例也共用站点、密钥和搜索历史。需要隔离时请分别部署。
 
-在容器版 Hermes 中填写**信任的 Aleph 地址**，批准后，用 Aleph v0.17.0 或更高版本直连这个 Hermes。打开**资源搜索 → 助手授权**，选好助手和权限即可接入，无需再次打开 Hostower。
+先更新到 Aleph v0.18.0 和 Hermes 容器模板 `1.1.1-3`。在 **应用 → 已安装** 中，从 Aleph 点 **绑定 Hermes**，也可以从 Hermes 点 **绑定 Aleph**。按主机选择对方实例，核对接口密钥引用后批准请求。Hostower 会重建两个容器，并检查双方能否互相访问。同机安装时，**信任的 Aleph 地址** 可以留空。
+
+绑定后，在 Aleph 的 **资源搜索 → 助手授权** 里为每位助手单独选择权限。解绑前请先撤销这些授权。已有的手动 HTTPS 配置会保留。
+
+![选择同机或其他主机上的 Hermes 实例](docs/images/screenshots/zh-CN/assistant-binding.png)
 
 **从 Hostower 配对**
 
@@ -97,7 +101,7 @@ Hostower 供一个人使用：只有一个账号（所有者），没有多成�
 
 ## Hermes 如何搜索和保存资源
 
-每位助手选择一条路径。同机通过独立容器网络接入，跨主机通过 HTTPS 接入。只想搜索时，在 Prowlarr 所在主机安装独立搜索适配器。需要下载时，请接入完整 Aleph 并授权保存。
+每位助手选择一条路径。同机使用独立 Docker 网络。跨主机双向绑定优先使用两端共用的 WireGuard 或 Tailscale 隧道，也可使用 HTTPS。只想搜索时，在 Prowlarr 所在主机安装独立搜索适配器。需要下载时，请接入完整 Aleph 并授权保存。
 
 ```mermaid
 flowchart TB
@@ -105,6 +109,8 @@ flowchart TB
     M -.-> H("多台主机 · 多个 Hermes")
     U("用户") --> H
     U --> A("完整 Aleph")
+    M -.-> A
+    A -->|"聊天接口"| H
     H -->|"仅搜索 · MCP"| R
     H -->|"受限 MCP"| A
     R -->|"搜索"| P("Prowlarr")
@@ -128,10 +134,10 @@ flowchart TB
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh)
 ```
 
-要安装指定版本，在后面加上版本标签（比如 `v0.47.0`）：
+要安装指定版本，在后面加上版本标签（比如 `v0.48.0`）：
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.47.0
+bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.48.0
 ```
 
 要安装宿主机版（还会管理所在的这台机器，以特权容器运行），加上 `--host`：
@@ -162,10 +168,10 @@ bash install.sh
 
 | 镜像 | 用途 |
 | --- | --- |
-| `ghcr.io/tsienwan/hostower:0.47.0` | 默认镜像：非 root、根文件系统只读、没有 shell，通过 SSH 管理主机（要管所在的这台机器，就把它当作普通 SSH 主机加进来）。推荐。 |
-| `ghcr.io/tsienwan/hostower:0.47.0-host` | 宿主机版：还会把所在的机器作为内置的 `local` 主机来管理。以特权容器运行，在这台机器上执行的命令是 root 身份。 |
+| `ghcr.io/tsienwan/hostower:0.48.0` | 默认镜像：非 root、根文件系统只读、没有 shell，通过 SSH 管理主机（要管所在的这台机器，就把它当作普通 SSH 主机加进来）。推荐。 |
+| `ghcr.io/tsienwan/hostower:0.48.0-host` | 宿主机版：还会把所在的机器作为内置的 `local` 主机来管理。以特权容器运行，在这台机器上执行的命令是 root 身份。 |
 
-`0` 和 `latest`（宿主机版是 `0-host` 和 `latest-host`）始终指向最新版本；生产环境请固定具体版本，比如 `0.47.0`。
+`0` 和 `latest`（宿主机版是 `0-host` 和 `latest-host`）始终指向最新版本；生产环境请固定具体版本，比如 `0.48.0`。
 
 ### 1. 启动
 

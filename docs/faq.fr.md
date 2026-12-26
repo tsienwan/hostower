@@ -236,9 +236,19 @@ visudo -c
 
 ### Comment autoriser un assistant Hermes à chercher des ressources dans Aleph ?
 
-**Jumelage direct.** Dans les paramètres du conteneur Hermes, indiquez une adresse Aleph de confiance, par exemple `https://aleph.example.com`. Hermes doit pouvoir joindre cette adresse HTTPS même sur le même hôte. Une fois la modification approuvée, les clients disposant de la clé API principale de cette instance peuvent gérer l’accès de chaque assistant à cette adresse. Les réglages manuels existants sont conservés.
+**Liaison bidirectionnelle dans Hostower.** Utilisez Aleph v0.18.0 et le modèle de conteneur Hermes `1.1.1-3`. Lorsque les deux conteneurs sont en cours d’exécution, connectez-vous en tant que propriétaire de Hostower. Prévoyez des instances distinctes pour chaque personne.
 
-Connectez Aleph v0.17.0 ou ultérieur à l’API Hermes, puis sélectionnez l’assistant et ses droits dans **Recherche de téléchargements → Accès des assistants**. Attendez une à deux minutes avant de tester la recherche dans une nouvelle conversation. Effacer l’adresse désactive uniquement le jumelage direct. Révoquez les droits dans Aleph. Utilisez une instance distincte par personne.
+1. Ouvrez **Applications → Installées**. Choisissez **Lier Hermes** sous Aleph ou **Lier Aleph** sous Hermes. Recherchez un hôte, un alias ou un nom de conteneur. Les conteneurs du même hôte apparaissent en premier. Vérifiez le nom de l’hôte et de l’instance de chaque côté.
+2. Vérifiez le mode de connexion et la clé API Hermes. Si aucune clé n’est sélectionnée ou si elle a changé, choisissez le secret d’application de cette instance. Dépliez les étapes pour vérifier le plan. Attendez la fin des réponses en cours, puis cliquez sur **Soumettre pour approbation**. Une fois la demande approuvée, les deux conteneurs seront recréés.
+3. Dans Aleph, ouvrez **Recherche de téléchargements → Accès des assistants** et attribuez les droits à chaque assistant. Attendez une à deux minutes avant de lancer une recherche dans une nouvelle conversation. Pour dissocier les instances, révoquez d’abord les autorisations concernées dans Aleph. Ouvrez la liaison depuis l’une des deux instances, cliquez sur **Dissocier** et soumettez la demande pour approbation.
+
+**Quelle adresse utiliser ?**
+
+- **Même hôte.** Les deux conteneurs utilisent un réseau Docker privé dédié. Lors d’une nouvelle installation, laissez l’adresse Aleph de confiance vide. Aucun nom de domaine n’est nécessaire.
+- **Hôtes différents.** Hostower recherche d’abord un tunnel utilisable entre les hôtes. À défaut, configurez l’URL HTTPS publique d’Aleph. Hostower cherche sur l’hôte de Hermes un unique proxy inverse HTTPS pointant vers le port de l’API de cette instance.
+- **Saisie manuelle.** Indiquez uniquement l’URL HTTPS de base de l’API Hermes, sans chemin, paramètres ni barre oblique finale. Aleph doit déjà disposer d’une connexion à cette instance Hermes. L’URL et la clé API doivent correspondre exactement à celles enregistrées pour cette connexion.
+
+**Conserver le jumelage direct des anciennes versions.** Les réglages manuels existants sont conservés. Si Hermes fait déjà confiance à une autre adresse, vérifiez d’abord l’URL publique d’Aleph. Pour continuer à utiliser le jumelage direct, sélectionnez ou saisissez dans les paramètres du conteneur Hermes une adresse Aleph de confiance accessible depuis Hermes, par exemple `https://aleph.example.com`. Après approbation, les clients disposant de la clé API principale de cette instance peuvent gérer les droits des assistants pour cette adresse. Connectez Aleph à l’API Hermes, puis accordez les droits à chaque assistant. Effacer l’adresse désactive uniquement le jumelage direct. Révoquez les droits dans Aleph.
 
 En cas de coupure pendant la configuration ou le changement de clé, réessayez depuis la même instance Aleph. Hermes conserve les réglages précédents jusqu’à la confirmation ou l’annulation par Aleph. La récupération préserve les autres réglages et s’arrête si vous modifiez l’entrée MCP gérée ou la variable de clé. Si un ancien profil partage la variable de l’assistant par défaut, reconnectez-le d’abord dans Hostower. Un enregistrement d’autorisation endommagé peut bloquer les autres assistants de cette instance jusqu’à sa réparation.
 

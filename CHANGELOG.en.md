@@ -4,6 +4,14 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.48.0 — 2026-12-26
+
+### Link Aleph and Hermes from either instance
+
+- Update to Aleph v0.18.0 and Hermes Docker template 1.1.1-3. In **Apps → Installed**, select **Link Hermes** or **Link Aleph**. Find the other instance by host name, alias or container name, check the key reference and approve one plan to set up chat and the return connection for resource access. Wait for active replies to finish before approval because Hostower recreates both containers.
+- Containers on the same host use a dedicated Docker network without a domain name. Across hosts, Hostower looks for a shared WireGuard or Tailscale tunnel and can also use an HTTPS reverse proxy. A manually entered Hermes address and key must match the connection saved in Aleph.
+- Links identify each instance by host and name and survive updates and container recreation. Grant search and save permissions separately for each assistant in Aleph. Before changing instances, revoke those grants in Aleph and unlink from either side. Existing manual HTTPS settings remain available.
+
 ## v0.47.0 — 2026-12-26
 
 ### Connect Hermes assistants from Aleph

@@ -236,9 +236,19 @@ visudo -c
 
 ### Wie kann ein einzelner Hermes-Assistent in Aleph nach Ressourcen suchen?
 
-**Direkte Kopplung.** Trage in den Einstellungen des Hermes-Containers eine vertrauenswürdige Aleph-Adresse wie `https://aleph.example.com` ein. Hermes muss diese HTTPS-Adresse auch auf demselben Host erreichen können. Nach der Freigabe können Clients mit dem primären API-Schlüssel der Instanz die Zugriffsrechte ihrer Assistenten für diese Adresse verwalten. Manuelle Einstellungen bleiben erhalten.
+**Beide Instanzen in Hostower verbinden.** Du brauchst Aleph v0.18.0 und die Hermes-Containervorlage `1.1.1-3`. Melde dich als Hostower-Eigentümer an, sobald beide Container laufen. Verwende für jede Person separate Instanzen.
 
-Verbinde Aleph ab v0.17.0 mit der Hermes-API und wähle unter **Download-Suche → Assistentenzugriff** den Assistenten und die Rechte aus. Warte ein bis zwei Minuten und teste die Suche in einem neuen Chat. Das Leeren des Feldes deaktiviert nur die direkte Kopplung. Entziehe die Rechte in Aleph. Verwende für jede Person eine eigene Instanz.
+1. Öffne **Apps → Installiert**. Wähle bei Aleph **Hermes verbinden** oder bei Hermes **Aleph verbinden**. Suche nach Hostnamen, Alias oder Containernamen. Container auf demselben Host stehen ganz oben. Prüfe auf beiden Seiten den Host- und Instanznamen.
+2. Prüfe die Verbindungsart und den Hermes-API-Schlüssel. Ist kein Schlüssel vorausgewählt oder hat er sich geändert, wähle das App-Secret dieser Instanz. Klappe die Schritte zur Prüfung auf. Warte, bis alle laufenden Antworten abgeschlossen sind, und klicke auf **Zur Genehmigung einreichen**. Nach der Freigabe werden beide Container neu erstellt.
+3. Öffne in Aleph **Download-Suche → Assistentenzugriff** und erteile jedem Assistenten einzeln die gewünschten Rechte. Warte ein bis zwei Minuten und teste die Suche in einem neuen Chat. Zum Trennen entziehst du zuerst in Aleph die entsprechenden Assistentenrechte. Öffne dann die Verbindung auf einer der beiden Seiten, wähle **Verknüpfung aufheben** und beantrage die Freigabe.
+
+**Welche Adresse soll ich verwenden?**
+
+- **Gleicher Host.** Die beiden Container erhalten ein eigenes privates Docker-Netz. Lass bei einer Neuinstallation die vertrauenswürdige Aleph-Adresse leer. Eine Domain ist nicht erforderlich.
+- **Verschiedene Hosts.** Hostower sucht zuerst nach einem nutzbaren Tunnel zwischen den Hosts. Ist keiner verfügbar, richte die öffentliche HTTPS-Adresse von Aleph ein. Hostower sucht auf dem Hermes-Host nach genau einem HTTPS-Reverse-Proxy, der auf den API-Port dieser Instanz verweist.
+- **Manuelle Eingabe.** Gib nur die HTTPS-Basisadresse der Hermes-API ohne Pfad, Parameter oder abschließenden Schrägstrich ein. In Aleph muss bereits eine Verbindung zu dieser Hermes-Instanz bestehen. Adresse und API-Schlüssel müssen exakt mit der gespeicherten Verbindung übereinstimmen.
+
+**Direkte Kopplung älterer Versionen weiterverwenden.** Manuelle Einstellungen bleiben erhalten. Vertraut Hermes bereits einer anderen Adresse, prüfe zuerst die öffentliche Adresse von Aleph. Für die direkte Kopplung wählst du in den Einstellungen des Hermes-Containers eine für Hermes erreichbare, vertrauenswürdige Aleph-Adresse aus oder trägst sie ein, etwa `https://aleph.example.com`. Nach der Freigabe können Clients mit dem primären API-Schlüssel dieser Instanz die Assistentenrechte für diese Adresse verwalten. Verbinde Aleph mit der Hermes-API und vergib die Rechte für jeden Assistenten einzeln. Das Leeren des Felds deaktiviert nur die direkte Kopplung. Entziehe die Rechte in Aleph.
 
 Bei einem Verbindungsabbruch während der Einrichtung oder des Schlüsselwechsels versuche es in derselben Aleph-Instanz erneut. Hermes behält die bisherigen Einstellungen, bis Aleph die Änderung bestätigt oder zurücknimmt. Die Wiederherstellung erhält andere Einstellungen und stoppt bei manuellen Änderungen am verwalteten MCP-Eintrag oder an der Schlüsselvariablen. Verbinde ältere Profile mit derselben Variablen wie der Standardassistent zuerst über Hostower neu. Ein beschädigter Berechtigungsdatensatz kann andere Assistenten in derselben Instanz blockieren, bis er repariert ist.
 
