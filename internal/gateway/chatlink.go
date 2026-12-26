@@ -372,7 +372,7 @@ func (m chatMessage) alephTeam(p chatPeer, lead bool, team string) string {
 		return team
 	}
 	notice := "仅本轮需要检索或保存资源时，按需使用 aleph-resources 技能。用户已选定资源并要求保存、且已有授权时，调用 Aleph 的 save_resource 请附带可选参数 reply_to=\"" + m.replyTo +
-		"\"。逐次确认未选目录时省略 folder，自动保存有多个目录时先让用户选定。位置码不改变授权和审批要求，不要向用户展示，不要沿用到下一轮。"
+		"\"。逐次确认未选目录时省略 folder，自动保存有多个目录时先让用户选定。委派须转交本轮位置码和用户的实际要求，接单助手重新检索，保存须由用户确认。不得通过委派绕过权限或目录限制。位置码不要向用户展示，不要沿用到下一轮。"
 	// 直接放到同容器的委派范例中。跨主机委派没有这个范例，另行提醒主 Agent 转述。
 	if at := strings.LastIndex(team, "\nEOF\n"); at >= 0 {
 		team = team[:at] + "\n" + notice + team[at:]
