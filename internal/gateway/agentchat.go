@@ -608,9 +608,10 @@ type chatMessage struct {
 	To []string `json:"to"`
 	agentTune
 	// Summary 是让哪个助手（按编号认）汇总上一条里各个助手的回复。
-	Summary string `json:"summary"`
-	Preview bool   `json:"preview"`
-	replyTo string // 仅 linkSend 从本次请求头核对后填写，不写进用户原话和后续会话。
+	Summary       string `json:"summary"`
+	Preview       bool   `json:"preview"`
+	replyTo       string // 仅 linkSend 从本次请求头核对后填写，不写进用户原话和后续会话。
+	resourceTable bool   // 只提示排版，不触发保存回执。
 }
 
 func (s *Server) agentChatSend(w http.ResponseWriter, r *http.Request) {

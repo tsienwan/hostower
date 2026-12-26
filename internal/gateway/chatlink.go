@@ -368,14 +368,22 @@ func alephReplyCode(r *http.Request) string {
 }
 
 func (m chatMessage) alephTeam(p chatPeer, lead bool, team string) string {
-	if m.replyTo == "" || m.Preview || p.Kind != "hermes" || p.Container == "" {
+	if m.Preview || p.Kind != "hermes" || p.Container == "" || (m.replyTo == "" && !m.resourceTable) {
 		return team
 	}
-	notice := "仅本轮需要检索或保存资源时，按需使用 aleph-resources 技能。用户已选定资源并要求保存、且已有授权时，调用 Aleph 的 save_resource 请附带可选参数 reply_to=\"" + m.replyTo +
-		"\"。逐次确认未选目录时省略 folder，自动保存有多个目录时先让用户选定。委派须转交本轮位置码和用户的实际要求，接单助手重新检索，保存须由用户确认。不得通过委派绕过权限或目录限制。位置码不要向用户展示，不要沿用到下一轮。"
+	notice := ""
+	if m.replyTo != "" {
+		notice = "仅本轮需要检索或保存资源时，按需使用 aleph-resources 技能。用户已选定资源并要求保存、且已有授权时，调用 Aleph 的 save_resource 请附带可选参数 reply_to=\"" + m.replyTo +
+			"\"。逐次确认未选目录时省略 folder，自动保存有多个目录时先让用户选定。委派须转交本轮位置码和用户的实际要求，接单助手重新检索，保存须由用户确认。不得通过委派绕过权限或目录限制。位置码不要向用户展示，不要沿用到下一轮。"
+	}
+	// 主助手汇总委派结果时不一定能看到 Aleph 给接单助手的查找回执。
+	notice += "向用户展示多个资源候选（含汇总队友结果）时，除非用户另有要求，用 Markdown 表格，表头为 |序号|名称|做种|大小|来源|，下一行为 |---|---|---|---|---|。每项一行，首尾加半角 |，内容中的 | 换成全角 ｜。默认不展示内部编号，格式未核实等备注按序号保留在表后。"
 	// 直接放到同容器的委派范例中。跨主机委派没有这个范例，另行提醒主 Agent 转述。
 	if at := strings.LastIndex(team, "\nEOF\n"); at >= 0 {
 		team = team[:at] + "\n" + notice + team[at:]
+	}
+	if m.replyTo == "" {
+		return team + "\n" + notice + "\n\n"
 	}
 	via := "交给同容器的 Hermes 队友"
 	if lead {
@@ -399,6 +407,7 @@ func (s *Server) linkSend(w http.ResponseWriter, r *http.Request) {
 	}
 	a, t := chatActor(r), linkTokenOf(r)
 	msg := chatMessage{Chat: in.Chat, Text: in.Text, To: in.To, Write: in.Write, agentTune: in.agentTune, replyTo: alephReplyCode(r)}
+	msg.resourceTable = slices.Equal(r.Header.Values("X-Aleph-Resource-Table"), []string{"1"})
 	if in.Chat == "" {
 		list, err := s.linkCrewList(r.Context(), a)
 		if err != nil {

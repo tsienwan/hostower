@@ -107,6 +107,32 @@ func TestChatLinkReplyHeader(t *testing.T) {
 	}
 }
 
+func TestChatLinkSearchOnlyFormat(t *testing.T) {
+	for _, headers := range [][]string{{"1"}, {"1", "1"}, {"true"}, nil} {
+		s, tok := linkEditSetup(t)
+		r := httptest.NewRequest("POST", "/chatlink/v1/chats", strings.NewReader(`{"agents":["web-2/hermes"],"text":"找镜像"}`))
+		r.Header.Set("Authorization", "Bearer "+tok)
+		for _, h := range headers {
+			r.Header.Add("X-Aleph-Resource-Table", h)
+		}
+		w := httptest.NewRecorder()
+		s.Handler().ServeHTTP(w, r)
+		var res struct{ Chat linkView }
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &res) != nil || len(res.Chat.Waits) != 1 || strings.Contains(w.Body.String(), `"instance"`) {
+			t.Fatal("排版请求不应改变审批或公开实例", w.Code, w.Body)
+		}
+		q, err := s.Kernel.Get(res.Chat.Waits[0].ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cmd := q.Targets[0].Command
+		want := len(headers) == 1 && headers[0] == "1"
+		if strings.Contains(cmd, "|序号|名称|做种|大小|来源|") != want || strings.Contains(cmd, "reply_to") || strings.Contains(cmd, "save_resource") {
+			t.Fatalf("只搜索时应只按有效请求头附加排版说明 %v", headers)
+		}
+	}
+}
+
 func TestChatLinkReplyScope(t *testing.T) {
 	s, tok := linkEditSetup(t)
 	if err := s.writeCrewMain(crewMain{Name: mcpTokenNameFor("web-2", "hermes-docker")}, "owner"); err != nil {
@@ -141,6 +167,11 @@ func TestChatLinkReplyScope(t *testing.T) {
 	if !hasTeam || !strings.Contains(inside, code) || !strings.Contains(outside, code) || !strings.Contains(inside, "aleph-resources") {
 		t.Fatal("同容器委派范例和主助手本轮提示都应包含位置码")
 	}
+	for _, part := range []string{"|序号|名称|做种|大小|来源|", "|---|---|---|---|---|", "默认不展示内部编号"} {
+		if !strings.Contains(inside, part) || !strings.Contains(outside, part) {
+			t.Fatalf("委派范例和主助手应使用同一份搜索结果排版说明，缺少 %q", part)
+		}
+	}
 	for _, part := range []string{"news-aa11bb", "dispatch_task", "save_resource", "reply_to=\"" + code + "\"", "我现在说：\n" + text} {
 		if !strings.Contains(cmd, part) {
 			t.Fatalf("主助手缺少指令 %q", part)
@@ -158,7 +189,7 @@ func TestChatLinkReplyScope(t *testing.T) {
 		t.Fatal("无效的位置码不应影响正常发送及审批")
 	}
 	q2, err := s.Kernel.Get(next.Waits[0].ID)
-	if err != nil || next.Peers[0].Instance != "" || strings.Contains(q2.Targets[0].Command, code) {
+	if err != nil || next.Peers[0].Instance != "" || strings.Contains(q2.Targets[0].Command, code) || strings.Contains(q2.Targets[0].Command, "|序号|名称|做种|大小|来源|") {
 		t.Fatal("下一轮不应沿用旧位置码，也不能使用格式不正确的位置码")
 	}
 

@@ -134,7 +134,7 @@
 .chat-who b { font-weight: 600; min-width: 0; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-who > .mono { flex: none; font-size: 12px; color: var(--text-3); } /* 两个同名的才写在哪台主机 */
 .chat-bub { min-width: 0; max-width: min(88%, 660px); padding: 10px 16px; border-radius: 21px; background: var(--said); color: var(--text); }
-.chat-bub.wide { max-width: 100%; }
+.chat-bub.wide, .chat-bub:has(.chat-md table) { max-width: 100%; }
 .chat-bub:has(+ .chat-bub) { border-bottom-left-radius: 7px; }
 .chat-bub + .chat-bub { border-top-left-radius: 7px; }
 .chat-bub.muted { color: var(--text-3); }
@@ -142,7 +142,10 @@
 .chat-md > :first-child { margin-top: 0; }
 .chat-md > :last-child { margin-bottom: 0; }
 .chat-md p, .chat-md ul, .chat-md ol, .chat-md blockquote, .chat-md pre, .chat-md table { margin-bottom: 0.6em; }
-.chat-md th, .chat-md td { padding: 5px 10px; }
+/* 长文件名留出换行的宽度，多出来的列在表内横滑，别把一行拆成好几截。 */
+.chat-md table { font-size: 14px; line-height: 1.5; font-variant-numeric: tabular-nums; overscroll-behavior-x: contain; }
+.chat-md th, .chat-md td { padding: 7px 9px; }
+.chat-md .loose { min-width: 12.5em; }
 /* 命令和代码自动换行：聊天里要一眼看全，不用左右滑 */
 .chat-md pre, .chat-md pre code { white-space: pre-wrap; overflow-wrap: anywhere; }
 .chat-md h1, .chat-md h2, .chat-md h3, .chat-md h4 { margin: 1em 0 0.4em; font-size: 1.08em; padding: 0; border: 0; letter-spacing: 0; }
