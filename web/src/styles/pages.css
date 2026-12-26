@@ -161,6 +161,11 @@
 .sr-geo { display: flex; flex-direction: column; gap: 6px; padding-top: 12px; margin-top: 2px; border-top: 1px solid var(--line); }
 
 /* 应用市场 */
+/* 图标、数量和操作按钮共用一条中线。额外升级说明单独占行。 */
+.note.app-update-notice { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; row-gap: 4px; }
+.note.app-update-notice > svg { margin-top: 0; }
+.app-update-notice > span { overflow-wrap: anywhere; }
+.app-update-notice > .hint { grid-column: 2 / -1; }
 .app-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
 .app-card { display: flex; flex-direction: column; gap: 10px; padding: 16px; min-width: 0; }
 .app-title { font-weight: 640; font-size: 15px; }

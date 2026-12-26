@@ -176,10 +176,14 @@ export function Installed({ byName, catalogReady }: { byName: Map<string, AppIte
     <>
       <AutoUpdateCard {...auto} onChecked={load} />
       {updates.length > 0 && (
-        <div className="note"><ArrowUpCircle /><span>{t("{n} 个实例有新版本。", { n: updates.length })}
-          {[...new Set(updates.filter((r) => r.update).map((r) => byName.get(r.app)?.upgrade?.note).filter(Boolean))].map((n) => <span key={n} className="hint" style={{ display: "block", marginTop: 4 }}>{ts(n!)}</span>)}</span>
-          <button className="btn sm" style={{ marginLeft: "auto" }} disabled={submitting || !fresh || loading || todo.length === 0} onClick={() => ask("update", todo.map((r) => r.key))}>
-            {todo.length === 0 ? <><Loader className="spin" />{t("更新中")}</> : t("全部更新")}</button></div>
+        <div className="note app-update-notice">
+          <ArrowUpCircle />
+          <span>{t("{n} 个实例有新版本。", { n: updates.length })}</span>
+          <button className="btn sm" disabled={submitting || !fresh || loading || todo.length === 0} onClick={() => ask("update", todo.map((r) => r.key))}>
+            {todo.length === 0 ? <><Loader className="spin" />{t("更新中")}</> : t("全部更新")}
+          </button>
+          {[...new Set(updates.filter((r) => r.update).map((r) => byName.get(r.app)?.upgrade?.note).filter(Boolean))].map((n) => <span key={n} className="hint">{ts(n!)}</span>)}
+        </div>
       )}
       {rows.filter((r) => r.blocked).map((r) => (
         <div key={r.key + "-blocked"} className="note warn"><TriangleAlert /><span>
