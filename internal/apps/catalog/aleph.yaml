@@ -1,7 +1,7 @@
 apiVersion: hostower/v1
 kind: App
 name: aleph
-version: 0.20.0-1
+version: 0.20.1-1
 title: Aleph
 category: 存储
 icon: sparkles
@@ -46,7 +46,7 @@ params:
 compose: |
   services:
     aleph:
-      image: ghcr.io/tsienwan/aleph:0.20.0
+      image: ghcr.io/tsienwan/aleph:0.20.1
       restart: unless-stopped
       user: "65534:65534"
       ports: ["{{ .bind }}:{{ .port }}:8660"]
