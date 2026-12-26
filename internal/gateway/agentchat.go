@@ -610,6 +610,7 @@ type chatMessage struct {
 	// Summary 是让哪个助手（按编号认）汇总上一条里各个助手的回复。
 	Summary string `json:"summary"`
 	Preview bool   `json:"preview"`
+	replyTo string // 仅 linkSend 从本次请求头核对后填写，不写进用户原话和后续会话。
 }
 
 func (s *Server) agentChatSend(w http.ResponseWriter, r *http.Request) {
@@ -737,7 +738,8 @@ func (s *Server) chatSend(w http.ResponseWriter, r *http.Request, a kernel.Actor
 			return
 		}
 		prompt := chatPrompt(c, p, text, names)
-		prompt = withTeam(s.teamNote(p, names[p.key()], c.ID, c.Peers), prompt)
+		team := s.teamNote(p, names[p.key()], c.ID, c.Peers)
+		prompt = withTeam(in.alephTeam(p, c.Lead, team), prompt)
 		if turn.Summary {
 			prompt = summaryPrompt(c, c.Turns[len(c.Turns)-1], text)
 		}

@@ -12,6 +12,7 @@ import (
 
 	"github.com/tsienwan/hostower/internal/auth"
 	"github.com/tsienwan/hostower/internal/kernel"
+	"github.com/tsienwan/hostower/internal/kernel/risk"
 )
 
 // linkSetup：web-1 上登记了 Claude Code（可以改文件）和 Codex（审查，只读），web-2 上装了容器版 Hermes、没登记。
@@ -74,6 +75,123 @@ func linkSay(t *testing.T, s *Server, token string, body any) linkChatRes {
 		t.Fatalf("发消息：%d %s", w.Code, w.Body)
 	}
 	return out.Chat
+}
+
+// 位置码不是会话正文，也不参与身份判断。只有来自单个合法请求头的值会随命令进入本轮提示。
+func TestChatLinkReplyHeader(t *testing.T) {
+	code := "a" + randomHex(16)[1:]
+	for _, tc := range []struct {
+		in   []string
+		want string
+	}{
+		{[]string{code}, code}, {nil, ""}, {[]string{code, code}, ""},
+		{[]string{strings.ToUpper(code)}, ""}, {[]string{code[1:]}, ""},
+		{[]string{code + "0"}, ""}, {[]string{code[1:] + ";"}, ""},
+	} {
+		r := httptest.NewRequest("POST", "/chatlink/v1/chats", nil)
+		for _, value := range tc.in {
+			r.Header.Add("X-Aleph-Reply", value)
+		}
+		if got := alephReplyCode(r); got != tc.want {
+			t.Errorf("请求头 %v 解析为 %q", tc.in, got)
+		}
+	}
+	m := chatMessage{replyTo: code}
+	const team = "来自队友\nEOF\n"
+	if m.alephTeam(chatPeer{Kind: "hermes", Dir: "/srv/app"}, true, team) != team || m.alephTeam(chatPeer{Kind: "openclaw", Container: "other"}, true, team) != team {
+		t.Fatal("非容器版 Hermes 不应接收位置码")
+	}
+	m.Preview = true
+	if m.alephTeam(chatPeer{Kind: "hermes", Container: "hermes-docker"}, true, team) != team {
+		t.Fatal("预览不应接收位置码")
+	}
+}
+
+func TestChatLinkReplyScope(t *testing.T) {
+	s, tok := linkEditSetup(t)
+	if err := s.writeCrewMain(crewMain{Name: mcpTokenNameFor("web-2", "hermes-docker")}, "owner"); err != nil {
+		t.Fatal(err)
+	}
+	send := func(body fields, code string) linkView {
+		t.Helper()
+		data, _ := json.Marshal(body)
+		r := httptest.NewRequest("POST", "/chatlink/v1/chats", strings.NewReader(string(data)))
+		r.Header.Set("Authorization", "Bearer "+tok)
+		r.Header.Set("X-Aleph-Reply", code)
+		w := httptest.NewRecorder()
+		s.Handler().ServeHTTP(w, r)
+		var res struct{ Chat linkView }
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &res) != nil || len(res.Chat.Turns) == 0 || strings.Contains(w.Body.String(), code) {
+			t.Fatalf("发送回执不应包含位置码：%d %s", w.Code, w.Body)
+		}
+		return res.Chat
+	}
+	code := randomHex(16)
+	const text = "请队友提交保存请求"
+	v := send(fields{"agents": []string{"web-2/hermes"}, "text": text}, code)
+	if !v.Lead || len(v.Peers) != 1 || v.Peers[0].Instance != "hermes-docker" || v.Turns[0].Text != text || len(v.Waits) != 1 {
+		t.Fatalf("没有按本轮的真实实例返回，或更改了正文和审批：%+v", v)
+	}
+	q, err := s.Kernel.Get(v.Waits[0].ID)
+	if err != nil || q.Level != risk.L1 || q.Actor.CanApprove || q.Actor.Entry != "chatlink" || q.State != kernel.StatePending {
+		t.Fatalf("没有按会话入口的普通命令审批：%v", err)
+	}
+	cmd := q.Targets[0].Command
+	inside, outside, hasTeam := strings.Cut(cmd, "\nEOF\n")
+	if !hasTeam || !strings.Contains(inside, code) || !strings.Contains(outside, code) || !strings.Contains(inside, "aleph-resources") {
+		t.Fatal("同容器委派范例和主助手本轮提示都应包含位置码")
+	}
+	for _, part := range []string{"news-aa11bb", "dispatch_task", "save_resource", "reply_to=\"" + code + "\"", "我现在说：\n" + text} {
+		if !strings.Contains(cmd, part) {
+			t.Fatalf("主助手缺少指令 %q", part)
+		}
+	}
+	for _, path := range []string{"/chatlink/v1/chats", "/chatlink/v1/chats/" + v.ID} {
+		w := link(s, tok, "GET", path, nil)
+		if w.Code != 200 || strings.Contains(w.Body.String(), code) || strings.Contains(w.Body.String(), `"instance"`) {
+			t.Fatalf("普通会话读取泄露了本轮信息：%s", w.Body)
+		}
+	}
+	approveIt(t, s, q.ID)
+	next := send(fields{"chat": v.ID, "text": "聊别的"}, code+"x")
+	if len(next.Waits) != 1 {
+		t.Fatal("无效的位置码不应影响正常发送及审批")
+	}
+	q2, err := s.Kernel.Get(next.Waits[0].ID)
+	if err != nil || next.Peers[0].Instance != "" || strings.Contains(q2.Targets[0].Command, code) {
+		t.Fatal("下一轮不应沿用旧位置码，也不能使用格式不正确的位置码")
+	}
+
+	// 相同主机的另一个实例和另一台主机的同名助手都不能混进本轮。
+	for _, card := range []agentCard{
+		{V: 1, Host: "web-1", Kind: "hermes", Container: "other", Profile: "news-aa11bb", Name: "早报", Role: "general", botCard: botCard{Ready: true}},
+		{V: 1, Host: "web-2", Kind: "hermes", Container: "second", Profile: "notes-cc22dd", Name: "笔记", Role: "general", botCard: botCard{Ready: true}},
+	} {
+		if err := s.cardSave(card); err != nil {
+			t.Fatal(err)
+		}
+	}
+	peers := []string{"web-2/hermes/news-aa11bb", "web-1/hermes/news-aa11bb", "web-2/hermes/notes-cc22dd", "web-1/claude"}
+	groupCode := randomHex(16)
+	group := send(fields{"agents": peers, "to": peers[1:], "text": text}, groupCode)
+	if len(group.Peers) != len(peers) || len(group.Turns[0].Replies) != len(peers)-1 {
+		t.Fatal("群聊点名的成员不对")
+	}
+	for i, want := range []string{"", "other", "second", ""} {
+		if group.Peers[i].Instance != want {
+			t.Fatalf("群聊的第 %d 个参与者实例错误：%+v", i, group.Peers)
+		}
+	}
+	for _, reply := range group.Turns[0].Replies {
+		req, err := s.Kernel.Get(reply.Request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cmd := req.Targets[0].Command
+		if strings.Contains(cmd, groupCode) != (reply.Kind == "hermes") || strings.Contains(cmd, "dispatch_task") {
+			t.Fatalf("位置码和委派指令没有按角色隔离：%s", reply.Kind)
+		}
+	}
 }
 
 func approveIt(t *testing.T, s *Server, id string) {

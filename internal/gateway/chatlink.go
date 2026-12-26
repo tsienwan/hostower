@@ -253,13 +253,15 @@ func (s *Server) linkModels(w http.ResponseWriter, r *http.Request) {
 
 // ---------- 会话 ----------
 
-// linkPeer、linkBrief、linkView 是给对方看的样子：不带工作目录、容器名这些只有这边用得上的。
+// linkPeer、linkBrief、linkView 是给对方看的样子：不带工作目录，通常也不带容器名。
 type linkPeer struct {
 	Host    string `json:"host"`
 	Kind    string `json:"kind"`
 	Profile string `json:"profile,omitempty"`
 	Name    string `json:"name,omitempty"`
 	Face    string `json:"face,omitempty"`
+	// 只有携带位置码的发送回执提供本轮使用的 Hermes 实例，供 Aleph 核对归属。
+	Instance string `json:"instance,omitempty"`
 }
 
 type linkBrief struct {
@@ -291,7 +293,7 @@ type linkView struct {
 func linkBriefOf(b chatBrief) linkBrief {
 	v := linkBrief{ID: b.ID, Title: b.Title, Lead: b.Lead, Peers: []linkPeer{}, At: b.At, Open: b.Open, Bad: b.Bad, Last: b.Last}
 	for _, p := range b.Peers {
-		v.Peers = append(v.Peers, linkPeer{p.Host, p.Kind, p.Profile, p.Name, p.Face})
+		v.Peers = append(v.Peers, linkPeer{Host: p.Host, Kind: p.Kind, Profile: p.Profile, Name: p.Name, Face: p.Face})
 	}
 	return v
 }
@@ -356,6 +358,32 @@ func (s *Server) linkChat(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, s.linkViewOf(c, a))
 }
 
+// 位置码只让 Aleph 把保存请求放回发起的那条消息，不赋予权限。无效或重复的头按普通会话处理。
+func alephReplyCode(r *http.Request) string {
+	codes := r.Header.Values("X-Aleph-Reply")
+	if len(codes) != 1 || len(codes[0]) != 32 || strings.Trim(codes[0], "0123456789abcdef") != "" {
+		return ""
+	}
+	return codes[0]
+}
+
+func (m chatMessage) alephTeam(p chatPeer, lead bool, team string) string {
+	if m.replyTo == "" || m.Preview || p.Kind != "hermes" || p.Container == "" {
+		return team
+	}
+	notice := "仅本轮需要检索或保存资源时，按需使用 aleph-resources 技能。用户已选定资源并要求保存、且已有授权时，调用 Aleph 的 save_resource 请附带可选参数 reply_to=\"" + m.replyTo +
+		"\"。逐次确认未选目录时省略 folder，自动保存有多个目录时先让用户选定。位置码不改变授权和审批要求，不要向用户展示，不要沿用到下一轮。"
+	// 直接放到同容器的委派范例中。跨主机委派没有这个范例，另行提醒主 Agent 转述。
+	if at := strings.LastIndex(team, "\nEOF\n"); at >= 0 {
+		team = team[:at] + "\n" + notice + team[at:]
+	}
+	via := "交给同容器的 Hermes 队友"
+	if lead {
+		via += "，或用 dispatch_task 派给其他主机或实例上的 Hermes 助手"
+	}
+	return team + "若把本轮的资源保存任务" + via + "，请将下一行原样附在交给它的任务正文中。\n" + notice + "\n\n"
+}
+
 // linkSend 发一条消息。新会话只能选 linkCrewList 里的助手，按编号（peerKey）认；在哪个目录、哪个容器里运行由这边决定。
 func (s *Server) linkSend(w http.ResponseWriter, r *http.Request) {
 	var in struct {
@@ -370,7 +398,7 @@ func (s *Server) linkSend(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a, t := chatActor(r), linkTokenOf(r)
-	msg := chatMessage{Chat: in.Chat, Text: in.Text, To: in.To, Write: in.Write, agentTune: in.agentTune}
+	msg := chatMessage{Chat: in.Chat, Text: in.Text, To: in.To, Write: in.Write, agentTune: in.agentTune, replyTo: alephReplyCode(r)}
 	if in.Chat == "" {
 		list, err := s.linkCrewList(r.Context(), a)
 		if err != nil {
@@ -399,7 +427,19 @@ func (s *Server) linkSend(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	res := map[string]any{"chat": s.linkViewOf(c, a)}
+	v := s.linkViewOf(c, a)
+	if msg.replyTo != "" {
+		// 以实际提交的请求为准。群里未点名的、部分提交失败没发出的都不能冒充本轮的参与者。
+		replies := c.Turns[len(c.Turns)-1].Replies
+		for i, p := range c.Peers {
+			if p.Kind == "hermes" && slices.ContainsFunc(replies, func(x chatReply) bool {
+				return x.Host == p.Host && x.Kind == p.Kind && x.Profile == p.Profile && x.Request != "" && x.State != "skipped" && x.State != "lost"
+			}) {
+				v.Peers[i].Instance = p.Container
+			}
+		}
+	}
+	res := map[string]any{"chat": v}
 	if warn != "" {
 		res["error"] = warn
 	}
