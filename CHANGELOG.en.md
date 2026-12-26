@@ -4,6 +4,14 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.49.0 — 2026-12-26
+
+### Verify once when linking Aleph and Hermes
+
+- Linking and unlinking now require L3 approval. Submitting a request leaves both containers running. The owner reviews the steps on the request page, types the confirmation and verifies once with a passkey or an authenticator code. Hostower recreates the containers only after approval.
+- Aleph can show Hostower avatars in the direct Hermes assistant picker when the instances are linked and Aleph has a Hostower chat token. Hostower checks that Hermes is online and both link records agree. Aleph matches the exact instance and assistant. Permissions stay the same.
+- Updated Aleph and the standalone search adapter to 0.19.0 in the app catalog. Existing links remain valid with Hermes Docker template 1.1.1-3.
+
 ## v0.48.0 — 2026-12-26
 
 ### Link Aleph and Hermes from either instance

@@ -236,11 +236,15 @@ visudo -c
 
 ### How do I give one Hermes assistant access to Aleph resources?
 
-**Link both instances in Hostower.** Use Aleph v0.18.0 and Hermes container template `1.1.1-3`. Once both containers are running, sign in as the Hostower owner. Use separate instances for different users.
+**Link both instances in Hostower.** Use Aleph v0.19.0 and Hermes container template `1.1.1-3`. Once both containers are running, sign in as the Hostower owner. Use separate instances for different users.
 
 1. Open **Apps → Installed**. Choose **Link Hermes** under Aleph or **Link Aleph** under Hermes. Search by host name, alias or container name. Containers on the same host appear first. Check the host and instance names on both sides.
 2. Check the connection method and Hermes API key. If no key is selected or the key has changed, select the app secret for this instance. Expand the steps to review the plan. Wait for any replies to finish, then choose **Submit for approval**. Approval recreates both containers.
 3. In Aleph, open **Download search → Assistant access** and grant each assistant its own permissions. Wait a minute or two and try a search in a new chat. To unlink the instances, first revoke the relevant assistant grants in Aleph. Open the link from either side, choose **Unbind** and submit for approval.
+
+Linking and unlinking both require L3 approval. Submitting a plan creates a pending request. The owner reviews both instances and the steps on the request page, types the confirmation and verifies once with a passkey or an authenticator code before execution.
+
+**Missing an avatar in Hermes Direct?** Check that Aleph has a chat token for this Hostower, the instances are linked and Hermes is online. Refresh the assistant list. Existing links remain valid. The default assistant uses the Hermes logo. If Aleph cannot match the instance, it shows a consistent local avatar and ignores namesakes on other instances.
 
 **Which address should I use?**
 

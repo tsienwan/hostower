@@ -10,7 +10,7 @@
 
 名字是 host + tower：燈塔照得見海面上的每一艘船，並為它們指引方向。
 
-目前版本：**v0.48.0**（變更紀錄見 [CHANGELOG.md](CHANGELOG.md)）。在通過外部安全審查之前，建議只在內網或放在會驗證身分的反向代理之後使用。
+目前版本：**v0.49.0**（變更紀錄見 [CHANGELOG.md](CHANGELOG.md)）。在通過外部安全審查之前，建議只在內網或放在會驗證身分的反向代理之後使用。
 
 Hostower 供一個人使用：只有一個帳號（擁有者），沒有多成員和權限劃分。不要和別人共用這個帳號——登入進來的人能操作所有主機。
 
@@ -47,7 +47,7 @@ Hostower 供一個人使用：只有一個帳號（擁有者），沒有多成�
 | 網路 | 防火牆（ufw / firewalld，不把自己鎖在外面）；Caddy 或 Nginx 站台（反向代理、靜態目錄、跳轉，自動 HTTPS），安裝、解除安裝和使用指南；憑證續期；Fail2ban；Tailscale 和 WireGuard 的安裝、組網和解除安裝，一鍵連接兩台主機，測 IPv4、IPv6 哪條線路更好，連好後把主機改為經隧道連線 |
 | AI 助手 | 像聊天一樣把事情交給主機上的 Claude Code、Codex CLI、Antigravity CLI、OpenClaw、Hermes Agent，看到回覆接著說；可以選模型和思考強度，回覆裡的圖片和文件直接在對話裡看，點開能看它的思考過程和用過的工具；同一件事可以交給好幾個，並排看回覆，再讓其中一個彙整；協作圖即時顯示下發的操作、正在思考的助手和經由閘道的模型呼叫；還能在一個 Hermes 裡建幾個智慧體，名字、性格和分工由你定，單獨聊或由主 Agent 派工 |
 | 長期記憶 | 在 Hindsight 為每個人建立獨立身分。同一個人的多個 Hermes 共用記憶和金鑰，每個執行個體可分別設定每輪帶入的記憶量。可在面板更換金鑰。跨主機連線使用 WireGuard 或 Tailscale。 |
-| 離線下載 | 將 qBittorrent 5.3.2 連到同一台主機上的 Lumibox 0.7.0，兩者只共用下載目錄，Lumibox 的資料庫和金鑰仍保持隔離。可在 Aleph 0.18.0 透過 Prowlarr 搜尋，將選取的資源交給 Lumibox 下載。 |
+| 離線下載 | 將 qBittorrent 5.3.2 連到同一台主機上的 Lumibox 0.7.0，兩者只共用下載目錄，Lumibox 的資料庫和金鑰仍保持隔離。可在 Aleph 0.19.0 透過 Prowlarr 搜尋，將選取的資源交給 Lumibox 下載。 |
 | 共用 Prowlarr | 一個 Prowlarr 最多可連結 16 個 Aleph 執行個體，可依主機名稱、別名或容器名稱搜尋。同一主機上的 Aleph 各自保留獨立網路。跨主機時使用共同的通道，或讓 Prowlarr 僅監聽回送位址並透過 HTTPS 反向代理提供服務。 |
 | 助手搜尋資源 | 為容器版 Hermes 的預設助手或指定智慧體單獨連接相容的 Aleph。依授權選擇僅搜尋、確認後儲存或自動儲存。只需 Prowlarr 搜尋時也可連接獨立唯讀轉接器。 |
 | MCP 入口 | Claude Code、Codex、OpenClaw、Hermes Agent 這類 AI 助手用所有者簽發的權杖透過 MCP 連進來：列主機、看指標、預估等級、提交指令、查結果；請求照常判級，L1、L2 由人在網頁上核准，AI 不能核准 |
@@ -83,9 +83,9 @@ Hostower 供一個人使用：只有一個帳號（擁有者），沒有多成�
 
 請在每個 Aleph 分別儲存並測試 Prowlarr 位址與 API 金鑰。共用同一個 Prowlarr 的執行個體也共用站台、金鑰與搜尋記錄。需要隔離時請分開部署。
 
-先更新至 Aleph v0.18.0 和 Hermes 容器範本 `1.1.1-3`。在 **應用 → 已安裝** 中，從 Aleph 點選 **綁定 Hermes**，或從 Hermes 點選 **綁定 Aleph**。依主機選擇另一端的執行個體，核對 API 金鑰名稱後核准要求。Hostower 會重建兩個容器，並檢查雙方是否能互相連線。安裝在同一台主機時，**信任的 Aleph 位址** 可以留空。
+先更新至 Aleph v0.19.0 和 Hermes 容器範本 `1.1.1-3`。在 **應用 → 已安裝** 中，從 Aleph 點選 **綁定 Hermes**，或從 Hermes 點選 **綁定 Aleph**。依主機選擇另一端的執行個體，核對 API 金鑰名稱後送出要求。擁有者在 L3 要求詳情頁輸入確認內容，並使用通行密鑰或動態驗證碼驗證一次。Hostower 會重建兩個容器，並檢查雙方是否能互相連線。安裝在同一台主機時，**信任的 Aleph 位址** 可以留空。
 
-綁定後，在 Aleph 的 **資源搜尋 → 助手授權** 中為每位助手分別選擇權限。解除綁定前，請先撤銷這些授權。現有的手動 HTTPS 設定會保留。
+綁定後，在 Aleph 的 **資源搜尋 → 助手授權** 中為每位助手分別選擇權限。解除綁定前，請先撤銷這些授權。現有的手動 HTTPS 設定會保留。設定 Hostower 的工作階段權杖後，Aleph 的「直連 Hermes」清單會顯示此執行個體中已配對的智慧體頭像。
 
 ![選取同一台或其他主機上的 Hermes 執行個體](docs/images/screenshots/en/assistant-binding.png)
 
@@ -134,10 +134,10 @@ flowchart TB
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh)
 ```
 
-要安裝指定版本，在後面加上版本標籤（例如 `v0.48.0`）：
+要安裝指定版本，在後面加上版本標籤（例如 `v0.49.0`）：
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.48.0
+bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.49.0
 ```
 
 要安裝宿主機版（還會管理所在的這台機器，以特權容器執行），加上 `--host`：
@@ -168,10 +168,10 @@ bash install.sh
 
 | 映像檔 | 用途 |
 | --- | --- |
-| `ghcr.io/tsienwan/hostower:0.48.0` | 預設映像檔：非 root、根檔案系統唯讀、沒有 shell，透過 SSH 管理主機（要管理所在的這台機器，就把它當作一般 SSH 主機加進來）。建議使用。 |
-| `ghcr.io/tsienwan/hostower:0.48.0-host` | 宿主機版：還會把所在的機器當作內建的 `local` 主機來管理。以特權容器執行，在這台機器上執行的指令是 root 身分。 |
+| `ghcr.io/tsienwan/hostower:0.49.0` | 預設映像檔：非 root、根檔案系統唯讀、沒有 shell，透過 SSH 管理主機（要管理所在的這台機器，就把它當作一般 SSH 主機加進來）。建議使用。 |
+| `ghcr.io/tsienwan/hostower:0.49.0-host` | 宿主機版：還會把所在的機器當作內建的 `local` 主機來管理。以特權容器執行，在這台機器上執行的指令是 root 身分。 |
 
-`0` 和 `latest`（宿主機版是 `0-host` 和 `latest-host`）一律指向最新版本；正式環境請固定具體版本，例如 `0.48.0`。
+`0` 和 `latest`（宿主機版是 `0-host` 和 `latest-host`）一律指向最新版本；正式環境請固定具體版本，例如 `0.49.0`。
 
 ### 1. 啟動
 

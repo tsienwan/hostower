@@ -236,11 +236,15 @@ visudo -c
 
 ### Comment autoriser un assistant Hermes à chercher des ressources dans Aleph ?
 
-**Liaison bidirectionnelle dans Hostower.** Utilisez Aleph v0.18.0 et le modèle de conteneur Hermes `1.1.1-3`. Lorsque les deux conteneurs sont en cours d’exécution, connectez-vous en tant que propriétaire de Hostower. Prévoyez des instances distinctes pour chaque personne.
+**Liaison bidirectionnelle dans Hostower.** Utilisez Aleph v0.19.0 et le modèle de conteneur Hermes `1.1.1-3`. Lorsque les deux conteneurs sont en cours d’exécution, connectez-vous en tant que propriétaire de Hostower. Prévoyez des instances distinctes pour chaque personne.
 
 1. Ouvrez **Applications → Installées**. Choisissez **Lier Hermes** sous Aleph ou **Lier Aleph** sous Hermes. Recherchez un hôte, un alias ou un nom de conteneur. Les conteneurs du même hôte apparaissent en premier. Vérifiez le nom de l’hôte et de l’instance de chaque côté.
 2. Vérifiez le mode de connexion et la clé API Hermes. Si aucune clé n’est sélectionnée ou si elle a changé, choisissez le secret d’application de cette instance. Dépliez les étapes pour vérifier le plan. Attendez la fin des réponses en cours, puis cliquez sur **Soumettre pour approbation**. Une fois la demande approuvée, les deux conteneurs seront recréés.
 3. Dans Aleph, ouvrez **Recherche de téléchargements → Accès des assistants** et attribuez les droits à chaque assistant. Attendez une à deux minutes avant de lancer une recherche dans une nouvelle conversation. Pour dissocier les instances, révoquez d’abord les autorisations concernées dans Aleph. Ouvrez la liaison depuis l’une des deux instances, cliquez sur **Dissocier** et soumettez la demande pour approbation.
+
+La liaison et la dissociation nécessitent une approbation L3. La soumission crée une demande en attente. Avant l’exécution, le propriétaire vérifie les deux instances et les étapes sur la page de la demande, saisit la confirmation et vérifie une seule fois son identité avec une clé d’accès ou un code à usage unique.
+
+**Un avatar manque dans « Connexion directe à Hermes » ?** Vérifiez qu’Aleph dispose d’un jeton de conversation pour ce panneau Hostower, que les instances sont liées et qu’Hermes est en ligne. Actualisez la liste des assistants. Les liaisons existantes restent valides. L’assistant par défaut affiche le logo Hermes. Si Aleph ne peut pas identifier l’instance, il affiche un avatar local stable et ignore les assistants du même nom sur les autres instances.
 
 **Quelle adresse utiliser ?**
 

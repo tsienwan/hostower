@@ -236,11 +236,15 @@ visudo -c
 
 ### Wie kann ein einzelner Hermes-Assistent in Aleph nach Ressourcen suchen?
 
-**Beide Instanzen in Hostower verbinden.** Du brauchst Aleph v0.18.0 und die Hermes-Containervorlage `1.1.1-3`. Melde dich als Hostower-Eigentümer an, sobald beide Container laufen. Verwende für jede Person separate Instanzen.
+**Beide Instanzen in Hostower verbinden.** Du brauchst Aleph v0.19.0 und die Hermes-Containervorlage `1.1.1-3`. Melde dich als Hostower-Eigentümer an, sobald beide Container laufen. Verwende für jede Person separate Instanzen.
 
 1. Öffne **Apps → Installiert**. Wähle bei Aleph **Hermes verbinden** oder bei Hermes **Aleph verbinden**. Suche nach Hostnamen, Alias oder Containernamen. Container auf demselben Host stehen ganz oben. Prüfe auf beiden Seiten den Host- und Instanznamen.
 2. Prüfe die Verbindungsart und den Hermes-API-Schlüssel. Ist kein Schlüssel vorausgewählt oder hat er sich geändert, wähle das App-Secret dieser Instanz. Klappe die Schritte zur Prüfung auf. Warte, bis alle laufenden Antworten abgeschlossen sind, und klicke auf **Zur Genehmigung einreichen**. Nach der Freigabe werden beide Container neu erstellt.
 3. Öffne in Aleph **Download-Suche → Assistentenzugriff** und erteile jedem Assistenten einzeln die gewünschten Rechte. Warte ein bis zwei Minuten und teste die Suche in einem neuen Chat. Zum Trennen entziehst du zuerst in Aleph die entsprechenden Assistentenrechte. Öffne dann die Verbindung auf einer der beiden Seiten, wähle **Verknüpfung aufheben** und beantrage die Freigabe.
+
+Das Verknüpfen und Trennen erfordern eine L3-Freigabe. Beim Einreichen wird nur eine Anfrage angelegt. Vor der Ausführung prüft der Eigentümer beide Instanzen und die Schritte auf der Detailseite, gibt den Bestätigungstext ein und bestätigt seine Identität einmal per Passkey oder Einmalcode.
+
+**Ein Avatar fehlt unter „Direkt mit Hermes verbunden“?** Prüfe, ob Aleph ein Chat-Token für dieses Hostower hat, die Instanzen verknüpft sind und Hermes online ist. Aktualisiere die Assistentenliste. Bestehende Verknüpfungen bleiben gültig. Der Standardassistent trägt das Hermes-Logo. Wenn Aleph die Instanz nicht eindeutig zuordnen kann, zeigt es einen festen lokalen Avatar. Gleichnamige Assistenten anderer Instanzen bleiben unberücksichtigt.
 
 **Welche Adresse soll ich verwenden?**
 
