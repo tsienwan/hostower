@@ -18,8 +18,8 @@ func alephLinkSetup() string {
 	files, _ := json.Marshal(map[string]string{
 		"plugin.yaml": alephLinkManifest, "__init__.py": alephLinkPlugin, "aleph_resources.py": alephResourcesPy,
 	})
-	script := `aleph_refresh=$(python3 -I - <<'ALEPH_LINK_SETUP'
-import hashlib, json, os, sys, tempfile
+	script := `python3 -I - <<'ALEPH_LINK_SETUP' || exit 1
+import hashlib, json, os, subprocess, sys, tempfile, time
 from pathlib import Path
 files = ` + string(files) + `
 root = Path("/opt/data/plugins/aleph-link")
@@ -29,7 +29,25 @@ stamp = root/".hostower-install.json"
 def digest(data):
     return hashlib.sha256(data).hexdigest()
 expected = dict(version=1, files={name:digest(value.encode()) for name,value in files.items()})
-reload_active = False
+def enable():
+    subprocess.run(["hermes","plugins","enable","aleph-link"], check=True, stdout=subprocess.DEVNULL)
+def gateway_slot():
+    # 复用数据卷时 s6 可能已启动了旧网关。只看默认实例，用启动时间区分容器重建后复用的 PID。
+    sys.path.insert(0, "/opt/hermes")
+    from hermes_cli.service_manager import detect_service_manager, get_service_manager
+    if detect_service_manager() != "s6":
+        return None
+    return get_service_manager().scandir/"gateway-default"
+def gateway(slot):
+    if not slot or not slot.is_dir():
+        return None
+    up, pid, since = subprocess.check_output(["/command/s6-svstat","-o","up,pid,updownsince",str(slot)],
+                                             text=True, timeout=5).split()
+    if up == "false":
+        return None
+    if up != "true" or not pid.isdigit() or int(pid) < 1:
+        raise SystemExit("aleph-link: 不能确认当前网关状态")
+    return pid+" "+since
 upgrading = root.exists()
 if upgrading:
     if not stamp.is_file() or stamp.is_symlink() or stamp.stat().st_nlink != 1:
@@ -45,15 +63,8 @@ if upgrading:
                 or digest(path.read_bytes()) not in (saved["files"][name], expected["files"][name])):
             raise SystemExit("aleph-link: 插件已手动修改，未覆盖")
     if saved == expected:
+        enable()
         raise SystemExit(0)
-    # 复用数据卷时，s6 可能已经用旧插件启动。只有代码变更且原网关正在运行时才重载一次。
-    if any(saved["files"][name] != expected["files"][name] for name in files if name.endswith(".py")):
-        try:
-            sys.path.insert(0, "/opt/hermes")
-            from hermes_cli.service_manager import detect_service_manager, get_service_manager
-            reload_active = detect_service_manager() == "s6" and get_service_manager().is_running("gateway-default")
-        except Exception:
-            pass
 root.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
 # 先把文件全部写好。首次安装一次换入完整目录，升级保留其他内容并最后替换安装记录。
 with tempfile.TemporaryDirectory(dir=root.parent, prefix=".aleph-link-") as tmp:
@@ -66,16 +77,37 @@ with tempfile.TemporaryDirectory(dir=root.parent, prefix=".aleph-link-") as tmp:
         (staged/name).chmod(0o600)
     if not upgrading:
         staged.rename(root)
+        enable()
     else:
-        for name in artifacts:
-            os.replace(staged/name,root/name)
-if reload_active:
-    print("reload")
-ALEPH_LINK_SETUP
-) && hermes plugins enable aleph-link >/dev/null || exit 1
-if [ "$aleph_refresh" = reload ]; then
-  timeout 35 hermes gateway restart --yes --detach >/dev/null || echo 'aleph-link: 请在 Hermes 空闲时重启网关以加载新版插件' >&2
-fi`
+        # 清单变更也需要重载。先启用，再记录仍在使用旧插件的进程，最后才确认升级。
+        changed = saved["files"] != expected["files"]
+        if changed:
+            for name in files:
+                os.replace(staged/name,root/name)
+        enable()
+        slot = gateway_slot()
+        current = gateway(slot)
+        if current and (changed or saved.get("pending_gateway") == current):
+            # 命令可能超时或在写回前被中断。重试时若网关已换代，就不再打断新进程。
+            pending = staged/"pending"
+            pending.write_bytes(json.dumps(dict(expected,pending_gateway=current)).encode())
+            pending.chmod(0o600)
+            os.replace(pending,stamp)
+            try:
+                subprocess.run(["hermes","gateway","restart","--yes","--detach"], check=True,
+                               stdout=subprocess.DEVNULL, timeout=120)
+            except (subprocess.CalledProcessError,subprocess.TimeoutExpired,OSError):
+                raise SystemExit("aleph-link: 网关重载未确认，请在 Hermes 空闲时重试")
+            # s6 接收了信号不等于网关已重启，等新进程出现再清除待重载标记。
+            for _ in range(60):
+                active = gateway(slot)
+                if active and active != current:
+                    break
+                time.sleep(0.5)
+            else:
+                raise SystemExit("aleph-link: 网关重载未确认，请在 Hermes 空闲时重试")
+        os.replace(staged/stamp.name,stamp)
+ALEPH_LINK_SETUP`
 	// Compose 先做变量插值。这里的数据都是静态源码，不能从运行环境代入。
 	return strings.NewReplacer("$", "$$", "\n", "\n        ").Replace(script)
 }

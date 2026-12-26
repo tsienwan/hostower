@@ -46,7 +46,7 @@ func TestAlephLinkInstallation(t *testing.T) {
 		t.Fatal("接入时应限定实例和来源，不重发已有凭据")
 	}
 	cmd := strings.ReplaceAll(svc.Command[2], "$$", "$")
-	if !strings.Contains(cmd, "hermes plugins enable aleph-link") || !strings.Contains(cmd, "exec hermes gateway run") {
+	if !strings.Contains(cmd, "'ALEPH_LINK_SETUP' || exit 1") || !strings.Contains(cmd, "exec hermes gateway run") {
 		t.Fatal("未启用插件或启动 Hermes")
 	}
 	if runtime.GOOS != "windows" {
@@ -64,6 +64,36 @@ func TestAlephLinkInstallation(t *testing.T) {
 	}
 	setup = strings.ReplaceAll(setup, "/opt/data/plugins/aleph-link", "plugins/aleph-link")
 	setup = strings.ReplaceAll(setup, "root = Path(\"plugins/aleph-link\")", "root = Path.cwd()/\"plugins/aleph-link\"")
+	const mock = `
+import subprocess, time, types
+time.sleep = lambda seconds: None
+slot = Path.cwd()/"gateway-default"
+slot.mkdir()
+sys.modules["hermes_cli.service_manager"]=types.SimpleNamespace(detect_service_manager=lambda:"s6",
+    get_service_manager=lambda:types.SimpleNamespace(scandir=slot.parent))
+status = "true 17 @first"
+def probe(args, **kw):
+    assert args == ["/command/s6-svstat","-o","up,pid,updownsince",str(slot)]
+    return status
+subprocess.check_output = probe
+calls = []
+failure = None
+def run(args, **kw):
+    global status
+    assert kw["check"]
+    if args == ["hermes","plugins","enable","aleph-link"]:
+        calls.append("enable")
+        return
+    assert args == ["hermes","gateway","restart","--yes","--detach"] and kw["timeout"] > 0
+    assert json.loads(stamp.read_bytes())["pending_gateway"] == "17 @first"
+    calls.append("reload")
+    if failure == "no-change":
+        return
+    if failure:
+        raise failure
+    status = "true 18 @changed"
+subprocess.run = run
+`
 	const prior = `
 # 复现旧插件的三份受管文件，升级时只替换未被修改的版本。
 root=Path.cwd()/"plugins"/"aleph-link"
@@ -79,31 +109,65 @@ for name in ("plugin.yaml", "__init__.py", "aleph_resources.py"):
 		{prior, "False", "False"},
 		{prior, "True", "True"},
 	} {
-		runAlephConfig(t, scenario.prelude+`
-import types
-sys.modules["hermes_cli.service_manager"]=types.SimpleNamespace(detect_service_manager=lambda:"s6",
-    get_service_manager=lambda:types.SimpleNamespace(is_running=lambda slot:slot=="gateway-default" and `+scenario.running+`))
-sys.stdout=io.StringIO()
+		runAlephConfig(t, mock+scenario.prelude+`
+if not `+scenario.running+`:
+    status = "false -1 @stopped"
 `+setup+`
-assert sys.stdout.getvalue()==("reload\n" if `+scenario.reload+` else "")
+assert calls==(["enable","reload"] if `+scenario.reload+` else ["enable"])
 for name, value in files.items():
     raw = (root/name).read_bytes()
     assert raw == value.encode()
     if name.endswith(".py"):
         compile(raw, name, "exec")
 assert RESOURCE_SKILL.startswith("---") and "name: aleph-resources" in files["aleph_resources.py"]
-sys.stdout=io.StringIO()
+calls.clear()
 try:
     exec(`+strconv.Quote(setup)+`)
 except SystemExit as e:
     assert e.code==0
 else:
     raise AssertionError("已安装的插件不应重复写入")
-assert sys.stdout.getvalue()==""
+assert calls==["enable"]
 `)
 	}
+	// 仅修改清单也要重载。服务仍是旧进程时重试，超时后若已换代则避免重复打断。
+	runAlephConfig(t, mock+`
+install = `+strconv.Quote(setup)+`
+exec(install)
+for error, new_gateway in (("no-change", False),
+                           (subprocess.CalledProcessError(1, "hermes"), False),
+                           (subprocess.TimeoutExpired("hermes", 120), True)):
+    status = "true 17 @first"
+    (root/"plugin.yaml").write_bytes(b"previous")
+    previous = json.loads(stamp.read_bytes())
+    previous["files"]["plugin.yaml"] = digest(b"previous")
+    stamp.write_bytes(json.dumps(previous).encode())
+    calls.clear()
+    failure = error
+    try:
+        exec(install)
+    except SystemExit as e:
+        assert e.code and "重载未确认" in str(e)
+    else:
+        raise AssertionError("未报告重启失败")
+    assert calls == ["enable","reload"]
+    assert json.loads(stamp.read_bytes())["pending_gateway"] == "17 @first"
+    failure = None
+    if new_gateway:
+        status = "true 17 @second"
+    calls.clear()
+    exec(install)
+    assert calls == (["enable"] if new_gateway else ["enable","reload"])
+    assert json.loads(stamp.read_bytes()) == expected
+    calls.clear()
+    try:
+        exec(install)
+    except SystemExit as e:
+        assert e.code == 0
+    assert calls == ["enable"]
+`)
 	// 升级写了一部分便被中断。重试只能接受旧版与当前版本的混合，不能误覆盖手工修改。
-	runAlephConfig(t, prior+`
+	runAlephConfig(t, mock+prior+`
 install = `+strconv.Quote(setup)+`
 real_replace = os.replace
 def interrupt(src, dst):
