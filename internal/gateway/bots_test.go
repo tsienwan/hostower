@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os/exec"
 	"slices"
 	"strings"
 	"testing"
@@ -45,6 +46,47 @@ func botRequest(t *testing.T, s *Server, out map[string]any) *kernel.Request {
 	return q
 }
 
+// 用假的 Hermes 检查调用范围、旧版兼容和失败处理。只通过文件描述符 3 记录调用，普通输出不应外泄。
+func TestBotRefresh(t *testing.T) {
+	sh, err := exec.LookPath("sh")
+	if err != nil {
+		t.Skip("没有 sh")
+	}
+	const mock = `exec 3>&1
+hermes() {
+  case "$*" in
+    "-p writer-a1b2c3 sessions --help")
+      case "$mode" in
+        legacy) echo "list export";;
+        unavailable) return 1;;
+        *) echo "list refresh-prompts export";;
+      esac;;
+    "-p writer-a1b2c3 sessions refresh-prompts --json")
+      printf refresh >&3
+      echo "内部输出" >&2
+      echo "结果"
+      [ "$mode" != fail ];;
+    *) printf unexpected >&3; return 1;;
+  esac
+}
+mode=$2
+`
+	for _, tc := range []struct {
+		mode, calls string
+		ok          bool
+	}{
+		{"current", "refresh", true},
+		{"legacy", "", true},
+		{"fail", "refresh", false},
+		{"unavailable", "", false},
+	} {
+		out, err := exec.Command(sh, "-c", mock+botRefresh, "sh", "writer-a1b2c3", tc.mode).CombinedOutput()
+		if (err == nil) != tc.ok || string(out) != tc.calls {
+			t.Errorf("%s：%v，输出 %q", tc.mode, err, out)
+		}
+	}
+}
+
 // 命令的等级：新建、修改、和它说话是 L1，删除是 L2；设定里写什么都只是一段文字，不影响判级，也不会变成命令。
 func TestBotCommand(t *testing.T) {
 	c := agentCard{Host: "web-1", Kind: "hermes", Container: "hermes-docker", Profile: "writer-a1b2c3", Name: "写手", Duty: "选题",
@@ -53,6 +95,17 @@ func TestBotCommand(t *testing.T) {
 		cmd, err := botCommand(op, &c, true)
 		if err != nil {
 			t.Fatal(err)
+		}
+		refresh := botScript(&c, botRefresh)
+		if op == "update" {
+			write := strings.Index(cmd, botScript(&c, botSoul, c.soul()))
+			reload := strings.Index(cmd, refresh)
+			saved := strings.Index(cmd, "echo 'hostower: 已保存'")
+			if write < 0 || reload <= write || saved <= reload || strings.Count(cmd, refresh) != 1 {
+				t.Fatal("应在写入设定后、报告成功前，只刷新该智能体一次")
+			}
+		} else if strings.Contains(cmd, "refresh-prompts") {
+			t.Fatalf("%s 不该刷新会话", op)
 		}
 		if d := risk.New().Classify(cmd); d.Level != want {
 			t.Errorf("%s 判成了 %v，应该是 %v：%+v", op, d.Level, want, d)

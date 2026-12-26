@@ -200,7 +200,8 @@ class YAML:
 `, 1)
 	src, _, _ = strings.Cut(src, "if __name__ ==")
 	src = strings.ReplaceAll(src, `Path("/opt/data")`, "Path.cwd()")
-	p := exec.Command(py, "-I", "-B", "-")
+	// Windows 管道可能默认使用 GBK，按 Hermes 容器的 UTF-8 编码读写脚本和状态。
+	p := exec.Command(py, "-I", "-X", "utf8", "-B", "-")
 	p.Dir = t.TempDir()
 	p.Stdin = strings.NewReader(src + script)
 	if b, err := p.CombinedOutput(); err != nil {

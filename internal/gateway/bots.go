@@ -236,6 +236,10 @@ const (
 		`{ awk 'FILENAME == ARGV[1] { if (/^[A-Z0-9_]+_(API_KEY|BASE_URL)=/) { n = substr($0, 1, index($0, "=") - 1); k[n] = 1; s = s $0 "\n" } next } ` +
 		`{ n = substr($0, 1, index($0, "=") - 1) } !(n in k) && n != "API_SERVER_KEY"; END { printf "%s", s }' "$s" "$e"; ` +
 		`[ -z "$l" ] || printf "%s\n" "$l"; } > "$e.hostower" && mv -f "$e.hostower" "$e" || exit 1; done`
+	// Hermes 续聊会复用会话里的旧设定。只通知这一个智能体在下轮重读，保留历史和会话编号。
+	// 旧版没有这个子命令，仍允许保存。新版刷新失败时不能报成功，重新保存也要能补做。
+	botRefresh = `help=$(hermes -p "$1" sessions --help 2>/dev/null) || exit 1; ` +
+		`case "$help" in *refresh-prompts*) hermes -p "$1" sessions refresh-prompts --json >/dev/null 2>&1 || exit 1;; esac`
 	// botClean 去掉从 Hermes 那里带过来的 Hostower 令牌。
 	botClean = `umask 077; e="/opt/data/profiles/$1/.env"; [ ! -e "$e" ] || { grep -v "^` + apps.MCPEnv + `=" "$e" > "$e.hostower"; mv -f "$e.hostower" "$e"; }`
 	// botModel 按 Hermes 现在的模型设置写一份给智能体，$2、$3 是单独给它选的供应商和模型，$4 是思考强度。
@@ -296,7 +300,8 @@ func botCommand(op string, c *agentCard, backup bool) (string, error) {
 	model := sh(botModel, c.Provider, c.Model, c.Effort) + fail("写入模型设置失败")
 	fallback := fallbackCommand(c.Container, c.fallbackJob(op, backup)) + fail("写入备用模型失败")
 	if op == "update" {
-		return check + soul + env + model + fallback + "echo 'hostower: 已保存'", nil
+		refresh := sh(botRefresh) + fail("设定已写入，但未能刷新已有会话，请重新保存")
+		return check + soul + env + model + fallback + refresh + "echo 'hostower: 已保存'", nil
 	}
 	desc := c.Duty
 	if desc == "" {

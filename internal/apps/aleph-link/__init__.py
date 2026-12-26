@@ -7,7 +7,7 @@ import re
 import secrets
 import urllib.parse
 
-from .aleph_resources import KEY, Refused, Unreachable, apply_change, inspect_grant, lock, marker, read, require, snapshot, write
+from .aleph_resources import KEY, SKILL_VERSION, Refused, Unreachable, apply_change, inspect_grant, lock, marker, read, require, skill_info, snapshot, sync_skill, write
 
 _PROFILE = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
 _HOST = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
@@ -107,6 +107,12 @@ def _targets(instance, url, profiles):
     rows = []
     for name, (title, home) in profiles.items():
         row = dict(profile=name, name=title, online=False, state="conflict")
+        try:
+            skill = skill_info(home)
+            row["skill"] = skill.pop("state")
+            row.update(skill)
+        except Exception:
+            row["skill"] = "conflict"
         try:
             row["identity"] = _identity(home, instance + "/" + name)
             pending = marker(home / ".hostower-aleph-pending.json")
@@ -247,12 +253,36 @@ def _change(base, instance, url, profiles, op, body, probe):
     return 200, result
 
 
+def _skill_change(instance, profiles, body):
+    fields = {"version", "instance", "profile", "identity", "skill", "action"}
+    pins = {"expected_version", "installed_version"}
+    if (not isinstance(body, dict) or set(body) not in (fields, fields | pins)
+            or type(body["version"]) is not int or body["version"] != 1
+            or any(not isinstance(body[k], str) for k in set(body) - {"version"})
+            or "expected_version" in body and not SKILL_VERSION.fullmatch(body["expected_version"])
+            or body.get("installed_version") and not SKILL_VERSION.fullmatch(body["installed_version"])
+            or body["skill"] != "aleph-resources" or body["action"] not in ("install", "remove")):
+        return 400, {"error": "invalid"}
+    profile = body["profile"]
+    if body["instance"] != instance or profile not in profiles:
+        return 403, {"error": "denied"}
+    _, home = profiles[profile]
+    if (home.resolve() != home or not (home/".aleph-link-id").is_file()
+            or _identity(home, instance + "/" + profile, create=False) != body["identity"]):
+        return 403, {"error": "denied"}
+    info = skill_info(home, body["action"], expected=body.get("expected_version"), installed=body.get("installed_version"))
+    return 200, dict(version=1, instance=instance, profile=profile, identity=body["identity"],
+                     skill="aleph-resources", **info)
+
+
 def _locked(base, url, op, body, probe=None):
     with lock(base):
         instance = _identity(base, os.getenv("HERMES_ALEPH_INSTANCE", "") + "/" + url)
         profiles = {p: (title, home) for p, title, home in _profiles(base)}
         if op == "targets":
             return _targets(instance, url, profiles)
+        if op == "skill":
+            return _skill_change(instance, profiles, body)
         return _change(base, instance, url, profiles, op, body, probe)
 
 
@@ -297,6 +327,18 @@ def register(ctx):
     except ValueError:
         return
     # 只注册在默认网关上，沿用 Hermes 对主 API 密钥的校验。不给任何智能体注册管理工具。
-    for op in ("targets", "connect", "disconnect", "finalize", "rollback"):
+    for op in ("targets", "connect", "disconnect", "finalize", "rollback", "skill"):
         ctx.register_sdk_http_route("GET" if op == "targets" else "POST", "/" + op,
                                     lambda request, op=op: _handle(base, url, op, request))
+    # 旧配对升级后只补回说明，沿用本实例的授权检查。其他来源、手动配置和未提交的事务都跳过。
+    try:
+        with lock(base):
+            for _, _, home in _profiles(base):
+                try:
+                    if (home/".hostower-aleph.json").is_file() and apply_change(home, "status", "", url, link={}):
+                        sync_skill(home, True)
+                except Exception:
+                    continue
+    except Exception:
+        # 网关加载时可能正在接入，交给原事务在提交时安装。
+        pass

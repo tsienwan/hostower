@@ -17,7 +17,14 @@ import (
 // 只在目标 Hermes 容器内由普通用户运行。命令里只有目标、权限和由面板生成的连接参数。
 //
 //go:embed aleph-link/aleph_resources.py
-var alephResourcesPy string
+var alephResourcesTemplate string
+
+//go:embed aleph-link/aleph-resources/SKILL.md
+var alephResourceSkill string
+
+// 直连插件和面板命令共用同一份说明。只在构建时打包，运行时不接收远端传来的提示词。
+var alephResourcesPy = strings.Replace(alephResourcesTemplate, `"__ALEPH_RESOURCE_SKILL__"`,
+	strconv.Quote(strings.ReplaceAll(alephResourceSkill, "\r\n", "\n")), 1)
 
 type AlephResources struct {
 	Instance    string `json:"instance"`

@@ -1,5 +1,5 @@
 # 在容器内由 hermes 用户运行。只有输入流、私有环境文件和短期回滚记录接触密钥。
-import contextlib, hashlib, io, json, os, re, socket, subprocess, sys, tempfile, time
+import contextlib, hashlib, io, json, os, re, socket, stat, subprocess, sys, tempfile, time
 import urllib.parse, urllib.request
 from pathlib import Path
 from ruamel.yaml import YAML
@@ -7,6 +7,8 @@ from ruamel.yaml import YAML
 SERVICE = "hostower_aleph"
 TOKEN = "HOSTOWER_ALEPH_TOKEN"
 KEY = re.compile(r"aleph_res_[a-zA-Z0-9_-]{43}")
+RESOURCE_SKILL = "__ALEPH_RESOURCE_SKILL__"
+SKILL_VERSION = re.compile(r"(?:0|[1-9][0-9]{0,8})(?:\.(?:0|[1-9][0-9]{0,8})){2}")
 
 class Refused(Exception):
     pass
@@ -29,7 +31,7 @@ def require(ok, why="Aleph 资源配置不一致，请检查助手的配置"):
     if not ok:
         raise Refused(why)
 
-def write(path, value):
+def write(path, value, *, exclusive=False):
     require(not path.is_symlink())
     if value is None:
         path.unlink(missing_ok=True)
@@ -41,7 +43,10 @@ def write(path, value):
             f.write(value)
             f.flush()
             os.fsync(f.fileno())
-        os.replace(tmp, path)
+        if exclusive:
+            os.link(tmp, path)
+        else:
+            os.replace(tmp, path)
     finally:
         tmp.unlink(missing_ok=True)
 
@@ -55,6 +60,146 @@ def marker(path):
         data = json.loads(raw)
         require(data["version"] == 1)
         return data
+
+def _skill_file(path):
+    try:
+        st = path.lstat()
+    except FileNotFoundError:
+        return None
+    require(stat.S_ISREG(st.st_mode) and st.st_nlink == 1 and st.st_size <= 65536)
+    fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
+    with os.fdopen(fd, "rb") as f:
+        require(os.path.samestat(st, os.fstat(fd)))
+        return f.read(65537)
+
+def _refresh_skill(home):
+    # 现有会话沿用已保存的提示词。在 Hermes 支持时，按目标助手登记一次下轮刷新。
+    # 与 sessions refresh-prompts 同一入口，不在插件中再次启动 Hermes 或重载网关。
+    db = home/"state.db"
+    if not db.is_symlink() and db.is_file() and db.stat().st_nlink == 1:
+        from persistence_assembly import open_persistence, profile_scope
+        scope = profile_scope(home=home)
+        require(scope.profile_dir == home)
+        with open_persistence(scope) as store:
+            store.sessions.request_prompt_refresh(None)
+
+def _skill_template():
+    content = RESOURCE_SKILL.encode()
+    if not content.startswith(b"---"):
+        # 手动安装完整插件目录时，说明和脚本在同一份发布包内。
+        source = Path(__file__).parent/"aleph-resources"/"SKILL.md"
+        require(source.resolve() == source)
+        content = _skill_file(source)
+    require(content and content.startswith(b"---") and len(content) <= 65536)
+    return content.replace(b"\r\n", b"\n")
+
+def _skill_version(content):
+    # 内嵌和手动复制的版本都来自同一个 SKILL.md 的开头，和插件版本、安装记录格式无关。
+    lines = content.decode().splitlines()
+    if not lines or lines[0] != "---":
+        return ""
+    header = lines[1:lines.index("---", 1)]
+    versions = [line.partition(":")[2].strip() for line in header if line.startswith("version:")]
+    if not versions:
+        return ""
+    require(len(versions) == 1 and SKILL_VERSION.fullmatch(versions[0]))
+    return versions[0]
+
+def skill_info(home, action="status", *, expected=None, installed=None):
+    # 技能只是使用说明，不包含地址、密钥或权限。仅管理本助手有安装记录且未手改的内容。
+    require(action in ("status", "install", "remove", "connect", "disconnect"))
+    require(home.resolve() == home and home.is_dir())
+    folder = home/"skills"/"aleph-resources"
+    require(not folder.parent.is_symlink() and not folder.is_symlink())
+    path, stamp = folder/"SKILL.md", folder/".hostower-skill.json"
+    owner = hashlib.sha256(os.fsencode(home)).hexdigest()
+    raw = _skill_file(stamp)
+    if raw is None:
+        require(not folder.exists())
+        saved, old, policy = None, None, "auto"
+    else:
+        saved = json.loads(raw)
+        policy = saved["policy"]
+        require(saved["version"] == 1 and saved["owner"] == owner and policy in ("auto", "manual", "disabled"))
+        old = _skill_file(path)
+        if old is not None:
+            require(hashlib.sha256(old).hexdigest() in (saved["digest"], saved.get("previous")))
+    content = _skill_template()
+    latest = _skill_version(content)
+    require(latest)
+    version = ""
+    if old is not None:
+        # 安装中断时以实际落盘文件的摘要选择对应版本。未标版的旧记录只能认确实一样的内容。
+        field = "skill_version" if hashlib.sha256(old).hexdigest() == saved["digest"] else "previous_version"
+        declared = _skill_version(old)
+        version = saved.get(field, declared)
+        require(isinstance(version, str) and (not version or SKILL_VERSION.fullmatch(version)))
+        require(not declared or declared == version)
+    def info(state, version=""):
+        result = dict(state=state, skill_latest=latest)
+        if version:
+            result["skill_version"] = version
+        return result
+    if old is None:
+        state = "disabled" if policy == "disabled" else "available"
+    elif old == content:
+        state = "installed"
+    elif version and tuple(map(int, version.split("."))) >= tuple(map(int, latest.split("."))):
+        # 升级也不得回退助手已装的技能，或用另一份内容静默替换同一版本。
+        require(action == "status")
+        return info("conflict", version)
+    else:
+        state = "update"
+    if expected is not None or installed is not None:
+        require(expected == latest and installed == version)
+    # 手工安装不依赖授权。明确移除后，重接、容器重建、旧配对升级都不能偷偷装回。
+    if action == "status" or (action in ("connect", "disconnect") and policy != "auto"):
+        return info(state, version)
+    # 读取模板期间用户可能刚刚改过说明，不能据旧快照删除文件或更新安装记录。
+    require(_skill_file(stamp) == raw and _skill_file(path) == old)
+    if action == "disconnect":
+        if saved is not None:
+            if old is not None:
+                write(path, None)
+            write(stamp, None)
+            with contextlib.suppress(OSError):
+                folder.rmdir()
+        content, result = None, "available"
+    else:
+        # 首次手工安装或明确移除后再安装才转入手工管理。只更新内容时沿用原策略。
+        if action == "install" and (old is None or policy == "disabled"):
+            policy = "manual"
+        elif action == "remove":
+            policy = "disabled"
+        if policy == "disabled":
+            content = None
+        mark = dict(version=1, owner=owner, policy=policy, skill_version=latest if content else "",
+                    digest=hashlib.sha256(content).hexdigest() if content else None)
+        result = "disabled" if content is None else "installed"
+        if saved == mark and old == content:
+            return info(result, mark["skill_version"])
+        if raw is None:
+            folder.mkdir(mode=0o700, parents=True)
+        # 写到一半中断也能识别升级前后的内容，不会据此接管手改文件。
+        updating = dict(mark, previous=hashlib.sha256(old).hexdigest(), previous_version=version) if old and old != content else mark
+        write(stamp, json.dumps(updating).encode(), exclusive=raw is None)
+        require(_skill_file(path) == old)
+        if old != content:
+            write(path, content, exclusive=old is None)
+        if updating != mark:
+            write(stamp, json.dumps(mark).encode())
+    if old != content:
+        with contextlib.suppress(Exception):
+            _refresh_skill(home)
+    return info(result, latest if content else "")
+
+def resource_skill(home, action="status"):
+    return skill_info(home, action)["state"]
+
+def sync_skill(home, connected):
+    # 用户自有技能、只读目录和旧 Hermes 不支持的刷新都不能影响授权或回滚。
+    with contextlib.suppress(Exception):
+        resource_skill(home, "connect" if connected else "disconnect")
 
 def binding(home):
     # 同一个 Hermes 网关可加载多份配置。子助手不能继承默认助手的同名变量。
@@ -150,7 +295,10 @@ def apply_change(home, op, mode, url, expected="", *, link=None):
     if journal and "request" in journal:
         require(link and link.get("request") == journal["request"], "上一次接入中断，请先恢复")
     if op == "commit":
+        apply_skill = journal and "restored" not in journal and marker(mark) == journal["new"]
         pending.unlink()
+        if apply_skill:
+            sync_skill(home, bool(journal["new"]))
         return
     yaml = YAML()
     yaml.preserve_quotes = True
@@ -257,6 +405,8 @@ def apply_change(home, op, mode, url, expected="", *, link=None):
         args = ["hermes"] + (["-p", profile] if profile else [])
         result = subprocess.run(args + ["mcp", "test", SERVICE], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=90)
         require(result.returncode == 0, "Hermes 试连 Aleph 失败")
+        if op == "check":
+            sync_skill(home, True)
         print("hostower: Aleph MCP ✓", verified["grant"], verified["mode"], verified["limit"])
         print("hostower: 试连验证的是助手配置，无法确认常驻会话使用的授权。接入后请新开会话试搜。")
         return

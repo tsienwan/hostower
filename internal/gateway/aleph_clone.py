@@ -1,6 +1,6 @@
 # 默认助手可能手工接入了 Aleph，始终用已去掉授权的副本作克隆来源。
 # Hermes 发布新 profile 后立即通知常驻网关，不能先克隆密钥再清理。
-import os, re, subprocess, sys, tempfile
+import os, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 from ruamel.yaml import YAML
 
@@ -33,7 +33,21 @@ def clone():
             if not re.match(r"^\s*(export\s+)?"+TOKEN.pattern+r"\s*=", line)
             and not KEY.search(line)))
         (root/"profiles").mkdir(exist_ok=True)
-        for item in ("profiles", "SOUL.md", "skills", "plugins", "memories", "cache", "hindsight"):
+        skills = root/"skills"
+        managed = skills/"aleph-resources"
+        if not skills.is_symlink() and not managed.is_symlink() and (managed/".hostower-skill.json").exists():
+            # 受管资源技能属于已授权的助手，其他技能仍按 Hermes 的克隆规则保留。
+            def skip(folder, names):
+                ignored = {"aleph-resources"} if Path(folder) == skills else set()
+                for name in names:
+                    p = Path(folder)/name
+                    if not (p.is_symlink() or p.is_dir() or p.is_file()):
+                        ignored.add(name)
+                return ignored
+            shutil.copytree(skills, home/"skills", symlinks=True, ignore=skip)
+        elif skills.exists():
+            (home/"skills").symlink_to(skills)
+        for item in ("profiles", "SOUL.md", "plugins", "memories", "cache", "hindsight"):
             if (root/item).exists():
                 (home/item).symlink_to(root/item)
         # 用 Hermes 自身的克隆流程保留模型、技能和记忆。只换它读取默认设置的位置。

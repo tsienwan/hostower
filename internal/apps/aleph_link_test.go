@@ -3,6 +3,7 @@ package apps
 import (
 	"os/exec"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -63,13 +64,95 @@ func TestAlephLinkInstallation(t *testing.T) {
 	}
 	setup = strings.ReplaceAll(setup, "/opt/data/plugins/aleph-link", "plugins/aleph-link")
 	setup = strings.ReplaceAll(setup, "root = Path(\"plugins/aleph-link\")", "root = Path.cwd()/\"plugins/aleph-link\"")
-	runAlephConfig(t, setup+`
+	const prior = `
+# 复现旧插件的三份受管文件，升级时只替换未被修改的版本。
+root=Path.cwd()/"plugins"/"aleph-link"
+root.mkdir(parents=True)
+old={}
+for name in ("plugin.yaml", "__init__.py", "aleph_resources.py"):
+    (root/name).write_bytes(b"previous")
+    old[name]=hashlib.sha256(b"previous").hexdigest()
+(root/".hostower-install.json").write_bytes(json.dumps(dict(version=1,files=old)).encode())
+`
+	for _, scenario := range []struct{ prelude, running, reload string }{
+		{"", "True", "False"},
+		{prior, "False", "False"},
+		{prior, "True", "True"},
+	} {
+		runAlephConfig(t, scenario.prelude+`
+import types
+sys.modules["hermes_cli.service_manager"]=types.SimpleNamespace(detect_service_manager=lambda:"s6",
+    get_service_manager=lambda:types.SimpleNamespace(is_running=lambda slot:slot=="gateway-default" and `+scenario.running+`))
+sys.stdout=io.StringIO()
+`+setup+`
+assert sys.stdout.getvalue()==("reload\n" if `+scenario.reload+` else "")
 for name, value in files.items():
     raw = (root/name).read_bytes()
     assert raw == value.encode()
     if name.endswith(".py"):
         compile(raw, name, "exec")
+assert RESOURCE_SKILL.startswith("---") and "name: aleph-resources" in files["aleph_resources.py"]
+sys.stdout=io.StringIO()
+try:
+    exec(`+strconv.Quote(setup)+`)
+except SystemExit as e:
+    assert e.code==0
+else:
+    raise AssertionError("已安装的插件不应重复写入")
+assert sys.stdout.getvalue()==""
 `)
+	}
+	// 升级写了一部分便被中断。重试只能接受旧版与当前版本的混合，不能误覆盖手工修改。
+	runAlephConfig(t, prior+`
+install = `+strconv.Quote(setup)+`
+real_replace = os.replace
+def interrupt(src, dst):
+    if Path(dst).name == "aleph_resources.py":
+        raise OSError("interrupted")
+    real_replace(src, dst)
+os.replace = interrupt
+try:
+    exec(install)
+except OSError as e:
+    assert str(e) == "interrupted"
+else:
+    raise AssertionError("未复现升级中断")
+finally:
+    os.replace = real_replace
+assert (root/"__init__.py").read_bytes() == files["__init__.py"].encode()
+assert json.loads(stamp.read_bytes())["files"] == old
+path = root/"aleph_resources.py"
+assert path.read_bytes() == b"previous"
+path.write_bytes(b"custom")
+try:
+    exec(install)
+except SystemExit as e:
+    assert e.code and path.read_bytes() == b"custom"
+else:
+    raise AssertionError("覆盖了手工修改")
+path.write_bytes(b"previous")
+extra = root/"notes.txt"
+extra.write_bytes(b"local")
+exec(install)
+assert extra.read_bytes() == b"local"
+assert json.loads(stamp.read_bytes()) == expected
+assert all((root/k).read_bytes() == v.encode() for k,v in files.items())
+`)
+}
+
+func TestAlephSkillUpgrade(t *testing.T) {
+	app, _ := catalog(t).Get("hermes-docker")
+	binding, _, prior := bindingFixture(t)
+	prior.Version, prior.Binding = "1.1.1-3", &binding
+	update, err := app.PlanUpdate(prior, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if update.Version == prior.Version || !strings.Contains(update.Compose, "name: aleph-resources") ||
+		!strings.Contains(update.Compose, binding.ID) || !strings.Contains(update.Compose, binding.AlephURL) ||
+		len(update.Secrets) != 0 {
+		t.Fatal("原配对实例应从应用市场更新到带技能的模板，沿用绑定和原有密钥")
+	}
 }
 
 // 用实际插件处理请求。只替换 Hermes 的 SDK、主机和外部握手，测试不访问网络。
@@ -123,6 +206,43 @@ inspect_grant=inspect
 data=invoke()
 default,writer=data["targets"]
 assert default["identity"] != writer["identity"] and invoke()==data
+assert default["skill"]==writer["skill"]=="available"
+latest=_skill_version(RESOURCE_SKILL.encode())
+stale="0.0.0" if latest!="0.0.0" else "0.0.1"
+assert latest and default["skill_latest"]==writer["skill_latest"]==latest and "skill_version" not in writer
+def skill_request(t,action="install"):
+    return dict(version=1,instance=data["instance"],profile=t["profile"],identity=t["identity"],
+                skill="aleph-resources",action=action)
+install=skill_request(default)
+for patch in (dict(version=True),dict(key=key),dict(skill="../other"),dict(action="connect")):
+    invoke("skill",400,**dict(install,**patch))
+for patch in (dict(instance=secrets.token_hex(16)),dict(profile="writer"),dict(identity=writer["identity"]),
+              dict(profile="other")):
+    invoke("skill",403,**dict(install,**patch))
+assert invoke()==data
+expected=dict(install,state="installed",skill_version=latest,skill_latest=latest)
+del expected["action"]
+assert invoke("skill",**install)==invoke("skill",**install)==expected
+assert invoke()["targets"][0]["skill"]=="installed" and invoke()["targets"][1]["skill"]=="available"
+assert not (base/".env").exists() and not (base/"config.yaml").exists()
+expect_off=dict(expected,state="disabled")
+del expect_off["skill_version"]
+assert invoke("skill",**skill_request(default,"remove"))==expect_off
+assert invoke()["targets"][0]["skill"]=="disabled"
+preview=dict(install,expected_version=latest,installed_version="")
+for patch in (dict(expected_version=""),dict(expected_version="v1.0.0"),dict(expected_version="01.0.0"),
+              dict(installed_version=None),dict(installed_version="192.0.2.1"),dict(installed_version="0.0.1234567890")):
+    invoke("skill",400,**dict(preview,**patch))
+invoke("skill",400,**dict(install,expected_version=latest))
+invoke("skill",400,**dict(install,installed_version=""))
+invoke("skill",409,**dict(preview,expected_version=stale))
+invoke("skill",409,**dict(preview,installed_version=latest))
+assert invoke()["targets"][0]["skill"]=="disabled"
+assert invoke("skill",**preview)==expected
+assert invoke()["targets"][0]["skill_version"]==latest
+invoke("skill",409,**dict(preview,action="remove"))
+assert invoke()["targets"][0]["skill"]=="installed"
+assert invoke("skill",**dict(preview,action="remove",installed_version=latest))==expect_off
 disconnect=dict(version=1,profile="writer",bridge=data["instance"],identity=writer["identity"],
                 grant=grant,url=url,mode="confirm")
 request=dict(disconnect,transaction=secrets.token_hex(16))
@@ -166,6 +286,13 @@ result=invoke("connect",**body)
 assert result["reload"] and result["bridge"]==data["instance"] and result["identity"]==writer["identity"]
 assert invoke("connect",**body)==result and result["transaction"]==request["transaction"]
 pending=other/".hostower-aleph-pending.json"
+skill=Path("skills")/"aleph-resources"/"SKILL.md"
+assert not (other/skill).exists()
+sys.modules["hermes_constants"]=types.SimpleNamespace(get_default_hermes_root=lambda:base,get_hermes_home=lambda:base)
+ctx=types.SimpleNamespace(register_sdk_http_route=lambda *args:None)
+os.environ["HERMES_ALEPH_URL"]=url.removesuffix("/agent-resources")
+register(ctx)
+assert not (other/skill).exists()
 row=invoke()["targets"][1]
 assert row["state"]=="managed" and row["online"] and row["transaction"]==request["transaction"]
 assert not (base/".env").exists() and key in (other/".env").read_text()
@@ -199,6 +326,16 @@ for filename in (".env","config.yaml",".hostower-aleph.json"):
 (other/".env").write_bytes((other/".env").read_bytes()+b"OTHER=on\n")
 assert invoke("finalize",**request)==result
 assert not pending.exists() and "transaction" not in invoke()["targets"][1]
+assert (other/skill).read_bytes()==RESOURCE_SKILL.encode() and not (base/skill).exists()
+assert invoke()["targets"][1]["skill"]=="installed"
+# 旧配对在插件重启后补回说明，但不能接管原来指向别处的助手。
+(other/skill).unlink()
+os.environ["HERMES_ALEPH_URL"]="https://other.example.com"
+register(ctx)
+assert not (other/skill).exists()
+os.environ["HERMES_ALEPH_URL"]=url.removesuffix("/agent-resources")
+register(ctx)
+assert (other/skill).read_bytes()==RESOURCE_SKILL.encode()
 assert invoke("finalize",**request)==result
 invoke("rollback",409,**request)
 invoke("connect",409,**dict(body,profile="",identity=default["identity"]))
@@ -242,15 +379,35 @@ write=interrupt
 invoke("disconnect",409,**disconnect)
 write=real_write
 assert pending.exists() and invoke()["targets"][1]["state"]=="managed"
+assert (other/skill).exists()
 invoke("disconnect",409,**dict(disconnect,grant=secrets.token_hex(8)))
 invoke("disconnect",**disconnect)
 invoke("disconnect",**disconnect)
+assert not (other/skill).exists()
 assert invoke()["targets"][1]["state"]=="empty" and not pending.exists()
 request["transaction"]=secrets.token_hex(16)
 body=dict(request,key=key)
 invoke("connect",**body)
 invoke("rollback",**request)
 assert invoke()["targets"][1]["state"]=="empty" and key not in (other/".env").read_text()
+stored=snapshot(other)
+assert invoke("skill",**skill_request(writer,"remove"))["state"]=="disabled"
+assert snapshot(other)==stored
+request["transaction"]=secrets.token_hex(16)
+invoke("connect",**dict(request,key=key))
+invoke("finalize",**request)
+register(ctx)
+assert invoke()["targets"][1]["skill"]=="disabled" and not (other/skill).exists()
+stored=snapshot(other)
+assert invoke("skill",**skill_request(writer))["state"]=="installed"
+assert snapshot(other)==stored
+invoke("disconnect",**dict(disconnect,mode="confirm"))
+assert (other/skill).exists() and invoke()["targets"][1]["skill"]=="installed"
+(other/skill).write_text("personal")
+assert invoke()["targets"][1]["skill"]=="conflict"
+invoke("skill",409,**skill_request(writer))
+invoke("skill",409,**skill_request(writer,"remove"))
+assert (other/skill).read_text()=="personal"
 body["transaction"]=secrets.token_hex(16)
 manual=json.dumps({"mcp_servers":{"personal":{"url":url}}}).encode()
 (other/"config.yaml").write_bytes(manual)

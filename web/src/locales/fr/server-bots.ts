@@ -61,6 +61,8 @@ const dict: Record<string, string> = {
   "改不了智能体的 .env：{a}": "Impossible de modifier le fichier .env du bot : {a}",
   "写入模型设置失败": "Impossible d’écrire les réglages du modèle",
   "写入模型设置失败：{a}": "Impossible d’écrire les réglages du modèle : {a}",
+  "设定已写入，但未能刷新已有会话，请重新保存": "Les consignes ont été enregistrées, mais les conversations en cours n’ont pas pu être actualisées. Enregistrez à nouveau",
+  "设定已写入，但未能刷新已有会话，请重新保存：{a}": "Les consignes ont été enregistrées, mais les conversations en cours n’ont pas pu être actualisées. Enregistrez à nouveau : {a}",
   "容器没在运行：先在“已安装”里启动它": "Le conteneur n’est pas démarré. Démarrez-le d’abord dans « Installées »",
   "删除 Hermes 的智能体，连同它的记忆、会话和技能，无法恢复": "Supprime un bot Hermes avec sa mémoire, ses discussions et ses compétences. C’est irréversible",
   "删除 Hermes 的数据（记忆、会话、回滚点或全部），无法恢复": "Supprime des données de Hermes (mémoire, discussions, points de restauration ou tout). C’est irréversible",

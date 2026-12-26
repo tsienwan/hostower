@@ -173,12 +173,20 @@ root = Path.cwd()
 original = {"mcp_servers": {"custom":{"url":"https://example.com/agent-resources"}, "inline":{"headers":{"Authorization":"Bearer "+secret}}, "other":{"command":"example"}}, "model":"example"}
 (root/"config.yaml").write_text(json.dumps(original))
 (root/".env").write_text("OTHER=keep\nMY_TOKEN="+secret+"\n")
+(root/"skills"/"aleph-resources").mkdir(parents=True)
+(root/"skills"/"aleph-resources"/".hostower-skill.json").write_text("{}")
+(root/"skills"/"aleph-resources"/"SKILL.md").write_text("managed")
+(root/"skills"/"books").mkdir()
+(root/"skills"/"books"/"SKILL.md").write_text("keep")
 Path.symlink_to=lambda *args, **kwargs: None
 os.environ["HOSTOWER_ALEPH_TOKEN"]=secret
 def run(cmd, env, **kwargs):
     home=Path(env["HERMES_HOME"])
     assert "HOSTOWER_ALEPH_TOKEN" not in env
     assert (home/".env").read_text()=="OTHER=keep\n"
+    assert not (home/"skills"/"aleph-resources").exists()
+    assert (home/"skills"/"books"/"SKILL.md").read_text()=="keep"
+    assert (root/"skills"/"aleph-resources"/"SKILL.md").read_text()=="managed"
     assert json.loads((home/"config.yaml").read_text())=={"mcp_servers":{"other":{"command":"example"}}, "model":"example"}
     dest=root/"profiles"/"guide"
     dest.mkdir()
