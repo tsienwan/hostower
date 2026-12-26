@@ -10,7 +10,7 @@ KI-Coding-Assistenten auf Ihren Hosts folgen denselben Regeln: Jede Aufgabe wird
 
 Der Name setzt sich aus host + tower zusammen: Ein Leuchtturm sieht jedes Schiff auf dem Wasser und weist ihm den Weg.
 
-Aktuelle Version: **v0.49.0** (siehe [CHANGELOG.en.md](CHANGELOG.en.md)). Solange keine externe Sicherheitsprüfung abgeschlossen ist, betreiben Sie Hostower in einem privaten Netzwerk oder hinter einem Reverse-Proxy, der Benutzer authentifiziert.
+Aktuelle Version: **v0.50.0** (siehe [CHANGELOG.en.md](CHANGELOG.en.md)). Solange keine externe Sicherheitsprüfung abgeschlossen ist, betreiben Sie Hostower in einem privaten Netzwerk oder hinter einem Reverse-Proxy, der Benutzer authentifiziert.
 
 Hostower ist für eine einzelne Person gedacht: Es gibt genau ein Konto (den Eigentümer), keine weiteren Mitglieder und keine Berechtigungsstufen. Teilen Sie dieses Konto nicht, denn wer angemeldet ist, kann auf allen Hosts handeln.
 
@@ -83,9 +83,11 @@ Aufnahmen aus dem Entwicklungsmodus (simulierte Hosts), Oberfläche auf Englisch
 
 Speichern und testen Sie URL und API-Schlüssel von Prowlarr in jeder Aleph-Instanz. Alle Nutzer derselben Prowlarr-Instanz teilen sich Indexer, Schlüssel und Suchverlauf. Für eine Trennung richten Sie separate Prowlarr-Instanzen ein.
 
-Verwende Aleph v0.19.0 und die Hermes-Containervorlage `1.1.1-3`. Wähle unter **Apps → Installiert** bei Aleph **Hermes verbinden** oder bei Hermes **Aleph verbinden**. Wähle die Gegenstelle nach Host aus, prüfe den Namen des API-Schlüssels und reiche den Plan ein. Auf der Detailseite der L3-Anfrage gibt der Eigentümer den Bestätigungstext ein und bestätigt seine Identität einmal per Passkey oder Einmalcode. Hostower erstellt beide Container neu und prüft die Verbindung in beide Richtungen. Auf demselben Host kannst du die **vertrauenswürdige Aleph-Adresse** leer lassen.
+Verwende Aleph v0.20.0 und die Hermes-Containervorlage `1.1.1-4`. Wähle unter **Apps → Installiert** bei Aleph **Hermes verbinden** oder bei Hermes **Aleph verbinden**. Wähle die Gegenstelle nach Host aus, prüfe den Namen des API-Schlüssels und reiche den Plan ein. Auf der Detailseite der L3-Anfrage gibt der Eigentümer den Bestätigungstext ein und bestätigt seine Identität einmal per Passkey oder Einmalcode. Hostower erstellt beide Container neu und prüft die Verbindung in beide Richtungen. Auf demselben Host kannst du die **vertrauenswürdige Aleph-Adresse** leer lassen.
 
 Lege anschließend in Aleph unter **Download-Suche → Assistentenzugriff** die Rechte für jeden Assistenten fest. Entziehe diese Rechte, bevor du die Verbindung trennst. Manuelle HTTPS-Einstellungen bleiben erhalten. Mit einem Hostower-Chat-Token zeigt Aleph unter **Direkt mit Hermes verbunden** die Avatare der Assistenten an, die der verknüpften Instanz zugeordnet sind.
+
+Unter **Einstellungen → Fähigkeiten → Ressourcen finden und speichern** in Aleph kannst du die Fähigkeit für eine bestimmte Hermes-Instanz und einen Assistenten installieren, aktualisieren oder entfernen. Sie liefert nur Anweisungen. Zugriff erteilst du separat. Wenn eine Bestätigung nötig ist, erscheinen zuordenbare Speicheranfragen im ursprünglichen Chat, auch nach einer Delegation. Du kannst sie auch unter **Downloads** prüfen.
 
 ![Hermes-Instanz auf demselben oder einem anderen Host auswählen](docs/images/screenshots/en/assistant-binding.png)
 
@@ -134,10 +136,10 @@ Auf einem Linux-Server mit Docker und Docker Compose v2 als root (oder mit einem
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh)
 ```
 
-Für eine bestimmte Version hängen Sie deren Tag an (zum Beispiel `v0.49.0`):
+Für eine bestimmte Version hängen Sie deren Tag an (zum Beispiel `v0.50.0`):
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.49.0
+bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.50.0
 ```
 
 Für das Host-Modus-Image (verwaltet auch die eigene Maschine, läuft privilegiert) fügen Sie `--host` hinzu:
@@ -168,10 +170,10 @@ Offizielle Images werden in der GitHub Container Registry für linux/amd64 und l
 
 | Image | Verwendung |
 | --- | --- |
-| `ghcr.io/tsienwan/hostower:0.49.0` | Standard-Image: ohne root, schreibgeschütztes Root-Dateisystem, keine Shell. Verwaltet Hosts per SSH (auch die eigene Maschine, als gewöhnlicher SSH-Host hinzugefügt). Empfohlen. |
-| `ghcr.io/tsienwan/hostower:0.49.0-host` | Host-Modus-Image: verwaltet zusätzlich die eigene Maschine als eingebauten Host `local`. Läuft privilegiert – Befehle auf dieser Maschine laufen als root. |
+| `ghcr.io/tsienwan/hostower:0.50.0` | Standard-Image: ohne root, schreibgeschütztes Root-Dateisystem, keine Shell. Verwaltet Hosts per SSH (auch die eigene Maschine, als gewöhnlicher SSH-Host hinzugefügt). Empfohlen. |
+| `ghcr.io/tsienwan/hostower:0.50.0-host` | Host-Modus-Image: verwaltet zusätzlich die eigene Maschine als eingebauten Host `local`. Läuft privilegiert – Befehle auf dieser Maschine laufen als root. |
 
-`0` und `latest` (bzw. `0-host` und `latest-host`) zeigen immer auf die neueste Version; legen Sie in Produktion eine genaue Version wie `0.49.0` fest.
+`0` und `latest` (bzw. `0-host` und `latest-host`) zeigen immer auf die neueste Version; legen Sie in Produktion eine genaue Version wie `0.50.0` fest.
 
 ### 1. Starten
 

@@ -10,7 +10,7 @@ Les assistants de code IA installés sur vos hôtes suivent les mêmes règles :
 
 Le nom vient de host + tower : un phare voit chaque navire sur l'eau et le guide.
 
-Version actuelle : **v0.49.0** (voir [CHANGELOG.en.md](CHANGELOG.en.md)). Tant que le projet n'a pas passé d'audit de sécurité externe, faites-le tourner sur un réseau privé ou derrière un proxy inverse qui authentifie les utilisateurs.
+Version actuelle : **v0.50.0** (voir [CHANGELOG.en.md](CHANGELOG.en.md)). Tant que le projet n'a pas passé d'audit de sécurité externe, faites-le tourner sur un réseau privé ou derrière un proxy inverse qui authentifie les utilisateurs.
 
 Hostower est conçu pour une seule personne : il n'y a qu'un compte (le propriétaire), sans autres membres ni niveaux de droits. Ne partagez pas ce compte : toute personne connectée peut agir sur tous les hôtes.
 
@@ -83,9 +83,11 @@ Captures prises en mode développement (hôtes simulés), interface en anglais.
 
 Enregistrez et testez l’adresse et la clé API de Prowlarr dans chaque Aleph. Les utilisateurs d’un même Prowlarr partagent ses indexeurs, sa clé et son historique de recherche. Pour les isoler, déployez des instances distinctes de Prowlarr.
 
-Passez à Aleph v0.19.0 et au modèle de conteneur Hermes `1.1.1-3`. Dans **Applications → Installées**, choisissez **Lier Hermes** sous Aleph ou **Lier Aleph** sous Hermes. Sélectionnez l’autre instance par hôte, vérifiez le nom de la clé API et soumettez le plan. Sur la page de la demande L3, le propriétaire saisit la confirmation et vérifie une seule fois son identité avec une clé d’accès ou un code à usage unique. Hostower recrée les deux conteneurs et vérifie la connexion dans les deux sens. Sur le même hôte, vous pouvez laisser le champ **Adresse Aleph de confiance** vide.
+Passez à Aleph v0.20.0 et au modèle de conteneur Hermes `1.1.1-4`. Dans **Applications → Installées**, choisissez **Lier Hermes** sous Aleph ou **Lier Aleph** sous Hermes. Sélectionnez l’autre instance par hôte, vérifiez le nom de la clé API et soumettez le plan. Sur la page de la demande L3, le propriétaire saisit la confirmation et vérifie une seule fois son identité avec une clé d’accès ou un code à usage unique. Hostower recrée les deux conteneurs et vérifie la connexion dans les deux sens. Sur le même hôte, vous pouvez laisser le champ **Adresse Aleph de confiance** vide.
 
 Dans Aleph, ouvrez **Recherche de téléchargements → Accès des assistants** pour attribuer les droits de chaque assistant. Révoquez ces droits avant de dissocier les instances. Les réglages HTTPS manuels sont conservés. Si un jeton de conversation Hostower est configuré, Aleph affiche dans **Connexion directe à Hermes** les avatars des assistants identifiés sur l’instance liée.
+
+Dans Aleph, ouvrez **Réglages → Bibliothèque de compétences → Rechercher et enregistrer** pour installer, mettre à jour ou retirer la compétence pour une instance Hermes et un assistant précis. Elle fournit des instructions. Accordez les droits séparément. En mode confirmation, les demandes dont Aleph peut vérifier l’origine apparaissent dans la conversation de départ, même après délégation. Vous pouvez aussi les examiner dans **Téléchargements**.
 
 ![Sélectionner une instance Hermes sur le même hôte ou sur un autre hôte](docs/images/screenshots/en/assistant-binding.png)
 
@@ -134,10 +136,10 @@ Sur un serveur Linux avec Docker et Docker Compose v2, lancez en root (ou avec u
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh)
 ```
 
-Pour installer une version précise, ajoutez son étiquette (par exemple `v0.49.0`) :
+Pour installer une version précise, ajoutez son étiquette (par exemple `v0.50.0`) :
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.49.0
+bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.50.0
 ```
 
 Pour installer l’image mode hôte (elle gère aussi la machine qui l’exécute, en mode privilégié), ajoutez `--host` :
@@ -168,10 +170,10 @@ Les images officielles sont publiées sur GitHub Container Registry pour linux/a
 
 | Image | Usage |
 | --- | --- |
-| `ghcr.io/tsienwan/hostower:0.49.0` | Image par défaut : sans root, système de fichiers racine en lecture seule, sans shell. Gère les hôtes par SSH (y compris la machine qui l’exécute, ajoutée comme un hôte SSH ordinaire). Recommandée. |
-| `ghcr.io/tsienwan/hostower:0.49.0-host` | Image mode hôte : gère aussi la machine qui l’exécute comme hôte `local` intégré. S’exécute en mode privilégié — les commandes sur cette machine s’exécutent en root. |
+| `ghcr.io/tsienwan/hostower:0.50.0` | Image par défaut : sans root, système de fichiers racine en lecture seule, sans shell. Gère les hôtes par SSH (y compris la machine qui l’exécute, ajoutée comme un hôte SSH ordinaire). Recommandée. |
+| `ghcr.io/tsienwan/hostower:0.50.0-host` | Image mode hôte : gère aussi la machine qui l’exécute comme hôte `local` intégré. S’exécute en mode privilégié — les commandes sur cette machine s’exécutent en root. |
 
-`0` et `latest` (ou `0-host` et `latest-host`) pointent toujours vers la dernière version ; en production, fixez une version précise comme `0.49.0`.
+`0` et `latest` (ou `0-host` et `latest-host`) pointent toujours vers la dernière version ; en production, fixez une version précise comme `0.50.0`.
 
 ### 1. Démarrer
 

@@ -236,13 +236,27 @@ visudo -c
 
 ### Wie kann ein einzelner Hermes-Assistent in Aleph nach Ressourcen suchen?
 
-**Beide Instanzen in Hostower verbinden.** Du brauchst Aleph v0.19.0 und die Hermes-Containervorlage `1.1.1-3`. Melde dich als Hostower-Eigentümer an, sobald beide Container laufen. Verwende für jede Person separate Instanzen.
+**Beide Instanzen in Hostower verbinden.** Du brauchst Aleph v0.20.0 und die Hermes-Containervorlage `1.1.1-4`. Melde dich als Hostower-Eigentümer an, sobald beide Container laufen. Verwende für jede Person separate Instanzen.
 
 1. Öffne **Apps → Installiert**. Wähle bei Aleph **Hermes verbinden** oder bei Hermes **Aleph verbinden**. Suche nach Hostnamen, Alias oder Containernamen. Container auf demselben Host stehen ganz oben. Prüfe auf beiden Seiten den Host- und Instanznamen.
 2. Prüfe die Verbindungsart und den Hermes-API-Schlüssel. Ist kein Schlüssel vorausgewählt oder hat er sich geändert, wähle das App-Secret dieser Instanz. Klappe die Schritte zur Prüfung auf. Warte, bis alle laufenden Antworten abgeschlossen sind, und klicke auf **Zur Genehmigung einreichen**. Nach der Freigabe werden beide Container neu erstellt.
 3. Öffne in Aleph **Download-Suche → Assistentenzugriff** und erteile jedem Assistenten einzeln die gewünschten Rechte. Warte ein bis zwei Minuten und teste die Suche in einem neuen Chat. Zum Trennen entziehst du zuerst in Aleph die entsprechenden Assistentenrechte. Öffne dann die Verbindung auf einer der beiden Seiten, wähle **Verknüpfung aufheben** und beantrage die Freigabe.
 
 Das Verknüpfen und Trennen erfordern eine L3-Freigabe. Beim Einreichen wird nur eine Anfrage angelegt. Vor der Ausführung prüft der Eigentümer beide Instanzen und die Schritte auf der Detailseite, gibt den Bestätigungstext ein und bestätigt seine Identität einmal per Passkey oder Einmalcode.
+
+**Bereits verbunden?** Aktualisiere die Hermes-Containervorlage unter **Installiert**. Verbindungen und Berechtigungen bleiben erhalten. Bei einer separaten Hermes-Installation aktualisiere das gesamte unten genannte Plugin-Verzeichnis einschließlich `aleph-resources/SKILL.md` und starte das Gateway neu. Der Skill enthält nur Anweisungen und erteilt keine Such- oder Downloadrechte.
+
+Wähle in Aleph unter **Einstellungen → Fähigkeiten → Ressourcen finden und speichern** die Hermes-Instanz und den Assistenten aus. Wenn ein Plugin-Update nötig ist, aktualisiere die Hermes-Containervorlage und lade die Liste neu. Läuft noch das alte Plugin, starte das Gateway neu, wenn es gerade keine Anfragen bearbeitet.
+
+**Die Ressourcensuche hat eine eigene Skill-Version.** Das Plugin stellt die verfügbare Version bereit. Jeder Assistent hat seine eigene Kopie. Beim Aktualisieren bleibt die Installationsart erhalten.
+
+- Beim Erteilen der Berechtigung automatisch installierte Skills werden beim erneuten Verbinden oder Prüfen der Verbindung aktualisiert. Das Trennen entfernt nur unveränderte automatische Installationen.
+- Manuell installierte Skills bleiben beim Trennen erhalten und müssen manuell aktualisiert werden. Nach einer Deinstallation ist eine manuelle Neuinstallation nötig.
+- Eigene Dateien und manuelle Änderungen bleiben erhalten. Das Plugin verhindert auch ein Downgrade und ersetzt bei gleicher Versionsnummer keine abweichenden Inhalte.
+
+**Keine Speicheranfrage im Chat?** Prüfe vor einem erneuten Versuch die **Downloads** in Aleph. Bei einer Delegation braucht der speichernde Assistent eine eigene Berechtigung und muss den Zuordnungscode der aktuellen Nachricht zurückgeben. Fehlt der Code oder lässt sich die Instanz nicht verifizieren, bearbeite die Anfrage unter Downloads.
+
+**Ein laufender Chat verwendet noch die alten Anweisungen?** Falls Hermes die Aktualisierung von Prompts unterstützt, lädt der betreffende Agent die in Hostower gespeicherten Anweisungen bei der nächsten Nachricht neu. Der Verlauf bleibt erhalten. Schlägt die Aktualisierung fehl, speichere erneut. Bei älteren Hermes-Versionen öffne einen neuen Chat.
 
 **Ein Avatar fehlt unter „Direkt mit Hermes verbunden“?** Prüfe, ob Aleph ein Chat-Token für dieses Hostower hat, die Instanzen verknüpft sind und Hermes online ist. Aktualisiere die Assistentenliste. Bestehende Verknüpfungen bleiben gültig. Der Standardassistent trägt das Hermes-Logo. Wenn Aleph die Instanz nicht eindeutig zuordnen kann, zeigt es einen festen lokalen Avatar. Gleichnamige Assistenten anderer Instanzen bleiben unberücksichtigt.
 

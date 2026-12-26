@@ -236,13 +236,27 @@ visudo -c
 
 ### Comment autoriser un assistant Hermes à chercher des ressources dans Aleph ?
 
-**Liaison bidirectionnelle dans Hostower.** Utilisez Aleph v0.19.0 et le modèle de conteneur Hermes `1.1.1-3`. Lorsque les deux conteneurs sont en cours d’exécution, connectez-vous en tant que propriétaire de Hostower. Prévoyez des instances distinctes pour chaque personne.
+**Liaison bidirectionnelle dans Hostower.** Utilisez Aleph v0.20.0 et le modèle de conteneur Hermes `1.1.1-4`. Lorsque les deux conteneurs sont en cours d’exécution, connectez-vous en tant que propriétaire de Hostower. Prévoyez des instances distinctes pour chaque personne.
 
 1. Ouvrez **Applications → Installées**. Choisissez **Lier Hermes** sous Aleph ou **Lier Aleph** sous Hermes. Recherchez un hôte, un alias ou un nom de conteneur. Les conteneurs du même hôte apparaissent en premier. Vérifiez le nom de l’hôte et de l’instance de chaque côté.
 2. Vérifiez le mode de connexion et la clé API Hermes. Si aucune clé n’est sélectionnée ou si elle a changé, choisissez le secret d’application de cette instance. Dépliez les étapes pour vérifier le plan. Attendez la fin des réponses en cours, puis cliquez sur **Soumettre pour approbation**. Une fois la demande approuvée, les deux conteneurs seront recréés.
 3. Dans Aleph, ouvrez **Recherche de téléchargements → Accès des assistants** et attribuez les droits à chaque assistant. Attendez une à deux minutes avant de lancer une recherche dans une nouvelle conversation. Pour dissocier les instances, révoquez d’abord les autorisations concernées dans Aleph. Ouvrez la liaison depuis l’une des deux instances, cliquez sur **Dissocier** et soumettez la demande pour approbation.
 
 La liaison et la dissociation nécessitent une approbation L3. La soumission crée une demande en attente. Avant l’exécution, le propriétaire vérifie les deux instances et les étapes sur la page de la demande, saisit la confirmation et vérifie une seule fois son identité avec une clé d’accès ou un code à usage unique.
+
+**Déjà associé ?** Mettez à jour le modèle de conteneur Hermes dans **Installées** pour conserver les associations et les autorisations. Pour une installation autonome, mettez à jour tout le répertoire du module indiqué ci-dessous, y compris `aleph-resources/SKILL.md`, puis redémarrez la passerelle. La compétence fournit uniquement des consignes et ne donne aucun droit de recherche ou de téléchargement.
+
+Dans Aleph, ouvrez **Réglages → Bibliothèque de compétences → Rechercher et enregistrer**, puis sélectionnez l’instance Hermes et l’assistant. Si Aleph demande une mise à jour du module, mettez à jour le modèle de conteneur Hermes et actualisez la liste. Si la passerelle utilise encore l’ancien module, redémarrez-la lorsqu’elle est au repos.
+
+**La compétence de recherche a sa propre version.** Le module fournit la version disponible et chaque assistant dispose de sa propre copie. La mise à jour conserve le mode d’installation.
+
+- Les compétences installées automatiquement avec l’autorisation sont mises à jour lors de la reconnexion ou du test de connexion. La déconnexion supprime uniquement les installations automatiques non modifiées.
+- Les compétences installées manuellement restent après la déconnexion et se mettent à jour manuellement. Après une désinstallation volontaire, seule une réinstallation manuelle les réactive.
+- Le module préserve les fichiers personnels et les modifications locales. Il refuse les retours à une version antérieure et les remplacements de contenu à numéro de version identique.
+
+**La demande n’apparaît pas dans la conversation ?** Avant de réessayer, vérifiez les **Téléchargements** dans Aleph. En cas de délégation, l’assistant chargé de l’enregistrement doit disposer de sa propre autorisation et renvoyer le code du tour en cours. Sans ce code ou si Aleph ne peut pas vérifier l’instance, traitez la demande dans Téléchargements.
+
+**Une conversation suit encore les anciennes consignes ?** Si Hermes permet de recharger les instructions, l’agent concerné relira celles enregistrées dans Hostower au prochain message. L’historique est conservé. Si le rechargement échoue, enregistrez à nouveau. Sur les anciennes versions de Hermes, ouvrez une nouvelle conversation.
 
 **Un avatar manque dans « Connexion directe à Hermes » ?** Vérifiez qu’Aleph dispose d’un jeton de conversation pour ce panneau Hostower, que les instances sont liées et qu’Hermes est en ligne. Actualisez la liste des assistants. Les liaisons existantes restent valides. L’assistant par défaut affiche le logo Hermes. Si Aleph ne peut pas identifier l’instance, il affiche un avatar local stable et ignore les assistants du même nom sur les autres instances.
 

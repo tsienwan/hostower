@@ -4,6 +4,15 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.50.0 — 2026-12-26
+
+### Confirm downloads in Aleph chats
+
+- Save requests appear in the chat that started them when Aleph can verify their origin. A Hermes assistant handling a delegated request uses its own grant. Aleph requires owner confirmation for delegated saves with a routing code. In confirmation mode, choose a folder, confirm or decline in the chat or in Downloads. Requests without a verified origin remain in Downloads.
+- Open Settings → Skill library in Aleph to install, update or remove Find and save resources for a specific Hermes instance and assistant. The skill has its own version and grants no permissions. Manual installations survive disconnection. Reconnecting respects explicit removals and leaves edited files intact.
+- On versions of Hermes that support prompt refresh, agents pick up changes to their instructions on the next turn. Existing chats and history stay intact. Save again if the refresh fails.
+- The app catalog now includes Aleph and the standalone search adapter 0.20.0. Update the Hermes container template to 1.1.1-4 to keep existing links and grants. For standalone Hermes, update the entire aleph-link plugin directory and restart the gateway. Plugin 1.1.0 includes resource skill 1.0.0.
+
 ## v0.49.0 — 2026-12-26
 
 ### Verify once when linking Aleph and Hermes

@@ -10,7 +10,7 @@
 
 名字是 host + tower：燈塔照得見海面上的每一艘船，並為它們指引方向。
 
-目前版本：**v0.49.0**（變更紀錄見 [CHANGELOG.md](CHANGELOG.md)）。在通過外部安全審查之前，建議只在內網或放在會驗證身分的反向代理之後使用。
+目前版本：**v0.50.0**（變更紀錄見 [CHANGELOG.md](CHANGELOG.md)）。在通過外部安全審查之前，建議只在內網或放在會驗證身分的反向代理之後使用。
 
 Hostower 供一個人使用：只有一個帳號（擁有者），沒有多成員和權限劃分。不要和別人共用這個帳號——登入進來的人能操作所有主機。
 
@@ -83,9 +83,11 @@ Hostower 供一個人使用：只有一個帳號（擁有者），沒有多成�
 
 請在每個 Aleph 分別儲存並測試 Prowlarr 位址與 API 金鑰。共用同一個 Prowlarr 的執行個體也共用站台、金鑰與搜尋記錄。需要隔離時請分開部署。
 
-先更新至 Aleph v0.19.0 和 Hermes 容器範本 `1.1.1-3`。在 **應用 → 已安裝** 中，從 Aleph 點選 **綁定 Hermes**，或從 Hermes 點選 **綁定 Aleph**。依主機選擇另一端的執行個體，核對 API 金鑰名稱後送出要求。擁有者在 L3 要求詳情頁輸入確認內容，並使用通行密鑰或動態驗證碼驗證一次。Hostower 會重建兩個容器，並檢查雙方是否能互相連線。安裝在同一台主機時，**信任的 Aleph 位址** 可以留空。
+先更新至 Aleph v0.20.0 和 Hermes 容器範本 `1.1.1-4`。在 **應用 → 已安裝** 中，從 Aleph 點選 **綁定 Hermes**，或從 Hermes 點選 **綁定 Aleph**。依主機選擇另一端的執行個體，核對 API 金鑰名稱後送出要求。擁有者在 L3 要求詳情頁輸入確認內容，並使用通行密鑰或動態驗證碼驗證一次。Hostower 會重建兩個容器，並檢查雙方是否能互相連線。安裝在同一台主機時，**信任的 Aleph 位址** 可以留空。
 
 綁定後，在 Aleph 的 **資源搜尋 → 助手授權** 中為每位助手分別選擇權限。解除綁定前，請先撤銷這些授權。現有的手動 HTTPS 設定會保留。設定 Hostower 的工作階段權杖後，Aleph 的「直連 Hermes」清單會顯示此執行個體中已配對的智慧體頭像。
+
+在 Aleph 的 **設定 → 技能庫 → 資源搜尋與儲存** 中，可依 Hermes 執行個體和助手安裝、更新或解除安裝技能。技能只提供操作說明，仍須另行授權。逐次確認時，來源可核對的儲存請求會顯示在發起的對話中，包括委派給其他助手的請求。也可在 **下載任務** 中處理。
 
 ![選取同一台或其他主機上的 Hermes 執行個體](docs/images/screenshots/en/assistant-binding.png)
 
@@ -134,10 +136,10 @@ flowchart TB
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh)
 ```
 
-要安裝指定版本，在後面加上版本標籤（例如 `v0.49.0`）：
+要安裝指定版本，在後面加上版本標籤（例如 `v0.50.0`）：
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.49.0
+bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.50.0
 ```
 
 要安裝宿主機版（還會管理所在的這台機器，以特權容器執行），加上 `--host`：
@@ -168,10 +170,10 @@ bash install.sh
 
 | 映像檔 | 用途 |
 | --- | --- |
-| `ghcr.io/tsienwan/hostower:0.49.0` | 預設映像檔：非 root、根檔案系統唯讀、沒有 shell，透過 SSH 管理主機（要管理所在的這台機器，就把它當作一般 SSH 主機加進來）。建議使用。 |
-| `ghcr.io/tsienwan/hostower:0.49.0-host` | 宿主機版：還會把所在的機器當作內建的 `local` 主機來管理。以特權容器執行，在這台機器上執行的指令是 root 身分。 |
+| `ghcr.io/tsienwan/hostower:0.50.0` | 預設映像檔：非 root、根檔案系統唯讀、沒有 shell，透過 SSH 管理主機（要管理所在的這台機器，就把它當作一般 SSH 主機加進來）。建議使用。 |
+| `ghcr.io/tsienwan/hostower:0.50.0-host` | 宿主機版：還會把所在的機器當作內建的 `local` 主機來管理。以特權容器執行，在這台機器上執行的指令是 root 身分。 |
 
-`0` 和 `latest`（宿主機版是 `0-host` 和 `latest-host`）一律指向最新版本；正式環境請固定具體版本，例如 `0.49.0`。
+`0` 和 `latest`（宿主機版是 `0-host` 和 `latest-host`）一律指向最新版本；正式環境請固定具體版本，例如 `0.50.0`。
 
 ### 1. 啟動
 

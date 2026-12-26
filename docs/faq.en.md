@@ -236,13 +236,27 @@ visudo -c
 
 ### How do I give one Hermes assistant access to Aleph resources?
 
-**Link both instances in Hostower.** Use Aleph v0.19.0 and Hermes container template `1.1.1-3`. Once both containers are running, sign in as the Hostower owner. Use separate instances for different users.
+**Link both instances in Hostower.** Use Aleph v0.20.0 and Hermes container template `1.1.1-4`. Once both containers are running, sign in as the Hostower owner. Use separate instances for different users.
 
 1. Open **Apps → Installed**. Choose **Link Hermes** under Aleph or **Link Aleph** under Hermes. Search by host name, alias or container name. Containers on the same host appear first. Check the host and instance names on both sides.
 2. Check the connection method and Hermes API key. If no key is selected or the key has changed, select the app secret for this instance. Expand the steps to review the plan. Wait for any replies to finish, then choose **Submit for approval**. Approval recreates both containers.
 3. In Aleph, open **Download search → Assistant access** and grant each assistant its own permissions. Wait a minute or two and try a search in a new chat. To unlink the instances, first revoke the relevant assistant grants in Aleph. Open the link from either side, choose **Unbind** and submit for approval.
 
 Linking and unlinking both require L3 approval. Submitting a plan creates a pending request. The owner reviews both instances and the steps on the request page, types the confirmation and verifies once with a passkey or an authenticator code before execution.
+
+**Already paired?** Update the Hermes container template under **Installed** to keep existing links and grants. For standalone Hermes, update the entire plugin directory described below, including `aleph-resources/SKILL.md`, then restart the gateway. The skill provides instructions only. It grants no search or download access.
+
+In Aleph, open **Settings → Skill library → Find and save resources** and select the Hermes instance and assistant. If prompted to update the plugin, update the Hermes container template and refresh the list. If the gateway still uses the old plugin, restart it when idle.
+
+**Resource skill versions** are independent of the plugin version. Each assistant uses its own copy. The plugin supplies the available version, and updates preserve the installation mode.
+
+- Skills installed automatically with a grant update when you reconnect or check the connection. Disconnecting removes only unmodified automatic installations.
+- Manually installed skills require manual updates and remain after disconnecting. If you uninstall a skill, reconnecting leaves it off until you install it again manually.
+- The plugin leaves user files and edits untouched. It also refuses to downgrade or replace different content under the same version.
+
+**No save request in the chat?** Check **Downloads** in Aleph before trying again. If you delegate a task, the assistant that saves the resource needs its own grant and must pass back the routing code for this turn. If the code is missing or Aleph cannot verify the instance, review the request in Downloads.
+
+**An existing chat still uses the old instructions?** On versions of Hermes that support prompt refresh, saving an agent in Hostower tells that agent to reload its instructions on the next turn. Chat history stays intact. If the refresh fails, save again. On older versions of Hermes, start a new chat.
 
 **Missing an avatar in Hermes Direct?** Check that Aleph has a chat token for this Hostower, the instances are linked and Hermes is online. Refresh the assistant list. Existing links remain valid. The default assistant uses the Hermes logo. If Aleph cannot match the instance, it shows a consistent local avatar and ignores namesakes on other instances.
 
