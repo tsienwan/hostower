@@ -142,9 +142,16 @@
 .chat-md > :first-child { margin-top: 0; }
 .chat-md > :last-child { margin-bottom: 0; }
 .chat-md p, .chat-md ul, .chat-md ol, .chat-md blockquote, .chat-md pre, .chat-md table { margin-bottom: 0.6em; }
-/* 长文件名留出换行的宽度，多出来的列在表内横滑，别把一行拆成好几截。 */
-.chat-md table { font-size: 14px; line-height: 1.5; font-variant-numeric: tabular-nums; overscroll-behavior-x: contain; }
-.chat-md th, .chat-md td { padding: 7px 9px; }
+/* 会话用连续的灰色行带。圆角和横向滚动都留给表格外框，文件预览仍用原来的网格。 */
+.chat-md table { width: fit-content; max-width: 100%; border: 1px solid var(--line); border-radius: 12px; border-collapse: separate; border-spacing: 0;
+  font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; overscroll-behavior-x: contain; }
+.chat-md th, .chat-md td { border: 0; vertical-align: middle; padding: 12px 10px; }
+.chat-md th { padding-block: 10px; font-size: 13px; line-height: 18px; font-weight: 610; background: color-mix(in srgb, var(--text) 11%, var(--said)); }
+.chat-md tbody tr { background: var(--said); }
+.chat-md tbody tr:nth-child(even) { background: color-mix(in srgb, var(--text) 6%, var(--said)); }
+[data-theme="light"] .chat-md th { background: color-mix(in srgb, var(--text) 6%, var(--said)); }
+[data-theme="light"] .chat-md tbody tr { background: #fff; }
+[data-theme="light"] .chat-md tbody tr:nth-child(even) { background: var(--said); }
 .chat-md .loose { min-width: 12.5em; }
 /* 命令和代码自动换行：聊天里要一眼看全，不用左右滑 */
 .chat-md pre, .chat-md pre code { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -495,6 +502,11 @@ button.step-head:hover .step-title { color: var(--text); }
   .chat-mine, .chat-bub { font-size: 15px; }
   .chat-mine { max-width: 84%; }
   .chat-bub { max-width: 90%; padding: 10px 15px; }
+  .chat-bub:has(.chat-md table) { padding-inline: 10px; }
+  .chat-md table { font-size: 12px; line-height: 18px; }
+  .chat-md th { font-size: 12px; padding: 8px 4px; }
+  .chat-md td { padding: 10px 4px; }
+  .chat-md .loose { min-width: 10em; }
   .chat-reply.named > .chat-said { padding-left: 0; }
   .chat-wait-act { flex: 1 1 100%; justify-content: flex-end; }
   /* 输入框和查找条浮在对话上，后面的字往下淡出去；--foot 是输入框现在的高度（ChatBox 量的） */
