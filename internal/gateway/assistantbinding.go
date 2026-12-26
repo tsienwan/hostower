@@ -364,7 +364,7 @@ func (s *Server) assistantBindingSet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in bindingBody
-	if !readJSON(w, r, &in) || !in.Preview && !s.requireVerified(w, r) {
+	if !readJSON(w, r, &in) {
 		return
 	}
 	a := actor(sessionOf(r))

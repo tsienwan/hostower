@@ -67,7 +67,9 @@ sys.exit("hostower: 请检查 Hermes 的启动状态和 Aleph 回连地址")`
 func (s *Server) assistantSteps(a, h bindingEnd, b apps.HermesBinding, key string, existing bool) (kernel.PlanSpec, error) {
 	var plan kernel.PlanSpec
 	bind := key != ""
-	plan.Declared = risk.L2
+	// 提交只进入待审批队列。绑定与解除都会改变两端的信任关系，
+	// 声明 L3 让最终批准也只限所有者，并由内核要求现场验证和手动确认。
+	plan.Declared = risk.L3
 	plan.Snippet = bindingSource + b.ID
 	action := "解除绑定"
 	order := []bindingEnd{h, a}

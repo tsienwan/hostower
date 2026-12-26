@@ -78,7 +78,7 @@ func TestAssistantBindingGateway(t *testing.T) {
 			t.Fatal(err)
 		}
 		steps := p.Check.Steps
-		if len(steps) != 6 || p.Check.Level < risk.L2 || !strings.Contains(steps[0].Command, "compare_digest") || !strings.Contains(steps[1].Command, "-check-bind") || !strings.Contains(steps[2].Command, "hw-ab-") || !strings.Contains(steps[3].Command, "HERMES_ALEPH_BINDING") || !strings.Contains(steps[5].Undo, "-unbind-hermes") {
+		if len(steps) != 6 || p.Check.Level != risk.L3 || !strings.Contains(steps[0].Command, "compare_digest") || !strings.Contains(steps[1].Command, "-check-bind") || !strings.Contains(steps[2].Command, "hw-ab-") || !strings.Contains(steps[3].Command, "HERMES_ALEPH_BINDING") || !strings.Contains(steps[5].Undo, "-unbind-hermes") {
 			t.Fatalf("预检、专网或回滚缺失，共 %d 步", len(steps))
 		}
 		in.Instance, in.Peer = in.Peer, in.Instance
@@ -87,13 +87,13 @@ func TestAssistantBindingGateway(t *testing.T) {
 		t.Fatal("预览产生审批")
 	}
 	in.Preview = false
-	call("owner", false, "", &in, 403)
+	call("ops", true, "", &in, 403)
 	var result struct{ Request *kernel.Request }
-	if err := json.Unmarshal(call("owner", true, "", &in, 200), &result); err != nil {
+	if err := json.Unmarshal(call("owner", false, "", &in, 200), &result); err != nil {
 		t.Fatal(err)
 	}
 	q := result.Request
-	if q == nil || q.State != kernel.StatePending || len(q.Targets) != 6 || !strings.HasPrefix(q.Snippet, bindingSource) || q.Level < risk.L2 || !touchesApp(q, "web-1", "catalog") || !touchesApp(q, "web-1", "hermes-a") {
+	if q == nil || q.State != kernel.StatePending || len(q.Targets) != 6 || !strings.HasPrefix(q.Snippet, bindingSource) || q.Level != risk.L3 || !touchesApp(q, "web-1", "catalog") || !touchesApp(q, "web-1", "hermes-a") {
 		t.Fatal("应产生一份同时锁定两端的分步审批")
 	}
 	for i, step := range q.Targets {
@@ -107,6 +107,53 @@ func TestAssistantBindingGateway(t *testing.T) {
 	}
 	in.Instance, in.Peer = in.Peer, in.Instance
 	call("owner", true, "", &in, 409)
+
+	// 绑定和解绑都只在批准时验证。走实际审批处理函数，开发会话仅模拟已完成强验证。
+	approve := func(role string, verified bool, digest, typed string, want int) {
+		t.Helper()
+		data, _ := json.Marshal(fields{"digest": digest, "typed": typed})
+		r := httptest.NewRequest("POST", "/api/v1/requests/"+q.ID+"/approve", bytes.NewReader(data))
+		r.SetPathValue("id", q.ID)
+		w := httptest.NewRecorder()
+		s.approve(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, memorySession(role, verified))))
+		if w.Code != want {
+			t.Fatalf("期望 %d，得到 %d %.180s", want, w.Code, w.Body.String())
+		}
+	}
+	for _, op := range []string{"bind", "unbind"} {
+		if op == "unbind" {
+			in = bindingBody{appTarget: in.appTarget, PeerHost: in.PeerHost, Peer: in.Peer, ID: strings.TrimPrefix(q.Snippet, bindingSource), Op: op, Preview: true}
+			var p struct{ Check memoryPreview }
+			if err := json.Unmarshal(call("owner", false, "", &in, 200), &p); err != nil || p.Check.Level != risk.L3 {
+				t.Fatal("解绑预览必须声明 L3", err)
+			}
+			in.Preview = false
+			call("ops", true, "", &in, 403)
+			result.Request = nil
+			if err := json.Unmarshal(call("owner", false, "", &in, 200), &result); err != nil || result.Request == nil {
+				t.Fatal("解绑应无需先验证就可提交待审批计划", err)
+			}
+			q = result.Request
+		}
+		approve("ops", true, q.Digest, q.Confirm, 403)
+		approve("owner", false, q.Digest, q.Confirm, 428)
+		approve("owner", true, "changed", q.Confirm, 409)
+		approve("owner", true, q.Digest, "", 400)
+		pending, err := s.Kernel.Get(q.ID)
+		if err != nil || pending.State != kernel.StatePending || pending.Level != risk.L3 || len(pending.Approvals) != 0 {
+			t.Fatal("现场确认前不能放行", err)
+		}
+		for _, st := range pending.Targets {
+			if st.StartedAt != nil || st.State != "waiting" || st.Level != risk.L3 {
+				t.Fatal("未批准的步骤不应执行或降级")
+			}
+		}
+		approve("owner", true, q.Digest, q.Confirm, 200)
+		done := waitState(t, s, q.ID, kernel.StateDone)
+		if len(done.Approvals) != 1 || !done.Approvals[0].DevBypass {
+			t.Fatal("每份计划应只有一次批准，且保留验证来源")
+		}
+	}
 }
 
 func TestAssistantBindingRoute(t *testing.T) {

@@ -9,7 +9,6 @@ import { useT, ts } from "../i18n";
 import { afterSubmit } from "../quick";
 import { fail, useStore } from "../store";
 import { LevelBadge, Modal } from "../ui";
-import { VerifyCancelled, withVerify } from "../verify";
 import { PlanPreview } from "./AppBackupCopy";
 import { PeerPicker } from "./AppPeerPicker";
 import { remoteAddress } from "./AppResourceKeys";
@@ -159,11 +158,11 @@ function Review({ source, target, id, peer, back }: {
     if (busy || !ready || !check?.steps?.length) return;
     setBusy(true);
     try {
-      const r = await withVerify(() => api.setAssistantBinding({ ...body, preview: false }));
+      const r = await api.setAssistantBinding({ ...body, preview: false });
       if (!r.request) throw new Error(t("未收到审批请求，请检查活动记录。"));
       source.onClose();
       await afterSubmit(nav, [r.request], { watch: true });
-    } catch (e) { if (!(e instanceof VerifyCancelled)) fail(e); } finally { setBusy(false); }
+    } catch (e) { fail(e); } finally { setBusy(false); }
   };
   return <Modal title={peer ? t("双向绑定") : t("解除绑定")} onClose={() => { if (!busy) source.onClose(); }}
     footer={<>
