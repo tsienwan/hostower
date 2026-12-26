@@ -105,6 +105,19 @@ def _skill_version(content):
     require(len(versions) == 1 and SKILL_VERSION.fullmatch(versions[0]))
     return versions[0]
 
+def _start_skill_folder(stamp, record):
+    # 先在同一文件系统写好归属记录，再让正式目录可见。首次安装中断后，重试时只会
+    # 看到尚未安装或有记录的目录。没有记录的同名目录即使为空，也不能判为本插件所有。
+    folder = stamp.parent
+    folder.parent.mkdir(mode=0o700, exist_ok=True)
+    require(folder.parent.resolve() == folder.parent)
+    with tempfile.TemporaryDirectory(dir=folder.parent, prefix=".hostower-skill-") as tmp:
+        staged = Path(tmp)/folder.name
+        staged.mkdir(mode=0o700)
+        write(staged/stamp.name, record, exclusive=True)
+        require(folder.parent.resolve() == folder.parent and not folder.is_symlink() and not folder.exists())
+        staged.rename(folder)
+
 def skill_info(home, action="status", *, expected=None, installed=None):
     # 技能只是使用说明，不包含地址、密钥或权限。仅管理本助手有安装记录且未手改的内容。
     require(action in ("status", "install", "remove", "connect", "disconnect"))
@@ -120,7 +133,8 @@ def skill_info(home, action="status", *, expected=None, installed=None):
     else:
         saved = json.loads(raw)
         policy = saved["policy"]
-        require(saved["version"] == 1 and saved["owner"] == owner and policy in ("auto", "manual", "disabled"))
+        require(type(saved["version"]) is int and saved["version"] == 1 and saved["owner"] == owner
+                and policy in ("auto", "manual", "disabled"))
         old = _skill_file(path)
         if old is not None:
             require(hashlib.sha256(old).hexdigest() in (saved["digest"], saved.get("previous")))
@@ -145,9 +159,11 @@ def skill_info(home, action="status", *, expected=None, installed=None):
     elif old == content:
         state = "installed"
     elif version and tuple(map(int, version.split("."))) >= tuple(map(int, latest.split("."))):
-        # 升级也不得回退助手已装的技能，或用另一份内容静默替换同一版本。
-        require(action == "status")
-        return info("conflict", version)
+        # 版本冲突时不覆盖、不降级。只允许核对过双方版本的显式卸载或断开自动安装。
+        # 用户文件、手改内容、无归属的目录在前面已经拒绝，不能走到这里。
+        require(action in ("status", "disconnect") or
+                (action == "remove" and expected == latest and installed == version))
+        state = "conflict"
     else:
         state = "update"
     if expected is not None or installed is not None:
@@ -156,38 +172,35 @@ def skill_info(home, action="status", *, expected=None, installed=None):
     if action == "status" or (action in ("connect", "disconnect") and policy != "auto"):
         return info(state, version)
     # 读取模板期间用户可能刚刚改过说明，不能据旧快照删除文件或更新安装记录。
-    require(_skill_file(stamp) == raw and _skill_file(path) == old)
-    if action == "disconnect":
-        if saved is not None:
-            if old is not None:
-                write(path, None)
-            write(stamp, None)
-            with contextlib.suppress(OSError):
-                folder.rmdir()
-        content, result = None, "available"
+    require(folder.resolve() == folder and _skill_file(stamp) == raw and _skill_file(path) == old)
+    if action == "disconnect" and saved is None:
+        return info("available")
+    # 首次手工安装或明确移除后再安装才转入手工管理。只更新内容时沿用原策略。
+    if action == "install" and (old is None or policy == "disabled"):
+        policy = "manual"
+    elif action == "remove":
+        policy = "disabled"
+    # 断开只清理自动安装的说明，保留归属记录和用户增添的文件。重接时可恢复自动安装。
+    if action in ("remove", "disconnect"):
+        content = None
+    mark = dict(version=1, owner=owner, policy=policy, skill_version=latest if content else "",
+                digest=hashlib.sha256(content).hexdigest() if content else None)
+    result = {"disconnect": "available", "remove": "disabled"}.get(action, "installed")
+    if saved == mark and old == content:
+        return info(result, mark["skill_version"])
+    # 写到一半中断也能识别升级前后的内容，不会据此接管手改文件。
+    updating = dict(mark, previous=hashlib.sha256(old).hexdigest(), previous_version=version) if old and old != content else mark
+    record = json.dumps(updating).encode()
+    if raw is None:
+        _start_skill_folder(stamp, record)
     else:
-        # 首次手工安装或明确移除后再安装才转入手工管理。只更新内容时沿用原策略。
-        if action == "install" and (old is None or policy == "disabled"):
-            policy = "manual"
-        elif action == "remove":
-            policy = "disabled"
-        if policy == "disabled":
-            content = None
-        mark = dict(version=1, owner=owner, policy=policy, skill_version=latest if content else "",
-                    digest=hashlib.sha256(content).hexdigest() if content else None)
-        result = "disabled" if content is None else "installed"
-        if saved == mark and old == content:
-            return info(result, mark["skill_version"])
-        if raw is None:
-            folder.mkdir(mode=0o700, parents=True)
-        # 写到一半中断也能识别升级前后的内容，不会据此接管手改文件。
-        updating = dict(mark, previous=hashlib.sha256(old).hexdigest(), previous_version=version) if old and old != content else mark
-        write(stamp, json.dumps(updating).encode(), exclusive=raw is None)
-        require(_skill_file(path) == old)
-        if old != content:
-            write(path, content, exclusive=old is None)
-        if updating != mark:
-            write(stamp, json.dumps(mark).encode())
+        write(stamp, record)
+    require(folder.resolve() == folder and _skill_file(stamp) == record and _skill_file(path) == old)
+    if old != content:
+        write(path, content, exclusive=old is None)
+    if updating != mark:
+        require(folder.resolve() == folder and _skill_file(stamp) == record and _skill_file(path) == content)
+        write(stamp, json.dumps(mark).encode())
     if old != content:
         with contextlib.suppress(Exception):
             _refresh_skill(home)

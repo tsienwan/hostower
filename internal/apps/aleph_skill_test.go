@@ -40,13 +40,27 @@ def connect():
     sys.stdin=io.StringIO(key)
     apply_change(home,"connect","confirm",url)
 def commit():
-    apply_change(home,"commit","","")
+    if os.name == "posix":
+        # 走面板在容器内的入口。刷新提示词不能再启动 Hermes 争用同一把锁。
+        sys.argv=["script","commit","writer","confirm",url]
+        main()
+    else:
+        apply_change(home,"commit","","")
 connect()
 assert not path.exists()
 apply_change(home,"rollback","","")
 commit()
 assert not path.exists() and not refresh
 connect()
+if os.name == "posix":
+    with lock(base):
+        try:
+            commit()
+        except BlockingIOError:
+            pass
+        else:
+            raise AssertionError("没有拒绝并发写入")
+    assert not path.exists() and not refresh
 commit()
 assert path.read_bytes()==RESOURCE_SKILL.encode() and "save_resource" in RESOURCE_SKILL
 assert key not in RESOURCE_SKILL and url not in RESOURCE_SKILL and grant not in RESOURCE_SKILL
@@ -76,6 +90,98 @@ apply_change(home,"disconnect","","")
 commit()
 assert not path.exists() and (path.parent/"NOTES.md").read_text()=="keep"
 assert copy.exists() and len(refresh)==3
+assert resource_skill(home)=="available"
+connect()
+commit()
+assert path.read_bytes()==RESOURCE_SKILL.encode() and (path.parent/"NOTES.md").read_text()=="keep"
+assert len(refresh)==4
+`)
+}
+
+func TestAlephSkillInitialInstallRecovery(t *testing.T) {
+	runAlephConfig(t, `
+home = Path.cwd()
+folder = home/"skills"/"aleph-resources"
+path,stamp = folder/"SKILL.md",folder/".hostower-skill.json"
+sync_skill(home,False)
+assert not folder.exists()
+folder.mkdir(parents=True)
+for action in ("connect", "disconnect", "remove", "install"):
+    try:
+        resource_skill(home,action)
+    except Refused:
+        pass
+    else:
+        raise AssertionError("接管了用户的空目录")
+    assert folder.is_dir() and not list(folder.iterdir())
+folder.rmdir()
+original=write
+def interrupt(p,v,**kwargs):
+    if p.name==fail_at:
+        raise OSError("interrupted")
+    original(p,v,**kwargs)
+write=interrupt
+fail_at=stamp.name
+sync_skill(home,True)
+assert resource_skill(home)=="available" and not folder.exists()
+fail_at=path.name
+sync_skill(home,True)
+assert resource_skill(home)=="available" and not path.exists() and marker(stamp)["policy"]=="auto"
+write=original
+sync_skill(home,True)
+assert resource_skill(home)=="installed" and path.read_bytes()==RESOURCE_SKILL.encode()
+# 自动移除后留下的记录不再认领同名用户文件。
+sync_skill(home,False)
+assert resource_skill(home)=="available" and not path.exists() and marker(stamp)["digest"] is None
+path.write_bytes(b"owned")
+sync_skill(home,True)
+sync_skill(home,False)
+assert path.read_bytes()==b"owned"
+`)
+}
+
+func TestAlephManagedVersionConflictRemoval(t *testing.T) {
+	runAlephConfig(t, skillVersions+`
+for policy in ("manual","auto"):
+    for latest in ("1.0.0","1.1.0"):
+        home=Path.cwd()/(policy+latest)
+        home.mkdir()
+        folder=home/"skills"/"aleph-resources"
+        path,stamp=folder/"SKILL.md",folder/".hostower-skill.json"
+        RESOURCE_SKILL=test_skill("1.1.0")
+        resource_skill(home, "install" if policy=="manual" else "connect")
+        original=path.read_bytes()
+        RESOURCE_SKILL=test_skill(latest)+"\n另一份内容"
+        assert skill_info(home)==dict(state="conflict",skill_latest=latest,skill_version="1.1.0")
+        pins=dict(expected=latest,installed="1.1.0")
+        def reject(action,**kwargs):
+            before=path.read_bytes(),stamp.read_bytes()
+            try:
+                skill_info(home,action,**kwargs)
+            except Refused:
+                pass
+            else:
+                raise AssertionError("冲突时错误地改写了文件")
+            assert before==(path.read_bytes(),stamp.read_bytes())
+        reject("install",**pins)
+        reject("remove")
+        reject("remove",expected="2.0.0",installed="1.1.0")
+        reject("remove",expected=latest,installed="1.0.0")
+        path.write_bytes(original+b"custom")
+        reject("remove",**pins)
+        reject("disconnect")
+        path.write_bytes(original)
+        sync_skill(home,True)
+        assert path.read_bytes()==original
+        sync_skill(home,False)
+        if policy=="manual":
+            assert path.read_bytes()==original
+            assert skill_info(home,"remove",**pins)==dict(state="disabled",skill_latest=latest)
+            sync_skill(home,True)
+            assert marker(stamp)["policy"]=="disabled"
+        else:
+            assert resource_skill(home)=="available" and marker(stamp)["policy"]=="auto"
+        assert not path.exists()
 `)
 }
 
