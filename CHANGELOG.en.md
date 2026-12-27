@@ -4,6 +4,13 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.51.0 — 2026-12-27
+
+- **App catalog.** Aleph and the standalone search adapter now use 0.22.0. Update Aleph and its Hermes plugin before enabling proactive messages on a direct connection.
+- **Hermes can follow up.** Open **Proactive messages** in an Aleph chat to choose topics, a check interval, a daily limit and quiet hours for each assistant. This is off by default. The assistant decides whether to reach out and waits for your reply before sending another message. Checks may use model quota.
+- **Direct connections and chat tokens.** For direct connections, update the Hermes Docker template to `1.1.1-5` or, for a standalone deployment, the entire `aleph-link` plugin to `1.2.0`. With a Hostower chat token, proactive messages appear in the original one-to-one chat. This requires a managed Hermes container on a host that allows unattended L1 actions. High-sensitivity hosts are excluded.
+- **Fewer duplicate update prompts.** When the catalog catches up to an upstream tag you already installed, Hostower compares the Compose configuration and the image each container uses. If the deployment matches, it skips the redundant prompt and automatic update. Separate template revisions still appear when needed.
+
 ## v0.50.2 — 2026-12-27
 
 - **App catalog.** Aleph and its standalone search adapter now use 0.21.1. Aleph can log transactions from Apple Shortcuts, start downloads from chat tables and switch between four companions. Handle pending download and ledger confirmations before updating Aleph, as they expire on restart.
