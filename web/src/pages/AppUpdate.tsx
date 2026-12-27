@@ -9,6 +9,14 @@ import { useT } from "../i18n";
 import { Stepper } from "../controls";
 import { rememberBackupFirst, rememberBackupKeep, rememberBackupLimit, rememberRemoveOld, rememberedBackupFirst, rememberedBackupKeep, rememberedBackupLimit, rememberedRemoveOld } from "../removeOld";
 
+// 应用列表、容器页和确认框用同一种版本号。只换清单时明确展示修订号，避免出现同版本互相升级。
+export function appVersions(r: AppInstalled, t: ReturnType<typeof useT>) {
+  const manifest = r.imageVersion && t("清单 {v}", { v: r.version });
+  const manifestOnly = !!r.imageVersion && !!r.update && r.imageVersion === r.imageUpdate;
+  const target = manifestOnly ? t("清单 {v}", { v: r.update! }) : r.imageUpdate || r.update || r.newer;
+  return { current: r.imageVersion || r.version, target, manifest, manifestOnly };
+}
+
 /** 更新一个或几个应用实例之前的确认框（应用页和容器页共用）：看清楚更新哪些、换到哪个版本，选要不要先备份数据、要不要删旧镜像。 */
 export function AppUpdateDialog({ rows, onClose, onSubmitted }: { rows: (AppInstalled & { host: string; title: string })[]; onClose: () => void; onSubmitted?: () => void }) {
   const t = useT();
@@ -43,11 +51,15 @@ export function AppUpdateDialog({ rows, onClose, onSubmitted }: { rows: (AppInst
       </>}>
       <div className="mig-list upd-list">
         {rows.map((r) => {
-          const to = r.update || r.newer;
+          const { current, target, manifest, manifestOnly } = appVersions(r, t);
           return (
             <div key={r.host + "/" + r.instance}>
               <span className="grow path"><b>{r.title}</b> <span className="muted mono">{r.title === r.instance ? r.host : `${r.instance} · ${r.host}`}</span></span>
-              <span className="mono num upd-ver">{to ? `${r.version} → ${to}` : <>{r.version}{r.rebuilt && <span className="muted"> · {t("镜像有新构建")}</span>}</>}</span>
+              <span className="mono num upd-ver" title={manifest}>
+                {current}
+                {manifestOnly ? <span className="muted app-manifest">{manifest} → {r.update}</span>
+                  : target ? ` → ${target}` : r.rebuilt && <span className="muted"> · {t("镜像有新构建")}</span>}
+              </span>
             </div>
           );
         })}

@@ -1,5 +1,6 @@
 // zh-TW 词典：应用市场（pages/Apps.tsx）。
 const dict: Record<string, string> = {
+  "清单 {v}": "清單 {v}",
   "更新中": "更新中",
   "更多操作": "更多操作",
   "只在本机":

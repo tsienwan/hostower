@@ -83,6 +83,54 @@ func (d *deployment) matches(compose string) bool {
 	return true
 }
 
+// ImageVersions 仅用于展示。主镜像必须能和清单版本、同一次查询的容器一一对应。
+// 多个可升级镜像、滚动标签或缺少镜像信息时，保留清单原值，不能猜哪个是应用版本。
+func (a *App) ImageVersions(inst Installed, update, newer string) (current, target string) {
+	if inst.Type != TypeCompose || a.Type != inst.Type || a.Name != inst.App {
+		return "", ""
+	}
+	var primary string
+	for _, img := range a.Images() {
+		_, tag := splitImage(img)
+		if _, ok := parseSemverTag(tag); !ok {
+			continue
+		}
+		if primary != "" {
+			return "", ""
+		}
+		primary = img
+	}
+	repo, tag := splitImage(primary)
+	base, _, _ := strings.Cut(a.Version, "-")
+	if primary == "" || strings.TrimPrefix(tag, "v") != base {
+		return "", ""
+	}
+	want, _ := splitImage(normImage(primary))
+	for _, c := range inst.Containers {
+		name, actual := splitImage(normImage(c.image))
+		if name != want {
+			continue
+		}
+		if _, ok := parseSemverTag(actual); !ok || current != "" && current != actual {
+			return "", ""
+		}
+		current = actual
+	}
+	if current == "" {
+		return "", ""
+	}
+	if update != "" {
+		// 清单升级会沿用更高的上游标签，不能预告降级。
+		target = tag
+		if kept := a.keepTags(inst.Tags)[repo]; kept != "" {
+			target = kept
+		}
+	} else {
+		target = newer
+	}
+	return strings.TrimPrefix(current, "v"), strings.TrimPrefix(target, "v")
+}
+
 // splitImage 把镜像拆成镜像名和标签。
 func splitImage(img string) (name, tag string) {
 	i := strings.LastIndex(img, ":")
@@ -136,7 +184,7 @@ func (a *App) keepTags(tags map[string]string) map[string]string {
 }
 
 // UpstreamTags 查一个实例用的镜像在上游同一大版本里有没有更新的版本：返回 镜像名 → 新标签。
-// 只看固定版本标签（x.y.z 写法）；预发布版本、跨大版本的不算。都查不到时返回第一个错误。
+// 只看固定版本标签（x.y.z 写法）；预发布版本、跨大版本的不算。部分查询失败时也返回第一个错误。
 func (r *Registry) UpstreamTags(ctx context.Context, images []string) (map[string]string, error) {
 	out := map[string]string{}
 	var firstErr error
@@ -159,5 +207,5 @@ func (r *Registry) UpstreamTags(ctx context.Context, images []string) (map[strin
 	if len(out) == 0 {
 		return nil, firstErr
 	}
-	return out, nil
+	return out, firstErr
 }

@@ -56,6 +56,11 @@ type installedView struct {
 	apps.Installed
 	// 清单追平时列表按等价版本展示，自动审批去重仍用主机记录里的版本。
 	recordVersion string
+	newTags       map[string]string // 自动更新按仓库核对，不能只比较第一个新标签
+	tagErr        error
+	// 只给界面用。原始清单和标签仍用于更新、审批、去重。
+	ImageVersion string `json:"imageVersion,omitempty"`
+	ImageUpdate  string `json:"imageUpdate,omitempty"`
 	// 只在供所有者选择的候选列表中标明同机 Prowlarr 占用情况。
 	SearchOwner string `json:"searchOwner,omitempty"`
 	// Update 是可以更新到的版本；没有更新时为空。
@@ -175,7 +180,9 @@ func (s *Server) installedOnOpts(ctx context.Context, a kernel.Actor, hosts []st
 						// 版本和目录一样：看镜像仓库里同一个标签有没有新构建、上游有没有新版本（同一大版本里的或新的大版本）。
 						n := s.appRegistry.CheckImages(ctx, app.ImagesFor(v.Record), digests)
 						v.Rebuilt, v.Remote, v.Upstream, v.Newer = n.Rebuilt, n.Remote, n.Major, n.Newer
+						v.newTags, v.tagErr = n.NewTags, n.TagErr
 					}
+					v.ImageVersion, v.ImageUpdate = app.ImageVersions(v.Installed, v.Update, v.Newer)
 				}
 				out[i].Installed = append(out[i].Installed, v)
 			}
@@ -525,11 +532,20 @@ type actionPlan struct {
 // actionItem 是其中一个实例的那一份：先备份再更新时按实例拆成步骤。
 type actionItem struct {
 	host, instance string
-	name           string // 说明里的写法：更新时带着新版本
+	name           string            // 说明里的写法：更新时带着新版本
+	version        string            // 实际的更新目标，供自动更新核对
+	newTags        map[string]string // 这次确实换上的新标签
 	command        string
 	removing       bool // 成功后会删掉旧镜像
 	rec            apps.Record
 	containers     []string
+}
+
+func updateLabel(version string, tags map[string]string) string {
+	if len(tags) > 0 {
+		return strings.Join(sortedValues(tags), ", ")
+	}
+	return version
 }
 
 // planAppAction 渲染对若干实例的操作。实例是什么应用、什么类型，以主机上的 app.json 为准（只读查询），不信调用方传来的。
@@ -615,10 +631,17 @@ func (s *Server) planAppAction(ctx context.Context, a kernel.Actor, in appAction
 					}
 				}
 				// 容器应用已经是目录里的版本时，看上游同一大版本里有没有新标签：有就换过去。
-				// 查不到（仓库连不上）时照常按目录更新，只是不换标签。
+				// 仓库查询失败时手动更新沿用已查到的结果，自动更新要等下次检查。
 				var upstream map[string]string
-				if current := app.EffectiveRecord(*rec); rec.Type == apps.TypeCompose && apps.Compare(app.Version, current.Version) <= 0 {
-					upstream, _ = s.appRegistry.UpstreamTags(ctx, app.ImagesFor(current))
+				var images []string
+				current := app.EffectiveRecord(*rec)
+				if rec.Type == apps.TypeCompose && apps.Compare(app.Version, current.Version) <= 0 {
+					images = app.ImagesFor(current)
+					var err error
+					upstream, err = s.appRegistry.UpstreamTags(ctx, images)
+					if err != nil && a.Kind == kernel.System && a.ID == kernel.AppUpdateActorID {
+						return nil, err
+					}
 				}
 				p, err := app.PlanUpdateRemoveOld(*rec, v, upstream, old)
 				if err != nil {
@@ -626,9 +649,32 @@ func (s *Server) planAppAction(ctx context.Context, a kernel.Actor, in appAction
 				}
 				item.removing = len(apps.OldImages(old, p.Compose)) > 0
 				c = p.Command
-				label := p.Version
-				if len(p.Tags) > 0 {
-					label = strings.Join(sortedValues(p.Tags), ", ")
+				label := updateLabel(p.Version, p.Tags)
+				item.version = p.Version
+				if current.Version == p.Version {
+					item.version = label
+				} else if len(p.Tags) > 0 {
+					// 更新清单但保留较新的上游镜像，同时写明清单修订号和镜像。
+					var kept []string
+					for name, tag := range p.Tags {
+						kept = append(kept, name+":"+tag)
+					}
+					sort.Strings(kept)
+					label = p.Version + " (" + strings.Join(kept, ", ") + ")"
+				}
+				// 与 CheckImages 一样，按清单顺序显示首个新标签，同时核对其余镜像。
+				for _, image := range images {
+					i := strings.LastIndexByte(image, ':')
+					if i < 0 {
+						continue
+					}
+					if tag := p.Tags[image[:i]]; tag != "" && tag != image[i+1:] {
+						if item.newTags == nil {
+							item.newTags = map[string]string{}
+							item.version = tag
+						}
+						item.newTags[image[:i]] = tag
+					}
 				}
 				item.name = inst + " → " + label
 			} else {

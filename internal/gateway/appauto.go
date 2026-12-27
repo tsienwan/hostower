@@ -320,6 +320,7 @@ func (s *Server) autoUpdateCheck(ctx context.Context) (int, error) {
 	now := time.Now()
 	type group struct {
 		app, version string
+		newTags      map[appTarget]map[string]string
 		targets      []appTarget
 		keys         []string
 	}
@@ -339,6 +340,7 @@ func (s *Server) autoUpdateCheck(ctx context.Context) (int, error) {
 	groups := map[string]*group{}
 	var order []string
 	var failed []string
+	var errs []string
 	aa := s.appAuto
 	inUse := memoryHosts(s.Kernel.List(0))
 	for start := 0; start < len(hosts); start += maxAppTargets {
@@ -362,21 +364,31 @@ func (s *Server) autoUpdateCheck(ctx context.Context) (int, error) {
 				if !send {
 					continue
 				}
-				target := x.Update
+				if x.tagErr != nil {
+					errs = append(errs, x.App+"："+x.tagErr.Error())
+					continue
+				}
+				target := cmp.Or(x.Update, x.Newer)
 				if target == "" {
-					target = x.Version
+					target = updateLabel(x.Version, x.Tags)
 				}
 				gk := x.App + "@" + target
+				// 换到某个标签和已有这个标签、只拉取新构建的核对条件不同。
+				if x.Update == "" && x.Newer != "" {
+					gk = "tag/" + gk
+				}
 				if allowed[[3]string{ha.Host, x.App, x.Instance}] {
 					gk = "l2/" + gk
 				}
 				g := groups[gk]
 				if g == nil {
-					g = &group{app: x.App, version: target}
+					g = &group{app: x.App, version: target, newTags: map[appTarget]map[string]string{}}
 					groups[gk] = g
 					order = append(order, gk)
 				}
-				g.targets = append(g.targets, appTarget{Host: ha.Host, Instance: x.Instance})
+				t := appTarget{Host: ha.Host, Instance: x.Instance}
+				g.targets = append(g.targets, t)
+				g.newTags[t] = x.newTags
 				g.keys = append(g.keys, key)
 			}
 		}
@@ -386,7 +398,6 @@ func (s *Server) autoUpdateCheck(ctx context.Context) (int, error) {
 	opts := aa.opts
 	aa.mu.Unlock()
 	submitted := 0
-	var errs []string
 	for _, gk := range order {
 		g := groups[gk]
 		for start := 0; start < len(g.targets); start += maxAppTargets {
@@ -400,7 +411,7 @@ func (s *Server) autoUpdateCheck(ctx context.Context) (int, error) {
 				}
 			}
 			if err == nil {
-				err = s.bindAutoUpdates(p, g.targets[start:end], g.app, g.version, scopes)
+				err = s.bindAutoUpdates(p, g.targets[start:end], g.app, g.version, g.newTags, scopes)
 			}
 			if err != nil {
 				errs = append(errs, gk+"："+err.Error())

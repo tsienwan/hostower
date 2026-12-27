@@ -1511,6 +1511,7 @@ type Container struct {
 	State  string `json:"state"`
 	Status string `json:"status"`
 	Ports  string `json:"ports"`
+	image  string // 仅用于在同一实例内核对实际镜像，不下发仓库地址。
 }
 
 // Installed 是主机上的一个实例。
@@ -1598,8 +1599,11 @@ func ParseListDigests(out string) ([]Installed, map[string]string) {
 		if len(f) > 5 && (f[0] == f[1] || list[i-1].App == SearchAdapter && f[1] == f[0]+"-relay") {
 			nets[f[0]] = strings.Split(f[5], ",")
 		}
-		if d := list[i-1].deployed; d != nil && len(f) > 6 {
-			d.images[c.Name] = f[6]
+		if len(f) > 6 {
+			c.image = f[6]
+			if d := list[i-1].deployed; d != nil {
+				d.images[c.Name] = c.image
+			}
 		}
 		list[i-1].Containers = append(list[i-1].Containers, c)
 	}

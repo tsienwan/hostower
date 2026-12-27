@@ -868,6 +868,8 @@ export interface AppRecord { app: string; version: string; type: AppType; instan
   /** 这个实例已经迁到了哪台主机（迁走以后这里的不再启动、不再更新）。 */
   movedTo?: string }
 export interface AppInstalled extends AppRecord { searchOwner?: string; searchPeers?: string[]; containers: { name: string; state: string; status: string; ports: string }[]; update?: string; blocked?: string; rebuilt?: boolean; upstream?: string; newer?: string; known: boolean; /** 长期记忆服务：有“记忆”。 */ memory?: boolean; guide?: AppGuide; panel?: AppPanel; backup?: AppBackupBrief;
+  /** 从当前实例核实的镜像版本和更新后的镜像版本，仅供展示。 */
+  imageVersion?: string; imageUpdate?: string;
   /** 主机上有几份备份（连恢复前自动另存的）、有没有开着的定时备份：卸载时要用。 */
   backups?: number; backupSchedule?: boolean }
 /** 列表上的备份概况；没有数据的应用没有这一项。problem：定时备份没有按时做成。 */

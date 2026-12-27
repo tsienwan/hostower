@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -140,8 +141,11 @@ func TestAppAutoCatalogCatchUp(t *testing.T) {
 		}
 		return h.Installed[0]
 	}
-	if x := check(); x.Version != a.Version || len(x.Tags) != 0 || x.Update != "" || x.Rebuilt || x.Newer != "" {
+	if x := check(); x.Version != a.Version || x.ImageVersion != "0.21.1" || x.ImageUpdate != "" || len(x.Tags) != 0 || x.Update != "" || x.Rebuilt || x.Newer != "" {
 		t.Fatalf("已按上游更新的实例不应重复更新：%+v", x)
+	}
+	if x := s.installedOn(ctx, testOwner, []string{"web-2"})[0].Installed[0]; x.ImageVersion != "0.20.2" || x.ImageUpdate != "0.21.1" || x.Update != a.Version {
+		t.Fatalf("另一台主机仍应显示自己的旧镜像和目录目标：%+v", x)
 	}
 	if raw := installedOf(t, s, "web-1", "catalog"); raw.Version != "0.20.2-1" || raw.Tags[name] != "0.21.1" {
 		t.Fatalf("读取时不能改写原始记录：%+v", raw)
@@ -151,7 +155,7 @@ func TestAppAutoCatalogCatchUp(t *testing.T) {
 	}
 	key := "web-2/catalog@" + a.Version
 	r, err := s.Kernel.Get(s.appAuto.sent[key].Req)
-	if err != nil || len(s.appAuto.sent) != 1 || len(r.Targets) != 1 || r.Targets[0].Host != "web-2" || r.State != kernel.StatePending {
+	if err != nil || len(s.appAuto.sent) != 1 || len(r.Targets) != 1 || r.Targets[0].Host != "web-2" || r.State != kernel.StatePending || r.Snippet != "app-auto:aleph@"+a.Version {
 		t.Fatalf("只有另一台主机需要批准：%+v %v", r, err)
 	}
 	// 两台主机的实例名和原设置一致，在另一台也执行之前生成的上游更新。
@@ -174,7 +178,7 @@ func TestAppAutoCatalogCatchUp(t *testing.T) {
 	s.appRegistry.RegistryBase = func(string) string { return reg.URL }
 	s.appRegistry.Forget()
 	x := check()
-	if x.Update != "" || !x.Rebuilt || x.Newer != "0.21.2" {
+	if x.Update != "" || !x.Rebuilt || x.Newer != "0.21.2" || x.ImageVersion != "0.21.1" || x.ImageUpdate != "0.21.2" {
 		t.Fatalf("后续镜像更新丢失：%+v", x)
 	}
 	if k, _ := autoKey("web-1", x); k != "web-1/catalog@0.20.2-1^0.21.2" {
@@ -187,6 +191,163 @@ func TestAppAutoCatalogCatchUp(t *testing.T) {
 	plan, err := s.planAppAction(ctx, testOwner, appActionBody{Action: actUpdate, Targets: []appTarget{{Host: "web-1", Instance: "catalog"}}})
 	if err != nil || !strings.Contains(plan.items[0].command, name+":0.21.2") {
 		t.Fatalf("计划没有使用新的上游标签：%v", err)
+	}
+}
+
+// 同名实例中，一台在换上游标签，另一台已经用这个标签、只需要拉取同标签的新构建。
+func TestAppAutoUpstreamVersion(t *testing.T) {
+	s := appSetup(t)
+	ctx := context.Background()
+	a, _ := s.apps.Get("aleph")
+	a.Version = "0.25.0-1"
+	a.Compose = "services:\n  aleph:\n    image: example/aleph:0.25.0\n"
+	for _, host := range []string{"web-1", "web-2"} {
+		installAs(t, s, host, "aleph", "home")
+	}
+	p, err := a.PlanUpdateRemoveOld(installedOf(t, s, "web-2", "home").Record, "", map[string]string{"example/aleph": "0.25.1"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runApproved(t, s, "web-2", p.Command)
+	digest := "sha256:" + strings.Repeat("1", 64)
+	reg := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if req.Method == http.MethodHead {
+			w.Header().Set("Docker-Content-Digest", digest)
+			return
+		}
+		io.WriteString(w, `{"tags":["0.25.1"]}`)
+	}))
+	defer reg.Close()
+	s.appRegistry.RegistryBase = func(string) string { return reg.URL }
+	if n, err := s.autoUpdateCheck(ctx); err != nil || n != 2 {
+		t.Fatalf("新标签和重建应分开核对：%d %v", n, err)
+	}
+	var batch []kernel.AppApproval
+	for _, key := range []string{"web-1/home@0.25.0-1^0.25.1", "web-2/home@0.25.0-1#" + digest} {
+		r, err := s.Kernel.Get(s.appAuto.sent[key].Req)
+		if err != nil || r.Snippet != "app-auto:aleph@0.25.1" || len(r.Targets) != 1 || r.Targets[0].Host != keyHost(key) ||
+			!strings.Contains(r.Targets[0].Command, "example/aleph:0.25.1") || !strings.Contains(r.Intent, "home → 0.25.1") {
+			t.Fatalf("自动请求与镜像不一致：%s %+v %v", key, r, err)
+		}
+		batch = append(batch, kernel.AppApproval{ID: r.ID, Digest: r.Digest})
+	}
+	if n, err := s.autoUpdateCheck(ctx); err != nil || n != 0 {
+		t.Fatalf("待批请求不应重复：%d %v", n, err)
+	}
+	owner := testOwner
+	owner.MaxLevel = risk.L3
+	if _, err := s.Kernel.ApproveAppUpdates(ctx, batch, owner, kernel.Proof{Reauthed: true, Typed: "2"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, b := range batch {
+		waitState(t, s, b.ID, kernel.StateDone)
+	}
+	if got := installedOf(t, s, "web-1", "home"); got.Version != a.Version || got.Tags["example/aleph"] != "0.25.1" {
+		t.Fatalf("更新后应保留清单版本和实际标签：%+v", got)
+	}
+	// 只发布新的清单修订时，仍保留较新的镜像，审批里需要能看出到底改了什么。
+	a.Version = "0.25.0-2"
+	if n, err := s.autoUpdateCheck(ctx); err != nil || n != 1 {
+		t.Fatalf("清单修订应该合单提交：%d %v", n, err)
+	}
+	r, err := s.Kernel.Get(s.appAuto.sent["web-1/home@0.25.0-2"].Req)
+	if err != nil || r.Snippet != "app-auto:aleph@0.25.0-2" || !strings.Contains(r.Intent, "home → 0.25.0-2 (example/aleph:0.25.1)") {
+		t.Fatalf("清单修订和保留的镜像都应写进说明：%+v %v", r, err)
+	}
+}
+
+// 两次查询间首个标签变化，不能沿用旧的去重键。下一轮按新标签提交，命令保留其他镜像的更新。
+func TestAppAutoUpstreamChanged(t *testing.T) {
+	s := appSetup(t)
+	ctx := context.Background()
+	a, _ := s.apps.Get("aleph")
+	a.Version = "0.25.0-1"
+	a.Compose = "services:\n  aleph:\n    image: example/main:0.25.0\n  db:\n    image: example/db:0.25.0\n"
+	installAs(t, s, "web-1", "aleph", "home")
+	var calls atomic.Int32
+	reg := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		switch {
+		case req.Method == http.MethodHead:
+			w.Header().Set("Docker-Content-Digest", "sha256:"+strings.Repeat("0", 64))
+		case strings.Contains(req.URL.Path, "/db/"):
+			io.WriteString(w, `{"tags":["0.25.1"]}`)
+		case calls.Add(1) == 1:
+			io.WriteString(w, `{"tags":["0.25.1"]}`)
+		default:
+			io.WriteString(w, `{"tags":["0.25.2"]}`)
+		}
+	}))
+	defer reg.Close()
+	s.appRegistry.RegistryBase = func(string) string { return reg.URL }
+	s.appRegistry.TTL = 0
+	if n, err := s.autoUpdateCheck(ctx); err == nil || n != 0 || len(s.appAuto.sent) != 0 {
+		t.Fatalf("不能按过时的版本提交或记为已提交：%d %v", n, err)
+	}
+	if n, err := s.autoUpdateCheck(ctx); err != nil || n != 1 {
+		t.Fatalf("下次检查应按新标签提交：%d %v", n, err)
+	}
+	r, err := s.Kernel.Get(s.appAuto.sent["web-1/home@0.25.0-1^0.25.2"].Req)
+	if err != nil || r.Snippet != "app-auto:aleph@0.25.2" || !strings.Contains(r.Targets[0].Command, "example/main:0.25.2") || !strings.Contains(r.Targets[0].Command, "example/db:0.25.1") {
+		t.Fatalf("多镜像更新不符：%+v %v", r, err)
+	}
+}
+
+func TestAppAutoDependencyTags(t *testing.T) {
+	for _, test := range []struct {
+		name         string
+		first, later string
+	}{
+		{"依赖标签变化", "1.0.1", "1.0.2"},
+		{"依赖标签消失", "1.0.1", "1.0.0"},
+		{"首次查询失败", "", "1.0.0"},
+		{"依赖查询失败", "1.0.0", ""},
+		{"依赖标签不变", "1.0.1", "1.0.1"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			s := appSetup(t)
+			ctx := context.Background()
+			a, _ := s.apps.Get("aleph")
+			a.Version = "0.25.0-1"
+			a.Compose = "services:\n  aleph:\n    image: example/main:0.25.0\n  db:\n    image: example/db:1.0.0\n"
+			installAs(t, s, "web-1", "aleph", "home")
+			var calls atomic.Int32
+			reg := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+				switch {
+				case req.Method == http.MethodHead:
+					w.Header().Set("Docker-Content-Digest", "sha256:"+strings.Repeat("0", 64))
+				case strings.Contains(req.URL.Path, "/db/"):
+					tag := test.later
+					if calls.Add(1) == 1 {
+						tag = test.first
+					}
+					if tag == "" {
+						w.WriteHeader(http.StatusBadGateway)
+						return
+					}
+					io.WriteString(w, `{"tags":["`+tag+`"]}`)
+				default:
+					// 主镜像有新大版本也不能漏查后面的依赖。
+					io.WriteString(w, `{"tags":["0.25.1","1.0.0"]}`)
+				}
+			}))
+			defer reg.Close()
+			s.appRegistry.RegistryBase = func(string) string { return reg.URL }
+			s.appRegistry.TTL = 0
+			n, err := s.autoUpdateCheck(ctx)
+			if test.first == test.later {
+				if err != nil || n != 1 {
+					t.Fatalf("目标不变应该正常提交：%d %v", n, err)
+				}
+			} else if err == nil || n != 0 || len(s.appAuto.sent) != 0 {
+				t.Fatalf("依赖无法核对时不能提交或写入去重记录：%d %v", n, err)
+			}
+			if test.later == "" {
+				p, err := s.planAppAction(ctx, testOwner, appActionBody{Action: actUpdate, Targets: []appTarget{{Host: "web-1", Instance: "home"}}})
+				if err != nil || !strings.Contains(p.items[0].command, "example/main:0.25.1") || !strings.Contains(p.items[0].command, "example/db:1.0.0") {
+					t.Fatalf("手动计划仍应使用查到的镜像：%v", err)
+				}
+			}
+		})
 	}
 }
 

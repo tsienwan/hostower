@@ -37,6 +37,42 @@ func upTagsApp(t *testing.T, manifest string) *App {
 	return a
 }
 
+func TestImageVersions(t *testing.T) {
+	const img = "example/demo:"
+	for _, tc := range []struct {
+		name, version, observed, override, update, newer, current, target string
+	}{
+		{"按目录升级", "1.0.2-1", "v1.0.2", "", "1.0.3-1", "", "1.0.2", "1.0.3"},
+		{"上游先发布", "1.0.3-1", "v1.0.3", "", "", "v1.0.4", "1.0.3", "1.0.4"},
+		{"已按上游升级", "1.0.3-1", "v1.0.4", "v1.0.4", "", "", "1.0.4", ""},
+		{"继续追上游", "1.0.3-1", "v1.0.4", "v1.0.4", "", "v1.0.5", "1.0.4", "1.0.5"},
+		{"只变更清单", "1.0.2-1", "v1.0.3", "v1.0.3", "1.0.3-1", "", "1.0.3", "1.0.3"},
+		{"清单保留更高标签", "1.0.2-1", "v1.0.4", "v1.0.4", "1.0.3-1", "", "1.0.4", "1.0.4"},
+		{"记录新但容器仍旧", "1.0.3-1", "v1.0.3", "v1.0.4", "", "", "1.0.3", ""},
+		{"镜像信息缺失", "1.0.3-1", "", "", "", "v1.0.4", "", ""},
+		{"浮动标签", "1.0.3-1", "latest", "", "", "", "", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := upTagsApp(t, upTagsManifest)
+			r := Record{Instance: "demo", App: a.Name, Type: TypeCompose, Version: tc.version}
+			if tc.override != "" {
+				r.Tags = map[string]string{"example/demo": tc.override}
+			}
+			out := recordJSON(r) + "\n---\ndemo\tdemo-db\trunning\tUp\t\tdefault\tredis:7.4\n" +
+				"demo\tdemo-app\trunning\tUp\t\tdefault\tdocker.io/" + img + tc.observed
+			inst := ParseList(out)[0]
+			current, target := a.ImageVersions(inst, tc.update, tc.newer)
+			if current != tc.current || target != tc.target || recordJSON(inst.Record) != recordJSON(r) {
+				t.Fatalf("得到 %q → %q，预期 %q → %q，安装记录应保持不变", current, target, tc.current, tc.target)
+			}
+			a.Compose = strings.Replace(a.Compose, "redis:7.4", "redis:7.4.1", 1)
+			if cur, dst := a.ImageVersions(inst, tc.update, tc.newer); cur != "" || dst != "" {
+				t.Fatal("多个可升级镜像不能猜测主版本")
+			}
+		})
+	}
+}
+
 func TestCatalogCatchUpBoundAleph(t *testing.T) {
 	b, rec, _ := bindingFixture(t)
 	app, _ := catalog(t).Get("aleph")

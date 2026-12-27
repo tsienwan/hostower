@@ -11,7 +11,7 @@ import { AppBackupDialog } from "./AppBackup";
 import { BackupCopies } from "./AppBackupCopy";
 import { AppMigrateDialog } from "./AppMigrate";
 import { AppAutoAccess, AppAutoReviews } from "./AppAuto";
-import { AppUpdateDialog } from "./AppUpdate";
+import { AppUpdateDialog, appVersions } from "./AppUpdate";
 import { AppExposeDialog } from "./AppExpose";
 import { cached, remember, useCached } from "../cache";
 import { ts, useT } from "../i18n";
@@ -223,6 +223,7 @@ export function Installed({ byName, catalogReady }: { byName: Map<string, AppIte
                 <tbody>
                   {rows.map((r) => {
                     const app = byName.get(r.app);
+                    const version = appVersions(r, t);
                     const running = r.containers.filter((c) => c.state === "running").length;
                     const keys = app?.ai?.vault ? t("配置访问令牌") : isCliApp(r.type) ? t("配置 API Key 和模型") : undefined;
                     return (
@@ -245,12 +246,12 @@ export function Installed({ byName, catalogReady }: { byName: Map<string, AppIte
                         </td>
                         <td className="mono" style={{ whiteSpace: "nowrap" }}>{r.host}</td>
                         <td>
-                          <span className="mono">{r.version}</span>
-                          {r.tags && Object.keys(r.tags).length > 0 && <span className="muted mono" title={t("按上游的新版本换过镜像标签；目录收录更新的版本后会回到按目录更新。")}> · {Object.values(r.tags).join(", ")}</span>}
+                          <span className="mono app-version" title={version.manifest}>{version.current}</span>
+                          {version.manifestOnly && <span className="muted mono app-manifest">{version.manifest}</span>}
+                          {!r.imageVersion && r.tags && Object.keys(r.tags).length > 0 && <span className="muted mono" title={t("按上游的新版本换过镜像标签；目录收录更新的版本后会回到按目录更新。")}> · {Object.values(r.tags).join(", ")}</span>}
                           {updating.has(r.key) && <Link className="badge" style={{ marginLeft: 6 }} to={`/requests/${updating.get(r.key)!.id}`}>{updating.get(r.key)!.state === "running" ? <Loader className="spin" /> : <RotateCw />}{updating.get(r.key)!.state === "running" ? t("更新中") : t("等待批准")}</Link>}
-                          {r.update && !r.movedTo && !updating.has(r.key) && <span className="badge accent" style={{ marginLeft: 6 }} title={app?.upgrade?.note ? ts(app.upgrade.note) : undefined}><ArrowUpCircle />{t("可更新到 {v}", { v: r.update })}</span>}
+                          {version.target && !r.movedTo && !updating.has(r.key) && <span className="badge accent app-version-update" title={r.update ? (app?.upgrade?.note ? ts(app.upgrade.note) : undefined) : t("上游在同一大版本里发布了新版本，目录还没收录：更新会换成新的镜像标签、按原来的设置重建容器，数据不动。")}><ArrowUpCircle />{t("可更新到 {v}", { v: version.target })}</span>}
                           {r.rebuilt && !r.newer && !r.movedTo && <span className="badge accent" style={{ marginLeft: 6 }} title={t("同一个镜像标签在仓库里有了新的构建（通常是小版本或安全修复），更新会重新拉取并重建容器。")}><ArrowUpCircle />{t("镜像有新构建")}</span>}
-                          {r.newer && !r.update && !r.movedTo && !updating.has(r.key) && <span className="badge accent" style={{ marginLeft: 6 }} title={t("上游在同一大版本里发布了新版本，目录还没收录：更新会换成新的镜像标签、按原来的设置重建容器，数据不动。")}><ArrowUpCircle />{t("可更新到 {v}", { v: r.newer })}</span>}
                           {r.upstream && <span className="badge neutral" style={{ marginLeft: 6 }} title={t("镜像仓库里已经有这个大版本，但目录还没收录：要先确认能不能原地升级，Hostower 不会自动换过去。")}>{t("上游有新大版本 {v}", { v: r.upstream })}</span>}
                           {r.blocked && <span className="badge warn" style={{ marginLeft: 6 }} title={app?.upgrade?.note ? ts(app.upgrade.note) : undefined}><TriangleAlert />{t("新大版本 {v} 要手动迁移", { v: r.blocked })}</span>}
                         </td>
@@ -283,7 +284,7 @@ export function Installed({ byName, catalogReady }: { byName: Map<string, AppIte
                           {r.guide && <button className="btn sm" title={t("上手指南：访问地址、初始账号、接下来几步")} aria-label={t("上手指南")} onClick={() => setGuiding(r.key)}><Rocket /><span className="act-label">{t("上手指南")}</span></button>}
                         </td>
                         <td className="act-slot act-opt">
-                          {(r.update || r.rebuilt || r.newer) && !r.movedTo && !updating.has(r.key) && <button className="btn ghost icon sm act-update" disabled={submitting || !fresh} title={r.update || r.newer ? t("更新到 {v}", { v: (r.update || r.newer)! }) : t("拉取新构建并重建容器")} aria-label={t("更新")} onClick={() => ask("update", [r.key])}><ArrowUpCircle /></button>}
+                          {(r.update || r.rebuilt || r.newer) && !r.movedTo && !updating.has(r.key) && <button className="btn ghost icon sm act-update" disabled={submitting || !fresh} title={version.target ? t("更新到 {v}", { v: version.target }) : t("拉取新构建并重建容器")} aria-label={t("更新")} onClick={() => ask("update", [r.key])}><ArrowUpCircle /></button>}
                         </td>
                         <td className="act-slot act-opt">
                           {r.type === "compose" && !r.movedTo && (running > 0
@@ -616,7 +617,8 @@ export function AppConfigureDialog({ host, instance, ai: aiMode, title, onClose 
               </FallbackBody>
             </div>
           )}
-          {!isAI && rec.version !== app.version && <div className="note"><ArrowUpCircle /><span>{t("目录里的版本较新：保存设置会同时更新到 {v}（先拉取新镜像）。", { v: app.version })}</span></div>}
+          {!isAI && rec.update && <div className="note"><ArrowUpCircle /><span>{t("目录里的版本较新：保存设置会同时更新到 {v}（先拉取新镜像）。", { v: appVersions(rec, t).target ?? rec.update })}</span></div>}
+          {!isAI && boxed && !rec.update && !rec.blocked && rec.version !== app.version && <div className="note"><TriangleAlert /><span>{t("保存设置会将清单从 {from} 切换到 {to} 并拉取镜像，应用版本可能回退。", { from: rec.version, to: app.version })}</span></div>}
           {!isAI && plain.length === 0 && <div className="muted">{t("这个应用没有可以修改的参数。")}</div>}
           {adapter ? <AdapterSettings key={host + "/" + instance} host={host} instance={instance} params={params} values={values} installed={rec}
             secret={secrets.key ?? ""} known={known} onKnown={setKnown} busy={busy} onBusy={setBusy}

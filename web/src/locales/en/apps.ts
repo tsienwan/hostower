@@ -1,5 +1,6 @@
 // en 词典：应用市场（pages/Apps.tsx）。
 const dict: Record<string, string> = {
+  "清单 {v}": "Manifest {v}",
   "更新中": "Updating",
   "更多操作": "More actions",
   "只在本机":

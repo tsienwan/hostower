@@ -224,6 +224,9 @@
 .app-details summary { cursor: pointer; color: var(--text-2); font-size: 13px; }
 .app-details pre { max-height: 260px; overflow: auto; white-space: pre-wrap; word-break: break-all; }
 .app-table td { vertical-align: middle; }
+.app-table .app-version { white-space: nowrap; }
+.app-manifest { display: block; margin-top: 2px; font-size: 12px; }
+.app-table .app-version-update { display: flex; width: fit-content; margin-top: 4px; }
 /* 已安装的操作：每格一个单元格，表格自己让每一行的同一种按钮对齐成一列；格子之间只留很小的间距。 */
 .app-table th.act { text-align: right; }
 .app-table td.act-slot { width: 1px; padding-left: 2px; padding-right: 2px; white-space: nowrap; text-align: right; }
@@ -711,6 +714,10 @@
 .upd-list { max-height: 40vh; overflow-y: auto; font-size: 13px; }
 .upd-list .muted { font-size: 12px; }
 .upd-ver { text-align: right; overflow-wrap: anywhere; max-width: 50%; }
+@media (max-width: 560px) {
+  .upd-list > div { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .upd-list .upd-ver { max-width: 100%; text-align: start; }
+}
 /* “已安装”列表里一行的备份概况 */
 .bak-brief { display: inline-flex; align-items: center; gap: 5px; min-width: 132px; margin-top: 3px; padding: 0; border: 0; background: none; color: var(--text-3); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
 .bak-brief svg { width: 12px; height: 12px; flex: none; }

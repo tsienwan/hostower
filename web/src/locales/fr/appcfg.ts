@@ -1,5 +1,6 @@
 // fr 词典：应用实例的设置弹窗、容器页和应用市场的融合。
 const dict: Record<string, string> = {
+  "保存设置会将清单从 {from} 切换到 {to} 并拉取镜像，应用版本可能回退。": "L’enregistrement remplacera le manifeste {from} par {to} et téléchargera l’image. Une version plus ancienne de l’application pourrait être installée.",
   "在容器页查看": "Voir dans Conteneurs",
   "没有找到这个实例，或者目录里没有这个应用。": "Instance introuvable, ou application absente du catalogue.",
   "按新设置重新生成 compose 文件，只重建设置变了的容器；数据目录不动，仍由应用市场管理。": "Régénère le fichier compose avec les nouveaux réglages et ne recrée que les conteneurs modifiés ; le répertoire de données n’est pas touché et l’application reste gérée par le catalogue.",

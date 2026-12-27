@@ -1,6 +1,7 @@
 package gateway
 
 import (
+	"maps"
 	"net/http"
 
 	"github.com/tsienwan/hostower/internal/apps"
@@ -61,7 +62,7 @@ func (s *Server) appAutoL2(w http.ResponseWriter, r *http.Request) {
 }
 
 // 两次读主机之间可能更换实例。逐项比对真正生成命令的记录，不能借用第一轮的应用名。
-func (s *Server) bindAutoUpdates(p *actionPlan, targets []appTarget, app, version string, scopes map[string]string) error {
+func (s *Server) bindAutoUpdates(p *actionPlan, targets []appTarget, app, version string, newTags map[appTarget]map[string]string, scopes map[string]string) error {
 	want := make(map[appTarget]bool, len(targets))
 	for _, t := range targets {
 		want[t] = true
@@ -83,10 +84,14 @@ func (s *Server) bindAutoUpdates(p *actionPlan, targets []appTarget, app, versio
 			if !want[t] || item.rec.Instance != t.Instance || item.rec.App != app {
 				return kernel.ErrAppTargetChanged
 			}
+			// 两次查询间标签变化或查询失败时，不沿用旧的去重键提交另一项更新。
+			if item.version != version || !maps.Equal(item.newTags, newTags[t]) {
+				return kernel.ErrAppTargetChanged
+			}
 			delete(want, t)
 			checks = append(checks, apps.CheckUpdateRecord(item.rec))
 			p.plan[i].updates = append(p.plan[i].updates, kernel.AppUpdateTarget{
-				Host: t.Host, Instance: t.Instance, App: app, Version: version, HostScope: scope,
+				Host: t.Host, Instance: t.Instance, App: app, Version: item.version, HostScope: scope,
 			})
 		}
 		// 该主机任何一项安装记录过期都停下，避免只改到一半，或用旧命令覆盖新配置。

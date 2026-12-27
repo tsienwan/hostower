@@ -229,6 +229,9 @@ type ImageNews struct {
 	Major string
 	// Newer 是固定版本标签在同一大版本内的新版本（例如 v3.9.0 → v3.11.0）：可以直接换标签升级。
 	Newer string
+	// NewTags 逐个记录要换的镜像，供自动更新核对。Newer 只显示其中第一个。
+	NewTags map[string]string
+	TagErr  error // 任一固定版本镜像的标签查询失败，不能按部分结果自动更新
 }
 
 // CheckImages 比较一个实例用到的镜像：local 是主机上 “仓库:标签 → 摘要”。主机上没有摘要的镜像（本地构建的、刚好被删的）跳过。
@@ -248,22 +251,30 @@ func (r *Registry) CheckImages(ctx context.Context, images []string, local map[s
 		if rd != ld {
 			n.Rebuilt = true
 		}
-		if ref, err := ParseImage(img); err == nil && n.Major == "" {
-			if next := NextMajorTag(ref.Tag); next != "" {
+		if ref, err := ParseImage(img); err == nil {
+			if next := NextMajorTag(ref.Tag); next != "" && n.Major == "" {
 				name := img[:len(img)-len(ref.Tag)]
 				if _, ok, err := r.ImageDigest(ctx, name+next); err == nil && ok {
 					n.Major = next
 				}
 			} else if _, ok := parseSemverTag(ref.Tag); ok {
 				// 固定版本标签：读标签列表找更新的版本。
-				if tags, err := r.Tags(ctx, img); err == nil {
-					same, major := NewerTags(ref.Tag, tags)
-					if n.Newer == "" {
+				tags, err := r.Tags(ctx, img)
+				if err != nil {
+					n.TagErr = err
+					continue
+				}
+				same, major := NewerTags(ref.Tag, tags)
+				if same != "" {
+					if n.NewTags == nil {
+						n.NewTags = map[string]string{}
 						n.Newer = same
 					}
-					if major != "" {
-						n.Major = major
-					}
+					name, _ := splitImage(img)
+					n.NewTags[name] = same
+				}
+				if n.Major == "" {
+					n.Major = major
 				}
 			}
 		}
