@@ -236,7 +236,7 @@ visudo -c
 
 ### Wie kann ein einzelner Hermes-Assistent in Aleph nach Ressourcen suchen?
 
-**Beide Instanzen in Hostower verbinden.** Du brauchst Aleph v0.21.1 und die Hermes-Containervorlage `1.1.1-4`. Melde dich als Hostower-Eigentümer an, sobald beide Container laufen. Verwende für jede Person separate Instanzen.
+**Beide Instanzen in Hostower verbinden.** Du brauchst Aleph v0.22.0 und die Hermes-Containervorlage `1.1.1-5`. Melde dich als Hostower-Eigentümer an, sobald beide Container laufen. Verwende für jede Person separate Instanzen.
 
 1. Öffne **Apps → Installiert**. Wähle bei Aleph **Hermes verbinden** oder bei Hermes **Aleph verbinden**. Suche nach Hostnamen, Alias oder Containernamen. Container auf demselben Host stehen ganz oben. Prüfe auf beiden Seiten den Host- und Instanznamen.
 2. Prüfe die Verbindungsart und den Hermes-API-Schlüssel. Ist kein Schlüssel vorausgewählt oder hat er sich geändert, wähle das App-Secret dieser Instanz. Klappe die Schritte zur Prüfung auf. Warte, bis alle laufenden Antworten abgeschlossen sind, und klicke auf **Zur Genehmigung einreichen**. Nach der Freigabe werden beide Container neu erstellt.
@@ -271,6 +271,10 @@ Wähle in Aleph unter **Einstellungen → Fähigkeiten → Ressourcen finden und
 Bei einem Verbindungsabbruch während der Einrichtung oder des Schlüsselwechsels versuche es in derselben Aleph-Instanz erneut. Hermes behält die bisherigen Einstellungen, bis Aleph die Änderung bestätigt oder zurücknimmt. Die Wiederherstellung erhält andere Einstellungen und stoppt bei manuellen Änderungen am verwalteten MCP-Eintrag oder an der Schlüsselvariablen. Verbinde ältere Profile mit derselben Variablen wie der Standardassistent zuerst über Hostower neu. Ein beschädigter Berechtigungsdatensatz kann andere Assistenten in derselben Instanz blockieren, bis er repariert ist.
 
 **Eigenständige Hermes-Installation.** Kopiere unter Linux mit Hermes v1.1.1 das gesamte [Verzeichnis aleph-link](../internal/apps/aleph-link) nach `$HERMES_HOME/plugins/aleph-link`. Setze `HERMES_ALEPH_URL=https://aleph.example.com` in der Gateway-Umgebung auf deine Aleph-Adresse. Aktiviere den API-Server mit Schlüsselauthentifizierung, führe `hermes plugins enable aleph-link` aus und starte das Gateway neu. Die Installation im Standardprofil genügt. Verwende pro Instanz ein eigenes Volume, einen eigenen API-Schlüssel und einen festen, eindeutigen Wert für `HERMES_ALEPH_INSTANCE`, etwa `hermes-a`. Beim Klonen eines gekoppelten Volumes werden Identität und Schlüssel mitkopiert.
+
+**Warum funktioniert der Chat, aber der Assistent schreibt nicht von sich aus?** Richte für diesen Assistenten eigene Modellzugangsdaten ein. Bei der Prüfung kann er weder die Anmeldung des Standardprofils nutzen noch einen Befehl zum Abrufen eines Schlüssels ausführen. Das Modell erhält bis zu acht aktuelle Nachrichten, die Persönlichkeit des Assistenten und Auszüge aus dem aktivierten lokalen Gedächtnis. Es kann auf eine Nachricht verzichten. Die Prüfung nutzt keine Werkzeuge und schreibt nichts in die Gespräche oder das Gedächtnis von Hermes.
+
+Mit einem Hostower-Chat-Token funktioniert das nur in Einzelchats mit verwalteten Hermes-Containern. Die Vertraulichkeitsstufe des Hosts muss unter „Hoch“ liegen. Das Token muss auf diesem Host L1-Aktionen automatisch erlauben (Automatisch oder Vollzugriff). Hostower verzeichnet Prüfungen und Ergebnisse in den Anfragen und im Auditprotokoll. Wenn du beim Aktualisieren des Containers das Datenvolume behältst, bleiben die Einstellungen erhalten. Löschst du das Volume und legst es neu an, wähle den Assistenten erneut aus und tausche zunächst eine Nachricht mit ihm aus.
 
 **Kopplung über Hostower**
 

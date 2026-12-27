@@ -236,7 +236,7 @@ visudo -c
 
 ### Comment autoriser un assistant Hermes à chercher des ressources dans Aleph ?
 
-**Liaison bidirectionnelle dans Hostower.** Utilisez Aleph v0.21.1 et le modèle de conteneur Hermes `1.1.1-4`. Lorsque les deux conteneurs sont en cours d’exécution, connectez-vous en tant que propriétaire de Hostower. Prévoyez des instances distinctes pour chaque personne.
+**Liaison bidirectionnelle dans Hostower.** Utilisez Aleph v0.22.0 et le modèle de conteneur Hermes `1.1.1-5`. Lorsque les deux conteneurs sont en cours d’exécution, connectez-vous en tant que propriétaire de Hostower. Prévoyez des instances distinctes pour chaque personne.
 
 1. Ouvrez **Applications → Installées**. Choisissez **Lier Hermes** sous Aleph ou **Lier Aleph** sous Hermes. Recherchez un hôte, un alias ou un nom de conteneur. Les conteneurs du même hôte apparaissent en premier. Vérifiez le nom de l’hôte et de l’instance de chaque côté.
 2. Vérifiez le mode de connexion et la clé API Hermes. Si aucune clé n’est sélectionnée ou si elle a changé, choisissez le secret d’application de cette instance. Dépliez les étapes pour vérifier le plan. Attendez la fin des réponses en cours, puis cliquez sur **Soumettre pour approbation**. Une fois la demande approuvée, les deux conteneurs seront recréés.
@@ -271,6 +271,10 @@ Dans Aleph, ouvrez **Réglages → Bibliothèque de compétences → Rechercher 
 En cas de coupure pendant la configuration ou le changement de clé, réessayez depuis la même instance Aleph. Hermes conserve les réglages précédents jusqu’à la confirmation ou l’annulation par Aleph. La récupération préserve les autres réglages et s’arrête si vous modifiez l’entrée MCP gérée ou la variable de clé. Si un ancien profil partage la variable de l’assistant par défaut, reconnectez-le d’abord dans Hostower. Un enregistrement d’autorisation endommagé peut bloquer les autres assistants de cette instance jusqu’à sa réparation.
 
 **Hermes installé séparément.** Sous Linux avec Hermes v1.1.1, copiez l’intégralité du [répertoire aleph-link](../internal/apps/aleph-link) dans `$HERMES_HOME/plugins/aleph-link`. Définissez `HERMES_ALEPH_URL=https://aleph.example.com` dans l’environnement de la passerelle avec votre adresse Aleph. Activez le serveur API avec authentification par clé, exécutez `hermes plugins enable aleph-link`, puis redémarrez la passerelle. Installez le module dans le profil par défaut uniquement. Attribuez à chaque instance son propre volume, sa propre clé API et une valeur unique et stable pour `HERMES_ALEPH_INSTANCE`, par exemple `hermes-a`. Cloner un volume jumelé copie aussi son identité et ses clés.
+
+**Pourquoi la discussion fonctionne-t-elle sans que l’assistant prenne l’initiative ?** Configurez des identifiants de modèle propres à cet assistant. La vérification ne peut ni utiliser la connexion du profil par défaut ni lancer une commande pour obtenir une clé. Le modèle reçoit au plus huit messages récents, la personnalité de l’assistant et des extraits de la mémoire locale activée. Il peut choisir de garder le silence. La vérification n’utilise aucun outil et n’écrit rien dans les conversations ou la mémoire de Hermes.
+
+Avec un jeton de discussion Hostower, seules les conversations individuelles avec un conteneur Hermes géré sont prises en charge. La sensibilité de l’hôte doit être inférieure à « élevée » et le niveau effectif du jeton sur cet hôte doit autoriser automatiquement les opérations L1 (automatique ou accès complet). Hostower conserve les vérifications et les résultats dans les requêtes et le journal d’audit. Lors de la mise à jour du conteneur, les réglages sont conservés si vous gardez le volume de données. Si vous supprimez puis recréez ce volume, sélectionnez de nouveau l’assistant et échangez un premier message.
 
 **Jumelage via Hostower**
 

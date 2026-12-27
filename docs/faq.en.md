@@ -236,7 +236,7 @@ visudo -c
 
 ### How do I give one Hermes assistant access to Aleph resources?
 
-**Link both instances in Hostower.** Use Aleph v0.21.1 and Hermes container template `1.1.1-4`. Once both containers are running, sign in as the Hostower owner. Use separate instances for different users.
+**Link both instances in Hostower.** Use Aleph v0.22.0 and Hermes container template `1.1.1-5`. Once both containers are running, sign in as the Hostower owner. Use separate instances for different users.
 
 1. Open **Apps → Installed**. Choose **Link Hermes** under Aleph or **Link Aleph** under Hermes. Search by host name, alias or container name. Containers on the same host appear first. Check the host and instance names on both sides.
 2. Check the connection method and Hermes API key. If no key is selected or the key has changed, select the app secret for this instance. Expand the steps to review the plan. Wait for any replies to finish, then choose **Submit for approval**. Approval recreates both containers.
@@ -271,6 +271,10 @@ In Aleph, open **Settings → Skill library → Find and save resources** and se
 If setup or key rotation is interrupted, retry from the same Aleph instance. Hermes keeps the previous settings until Aleph confirms or cancels the change. Recovery preserves unrelated settings and stops if you edit the managed MCP entry or key variable. Reconnect older profiles that share the default assistant’s variable in Hostower first. A damaged grant record can block other assistants on the same instance until repaired.
 
 **Standalone Hermes.** With Hermes v1.1.1 on Linux, copy the entire [aleph-link directory](../internal/apps/aleph-link) to `$HERMES_HOME/plugins/aleph-link`. Set `HERMES_ALEPH_URL=https://aleph.example.com` in the gateway environment, using your Aleph address. Enable the API server with authentication, run `hermes plugins enable aleph-link` and restart the gateway. Install the plugin in the default profile only. Give each instance its own volume, API key and stable `HERMES_ALEPH_INSTANCE` value, such as `hermes-a`. Cloning a paired volume also copies its identity and keys.
+
+**Why can I chat but get no proactive messages?** Configure model credentials for that assistant. Proactive checks cannot use the default profile’s login or run a command to obtain a key. The assistant’s model receives up to eight recent messages, its persona and excerpts from enabled local memory. It can choose to stay silent. The check uses no tools and writes nothing to Hermes conversations or memory.
+
+With a Hostower chat token, this works only in one-to-one chats with managed Hermes containers. The host must be below high sensitivity and the token’s effective tier on that host must allow L1 operations automatically (Auto or Full). Hostower keeps the checks and results in its request and audit records. Updating the container keeps your proactive messaging settings if you retain its data volume. If you delete and recreate the volume, select the assistant again and exchange a message first.
 
 **Pairing through Hostower**
 
