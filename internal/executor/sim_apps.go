@@ -1,7 +1,9 @@
 package executor
 
 import (
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"regexp"
 	"slices"
 	"sort"
@@ -15,11 +17,12 @@ import (
 // 模拟主机上的应用市场：记住装过哪些应用（app.json）和它们的容器，好在开发模式里演示安装、更新、启停、卸载。
 
 type simApp struct {
-	record   string   // app.json 的内容
-	config   string   // config.json 的内容（AI 命令行工具的配置）
-	services []string // 容器应用的服务名
-	images   []string // 容器应用用到的镜像
-	stopped  bool
+	record     string   // app.json 的内容
+	config     string   // config.json 的内容（AI 命令行工具的配置）
+	services   []string // 容器应用的服务名
+	images     []string // 容器应用用到的镜像
+	composeSum string   // 写入的 Compose 文件摘要
+	stopped    bool
 	// migrating 表示这是迁移过来、还没收尾的实例（真机上是应用目录里的 .migrating 标记）。
 	migrating bool
 	backups   []simBackup
@@ -111,7 +114,7 @@ func (s *Sim) appCommand(h inventory.Host, sh *simHost, cmd string) (lines []str
 				if i == 0 && !a.stopped {
 					ports = "127.0.0.1:" + simPort(a.record) + "->" + simPort(a.record) + "/tcp"
 				}
-				name := simAppContainer(n, svc)
+				name := a.containerName(n, svc)
 				nets := []string{n + "_default"}
 				if svc == "prowlarr" {
 					var rec struct{ Params map[string]string }
@@ -123,7 +126,11 @@ func (s *Sim) appCommand(h inventory.Host, sh *simHost, cmd string) (lines []str
 						}
 					}
 				}
-				tail = append(tail, n+"\t"+name+"\t"+state+"\t"+status+"\t"+ports+"\t"+strings.Join(nets, ","))
+				image := ""
+				if i < len(a.images) {
+					image = a.images[i]
+				}
+				tail = append(tail, n+"\t"+name+"\t"+state+"\t"+status+"\t"+ports+"\t"+strings.Join(nets, ",")+"\t"+image)
 			}
 		}
 		for _, n := range names {
@@ -138,6 +145,14 @@ func (s *Sim) appCommand(h inventory.Host, sh *simHost, cmd string) (lines []str
 				tail = append(tail, img+"	sha256:0000000000000000000000000000000000000000000000000000000000000000")
 			}
 		}
+		if strings.Contains(cmd, "sha256sum ~/.hostower/apps/*/compose.yaml") {
+			tail = append(tail, "---")
+			for _, n := range names {
+				if sum := sh.apps[n].composeSum; sum != "" {
+					tail = append(tail, sum+"  /home/deploy/.hostower/apps/"+n+"/compose.yaml")
+				}
+			}
+		}
 		lines = append(append(lines, "---"), tail...)
 		if strings.Contains(cmd, "echo '== entries'") {
 			lines = append(lines, sh.backupBrief(names)...)
@@ -145,10 +160,10 @@ func (s *Sim) appCommand(h inventory.Host, sh *simHost, cmd string) (lines []str
 		return lines, 0, true
 
 	case strings.HasPrefix(cmd, "docker inspect --type container -f '{{.Config.Image}} {{.Image}}' "):
-		// 更新前读各容器用的镜像（好在更新后删掉换下来的）。容器名是“实例-服务-1”。
+		// 更新前读各容器用的镜像（好在更新后删掉换下来的）。
 		for _, name := range strings.Fields(cmd[strings.Index(cmd, "}}' ")+4:]) {
 			for n, a := range sh.apps {
-				if i := slices.IndexFunc(a.services, func(svc string) bool { return name == simAppContainer(n, svc) }); i >= 0 && i < len(a.images) {
+				if i := slices.IndexFunc(a.services, func(svc string) bool { return name == a.containerName(n, svc) }); i >= 0 && i < len(a.images) {
 					lines = append(lines, a.images[i]+" sha256:"+strings.Repeat("0", 64))
 				}
 			}
@@ -174,6 +189,7 @@ func (s *Sim) appCommand(h inventory.Host, sh *simHost, cmd string) (lines []str
 		}
 		_, body, _ := strings.Cut(cmd, "\n")
 		body, _, _ = strings.Cut(body, "HOSTOWER_EOF")
+		sum := fmt.Sprintf("%x", sha256.Sum256([]byte(body)))
 		var doc struct {
 			Services map[string]struct {
 				Image string `yaml:"image"`
@@ -198,7 +214,7 @@ func (s *Sim) appCommand(h inventory.Host, sh *simHost, cmd string) (lines []str
 			if existed {
 				return []string{"mkdir: cannot create directory '/home/deploy/.hostower/apps/" + m[1] + "': File exists"}, 1, true
 			}
-			apps[rec.Instance] = &simApp{record: m0(simRecordRe.FindStringSubmatch(cmd)), services: svcs, images: imgs, stopped: true, migrating: true, noData: noData}
+			apps[rec.Instance] = &simApp{record: m0(simRecordRe.FindStringSubmatch(cmd)), services: svcs, images: imgs, composeSum: sum, stopped: true, migrating: true, noData: noData}
 			if m := simMigConfigRe.FindStringSubmatch(cmd); m != nil {
 				apps[rec.Instance].config = strings.ReplaceAll(m[1], `'\''`, "'")
 			}
@@ -210,7 +226,7 @@ func (s *Sim) appCommand(h inventory.Host, sh *simHost, cmd string) (lines []str
 			}
 			return lines, 0, true
 		}
-		apps[rec.Instance] = &simApp{record: m[1], services: svcs, images: imgs, noData: noData}
+		apps[rec.Instance] = &simApp{record: m[1], services: svcs, images: imgs, composeSum: sum, noData: noData}
 		if existed {
 			apps[rec.Instance].backups = old.backups
 			apps[rec.Instance].config = old.config
@@ -362,15 +378,12 @@ func (s *Sim) appCommand(h inventory.Host, sh *simHost, cmd string) (lines []str
 	return nil, 0, false
 }
 
-// 单容器资源搜索应用的名字与真实 Compose 清单一致，关联选择器会核对实例名。
-func simAppContainer(instance, service string) string {
-	if service == "relay" || service == "search" {
+// 和应用清单渲染时设置的 container_name 一致。
+func (a *simApp) containerName(instance, service string) string {
+	if len(a.services) > 1 {
 		return instance + "-" + service
 	}
-	if service == "aleph" || service == "prowlarr" || service == "hermes" {
-		return instance
-	}
-	return instance + "-" + service + "-1"
+	return instance
 }
 
 func simPort(record string) string {
@@ -423,10 +436,7 @@ func (sh *simHost) appContainers() []string {
 			} else if i == 0 {
 				ports = "127.0.0.1:" + simPort(a.record) + "->" + simPort(a.record) + "/tcp"
 			}
-			name := n // 和 apps.render 定的容器名一致：一个服务叫实例名，多个叫“实例名-服务名”
-			if len(a.services) > 1 {
-				name = n + "-" + svc
-			}
+			name := a.containerName(n, svc)
 			labels := "com.docker.compose.project=" + n + ",com.docker.compose.service=" + svc + ",com.hostower.app=" + n
 			b, _ := json.Marshal(map[string]string{"ID": "a" + name, "Image": "example/" + svc + ":1", "Names": name, "Ports": ports, "State": state, "Status": status,
 				"CreatedAt": "2026-11-17 09:00:00 +0000 UTC", "Labels": labels})

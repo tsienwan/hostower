@@ -730,7 +730,7 @@ func (s *Sim) canned(h inventory.Host, sh *simHost, command string) ([]string, i
 		var digests []string
 		for _, n := range sortedKeys(sh.apps) {
 			for i, img := range sh.apps[n].images {
-				out = append(out, n+"-"+sh.apps[n].services[i]+"-1	"+img+"	"+n)
+				out = append(out, sh.apps[n].containerName(n, sh.apps[n].services[i])+"	"+img+"	"+n)
 				digests = append(digests, img+"	sha256:"+strings.Repeat("0", 64))
 			}
 		}

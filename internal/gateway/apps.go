@@ -54,6 +54,8 @@ type hostApps struct {
 
 type installedView struct {
 	apps.Installed
+	// 清单追平时列表按等价版本展示，自动审批去重仍用主机记录里的版本。
+	recordVersion string
 	// 只在供所有者选择的候选列表中标明同机 Prowlarr 占用情况。
 	SearchOwner string `json:"searchOwner,omitempty"`
 	// Update 是可以更新到的版本；没有更新时为空。
@@ -119,7 +121,7 @@ func (s *Server) installedOnOpts(ctx context.Context, a kernel.Actor, hosts []st
 			sem <- struct{}{}
 			defer func() { <-sem }()
 			out[i] = hostApps{Host: h, Installed: []installedView{}}
-			cmd := apps.ListCommand
+			cmd := apps.DeploymentsCommand
 			if checkUpdates {
 				cmd += "; " + apps.BackupsCommand
 			}
@@ -160,15 +162,18 @@ func (s *Server) installedOnOpts(ctx context.Context, a kernel.Actor, hosts []st
 						out[i].Installed = append(out[i].Installed, v)
 						continue
 					}
-					if t := s.appRegistry.Target(ctx, app); apps.Compare(t, x.Version) > 0 {
+					// 只在返回给列表和自动检查的副本上合并已收录的上游标签。
+					v.recordVersion = x.Version
+					v.Record = app.EffectiveRecord(x.Record)
+					if t := s.appRegistry.Target(ctx, app); apps.Compare(t, v.Version) > 0 {
 						if app.UpgradeBlocked(x.Version) {
 							v.Blocked = t
 						} else {
 							v.Update = t
 						}
-					} else if x.Version == app.Version && app.Type == apps.TypeCompose {
+					} else if v.Version == app.Version && app.Type == apps.TypeCompose {
 						// 版本和目录一样：看镜像仓库里同一个标签有没有新构建、上游有没有新版本（同一大版本里的或新的大版本）。
-						n := s.appRegistry.CheckImages(ctx, app.ImagesFor(x.Record), digests)
+						n := s.appRegistry.CheckImages(ctx, app.ImagesFor(v.Record), digests)
 						v.Rebuilt, v.Remote, v.Upstream, v.Newer = n.Rebuilt, n.Remote, n.Major, n.Newer
 					}
 				}
@@ -610,8 +615,8 @@ func (s *Server) planAppAction(ctx context.Context, a kernel.Actor, in appAction
 				// 容器应用已经是目录里的版本时，看上游同一大版本里有没有新标签：有就换过去。
 				// 查不到（仓库连不上）时照常按目录更新，只是不换标签。
 				var upstream map[string]string
-				if rec.Type == apps.TypeCompose && apps.Compare(app.Version, rec.Version) <= 0 {
-					upstream, _ = s.appRegistry.UpstreamTags(ctx, app.ImagesFor(*rec))
+				if current := app.EffectiveRecord(*rec); rec.Type == apps.TypeCompose && apps.Compare(app.Version, current.Version) <= 0 {
+					upstream, _ = s.appRegistry.UpstreamTags(ctx, app.ImagesFor(current))
 				}
 				p, err := app.PlanUpdateRemoveOld(*rec, v, upstream, old)
 				if err != nil {

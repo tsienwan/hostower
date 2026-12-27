@@ -54,7 +54,7 @@ func (s *Sim) migrateCommand(h inventory.Host, sh *simHost, cmd string) (lines [
 		}
 		lines = append(lines, "== mounts")
 		for i, svc := range a.services {
-			c := "/" + inst + "-" + svc + "-1"
+			c := "/" + a.containerName(inst, svc)
 			if i == 0 && !a.noData {
 				lines = append(lines, c+"|volume|"+inst+"_data|/var/lib/docker/volumes/"+inst+"_data/_data|/data",
 					c+"|bind||/home/deploy/.hostower/apps/"+inst+"/config|/config")

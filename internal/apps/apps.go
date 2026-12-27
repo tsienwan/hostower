@@ -967,6 +967,8 @@ type Record struct {
 	memoryPeers    []memoryPeer
 	searchRevision string
 	memoryConflict bool
+	// 只取自同一次主机查询，不从 app.json 读取，也不写进备份。
+	deployed *deployment
 }
 
 func instanceDir(inst string) string { return "~/.hostower/apps/" + inst }
@@ -1129,7 +1131,7 @@ func (a *App) PlanConfigure(rec Record, params, secrets map[string]string) (*Ins
 	if err != nil {
 		return nil, err
 	}
-	return a.planCompose(rec, values, secrets, a.Version != rec.Version, a.keepTags(rec.Tags), nil)
+	return a.planCompose(rec, values, secrets, a.Version != a.EffectiveRecord(rec).Version, a.keepTags(rec.Tags), nil)
 }
 
 // planCompose 重新生成一个容器应用实例的 compose 文件并让它生效。
@@ -1490,7 +1492,10 @@ func PlanAction(rec Record, pkg, action string) (string, error) {
 // ListCommand 是“已安装”列表的只读查询：读每个实例的 app.json，再列出带应用标签的容器。
 // 第三段是本机镜像的摘要（仓库:标签 → 摘要），用来和镜像仓库比对，看同一个标签有没有新构建。
 const ListCommand = `cat ~/.hostower/apps/*/app.json 2>/dev/null; cat ~/.hostower/apps/*/config.json 2>/dev/null; echo '---'; docker ps -a --filter label=` + LabelKey +
-	` --format '{{.Label "` + LabelKey + `"}}	{{.Names}}	{{.State}}	{{.Status}}	{{.Ports}}	{{.Networks}}' 2>/dev/null; echo '---'; docker images --digests --format '{{.Repository}}:{{.Tag}}	{{.Digest}}' 2>/dev/null`
+	` --format '{{.Label "` + LabelKey + `"}}	{{.Names}}	{{.State}}	{{.Status}}	{{.Ports}}	{{.Networks}}	{{.Image}}' 2>/dev/null; echo '---'; docker images --digests --format '{{.Repository}}:{{.Tag}}	{{.Digest}}' 2>/dev/null`
+
+// DeploymentsCommand 额外核对落盘的 Compose，只取摘要。健康检查、备份巡检不用读这些文件。
+const DeploymentsCommand = ListCommand + `; echo '---'; sha256sum ~/.hostower/apps/*/compose.yaml 2>/dev/null || true`
 
 // Container 是实例里的一个容器。
 type Container struct {
@@ -1516,11 +1521,11 @@ func ParseList(out string) []Installed {
 
 // ParseListDigests 解析 ListCommand 的输出，另外返回本机镜像的摘要（“仓库:标签” → sha256:…）。
 func ParseListDigests(out string) ([]Installed, map[string]string) {
-	var secs [3][]string
+	var secs [4][]string
 	n := 0
 	for _, line := range strings.Split(strings.ReplaceAll(out, "\r", ""), "\n") {
 		if line == "---" {
-			if n < 2 {
+			if n < len(secs)-1 {
 				n++
 			}
 			continue
@@ -1560,6 +1565,16 @@ func ParseListDigests(out string) ([]Installed, map[string]string) {
 		idx[r.Instance] = len(list)
 	}
 	nets := map[string][]string{}
+	for _, line := range secs[3] {
+		sum, file, ok := strings.Cut(line, "  ")
+		if !ok || len(sum) != 64 || !strings.HasSuffix(file, "/compose.yaml") {
+			continue
+		}
+		_, inst, ok := strings.Cut(strings.TrimSuffix(file, "/compose.yaml"), "/.hostower/apps/")
+		if i := idx[inst]; ok && i > 0 && len(list[i-1].Tags) > 0 {
+			list[i-1].deployed = &deployment{sum: sum, images: map[string]string{}}
+		}
+	}
 	for _, line := range strings.Split(tail, "\n") {
 		f := strings.Split(strings.TrimRight(line, "\r"), "\t")
 		if len(f) < 4 {
@@ -1575,6 +1590,9 @@ func ParseListDigests(out string) ([]Installed, map[string]string) {
 		}
 		if len(f) > 5 && (f[0] == f[1] || list[i-1].App == SearchAdapter && f[1] == f[0]+"-relay") {
 			nets[f[0]] = strings.Split(f[5], ",")
+		}
+		if d := list[i-1].deployed; d != nil && len(f) > 6 {
+			d.images[c.Name] = f[6]
 		}
 		list[i-1].Containers = append(list[i-1].Containers, c)
 	}

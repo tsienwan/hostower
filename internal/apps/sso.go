@@ -214,7 +214,7 @@ func (a *App) PlanSSO(rec Record, c SSOConfig) (*SSOPlan, error) {
 	if !a.SSO || rec.App != a.Name || rec.Type != TypeCompose || !InstanceRe.MatchString(rec.Instance) {
 		return nil, errors.New("这个应用没有统一登录的设置")
 	}
-	if rec.Version != a.Version {
+	if a.EffectiveRecord(rec).Version != a.Version {
 		return nil, fmt.Errorf("先把 %s 更新到目录里的版本（%s）再改设置：新版本带了 Hostower 的登录界面", a.Title, a.Version)
 	}
 	if err := c.Check(); err != nil {

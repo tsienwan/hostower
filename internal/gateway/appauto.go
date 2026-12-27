@@ -1,6 +1,7 @@
 package gateway
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -185,13 +186,14 @@ func autoKey(host string, x installedView) (string, bool) {
 	if (x.Update == "" && !x.Rebuilt && x.Newer == "") || !x.Known || x.MovedTo != "" {
 		return "", false
 	}
+	version := cmp.Or(x.recordVersion, x.Version)
 	switch {
 	case x.Update != "":
 		return host + "/" + x.Instance + "@" + x.Update, true
 	case x.Newer != "":
-		return host + "/" + x.Instance + "@" + x.Version + "^" + x.Newer, true // 同一个上游新版本只发起一次
+		return host + "/" + x.Instance + "@" + version + "^" + x.Newer, true // 同一个上游新版本只发起一次
 	default:
-		return host + "/" + x.Instance + "@" + x.Version + "#" + x.Remote, true // 同一个新构建只发起一次
+		return host + "/" + x.Instance + "@" + version + "#" + x.Remote, true // 同一个新构建只发起一次
 	}
 }
 

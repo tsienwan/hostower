@@ -124,7 +124,7 @@ func (s *Server) planExpose(ctx context.Context, a kernel.Actor, in appExposeBod
 	if !ok || app.Type != apps.TypeCompose {
 		return nil, nil, errors.New(in.Instance + "：只有目录里的容器应用能这样公开")
 	}
-	if app.Version != rec.Version {
+	if app.Version != app.EffectiveRecord(*rec).Version {
 		return nil, nil, errors.New(in.Instance + " 有新版本 " + app.Version + "：先更新，再公开")
 	}
 	bindParam := ""

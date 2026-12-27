@@ -105,6 +105,85 @@ func installOld(t *testing.T, s *Server, host string) {
 	runApproved(t, s, host, cmd)
 }
 
+// 同名实例分别留在旧版和提前跟随上游。面板更新清单后只对真正落后的主机发起审批。
+func TestAppAutoCatalogCatchUp(t *testing.T) {
+	s := appSetup(t)
+	ctx := context.Background()
+	a, _ := s.apps.Get("aleph")
+	name, _, _ := strings.Cut(a.Images()[0], ":")
+	setVersion := func(version string) {
+		a.Compose = strings.Replace(a.Compose, a.Images()[0], name+":"+version, 1)
+		a.Version = version + "-1"
+	}
+	setVersion("0.20.2")
+	for _, host := range []string{"web-1", "web-2"} {
+		installAs(t, s, host, "aleph", "catalog")
+	}
+	before := installedOf(t, s, "web-1", "catalog")
+	p, err := a.PlanUpdateRemoveOld(before.Record, "", map[string]string{name: "0.21.1"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runApproved(t, s, "web-1", p.Command)
+	setVersion("0.21.1")
+	check := func() installedView {
+		t.Helper()
+		h := s.installedOn(ctx, testOwner, []string{"web-1"})[0]
+		if h.Error != "" || len(h.Installed) != 1 {
+			t.Fatalf("查不到应用：%+v", h)
+		}
+		return h.Installed[0]
+	}
+	if x := check(); x.Version != a.Version || len(x.Tags) != 0 || x.Update != "" || x.Rebuilt || x.Newer != "" {
+		t.Fatalf("已按上游更新的实例不应重复更新：%+v", x)
+	}
+	if raw := installedOf(t, s, "web-1", "catalog"); raw.Version != "0.20.2-1" || raw.Tags[name] != "0.21.1" {
+		t.Fatalf("读取时不能改写原始记录：%+v", raw)
+	}
+	if n, err := s.autoUpdateCheck(ctx); err != nil || n != 1 {
+		t.Fatalf("只应发起一次更新：%d %v", n, err)
+	}
+	key := "web-2/catalog@" + a.Version
+	r, err := s.Kernel.Get(s.appAuto.sent[key].Req)
+	if err != nil || len(s.appAuto.sent) != 1 || len(r.Targets) != 1 || r.Targets[0].Host != "web-2" || r.State != kernel.StatePending {
+		t.Fatalf("只有另一台主机需要批准：%+v %v", r, err)
+	}
+	// 两台主机的实例名和原设置一致，在另一台也执行之前生成的上游更新。
+	runApproved(t, s, "web-2", p.Command)
+	if n := s.withdrawStale(ctx); n != 1 {
+		t.Fatalf("已追平的自动申请没有撤回：%d", n)
+	}
+	if n, err := s.autoUpdateCheck(ctx); n != 0 || err != nil {
+		t.Fatalf("已追平不应再次发起申请：%d %v", n, err)
+	}
+	// 追平后同一标签出了新构建，或上游又有了新标签，仍要能查到并更新。
+	reg := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if req.Method == http.MethodHead {
+			w.Header().Set("Docker-Content-Digest", "sha256:"+strings.Repeat("1", 64))
+			return
+		}
+		io.WriteString(w, `{"tags":["0.21.1","0.21.2"]}`)
+	}))
+	defer reg.Close()
+	s.appRegistry.RegistryBase = func(string) string { return reg.URL }
+	s.appRegistry.Forget()
+	x := check()
+	if x.Update != "" || !x.Rebuilt || x.Newer != "0.21.2" {
+		t.Fatalf("后续镜像更新丢失：%+v", x)
+	}
+	if k, _ := autoKey("web-1", x); k != "web-1/catalog@0.20.2-1^0.21.2" {
+		t.Fatalf("不能因目录追平而重复提交曾被拒绝的标签：%s", k)
+	}
+	x.Newer = ""
+	if k, _ := autoKey("web-1", x); k != "web-1/catalog@0.20.2-1#"+x.Remote {
+		t.Fatalf("镜像构建的去重键改变了：%s", k)
+	}
+	plan, err := s.planAppAction(ctx, testOwner, appActionBody{Action: actUpdate, Targets: []appTarget{{Host: "web-1", Instance: "catalog"}}})
+	if err != nil || !strings.Contains(plan.items[0].command, name+":0.21.2") {
+		t.Fatalf("计划没有使用新的上游标签：%v", err)
+	}
+}
+
 func TestAppAutoUpdate(t *testing.T) {
 	s := appSetup(t)
 	ctx := context.Background()

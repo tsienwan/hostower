@@ -181,7 +181,7 @@ func (a *App) PlanBinding(rec Record, binding *HermesBinding) (*Install, error) 
 		copy := *binding
 		binding = &copy
 	}
-	return a.planManaged(rec, values, nil, rec.Version != a.Version, a.keepTags(rec.Tags), nil, binding)
+	return a.planManaged(rec, values, nil, a.EffectiveRecord(rec).Version != a.Version, a.keepTags(rec.Tags), nil, binding)
 }
 
 func bindingService(app string) string {

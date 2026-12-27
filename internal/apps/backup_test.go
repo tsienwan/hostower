@@ -92,6 +92,12 @@ func TestBackupKeepAll(t *testing.T) {
 
 // 一条命令看完所有应用：谁有数据、最近一份备份是什么时候。
 func TestBackupsBrief(t *testing.T) {
+	for _, cmd := range []string{DeploymentsCommand, DeploymentsCommand + "; " + BackupsCommand} {
+		shellOK(t, cmd)
+		if l := level(t, cmd); l != risk.L0 {
+			t.Fatalf("查询部署摘要应为只读：%s %+v", l, risk.New().Classify(cmd).Findings)
+		}
+	}
 	shellOK(t, ListCommand+"; "+BackupsCommand)
 	if l := level(t, ListCommand+"; "+BackupsCommand); l != risk.L0 {
 		t.Fatalf("应该是只读的：%s %+v", l, risk.New().Classify(BackupsCommand).Findings)

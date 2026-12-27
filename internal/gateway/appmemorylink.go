@@ -166,7 +166,7 @@ func (p *memoryPlan) tunnel(l *apps.MemoryLink) error {
 	if bind == to {
 		return nil
 	}
-	if p.app.Version != p.rec.Version {
+	if p.app.Version != p.app.EffectiveRecord(p.rec).Version {
 		return errors.New(p.rec.Instance + " 有新版本 " + p.app.Version + "：先更新，再接别的主机上的 Hermes")
 	}
 	for _, x := range others {
