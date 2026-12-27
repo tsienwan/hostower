@@ -4,6 +4,11 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.50.2 — 2026-12-27
+
+- **App catalog.** Aleph and its standalone search adapter now use 0.21.1. Aleph can log transactions from Apple Shortcuts, start downloads from chat tables and switch between four companions. Handle pending download and ledger confirmations before updating Aleph, as they expire on restart.
+- OpenClaw CLI and Docker now use 2026.12.21. DeepSeek Harness moves to 0.3.0-rc.5 and remains a preview.
+
 ## v0.50.1 — 2026-12-26
 
 - **Scroll through long menus.** In **Apps → Installed**, the menu opens on the side with enough room when possible. Scroll inside it to reach the remaining actions. Wide tables omit menu entries for update, start, stop and restart when the row already has those buttons.
