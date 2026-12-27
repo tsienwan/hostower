@@ -119,11 +119,12 @@ type Approval struct {
 
 // Request 是一次操作请求，从提交到结束的完整状态。
 type Request struct {
-	ID      string `json:"id"`
-	Kind    string `json:"kind"` // command | file.write | terminal | plan
-	Intent  string `json:"intent"`
-	Actor   Actor  `json:"actor"`
-	Snippet string `json:"snippet,omitempty"`
+	appUpdates []AppUpdateTarget // 只在本次系统更新审批时使用，重启后未完成的请求失效
+	ID         string            `json:"id"`
+	Kind       string            `json:"kind"` // command | file.write | terminal | plan
+	Intent     string            `json:"intent"`
+	Actor      Actor             `json:"actor"`
+	Snippet    string            `json:"snippet,omitempty"`
 	// Schedule 非空表示这个请求是哪个定时任务触发的。
 	Schedule string     `json:"schedule,omitempty"`
 	Declared risk.Level `json:"declared"`

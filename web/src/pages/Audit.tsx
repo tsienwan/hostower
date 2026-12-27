@@ -25,7 +25,7 @@ const typeNames: Record<string, string> = {
   "approval.agent": "采集程序更新放行", "approval.app_update": "应用更新放行", "audit.forward.set": "修改审计外发", "leak.dns.set": "修改 DNS 泄露检测",
   "metrics.token.created": "签发指标令牌", "metrics.token.revoked": "吊销指标令牌", "schedule.saved": "保存定时任务", "schedule.deleted": "删除定时任务@@审计",
   "schedule.skipped": "定时任务没有执行", "secret.generated": "生成凭据", "sshcert.ca": "生成 SSH 证书签发密钥", "system.agent_auto": "增强采集自动更新@@审计",
-  "system.app_auto": "应用更新自动执行@@审计", "system.tier": "修改审批档位",
+  "system.app_auto": "应用更新自动执行@@审计", "system.app_auto_l2": "L2 自动更新", "system.tier": "修改审批档位",
   "secret.updated": "写入凭据", "secret.deleted": "删除凭据", "hostkey.forgotten": "清除主机公钥", "host.reconnected": "重新连接主机",
 };
 
@@ -120,6 +120,7 @@ export function AuditPage() {
                     <tbody>
                       {records.map((r) => {
                         const b = r.body;
+                        const batch = approvalIDs(b);
                         return (
                           <tr key={r.seq} className="click" onClick={() => setOpen(r)}>
                             <td className="num muted">{r.seq}</td>
@@ -131,7 +132,7 @@ export function AuditPage() {
                             <td>
                               {/* 有命令时命令在上、说明在下；没有命令时说明就是主要内容，不再灰着显示。
                                   表里统一用普通字体，不和等宽字体混排；逐字核对命令看详情，那里是等宽的。 */}
-                              {b.command
+                              {batch.length ? <div className="ellipsis">{t("批量审核")} · {batch.length}</div> : b.command
                                 ? <><div className="ellipsis" title={ts(b.command)}>{ts(b.command)}</div>{(b.message || b.intent) && <div className="ellipsis muted" style={{ fontSize: 12 }}>{ts(b.message || b.intent)}</div>}</>
                                 : <div className="ellipsis" title={ts(b.message || b.intent)}>{ts(b.message || b.intent) || (b.requestId ? <span className="muted">{t("请求 {id}", { id: b.requestId })}</span> : <span className="muted">—</span>)}</div>}
                             </td>
@@ -154,9 +155,16 @@ export function AuditPage() {
 
 const hostsText = (hs: string[]) => (hs.length <= 2 ? hs.join(", ") : t("{host} 等 {n} 台", { host: hs[0], n: hs.length }));
 
+// 批量审核的每项都对应独立请求，审计抽屉中可直接回到当时的命令和执行结果。
+function approvalIDs(b: AuditRecord["body"]): string[] {
+  if (b.type !== "approval.granted" || !Array.isArray(b.detail?.items)) return [];
+  return b.detail.items.map((item) => item?.id).filter((id) => typeof id === "string" && /^rq_[0-9a-f]+$/.test(id));
+}
+
 function Drawer({ r, onClose }: { r: AuditRecord; onClose: () => void }) {
   const t = useT();
   const b = r.body;
+  const batch = approvalIDs(b);
   useEffect(() => {
     const h = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", h);
@@ -185,6 +193,8 @@ function Drawer({ r, onClose }: { r: AuditRecord; onClose: () => void }) {
             {b.exitCode !== undefined && <><dt>{t("退出码")}</dt><dd className="mono">{b.exitCode}</dd></>}
             {b.message && <><dt>{t("说明")}</dt><dd>{ts(b.message)}</dd></>}
             {b.backup && <><dt>{t("旧文件备份")}</dt><dd className="mono">{b.backup}</dd></>}
+            {batch.length > 0 && <><dt>{t("批量审核")}</dt><dd className="mono">{batch.map((id) =>
+              <Link key={id} to={`/requests/${id}`} style={{ color: "var(--accent)", display: "block" }}>{id}</Link>)}</dd></>}
             {b.requestId && <><dt>{t("请求")}</dt><dd><Link to={`/requests/${b.requestId}`} className="mono" style={{ color: "var(--accent)" }}>{b.requestId}</Link></dd></>}
             {b.parent ? <><dt>{t("父记录")}</dt><dd className="mono">#{b.parent}</dd></> : null}
           </dl>

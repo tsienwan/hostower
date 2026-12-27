@@ -10,6 +10,7 @@ import { PreviewPanel } from "../shared";
 import { AppBackupDialog } from "./AppBackup";
 import { BackupCopies } from "./AppBackupCopy";
 import { AppMigrateDialog } from "./AppMigrate";
+import { AppAutoAccess, AppAutoReviews } from "./AppAuto";
 import { AppUpdateDialog } from "./AppUpdate";
 import { AppExposeDialog } from "./AppExpose";
 import { cached, remember, useCached } from "../cache";
@@ -174,7 +175,8 @@ export function Installed({ byName, catalogReady }: { byName: Map<string, AppIte
   if (!ready) return <div className="card"><div className="empty">{t("加载中…")}</div></div>;
   return (
     <>
-      <AutoUpdateCard {...auto} onChecked={load} />
+      <AutoUpdateCard {...auto} onChecked={load} rows={rows} installedFresh={fresh && !loading && !err} byName={byName} />
+      {owner && <AppAutoReviews requests={reqs} />}
       {updates.length > 0 && (
         <div className="note app-update-notice">
           <ArrowUpCircle />
@@ -416,9 +418,12 @@ function useAppAuto() {
 
 /**
  * 自动发起更新：发现新版本时以系统身份提交更新请求，照常等人批准。
- * 打开“应用更新自动执行”后，内核对其中 L1 的请求直接放行（kernel/appauto.go）；开关要当场验证。
+ * 打开“应用更新自动执行”后，内核按等级和实例授权判断是否放行（kernel/appauto.go）。
  */
-function AutoUpdateCard({ st, setSt, fresh, onChecked }: { st: AppAutoStatus | null; setSt: (v: AppAutoStatus) => void; fresh: boolean; onChecked: () => void }) {
+function AutoUpdateCard({ st, setSt, fresh, onChecked, rows, installedFresh, byName }: {
+  st: AppAutoStatus | null; setSt: (v: AppAutoStatus) => void; fresh: boolean; onChecked: () => void;
+  rows: (AppInstalled & { host: string })[]; installedFresh: boolean; byName: Map<string, AppItem>;
+}) {
   const t = useT();
   const owner = useStore((s) => s.boot?.user?.role === "owner");
   const [busy, setBusy] = useState(false);
@@ -465,8 +470,7 @@ function AutoUpdateCard({ st, setSt, fresh, onChecked }: { st: AppAutoStatus | n
               {owner && <button className="btn sm" disabled={busy || waiting || !fresh} onClick={() => { const since = st.lastRun ?? 0; act(api.checkAppAuto).then((ok) => ok && setWaitSince(since)); }}><RefreshCw className={waiting ? "spin" : ""} />{t("立即检查")}</button>}
             </div>
           ))}
-        {st.enabled && <>
-          {row(t("应用更新自动执行"), t("打开后，自动发起的更新请求只要是 L1 就直接执行，不用再批准；L2 及以上、你自己发起的安装、更新、卸载照常要批准。关着时照常等你批准。在审计里记为“应用更新自动执行”。"), st.exec.on, async () => {
+        {st.enabled && row(t("应用更新自动执行"), t("自动执行系统发起的 L1 更新。L2 只对已授权的实例生效。L3 和手动发起的更新仍需批准。"), st.exec.on, async () => {
             const on = !st.exec.on, since = st.lastRun ?? 0;
             setBusy(true);
             try {
@@ -476,6 +480,8 @@ function AutoUpdateCard({ st, setSt, fresh, onChecked }: { st: AppAutoStatus | n
               if (on) setWaitSince(since);
             } catch (e) { if (!(e instanceof VerifyCancelled)) fail(e); } finally { setBusy(false); }
           }, st.exec.on && st.exec.by && <div className="auto-last"><span>{t("{by} 于 {at} 打开", { by: st.exec.by, at: stamp(st.exec.at!) })}</span></div>)}
+        {owner && <AppAutoAccess st={st} setSt={setSt} disabled={!fresh || busy} rows={rows} fresh={installedFresh} byName={byName} />}
+        {st.enabled && <>
           {option("backup", t("自动更新前先备份数据"), t("备份没成功就不更新。备份存在应用所在的主机上，一直留着；给应用设了定时备份的，会按它保留的份数一起清理。"))}
           {option("removeOld", t("自动更新后删除旧镜像"), t("新容器启动后，删掉换下来的那个镜像。以后要退回旧版本得重新拉取。"))}
         </>}

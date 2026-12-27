@@ -293,6 +293,7 @@ type appInstallBody struct {
 
 // plannedTarget 是一台主机上渲染好的命令。
 type plannedTarget struct {
+	updates                []kernel.AppUpdateTarget // 只有系统自动更新会在生成计划后填写
 	host, command, compose string
 	input                  *kernel.Input
 	group                  string // 同一组的主机用同一份标准输入，可以并成一个请求
@@ -451,6 +452,7 @@ func (s *Server) submitPlanned(ctx context.Context, a kernel.Actor, plan []plann
 		for _, p := range g {
 			spec.Hosts = append(spec.Hosts, p.host)
 			spec.Commands[p.host] = p.command
+			spec.AppUpdates = append(spec.AppUpdates, p.updates...)
 			spec.Input = p.input
 			spec.Declared = risk.Max(spec.Declared, p.declared)
 			spec.Timeout = max(spec.Timeout, p.timeout)

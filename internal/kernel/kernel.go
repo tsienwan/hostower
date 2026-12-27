@@ -66,6 +66,7 @@ type Kernel struct {
 	agentAutoMu sync.Mutex
 	appAuto     atomic.Pointer[AppAutoSetting]
 	appAutoMu   sync.Mutex
+	appL2       atomic.Pointer[appL2Config]
 	tierDefault TierSetting
 	tierHosts   map[string]TierSetting
 	// tierAgents：按助手设的档位，键是“助手”（这个助手的默认）或“助手@主机”（它在这台主机上的设定）。
@@ -78,6 +79,8 @@ type Kernel struct {
 	reqs    map[string]*Request
 	order   []string // 按创建时间升序
 	cancels map[string]context.CancelFunc
+	// 每台主机同一时刻只执行一个系统发起的应用更新，持有 mu 时访问。
+	appRuns map[string]chan struct{}
 	// onetime 是接入请求的一次性凭据（见 onboard.go），只在内存里，请求结束就删。
 	onetime map[string]*executor.OneTimeAuth
 
@@ -96,7 +99,8 @@ func New(cfg Config, db *sql.DB, engine *risk.Engine, log *audit.Log, execs exec
 	k := &Kernel{
 		cfg: cfg, db: db, engine: engine, audit: log, execs: execs,
 		reqs: map[string]*Request{}, cancels: map[string]context.CancelFunc{}, onetime: map[string]*executor.OneTimeAuth{},
-		subs: map[chan Event]struct{}{},
+		appRuns: map[string]chan struct{}{},
+		subs:    map[chan Event]struct{}{},
 	}
 	k.inv.Store(inv)
 	var paused string
@@ -109,6 +113,7 @@ func New(cfg Config, db *sql.DB, engine *risk.Engine, log *audit.Log, execs exec
 	}
 	k.loadAgentAuto()
 	k.loadAppAuto()
+	k.loadAppL2()
 	if err := k.loadTiers(); err != nil {
 		return nil, err
 	}
@@ -315,13 +320,14 @@ func reasons(fs []risk.Finding) []string {
 
 // CommandSpec 是一次命令请求。Commands 是每台主机上渲染后的实际命令。
 type CommandSpec struct {
-	Hosts    []string
-	Commands map[string]string
-	Intent   string
-	Snippet  string     // 来源 Snippet 及其版本，仅用于留痕
-	Declared risk.Level // 提交时声明的等级（Snippet 的声明，或面板功能固定的等级）；只参与取最高
-	Strategy Strategy
-	Input    *Input // 送进标准输入的凭据或上传文件
+	AppUpdates []AppUpdateTarget `json:"-"` // 仅由系统自动更新在生成命令时填写
+	Hosts      []string
+	Commands   map[string]string
+	Intent     string
+	Snippet    string     // 来源 Snippet 及其版本，仅用于留痕
+	Declared   risk.Level // 提交时声明的等级（Snippet 的声明，或面板功能固定的等级）；只参与取最高
+	Strategy   Strategy
+	Input      *Input // 送进标准输入的凭据或上传文件
 	// Timeout 是每台主机上这条命令自己的超时；零表示用默认的，最长 MaxStepTimeout。它也进摘要。
 	Timeout time.Duration
 }
@@ -382,6 +388,7 @@ func (k *Kernel) submitCommand(ctx context.Context, actor Actor, spec CommandSpe
 		ID: newID(), Kind: "command", Intent: spec.Intent, Actor: actor,
 		Snippet: spec.Snippet, Declared: spec.Declared, Strategy: spec.Strategy, Input: spec.Input,
 		CreatedAt: time.Now(), Schedule: schedule,
+		appUpdates: append([]AppUpdateTarget(nil), spec.AppUpdates...),
 	}
 	var parts []string
 	seen := map[string]bool{}
@@ -405,6 +412,9 @@ func (k *Kernel) submitCommand(ctx context.Context, actor Actor, spec CommandSpe
 	}
 	parts = append(parts, spec.Input.identity())
 	parts = append(parts, timeoutPart(timeout)...)
+	for _, u := range r.appUpdates {
+		parts = append(parts, "app-update", u.Host, u.HostScope, u.App, u.Instance, u.Version)
+	}
 	r.Digest = digest(r.Kind, parts...)
 	return k.admit(ctx, r)
 }
@@ -526,7 +536,8 @@ func (k *Kernel) admit(ctx context.Context, r *Request) (*Request, error) {
 	}
 
 	// 按“应用更新自动执行”放行：先写 approval.app_update，写不进审计就照常等人批。
-	if !byPolicy {
+	if !byPolicy && r.Actor.ID == AppUpdateActorID && r.Actor.Kind == System {
+		k.appAutoMu.Lock()
 		if text, ok := k.appRelease(r); ok {
 			if _, err := k.audit.Append(ctx, audit.Entry{Type: "approval.app_update", Actor: r.Actor.Name, Approver: AppApprover, Entry: r.Actor.Entry,
 				RequestID: r.ID, Level: r.Level.String(), Message: "按应用更新自动执行放行", Detail: map[string]any{"digest": r.Digest, "policy": text}}); err == nil {
@@ -536,6 +547,7 @@ func (k *Kernel) admit(ctx context.Context, r *Request) (*Request, error) {
 				byPolicy = true
 			}
 		}
+		k.appAutoMu.Unlock()
 	}
 
 	k.mu.Lock()

@@ -33,17 +33,23 @@ var testOwner = kernel.Actor{ID: "u1", Name: "owner", Kind: kernel.Human, Entry:
 
 func appSetup(t *testing.T) *Server {
 	t.Helper()
+	return appSetupInventory(t, appInventory)
+}
+
+// 测试只连接模拟执行器。用 ssh 名称可以覆盖实际主机的审批条件。
+func appSetupInventory(t *testing.T, hosts string) *Server {
+	t.Helper()
 	dir := t.TempDir()
 	db, err := store.Open(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	inv, err := inventory.Parse([]byte(appInventory))
+	inv, err := inventory.Parse([]byte(hosts))
 	if err != nil {
 		t.Fatal(err)
 	}
-	k, err := kernel.New(kernel.Config{DataDir: dir}, db, risk.New(), audit.Open(db, nil), executor.Registry{"sim": executor.NewSim()}, inv)
+	k, err := kernel.New(kernel.Config{DataDir: dir}, db, risk.New(), audit.Open(db, nil), executor.Registry{"sim": executor.NewSim(), "ssh": executor.NewSim()}, inv)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -299,6 +305,9 @@ func TestAppAutoOptions(t *testing.T) {
 	r := s.Kernel.List(10)[i]
 	cmd := r.Targets[0].Command
 	at := []int{strings.Index(cmd, "# hostower app-backup "), strings.Index(cmd, " pull && "), strings.Index(cmd, "docker rmi ")}
+	if check := strings.Index(cmd, "cat app.json"); check < 0 || check > at[0] {
+		t.Fatal("备份前应先核对安装记录")
+	}
 	if r.Kind != "command" || r.Level != risk.L1 || at[0] < 0 || at[0] > at[1] || at[1] > at[2] || r.Targets[0].TimeoutSec != 6*3600 {
 		t.Fatalf("命令不对：%s %s %v %d\n%s", r.Kind, r.Level, at, r.Targets[0].TimeoutSec, cmd)
 	}

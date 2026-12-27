@@ -231,6 +231,13 @@ func (c *capture) Write(p []byte) (int, error) {
 
 // runTarget 在一台主机上执行，并写一条审计子记录。返回是否成功。
 func (k *Kernel) runTarget(ctx context.Context, r *Request, t *Target) bool {
+	if r.Kind == "command" && r.Actor.Kind == System && r.Actor.ID == AppUpdateActorID {
+		release := k.acquireAppHost(ctx, t.Host)
+		if release == nil {
+			return false // 排队时被取消，按未开始的目标处理
+		}
+		defer release()
+	}
 	now := time.Now()
 	k.mu.Lock()
 	t.State, t.StartedAt = "running", &now
@@ -249,6 +256,8 @@ func (k *Kernel) runTarget(ctx context.Context, r *Request, t *Target) bool {
 	switch {
 	case !ok:
 		err = fmt.Errorf("主机 %s 已不在清单里", t.Host)
+	case len(r.appUpdates) > 0 && !r.matchesAppHost(t.Host, appHostScope(t.Host, h)):
+		err = ErrDigest // 排队时清单发生变化，不能在同名的新主机上执行
 	case ex == nil:
 		err = fmt.Errorf("执行器 %q 不可用", h.Executor)
 	case k.paused.Load():

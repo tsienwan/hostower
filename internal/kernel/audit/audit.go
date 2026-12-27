@@ -89,6 +89,22 @@ func chainHash(prev string, seq int64, ts string, version int, body []byte) stri
 
 // Append 追加一条记录并返回它的序号。写审计失败时调用方必须中止操作。
 func (l *Log) Append(ctx context.Context, e Entry) (int64, error) {
+	return l.appendRecord(ctx, e, nil)
+}
+
+// AppAutoL2Key 只用于保存各实例的应用自动更新权限。
+const AppAutoL2Key = "apps.auto.l2"
+
+// AppendAppAutoL2 将权限变更与审计放在同一事务里。失败时两者都不生效，外发仍在提交后。
+func (l *Log) AppendAppAutoL2(ctx context.Context, e Entry, grants []byte) error {
+	if e.Type != "system.app_auto_l2" || !json.Valid(grants) {
+		return errors.New("无效的应用自动更新授权记录")
+	}
+	_, err := l.appendRecord(ctx, e, grants)
+	return err
+}
+
+func (l *Log) appendRecord(ctx context.Context, e Entry, appL2 []byte) (int64, error) {
 	body, err := json.Marshal(e)
 	if err != nil {
 		return 0, err
@@ -117,6 +133,11 @@ func (l *Log) Append(ctx context.Context, e Entry) (int64, error) {
 	if _, err := tx.Exec("INSERT INTO audit (seq, ts, version, prev_hash, hash, body) VALUES (?,?,?,?,?,?)",
 		rec.Seq, rec.TS, rec.Version, rec.PrevHash, rec.Hash, string(body)); err != nil {
 		return 0, err
+	}
+	if appL2 != nil {
+		if _, err := tx.ExecContext(ctx, "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", AppAutoL2Key, string(appL2)); err != nil {
+			return 0, err
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return 0, err

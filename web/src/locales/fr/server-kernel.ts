@@ -1,5 +1,10 @@
 // Dictionnaire français des messages du serveur：内核、判级、审计、执行器、指标。键是服务端发出的中文原文；带 {a} 的是模板。
 const dict: Record<string, string> = {
+  "无效的应用自动更新授权记录": "Autorisation de mise à jour automatique de l’application non valide",
+  "已允许此实例自动执行 L2 应用更新": "Mises à jour L2 automatiques autorisées pour cette instance",
+  "已撤销此实例自动执行 L2 应用更新": "Autorisation des mises à jour L2 automatiques révoquée pour cette instance",
+  "主机或应用实例已变化，请刷新后重试": "L’hôte ou l’instance a changé. Actualisez et réessayez.",
+  "请先开启应用更新自动执行": "Activez d’abord l’exécution automatique des mises à jour.",
   "打开应用更新自动执行：应用自动更新发起的 L1 更新请求不再等人批准": "Exécution automatique des mises à jour activée : les demandes L1 de la mise à jour automatique n’attendent plus d’approbation",
   "关闭应用更新自动执行": "Exécution automatique des mises à jour désactivée",
   "按应用更新自动执行放行": "Autorisé par l’exécution automatique des mises à jour",

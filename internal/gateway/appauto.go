@@ -12,15 +12,14 @@ import (
 	"time"
 
 	"github.com/tsienwan/hostower/internal/kernel"
-	"github.com/tsienwan/hostower/internal/kernel/audit"
 )
 
 // 应用自动发起更新：定时检查已安装的实例，发现新版本就以“系统”的身份提交更新请求，等人批准。
 // 它不会自己批准任何东西。所有者在网页上当场验证后打开“应用更新自动执行”时，内核（kernel/appauto.go）
-// 会对它发起的 L1 请求直接放行；判断全在内核里，这里只能提出请求。
+// 会对它发起的 L1 和已单独授权的 L2 请求放行；判断全在内核里，这里只能提出请求。
 // 同一个实例的同一个新版本只发起一次：请求还在等批准或执行中就不再提交；被人拒绝过就不再提交；
 // 过期、失败、被取消的，隔一天再提交一次。
-// 更新前要不要备份、更新后要不要删旧镜像由所有者设（appAutoOpts），默认都不做；两样都写在同一条更新命令里，仍然是 L1。
+// 更新前要不要备份、更新后要不要删旧镜像由所有者设（appAutoOpts），默认都不做；两样都写在同一条更新命令里，照常判级。
 
 const (
 	appAutoKey      = "apps.autoupdate"
@@ -320,9 +319,22 @@ func (s *Server) autoUpdateCheck(ctx context.Context) (int, error) {
 	}
 	now := time.Now()
 	type group struct {
-		version string
-		targets []appTarget
-		keys    []string
+		app, version string
+		targets      []appTarget
+		keys         []string
+	}
+	// 分开发起，避免同一版本里还未授权的实例被连带放行，或挡住已授权的实例。
+	allowed := map[[3]string]bool{}
+	if s.Kernel.AppAuto().On {
+		for _, g := range s.Kernel.AppAutoL2() {
+			if !g.Stale {
+				allowed[[3]string{g.Host, g.App, g.Instance}] = true
+			}
+		}
+	}
+	scopes := map[string]string{}
+	for _, host := range hosts {
+		scopes[host] = s.Kernel.AppHostScope(host)
 	}
 	groups := map[string]*group{}
 	var order []string
@@ -355,9 +367,12 @@ func (s *Server) autoUpdateCheck(ctx context.Context) (int, error) {
 					target = x.Version
 				}
 				gk := x.App + "@" + target
+				if allowed[[3]string{ha.Host, x.App, x.Instance}] {
+					gk = "l2/" + gk
+				}
 				g := groups[gk]
 				if g == nil {
-					g = &group{version: target}
+					g = &group{app: x.App, version: target}
 					groups[gk] = g
 					order = append(order, gk)
 				}
@@ -384,12 +399,22 @@ func (s *Server) autoUpdateCheck(ctx context.Context) (int, error) {
 					note = "，先备份数据"
 				}
 			}
+			if err == nil {
+				err = s.bindAutoUpdates(p, g.targets[start:end], g.app, g.version, scopes)
+			}
 			if err != nil {
 				errs = append(errs, gk+"："+err.Error())
 				continue
 			}
+			// 检查索引与渲染备份命令期间，所有者可能已经关停正在进行的自动检查。
+			aa.mu.Lock()
+			stopped := aa.running && !aa.enabled
+			aa.mu.Unlock()
+			if stopped {
+				return submitted, nil
+			}
 			intent := func(n int) string { return actionIntent(appActionNames[actUpdate], p.items, n, note) }
-			reqs, err := s.submitPlanned(ctx, appAutoActor, p.plan, kernel.Strategy{Concurrency: 4, StopOnError: true}, intent, "app-auto:"+gk)
+			reqs, err := s.submitPlanned(ctx, appAutoActor, p.plan, kernel.Strategy{Concurrency: 4, StopOnError: true}, intent, "app-auto:"+g.app+"@"+g.version)
 			submitted += len(reqs)
 			if err != nil {
 				errs = append(errs, gk+"："+err.Error())
@@ -424,6 +449,9 @@ func (s *Server) appAutoStatus(w http.ResponseWriter, r *http.Request) {
 	aa.mu.Lock()
 	defer aa.mu.Unlock()
 	out := map[string]any{"enabled": aa.enabled, "running": aa.running, "intervalHours": int(appAutoEvery / time.Hour), "submitted": aa.submitted, "exec": s.Kernel.AppAuto(), "options": aa.opts}
+	if sess := sessionOf(r); sess != nil && sess.User.Role == "owner" {
+		out["l2"] = s.Kernel.AppAutoL2()
+	}
 	if !aa.lastRun.IsZero() {
 		out["lastRun"] = aa.lastRun.UnixMilli()
 	}
@@ -447,11 +475,13 @@ func (s *Server) appAutoSet(w http.ResponseWriter, r *http.Request) {
 	if in.Enabled {
 		v, msg = "1", "打开应用自动发起更新：发现新版本时以系统身份提交更新请求，等人批准"
 	}
+	if !s.mustAudit(w, r, "apps.autoupdate", msg, map[string]any{"enabled": in.Enabled}) {
+		return
+	}
 	if err := s.saveSetting(appAutoKey, v); err != nil {
 		writeErr(w, 500, "保存失败")
 		return
 	}
-	s.audit(r, audit.Entry{Type: "apps.autoupdate", Message: msg, Detail: map[string]any{"enabled": in.Enabled}})
 	s.appAuto.mu.Lock()
 	was := s.appAuto.enabled
 	s.appAuto.enabled = in.Enabled

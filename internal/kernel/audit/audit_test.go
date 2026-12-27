@@ -8,6 +8,35 @@ import (
 	"github.com/tsienwan/hostower/internal/store"
 )
 
+func TestAppL2Atomic(t *testing.T) {
+	ctx := context.Background()
+	db, err := store.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	log := audit.Open(db, nil)
+	e := audit.Entry{Type: "system.app_auto_l2"}
+	if _, err := db.Exec("CREATE TRIGGER fail_setting BEFORE INSERT ON settings BEGIN SELECT RAISE(ABORT,'test'); END"); err != nil {
+		t.Fatal(err)
+	}
+	if err := log.AppendAppAutoL2(ctx, e, []byte(`{"version":1}`)); err == nil {
+		t.Fatal("设置写入失败没有上报")
+	}
+	if res, err := audit.Verify(ctx, db); err != nil || !res.OK || res.Count != 0 {
+		t.Fatal("失败的授权不应留下成功审计", res, err)
+	}
+	if _, err := db.Exec("DROP TRIGGER fail_setting"); err != nil {
+		t.Fatal(err)
+	}
+	if err := log.AppendAppAutoL2(ctx, e, []byte(`{"version":1}`)); err != nil {
+		t.Fatal(err)
+	}
+	if res, err := audit.Verify(ctx, db); err != nil || !res.OK || res.Count != 1 {
+		t.Fatal("授权和审计应一起生效", res, err)
+	}
+}
+
 func TestChain(t *testing.T) {
 	ctx := context.Background()
 	db, err := store.Open(t.TempDir())

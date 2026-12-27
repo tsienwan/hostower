@@ -971,6 +971,14 @@ type Record struct {
 	deployed *deployment
 }
 
+// CheckUpdateRecord 在更新前核对生成计划时的原始安装记录，在子进程中切目录。
+func CheckUpdateRecord(rec Record) string {
+	if !InstanceRe.MatchString(rec.Instance) || rec.searchRevision == "" {
+		return "exit 3"
+	}
+	return "(cd " + instanceDir(rec.Instance) + " && " + revisionUnchanged("应用", rec) + "true)"
+}
+
 func instanceDir(inst string) string { return "~/.hostower/apps/" + inst }
 
 // purgeHelperImage 是删除实例目录时借用的临时容器镜像（只在当前账号和 sudo 都删不掉时才用）。
@@ -1558,9 +1566,8 @@ func ParseListDigests(out string) ([]Installed, map[string]string) {
 			continue
 		}
 		r.Config = nil
-		if r.App == "prowlarr" || r.App == SearchAdapter || bindingApp(r.App) {
-			r.searchRevision = searchRevision(line)
-		}
+		// 自动更新在执行前核对所有实例，保留读取时原始字段和顺序。
+		r.searchRevision = searchRevision(line)
 		list = append(list, Installed{Record: r, Containers: []Container{}})
 		idx[r.Instance] = len(list)
 	}

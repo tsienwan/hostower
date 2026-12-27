@@ -236,7 +236,7 @@ visudo -c
 
 ### How do I give one Hermes assistant access to Aleph resources?
 
-**Link both instances in Hostower.** Use Aleph v0.24.0 and Hermes container template `1.1.1-6`. Once both containers are running, sign in as the Hostower owner. Use separate instances for different users.
+**Link both instances in Hostower.** Use Aleph v0.25.0 and Hermes container template `1.1.1-6`. Once both containers are running, sign in as the Hostower owner. Use separate instances for different users.
 
 1. Open **Apps → Installed**. Choose **Link Hermes** under Aleph or **Link Aleph** under Hermes. Search by host name, alias or container name. Containers on the same host appear first. Check the host and instance names on both sides.
 2. Check the connection method and Hermes API key. If no key is selected or the key has changed, select the app secret for this instance. Expand the steps to review the plan. Wait for any replies to finish, then choose **Submit for approval**. Approval recreates both containers.
@@ -568,7 +568,13 @@ The Containers page reads the tag list from the registry:
 - A newer major version is only mentioned, never applied automatically: major upgrades may contain breaking changes, so read the release notes first.
 - Container apps installed from the catalog work the same way: when the catalog pins a fixed version and upstream releases a newer one in the same major version, **Installed** shows **Update to vX available**, and updating switches to the new tag (the approval shows the new compose file). With automatic update requests on, this request is submitted for you too; if you update the instance yourself before approving it, the automatic request is withdrawn once your update finishes, so there is nothing left to approve. The switched tag is remembered for the instance, so changing settings and migrating keep it; once the catalog includes the same or a newer version, the next update follows the catalog again.
 
-If you don't want to approve every app update, turn on “Run app updates automatically” under “Auto-request updates” in Apps → Installed (owner only, with on-the-spot verification). When it is on, auto-requested updates run right away as long as they are L1, recorded in the audit log as “Run app updates automatically”; L2 and above, and installs, updates and uninstalls you start yourself, still need approval. The moment you turn it on, auto-update requests still waiting for approval are withdrawn and resubmitted under the new setting.
+**Which app updates can run automatically?**
+
+Turn on **Auto-request updates** under **Apps → Installed**. The owner can then verify their identity and turn on **Run app updates automatically** to let system-requested L1 updates run immediately. Turning on this global switch withdraws pending automatic updates and resubmits them with the new settings.
+
+**L2 is off by default.** Under **Automatic L2 updates → Manage instances**, find the app instance on the target host, turn on its switch and verify your identity. This applies to new requests only. Reinstalling the same app under the same instance name keeps the grant, so revoke it first if the instance will serve a different purpose. Installs, updates and uninstalls you start yourself follow the usual approval process.
+
+**Already waiting for approval?** On the same page, the owner can choose **Review in bulk**, select up to 50 automatic update requests and approve them together after review. If any are L2, enter the host name for a single host or the number of distinct hosts for several, then verify once. L3 requests still need individual approval.
 
 The update dialog has a “Delete the old image after a successful update” checkbox: the old image is deleted only after the new container starts, and if another container still uses it Docker refuses the deletion without affecting the update. This browser remembers the choice. To roll back after deleting it, pull the old version again.
 

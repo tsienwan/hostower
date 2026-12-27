@@ -166,6 +166,39 @@
 .note.app-update-notice > svg { margin-top: 0; }
 .app-update-notice > span { overflow-wrap: anywhere; }
 .app-update-notice > .hint { grid-column: 2 / -1; }
+.setting-row.app-auto-access, .app-auto-sheet { overflow-wrap: anywhere; }
+.app-auto-sheet { display: flex; flex-direction: column; min-height: 0; gap: 14px; }
+.app-auto-sheet > * { flex: none; min-width: 0; }
+.app-auto-sheet > .app-auto-list { flex: auto; min-height: 115px; overflow: auto; overscroll-behavior: contain; }
+.app-auto-instance, .app-auto-request label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+.app-auto-instance { padding: 12px 2px; }
+.app-auto-instance + .app-auto-instance { border-top: 1px solid var(--line); }
+.app-auto-instance > div > span { display: block; font-size: 12px; color: var(--text-2); margin-top: 3px; }
+.app-auto-instance > div > .crit-text { color: var(--crit); }
+.app-auto-pick, .app-auto-host { display: flex; align-items: center; gap: 8px; }
+.app-auto-pick { flex-wrap: wrap; justify-content: space-between; }
+.app-auto-request { border: 1px solid var(--line); border-radius: 14px; padding: 13px; }
+.app-auto-request + .app-auto-request { margin-top: 10px; }
+.app-auto-request.picked { background: var(--accent-soft); border-color: var(--accent); }
+.app-auto-request label, .app-auto-request summary { cursor: pointer; }
+.app-auto-request label { gap: 10px; }
+.app-auto-request label strong { font-weight: 580; }
+.app-auto-host, .app-auto-request details { color: var(--text-2); margin-top: 7px; font-size: 13px; }
+.app-auto-host svg { width: 14px; height: 14px; flex: none; }
+.app-auto-request summary { color: var(--accent); }
+.app-auto-request details > div { margin-top: 12px; }
+.app-auto-request .code { margin-top: 6px; font-size: 12px; color: var(--text); }
+@media (max-width: 560px) {
+  .app-auto-sheet .input { font-size: 16px; }
+  .modal-body:has(> .app-auto-sheet) + .modal-foot .btn,
+  .app-auto-access > .btn, .app-update-notice > .btn { white-space: normal; height: auto; min-height: 36px; padding: 6px 12px; }
+  .app-auto-access > .btn, .app-update-notice > .btn { max-width: 37vw; }
+}
 .app-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
 .app-card { display: flex; flex-direction: column; gap: 10px; padding: 16px; min-width: 0; }
 .app-title { font-weight: 640; font-size: 15px; }

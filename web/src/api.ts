@@ -586,6 +586,8 @@ export const api = {
   setAppAuto: (enabled: boolean) => call<AppAutoStatus>("PUT", "/apps/autoupdate", { enabled }),
   setAppAutoOptions: (o: AppAutoOptions) => call<AppAutoStatus>("PUT", "/apps/autoupdate/options", o),
   checkAppAuto: () => call<AppAutoStatus>("POST", "/apps/autoupdate/check"),
+  setAppAutoL2: (target: AppAutoTarget, on: boolean) => call<AppAutoStatus>("POST", "/apps/auto/l2", { host: target.host, app: target.app, instance: target.instance, on }),
+  approveAppUpdates: (items: Pick<Req, "id" | "digest">[], typed: string) => call<{ requests: Req[] }>("POST", "/apps/auto/approve", { items, typed }),
   setAppAutoExec: (on: boolean) => call<AppAutoStatus>("PUT", "/apps/autoupdate/exec", { on }),
   /** 一种 AI 工具各个供应商现在的模型候选（公开的模型目录）；查不到时 providers 是空的。 */
   appModels: (kind: string) => call<{ providers: Record<string, string[]>; at?: string; error?: string }>("GET", `/apps/models?kind=${encodeURIComponent(kind)}`),
@@ -958,7 +960,9 @@ export interface AppActionBody { action: AppActionName; targets: { host: string;
   backupKeep?: number;
   /** 卸载时连主机上的备份一起删。 */
   dropBackups?: boolean }
-export interface AppAutoStatus { enabled: boolean; running: boolean; intervalHours: number; submitted: number; lastRun?: number; error?: string; exec: { on: boolean; by?: string; at?: string }; options: AppAutoOptions }
+export interface AppAutoTarget { host: string; app: string; instance: string }
+export interface AppAutoGrant extends AppAutoTarget { by: string; at: string; stale?: boolean }
+export interface AppAutoStatus { l2?: AppAutoGrant[]; enabled: boolean; running: boolean; intervalHours: number; submitted: number; lastRun?: number; error?: string; exec: { on: boolean; by?: string; at?: string }; options: AppAutoOptions }
 /** 自动发起的更新怎么做：先备份数据、更新成功后删掉换下来的镜像。 */
 export interface AppAutoOptions { backup: boolean; removeOld: boolean }
 export interface AppPlanResult {

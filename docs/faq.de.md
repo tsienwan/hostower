@@ -236,7 +236,7 @@ visudo -c
 
 ### Wie kann ein einzelner Hermes-Assistent in Aleph nach Ressourcen suchen?
 
-**Beide Instanzen in Hostower verbinden.** Du brauchst Aleph v0.24.0 und die Hermes-Containervorlage `1.1.1-6`. Melde dich als Hostower-Eigentümer an, sobald beide Container laufen. Verwende für jede Person separate Instanzen.
+**Beide Instanzen in Hostower verbinden.** Du brauchst Aleph v0.25.0 und die Hermes-Containervorlage `1.1.1-6`. Melde dich als Hostower-Eigentümer an, sobald beide Container laufen. Verwende für jede Person separate Instanzen.
 
 1. Öffne **Apps → Installiert**. Wähle bei Aleph **Hermes verbinden** oder bei Hermes **Aleph verbinden**. Suche nach Hostnamen, Alias oder Containernamen. Container auf demselben Host stehen ganz oben. Prüfe auf beiden Seiten den Host- und Instanznamen.
 2. Prüfe die Verbindungsart und den Hermes-API-Schlüssel. Ist kein Schlüssel vorausgewählt oder hat er sich geändert, wähle das App-Secret dieser Instanz. Klappe die Schritte zur Prüfung auf. Warte, bis alle laufenden Antworten abgeschlossen sind, und klicke auf **Zur Genehmigung einreichen**. Nach der Freigabe werden beide Container neu erstellt.
@@ -568,7 +568,13 @@ Die Seite **Container** liest die Tag-Liste aus der Registry:
 - Eine neuere Hauptversion wird nur erwähnt, nie automatisch übernommen: Upgrades auf eine neue Hauptversion können inkompatible Änderungen enthalten, lesen Sie daher zuerst die Versionshinweise.
 - Container-Apps aus dem Katalog funktionieren genauso: Wenn der Katalog eine feste Version vorgibt und Upstream in derselben Hauptversion eine neuere veröffentlicht, zeigt **Installiert** **Aktualisierbar auf vX**, und beim Aktualisieren wird auf den neuen Tag gewechselt (bei der Freigabe ist die neue Compose-Datei zu sehen). Sind automatische Update-Anfragen eingeschaltet, wird auch diese Anfrage für Sie gestellt; aktualisieren Sie die Instanz selbst, bevor Sie sie freigeben, wird die automatische Anfrage nach Abschluss Ihres Updates zurückgezogen, und es bleibt nichts freizugeben. Der gewechselte Tag wird für die Instanz gespeichert, sodass Einstellungsänderungen und Migrationen ihn beibehalten; sobald der Katalog dieselbe oder eine neuere Version enthält, folgt das nächste Update wieder dem Katalog.
 
-Wer nicht jedes App-Update genehmigen möchte, aktiviert unter Apps → Installiert unterhalb von „Updates automatisch anfragen“ die Option „App-Updates automatisch ausführen“ (nur Eigentümer, mit Bestätigung vor Ort). Dann laufen automatisch angefragte Updates sofort, sofern sie L1 sind, und das Audit vermerkt sie als „App-Updates automatisch ausführen“; L2 und höher sowie Installationen, Updates und Deinstallationen, die Sie selbst starten, brauchen weiterhin eine Genehmigung. Beim Aktivieren werden noch wartende automatische Update-Anfragen zurückgezogen und mit der neuen Einstellung neu eingereicht.
+**Welche App-Updates können automatisch laufen?**
+
+Aktivieren Sie unter **Apps → Installiert** die Option „Updates automatisch anfragen“. Nach einer Identitätsprüfung kann der Eigentümer „App-Updates automatisch ausführen“ aktivieren. Vom System angeforderte L1-Updates starten dann sofort. Beim Aktivieren dieses globalen Schalters zieht Hostower ausstehende automatische Update-Anfragen zurück und reicht sie mit den neuen Einstellungen erneut ein.
+
+**L2 ist standardmäßig deaktiviert.** Suchen Sie unter **Automatische L2-Updates → Instanzen verwalten** die App-Instanz auf dem gewünschten Host, aktivieren Sie den Schalter und bestätigen Sie Ihre Identität. Das gilt nur für neue Anfragen. Wird dieselbe App unter demselben Instanznamen erneut installiert, bleibt die Freigabe bestehen. Widerrufen Sie sie vor einem Wechsel des Einsatzzwecks. Für manuelle Installationen, Updates und Deinstallationen gilt das übliche Genehmigungsverfahren.
+
+**Anfragen warten schon auf Genehmigung?** Auf derselben Seite kann der Eigentümer **Gemeinsam prüfen** öffnen, bis zu 50 automatische Update-Anfragen auswählen, prüfen und gemeinsam genehmigen. Enthält die Auswahl L2, geben Sie bei einem Host dessen Namen oder bei mehreren die Anzahl unterschiedlicher Hosts ein und bestätigen einmal Ihre Identität. L3-Anfragen werden weiterhin einzeln genehmigt.
 
 Im Update-Dialog lässt sich „Altes Image nach erfolgreichem Update löschen“ ankreuzen: Das alte Image wird erst gelöscht, nachdem der neue Container läuft; verwendet es noch ein anderer Container, lehnt Docker das Löschen ab, ohne das Update zu beeinträchtigen. Dieser Browser merkt sich die Wahl. Für ein Zurücksetzen nach dem Löschen muss die alte Version erneut gezogen werden.
 

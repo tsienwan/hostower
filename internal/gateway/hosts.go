@@ -8,6 +8,7 @@ import (
 
 	"github.com/tsienwan/hostower/internal/hostbill"
 	"github.com/tsienwan/hostower/internal/inventory"
+	"github.com/tsienwan/hostower/internal/kernel"
 	"github.com/tsienwan/hostower/internal/kernel/audit"
 	"github.com/tsienwan/hostower/internal/kernel/risk"
 	"github.com/tsienwan/hostower/internal/metrics"
@@ -145,6 +146,15 @@ func (s *Server) deleteHost(w http.ResponseWriter, r *http.Request) {
 	}
 	// 清掉按主机名记下的东西，以后同名的新主机从头开始。
 	cleared := s.forgetHost(r.Context(), name)
+	for _, grant := range s.Kernel.AppAutoL2() {
+		if grant.Host != name {
+			continue
+		}
+		target := kernel.AppUpdateTarget{Host: name, App: grant.App, Instance: grant.Instance}
+		if err := s.Kernel.SetAppAutoL2(r.Context(), actor(sessionOf(r)), target, false); err != nil {
+			s.Log.Warn("撤销已删除主机的应用自动更新授权失败", "host", name, "err", err)
+		}
+	}
 	if had, err := s.Kernel.ForgetHostTier(r.Context(), actor(sessionOf(r)), name); err != nil {
 		s.Log.Warn("清除已删除主机的档位失败", "host", name, "err", err)
 	} else if had {

@@ -1,5 +1,10 @@
 // 服务端文案的英文词典：内核、判级、审计、执行器、指标。键是服务端发出的中文原文；带 {a} 的是模板。
 const dict: Record<string, string> = {
+  "无效的应用自动更新授权记录": "Invalid app auto-update permission record",
+  "已允许此实例自动执行 L2 应用更新": "Automatic L2 updates allowed for this instance",
+  "已撤销此实例自动执行 L2 应用更新": "Automatic L2 update permission revoked for this instance",
+  "主机或应用实例已变化，请刷新后重试": "Host or app instance changed. Refresh and try again.",
+  "请先开启应用更新自动执行": "Enable automatic execution of app updates first.",
   "打开应用更新自动执行：应用自动更新发起的 L1 更新请求不再等人批准": "Automatic app updates turned on: L1 update requests from app auto-update no longer wait for approval",
   "关闭应用更新自动执行": "Automatic app updates turned off",
   "按应用更新自动执行放行": "Released by automatic app updates",
