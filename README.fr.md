@@ -10,7 +10,7 @@ Les assistants de code IA installés sur vos hôtes suivent les mêmes règles :
 
 Le nom vient de host + tower : un phare voit chaque navire sur l'eau et le guide.
 
-Version actuelle : **v0.51.1** (voir [CHANGELOG.en.md](CHANGELOG.en.md)). Tant que le projet n'a pas passé d'audit de sécurité externe, faites-le tourner sur un réseau privé ou derrière un proxy inverse qui authentifie les utilisateurs.
+Version actuelle : **v0.52.0** (voir [CHANGELOG.en.md](CHANGELOG.en.md)). Tant que le projet n'a pas passé d'audit de sécurité externe, faites-le tourner sur un réseau privé ou derrière un proxy inverse qui authentifie les utilisateurs.
 
 Hostower est conçu pour une seule personne : il n'y a qu'un compte (le propriétaire), sans autres membres ni niveaux de droits. Ne partagez pas ce compte : toute personne connectée peut agir sur tous les hôtes.
 
@@ -32,6 +32,8 @@ entrée → passerelle (authentification, vérification de l'origine, limitation
 Le propriétaire peut donner aux hôtes un mode d'approbation pour que les requêtes soumises par les assistants IA (l'entrée MCP) attendent moins souvent une personne : en « Auto », le L1 de l'IA s'exécute directement ; en « Accès complet », le L1 et le L2 s'exécutent directement. Le L3 et les requêtes faites par des personnes ne sont pas concernés, et les requêtes exécutées ainsi sont consignées dans l'audit comme « approbation par politique ». Les nouveaux hôtes sont par défaut en « Approbation ».
 
 Les opérations que vous soumettez vous-même sur la page ne vous renvoient plus vers la page de la requête : une L1 s'exécute dès la soumission (désactivable dans les paramètres), une L2 ouvre une fenêtre de confirmation sur place et s'exécute après la saisie du nom d'hôte et la vérification de votre identité. L'approbateur reste inscrit dans l'audit.
+
+Dans **Applications → Installées**, le propriétaire peut approuver en groupe les mises à jour demandées par le système. Après vérification de son identité, il peut aussi autoriser les mises à jour automatiques L2 pour une instance précise sur un hôte donné. Cette autorisation est désactivée par défaut. Chaque demande L3 doit être approuvée séparément.
 
 Le niveau est attribué par un moteur de règles : un analyseur shell découpe les pipes, `&&`, les substitutions de commande et `sh -c` en commandes simples, vérifie chacune d'elles et retient le niveau le plus élevé. Les commandes qu'il ne sait pas analyser ou qu'il ne reconnaît pas sont classées L1. Le comportement du moteur est figé par une [table de tests](internal/kernel/risk/testdata/table.txt).
 
@@ -83,7 +85,7 @@ Captures prises en mode développement (hôtes simulés), interface en anglais.
 
 Enregistrez et testez l’adresse et la clé API de Prowlarr dans chaque Aleph. Les utilisateurs d’un même Prowlarr partagent ses indexeurs, sa clé et son historique de recherche. Pour les isoler, déployez des instances distinctes de Prowlarr.
 
-Passez à Aleph v0.24.0 et au modèle de conteneur Hermes `1.1.1-6`. Dans **Applications → Installées**, choisissez **Lier Hermes** sous Aleph ou **Lier Aleph** sous Hermes. Sélectionnez l’autre instance par hôte, vérifiez le nom de la clé API et soumettez le plan. Sur la page de la demande L3, le propriétaire saisit la confirmation et vérifie une seule fois son identité avec une clé d’accès ou un code à usage unique. Hostower recrée les deux conteneurs et vérifie la connexion dans les deux sens. Sur le même hôte, vous pouvez laisser le champ **Adresse Aleph de confiance** vide.
+Passez à Aleph v0.25.0 et au modèle de conteneur Hermes `1.1.1-6`. Dans **Applications → Installées**, choisissez **Lier Hermes** sous Aleph ou **Lier Aleph** sous Hermes. Sélectionnez l’autre instance par hôte, vérifiez le nom de la clé API et soumettez le plan. Sur la page de la demande L3, le propriétaire saisit la confirmation et vérifie une seule fois son identité avec une clé d’accès ou un code à usage unique. Hostower recrée les deux conteneurs et vérifie la connexion dans les deux sens. Sur le même hôte, vous pouvez laisser le champ **Adresse Aleph de confiance** vide.
 
 Dans Aleph, ouvrez **Recherche de téléchargements → Accès des assistants** pour attribuer les droits de chaque assistant. Révoquez ces droits avant de dissocier les instances. Les réglages HTTPS manuels sont conservés. Si un jeton de conversation Hostower est configuré, Aleph affiche dans **Connexion directe à Hermes** les avatars des assistants identifiés sur l’instance liée.
 
@@ -142,10 +144,10 @@ Sur un serveur Linux avec Docker et Docker Compose v2, lancez en root (ou avec u
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh)
 ```
 
-Pour installer une version précise, ajoutez son étiquette (par exemple `v0.51.1`) :
+Pour installer une version précise, ajoutez son étiquette (par exemple `v0.52.0`) :
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.51.1
+bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.52.0
 ```
 
 Pour installer l’image mode hôte (elle gère aussi la machine qui l’exécute, en mode privilégié), ajoutez `--host` :
@@ -176,10 +178,10 @@ Les images officielles sont publiées sur GitHub Container Registry pour linux/a
 
 | Image | Usage |
 | --- | --- |
-| `ghcr.io/tsienwan/hostower:0.51.1` | Image par défaut : sans root, système de fichiers racine en lecture seule, sans shell. Gère les hôtes par SSH (y compris la machine qui l’exécute, ajoutée comme un hôte SSH ordinaire). Recommandée. |
-| `ghcr.io/tsienwan/hostower:0.51.1-host` | Image mode hôte : gère aussi la machine qui l’exécute comme hôte `local` intégré. S’exécute en mode privilégié — les commandes sur cette machine s’exécutent en root. |
+| `ghcr.io/tsienwan/hostower:0.52.0` | Image par défaut : sans root, système de fichiers racine en lecture seule, sans shell. Gère les hôtes par SSH (y compris la machine qui l’exécute, ajoutée comme un hôte SSH ordinaire). Recommandée. |
+| `ghcr.io/tsienwan/hostower:0.52.0-host` | Image mode hôte : gère aussi la machine qui l’exécute comme hôte `local` intégré. S’exécute en mode privilégié — les commandes sur cette machine s’exécutent en root. |
 
-`0` et `latest` (ou `0-host` et `latest-host`) pointent toujours vers la dernière version ; en production, fixez une version précise comme `0.51.1`.
+`0` et `latest` (ou `0-host` et `latest-host`) pointent toujours vers la dernière version ; en production, fixez une version précise comme `0.52.0`.
 
 ### 1. Démarrer
 

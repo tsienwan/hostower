@@ -10,7 +10,7 @@ KI-Coding-Assistenten auf Ihren Hosts folgen denselben Regeln: Jede Aufgabe wird
 
 Der Name setzt sich aus host + tower zusammen: Ein Leuchtturm sieht jedes Schiff auf dem Wasser und weist ihm den Weg.
 
-Aktuelle Version: **v0.51.1** (siehe [CHANGELOG.en.md](CHANGELOG.en.md)). Solange keine externe Sicherheitsprüfung abgeschlossen ist, betreiben Sie Hostower in einem privaten Netzwerk oder hinter einem Reverse-Proxy, der Benutzer authentifiziert.
+Aktuelle Version: **v0.52.0** (siehe [CHANGELOG.en.md](CHANGELOG.en.md)). Solange keine externe Sicherheitsprüfung abgeschlossen ist, betreiben Sie Hostower in einem privaten Netzwerk oder hinter einem Reverse-Proxy, der Benutzer authentifiziert.
 
 Hostower ist für eine einzelne Person gedacht: Es gibt genau ein Konto (den Eigentümer), keine weiteren Mitglieder und keine Berechtigungsstufen. Teilen Sie dieses Konto nicht, denn wer angemeldet ist, kann auf allen Hosts handeln.
 
@@ -32,6 +32,8 @@ entry → gateway (authentication, origin check, rate limit) → security kernel
 Der Eigentümer kann Hosts einen Freigabemodus geben, damit von KI-Assistenten (über den MCP-Zugang) eingereichte Anfragen seltener auf einen Menschen warten: Bei „Automatisch“ läuft das L1 der KI direkt, bei „Vollzugriff“ laufen L1 und L2 direkt. L3 und Anfragen von Menschen sind nicht betroffen, und so ausgeführte Anfragen werden im Audit-Log als „Freigabe per Richtlinie“ vermerkt. Neue Hosts stehen standardmäßig auf „Freigabe“.
 
 Selbst auf der Seite eingereichte Vorgänge führen nicht mehr zur Anfrageseite: L1 läuft direkt nach dem Einreichen (in den Einstellungen abschaltbar), L2 öffnet an Ort und Stelle einen Bestätigungsdialog und läuft, sobald Sie den Hostnamen eingeben und Ihre Identität bestätigen. Der Genehmigende wird wie gewohnt im Audit vermerkt.
+
+Unter **Apps → Installiert** kann der Eigentümer automatisch angeforderte Updates gesammelt genehmigen. Nach einer Identitätsprüfung kann er auch automatische L2-Updates für eine bestimmte App-Instanz auf einem Host erlauben. Diese Berechtigung ist standardmäßig deaktiviert. L3-Anfragen müssen einzeln genehmigt werden.
 
 Die Stufe vergibt eine Regel-Engine: Ein Shell-Parser zerlegt Pipes, `&&`, Befehlsersetzungen und `sh -c` in einzelne Befehle, prüft jeden davon und nimmt die höchste Stufe. Befehle, die sich nicht parsen lassen oder unbekannt sind, gelten als L1. Das Verhalten der Engine ist durch eine [Testtabelle](internal/kernel/risk/testdata/table.txt) festgelegt.
 
@@ -83,7 +85,7 @@ Aufnahmen aus dem Entwicklungsmodus (simulierte Hosts), Oberfläche auf Englisch
 
 Speichern und testen Sie URL und API-Schlüssel von Prowlarr in jeder Aleph-Instanz. Alle Nutzer derselben Prowlarr-Instanz teilen sich Indexer, Schlüssel und Suchverlauf. Für eine Trennung richten Sie separate Prowlarr-Instanzen ein.
 
-Verwende Aleph v0.24.0 und die Hermes-Containervorlage `1.1.1-6`. Wähle unter **Apps → Installiert** bei Aleph **Hermes verbinden** oder bei Hermes **Aleph verbinden**. Wähle die Gegenstelle nach Host aus, prüfe den Namen des API-Schlüssels und reiche den Plan ein. Auf der Detailseite der L3-Anfrage gibt der Eigentümer den Bestätigungstext ein und bestätigt seine Identität einmal per Passkey oder Einmalcode. Hostower erstellt beide Container neu und prüft die Verbindung in beide Richtungen. Auf demselben Host kannst du die **vertrauenswürdige Aleph-Adresse** leer lassen.
+Verwende Aleph v0.25.0 und die Hermes-Containervorlage `1.1.1-6`. Wähle unter **Apps → Installiert** bei Aleph **Hermes verbinden** oder bei Hermes **Aleph verbinden**. Wähle die Gegenstelle nach Host aus, prüfe den Namen des API-Schlüssels und reiche den Plan ein. Auf der Detailseite der L3-Anfrage gibt der Eigentümer den Bestätigungstext ein und bestätigt seine Identität einmal per Passkey oder Einmalcode. Hostower erstellt beide Container neu und prüft die Verbindung in beide Richtungen. Auf demselben Host kannst du die **vertrauenswürdige Aleph-Adresse** leer lassen.
 
 Lege anschließend in Aleph unter **Download-Suche → Assistentenzugriff** die Rechte für jeden Assistenten fest. Entziehe diese Rechte, bevor du die Verbindung trennst. Manuelle HTTPS-Einstellungen bleiben erhalten. Mit einem Hostower-Chat-Token zeigt Aleph unter **Direkt mit Hermes verbunden** die Avatare der Assistenten an, die der verknüpften Instanz zugeordnet sind.
 
@@ -142,10 +144,10 @@ Auf einem Linux-Server mit Docker und Docker Compose v2 als root (oder mit einem
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh)
 ```
 
-Für eine bestimmte Version hängen Sie deren Tag an (zum Beispiel `v0.51.1`):
+Für eine bestimmte Version hängen Sie deren Tag an (zum Beispiel `v0.52.0`):
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.51.1
+bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.52.0
 ```
 
 Für das Host-Modus-Image (verwaltet auch die eigene Maschine, läuft privilegiert) fügen Sie `--host` hinzu:
@@ -176,10 +178,10 @@ Offizielle Images werden in der GitHub Container Registry für linux/amd64 und l
 
 | Image | Verwendung |
 | --- | --- |
-| `ghcr.io/tsienwan/hostower:0.51.1` | Standard-Image: ohne root, schreibgeschütztes Root-Dateisystem, keine Shell. Verwaltet Hosts per SSH (auch die eigene Maschine, als gewöhnlicher SSH-Host hinzugefügt). Empfohlen. |
-| `ghcr.io/tsienwan/hostower:0.51.1-host` | Host-Modus-Image: verwaltet zusätzlich die eigene Maschine als eingebauten Host `local`. Läuft privilegiert – Befehle auf dieser Maschine laufen als root. |
+| `ghcr.io/tsienwan/hostower:0.52.0` | Standard-Image: ohne root, schreibgeschütztes Root-Dateisystem, keine Shell. Verwaltet Hosts per SSH (auch die eigene Maschine, als gewöhnlicher SSH-Host hinzugefügt). Empfohlen. |
+| `ghcr.io/tsienwan/hostower:0.52.0-host` | Host-Modus-Image: verwaltet zusätzlich die eigene Maschine als eingebauten Host `local`. Läuft privilegiert – Befehle auf dieser Maschine laufen als root. |
 
-`0` und `latest` (bzw. `0-host` und `latest-host`) zeigen immer auf die neueste Version; legen Sie in Produktion eine genaue Version wie `0.51.1` fest.
+`0` und `latest` (bzw. `0-host` und `latest-host`) zeigen immer auf die neueste Version; legen Sie in Produktion eine genaue Version wie `0.52.0` fest.
 
 ### 1. Starten
 

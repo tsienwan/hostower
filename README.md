@@ -10,7 +10,7 @@ AI coding assistants on your hosts work under the same rules: every task is risk
 
 The name is host + tower: a lighthouse sees every ship on the water and guides them.
 
-Current version: **v0.51.1** (see [CHANGELOG.en.md](CHANGELOG.en.md)). Until it has passed an external security review, run it on a private network or behind a reverse proxy that authenticates users.
+Current version: **v0.52.0** (see [CHANGELOG.en.md](CHANGELOG.en.md)). Until it has passed an external security review, run it on a private network or behind a reverse proxy that authenticates users.
 
 Hostower is made for one person: there is a single account (the owner), with no additional members or permission levels. Do not share that account, because anyone who signs in can act on every host.
 
@@ -32,6 +32,8 @@ entry → gateway (authentication, origin check, rate limit) → security kernel
 The owner can give hosts an approval mode so that requests submitted by AI assistants (the MCP entry) wait less for a person: in “Auto” the AI's L1 runs directly, in “Full access” both L1 and L2 run directly; L3 and requests made by people are not affected, and requests run this way are recorded in the audit log as “policy approval”. New hosts default to “Ask”.
 
 Operations you submit yourself on the page no longer send you to the request page: L1 runs right after you submit (you can turn this off in Settings), and L2 opens a confirmation dialog in place, then runs after you type the host name and verify your identity. The approver is still recorded in the audit log.
+
+Under **Apps → Installed**, the owner can approve automatic update requests in batches. After verifying their identity, they can also allow automatic L2 updates for a specific app instance on one host. L2 access is off by default. L3 requests always need individual approval.
 
 A rule engine assigns the level: a shell parser splits pipes, `&&`, command substitution and `sh -c` into single commands, checks each one, and takes the highest level. Commands it cannot parse or does not recognize are L1. The engine's behavior is pinned by a [test table](internal/kernel/risk/testdata/table.txt).
 
@@ -83,7 +85,7 @@ Screenshots are from development mode (simulated hosts).
 
 Save and test the Prowlarr URL and API key in each Aleph instance. Everyone using that Prowlarr shares its indexers, key and search history. Use separate deployments for isolation.
 
-Update to Aleph v0.24.0 and Hermes Docker template `1.1.1-6`. In **Apps → Installed**, choose **Link Hermes** on the Aleph card or **Link Aleph** on the Hermes card. Select the other instance by host, check the API key reference and submit the plan. On the L3 request page, the owner types the confirmation and verifies once with a passkey or an authenticator code. Hostower recreates both containers and checks the connection in both directions. On the same host, you can leave **Trusted Aleph address** blank.
+Update to Aleph v0.25.0 and Hermes Docker template `1.1.1-6`. In **Apps → Installed**, choose **Link Hermes** on the Aleph card or **Link Aleph** on the Hermes card. Select the other instance by host, check the API key reference and submit the plan. On the L3 request page, the owner types the confirmation and verifies once with a passkey or an authenticator code. Hostower recreates both containers and checks the connection in both directions. On the same host, you can leave **Trusted Aleph address** blank.
 
 In Aleph, open **Download search → Assistant access** to grant each assistant only the permissions it needs. To unlink the instances, revoke those grants first. Existing manual HTTPS settings are preserved. With a Hostower chat token configured, **Hermes Direct** in Aleph shows avatars for assistants matched to the linked instance.
 
@@ -142,10 +144,10 @@ On a Linux server with Docker and Docker Compose v2, run as root (or a user with
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh)
 ```
 
-To install a specific version, append its tag (for example `v0.51.1`):
+To install a specific version, append its tag (for example `v0.52.0`):
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.51.1
+bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.52.0
 ```
 
 To install the host-mode image (it also manages the machine it runs on, and runs privileged), add `--host`:
@@ -176,10 +178,10 @@ Official images are published to GitHub Container Registry for linux/amd64 and l
 
 | Image | Use |
 | --- | --- |
-| `ghcr.io/tsienwan/hostower:0.51.1` | Default image: non-root, read-only, no shell. Manages hosts over SSH (including the machine it runs on, added as an ordinary SSH host). Recommended. |
-| `ghcr.io/tsienwan/hostower:0.51.1-host` | Host-mode image: also manages the machine it runs on as the built-in `local` host. Runs privileged — commands on that machine run as root. |
+| `ghcr.io/tsienwan/hostower:0.52.0` | Default image: non-root, read-only, no shell. Manages hosts over SSH (including the machine it runs on, added as an ordinary SSH host). Recommended. |
+| `ghcr.io/tsienwan/hostower:0.52.0-host` | Host-mode image: also manages the machine it runs on as the built-in `local` host. Runs privileged — commands on that machine run as root. |
 
-`0` and `latest` (or `0-host` and `latest-host`) always point to the newest release; pin an exact version such as `0.51.1` in production.
+`0` and `latest` (or `0-host` and `latest-host`) always point to the newest release; pin an exact version such as `0.52.0` in production.
 
 ### 1. Start
 

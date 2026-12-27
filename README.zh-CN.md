@@ -10,7 +10,7 @@
 
 名字是 host + tower：灯塔照得见海面上的每一条船，并为它们指引方向。
 
-当前版本：**v0.51.1**（变更记录见 [CHANGELOG.md](CHANGELOG.md)）。在通过外部安全评审之前，建议只在内网或放在会验证身份的反向代理之后使用。
+当前版本：**v0.52.0**（变更记录见 [CHANGELOG.md](CHANGELOG.md)）。在通过外部安全评审之前，建议只在内网或放在会验证身份的反向代理之后使用。
 
 Hostower 供一个人使用：只有一个账号（所有者），没有多成员和权限划分。不要和别人共用这个账号——登录进来的人能操作所有主机。
 
@@ -32,6 +32,8 @@ Hostower 供一个人使用：只有一个账号（所有者），没有多成�
 所有者可以给主机设档位，让 AI 助手（MCP 入口）提交的请求少等人批：“自动”档下 AI 的 L1 直接执行，“完全放开”档下 L1、L2 都直接执行；L3、人发起的请求不受影响，按档位执行的请求在审计里记为“策略批准”。新主机默认“审批”。
 
 自己在页面上提交的操作不用再去请求页：L1 提交后直接执行（可在设置里关掉），L2 就地弹出确认框，输入主机名并验证身份后执行；批准人照常记进审计。
+
+在 **应用 → 已安装** 中，所有者可以批量批准系统发起的应用更新，也可以在验证身份后只为指定主机上的某个应用实例开启 L2 自动更新。L2 权限默认关闭，L3 仍须逐单批准。
 
 判级由规则引擎完成：用 shell 语法解析器把管道、`&&`、命令替换、`sh -c` 拆成单条命令逐条匹配，取最高等级；解析失败或不认识的命令按 L1 处理。规则的行为由一张[测试表](internal/kernel/risk/testdata/table.txt)锁定。
 
@@ -83,7 +85,7 @@ Hostower 供一个人使用：只有一个账号（所有者），没有多成�
 
 在每个 Aleph 中分别保存并测试 Prowlarr 的地址和 API 密钥。共用一份 Prowlarr 的实例也共用站点、密钥和搜索历史。需要隔离时请分别部署。
 
-先更新到 Aleph v0.24.0 和 Hermes 容器模板 `1.1.1-6`。在 **应用 → 已安装** 中，从 Aleph 点 **绑定 Hermes**，也可以从 Hermes 点 **绑定 Aleph**。按主机选择对方实例，核对接口密钥引用后提交。所有者在 L3 请求详情页输入确认内容，并用 Passkey 或动态码验证一次。Hostower 会重建两个容器，并检查双方能否互相访问。同机安装时，**信任的 Aleph 地址** 可以留空。
+先更新到 Aleph v0.25.0 和 Hermes 容器模板 `1.1.1-6`。在 **应用 → 已安装** 中，从 Aleph 点 **绑定 Hermes**，也可以从 Hermes 点 **绑定 Aleph**。按主机选择对方实例，核对接口密钥引用后提交。所有者在 L3 请求详情页输入确认内容，并用 Passkey 或动态码验证一次。Hostower 会重建两个容器，并检查双方能否互相访问。同机安装时，**信任的 Aleph 地址** 可以留空。
 
 绑定后，在 Aleph 的 **资源搜索 → 助手授权** 里为每位助手单独选择权限。解绑前请先撤销这些授权。已有的手动 HTTPS 配置会保留。在 Aleph 配置 Hostower 会话令牌后，“直连 Hermes”列表会为匹配到的智能体显示 Hostower 中设置的头像。
 
@@ -142,10 +144,10 @@ flowchart TB
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh)
 ```
 
-要安装指定版本，在后面加上版本标签（比如 `v0.51.1`）：
+要安装指定版本，在后面加上版本标签（比如 `v0.52.0`）：
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.51.1
+bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.52.0
 ```
 
 要安装宿主机版（还会管理所在的这台机器，以特权容器运行），加上 `--host`：
@@ -176,10 +178,10 @@ bash install.sh
 
 | 镜像 | 用途 |
 | --- | --- |
-| `ghcr.io/tsienwan/hostower:0.51.1` | 默认镜像：非 root、根文件系统只读、没有 shell，通过 SSH 管理主机（要管所在的这台机器，就把它当作普通 SSH 主机加进来）。推荐。 |
-| `ghcr.io/tsienwan/hostower:0.51.1-host` | 宿主机版：还会把所在的机器作为内置的 `local` 主机来管理。以特权容器运行，在这台机器上执行的命令是 root 身份。 |
+| `ghcr.io/tsienwan/hostower:0.52.0` | 默认镜像：非 root、根文件系统只读、没有 shell，通过 SSH 管理主机（要管所在的这台机器，就把它当作普通 SSH 主机加进来）。推荐。 |
+| `ghcr.io/tsienwan/hostower:0.52.0-host` | 宿主机版：还会把所在的机器作为内置的 `local` 主机来管理。以特权容器运行，在这台机器上执行的命令是 root 身份。 |
 
-`0` 和 `latest`（宿主机版是 `0-host` 和 `latest-host`）始终指向最新版本；生产环境请固定具体版本，比如 `0.51.1`。
+`0` 和 `latest`（宿主机版是 `0-host` 和 `latest-host`）始终指向最新版本；生产环境请固定具体版本，比如 `0.52.0`。
 
 ### 1. 启动
 

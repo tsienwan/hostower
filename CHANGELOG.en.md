@@ -4,6 +4,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.52.0 — 2026-12-27
+
+- **Allow L2 updates per app instance.** Under **Apps → Installed**, turn on automatic update requests and execution. The owner can then verify their identity to allow L2 updates for a specific app instance on one host. This permission is off by default. Each L3 request still needs individual approval.
+- **Approve automatic updates in batches.** The owner can review and approve up to 50 pending automatic update requests at once. If the selection includes L2, enter the host name or host count and verify once. Each request keeps its own result.
+- **App catalog.** Aleph and the standalone search adapter now use 0.25.0. Aleph subscriptions can reuse a corrected title, year and folder format for new episodes. The standalone adapter remains search-only.
+
 ## v0.51.1 — 2026-12-27
 
 - **Review downloads in Aleph chats.** Assistants can return search results to the chat that requested them. Select a verified match to review its destination and confirm before downloading. Delegated searches use the receiving assistant’s permissions. With search-only access, expired results or an unverifiable source, you can search again from the reply table.
