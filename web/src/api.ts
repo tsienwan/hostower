@@ -151,7 +151,7 @@ export interface AgentCaps {
 /** request 是正在读取的请求；efforts 是这种助手的命令行认的全部档位。 */
 export interface AgentModels { caps: AgentCaps | null; at?: string; request: string; state: string; error: string; efforts: string[] }
 /** via 是从哪个接入的应用发的（会话令牌的名称），在网页上发的没有；to 是群聊里点了名的那几个；auto 是定时工作到点自动发的。 */
-export interface ChatTurn extends ChatTune { via?: string; to?: string[]; auto?: boolean; at: string; text: string; write?: boolean; summary?: boolean; replies: ChatReply[] }
+export interface ChatTurn extends ChatTune { via?: string; to?: string[]; auto?: boolean; proactive?: boolean; at: string; text: string; write?: boolean; summary?: boolean; replies: ChatReply[] }
 export interface AgentChat { id: string; title: string; lead?: boolean; peers: ChatPeer[]; at: string; turns: ChatTurn[] }
 /** last 是最后一句：有回复就是回复的开头。 */
 export interface ChatBrief { id: string; title: string; lead?: boolean; peers: ChatPeer[]; at: string; open: string[]; bad?: boolean; last: string }

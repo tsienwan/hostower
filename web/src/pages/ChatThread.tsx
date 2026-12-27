@@ -166,7 +166,9 @@ function Turn({ chat, n, last, stamp, group, turn, nameOf, whereOf, mate, reques
   return (
     <div className={"chat-turn" + (last ? " last" : "")} data-turn={n}>
       {stamp && <time className="chat-stamp">{whenText(turn.at)}</time>}
-      {turn.auto ? (
+      {turn.proactive ? (
+        <time className="chat-stamp">{whenText(turn.at)}</time>
+      ) : turn.auto ? (
         <div className="chat-auto"><span><CalendarClock size={13} />{t("定时工作")} · {whenText(turn.at)}</span><p>{turn.text}</p></div>
       ) : (
         <div className="chat-me">
@@ -231,14 +233,14 @@ function Reply({ chat, n, turn, r, name, where, group, mate, retry }: { chat: st
   const t = useT();
   const [busy, setBusy] = useState(false);
   const live = r.state === "running", ok = r.state === "ok";
-  const parts = ok && r.text ? bubbles(r.text) : [];
+  const parts = ok && r.text ? (turn.proactive ? [r.text] : bubbles(r.text)) : [];
   const used = [r.start && r.end && took(Date.parse(r.end) - Date.parse(r.start)), r.switch?.model ?? turn.model, turn.effort && t("思考：{level}", { level: t(effortName[turn.effort] ?? turn.effort) })].filter(Boolean).join(" · ");
   return (
     <div className={"chat-reply" + (group ? " named" : "") + (live ? " live" : "")}>
       {group && <div className="chat-who"><SlotFace s={r} px={28} mood={live ? "busy" : undefined} /><b>{name}</b>{where && <span className="mono">{where}</span>}</div>}
       <div className="chat-said">
         <AgentSteps request={r.request} host={r.host} live={live} since={r.start} think={r.think} tools={r.tools} asked={r.asked?.map((id) => mate(r.host, id))} face={group ? undefined : <SlotFace s={r} px={30} mood="busy" />} />
-        {parts.map((x, i) => <div key={i} className={"chat-bub" + (parts.length === 1 && x.length > 400 ? " wide" : "")}><Markdown showTags text={x} className="pv-markdown chat-md" loading={<div className="chat-plain">{x}</div>} /></div>)}
+        {parts.map((x, i) => <div key={i} className={"chat-bub" + (parts.length === 1 && x.length > 400 ? " wide" : "")}>{turn.proactive ? <div className="chat-plain">{x}</div> : <Markdown showTags text={x} className="pv-markdown chat-md" loading={<div className="chat-plain">{x}</div>} />}</div>)}
         {ok && !r.text && <div className="chat-bub muted">{t("做完了，没有回复内容。")}</div>}
         {!ok && !live && (
           <div className={"chat-bub chat-fail" + (calm.has(r.state) ? "" : " bad")}>

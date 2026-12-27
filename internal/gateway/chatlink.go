@@ -63,10 +63,11 @@ type linkAgent struct {
 	Duty    string `json:"duty"`
 	Boxed   bool   `json:"container"`
 	// Lead 是主 Agent；CanWrite 表示可以放开改工作目录里的文件（只读角色、没有只读模式的助手都不用选）。
-	Lead     bool `json:"lead"`
-	CanWrite bool `json:"canWrite"`
-	Online   bool `json:"online"`
-	peer     chatPeer
+	Lead        bool   `json:"lead"`
+	CanWrite    bool   `json:"canWrite"`
+	Online      bool   `json:"online"`
+	ProactiveID string `json:"proactive_id,omitempty"`
+	peer        chatPeer
 }
 
 // boxedAgents 是应用市场里容器版助手的应用名。
@@ -190,6 +191,10 @@ func (s *Server) linkCrewList(ctx context.Context, a kernel.Actor) ([]linkAgent,
 }
 
 func (s *Server) linkAgents(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Query().Has("proactive") {
+		s.linkProactiveAgent(w, r)
+		return
+	}
 	list, err := s.linkCrewList(r.Context(), chatActor(r))
 	if err != nil {
 		writeErr(w, 500, "读取助手失败")

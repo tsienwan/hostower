@@ -219,21 +219,29 @@ func TestAlephSkillUpgrade(t *testing.T) {
 	}
 }
 
+func TestAlephProactiveTemplateUpgrade(t *testing.T) {
+	app, _ := catalog(t).Get("hermes-docker")
+	binding, _, prior := bindingFixture(t)
+	prior.Version, prior.Binding = "1.1.1-4", &binding
+	update, err := app.PlanUpdate(prior, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if update.Version == prior.Version || !strings.Contains(update.Compose, "proactive.py") ||
+		!strings.Contains(update.Compose, binding.ID) || !strings.Contains(update.Compose, binding.AlephURL) ||
+		len(update.Secrets) != 0 {
+		t.Fatal("已绑定的旧技能模板应能从市场更新主动沟通插件，保留配对且不重发密钥")
+	}
+}
+
 // 用实际插件处理请求。只替换 Hermes 的 SDK、主机和外部握手，测试不访问网络。
 func TestAlephLinkIsolation(t *testing.T) {
-	_, plugin, ok := strings.Cut(alephLinkPlugin, "from .aleph_resources import")
-	if !ok {
-		t.Fatal("缺少共享模块")
-	}
-	_, plugin, _ = strings.Cut(plugin, "\n")
-	runAlephConfig(t, `
-import ipaddress, secrets, types, contextlib
+	runAlephConfig(t, alephPluginTestSource(t)+`
 class RouteResponse:
     def __init__(self, status, body, content_type):
         self.status, self.body = status, body
 sys.modules["gateway.platform_adapter"]=types.SimpleNamespace(RouteResponse=RouteResponse)
 sys.modules["hermes_cli.config_backend"]=types.SimpleNamespace(path_write_lock=lambda *a:contextlib.nullcontext())
-`+plugin+`
 base = Path.cwd()
 other = base/"profiles"/"writer"
 other.mkdir(parents=True)

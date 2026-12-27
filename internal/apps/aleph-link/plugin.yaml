@@ -1,5 +1,5 @@
 name: aleph-link
-version: 1.1.0
-description: 允许已绑定的 Aleph 为指定助手管理资源搜索授权和随插件提供的资源技能。
+version: 1.2.0
+description: 允许已绑定的 Aleph 为指定助手管理资源搜索授权和资源技能，并请助手在不使用工具的情况下主动说一句。
 requires_env:
   - HERMES_ALEPH_URL

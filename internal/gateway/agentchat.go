@@ -1,6 +1,7 @@
 package gateway
 
 import (
+	"context"
 	"crypto/rand"
 	"database/sql"
 	"encoding/hex"
@@ -113,8 +114,9 @@ type chatTurn struct {
 	Summary bool `json:"summary,omitempty"`
 	// To 是群聊里点了名的那几个（peerKey），空表示都回答。
 	To []string `json:"to,omitempty"`
-	// Auto 是定时工作到点自动发的（bottasks.go）。
-	Auto bool `json:"auto,omitempty"`
+	// Auto 是定时工作或助手主动发的；主动消息没有用户发言。
+	Auto      bool `json:"auto,omitempty"`
+	Proactive bool `json:"proactive,omitempty"`
 	// Via 是从哪个接入的应用发出的（会话令牌的名称）；空表示在网页上发的。
 	Via     string      `json:"via,omitempty"`
 	Replies []chatReply `json:"replies"`
@@ -151,6 +153,10 @@ func (s *Server) chatLoad(user, id string) (*agentChat, error) {
 }
 
 func (s *Server) chatSave(user string, c *agentChat) error {
+	return s.chatSaveContext(context.Background(), user, c)
+}
+
+func (s *Server) chatSaveContext(ctx context.Context, user string, c *agentChat) error {
 	b, err := json.Marshal(c)
 	if err != nil {
 		return err
@@ -160,7 +166,7 @@ func (s *Server) chatSave(user string, c *agentChat) error {
 	if err != nil {
 		return err
 	}
-	_, err = s.DB.Exec(`INSERT INTO agent_chats (id, user, updated_at, open, brief, body) VALUES (?, ?, ?, ?, ?, ?)
+	_, err = s.DB.ExecContext(ctx, `INSERT INTO agent_chats (id, user, updated_at, open, brief, body) VALUES (?, ?, ?, ?, ?, ?)
 		ON CONFLICT(id) DO UPDATE SET updated_at = excluded.updated_at, open = excluded.open, brief = excluded.brief, body = excluded.body`,
 		c.ID, user, br.At.UnixMilli(), len(br.Open) > 0, string(head), string(b))
 	return err
@@ -347,7 +353,10 @@ func chatPrompt(c *agentChat, p chatPeer, text string, names map[string]string) 
 		if said == "" {
 			continue
 		}
-		s := "我" + toWhom(t.To, names) + "：" + clipBytes(t.Text, maxPastEach) + "\n\n" + said
+		s := said
+		if !t.Proactive {
+			s = "我" + toWhom(t.To, names) + "：" + clipBytes(t.Text, maxPastEach) + "\n\n" + said
+		}
 		if total+len(s) > maxPastTotal {
 			cut = true
 			break

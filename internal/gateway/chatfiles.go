@@ -114,6 +114,9 @@ func (c *agentChat) withFiles() *agentChat {
 	v.Turns = slices.Clone(c.Turns)
 	for i := range v.Turns {
 		v.Turns[i].Replies = slices.Clone(v.Turns[i].Replies)
+		if v.Turns[i].Proactive { // 主动消息是纯文字，不据此读取容器文件。
+			continue
+		}
 		for j := range v.Turns[i].Replies {
 			r := &v.Turns[i].Replies[j]
 			if p, ok := v.peerOf(r.Host, r.Kind, r.Profile); ok && r.State == "ok" {

@@ -12,11 +12,17 @@ var alephLinkManifest string
 //go:embed aleph-link/__init__.py
 var alephLinkPlugin string
 
+// AlephProactivePy 给直连插件和会话入口共用。只在目标 Hermes 容器中运行，输入从标准输入传入。
+//
+//go:embed aleph-link/proactive.py
+var AlephProactivePy string
+
 // 代码随面板发布，包含在安装命令的摘要里。只在容器内以普通用户写入，既不下载
 // 外部脚本也不修改宿主机。升级时只替换内容仍与上次安装一致的文件。
 func alephLinkSetup() string {
 	files, _ := json.Marshal(map[string]string{
 		"plugin.yaml": alephLinkManifest, "__init__.py": alephLinkPlugin, "aleph_resources.py": alephResourcesPy,
+		"proactive.py": AlephProactivePy,
 	})
 	script := `python3 -I - <<'ALEPH_LINK_SETUP' || exit 1
 import hashlib, json, os, subprocess, sys, tempfile, time
@@ -54,13 +60,16 @@ if upgrading:
         raise SystemExit("aleph-link: 已有同名插件，未覆盖")
     saved = json.loads(stamp.read_bytes())
     if (not isinstance(saved, dict) or saved.get("version") != 1 or not isinstance(saved.get("files"), dict)
-            or set(saved["files"]) != set(files)):
+            or set(saved["files"]) not in (set(files), set(files)-{"proactive.py"})):
         raise SystemExit("aleph-link: 安装记录无效，未覆盖")
     for name in files:
         path = root/name
+        # 先前的三文件安装首次增加推理脚本。升级途中若已写入，只认本次的摘要。
+        if name not in saved["files"] and not path.exists() and not path.is_symlink():
+            continue
         # 升级在写入最后的安装记录前中断时，可能已有个别文件换成新版。仅允许这两个摘要。
         if (path.is_symlink() or not path.is_file() or path.stat().st_nlink != 1
-                or digest(path.read_bytes()) not in (saved["files"][name], expected["files"][name])):
+                or digest(path.read_bytes()) not in (saved["files"].get(name), expected["files"][name])):
             raise SystemExit("aleph-link: 插件已手动修改，未覆盖")
     if saved == expected:
         enable()

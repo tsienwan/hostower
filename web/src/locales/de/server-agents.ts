@@ -1,5 +1,10 @@
 // 服务端文案的德文词典：Agent 任务的校验错误、请求说明和判级理由。键是服务端发出的中文原文；带 {a} 的是模板。
 const dict: Record<string, string> = {
+  "主动消息检查失败": "Die Prüfung für eine proaktive Nachricht ist fehlgeschlagen",
+  "主动消息上下文": "Kontext für eine proaktive Nachricht",
+  "检查是否适合主动发消息": "Prüfen, ob eine proaktive Nachricht sinnvoll ist",
+  "主动消息已失效": "Diese proaktive Nachricht ist nicht mehr gültig",
+  "助手主动发消息": "Der Assistent hat von sich aus eine Nachricht gesendet",
   "不认识的 AI 编程助手": "Unbekannter KI-Coding-Assistent",
   "任务不能为空，最长 {a} 个字": "Die Aufgabe darf nicht leer und höchstens {a} Zeichen lang sein",
   "Agent 任务（{a}）：{b}": "Agent-Aufgabe ({a}): {b}",

@@ -226,14 +226,7 @@ func TestBindingRestore(t *testing.T) {
 }
 
 func TestManagedPluginHTTP(t *testing.T) {
-	_, plugin, ok := strings.Cut(alephLinkPlugin, "from .aleph_resources import")
-	if !ok {
-		t.Fatal("缺少共享模块")
-	}
-	_, plugin, _ = strings.Cut(plugin, "\n")
-	runAlephConfig(t, `
-import ipaddress, secrets
-`+plugin+`
+	runAlephConfig(t, alephPluginTestSource(t)+`
 binding=secrets.token_hex(16)
 local=f"http://catalog-hw-ab-{binding[:20]}:8660"
 tunnel="http://10.0.0.1:8660"  # hygiene:allow 内网测试地址

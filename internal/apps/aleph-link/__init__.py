@@ -1,14 +1,19 @@
-"""Hermes API 服务的窄范围资源接入插件。插件不提供命令、文件或通用配置接口。"""
+"""Hermes API 服务的 Aleph 接入插件。插件不提供命令、文件或通用配置接口。"""
 import hashlib
 import ipaddress
 import json
 import os
 import re
 import secrets
+import subprocess
+import sys
+import threading
 import urllib.parse
 
+from . import proactive
 from .aleph_resources import KEY, SKILL_VERSION, Refused, Unreachable, apply_change, inspect_grant, lock, marker, read, require, skill_info, snapshot, sync_skill, write
 
+_SLOTS = threading.BoundedSemaphore(2)
 _PROFILE = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
 _HOST = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
 _TX = re.compile("[0-9a-f]{32}")
@@ -138,7 +143,7 @@ def _targets(instance, url, profiles):
             # 一份损坏的 YAML 或过期的标记只影响它所属的助手。
             pass
         rows.append(row)
-    result = dict(version=1, instance=instance, url=url, targets=rows)
+    result = dict(version=1, instance=instance, url=url, targets=rows, proactive=True)
     binding = os.getenv("HERMES_ALEPH_BINDING", "")
     if _TX.fullmatch(binding):
         result["binding"] = binding
@@ -286,13 +291,65 @@ def _locked(base, url, op, body, probe=None):
         return _change(base, instance, url, profiles, op, body, probe)
 
 
+def _proactive_home(base, url, body):
+    with lock(base):
+        if body["url"] != url or _endpoint(os.environ.get("HERMES_ALEPH_URL", "")) != url:
+            return None
+        instance = _identity(base, os.getenv("HERMES_ALEPH_INSTANCE", "") + "/" + url, create=False)
+        if body["instance"] != instance:
+            return None
+        for profile, _, home in _profiles(base):
+            if profile == body["profile"]:
+                if ((home/".aleph-link-id").is_file()
+                        and _identity(home, instance + "/" + profile, create=False) == body["identity"]):
+                    return home
+                return None
+
+
+def _proactive(base, url, body):
+    fields = {"instance", "profile", "identity", "url"}
+    if (not isinstance(body, dict) or set(body) != fields | {"version", "now", "topics", "history"}
+            or type(body["version"]) is not int or body["version"] != 1
+            or any(not isinstance(body[k], str) for k in fields)):
+        return 400, {"error": "invalid"}
+    data = {k: body[k] for k in ("now", "topics", "history")}
+    try:
+        proactive.validate(data)
+    except ValueError:
+        return 400, {"error": "invalid"}
+    home = _proactive_home(base, url, body)
+    if home is None:
+        return 403, {"error": "denied"}
+    if not _SLOTS.acquire(blocking=False):
+        return 429, {"error": "busy"}
+    try:
+        # 进程只拿到选定助手的目录。请求内容经标准输入传入，等待模型时不持有配置锁。
+        env = dict(HOME=str(home), HERMES_HOME=str(home), PATH=os.defpath, LANG="C.UTF-8")
+        # 沿用网关的解释器及已安装的包，既不依赖容器镜像的源码路径，也不从工作目录加载模块。
+        result = subprocess.run([sys.executable, "-I", "-B", os.path.abspath(proactive.__file__)],
+                                input=json.dumps(data).encode(), env=env, cwd="/", timeout=45,
+                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True)
+        if len(result.stdout) > 4096:
+            raise ValueError()
+        answer = proactive.check_reply(json.loads(result.stdout), data["topics"])
+        if any(key and key in answer["text"] for key in (os.getenv("API_SERVER_KEY"), os.getenv("HOSTOWER_ALEPH_TOKEN"))):
+            raise ValueError()
+    except (OSError, subprocess.SubprocessError, ValueError, RecursionError):
+        return 502, {"error": "unreachable"}
+    finally:
+        _SLOTS.release()
+    if _proactive_home(base, url, body) != home:
+        return 403, {"error": "denied"}
+    return 200, dict(version=1, instance=body["instance"], profile=body["profile"], identity=body["identity"], **answer)
+
+
 def _handle(base, url, op, request):
     from gateway.platform_adapter import RouteResponse
 
     def reply(status, obj):
         return RouteResponse(status, json.dumps(obj), "application/json")
 
-    if request.query or len(request.body) > 2048:
+    if request.query or len(request.body) > (65536 if op == "proactive" else 2048):
         return reply(400, {"error": "invalid"})
     body = None
     if op != "targets":
@@ -303,6 +360,8 @@ def _handle(base, url, op, request):
         except (ValueError, RecursionError):
             return reply(400, {"error": "invalid"})
     try:
+        if op == "proactive":
+            return reply(*_proactive(base, url, body))
         status, data = _locked(base, url, op, body)
         if status is None:
             # 等待 Aleph 时不能持有实例或配置文件锁，否则超时后发来的撤回也会被锁挡住。
@@ -327,7 +386,7 @@ def register(ctx):
     except ValueError:
         return
     # 只注册在默认网关上，沿用 Hermes 对主 API 密钥的校验。不给任何智能体注册管理工具。
-    for op in ("targets", "connect", "disconnect", "finalize", "rollback", "skill"):
+    for op in ("targets", "connect", "disconnect", "finalize", "rollback", "skill", "proactive"):
         ctx.register_sdk_http_route("GET" if op == "targets" else "POST", "/" + op,
                                     lambda request, op=op: _handle(base, url, op, request))
     # 旧配对升级后只补回说明，沿用本实例的授权检查。其他来源、手动配置和未提交的事务都跳过。
