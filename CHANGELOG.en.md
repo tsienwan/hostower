@@ -4,6 +4,11 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.52.1 — 2026-12-27
+
+- **App versions.** The installed apps list, container page and update dialog use the same image versions when Hostower can verify them. Manifest-only updates explicitly show the revision. Automatic updates to upstream tags recheck the target tag before submitting it for approval.
+- **App catalog.** Aleph and the standalone search adapter now use 0.25.1.
+
 ## v0.52.0 — 2026-12-27
 
 - **Allow L2 updates per app instance.** Under **Apps → Installed**, turn on automatic update requests and execution. The owner can then verify their identity to allow L2 updates for a specific app instance on one host. This permission is off by default. Each L3 request still needs individual approval.
