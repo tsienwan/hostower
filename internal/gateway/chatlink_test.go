@@ -172,7 +172,7 @@ func TestChatLinkReplyScope(t *testing.T) {
 			t.Fatalf("委派范例和主助手应使用同一份搜索结果排版说明，缺少 %q", part)
 		}
 	}
-	for _, part := range []string{"news-aa11bb", "dispatch_task", "save_resource", "reply_to=\"" + code + "\"", "我现在说：\n" + text} {
+	for _, part := range []string{"news-aa11bb", "dispatch_task", "find_resources", "save_resource", "reply_to=\"" + code + "\"", "我现在说：\n" + text} {
 		if !strings.Contains(cmd, part) {
 			t.Fatalf("主助手缺少指令 %q", part)
 		}

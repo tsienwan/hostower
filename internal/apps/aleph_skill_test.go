@@ -15,6 +15,19 @@ def test_skill(version):
 RESOURCE_SKILL=test_skill("1.0.0")
 `
 
+func TestAlephSearchCardSkillUpgrade(t *testing.T) {
+	runAlephConfig(t, skillVersions+`
+home=Path.cwd()
+sync_skill(home,True)
+assert skill_info(home)["skill_version"]=="1.0.0"
+RESOURCE_SKILL=template
+latest=_skill_version(template.encode())
+assert skill_info(home)==dict(state="update",skill_latest=latest,skill_version="1.0.0")
+sync_skill(home,True)
+assert skill_info(home)==dict(state="installed",skill_latest=latest,skill_version=latest)
+`)
+}
+
 func TestAlephManagedSkill(t *testing.T) {
 	if !strings.Contains(alephResourceSkill, "name: aleph-resources") || strings.Contains(alephResourcesPy, "__ALEPH_RESOURCE_SKILL__") {
 		t.Fatal("资源技能没有打包进插件")

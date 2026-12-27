@@ -219,6 +219,21 @@ func TestAlephSkillUpgrade(t *testing.T) {
 	}
 }
 
+func TestAlephSearchCardTemplateUpgrade(t *testing.T) {
+	app, _ := catalog(t).Get("hermes-docker")
+	binding, _, prior := bindingFixture(t)
+	prior.Version, prior.Binding = "1.1.1-5", &binding
+	update, err := app.PlanUpdate(prior, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if update.Version == prior.Version || !strings.Contains(update.Compose, "find_resources 的参数表") ||
+		!strings.Contains(update.Compose, binding.ID) || !strings.Contains(update.Compose, binding.AlephURL) ||
+		len(update.Secrets) != 0 {
+		t.Fatal("原配对实例应能更新检索回执说明，沿用绑定和原有密钥")
+	}
+}
+
 func TestAlephProactiveTemplateUpgrade(t *testing.T) {
 	app, _ := catalog(t).Get("hermes-docker")
 	binding, _, prior := bindingFixture(t)
