@@ -10,7 +10,7 @@ AI coding assistants on your hosts work under the same rules: every task is risk
 
 The name is host + tower: a lighthouse sees every ship on the water and guides them.
 
-Current version: **v0.51.0** (see [CHANGELOG.en.md](CHANGELOG.en.md)). Until it has passed an external security review, run it on a private network or behind a reverse proxy that authenticates users.
+Current version: **v0.51.1** (see [CHANGELOG.en.md](CHANGELOG.en.md)). Until it has passed an external security review, run it on a private network or behind a reverse proxy that authenticates users.
 
 Hostower is made for one person: there is a single account (the owner), with no additional members or permission levels. Do not share that account, because anyone who signs in can act on every host.
 
@@ -83,13 +83,15 @@ Screenshots are from development mode (simulated hosts).
 
 Save and test the Prowlarr URL and API key in each Aleph instance. Everyone using that Prowlarr shares its indexers, key and search history. Use separate deployments for isolation.
 
-Update to Aleph v0.22.0 and Hermes Docker template `1.1.1-5`. In **Apps → Installed**, choose **Link Hermes** on the Aleph card or **Link Aleph** on the Hermes card. Select the other instance by host, check the API key reference and submit the plan. On the L3 request page, the owner types the confirmation and verifies once with a passkey or an authenticator code. Hostower recreates both containers and checks the connection in both directions. On the same host, you can leave **Trusted Aleph address** blank.
+Update to Aleph v0.24.0 and Hermes Docker template `1.1.1-6`. In **Apps → Installed**, choose **Link Hermes** on the Aleph card or **Link Aleph** on the Hermes card. Select the other instance by host, check the API key reference and submit the plan. On the L3 request page, the owner types the confirmation and verifies once with a passkey or an authenticator code. Hostower recreates both containers and checks the connection in both directions. On the same host, you can leave **Trusted Aleph address** blank.
 
 In Aleph, open **Download search → Assistant access** to grant each assistant only the permissions it needs. To unlink the instances, revoke those grants first. Existing manual HTTPS settings are preserved. With a Hostower chat token configured, **Hermes Direct** in Aleph shows avatars for assistants matched to the linked instance.
 
 In Aleph, open **Settings → Skill library → Find and save resources** to install, update or remove the skill for a specific Hermes instance and assistant. The skill provides instructions only. Grant access separately. In confirmation mode, save requests that Aleph can trace back to the chat appear there, even when another assistant handles the task. You can also review them in **Downloads**.
 
 When an assistant summarizes several Aleph search results, including a teammate’s findings, Hostower asks it to use a table. Swipe across a wide table in chat to see the remaining columns.
+
+In Aleph, expand **Search results for this turn** and choose a match to review its destination without searching again. A download starts only after you confirm. If the result has expired or Aleph cannot verify its source, use the table to search again.
 
 To let an assistant follow up, chat with it once, then open **Proactive messages** in the Aleph chat menu. This is off by default for each assistant. Choose topics, a check interval, a daily limit and quiet hours. For direct connections, update the `aleph-link` plugin in Hermes. With a Hostower chat token, this requires a managed Hermes container on a host that allows unattended L1 actions. High-sensitivity hosts are excluded. Each check may use model quota even when the assistant chooses to stay silent.
 
@@ -140,10 +142,10 @@ On a Linux server with Docker and Docker Compose v2, run as root (or a user with
 bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh)
 ```
 
-To install a specific version, append its tag (for example `v0.51.0`):
+To install a specific version, append its tag (for example `v0.51.1`):
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.51.0
+bash <(curl -fsSL https://raw.githubusercontent.com/tsienwan/hostower/main/install.sh) v0.51.1
 ```
 
 To install the host-mode image (it also manages the machine it runs on, and runs privileged), add `--host`:
@@ -174,10 +176,10 @@ Official images are published to GitHub Container Registry for linux/amd64 and l
 
 | Image | Use |
 | --- | --- |
-| `ghcr.io/tsienwan/hostower:0.51.0` | Default image: non-root, read-only, no shell. Manages hosts over SSH (including the machine it runs on, added as an ordinary SSH host). Recommended. |
-| `ghcr.io/tsienwan/hostower:0.51.0-host` | Host-mode image: also manages the machine it runs on as the built-in `local` host. Runs privileged — commands on that machine run as root. |
+| `ghcr.io/tsienwan/hostower:0.51.1` | Default image: non-root, read-only, no shell. Manages hosts over SSH (including the machine it runs on, added as an ordinary SSH host). Recommended. |
+| `ghcr.io/tsienwan/hostower:0.51.1-host` | Host-mode image: also manages the machine it runs on as the built-in `local` host. Runs privileged — commands on that machine run as root. |
 
-`0` and `latest` (or `0-host` and `latest-host`) always point to the newest release; pin an exact version such as `0.51.0` in production.
+`0` and `latest` (or `0-host` and `latest-host`) always point to the newest release; pin an exact version such as `0.51.1` in production.
 
 ### 1. Start
 

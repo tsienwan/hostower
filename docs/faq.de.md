@@ -236,7 +236,7 @@ visudo -c
 
 ### Wie kann ein einzelner Hermes-Assistent in Aleph nach Ressourcen suchen?
 
-**Beide Instanzen in Hostower verbinden.** Du brauchst Aleph v0.22.0 und die Hermes-Containervorlage `1.1.1-5`. Melde dich als Hostower-Eigentümer an, sobald beide Container laufen. Verwende für jede Person separate Instanzen.
+**Beide Instanzen in Hostower verbinden.** Du brauchst Aleph v0.24.0 und die Hermes-Containervorlage `1.1.1-6`. Melde dich als Hostower-Eigentümer an, sobald beide Container laufen. Verwende für jede Person separate Instanzen.
 
 1. Öffne **Apps → Installiert**. Wähle bei Aleph **Hermes verbinden** oder bei Hermes **Aleph verbinden**. Suche nach Hostnamen, Alias oder Containernamen. Container auf demselben Host stehen ganz oben. Prüfe auf beiden Seiten den Host- und Instanznamen.
 2. Prüfe die Verbindungsart und den Hermes-API-Schlüssel. Ist kein Schlüssel vorausgewählt oder hat er sich geändert, wähle das App-Secret dieser Instanz. Klappe die Schritte zur Prüfung auf. Warte, bis alle laufenden Antworten abgeschlossen sind, und klicke auf **Zur Genehmigung einreichen**. Nach der Freigabe werden beide Container neu erstellt.
@@ -253,6 +253,8 @@ Wähle in Aleph unter **Einstellungen → Fähigkeiten → Ressourcen finden und
 - Beim Erteilen der Berechtigung automatisch installierte Skills werden beim erneuten Verbinden oder Prüfen der Verbindung aktualisiert. Das Trennen entfernt nur unveränderte automatische Installationen.
 - Manuell installierte Skills bleiben beim Trennen erhalten und müssen manuell aktualisiert werden. Nach einer Deinstallation ist eine manuelle Neuinstallation nötig.
 - Eigene Dateien und manuelle Änderungen bleiben erhalten. Das Plugin verhindert auch ein Downgrade und ersetzt bei gleicher Versionsnummer keine abweichenden Inhalte.
+
+**Warum sucht Aleph erneut?** Der Assistent benötigt die Berechtigung zum Speichern und muss bei der Suche den Zuordnungscode der aktuellen Runde mitsenden. Aktualisiere das Plugin `aleph-link` auf `1.2.1` und den Ressourcen-Skill auf `1.0.1`. Bei reiner Suchberechtigung, älteren Clients oder abgelaufenen Treffern bleibt eine neue Suche nötig. Bei delegierten Aufgaben gelten die Rechte des ausführenden Assistenten.
 
 **Keine Speicheranfrage im Chat?** Prüfe vor einem erneuten Versuch die **Downloads** in Aleph. Bei einer Delegation braucht der speichernde Assistent eine eigene Berechtigung und muss den Zuordnungscode der aktuellen Nachricht zurückgeben. Fehlt der Code oder lässt sich die Instanz nicht verifizieren, bearbeite die Anfrage unter Downloads.
 

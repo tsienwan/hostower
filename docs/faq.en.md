@@ -236,7 +236,7 @@ visudo -c
 
 ### How do I give one Hermes assistant access to Aleph resources?
 
-**Link both instances in Hostower.** Use Aleph v0.22.0 and Hermes container template `1.1.1-5`. Once both containers are running, sign in as the Hostower owner. Use separate instances for different users.
+**Link both instances in Hostower.** Use Aleph v0.24.0 and Hermes container template `1.1.1-6`. Once both containers are running, sign in as the Hostower owner. Use separate instances for different users.
 
 1. Open **Apps → Installed**. Choose **Link Hermes** under Aleph or **Link Aleph** under Hermes. Search by host name, alias or container name. Containers on the same host appear first. Check the host and instance names on both sides.
 2. Check the connection method and Hermes API key. If no key is selected or the key has changed, select the app secret for this instance. Expand the steps to review the plan. Wait for any replies to finish, then choose **Submit for approval**. Approval recreates both containers.
@@ -253,6 +253,8 @@ In Aleph, open **Settings → Skill library → Find and save resources** and se
 - Skills installed automatically with a grant update when you reconnect or check the connection. Disconnecting removes only unmodified automatic installations.
 - Manually installed skills require manual updates and remain after disconnecting. If you uninstall a skill, reconnecting leaves it off until you install it again manually.
 - The plugin leaves user files and edits untouched. It also refuses to downgrade or replace different content under the same version.
+
+**Why did Aleph search again?** To reuse a result, the assistant needs save access and must pass the routing code for the current turn when searching. Update the `aleph-link` plugin to `1.2.1` and the resource skill to `1.0.1`. Search-only access, older clients and expired results still require a new search. Delegated tasks use the receiving assistant’s permissions.
 
 **No save request in the chat?** Check **Downloads** in Aleph before trying again. If you delegate a task, the assistant that saves the resource needs its own grant and must pass back the routing code for this turn. If the code is missing or Aleph cannot verify the instance, review the request in Downloads.
 

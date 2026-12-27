@@ -4,6 +4,11 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.51.1 — 2026-12-27
+
+- **Review downloads in Aleph chats.** Assistants can return search results to the chat that requested them. Select a verified match to review its destination and confirm before downloading. Delegated searches use the receiving assistant’s permissions. With search-only access, expired results or an unverifiable source, you can search again from the reply table.
+- **App catalog.** Aleph and the standalone search adapter now use 0.24.0. The adapter remains search-only. For existing pairings, update the Hermes Docker template to `1.1.1-6` to keep the binding and grants. For standalone deployments, update the entire `aleph-link` plugin to `1.2.1`. If you installed the resource skill manually, update it to `1.0.1` in Aleph’s skill library.
+
 ## v0.51.0 — 2026-12-27
 
 - **App catalog.** Aleph and the standalone search adapter now use 0.22.0. Update Aleph and its Hermes plugin before enabling proactive messages on a direct connection.

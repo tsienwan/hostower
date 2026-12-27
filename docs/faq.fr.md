@@ -236,7 +236,7 @@ visudo -c
 
 ### Comment autoriser un assistant Hermes à chercher des ressources dans Aleph ?
 
-**Liaison bidirectionnelle dans Hostower.** Utilisez Aleph v0.22.0 et le modèle de conteneur Hermes `1.1.1-5`. Lorsque les deux conteneurs sont en cours d’exécution, connectez-vous en tant que propriétaire de Hostower. Prévoyez des instances distinctes pour chaque personne.
+**Liaison bidirectionnelle dans Hostower.** Utilisez Aleph v0.24.0 et le modèle de conteneur Hermes `1.1.1-6`. Lorsque les deux conteneurs sont en cours d’exécution, connectez-vous en tant que propriétaire de Hostower. Prévoyez des instances distinctes pour chaque personne.
 
 1. Ouvrez **Applications → Installées**. Choisissez **Lier Hermes** sous Aleph ou **Lier Aleph** sous Hermes. Recherchez un hôte, un alias ou un nom de conteneur. Les conteneurs du même hôte apparaissent en premier. Vérifiez le nom de l’hôte et de l’instance de chaque côté.
 2. Vérifiez le mode de connexion et la clé API Hermes. Si aucune clé n’est sélectionnée ou si elle a changé, choisissez le secret d’application de cette instance. Dépliez les étapes pour vérifier le plan. Attendez la fin des réponses en cours, puis cliquez sur **Soumettre pour approbation**. Une fois la demande approuvée, les deux conteneurs seront recréés.
@@ -253,6 +253,8 @@ Dans Aleph, ouvrez **Réglages → Bibliothèque de compétences → Rechercher 
 - Les compétences installées automatiquement avec l’autorisation sont mises à jour lors de la reconnexion ou du test de connexion. La déconnexion supprime uniquement les installations automatiques non modifiées.
 - Les compétences installées manuellement restent après la déconnexion et se mettent à jour manuellement. Après une désinstallation volontaire, seule une réinstallation manuelle les réactive.
 - Le module préserve les fichiers personnels et les modifications locales. Il refuse les retours à une version antérieure et les remplacements de contenu à numéro de version identique.
+
+**Pourquoi Aleph relance-t-il la recherche ?** Pour réutiliser un résultat, l’assistant doit avoir le droit d’enregistrer et transmettre le code de routage de cet échange lors de la recherche. Mettez à jour le module `aleph-link` vers `1.2.1` et la compétence de recherche de ressources vers `1.0.1`. Une nouvelle recherche reste nécessaire avec un accès limité à la recherche, un ancien client ou un résultat expiré. En cas de délégation, les droits de l’assistant chargé de la tâche s’appliquent.
 
 **La demande n’apparaît pas dans la conversation ?** Avant de réessayer, vérifiez les **Téléchargements** dans Aleph. En cas de délégation, l’assistant chargé de l’enregistrement doit disposer de sa propre autorisation et renvoyer le code du tour en cours. Sans ce code ou si Aleph ne peut pas vérifier l’instance, traitez la demande dans Téléchargements.
 
