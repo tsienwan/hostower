@@ -11,7 +11,6 @@ import { title } from "./AgentCrew";
 import { both, CapsHead, CapsNotes, effortName, findModel, ModelList, useCaps, type CapsState } from "./ModelPick";
 
 export { effortName };
-const order = Object.keys(effortName);
 
 const KEY = "hostower.chat.tune";
 const readAll = (): Record<string, ChatTune> => { try { return JSON.parse(localStorage.getItem(KEY) || "{}") ?? {}; } catch { return {}; } };
@@ -59,7 +58,7 @@ export function Tune({ s, value, onChange }: { s: CapsState; value: ChatTune; on
     onChange({ model, provider: (kind === "hermes" && provider) || undefined, effort: value.effort && (!efforts || efforts.includes(value.effort)) ? value.effort : undefined });
   const label = [value.model, value.effort && t("思考：{level}", { level: t(effortName[value.effort] ?? value.effort) })].filter(Boolean).join(" · ");
   const name = kind ? title(kind) : "";
-  const steps = levels?.length ? ["", ...order.filter((e) => levels.includes(e))] : [];
+  const steps = levels?.length ? ["", ...Object.keys(effortName).filter((e) => levels.includes(e))] : [];
   const stepName = (e: string) => (e ? t(effortName[e]) : t("默认@@思考"));
   return (
     <>
