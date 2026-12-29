@@ -4,6 +4,11 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.53.3 — 2026-12-30
+
+- **Xiaohongshu SMS sign-in.** Use your phone or computer keyboard to fill in the phone number and SMS code in Aleph’s VPS browser. You still control sending the code and signing in. The enlarged sign-in panel uses a lossless image at twice the resolution when available.
+- **Existing installations.** After upgrading Hostower, update Aleph under Apps → Installed to update the enabled VPS browser and keep its profiles. The catalog now ships Aleph and the standalone search adapter at 0.35.3.
+
 ## v0.53.2 — 2026-12-30
 
 - **Aleph VPS browser.** Each browser process uses a private virtual display to fix a stalled preview when switching from SMS to QR sign-in on Xiaohongshu. Aleph enlarges the sign-in form on phones and offers to reopen the page if the platform reports an error.
