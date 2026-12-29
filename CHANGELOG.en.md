@@ -4,6 +4,11 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.53.0 — 2026-12-29
+
+- **VPS browser for Aleph.** Turn on **Enable VPS browser** during installation or when editing an existing instance. Hostower sets up a dedicated Chromium service and checks it without opening another port. For an existing instance, it checks the browser before switching over and attempts to restore the previous configuration if the change fails. Turning the browser off preserves sign-in data.
+- **App catalog.** Aleph and its standalone search adapter now use 0.35.0. The Hermes setup form and guide explain how to use its built-in browser and check tool permissions.
+
 ## v0.52.1 — 2026-12-27
 
 - **App versions.** The installed apps list, container page and update dialog use the same image versions when Hostower can verify them. Manifest-only updates explicitly show the revision. Automatic updates to upstream tags recheck the target tag before submitting it for approval.
