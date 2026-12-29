@@ -4,6 +4,11 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.53.1 — 2026-12-29
+
+- **Aleph QR sign-in.** The updated VPS browser keeps the Xiaohongshu sign-in screen open when you switch from phone sign-in to a QR code. After upgrading Hostower, update the Aleph instance under Apps → Installed. This also updates the browser if enabled, keeping the existing profile volume.
+- **App catalog.** Aleph and the standalone search adapter now use 0.35.1.
+
 ## v0.53.0 — 2026-12-29
 
 - **VPS browser for Aleph.** Turn on **Enable VPS browser** during installation or when editing an existing instance. Hostower sets up a dedicated Chromium service and checks it without opening another port. For an existing instance, it checks the browser before switching over and attempts to restore the previous configuration if the change fails. Turning the browser off preserves sign-in data.
