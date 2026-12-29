@@ -31,9 +31,16 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/aleph-browser-source
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: .aleph-browser-src/go.mod
+          cache: false
       - name: 构建当前架构的浏览器
-        run: docker build -f .aleph-browser-src/Dockerfile.browser -t creator-check .aleph-browser-src
-      - name: 断网验证通信权限和 Chromium 沙箱
+        working-directory: .aleph-browser-src
+        run: |
+          docker build -f Dockerfile.browser -t creator-check .
+          CGO_ENABLED=0 go test -c -o "$RUNNER_TEMP/browser-tests" ./cmd/aleph-browser
+      - name: 断网验证通信权限、独立显示器、扫码切换和 Chromium 沙箱
         run: |
           docker run --rm --init --network none --read-only --user 65534:65534 \
             --cap-drop ALL --security-opt no-new-privileges \
@@ -41,12 +48,11 @@ jobs:
             --tmpfs /tmp:size=192m,mode=1777 --shm-size=256m \
             --tmpfs /run/aleph-browser:uid=65534,gid=65534,mode=0700 \
             --tmpfs /profile:uid=65534,gid=65534,mode=0700 \
+            -v "$RUNNER_TEMP/browser-tests:/browser-tests:ro" \
             --pids-limit=512 --memory=1536m --cpus=1.5 --entrypoint /bin/sh creator-check -ec '
               /browser &
               sock=/run/aleph-browser/control.sock
               timeout 10s sh -c "until test -S $sock; do sleep 0.2; done"
               test "$(stat -c %a "$sock")" = 600
-              HOME=/tmp timeout 15s chromium --temp-profile --headless=new --disable-background-networking \
-                --no-first-run --dump-dom about:blank >/tmp/page
-              grep "<html" /tmp/page
+              ALEPH_TEST_CHROMIUM=chromium /browser-tests -test.v -test.timeout=90s
             '
