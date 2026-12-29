@@ -234,9 +234,19 @@ visudo -c
 
 ## Docker et applications conteneurisées
 
+### Comment activer le navigateur VPS d’Aleph ? Hermes en a-t-il aussi besoin ?
+
+1. À l’installation d’Aleph, sélectionnez **Activer le navigateur du VPS**. Pour une instance existante, ouvrez **Installées → Modifier les paramètres** et conservez la phrase secrète de chiffrement. Vérifiez l’aperçu, envoyez la demande et approuvez-la. L’hôte doit disposer de Linux avec les espaces de noms utilisateur et de Docker Compose v2. Le navigateur utilise au maximum 1,5 cœur et 1,5 Gio de mémoire.
+2. Dans Aleph, ouvrez **Réglages → Identifiants → Comptes de publication**, ajoutez un compte Xiaohongshu ou Douyin, choisissez **Navigateur VPS** et connectez-vous. Hostower connecte un navigateur distinct à chaque instance sans ouvrir de port supplémentaire. Confirmez le compte et le contenu avant la publication.
+3. La désactivation conserve les données de connexion. Pour les supprimer, choisissez d’abord **Effacer la session VPS**. Protégez les copies du volume `creator-profiles` lors des sauvegardes et migrations, car il contient les données de connexion.
+
+Le navigateur intégré au conteneur Hermes démarre à la demande. Il fonctionne indépendamment de l’interface de discussion et ne partage aucune session de publication avec Aleph. Si l’outil est indisponible, vérifiez ses autorisations pour la plateforme concernée avec `docker exec -it <instance> hermes tools` sur l’hôte.
+
+![Comment activer le navigateur VPS d’Aleph ? Hermes en a-t-il aussi besoin ?](images/screenshots/en/aleph-browser.png)
+
 ### Comment autoriser un assistant Hermes à chercher des ressources dans Aleph ?
 
-**Liaison bidirectionnelle dans Hostower.** Utilisez Aleph v0.25.1 et le modèle de conteneur Hermes `1.1.1-6`. Lorsque les deux conteneurs sont en cours d’exécution, connectez-vous en tant que propriétaire de Hostower. Prévoyez des instances distinctes pour chaque personne.
+**Liaison bidirectionnelle dans Hostower.** Utilisez Aleph v0.35.0 et le modèle de conteneur Hermes `1.1.1-6`. Lorsque les deux conteneurs sont en cours d’exécution, connectez-vous en tant que propriétaire de Hostower. Prévoyez des instances distinctes pour chaque personne.
 
 1. Ouvrez **Applications → Installées**. Choisissez **Lier Hermes** sous Aleph ou **Lier Aleph** sous Hermes. Recherchez un hôte, un alias ou un nom de conteneur. Les conteneurs du même hôte apparaissent en premier. Vérifiez le nom de l’hôte et de l’instance de chaque côté.
 2. Vérifiez le mode de connexion et la clé API Hermes. Si aucune clé n’est sélectionnée ou si elle a changé, choisissez le secret d’application de cette instance. Dépliez les étapes pour vérifier le plan. Attendez la fin des réponses en cours, puis cliquez sur **Soumettre pour approbation**. Une fois la demande approuvée, les deux conteneurs seront recréés.

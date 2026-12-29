@@ -9,8 +9,13 @@ import { AppAlephResources } from "./AppAlephResources";
 import { PeerPicker, useAlephPeers } from "./AppPeerPicker";
 
 const peers = (value = "") => value.split(",").map((s) => s.trim()).filter(Boolean);
-const running = (x: AppInstalled) => x.containers.length > 0 && x.containers.every((c) => c.state === "running");
-const isAleph = (x: AppInstalled) => x.app === "aleph" && x.type === "compose" && x.known && !x.movedTo && x.containers.length === 1 && x.containers[0].name === x.instance;
+const running = (x: AppInstalled) => x.app === "aleph"
+  ? x.containers.some((c) => c.name === x.instance && c.state === "running")
+  : x.containers.length > 0 && x.containers.every((c) => c.state === "running");
+const isAleph = (x: AppInstalled) => x.app === "aleph" && x.type === "compose" && x.known && !x.movedTo &&
+  x.containers.some((c) => c.name === x.instance) && (x.params?.creator_browser === "on"
+    ? x.containers.length === 2 && x.containers.some((c) => c.name === x.instance + "-creator-browser")
+    : x.containers.length === 1);
 
 export function AlephPicker({ id, host, remote, value, onChange, instance }: {
   id: string; host?: string; instance?: string; remote: boolean; value: string; onChange: (value: string) => void;

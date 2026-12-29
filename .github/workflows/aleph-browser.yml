@@ -1,0 +1,52 @@
+# Chromium 沙箱依赖原生内核的命名空间，不能只用 QEMU 验证跨架构构建。
+name: aleph-browser
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/actions/aleph-browser-source/**
+      - .github/workflows/aleph-browser.yml
+      - .github/workflows/release.yml
+      - internal/apps/browser/**
+      - internal/apps/catalog/aleph.yaml
+  pull_request:
+    paths:
+      - .github/actions/aleph-browser-source/**
+      - .github/workflows/aleph-browser.yml
+      - .github/workflows/release.yml
+      - internal/apps/browser/**
+      - internal/apps/catalog/aleph.yaml
+permissions:
+  contents: read
+jobs:
+  sandbox:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/aleph-browser-source
+      - name: 构建当前架构的浏览器
+        run: docker build -f .aleph-browser-src/Dockerfile.browser -t creator-check .aleph-browser-src
+      - name: 断网验证通信权限和 Chromium 沙箱
+        run: |
+          docker run --rm --init --network none --read-only --user 65534:65534 \
+            --cap-drop ALL --security-opt no-new-privileges \
+            --security-opt "seccomp=$PWD/internal/apps/browser/seccomp.json" \
+            --tmpfs /tmp:size=192m,mode=1777 --shm-size=256m \
+            --tmpfs /run/aleph-browser:uid=65534,gid=65534,mode=0700 \
+            --tmpfs /profile:uid=65534,gid=65534,mode=0700 \
+            --pids-limit=512 --memory=1536m --cpus=1.5 --entrypoint /bin/sh creator-check -ec '
+              /browser &
+              sock=/run/aleph-browser/control.sock
+              timeout 10s sh -c "until test -S $sock; do sleep 0.2; done"
+              test "$(stat -c %a "$sock")" = 600
+              HOME=/tmp timeout 15s chromium --temp-profile --headless=new --disable-background-networking \
+                --no-first-run --dump-dom about:blank >/tmp/page
+              grep "<html" /tmp/page
+            '

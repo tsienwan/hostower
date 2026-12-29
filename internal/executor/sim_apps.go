@@ -116,6 +116,9 @@ func (s *Sim) appCommand(h inventory.Host, sh *simHost, cmd string) (lines []str
 				}
 				name := a.containerName(n, svc)
 				nets := []string{n + "_default"}
+				if svc == "creator-browser" {
+					nets = []string{n + "_creator-egress"}
+				}
 				if svc == "prowlarr" {
 					var rec struct{ Params map[string]string }
 					if json.Unmarshal([]byte(a.record), &rec) == nil {
@@ -380,7 +383,7 @@ func (s *Sim) appCommand(h inventory.Host, sh *simHost, cmd string) (lines []str
 
 // 和应用清单渲染时设置的 container_name 一致。
 func (a *simApp) containerName(instance, service string) string {
-	if len(a.services) > 1 {
+	if len(a.services) > 1 && service != "aleph" {
 		return instance + "-" + service
 	}
 	return instance

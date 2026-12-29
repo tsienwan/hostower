@@ -152,10 +152,14 @@ func withTag(img string, tags map[string]string) string {
 // ImagesFor 是一个实例实际用的镜像：目录里的镜像，按实例记下的上游新标签替换。
 func (a *App) ImagesFor(rec Record) []string {
 	imgs := a.Images()
-	for i, img := range imgs {
-		imgs[i] = withTag(img, rec.Tags)
+	out := imgs[:0]
+	for _, img := range imgs {
+		if a.Name == "aleph" && !hasCreatorBrowser(rec) && strings.HasPrefix(img, "ghcr.io/tsienwan/hostower:aleph-browser-") {
+			continue
+		}
+		out = append(out, withTag(img, rec.Tags))
 	}
-	return imgs
+	return out
 }
 
 // keepTags 只留下还需要的上游新标签：目录里有这个镜像、两边都是 x.y.z 写法、同一个大版本、而且比目录里的新。

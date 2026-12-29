@@ -26,7 +26,10 @@ func validateSearchPeers(ha hostApps, instance, raw string) error {
 			return errors.New("此 Aleph 已关联其他 Prowlarr，请先解除原关联")
 		}
 		a := findInstalled(ha, name)
-		if name == instance || a == nil || !a.Known || a.Type != apps.TypeCompose || a.App != "aleph" || a.MovedTo != "" || len(a.Containers) != 1 || a.Containers[0].Name != name {
+		if name == instance || a == nil || !a.Known {
+			return errors.New("请选择本机已安装且未迁出的 Aleph 实例")
+		}
+		if _, ok := a.AlephContainer(); !ok {
 			return errors.New("请选择本机已安装且未迁出的 Aleph 实例")
 		}
 	}
@@ -99,14 +102,15 @@ func searchCandidates(rows []hostApps) []hostApps {
 		view := hostApps{Host: h.Host, Error: h.Error, Installed: []installedView{}}
 		busy := localSearchUsers(h)
 		for _, v := range h.Installed {
-			if !v.Known || v.Type != apps.TypeCompose || v.App != "aleph" || v.MovedTo != "" || len(v.Containers) != 1 || v.Containers[0].Name != v.Instance {
+			main, ok := v.AlephContainer()
+			if !v.Known || !ok {
 				continue
 			}
 			rec := apps.Record{App: v.App, Type: v.Type, Version: v.Version, Instance: v.Instance}
 			if endpoint := v.Params["public_url"]; apps.AlephPublicEndpoint(endpoint) {
 				rec.Params = map[string]string{"public_url": endpoint}
 			}
-			view.Installed = append(view.Installed, installedView{SearchOwner: busy[v.Instance], Known: true, Installed: apps.Installed{Record: rec, Containers: []apps.Container{{Name: v.Instance, State: v.Containers[0].State}}}})
+			view.Installed = append(view.Installed, installedView{SearchOwner: busy[v.Instance], Known: true, Installed: apps.Installed{Record: rec, Containers: []apps.Container{{Name: v.Instance, State: main.State}}}})
 		}
 		out = append(out, view)
 	}

@@ -842,7 +842,8 @@ func (a *App) renderManaged(values map[string]string, instance string, tags map[
 			return "", fmt.Errorf("服务 %s：labels 和 container_name 由 Hostower 管理，清单里不要写", name)
 		}
 		ctr := instance
-		if !single {
+		// Aleph 的日志、资源搜索和 Hermes 绑定都按原实例名定位主容器。
+		if !single && !(a.Name == "aleph" && name == "aleph") {
 			ctr = instance + "-" + name
 		}
 		svc.Content = append(svc.Content,
@@ -1023,20 +1024,39 @@ func (a *App) PlanInstall(instance string, values, secrets map[string]string, ve
 		}
 		dir := instanceDir(instance)
 		var b strings.Builder
-		b.WriteString("docker compose version >/dev/null 2>&1 || { echo 'hostower: 这台主机没有 Docker Compose v2（docker compose 命令）'; exit 3; }; ")
+		b.WriteString("docker compose version </dev/null >/dev/null 2>&1 || { echo 'hostower: 这台主机没有 Docker Compose v2（docker compose 命令）'; exit 3; }; ")
 		b.WriteString(subpathGuard(compose))
 		b.WriteString(linkGuard(compose))
 		b.WriteString(a.nonlocalBind(values))
 		b.WriteString("umask 077 && mkdir -p " + dir + " && cd " + dir + " && ")
-		b.WriteString("{ " + bindingInstallGuard(instance) + "} && ")
+		if hasCreatorBrowser(rec) {
+			b.WriteString(bindingLock + `{ [ ! -e app.json ] || { echo 'hostower: 已有实例请在“修改设置”中启用 VPS 浏览器'; exit 3; }; } && `)
+			// 首装失败需要清理本次创建的容器，先排除同名项目。保留卸载时留下的数据卷。
+			b.WriteString(`old="$(docker ps -aq --filter label=` + composeProject + "=" + instance + ` </dev/null)" && { [ -z "$old" ] || { echo 'hostower: 已有同名的容器项目，请检查应用状态'; exit 3; }; } && `)
+			b.WriteString(writeCreatorPolicy(rec))
+		} else {
+			b.WriteString("{ " + bindingInstallGuard(instance) + "} && ")
+		}
 		if a.Name == "prowlarr" {
 			b.WriteString(searchLock + "{ " + guard + "true; } && " + `{ [ ! -e app.json ] || { echo 'hostower: Prowlarr 实例已存在，请刷新后重试'; exit 3; }; } && `)
 		}
 		if len(in.Secrets) > 0 {
 			b.WriteString("cat > .env && ")
 		}
-		b.WriteString("printf '%s\\n' " + snippet.Quote(recordJSON(rec)) + " > app.json && ")
-		b.WriteString("cat > compose.yaml <<'" + heredocTag + "' && docker compose -p " + instance + " up -d\n")
+		if a.Name == "aleph" {
+			b.WriteString(alephKeyGuard)
+		}
+		record := "printf '%s\\n' " + snippet.Quote(recordJSON(rec)) + " > app.json"
+		if hasCreatorBrowser(rec) {
+			// 首装必须先通过沙箱、主服务探活。失败可直接重试，不删除登录和应用数据。
+			project := "docker compose -p " + instance
+			up := project + " up -d --wait --wait-timeout 90"
+			b.WriteString("cat > compose.yaml <<'" + heredocTag + "' && ( " + up + " creator-browser </dev/null && " +
+				up + " </dev/null && " + record + ".pending && mv -f app.json.pending app.json || { " +
+				project + " down </dev/null || echo 'hostower: 请检查未清理的 Aleph 容器'; exit 3; } )\n")
+		} else {
+			b.WriteString(record + " && cat > compose.yaml <<'" + heredocTag + "' && docker compose -p " + instance + " up -d\n")
+		}
 		b.WriteString(compose)
 		b.WriteString(heredocTag)
 		in.Command = b.String()
@@ -1183,8 +1203,9 @@ func (a *App) planManaged(rec Record, values, secrets map[string]string, pull bo
 		return nil, err
 	}
 	in.Compose = compose
-	if rec.Binding != nil || binding != nil {
-		return a.planBoundCompose(in, rec, nrec, keep, pull, removeOld)
+	// 改变服务组成时和绑定一样需要验证、回滚。日常更新仍走原来的更新计划。
+	if rec.Binding != nil || binding != nil || hasCreatorBrowser(rec) != hasCreatorBrowser(nrec) || rec.App == "aleph" && len(in.Secrets) > 0 {
+		return a.planLinkedCompose(in, rec, nrec, keep, pull, removeOld)
 	}
 	if a.Name == SearchAdapter {
 		return planSearchAdapter(in, rec, nrec, pull, removeOld)
@@ -1195,7 +1216,7 @@ func (a *App) planManaged(rec Record, values, secrets map[string]string, pull bo
 	}
 	dir, p := instanceDir(rec.Instance), " -p "+rec.Instance
 	var b strings.Builder
-	b.WriteString("docker compose version >/dev/null 2>&1 || { echo 'hostower: 这台主机没有 Docker Compose v2（docker compose 命令）'; exit 3; }; ")
+	b.WriteString("docker compose version </dev/null >/dev/null 2>&1 || { echo 'hostower: 这台主机没有 Docker Compose v2（docker compose 命令）'; exit 3; }; ")
 	b.WriteString(subpathGuard(compose))
 	b.WriteString(linkGuard(compose))
 	b.WriteString(a.nonlocalBind(values))
@@ -1206,11 +1227,17 @@ func (a *App) planManaged(rec Record, values, secrets map[string]string, pull bo
 	if len(in.Secrets) > 0 {
 		b.WriteString(writeEnv(keep))
 	}
+	if rec.App == "aleph" {
+		b.WriteString(alephKeyGuard + writeCreatorPolicy(nrec))
+	}
 	record := "printf '%s\\n' " + snippet.Quote(recordJSON(nrec)) + " > app.json"
 	file := "compose.yaml"
 	if rec.App == "prowlarr" {
 		// 等 Compose 成功应用新网络再替换配置，拉取或启动失败时保留原关联记录。
 		b.WriteString(searchLock + searchUnchanged(rec) + "{ " + guard + "true; } && ")
+		file += ".pending"
+		p += " -f " + file
+	} else if rec.App == "aleph" {
 		file += ".pending"
 		p += " -f " + file
 	} else {
@@ -1220,16 +1247,24 @@ func (a *App) planManaged(rec Record, values, secrets map[string]string, pull bo
 	if pull {
 		b.WriteString("docker compose" + p + " pull && ")
 	}
-	b.WriteString("docker compose" + p + " up -d")
-	// 单选从 A 改到 B 时外部网络引用的键仍为 aleph，强制重建以移除 A。
-	if rec.App == "prowlarr" && rec.Params["aleph"] != values["aleph"] {
-		b.WriteString(" --force-recreate")
+	if rec.App == "aleph" {
+		// 日常更新只在探活和原连接恢复后提交清单。失败时按旧清单重新启动。
+		wait := " up -d --wait --wait-timeout 90 </dev/null"
+		b.WriteString(record + ".pending && ( ab_join() { true" + memoryRejoin(rec) + alephRejoin(rec) + "; }; " +
+			"docker compose" + p + wait + " && ab_join && mv -f " + file + " compose.yaml && mv -f app.json.pending app.json || { " +
+			"docker compose -p " + rec.Instance + wait + " && ab_join || echo 'hostower: 未能恢复原容器，请检查应用状态'; exit 3; } )")
+	} else {
+		b.WriteString("docker compose" + p + " up -d")
+		// 单选从 A 改到 B 时外部网络引用的键仍为 aleph，强制重建以移除 A。
+		if rec.App == "prowlarr" && rec.Params["aleph"] != values["aleph"] {
+			b.WriteString(" --force-recreate")
+		}
+		if file != "compose.yaml" {
+			b.WriteString(" && mv -f " + file + " compose.yaml && " + record + ".pending && mv -f app.json.pending app.json")
+		}
+		b.WriteString(memoryRejoin(rec))
+		b.WriteString(alephRejoin(rec))
 	}
-	if rec.App == "prowlarr" {
-		b.WriteString(" && mv -f " + file + " compose.yaml && " + record + ".pending && mv -f app.json.pending app.json")
-	}
-	b.WriteString(memoryRejoin(rec))
-	b.WriteString(alephRejoin(rec))
 	if len(removeOld) > 0 {
 		b.WriteString(removeImagesSuffix(OldImages(removeOld, compose)))
 	}
@@ -1457,6 +1492,9 @@ func PlanAction(rec Record, pkg, action string) (string, error) {
 			if err != nil {
 				return "", err
 			}
+			if rec.App == "aleph" {
+				guard += "cd " + dir + " && " + bindingLock + bindingUnchanged(rec) + alephKeyGuard
+			}
 			return guard + "cd " + dir + " && docker compose" + p + " " + action + memoryRejoin(rec) + alephRejoin(rec), nil
 		case ActStop:
 			return "cd " + dir + " && docker compose" + p + " " + action, nil
@@ -1472,7 +1510,7 @@ func PlanAction(rec Record, pkg, action string) (string, error) {
 			inUse := `for v in $(docker volume ls -q --filter label=` + composeProject + "=" + rec.Instance + `); do ` +
 				`u="$(docker ps -a --filter volume="$v" --format '{{.Label "` + composeProject + `"}} {{.Names}}' | awk '$1 != "` + rec.Instance + `" { printf "%s%s", s, $NF; s = "、" }')"; ` +
 				`[ -z "$u" ] || { echo "hostower: 别的容器还在用它的数据卷 ${v}，删不掉：${u}。没有继续，什么都没改。先卸载它们，或者在它们的“修改设置”里清空要连接的实例名，再来删"; exit 3; }; done; `
-			return inUse + enter + memoryBeforeDown(rec) + " && docker compose" + p + " down -v" + alephNetworks(rec, true) + " && cd && { rm -rf " + dir + " 2>/dev/null || sudo -n rm -rf " + dir + " 2>/dev/null || " +
+			return inUse + enter + memoryBeforeDown(rec) + " && docker compose" + p + " down -v" + purgeCreatorVolumes(rec) + alephNetworks(rec, true) + " && cd && { rm -rf " + dir + " 2>/dev/null || sudo -n rm -rf " + dir + " 2>/dev/null || " +
 				"{ docker run --rm -v " + abs + " " + purgeHelperImage + " sh -c 'rm -rf /d/* /d/.[!.]* /d/..?*' && rm -rf " + dir + "; }; }", nil
 		}
 	case TypeNpm:
@@ -1606,6 +1644,10 @@ func ParseListDigests(out string) ([]Installed, map[string]string) {
 			}
 		}
 		list[i-1].Containers = append(list[i-1].Containers, c)
+		// 已安装列表取首个容器的端口，浏览器可能比主服务更晚重建。
+		if cs := list[i-1].Containers; list[i-1].App == "aleph" && c.Name == f[0] && len(cs) > 1 {
+			cs[0], cs[len(cs)-1] = c, cs[0]
+		}
 	}
 	indexSearchPeers(list, nets)
 	return list, digests

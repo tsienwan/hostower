@@ -361,6 +361,11 @@ docker() {
 			t.Fatalf("%s 存在应为 %t，实际 %v", name, present, err)
 		}
 	}
+	run(a, &b, "missing-key")
+	check("network", false)
+	if err := os.WriteFile(filepath.Join(dir(a), ".env"), []byte("ALEPH_KEY="+rand.Text()+"\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
 	run(a, &b, "switched")
 	check("log", false)
 	run(a, &b, "fail")

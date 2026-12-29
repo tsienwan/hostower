@@ -153,6 +153,7 @@ func appDataCommand(inst string, containers []string) string {
 	return c + "echo '== digests'; docker image ls --no-trunc --digests --format '{{.ID}} {{.Repository}}@{{.Digest}}'; " +
 		"echo '== home'; echo \"$HOME\"; " +
 		"echo '== sizes'; docker system df -v --format '{{range .Volumes}}{{.Name}} {{.Size}}{{println}}{{end}}' 2>/dev/null; " +
+		"if grep -qF 'ALEPH_MANAGED_BY: hostower' " + dir + "/compose.yaml; then echo '== creator profiles'; docker volume ls -q --filter label=" + composeProject + "=" + inst + " --filter label=com.docker.compose.volume=creator-profiles; fi; " +
 		"echo '== entries'; ls -A1 " + dir + "; " +
 		"echo '== du'; du -sh " + dir + "/* " + dir + "/.[!.]* 2>/dev/null; "
 }
@@ -254,6 +255,7 @@ func parseAppData(inst string, secs map[string][]string) (*MigrateSource, error)
 	}
 	// 挂载清单：数据卷和应用目录里的条目可以迁移；别的主机路径只提醒。
 	appDir := strings.TrimRight(first(secs["home"]), "/") + "/.hostower/apps/" + inst + "/"
+	isAleph := strings.Contains(src.Compose, "ALEPH_MANAGED_BY: hostower")
 	external := parseExternals(src.Compose).volumes
 	added := map[string]bool{}
 	var dests []string
@@ -265,6 +267,9 @@ func parseAppData(inst string, secs map[string][]string) (*MigrateSource, error)
 		mt := MigrateMount{Container: strings.TrimPrefix(f[0], "/"), Type: f[1], Source: f[3], Dest: f[4], Class: "other"}
 		dests = append(dests, strings.TrimRight(mt.Dest, "/"))
 		switch {
+		case isAleph && mt.Type == "volume" && f[2] == inst+"_creator-bridge" && mt.Dest == "/run/aleph-browser":
+			// 套接字与待投递的临时素材由新主机重建，不进入备份。
+			mt.Class, mt.Source = "system", f[2]
 		case mt.Type == "volume" && anonVolumeRe.MatchString(f[2]):
 			mt.Class, mt.Source = "anon", f[2][:12]
 		case mt.Type == "volume" && external[f[2]]:
@@ -314,9 +319,15 @@ func parseAppData(inst string, secs map[string][]string) (*MigrateSource, error)
 			src.Loose = append(src.Loose, path)
 		}
 	}
+	// 开关关闭后没有挂载登录卷，仍允许用户选择它参与备份或搬迁。
+	profile := inst + "_creator-profiles"
+	if isAleph && !added["volume:"+profile] && slices.Contains(secs["creator profiles"], profile) {
+		src.Items = append(src.Items, MigrateItem{Kind: "volume", Name: profile, Size: sizes[profile]})
+	}
 	for _, e := range secs["entries"] {
 		e = strings.TrimSpace(e)
 		switch {
+		case isAleph && (e == creatorPolicy || e == creatorPolicy+".pending"):
 		case e == "" || migrateSkip[e] || strings.HasSuffix(e, ".removed"):
 		case !migratePathRe.MatchString(e):
 			src.Skipped = append(src.Skipped, e)
@@ -662,17 +673,25 @@ func (m *Migration) Steps() ([]MigrateStep, error) {
 
 	// ---- 新主机：拉取同一份镜像，写好配置，建好容器和数据卷，但不启动 ----
 	var prep strings.Builder
-	prep.WriteString("docker compose version >/dev/null 2>&1 || { echo 'hostower: 这台主机没有 Docker Compose v2（docker compose 命令）'; exit 3; }; ")
+	prep.WriteString("docker compose version </dev/null >/dev/null 2>&1 || { echo 'hostower: 这台主机没有 Docker Compose v2（docker compose 命令）'; exit 3; }; ")
 	prep.WriteString(subpathGuard(m.Compose))
 	prep.WriteString(linkGuard(m.Compose))
-	prep.WriteString(`[ -z "$(docker volume ls -q --filter label=` + composeProject + "=" + inst + `)" ] || { echo 'hostower: 这台主机上留有同名应用的数据卷，先清理掉再迁移'; exit 4; }; `)
+	prep.WriteString(`volumes="$(docker volume ls -q --filter label=` + composeProject + "=" + inst + ` </dev/null)" && [ -z "$volumes" ] || { echo 'hostower: 这台主机上留有同名应用的数据卷，先清理掉再迁移'; exit 4; }; `)
 	prep.WriteString("umask 077 && mkdir -p ~/.hostower/apps && mkdir " + dir + " && cd " + dir + " && : > .migrating && ")
 	if m.HasEnv {
 		prep.WriteString("cat > .env && ")
 	}
+	if m.Rec.App == "aleph" {
+		prep.WriteString(alephKeyGuard)
+	}
 	prep.WriteString("printf '%s\\n' " + snippet.Quote(recordJSON(m.Rec)) + " > app.json && ")
 	if m.Memory != nil && m.Memory.Rev != "" {
 		prep.WriteString("printf '%s\\n' " + snippet.Quote(m.Memory.configJSON(inst)) + " > config.json && ")
+	}
+	prep.WriteString(writeCreatorPolicy(m.Rec))
+	if m.Rec.App == "aleph" && !hasCreatorBrowser(m.Rec) && slices.Contains(m.Volumes, inst+"_creator-profiles") {
+		// 关闭状态的 Compose 不会代建这个卷，显式保留归属，便于重开和清理。
+		prep.WriteString(ensureCreatorProfile(inst))
 	}
 	prep.WriteString("cat > compose.yaml <<'" + heredocTag + "' && ")
 	for _, img := range m.Images {
@@ -683,7 +702,7 @@ func (m *Migration) Steps() ([]MigrateStep, error) {
 	prep.WriteString(heredocTag)
 	// 只收拾这次迁移建出来的东西：目录里有 .migrating 标记才动手。
 	abs := `"$HOME/.hostower/apps/` + inst + `:/d"`
-	undoPrep := "[ -e " + dir + "/.migrating ] || exit 0; cd " + dir + " && docker compose" + p + " down -v; cd && { rm -rf " + dir + " 2>/dev/null || sudo -n rm -rf " + dir + " 2>/dev/null || " +
+	undoPrep := "[ -e " + dir + "/.migrating ] || exit 0; cd " + dir + " && { [ ! -f compose.yaml ] || docker compose" + p + " down -v; }" + purgeCreatorVolumes(m.Rec) + " && cd && { rm -rf " + dir + " 2>/dev/null || sudo -n rm -rf " + dir + " 2>/dev/null || " +
 		"{ docker run --rm -v " + abs + " " + helper + " sh -c 'rm -rf /d/* /d/.[!.]* /d/..?*' && rm -rf " + dir + "; }; }"
 	steps := []MigrateStep{{Title: "新主机：拉取同一份镜像，写好配置", On: "dst", Command: prep.String(), Undo: undoPrep, Timeout: migratePrepareTimeout, Env: m.HasEnv}}
 

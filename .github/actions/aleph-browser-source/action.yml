@@ -1,0 +1,16 @@
+name: 取并核对 Aleph 浏览器源码
+description: 在检查和发布中使用同一份已发布的 Aleph 源码和 Chromium 沙箱配置
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@v7
+      with:
+        repository: tsienwan/aleph
+        ref: 99b18842a80d13a2c09eca484cfef480cfc06b51
+        persist-credentials: false
+        path: .aleph-browser-src
+    - shell: bash
+      run: |
+        upstream=$(jq -er .version .aleph-browser-src/web/package.json)
+        grep -Fxq "      image: ghcr.io/tsienwan/aleph:$upstream" internal/apps/catalog/aleph.yaml
+        cmp internal/apps/browser/seccomp.json .aleph-browser-src/deploy/browser/seccomp.json

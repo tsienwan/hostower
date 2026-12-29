@@ -29,7 +29,7 @@ params:
     type: enum
     options: ["off", "on"]
     default: "off"
-    hint: Hermes 自带的网页端，在浏览器里对话、看会话和改设置。开了以后用户名是 admin；监听地址和接口一样。
+    hint: 控制 Hermes 聊天网页，用户名为 admin，监听地址与接口相同。关闭聊天网页不影响助手按需使用内置浏览器。
   - name: webapp_port
     title: 网页端端口
     type: port
@@ -106,6 +106,7 @@ guide:
   account: '没有账号：调用接口时在请求头里带 `Authorization: Bearer 接口密钥`，接口密钥是安装时选的那个。'
   steps:
     - '{{ if eq .webapp "on" }}网页端：用户名 `admin`，密码是“网页端登录密码”，没单独设时就是接口密钥。重启容器以后要重新登录一次。{{ end }}'
+    - 默认可以直接让助手打开网页、点击或填写表单。内置浏览器按需启动，不会使用 Aleph 的发布账号。若工具不可用，在主机终端运行 `docker exec -it {{ .instance }} hermes tools` 检查对应平台的浏览器工具。
     - 装好后还没有模型。用 API Key：在“已安装”里点“配置 API Key 和模型”，选模型供应商、填 API Key 和模型，保存后马上生效。
     - 用订阅、不用 API Key：在“已安装”里点“订阅登录”，或者在主机的终端里运行 `docker exec -it {{ .instance }} hermes model`，用方向键选供应商（OpenAI Codex 是用 ChatGPT 账号，Nous Portal 是 Nous 的订阅），按提示在自己的浏览器里打开链接、输入代码，再选模型。登录凭据保存在数据卷里，重建容器不用重新登录。
     - 在终端里直接对话用 `docker exec -it {{ .instance }} hermes`；只交代一件事用 `docker exec -it {{ .instance }} hermes chat -q "要做的事"`。

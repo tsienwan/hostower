@@ -1,4 +1,6 @@
 .git
+.aleph-browser-src
+.codex
 bin
 data
 config

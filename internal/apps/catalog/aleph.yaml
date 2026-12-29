@@ -1,7 +1,7 @@
 apiVersion: hostower/v1
 kind: App
 name: aleph
-version: 0.25.1-1
+version: 0.35.0-1
 title: Aleph
 category: 存储
 icon: sparkles
@@ -37,7 +37,13 @@ params:
     type: enum
     options: ["off", "on"]
     default: "off"
-    hint: 给不管服务器的人装时选 on：这个 Aleph 里看不到主机，也不能连接 Hostower。用 Hostower 一键开启 Hermes、OpenClaw 不受影响。
+    hint: 开启后，这个 Aleph 不显示主机，也不能连接 Hostower。仍可通过 Hostower 一键开启 Hermes 和 OpenClaw。
+  - name: creator_browser
+    title: 启用 VPS 浏览器
+    type: enum
+    options: ["off", "on"]
+    default: "off"
+    hint: 自动部署并连接独立的浏览器，不开放新端口。需要支持用户命名空间的 Linux，浏览器最多用 1.5 核、1.5 GiB 内存。关闭后停止浏览器，保留登录数据。
   - name: key
     title: 加密口令
     type: secret
@@ -46,7 +52,7 @@ params:
 compose: |
   services:
     aleph:
-      image: ghcr.io/tsienwan/aleph:0.25.1
+      image: ghcr.io/tsienwan/aleph:0.35.0
       restart: unless-stopped
       user: "65534:65534"
       ports: ["{{ .bind }}:{{ .port }}:8660"]
@@ -57,8 +63,18 @@ compose: |
         ALEPH_KEY: ${ALEPH_KEY}
         # 告诉 Aleph 由 Hostower 管理：它只检查新版本，升级在 Hostower 里换镜像，两边的版本才一致。
         ALEPH_MANAGED_BY: hostower
+        {{- if eq .creator_browser "on" }}
+        ALEPH_BROWSER_SOCKET: /run/aleph-browser/control.sock
+        {{- end }}
       volumes:
         - data:/data
+        {{- if eq .creator_browser "on" }}
+        - creator-bridge:/run/aleph-browser
+      depends_on:
+        creator-browser:
+          # 主服务不依赖浏览器通过探活；启用前由部署计划单独核验。
+          condition: service_started
+      {{- end }}
       read_only: true
       # 根文件系统只读；转换视频时 ffmpeg 可能要写临时文件
       tmpfs: ["/tmp:size=64m"]
@@ -70,8 +86,51 @@ compose: |
         timeout: 3s
         start_period: 5s
         retries: 3
+    {{- if eq .creator_browser "on" }}
+    creator-browser:
+      image: ghcr.io/tsienwan/hostower:aleph-browser-0.35.0-1
+      restart: unless-stopped
+      user: "65534:65534"
+      init: true
+      read_only: true
+      cap_drop: [ALL]
+      security_opt: ["no-new-privileges:true", "seccomp=./aleph-browser-v1.json"]
+      shm_size: 256m
+      tmpfs: ["/tmp:size=192m,mode=1777"]
+      volumes:
+        - creator-bridge:/run/aleph-browser
+        - creator-profiles:/profile
+      pids_limit: 512
+      mem_limit: 1536m
+      # 单核主机也能启动，最多占用 1.5 核；有争用时让主服务优先。
+      cpu_period: 100000
+      cpu_quota: 150000
+      cpu_shares: 512
+      networks: [creator-egress]
+      # 首次探活还要实际打开空白页，避免宿主机不支持 Chromium 沙箱却显示连接成功。
+      healthcheck:
+        test:
+          - CMD-SHELL
+          - >-
+            test -S /run/aleph-browser/control.sock &&
+            grep -Fq '/run/aleph-browser/control.sock' /proc/net/unix &&
+            (test -f /tmp/browser-ready ||
+            (HOME=/tmp timeout 15s chromium --temp-profile --headless=new --disable-background-networking
+            --no-first-run --dump-dom about:blank
+            2>/dev/null | grep '<html' >/dev/null && touch /tmp/browser-ready))
+        interval: 10s
+        start_period: 3s
+        timeout: 20s
+        retries: 2
+  networks:
+    creator-egress: {}
+    {{- end }}
   volumes:
     data: {}
+    {{- if eq .creator_browser "on" }}
+    creator-bridge: {}
+    creator-profiles: {}
+    {{- end }}
 guide:
   open:
     - title: Aleph 页面
@@ -92,5 +151,6 @@ guide:
     - 长期使用请用主机页“网络”里的反向代理加 HTTPS，并在“修改设置”里把对外地址改成 https 的地址。
     - "{{ if .alt_urls }}备用地址也要能打开：在“网络”里给 `{{ .alt_urls }}` 也加上反向代理站点，转发到 Aleph 的同一个端口。每个地址各登录一次，Passkey 通用。{{ end }}"
     - '{{ if eq .no_hosts "on" }}登录后在 Aleph 的设置里连接 Lumibox 和 AI 助手。连接 Hermes、OpenClaw 时可以选“用 Hostower 一键开启”，填这个 Hostower 的网址，再在打开的页面里批准。{{ else }}登录后在 Aleph 的设置里连接 Lumibox 和 AI 助手。要看主机，先在“通用”里打开“主机”，再连接 Hostower。{{ end }}'
+    - '{{ if eq .creator_browser "on" }}在 Aleph 的“设置 → 凭据管理 → 发布账号”里添加小红书或抖音账号，选择“VPS 浏览器”并按提示登录。要清除登录数据，请在关闭浏览器前点“清除 VPS 登录”。{{ end }}'
     - 以后的更新在 Hostower 的“已安装”里做；Aleph 自己的设置页只提示新版本，不会自己升级。
 notes: 第一次启动时在容器日志里打印首次设置用的设置码，在“已安装”里打开“上手指南”就能看到。

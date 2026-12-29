@@ -65,8 +65,14 @@ type bindingEnd struct {
 }
 
 func (e bindingEnd) ready() bool {
-	return e.installedView != nil && e.Known && e.MovedTo == "" && e.Type == apps.TypeCompose &&
-		(e.App == "aleph" || e.App == "hermes-docker") && apps.InstanceRe.MatchString(e.Instance) &&
+	if e.installedView == nil || !e.Known {
+		return false
+	}
+	if e.App == "aleph" {
+		main, ok := e.AlephContainer()
+		return ok && main.State == "running" && !searchUnready.MatchString(main.Status)
+	}
+	return e.App == "hermes-docker" && e.MovedTo == "" && e.Type == apps.TypeCompose && apps.InstanceRe.MatchString(e.Instance) &&
 		len(e.Containers) == 1 && e.Containers[0].Name == e.Instance && running(e.installedView) && !searchUnready.MatchString(e.Containers[0].Status)
 }
 

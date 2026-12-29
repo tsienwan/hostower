@@ -162,6 +162,45 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
+      # 浏览器属于 Aleph，由 Hostower 提供固定的多架构副镜像。已有标签不覆盖。
+      - name: 检查 Aleph 浏览器版本
+        id: browser
+        if: github.event_name == 'push' || hashFiles('internal/apps/browser/seccomp.json') != ''
+        env:
+          IMAGE: ${{ steps.version.outputs.image }}
+        run: |
+          test -s internal/apps/browser/seccomp.json
+          tag=aleph-browser-0.35.0-1
+          upstream=${tag#aleph-browser-}
+          upstream=${upstream%-*}
+          grep -Fxq "      image: ghcr.io/tsienwan/aleph:$upstream" internal/apps/catalog/aleph.yaml
+          grep -Fxq "      image: ghcr.io/tsienwan/hostower:$tag" internal/apps/catalog/aleph.yaml
+          echo "ref=$IMAGE:$tag" >> "$GITHUB_OUTPUT"
+          if ! docker buildx imagetools inspect "$IMAGE:$tag" --raw > /dev/null 2>"$RUNNER_TEMP/browser.err"; then
+            grep -Eiq 'not found|manifest unknown|MANIFEST_UNKNOWN' "$RUNNER_TEMP/browser.err" || { cat "$RUNNER_TEMP/browser.err"; exit 1; }
+            echo 'build=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: 核对 Aleph 浏览器源码和沙箱策略
+        if: steps.browser.outputs.build == 'true'
+        uses: ./.github/actions/aleph-browser-source
+      - name: 构建 Aleph 浏览器镜像
+        if: steps.browser.outputs.build == 'true'
+        uses: docker/build-push-action@v7
+        with:
+          context: ./.aleph-browser-src
+          file: ./.aleph-browser-src/Dockerfile.browser
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.browser.outputs.ref }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+      - name: 核对浏览器镜像的两个架构
+        if: steps.browser.outputs.ref != ''
+        env:
+          REF: ${{ steps.browser.outputs.ref }}
+        run: |
+          docker buildx imagetools inspect "$REF" --raw |
+            jq -e '[.manifests[].platform | select(.os == "linux").architecture] | contains(["amd64", "arm64"])'
+
       - name: 版本镜像
         id: standard
         uses: docker/build-push-action@v7

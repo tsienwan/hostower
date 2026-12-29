@@ -1037,7 +1037,7 @@ func TestAlephFrom020(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, w := range []string{"image: ghcr.io/tsienwan/aleph:" + strings.TrimSuffix(a.Version, "-1") + "\n", `"127.0.0.1:8661:8660"`, `command: ["-public-url", "https://aleph.example.com"]`, "- data:/data", "-p aleph pull && docker compose -p aleph up -d"} {
+	for _, w := range []string{"image: ghcr.io/tsienwan/aleph:" + strings.TrimSuffix(a.Version, "-1") + "\n", `"127.0.0.1:8661:8660"`, `command: ["-public-url", "https://aleph.example.com"]`, "- data:/data", "-p aleph -f compose.yaml.pending pull && ", "docker compose -p aleph -f compose.yaml.pending up -d --wait", "mv -f compose.yaml.pending compose.yaml"} {
 		if !strings.Contains(up.Command, w) {
 			t.Errorf("更新命令缺少 %q：\n%s", w, up.Command)
 		}
@@ -1046,7 +1046,7 @@ func TestAlephFrom020(t *testing.T) {
 		t.Errorf("更新不该动 .env，也不该带备用地址：\n%s", up.Command)
 	}
 	in, err := a.PlanConfigure(old, map[string]string{"alt_urls": "https://cn.aleph.example.com"}, nil)
-	if err != nil || !strings.Contains(in.Command, `"-alt-urls", "https://cn.aleph.example.com"]`) || !strings.Contains(in.Command, "-p aleph pull && ") || strings.Contains(in.Command, "cat > .env") {
+	if err != nil || !strings.Contains(in.Command, `"-alt-urls", "https://cn.aleph.example.com"]`) || !strings.Contains(in.Command, "-p aleph -f compose.yaml.pending pull && ") || strings.Contains(in.Command, "cat > .env") {
 		t.Fatalf("补填备用地址不对：%v\n%+v", err, in)
 	}
 	if g, err := a.GuideFor(old); err != nil || len(g.Steps) == 0 {

@@ -1,6 +1,6 @@
 # Hostower 设计方案
 
-> 本文描述 Hostower v0.52.1 **当前的设计和实现**。每一节开头先说结论；功能一览见 [README](../README.zh-CN.md#功能)，威胁与对策见[威胁模型](threat-model.md)。
+> 本文描述 Hostower v0.53.0 **当前的设计和实现**。每一节开头先说结论；功能一览见 [README](../README.zh-CN.md#功能)，威胁与对策见[威胁模型](threat-model.md)。
 
 ## 一、定位与设计原则
 
@@ -166,6 +166,8 @@ Snippet 是参数化的操作模板：
 | `npm` | 安装到登录账号的 `~/.hostower/npm`，在 `~/.local/bin` 生成启动脚本，无需 sudo。安装和更新时检查系统 Node.js 与 npm。清单可用 `node_floors` 列出各兼容系列的最低版本，最后一项也接受更高的主版本。没有合适的运行时时使用用户目录中固定版本的 Node.js，下载官方发布包后校验 SHA-256。 |
 | `script` | Hermes Agent 使用固定到指定提交的上游安装脚本。校验 SHA-256 后运行，脚本不读标准输入。只支持目录中的版本。卸载时调用上游命令。 |
 | `binary` | Antigravity CLI、1Password CLI 和 Bitwarden Secrets Manager CLI 按平台选择固定版本的 tar.gz 或 zip。校验 SHA-512 后解出程序，只支持目录中的版本。卸载时清空程序并移入实例目录。主机上已有且未经 Hostower 安装的程序保持不变。 |
+
+Aleph 的可选发布浏览器与主容器共用一个只传递控制套接字和临时素材的卷。浏览器有自己的登录卷和出站网络，主容器名始终是实例名。已有实例改变开关时，Hostower 加锁并核对安装记录。开启时，先单独启动浏览器，检查控制套接字并使用 Chromium 沙箱加载空白页，通过后才重建主服务。关闭时，只移除这个浏览器和专用网络。主服务切换失败时尝试恢复原配置和网络。备份和迁移可选登录卷，跳过通信卷，按内置校验值重建沙箱配置。
 
 独立搜索适配器是一个 Compose 应用。Hostower 的 `search-relay` 和 Aleph 的 `-search-only` 进程共用网络命名空间。只有后者持有 Prowlarr API 密钥，只在容器内的回环地址接受中继请求。同机 Hermes 通过独立网络访问中继，跨主机使用指向宿主机回环端口的 HTTPS 反向代理。中继逐次校验助手授权，允许的工具只有 `find_resources`。下载仍由完整 Aleph 根据授权交给 Lumibox。
 

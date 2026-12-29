@@ -71,6 +71,11 @@ function BindInput({ id, host, inner, value, onChange }: { id: string; host?: st
 
 /** inner：这个应用不适合对公网开放（目录里的 private）。 */
 export function ParamInput({ p, id, value, onChange, host, instance, inner }: { instance?: string; p: AppParam; id: string; value: string; onChange: (v: string) => void; host?: string; inner?: boolean }) {
+  if (p.name === "creator_browser" || p.name === "no_hosts") {
+    const on = value === "on";
+    return <button id={id} type="button" role="switch" aria-checked={on} aria-label={ts(p.title)}
+      className={"switch app-param-toggle" + (on ? " on" : "")} onClick={() => onChange(on ? "off" : "on")}><span /></button>;
+  }
   if (p.name === "aleph_url") return <TrustedAlephInput key={host ?? ""} {...{ id, host, value, onChange }} />;
   if (p.name === "aleph" || p.name === "remote_aleph") return <AlephPicker key={host ?? ""} remote={p.name === "remote_aleph"} {...{ id, value, onChange, host, instance }} />;
   if (p.type === "bind") return <BindInput id={id} host={host} inner={inner} value={value} onChange={onChange} />;

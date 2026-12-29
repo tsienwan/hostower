@@ -183,7 +183,11 @@ func (s *Server) appAlephResources(w http.ResponseWriter, r *http.Request) {
 		}
 	} else if in.Local != "" {
 		a := findInstalled(ha, in.Local)
-		if a == nil || a.App != "aleph" || a.MovedTo != "" || !running(a) {
+		if a == nil || !a.Known {
+			writeErr(w, 400, "请选择同一主机上正在运行的 Aleph")
+			return
+		}
+		if main, ok := a.AlephContainer(); !ok || main.State != "running" {
 			writeErr(w, 400, "请选择同一主机上正在运行的 Aleph")
 			return
 		}

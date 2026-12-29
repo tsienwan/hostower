@@ -234,9 +234,19 @@ visudo -c
 
 ## Docker and container apps
 
+### How do I enable the VPS browser in Aleph? Does Hermes need it too?
+
+1. Turn on **Enable VPS browser** during Aleph setup. For an existing instance, open **Apps → Installed → Edit settings** and leave its encryption key unchanged. Preview the plan, submit it and complete approval. The host needs Linux with user namespaces and Docker Compose v2. The browser is limited to 1.5 CPUs and 1.5 GiB of memory.
+2. In Aleph, open **Settings → Credentials → Publishing accounts**, add a Xiaohongshu or Douyin account, select **VPS browser** and sign in. Hostower connects a separate browser to each instance without opening a new port. Confirm the account and content before publishing.
+3. Turning the browser off retains sign-in data. To remove a session, use **Clear VPS login** before switching it off. Protect any backup or migration copy of the `creator-profiles` volume, which contains sign-in data.
+
+The Hermes container includes an on-demand browser. Its chat interface setting is independent, and Hermes has no access to Aleph's publishing sessions. If the tool is unavailable, run `docker exec -it <instance> hermes tools` on the host and check permissions for the relevant platform.
+
+![How do I enable the VPS browser in Aleph? Does Hermes need it too?](images/screenshots/en/aleph-browser.png)
+
 ### How do I give one Hermes assistant access to Aleph resources?
 
-**Link both instances in Hostower.** Use Aleph v0.25.1 and Hermes container template `1.1.1-6`. Once both containers are running, sign in as the Hostower owner. Use separate instances for different users.
+**Link both instances in Hostower.** Use Aleph v0.35.0 and Hermes container template `1.1.1-6`. Once both containers are running, sign in as the Hostower owner. Use separate instances for different users.
 
 1. Open **Apps → Installed**. Choose **Link Hermes** under Aleph or **Link Aleph** under Hermes. Search by host name, alias or container name. Containers on the same host appear first. Check the host and instance names on both sides.
 2. Check the connection method and Hermes API key. If no key is selected or the key has changed, select the app secret for this instance. Expand the steps to review the plan. Wait for any replies to finish, then choose **Submit for approval**. Approval recreates both containers.

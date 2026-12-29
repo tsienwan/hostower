@@ -234,9 +234,19 @@ visudo -c
 
 ## Docker und Container-Apps
 
+### Wie aktiviere ich den VPS-Browser für Aleph? Braucht Hermes ihn auch?
+
+1. Wählen Sie bei der Installation von Aleph **VPS-Browser aktivieren**. Öffnen Sie bei einer bestehenden Instanz **Installiert → Einstellungen bearbeiten** und behalten Sie die bisherige Passphrase bei. Prüfen Sie die Vorschau, senden Sie den Antrag und bestätigen Sie ihn. Erforderlich sind Linux mit Benutzer-Namespaces und Docker Compose v2. Der Browser nutzt höchstens 1,5 CPU-Kerne und 1,5 GiB RAM.
+2. Fügen Sie in Aleph unter **Einstellungen → Zugangsdaten → Konten zum Veröffentlichen** ein Konto für Xiaohongshu oder Douyin hinzu. Wählen Sie **VPS-Browser** und melden Sie sich an. Hostower verbindet jede Instanz mit einem eigenen Browser, ohne weitere Ports zu öffnen. Bestätigen Sie vor dem Veröffentlichen Konto und Inhalt.
+3. Beim Deaktivieren bleiben die Anmeldedaten erhalten. Um sie zu löschen, wählen Sie vorher **VPS-Anmeldung löschen**. Schützen Sie bei Sicherungen und Umzügen das Volume `creator-profiles`, das die Anmeldedaten enthält.
+
+Hermes startet seinen integrierten Browser bei Bedarf. Die Einstellung der Chatoberfläche ist davon unabhängig. Hermes verwendet keine Aleph-Sitzungen zum Veröffentlichen. Fehlt das Werkzeug, prüfen Sie die Berechtigungen der Plattform auf dem Host mit `docker exec -it <Instanzname> hermes tools`.
+
+![Wie aktiviere ich den VPS-Browser für Aleph? Braucht Hermes ihn auch?](images/screenshots/en/aleph-browser.png)
+
 ### Wie kann ein einzelner Hermes-Assistent in Aleph nach Ressourcen suchen?
 
-**Beide Instanzen in Hostower verbinden.** Du brauchst Aleph v0.25.1 und die Hermes-Containervorlage `1.1.1-6`. Melde dich als Hostower-Eigentümer an, sobald beide Container laufen. Verwende für jede Person separate Instanzen.
+**Beide Instanzen in Hostower verbinden.** Du brauchst Aleph v0.35.0 und die Hermes-Containervorlage `1.1.1-6`. Melde dich als Hostower-Eigentümer an, sobald beide Container laufen. Verwende für jede Person separate Instanzen.
 
 1. Öffne **Apps → Installiert**. Wähle bei Aleph **Hermes verbinden** oder bei Hermes **Aleph verbinden**. Suche nach Hostnamen, Alias oder Containernamen. Container auf demselben Host stehen ganz oben. Prüfe auf beiden Seiten den Host- und Instanznamen.
 2. Prüfe die Verbindungsart und den Hermes-API-Schlüssel. Ist kein Schlüssel vorausgewählt oder hat er sich geändert, wähle das App-Secret dieser Instanz. Klappe die Schritte zur Prüfung auf. Warte, bis alle laufenden Antworten abgeschlossen sind, und klicke auf **Zur Genehmigung einreichen**. Nach der Freigabe werden beide Container neu erstellt.

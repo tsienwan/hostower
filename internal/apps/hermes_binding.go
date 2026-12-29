@@ -132,7 +132,8 @@ func (b *HermesBinding) configure(root *yaml.Node, app, instance string, values 
 		bindingField(env, "HERMES_ALEPH_PEER", bindingString(b.Aleph))
 	}
 	if b.sameHost() {
-		if mapGet(svc, "networks") != nil || mapGet(root, "networks") != nil {
+		nets := mapGet(root, "networks")
+		if mapGet(svc, "networks") != nil || (nets != nil && !(app == "aleph" && nets.Kind == yaml.MappingNode && len(nets.Content) == 2 && mapGet(nets, "creator-egress") != nil)) {
 			return errBindingInvalid
 		}
 		var svcNets, topNets yaml.Node
@@ -148,7 +149,12 @@ func (b *HermesBinding) configure(root *yaml.Node, app, instance string, values 
 			return err
 		}
 		bindingField(svc, "networks", &svcNets)
-		bindingField(root, "networks", &topNets)
+		if nets == nil {
+			bindingField(root, "networks", &topNets)
+		} else {
+			// 只把 Aleph 接入绑定专网，浏览器始终独占出站网络。
+			nets.Content = append(nets.Content, topNets.Content...)
+		}
 	} else {
 		_, endpoint, internal := b.endpoint(app)
 		if ip, port := bindingTunnel(endpoint); ip != "" && values["bind"] != ip && values["bind"] != BindAll {
@@ -203,6 +209,7 @@ func bindingInstallGuard(instance string) string {
 	file := instanceDir(instance) + "/app.json"
 	return `if [ -e ` + file + ` ] && grep -Eq '"app"[[:space:]]*:[[:space:]]*"(aleph|hermes-docker)"' ` + file + `; then ` +
 		`exec 8>"$HOME/.hostower/apps/.hermes-binding.lock" && flock -n 8 || exit 3; ` +
+		`if grep -Eq '"creator_browser"[[:space:]]*:[[:space:]]*"on"' ` + file + `; then echo 'hostower: 已启用 VPS 浏览器，请通过“修改设置”调整'; exit 3; fi; ` +
 		`if grep -Eq '"binding"[[:space:]]*:[[:space:]]*\{' ` + file + `; then echo 'hostower: ` + errBindingInUse.Error() + `'; exit 3; fi; fi; `
 }
 
@@ -213,9 +220,12 @@ func startBinding(rec Record, action string) (string, error) {
 		return "", err
 	}
 	cmd := "cd " + instanceDir(rec.Instance) + " && " + bindingLock + bindingUnchanged(rec)
-	cmd += `names="$(docker ps -a --format '{{.Names}}')" && { ! printf '%s\n' "$names" | grep -qxF -- ` + rec.Instance + " || " + BindingContainer(rec) + "; } && "
+	cmd += `names="$(docker ps -a --format '{{.Names}}' </dev/null)" && { ! printf '%s\n' "$names" | grep -qxF -- ` + rec.Instance + " || " + BindingContainer(rec) + "; } && "
 	if b.sameHost() {
 		cmd += "{ " + b.networkScript() + "ab_open; } && "
+	}
+	if rec.App == "aleph" {
+		cmd += alephKeyGuard
 	}
 	cmd += "docker compose -p " + rec.Instance + " up -d --wait --wait-timeout 90"
 	if action == ActRestart {
@@ -254,9 +264,9 @@ func (b *HermesBinding) networkScript() string {
 		`ab_close() { ab_check && { [ -n "$ab_members" ] || docker network rm "$ab_id" >/dev/null; }; }; `
 }
 
-// 修改绑定和更新沿用相同的受管 Compose 路径。所有检查先于写入；容器启动、
+// 修改绑定、切换 Aleph 浏览器和更新沿用相同的受管 Compose 路径。所有检查先于写入；容器启动、
 // 标签复核、旧网络恢复全部成功才提交 app.json，失败则恢复原容器及其连接。
-func (a *App) planBoundCompose(in *Install, rec, next Record, keep []string, pull bool, removeOld []ImageInUse) (*Install, error) {
+func (a *App) planLinkedCompose(in *Install, rec, next Record, keep []string, pull bool, removeOld []ImageInUse) (*Install, error) {
 	b := next.Binding
 	if rec.Binding != nil {
 		if err := rec.Binding.validate(rec.App, rec.Instance, rec.Params); err != nil {
@@ -271,24 +281,46 @@ func (a *App) planBoundCompose(in *Install, rec, next Record, keep []string, pul
 		return nil, errBindingInvalid
 	}
 	next.memoryPeers = rec.memoryPeers
-	in.BindingRecord = &next
+	if b != nil {
+		in.BindingRecord = &next
+	}
+	localBinding := b != nil && b.sameHost()
+	enabling := !hasCreatorBrowser(rec) && hasCreatorBrowser(next)
+	disabling := hasCreatorBrowser(rec) && !hasCreatorBrowser(next)
 	var cmd strings.Builder
 	cmd.WriteString("docker compose version </dev/null >/dev/null 2>&1 && umask 077 && cd " + instanceDir(rec.Instance) + " && " + bindingLock + bindingUnchanged(rec))
-	cmd.WriteString(BindingContainer(rec) + " && ")
+	if b != nil {
+		cmd.WriteString(BindingContainer(rec) + " && ")
+	} else {
+		// 容器丢失时允许从受管清单重建；不碰同名的其他容器。
+		cmd.WriteString(`names="$(docker ps -a --format '{{.Names}}' </dev/null)" && { ! printf '%s\n' "$names" | grep -qxF -- ` + rec.Instance + " || " + BindingContainer(rec) + "; } && ")
+	}
 	ext := parseExternals(in.Compose)
-	if b.sameHost() {
+	if localBinding {
 		// 此专网由本次计划创建并逐一检查成员，其余共享网络仍需预先存在。
 		delete(ext.networks, b.network())
 	}
 	cmd.WriteString("{ " + subpathGuard(in.Compose) + externalGuard(ext) + a.nonlocalBind(next.Params) + "true; } && ")
-	_, endpoint, _ := b.endpoint(rec.App)
-	if ip, _ := bindingTunnel(endpoint); next.Binding != nil && ip != "" && next.Params["bind"] == BindLocal {
-		cmd.WriteString("{ " + a.nonlocalBind(map[string]string{"bind": ip}) + "true; } && ")
+	if next.Binding != nil {
+		_, endpoint, _ := next.Binding.endpoint(rec.App)
+		if ip, _ := bindingTunnel(endpoint); ip != "" && next.Params["bind"] == BindLocal {
+			cmd.WriteString("{ " + a.nonlocalBind(map[string]string{"bind": ip}) + "true; } && ")
+		}
 	}
+	if rec.App == "aleph" && len(in.Secrets) == 0 {
+		// 在启动浏览器或修改网络前检查原口令。
+		cmd.WriteString(alephKeyGuard)
+	}
+	cmd.WriteString(writeCreatorPolicy(next))
 	cmd.WriteString("cat > compose.yaml.pending <<'" + heredocTag + "' && ( ")
 	compose := "docker compose -p " + rec.Instance
 	up := compose + " up -d --wait --wait-timeout 90"
-	if b.sameHost() {
+	if hasCreatorBrowser(rec) && hasCreatorBrowser(next) && !pull && (rec.Binding == nil) != (next.Binding == nil) {
+		// 只更改助手绑定时，浏览器的运行状态和登录会话都不应被打扰。
+		up += " --no-deps aleph"
+	}
+	up += " </dev/null"
+	if localBinding {
 		cmd.WriteString(b.networkScript())
 	}
 	cmd.WriteString("ab_join() { true" + memoryRejoin(rec) + alephRejoin(rec) + "; }; ")
@@ -297,41 +329,66 @@ func (a *App) planBoundCompose(in *Install, rec, next Record, keep []string, pul
 		cmd.WriteString(compose + " -f compose.yaml.pending pull </dev/null && ")
 	}
 	cmd.WriteString("printf '%s\\n' " + snippet.Quote(recordJSON(next)) + " > app.json.pending && cp -p compose.yaml compose.yaml.prev && ")
-	if len(in.Secrets) > 0 {
+	replaceKey := rec.App == "aleph" && len(in.Secrets) > 0
+	if replaceKey {
+		// 只在明确重选口令时修复丢失的 .env，失败回退也不能以空口令重启。
+		cmd.WriteString("cat > .env.pending && " + strings.ReplaceAll(alephKeyGuard, ".env", ".env.pending"))
+		cmd.WriteString("{ if grep -q '^ALEPH_KEY=.' .env 2>/dev/null; then cp -p .env .env.prev; else cp -p .env.pending .env.prev; fi; } && ")
+	} else if len(in.Secrets) > 0 {
 		cmd.WriteString("cp -p .env .env.prev && ")
 	}
-	if b.sameHost() {
+	if localBinding {
 		cmd.WriteString("ab_open </dev/null && ")
 	}
 	cmd.WriteString("ab_active=1 && ")
-	if len(in.Secrets) > 0 {
+	if enabling {
+		// 先让浏览器用临时清单单独通过探活，此时原 Aleph 仍在服务。
+		cmd.WriteString(compose + " -f compose.yaml.pending up -d --wait --wait-timeout 90 creator-browser </dev/null && ")
+	}
+	if replaceKey {
+		cmd.WriteString("mv -f .env.pending .env && ")
+	} else if len(in.Secrets) > 0 {
 		cmd.WriteString("( " + writeEnv(keep) + "true ) && ")
 	}
-	cmd.WriteString("mv -f compose.yaml.pending compose.yaml && " + up + " && " + BindingContainer(next) + " && ab_join && ")
-	if b.sameHost() {
+	cmd.WriteString("mv -f compose.yaml.pending compose.yaml && ab_switched=1 && " + up + " && " + BindingContainer(next) + " && ab_join && ")
+	if localBinding {
 		if next.Binding != nil {
 			cmd.WriteString("ab_check && printf '%s\\n' \"$ab_members\" | grep -qxF -- " + rec.Instance + " && ")
 		} else {
 			cmd.WriteString("ab_close && ")
 		}
 	}
+	if disabling {
+		cmd.WriteString(removeCreatorBrowser(rec.Instance, "compose.yaml.prev"))
+	}
 	cmd.WriteString("mv -f app.json.pending app.json; }; ")
-	cmd.WriteString("ab_restore() { mv -f compose.yaml.prev compose.yaml && ")
+	cmd.WriteString("ab_restore() { ")
+	if enabling {
+		cmd.WriteString(`file=compose.yaml; [ ! -f compose.yaml.pending ] || file=compose.yaml.pending; ` + removeCreatorBrowser(rec.Instance, `"$file"`) + "true || echo 'hostower: 浏览器未清理，请检查应用状态'; ")
+	}
+	cmd.WriteString("mv -f compose.yaml.prev compose.yaml && ")
 	if len(in.Secrets) > 0 {
 		cmd.WriteString("mv -f .env.prev .env && ")
 	}
-	if b.sameHost() && rec.Binding != nil {
+	if localBinding && rec.Binding != nil {
 		cmd.WriteString("ab_open && ")
 	}
+	if enabling {
+		// 旧服务还没被替换时，不重启它，也不启动原本停着的实例。
+		cmd.WriteString(`{ [ "$ab_switched" = 1 ] || return 0; } && `)
+	}
 	cmd.WriteString(up + " && " + BindingContainer(rec) + " && ab_join")
-	if b.sameHost() && rec.Binding == nil {
+	if localBinding && rec.Binding == nil {
 		cmd.WriteString(" && ab_close")
 	}
 	cmd.WriteString("; }; ab_clean() { rm -f compose.yaml.pending app.json.pending compose.yaml.prev")
 	if len(in.Secrets) > 0 {
 		cmd.WriteString(" .env.prev")
 	}
-	cmd.WriteString("; }; ab_active=0; ab_apply || { if [ \"$ab_active\" = 1 ]; then ab_restore || { echo 'hostower: 未能恢复原容器，请检查应用状态'; exit 3; }; fi; ab_clean; exit 3; }; ab_clean )")
+	if replaceKey {
+		cmd.WriteString(" .env.pending")
+	}
+	cmd.WriteString("; }; ab_switched=0; ab_active=0; ab_apply || { if [ \"$ab_active\" = 1 ]; then ab_restore || { echo 'hostower: 未能恢复原容器，请检查应用状态'; exit 3; }; fi; ab_clean; exit 3; }; ab_clean )")
 	if len(removeOld) > 0 {
 		cmd.WriteString(removeImagesSuffix(OldImages(removeOld, in.Compose)))
 	}

@@ -484,7 +484,7 @@ func (r *AppRestore) Steps() ([]MigrateStep, error) {
 			}
 			if rec.App == "prowlarr" || bindingApp(rec.App) {
 				// 避免磁盘满等写入失败把 app.json 截空，让回滚仍有完整的版本可比对。
-				return "umask 077 && printf '%s\\n' " + snippet.Quote(recordJSON(rec)) + " > app.json.pending && cat > compose.yaml.pending <<'" + heredocTag + "' && mv -f app.json.pending app.json && mv -f compose.yaml.pending compose.yaml\n" + text + heredocTag, nil
+				return "umask 077 && " + writeCreatorPolicy(rec) + "printf '%s\\n' " + snippet.Quote(recordJSON(rec)) + " > app.json.pending && cat > compose.yaml.pending <<'" + heredocTag + "' && mv -f app.json.pending app.json && mv -f compose.yaml.pending compose.yaml\n" + text + heredocTag, nil
 			}
 			return "umask 077 && cd " + dir + " && printf '%s\\n' " + snippet.Quote(recordJSON(rec)) + " > app.json && cat > compose.yaml <<'" + heredocTag + "'\n" + text + heredocTag, nil
 		}
@@ -498,10 +498,29 @@ func (r *AppRestore) Steps() ([]MigrateStep, error) {
 		}
 		steps = append(steps, MigrateStep{Title: "换回当时的版本和设置", Command: to, Undo: back})
 	}
+	up, stop := compose+" up -d --wait --remove-orphans", compose+" stop"
+	if r.Rec.App == "aleph" {
+		// 不清理同一项目的其他容器。关闭浏览器时，趁原清单仍在，只移除它的服务和网络。
+		up = alephKeyGuard + compose + " up -d --wait --wait-timeout 90"
+		prepare := alephKeyGuard
+		if contains(volumes, inst+"_creator-profiles") {
+			prepare += ensureCreatorProfile(inst)
+		}
+		steps[0].Command = prepare + steps[0].Command
+		steps[0].Undo = alephKeyGuard + steps[0].Undo + alephRejoin(r.Rec)
+		if r.OldCompose != "" {
+			if hasCreatorBrowser(r.Rec) && !hasCreatorBrowser(*r.Backup.Record) {
+				steps[2].Command = removeCreatorBrowser(inst, "compose.yaml") + steps[2].Command
+			} else if !hasCreatorBrowser(r.Rec) && hasCreatorBrowser(*r.Backup.Record) {
+				// 启动步骤即使失败也会执行回滚，此时尚未切回旧清单。
+				stop += " && " + removeCreatorBrowser(inst, "compose.yaml") + "true"
+			}
+		}
+	}
 	steps = append(steps,
 		MigrateStep{Title: "换回备份里的数据", Command: unpack(r.Backup.Name), Undo: unpack(before), Timeout: BackupTimeout},
 		// 起不来时先停下，再把数据换回去。
-		MigrateStep{Title: "启动应用", Command: "cd " + dir + " && " + compose + " up -d --wait --remove-orphans" + memoryRejoin(r.Rec) + alephRejoin(r.Rec), Undo: "cd " + dir + " && " + compose + " stop", Timeout: backupStartTimeout})
+		MigrateStep{Title: "启动应用", Command: "cd " + dir + " && " + up + memoryRejoin(r.Rec) + alephRejoin(r.Rec), Undo: "cd " + dir + " && " + stop, Timeout: backupStartTimeout})
 	if r.Rec.App == "prowlarr" || bindingApp(r.Rec.App) {
 		// 执行失败的当前步骤也会回滚。每次都核对预期版本，不能用旧审批覆盖之后的解绑。
 		current := r.Rec
