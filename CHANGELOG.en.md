@@ -4,6 +4,11 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.53.9 — 2026-12-30
+
+- **Aleph remote browser.** If Douyin opens the password tab, tap the phone field to enter your number on your device. Choose **Switch and fill** to switch to SMS sign-in and fill in the number. You still request the code and sign in yourself.
+- **Existing installations.** Upgrade Hostower, then update Aleph in **Apps → Installed**. An enabled remote browser updates with Aleph and keeps its profile volume. The catalog now includes Aleph 0.35.10 and its matching standalone search adapter.
+
 ## v0.53.8 — 2026-12-30
 
 - **Aleph remote browser.** After scanning a Douyin QR code, tapping the SMS field can now open a local code entry box even when the platform draws the field label separately. The browser verifies the visible field and masked recipient again before filling in the code.

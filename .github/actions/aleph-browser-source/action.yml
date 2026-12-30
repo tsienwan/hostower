@@ -6,7 +6,7 @@ runs:
     - uses: actions/checkout@v7
       with:
         repository: tsienwan/aleph
-        ref: 651150803c650828246b78e05757634e6294f998
+        ref: ca73ddc047b6905a45e159b3f969410b5580b962
         persist-credentials: false
         path: .aleph-browser-src
     - shell: bash
