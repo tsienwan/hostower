@@ -209,7 +209,7 @@ func bindingInstallGuard(instance string) string {
 	file := instanceDir(instance) + "/app.json"
 	return `if [ -e ` + file + ` ] && grep -Eq '"app"[[:space:]]*:[[:space:]]*"(aleph|hermes-docker)"' ` + file + `; then ` +
 		`exec 8>"$HOME/.hostower/apps/.hermes-binding.lock" && flock -n 8 || exit 3; ` +
-		`if grep -Eq '"creator_browser"[[:space:]]*:[[:space:]]*"on"' ` + file + `; then echo 'hostower: 已启用 VPS 浏览器，请通过“修改设置”调整'; exit 3; fi; ` +
+		`if grep -Eq '"creator_browser"[[:space:]]*:[[:space:]]*"on"' ` + file + `; then echo 'hostower: 已启用远程浏览器，请通过“修改设置”调整'; exit 3; fi; ` +
 		`if grep -Eq '"binding"[[:space:]]*:[[:space:]]*\{' ` + file + `; then echo 'hostower: ` + errBindingInUse.Error() + `'; exit 3; fi; fi; `
 }
 

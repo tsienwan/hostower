@@ -234,15 +234,15 @@ visudo -c
 
 ## Docker and container apps
 
-### How do I enable the VPS browser in Aleph? Does Hermes need it too?
+### How do I enable the remote browser in Aleph? Does Hermes need it too?
 
-1. Turn on **Enable VPS browser** during Aleph setup. For an existing instance, open **Apps → Installed → Edit settings** and leave its encryption key unchanged. Preview the plan, submit it and complete approval. The host needs Linux with user namespaces and Docker Compose v2. The browser is limited to 1.5 CPUs and 1.5 GiB of memory.
-2. In Aleph, open **Settings → Credentials → Publishing accounts**, add a Xiaohongshu or Douyin account, select **VPS browser** and sign in. Hostower connects a separate browser to each instance without opening a new port. Confirm the account and content before publishing.
-3. Turning the browser off retains sign-in data. To remove a session, use **Clear VPS login** before switching it off. Protect any backup or migration copy of the `creator-profiles` volume, which contains sign-in data.
+1. Turn on **Enable remote browser** during Aleph setup. For an existing instance, open **Apps → Installed → Edit settings** and leave its encryption key unchanged. Preview the plan, submit it and complete approval. The host needs Linux with user namespaces and Docker Compose v2. The browser is limited to 1.5 CPUs and 1.5 GiB of memory.
+2. In Aleph, open **Settings → Credentials → Publishing accounts**, add a Xiaohongshu or Douyin account, select **Remote browser** and sign in. Hostower connects a separate browser to each instance without opening a new port. Confirm the account and content before publishing.
+3. Turning the browser off retains sign-in data. To remove a session, use **Clear remote login** before switching it off. Protect any backup or migration copy of the `creator-profiles` volume, which contains sign-in data.
 
 The Hermes container includes an on-demand browser. Its chat interface setting is independent, and Hermes has no access to Aleph's publishing sessions. If the tool is unavailable, run `docker exec -it <instance> hermes tools` on the host and check permissions for the relevant platform.
 
-![How do I enable the VPS browser in Aleph? Does Hermes need it too?](images/screenshots/en/aleph-browser.png)
+![How do I enable the remote browser in Aleph? Does Hermes need it too?](images/screenshots/en/aleph-browser.png)
 
 ### How do I give one Hermes assistant access to Aleph resources?
 

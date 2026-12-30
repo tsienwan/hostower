@@ -1,7 +1,7 @@
 apiVersion: hostower/v1
 kind: App
 name: aleph
-version: 0.35.3-1
+version: 0.35.4-1
 title: Aleph
 category: 存储
 icon: sparkles
@@ -39,7 +39,7 @@ params:
     default: "off"
     hint: 开启后，这个 Aleph 不显示主机，也不能连接 Hostower。仍可通过 Hostower 一键开启 Hermes 和 OpenClaw。
   - name: creator_browser
-    title: 启用 VPS 浏览器
+    title: 启用远程浏览器
     type: enum
     options: ["off", "on"]
     default: "off"
@@ -52,7 +52,7 @@ params:
 compose: |
   services:
     aleph:
-      image: ghcr.io/tsienwan/aleph:0.35.3
+      image: ghcr.io/tsienwan/aleph:0.35.4
       restart: unless-stopped
       user: "65534:65534"
       ports: ["{{ .bind }}:{{ .port }}:8660"]
@@ -88,7 +88,7 @@ compose: |
         retries: 3
     {{- if eq .creator_browser "on" }}
     creator-browser:
-      image: ghcr.io/tsienwan/hostower:aleph-browser-0.35.3-1
+      image: ghcr.io/tsienwan/hostower:aleph-browser-0.35.4-1
       restart: unless-stopped
       user: "65534:65534"
       init: true
@@ -151,6 +151,6 @@ guide:
     - 长期使用请用主机页“网络”里的反向代理加 HTTPS，并在“修改设置”里把对外地址改成 https 的地址。
     - "{{ if .alt_urls }}备用地址也要能打开：在“网络”里给 `{{ .alt_urls }}` 也加上反向代理站点，转发到 Aleph 的同一个端口。每个地址各登录一次，Passkey 通用。{{ end }}"
     - '{{ if eq .no_hosts "on" }}登录后在 Aleph 的设置里连接 Lumibox 和 AI 助手。连接 Hermes、OpenClaw 时可以选“用 Hostower 一键开启”，填这个 Hostower 的网址，再在打开的页面里批准。{{ else }}登录后在 Aleph 的设置里连接 Lumibox 和 AI 助手。要看主机，先在“通用”里打开“主机”，再连接 Hostower。{{ end }}'
-    - '{{ if eq .creator_browser "on" }}在 Aleph 的“设置 → 凭据管理 → 发布账号”里添加小红书或抖音账号，选择“VPS 浏览器”并按提示登录。要清除登录数据，请在关闭浏览器前点“清除 VPS 登录”。{{ end }}'
+    - '{{ if eq .creator_browser "on" }}在 Aleph 的“设置 → 凭据管理 → 发布账号”里添加小红书或抖音账号，选择“远程浏览器”并按提示登录。要清除登录数据，请在关闭浏览器前点“清除远程登录”。{{ end }}'
     - 以后的更新在 Hostower 的“已安装”里做；Aleph 自己的设置页只提示新版本，不会自己升级。
 notes: 第一次启动时在容器日志里打印首次设置用的设置码，在“已安装”里打开“上手指南”就能看到。

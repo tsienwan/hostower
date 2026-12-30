@@ -1030,7 +1030,7 @@ func (a *App) PlanInstall(instance string, values, secrets map[string]string, ve
 		b.WriteString(a.nonlocalBind(values))
 		b.WriteString("umask 077 && mkdir -p " + dir + " && cd " + dir + " && ")
 		if hasCreatorBrowser(rec) {
-			b.WriteString(bindingLock + `{ [ ! -e app.json ] || { echo 'hostower: 已有实例请在“修改设置”中启用 VPS 浏览器'; exit 3; }; } && `)
+			b.WriteString(bindingLock + `{ [ ! -e app.json ] || { echo 'hostower: 已有实例请在“修改设置”中启用远程浏览器'; exit 3; }; } && `)
 			// 首装失败需要清理本次创建的容器，先排除同名项目。保留卸载时留下的数据卷。
 			b.WriteString(`old="$(docker ps -aq --filter label=` + composeProject + "=" + instance + ` </dev/null)" && { [ -z "$old" ] || { echo 'hostower: 已有同名的容器项目，请检查应用状态'; exit 3; }; } && `)
 			b.WriteString(writeCreatorPolicy(rec))

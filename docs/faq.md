@@ -234,15 +234,15 @@ visudo -c
 
 ## Docker 和容器应用
 
-### 怎么启用 Aleph 的 VPS 浏览器？Hermes 也要装吗？
+### 怎么启用 Aleph 的远程浏览器？Hermes 也要装吗？
 
-1. 新装 Aleph 时打开 **启用 VPS 浏览器**。已有实例从 **应用 → 已安装 → 修改设置** 打开同一开关，原加密口令选 **保持不变**。预览后提交并完成审批。主机需要支持用户命名空间的 Linux 和 Docker Compose v2，浏览器最多使用 1.5 核和 1.5 GiB 内存。
-2. 在 Aleph 的 **设置 → 凭据管理 → 发布账号** 添加小红书或抖音账号，选择 **VPS 浏览器** 并按提示登录。每个 Aleph 有独立的浏览器，Hostower 自动连接，无需开放端口。发布前仍需确认账号和内容。
-3. 关闭开关会停用浏览器并保留登录数据。需要移除登录时，在关闭前先点 **清除 VPS 登录**。备份或迁移时请妥善保管包含登录数据的 `creator-profiles` 卷。
+1. 新装 Aleph 时打开 **启用远程浏览器**。已有实例从 **应用 → 已安装 → 修改设置** 打开同一开关，原加密口令选 **保持不变**。预览后提交并完成审批。主机需要支持用户命名空间的 Linux 和 Docker Compose v2，浏览器最多使用 1.5 核和 1.5 GiB 内存。
+2. 在 Aleph 的 **设置 → 凭据管理 → 发布账号** 添加小红书或抖音账号，选择 **远程浏览器** 并按提示登录。每个 Aleph 有独立的浏览器，Hostower 自动连接，无需开放端口。发布前仍需确认账号和内容。
+3. 关闭开关会停用浏览器并保留登录数据。需要移除登录时，在关闭前先点 **清除远程登录**。备份或迁移时请妥善保管包含登录数据的 `creator-profiles` 卷。
 
 Hermes 容器已经内置浏览器，助手可以按需打开网页。聊天网页开关不影响这个工具，Hermes 也不会共用 Aleph 的发布账号。若助手提示没有浏览器，在主机运行 `docker exec -it <实例名> hermes tools` 检查对应平台的工具权限。
 
-![怎么启用 Aleph 的 VPS 浏览器？Hermes 也要装吗？](images/screenshots/zh-CN/aleph-browser.png)
+![怎么启用 Aleph 的远程浏览器？Hermes 也要装吗？](images/screenshots/zh-CN/aleph-browser.png)
 
 ### 怎么让一位 Hermes 助手搜索 Aleph 资源？
 

@@ -234,15 +234,15 @@ visudo -c
 
 ## Docker und Container-Apps
 
-### Wie aktiviere ich den VPS-Browser für Aleph? Braucht Hermes ihn auch?
+### Wie aktiviere ich den Remote-Browser für Aleph? Braucht Hermes ihn auch?
 
-1. Wählen Sie bei der Installation von Aleph **VPS-Browser aktivieren**. Öffnen Sie bei einer bestehenden Instanz **Installiert → Einstellungen bearbeiten** und behalten Sie die bisherige Passphrase bei. Prüfen Sie die Vorschau, senden Sie den Antrag und bestätigen Sie ihn. Erforderlich sind Linux mit Benutzer-Namespaces und Docker Compose v2. Der Browser nutzt höchstens 1,5 CPU-Kerne und 1,5 GiB RAM.
-2. Fügen Sie in Aleph unter **Einstellungen → Zugangsdaten → Konten zum Veröffentlichen** ein Konto für Xiaohongshu oder Douyin hinzu. Wählen Sie **VPS-Browser** und melden Sie sich an. Hostower verbindet jede Instanz mit einem eigenen Browser, ohne weitere Ports zu öffnen. Bestätigen Sie vor dem Veröffentlichen Konto und Inhalt.
-3. Beim Deaktivieren bleiben die Anmeldedaten erhalten. Um sie zu löschen, wählen Sie vorher **VPS-Anmeldung löschen**. Schützen Sie bei Sicherungen und Umzügen das Volume `creator-profiles`, das die Anmeldedaten enthält.
+1. Wählen Sie bei der Installation von Aleph **Remote-Browser aktivieren**. Öffnen Sie bei einer bestehenden Instanz **Installiert → Einstellungen bearbeiten** und behalten Sie die bisherige Passphrase bei. Prüfen Sie die Vorschau, senden Sie den Antrag und bestätigen Sie ihn. Erforderlich sind Linux mit Benutzer-Namespaces und Docker Compose v2. Der Browser nutzt höchstens 1,5 CPU-Kerne und 1,5 GiB RAM.
+2. Fügen Sie in Aleph unter **Einstellungen → Zugangsdaten → Konten zum Veröffentlichen** ein Konto für Xiaohongshu oder Douyin hinzu. Wählen Sie **Remote-Browser** und melden Sie sich an. Hostower verbindet jede Instanz mit einem eigenen Browser, ohne weitere Ports zu öffnen. Bestätigen Sie vor dem Veröffentlichen Konto und Inhalt.
+3. Beim Deaktivieren bleiben die Anmeldedaten erhalten. Um sie zu löschen, wählen Sie vorher **Remote-Anmeldung löschen**. Schützen Sie bei Sicherungen und Umzügen das Volume `creator-profiles`, das die Anmeldedaten enthält.
 
 Hermes startet seinen integrierten Browser bei Bedarf. Die Einstellung der Chatoberfläche ist davon unabhängig. Hermes verwendet keine Aleph-Sitzungen zum Veröffentlichen. Fehlt das Werkzeug, prüfen Sie die Berechtigungen der Plattform auf dem Host mit `docker exec -it <Instanzname> hermes tools`.
 
-![Wie aktiviere ich den VPS-Browser für Aleph? Braucht Hermes ihn auch?](images/screenshots/en/aleph-browser.png)
+![Wie aktiviere ich den Remote-Browser für Aleph? Braucht Hermes ihn auch?](images/screenshots/en/aleph-browser.png)
 
 ### Wie kann ein einzelner Hermes-Assistent in Aleph nach Ressourcen suchen?
 

@@ -234,15 +234,15 @@ visudo -c
 
 ## Docker et applications conteneurisées
 
-### Comment activer le navigateur VPS d’Aleph ? Hermes en a-t-il aussi besoin ?
+### Comment activer le navigateur distant d’Aleph ? Hermes en a-t-il aussi besoin ?
 
-1. À l’installation d’Aleph, sélectionnez **Activer le navigateur du VPS**. Pour une instance existante, ouvrez **Installées → Modifier les paramètres** et conservez la phrase secrète de chiffrement. Vérifiez l’aperçu, envoyez la demande et approuvez-la. L’hôte doit disposer de Linux avec les espaces de noms utilisateur et de Docker Compose v2. Le navigateur utilise au maximum 1,5 cœur et 1,5 Gio de mémoire.
-2. Dans Aleph, ouvrez **Réglages → Identifiants → Comptes de publication**, ajoutez un compte Xiaohongshu ou Douyin, choisissez **Navigateur VPS** et connectez-vous. Hostower connecte un navigateur distinct à chaque instance sans ouvrir de port supplémentaire. Confirmez le compte et le contenu avant la publication.
-3. La désactivation conserve les données de connexion. Pour les supprimer, choisissez d’abord **Effacer la session VPS**. Protégez les copies du volume `creator-profiles` lors des sauvegardes et migrations, car il contient les données de connexion.
+1. À l’installation d’Aleph, sélectionnez **Activer le navigateur distant**. Pour une instance existante, ouvrez **Installées → Modifier les paramètres** et conservez la phrase secrète de chiffrement. Vérifiez l’aperçu, envoyez la demande et approuvez-la. L’hôte doit disposer de Linux avec les espaces de noms utilisateur et de Docker Compose v2. Le navigateur utilise au maximum 1,5 cœur et 1,5 Gio de mémoire.
+2. Dans Aleph, ouvrez **Réglages → Identifiants → Comptes de publication**, ajoutez un compte Xiaohongshu ou Douyin, choisissez **Navigateur distant** et connectez-vous. Hostower connecte un navigateur distinct à chaque instance sans ouvrir de port supplémentaire. Confirmez le compte et le contenu avant la publication.
+3. La désactivation conserve les données de connexion. Pour les supprimer, choisissez d’abord **Effacer la session distante**. Protégez les copies du volume `creator-profiles` lors des sauvegardes et migrations, car il contient les données de connexion.
 
 Le navigateur intégré au conteneur Hermes démarre à la demande. Il fonctionne indépendamment de l’interface de discussion et ne partage aucune session de publication avec Aleph. Si l’outil est indisponible, vérifiez ses autorisations pour la plateforme concernée avec `docker exec -it <instance> hermes tools` sur l’hôte.
 
-![Comment activer le navigateur VPS d’Aleph ? Hermes en a-t-il aussi besoin ?](images/screenshots/en/aleph-browser.png)
+![Comment activer le navigateur distant d’Aleph ? Hermes en a-t-il aussi besoin ?](images/screenshots/en/aleph-browser.png)
 
 ### Comment autoriser un assistant Hermes à chercher des ressources dans Aleph ?
 

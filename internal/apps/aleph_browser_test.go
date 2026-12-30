@@ -47,7 +47,7 @@ func TestAlephBrowserInstall(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if strings.Contains(fmt.Sprint(guide.Steps), "VPS 浏览器") != (state == "on") {
+		if strings.Contains(fmt.Sprint(guide.Steps), "远程浏览器") != (state == "on") {
 			t.Fatal("登录指引没有跟着开关走")
 		}
 		if state != "on" {
