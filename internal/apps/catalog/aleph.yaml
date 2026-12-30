@@ -1,7 +1,7 @@
 apiVersion: hostower/v1
 kind: App
 name: aleph
-version: 0.35.7-1
+version: 0.35.8-1
 title: Aleph
 category: 存储
 icon: sparkles
@@ -52,7 +52,7 @@ params:
 compose: |
   services:
     aleph:
-      image: ghcr.io/tsienwan/aleph:0.35.7
+      image: ghcr.io/tsienwan/aleph:0.35.8
       restart: unless-stopped
       user: "65534:65534"
       ports: ["{{ .bind }}:{{ .port }}:8660"]
@@ -88,7 +88,7 @@ compose: |
         retries: 3
     {{- if eq .creator_browser "on" }}
     creator-browser:
-      image: ghcr.io/tsienwan/hostower:aleph-browser-0.35.7-1
+      image: ghcr.io/tsienwan/hostower:aleph-browser-0.35.8-1
       restart: unless-stopped
       user: "65534:65534"
       init: true

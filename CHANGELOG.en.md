@@ -4,6 +4,11 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.53.7 — 2026-12-30
+
+- **Aleph remote browser.** Fixed an issue where tapping the Douyin SMS code field after a QR scan only refreshed the preview. The remote browser now recognizes full-screen and nested verification panels and checks the field and masked recipient again before entering a code.
+- **Existing installations.** Upgrade Hostower, then update Aleph under Apps → Installed. If enabled, the remote browser updates with Aleph and keeps the existing browser profile volume. The catalog now includes Aleph and its standalone search adapter at 0.35.8.
+
 ## v0.53.6 — 2026-12-30
 
 - **Aleph remote browser.** If Douyin requests additional verification after a scan, you can enlarge the central QR code or fill in a recognized SMS field. Aleph checks the account name on the creator homepage when connecting.
