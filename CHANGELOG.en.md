@@ -4,6 +4,11 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.53.5 — 2026-12-30
+
+- **Douyin QR sign-in.** The Aleph remote browser shows the verification window that may appear after scanning. Once you complete verification, Aleph automatically checks the creator account for you to review and link.
+- **Existing installations.** After upgrading Hostower, update Aleph under Apps → Installed. This also updates the remote browser when enabled and reuses its profile volume. The catalog now ships Aleph and the standalone search adapter at 0.35.6.
+
 ## v0.53.4 — 2026-12-30
 
 - **Aleph remote browser.** The “Enable VPS browser” switch is now called “Enable remote browser” in the installer and app settings. Your choice stays in effect. Scroll or search for calling codes on Xiaohongshu and Douyin, and switch between enlarged views of the Douyin QR code and SMS form.
