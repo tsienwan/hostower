@@ -4,6 +4,11 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.53.6 — 2026-12-30
+
+- **Aleph remote browser.** If Douyin requests additional verification after a scan, you can enlarge the central QR code or fill in a recognized SMS field. Aleph checks the account name on the creator homepage when connecting.
+- **Existing installations.** Upgrade Hostower, then update Aleph under Apps → Installed. This also updates the remote browser when enabled and reuses the existing browser profile volume. The catalog now ships Aleph and its standalone search adapter at 0.35.7.
+
 ## v0.53.5 — 2026-12-30
 
 - **Douyin QR sign-in.** The Aleph remote browser shows the verification window that may appear after scanning. Once you complete verification, Aleph automatically checks the creator account for you to review and link.
