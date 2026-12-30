@@ -170,7 +170,7 @@ jobs:
           IMAGE: ${{ steps.version.outputs.image }}
         run: |
           test -s internal/apps/browser/seccomp.json
-          tag=aleph-browser-0.35.8-1
+          tag=aleph-browser-0.35.9-1
           upstream=${tag#aleph-browser-}
           upstream=${upstream%-*}
           grep -Fxq "      image: ghcr.io/tsienwan/aleph:$upstream" internal/apps/catalog/aleph.yaml
