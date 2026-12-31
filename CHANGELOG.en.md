@@ -4,6 +4,11 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.53.10 — 2026-12-31
+
+- **Aleph remote browser.** You can now fill in both fields on Douyin’s password sign-in page. Your device encrypts the password for the verified form in the remote browser. You still choose when to sign in. Open Aleph over HTTPS and use only a server you trust.
+- **Existing installations.** After upgrading Hostower, update Aleph under **Apps → Installed**. If enabled, the remote browser updates with Aleph and keeps its profile volume. The app catalog now includes Aleph and the standalone search adapter at 0.35.11.
+
 ## v0.53.9 — 2026-12-30
 
 - **Aleph remote browser.** If Douyin opens the password tab, tap the phone field to enter your number on your device. Choose **Switch and fill** to switch to SMS sign-in and fill in the number. You still request the code and sign in yourself.
