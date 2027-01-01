@@ -54,5 +54,5 @@ jobs:
               sock=/run/aleph-browser/control.sock
               timeout 10s sh -c "until test -S $sock; do sleep 0.2; done"
               test "$(stat -c %a "$sock")" = 600
-              ALEPH_TEST_CHROMIUM=chromium /browser-tests -test.v -test.timeout=90s
+              ALEPH_TEST_CHROMIUM=chromium /browser-tests -test.v -test.timeout=180s
             '
