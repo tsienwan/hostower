@@ -4,6 +4,11 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release groups the changes users will notice; the newest release is at the top.
 
+## v0.53.12 — 2027-01-01
+
+- **Aleph remote browser.** Fixed a problem that prevented code entry when Douyin opened an SMS dialog inside its two-column sign-in page. You still click Verify yourself.
+- **Existing installations.** After upgrading Hostower, update Aleph under **Apps → Installed**. This updates the remote browser if enabled and keeps its profile volume. The catalog now includes Aleph and its standalone search adapter at 0.35.13.
+
 ## v0.53.11 — 2026-12-31
 
 - **Aleph remote browser.** Fixed a problem that prevented typing an SMS code when Douyin split the verification dialog into several components. You still choose when to verify on Douyin.
